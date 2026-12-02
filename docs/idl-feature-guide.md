@@ -972,33 +972,33 @@ This section explains `@<language>.implementation`. It lets PolyGlue create a pl
 
 ### 🤔 The Problem It Solves
 
-Your shared C++ code sometimes needs something only the platform can do. A common case is the sign-in token. C++ needs the token to call your server, but the safe place to keep it belongs to each platform: the Android Keystore in Kotlin, the Keychain in Swift, protected storage in C# on Windows.
+Your shared C++ code sometimes needs something only the platform can do. Here the shop's order logic lives in C++, and when an order ships it wants to tell the shopper "Your order shipped". Showing a notification belongs to each platform: `NotificationManager` in Kotlin on Android, the UserNotifications framework in Swift on iOS and macOS, a toast in C# on Windows and the browser's `Notification` API in JavaScript.
 
 So you describe that need as an interface, and each platform implements it in its own language:
 
-📄 **IDL · Describe the Token Store**
+📄 **IDL · Describe the Notifier**
 
 ```idl
-/// Keeps the sign-in token in the platform's secure storage.
-interface TokenStore +kotlin +swift +dart +js +python +csharp {
-    token(): string;
-    save(token: string): void;
+/// Shows the shopper a notification, such as "Your order shipped".
+interface Notifier +kotlin +swift +dart +js +python +csharp {
+    allowed(): bool;
+    show(title: string, message: string): void;
 }
 ```
 
-C++ then calls `TokenStore` through its [service slot](#-service-slots), and the call reaches the Kotlin, Swift or other class that is in the slot.
+`allowed()` tells whether the shopper lets the app show notifications, and `show` shows one. C++ calls `Notifier` through its [service slot](#-service-slots), and the call reaches the Kotlin, Swift or other class that is in the slot.
 
 ### 🐢 Without the Annotation
 
 Someone has to create the platform class and put it in the slot before C++ calls it. On Android that is code in your `Application` class:
 
-🤖 **Kotlin · Register the Token Store by Hand**
+🤖 **Kotlin · Register the Notifier by Hand**
 
 ```kotlin
 class ShopApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        ServiceRegistry.set(TokenStore::class, AndroidTokenStore())
+        ServiceRegistry.set(Notifier::class, AndroidNotifier())
     }
 }
 ```
@@ -1006,7 +1006,7 @@ class ShopApplication : Application() {
 This works, but it has three weak points:
 
 - 😬 **It is easy to forget.** Every app, test and sample that uses the module must repeat this code.
-- ⏱️ **The order matters.** If C++ calls the token store before that line runs, for example from a background sync that starts at launch, the call fails with `MissingService`.
+- ⏱️ **The order matters.** If C++ shows a notification before that line runs, for example from an order update that arrives while the app starts, the call fails with `MissingService`.
 - 🔁 **Each platform repeats it.** iOS needs the same line in its app delegate, desktop in its `Main`, and so on.
 
 ### ✨ With the Annotation
@@ -1016,33 +1016,33 @@ Instead, you write the class name in the IDL, one line per platform:
 📄 **IDL · Name the Class of Each Platform**
 
 ```idl
-/// Keeps the sign-in token in the platform's secure storage.
-@kotlin.implementation("com.example.app.AndroidTokenStore")
-@swift.implementation("AppleTokenStore")
-@dart.implementation("DartTokenStore")
-@javascript.implementation("WebTokenStore")
-@python.implementation("shop_app.tokens.PythonTokenStore")
-@csharp.implementation("Example.App.DesktopTokenStore")
-interface TokenStore +kotlin +swift +dart +js +python +csharp {
-    token(): string;
-    save(token: string): void;
+/// Shows the shopper a notification, such as "Your order shipped".
+@kotlin.implementation("com.example.app.AndroidNotifier")
+@swift.implementation("AppleNotifier")
+@dart.implementation("DartNotifier")
+@javascript.implementation("WebNotifier")
+@python.implementation("shop_app.notices.PythonNotifier")
+@csharp.implementation("Example.App.DesktopNotifier")
+interface Notifier +kotlin +swift +dart +js +python +csharp {
+    allowed(): bool;
+    show(title: string, message: string): void;
 }
 ```
 
-Now you write the classes and nothing else. No `Application`, app delegate or `Main` registers anything. The first time any language calls the token store, PolyGlue creates the class of the platform the app runs on, and the call goes to it.
+Now you write the classes and nothing else. No `Application`, app delegate or `Main` registers anything. The first time any language calls the notifier, PolyGlue creates the class of the platform the app runs on, and the call goes to it.
 
 ### ⚙️ How It Works, Step by Step
 
 1. 🏗️ **Generation.** PolyGlue reads the class names from the IDL and writes code that knows how to create each class in its own language.
-2. 💤 **App start.** The slot is empty, and nothing is created yet. An app that never uses the token store never pays for it.
-3. 📞 **First call.** C++, or any other language, calls `token()`. PolyGlue sees the empty slot, creates the named class once with its constructor without arguments, puts it in the slot and then runs `token()` on it.
+2. 💤 **App start.** The slot is empty, and nothing is created yet. An app that never shows a notification never pays for it.
+3. 📞 **First call.** C++, or any other language, calls `show(...)`. PolyGlue sees the empty slot, creates the named class once with its constructor without arguments, puts it in the slot and then runs `show(...)` on it.
 4. ♻️ **Every later call.** The slot holds the object, so every call from every language reaches the same object. It is never created twice, even when several threads make the first call at the same moment.
 
 A few rules make the behavior predictable:
 
-- ✋ **A set comes first.** If code calls `set` before the first call, for example a test that wants a fake token store, PolyGlue uses that object and never creates the named class.
+- ✋ **A set comes first.** If code calls `set` before the first call, for example a test that wants a fake notifier that only records what it was asked to show, PolyGlue uses that object and never creates the named class.
 - 👀 **Looking does not create.** `get`, `contains` and `observe` never create the class. Only a call through the slot does.
-- 🧹 **Clear is final.** After `clear`, the class is not created again. Call `set` if you need a token store back.
+- 🧹 **Clear is final.** After `clear`, the class is not created again. Call `set` if you need a notifier back.
 - 💥 **A failure is reported, not retried.** If the class is missing or its constructor throws, that call fails with an error whose details name the class and repeat the constructor's message. Later calls fail with `MissingService`.
 
 ### 🗺️ One Class per Platform
@@ -1060,82 +1060,80 @@ Each annotation names the class for one language. An app runs one platform, so o
 
 The interface must also carry the marker of each language it names, such as `+kotlin` for `@kotlin.implementation`. Python and C# can name a class only for an interface without async operations. C and C++ do not use this annotation, because their objects come from [`static create()` and `static shared()`](#-create-and-shared).
 
-### 📞 Call the Token Store From C++
+### 📞 Show a Notification From C++
 
 This is the same code with or without the annotation. With it, the first call creates the platform class.
 
-🟦 **C++ · Call the Token Store**
+🟦 **C++ · Tell the Shopper the Order Shipped**
 
 ```cpp
-auto tokens = polyglue::ServiceRegistry::get<shop::TokenStore>();
-tokens->save("abc123");
-auto token = tokens->token();
+auto notifier = polyglue::ServiceRegistry::get<shop::Notifier>();
+
+if (notifier->allowed()) {
+    notifier->show("Order shipped", "Your coffee is on its way.");
+}
 ```
 
 ### 🧑‍💻 Write the Class in Each Language
 
-Every class needs a constructor without arguments, because PolyGlue creates it for you. The examples keep the token in memory so they stay short. A real app would read and write the platform's secure storage in the same two methods.
+Every class needs a constructor without arguments, because PolyGlue creates it for you. The examples print the notification so they stay short. A real app calls the platform's notification API in `show` and checks the shopper's permission in `allowed`.
 
 #### 🤖 Kotlin
 
 📄 **IDL · Name the Kotlin Class**
 
 ```idl
-@kotlin.implementation("com.example.app.AndroidTokenStore")
+@kotlin.implementation("com.example.app.AndroidNotifier")
 ```
 
 Write the full package and class name. The class lives in your app's own code.
 
-🤖 **Kotlin · Implement the Token Store**
+🤖 **Kotlin · Implement the Notifier**
 
 ```kotlin
 package com.example.app
 
-import com.example.shop.TokenStore
+import com.example.shop.Notifier
 
-class AndroidTokenStore : TokenStore {
-    @Volatile private var current = ""
+class AndroidNotifier : Notifier {
+    override fun allowed(): Boolean = true
 
-    override fun token(): String = current
-
-    override fun save(token: String) {
-        current = token
+    override fun show(title: String, message: String) {
+        println("$title: $message")
     }
 }
 ```
 
-Nothing in Kotlin has to run first, so C++ can call the token store right at startup. An interface with async operations needs a class that is also a `CoroutineScope`, and its async operations run there.
+Nothing in Kotlin has to run first, so C++ can show a notification right at startup. An interface with async operations needs a class that is also a `CoroutineScope`, and its async operations run there.
 
 #### ☕ Java
+
+Use this line instead of the Kotlin one, with the `+java` marker.
 
 📄 **IDL · Name the Java Class**
 
 ```idl
-@java.implementation("com.example.app.JavaTokenStore")
+@java.implementation("com.example.app.JavaNotifier")
 ```
 
-Use it instead of the Kotlin line, with the `+java` marker.
-
-☕ **Java · Implement the Token Store**
+☕ **Java · Implement the Notifier**
 
 ```java
 package com.example.app;
 
-import com.example.shop.java.TokenStore;
+import com.example.shop.java.Notifier;
 
-public final class JavaTokenStore implements TokenStore {
-    private volatile String current = "";
-
-    public JavaTokenStore() {}
+public final class JavaNotifier implements Notifier {
+    public JavaNotifier() {}
 
     @Override
-    public String token() {
-        return current;
+    public boolean allowed() {
+        return true;
     }
 
     @Override
-    public void save(String token) {
-        current = token;
+    public void show(String title, String message) {
+        System.out.println(title + ": " + message);
     }
 }
 ```
@@ -1147,24 +1145,21 @@ The class and its constructor are public. Nothing in Java has to run first.
 📄 **IDL · Name the Swift Class**
 
 ```idl
-@swift.implementation("AppleTokenStore")
+@swift.implementation("AppleNotifier")
 ```
 
-🍎 **Swift · Implement the Token Store**
+🍎 **Swift · Implement the Notifier**
 
 ```swift
 import Shop
-import Synchronization
 
-final class AppleTokenStore: TokenStore, Sendable {
-    private let current = Mutex("")
-
-    func token() throws -> String {
-        current.withLock { $0 }
+final class AppleNotifier: Notifier, Sendable {
+    func allowed() throws -> Bool {
+        true
     }
 
-    func save(token: String) throws {
-        current.withLock { $0 = token }
+    func show(title: String, message: String) throws {
+        print("\(title): \(message)")
     }
 }
 ```
@@ -1173,51 +1168,46 @@ The class has an `init()` without arguments and is `Sendable`, because C++ may c
 
 #### 🅾️ Objective-C
 
+Use this line instead of the Swift one, with the `+objc` marker.
+
 📄 **IDL · Name the Objective-C Class**
 
 ```idl
-@objc.implementation("ShopTokenStoreImpl")
+@objc.implementation("ShopNotifierImpl")
 ```
 
-Use it instead of the Swift line, with the `+objc` marker.
-
-🅾️ **Objective-C · Implement the Token Store**
+🅾️ **Objective-C · Implement the Notifier**
 
 ```objc
-@interface ShopTokenStoreImpl : NSObject <ShopTokenStore>
+@interface ShopNotifierImpl : NSObject <ShopNotifier>
 @end
 
-@implementation ShopTokenStoreImpl {
-    NSString *current;
+@implementation ShopNotifierImpl
+
+- (BOOL)allowedWithResult:(BOOL *)result error:(NSError **)error {
+    *result = YES;
+    return YES;
 }
 
-- (nullable NSString *)tokenWithError:(NSError **)error {
-    @synchronized(self) {
-        return current ?: @"";
-    }
-}
-
-- (BOOL)save:(NSString *)token error:(NSError **)error {
-    @synchronized(self) {
-        current = [token copy];
-    }
+- (BOOL)show:(NSString *)title message:(NSString *)message error:(NSError **)error {
+    NSLog(@"%@: %@", title, message);
     return YES;
 }
 
 @end
 ```
 
-PolyGlue finds the class by its name and creates it with `[[ShopTokenStoreImpl alloc] init]`. A missing class fails with `MissingService`, and a class that does not adopt the protocol fails with `IncompatibleContract`. Both messages name the class.
+PolyGlue finds the class by its name and creates it with `[[ShopNotifierImpl alloc] init]`. A missing class fails with `MissingService`, and a class that does not adopt the protocol fails with `IncompatibleContract`. Both messages name the class.
 
 #### 🎯 Dart
 
 📄 **IDL · Name the Dart Class**
 
 ```idl
-@dart.implementation("DartTokenStore")
+@dart.implementation("DartNotifier")
 ```
 
-Dart also needs to know which file of your app defines the class, so name it in the module YAML:
+Dart also needs to know which file of your app defines the class, so name it in the module YAML.
 
 📄 **YAML · Name the Dart Library**
 
@@ -1225,33 +1215,31 @@ Dart also needs to know which file of your app defines the class, so name it in 
 targets:
   dart:
     package: shop
-    implementations: lib/token_store.dart
+    implementations: lib/notifier.dart
 ```
 
-🎯 **Dart · Implement the Token Store**
+🎯 **Dart · Implement the Notifier**
 
 ```dart
 import 'package:shop/shop.dart';
 
-final class DartTokenStore implements TokenStore {
-  String current = '';
+final class DartNotifier implements Notifier {
+  @override
+  bool allowed() => true;
 
   @override
-  String token() => current;
-
-  @override
-  void save(String token) => current = token;
+  void show(String title, String message) => print('$title: $message');
 }
 ```
 
-The file sits in the `lib` folder of your app package. Dart code runs on its isolate, so the class is created there the first time native code calls it after your app first used the module. If C++ calls before any Dart code used the module, the call fails with `NotReady` and says so. The [Dart guide](languages/dart.md#named-implementations) has the details.
+The file sits in the `lib` folder of your app package. A Flutter app would call a notification plugin in `show`. Dart code runs on its isolate, so the class is created there the first time native code calls it after your app first used the module. If C++ calls before any Dart code used the module, the call fails with `NotReady` and says so. The [Dart guide](languages/dart.md#named-implementations) has the details.
 
 #### 🟨 JavaScript and TypeScript
 
 📄 **IDL · Name the JavaScript Class**
 
 ```idl
-@javascript.implementation("WebTokenStore")
+@javascript.implementation("WebNotifier")
 ```
 
 JavaScript also needs to know which file exports the class, so name it in the module YAML. A relative path starts from the generated file.
@@ -1261,173 +1249,157 @@ JavaScript also needs to know which file exports the class, so name it in the mo
 ```yaml
 targets:
   wasm:
-    implementations: ./token-store.mjs
+    implementations: ./notifier.mjs
 ```
 
-🟨 **JavaScript · Implement the Token Store**
+🟨 **JavaScript · Implement the Notifier**
 
 ```js
-export class WebTokenStore {
-    #current = "";
-
-    token() {
-        return this.#current;
+export class WebNotifier {
+    allowed() {
+        return true;
     }
 
-    save(token) {
-        this.#current = token;
+    show(title, message) {
+        console.log(`${title}: ${message}`);
     }
 }
 ```
 
-The class is created the first time native code calls it after your app imported the generated module and called `await PolyGlue.load()`. A call before that fails with `NotReady`, and a module that does not export the class fails with `MissingService` and names it. The [JavaScript guide](languages/javascript.md#named-implementations) has the details.
+A real web app checks `Notification.permission` in `allowed` and creates a `Notification` in `show`. The class is created the first time native code calls it after your app imported the generated module and called `await PolyGlue.load()`. A call before that fails with `NotReady`, and a module that does not export the class fails with `MissingService` and names it. The [JavaScript guide](languages/javascript.md#named-implementations) has the details.
 
 #### 🐍 Python
 
 📄 **IDL · Name the Python Class**
 
 ```idl
-@python.implementation("shop_app.tokens.PythonTokenStore")
+@python.implementation("shop_app.notices.PythonNotifier")
 ```
 
 Write the module path and the class name. The module must be importable, which means it is on `sys.path`.
 
-🐍 **Python · Implement the Token Store**
+🐍 **Python · Implement the Notifier**
 
 ```python
-from shop.api import TokenStore
+from shop.api import Notifier
 
 
-class PythonTokenStore(TokenStore):
-    def __init__(self) -> None:
-        self.current = ""
+class PythonNotifier(Notifier):
+    def allowed(self) -> bool:
+        return True
 
-    def token(self) -> str:
-        return self.current
-
-    def save(self, token: str) -> None:
-        self.current = token
+    def show(self, title: str, message: str) -> None:
+        print(f"{title}: {message}")
 ```
 
-PolyGlue imports `shop_app.tokens`, creates `PythonTokenStore()` and checks that it is a `TokenStore`. An import error or an exception in `__init__` fails the call with `PROVIDER_FAILED` and the exception's text.
+PolyGlue imports `shop_app.notices`, creates `PythonNotifier()` and checks that it is a `Notifier`. An import error or an exception in `__init__` fails the call with `PROVIDER_FAILED` and the exception's text.
 
 #### 🟪 C#
 
 📄 **IDL · Name the C# Class**
 
 ```idl
-@csharp.implementation("Example.App.DesktopTokenStore")
+@csharp.implementation("Example.App.DesktopNotifier")
 ```
 
 Write the namespace and the class name.
 
-🟪 **C# · Implement the Token Store**
+🟪 **C# · Implement the Notifier**
 
 ```csharp
 using Example.Shop;
 
 namespace Example.App;
 
-public sealed class DesktopTokenStore : TokenStore
+public sealed class DesktopNotifier : Notifier
 {
-    private volatile string current = "";
+    public bool Allowed() => true;
 
-    public string Token() => current;
-
-    public void Save(string token) => current = token;
+    public void Show(string title, string message) => Console.WriteLine($"{title}: {message}");
 }
 ```
 
-The class and its constructor are public. C# lets native code create it after your app's first PolyGlue call, which most apps make at startup. If C++ calls before that, the call fails with `NotReady` and says so.
+The class and its constructor are public. A Windows app would show a toast in `Show`. C# lets native code create it after your app's first PolyGlue call, which most apps make at startup. If C++ calls before that, the call fails with `NotReady` and says so.
 
 ### 📞 Use It From Any Language
 
-Every language reads the token with the usual [`get`](#-get-a-service), whoever created the object. On Android, a Kotlin screen and the C++ core both reach the same `AndroidTokenStore`. The first of them to call creates it.
+Every language uses the notifier with the usual [`get`](#-get-a-service), whoever created the object. On Android, a Kotlin screen and the C++ order logic both reach the same `AndroidNotifier`. The first of them to call creates it.
 
-C receives the text as a token too, and reads it with `polyglue_value_read`, which passes the bytes to a function you write.
+C passes the two texts as byte views.
 
-⚙️ **C · Read the Token**
+⚙️ **C · Show a Notification**
 
 ```c
-static polyglue_status POLYGLUE_CALL print_token(void* cookie, polyglue_bytes_view text) {
-    (void)cookie;
-    printf("%.*s\n", (int)text.size, (const char*)text.data);
-    return POLYGLUE_OK;
-}
+static void show_shipped(void) {
+    polyglue_token notifier = POLYGLUE_TOKEN_INIT;
+    const polyglue_bytes_view title = {(const uint8_t*)"Order shipped", 13};
+    const polyglue_bytes_view message = {(const uint8_t*)"Your coffee is on its way.", 26};
 
-static void read_token(void) {
-    polyglue_token tokens = POLYGLUE_TOKEN_INIT;
-    polyglue_token token = POLYGLUE_TOKEN_INIT;
-
-    if (polyglue_service_get(shop_token_store_service_key(), &tokens) != POLYGLUE_OK) {
+    if (polyglue_service_get(shop_notifier_service_key(), &notifier) != POLYGLUE_OK) {
         return;
     }
 
-    if (shop_token_store_token(tokens, &token, NULL) == POLYGLUE_OK) {
-        polyglue_value_read(token, POLYGLUE_VALUE_UTF8, print_token, NULL);
-    }
-
-    polyglue_value_clear(&token);
-    polyglue_provider_release(tokens);
+    shop_notifier_show(notifier, title, message, NULL);
+    polyglue_provider_release(notifier);
 }
 ```
 
-🟦 **C++ · Read the Token**
+🟦 **C++ · Show a Notification**
 
 ```cpp
-auto token = polyglue::ServiceRegistry::get<shop::TokenStore>()->token();
+polyglue::ServiceRegistry::get<shop::Notifier>()->show("Order shipped", "Your coffee is on its way.");
 ```
 
-🍎 **Swift · Read the Token**
+🍎 **Swift · Show a Notification**
 
 ```swift
-let token = try ServiceRegistry.get(TokenStore.self).token()
+try ServiceRegistry.get(Notifier.self).show(title: "Order shipped", message: "Your coffee is on its way.")
 ```
 
-🅾️ **Objective-C · Read the Token**
+🅾️ **Objective-C · Show a Notification**
 
 ```objc
-NSString *token = [[ShopTokenStoreService getWithError:&error] tokenWithError:&error];
+[[ShopNotifierService getWithError:&error] show:@"Order shipped" message:@"Your coffee is on its way." error:&error];
 ```
 
-🤖 **Kotlin · Read the Token**
+🤖 **Kotlin · Show a Notification**
 
 ```kotlin
-import com.example.shop.TokenStore
+import com.example.shop.Notifier
 import com.example.shop.get
 import polyglue.support.ServiceRegistry
 
-val token = ServiceRegistry.get(TokenStore::class).token()
+ServiceRegistry.get(Notifier::class).show("Order shipped", "Your coffee is on its way.")
 ```
 
-☕ **Java · Read the Token**
+☕ **Java · Show a Notification**
 
 ```java
-String token = ServiceRegistry.get(TokenStore.class).token();
+ServiceRegistry.get(Notifier.class).show("Order shipped", "Your coffee is on its way.");
 ```
 
-🎯 **Dart · Read the Token**
+🎯 **Dart · Show a Notification**
 
 ```dart
-final token = ServiceRegistry.get<TokenStore>().token();
+ServiceRegistry.get<Notifier>().show('Order shipped', 'Your coffee is on its way.');
 ```
 
-🟨 **TypeScript · Read the Token**
+🟨 **TypeScript · Show a Notification**
 
 ```ts
-const token = ServiceRegistry.get(TokenStore).token();
+ServiceRegistry.get(Notifier).show("Order shipped", "Your coffee is on its way.");
 ```
 
-🐍 **Python · Read the Token**
+🐍 **Python · Show a Notification**
 
 ```python
-token = ServiceRegistry.get(TokenStore).token()
+ServiceRegistry.get(Notifier).show("Order shipped", "Your coffee is on its way.")
 ```
 
-🟪 **C# · Read the Token**
+🟪 **C# · Show a Notification**
 
 ```csharp
-var token = ServiceRegistry.Get<TokenStore>().Token();
+ServiceRegistry.Get<Notifier>().Show("Order shipped", "Your coffee is on its way.");
 ```
 
 [Create an Implementation on First Use](cross-layer-calls.md#-create-an-implementation-on-first-use) has every rule in one place.
@@ -1582,23 +1554,23 @@ var response = await client.FetchAsync("https://example.com");
 
 ## 🔁 Implement an Async Operation
 
-Any language can implement an async operation too. Here the HTTP client asks for a fresh access token, and whichever language owns the sign-in puts its `TokenRefresher` in the service slot.
+Any language can implement an async operation too. Here the shop asks the delivery company when an order will arrive. The answer takes a while, so the operation is async, and whichever language talks to the delivery company puts its `DeliveryEstimator` in the service slot.
 
-📄 **IDL · Describe the Token Refresher**
+📄 **IDL · Describe the Delivery Estimator**
 
 ```idl
-/// Gives the HTTP client a fresh access token.
-interface TokenRefresher +cpp +c +swift +objc +kotlin +java +dart +js {
-    async refresh(): string;
+/// Asks the delivery company when an order arrives.
+interface DeliveryEstimator +cpp +c +swift +objc +kotlin +java +dart +js {
+    async estimate(): string;
 }
 ```
 
-⚙️ **C · Implement the Token Refresher**
+⚙️ **C · Implement the Delivery Estimator**
 
 ```c
-static polyglue_status POLYGLUE_CALL refresh(void* cookie, polyglue_token completion, polyglue_token execution) {
+static polyglue_status POLYGLUE_CALL estimate(void* cookie, polyglue_token completion, polyglue_token execution) {
     (void)cookie;
-    shop_token_refresher_refresh_complete(completion, (polyglue_bytes_view){(const uint8_t*)"secret", 6});
+    shop_delivery_estimator_estimate_complete(completion, (polyglue_bytes_view){(const uint8_t*)"Tomorrow", 8});
     polyglue_async_execution_end(execution);
     polyglue_async_execution_release(execution);
     polyglue_async_completion_release(completion);
@@ -1606,90 +1578,90 @@ static polyglue_status POLYGLUE_CALL refresh(void* cookie, polyglue_token comple
 }
 ```
 
-🟦 **C++ · Implement the Token Refresher**
+🟦 **C++ · Implement the Delivery Estimator**
 
 ```cpp
-class CppTokenRefresher final : public shop::TokenRefresher::Provider {
+class CppDeliveryEstimator final : public shop::DeliveryEstimator::Provider {
    public:
-    void refresh(polyglue::Completion<std::string> completion) override { (void)completion.complete(std::string("secret")); }
+    void estimate(polyglue::Completion<std::string> completion) override { (void)completion.complete(std::string("Tomorrow")); }
 };
 
-polyglue::ServiceRegistry::set<shop::TokenRefresher>(std::make_shared<CppTokenRefresher>());
+polyglue::ServiceRegistry::set<shop::DeliveryEstimator>(std::make_shared<CppDeliveryEstimator>());
 ```
 
-🍎 **Swift · Implement the Token Refresher**
+🍎 **Swift · Implement the Delivery Estimator**
 
 ```swift
-final class SwiftTokenRefresher: TokenRefresher {
-    func refresh() async throws -> String { "secret" }
+final class SwiftDeliveryEstimator: DeliveryEstimator {
+    func estimate() async throws -> String { "Tomorrow" }
 }
 
-try ServiceRegistry.set(TokenRefresher.self, SwiftTokenRefresher())
+try ServiceRegistry.set(DeliveryEstimator.self, SwiftDeliveryEstimator())
 ```
 
-🅾️ **Objective-C · Implement the Token Refresher**
+🅾️ **Objective-C · Implement the Delivery Estimator**
 
 ```objc
-@interface ObjcTokenRefresher : NSObject <ShopTokenRefresher>
+@interface ObjcDeliveryEstimator : NSObject <ShopDeliveryEstimator>
 @end
 
-@implementation ObjcTokenRefresher
-- (void)refreshWithCompletion:(void (^)(NSString *, NSError *))completion {
-    completion(@"secret", nil);
+@implementation ObjcDeliveryEstimator
+- (void)estimateWithCompletion:(void (^)(NSString *, NSError *))completion {
+    completion(@"Tomorrow", nil);
 }
 @end
 
-[ShopTokenRefresherService set:[[ObjcTokenRefresher alloc] init] error:&error];
+[ShopDeliveryEstimatorService set:[[ObjcDeliveryEstimator alloc] init] error:&error];
 ```
 
-🤖 **Kotlin · Implement the Token Refresher**
+🤖 **Kotlin · Implement the Delivery Estimator**
 
 ```kotlin
-class KotlinTokenRefresher : TokenRefresher {
-    override suspend fun refresh(): String = "secret"
+class KotlinDeliveryEstimator : DeliveryEstimator {
+    override suspend fun estimate(): String = "Tomorrow"
 }
 
 val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-ServiceRegistry.set(TokenRefresher::class, KotlinTokenRefresher(), scope)
+ServiceRegistry.set(DeliveryEstimator::class, KotlinDeliveryEstimator(), scope)
 ```
 
 Kotlin runs every call of an async service in the `CoroutineScope` you pass.
 
-☕ **Java · Implement the Token Refresher**
+☕ **Java · Implement the Delivery Estimator**
 
 ```java
-final class JavaTokenRefresher implements TokenRefresher {
+final class JavaDeliveryEstimator implements DeliveryEstimator {
     @Override
-    public CompletableFuture<String> refresh() {
-        return CompletableFuture.completedFuture("secret");
+    public CompletableFuture<String> estimate() {
+        return CompletableFuture.completedFuture("Tomorrow");
     }
 }
 
-ServiceRegistry.set(TokenRefresher.class, new JavaTokenRefresher());
+ServiceRegistry.set(DeliveryEstimator.class, new JavaDeliveryEstimator());
 ```
 
-🎯 **Dart · Implement the Token Refresher**
+🎯 **Dart · Implement the Delivery Estimator**
 
 ```dart
-final class DartTokenRefresher implements TokenRefresher {
+final class DartDeliveryEstimator implements DeliveryEstimator {
   @override
-  Future<String> refresh() async => 'secret';
+  Future<String> estimate() async => 'Tomorrow';
 }
 
-ServiceRegistry.set<TokenRefresher>(DartTokenRefresher());
+ServiceRegistry.set<DeliveryEstimator>(DartDeliveryEstimator());
 ```
 
-🟨 **TypeScript · Implement the Token Refresher**
+🟨 **TypeScript · Implement the Delivery Estimator**
 
 ```ts
-ServiceRegistry.set(TokenRefresher, { refresh: async () => "secret" });
+ServiceRegistry.set(DeliveryEstimator, { estimate: async () => "Tomorrow" });
 ```
 
-🐍 **Python · Implement the Token Refresher**
+🐍 **Python · Implement the Delivery Estimator**
 
 🚫 Python async operations are not generated yet.
 
-🟪 **C# · Implement the Token Refresher**
+🟪 **C# · Implement the Delivery Estimator**
 
 🚫 C# implementations of async operations are not generated yet. C# can call them, as the HTTP example shows.
 
