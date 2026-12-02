@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "library.hpp"
 
 namespace app::library {
 

@@ -1,7 +1,7 @@
 #ifndef OBJC_TASKS_CPP_HANDLE_HPP
 #define OBJC_TASKS_CPP_HANDLE_HPP
 
-#include <polyglue-native.hpp>
+#include <objc-tasks.hpp>
 
 #include <string>
 #include <utility>

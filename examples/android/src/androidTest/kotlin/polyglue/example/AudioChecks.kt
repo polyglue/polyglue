@@ -16,9 +16,9 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import polyglue.generated.playback.AudioPlayer
-import polyglue.generated.playback.clear
-import polyglue.generated.playback.set
+import playback.AudioPlayer
+import playback.clear
+import playback.set
 import polyglue.support.ServiceRegistry
 
 internal object AudioChecks {

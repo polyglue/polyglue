@@ -4,7 +4,7 @@
 #include <utility>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "catalog.hpp"
 
 namespace app::catalog::example {
 

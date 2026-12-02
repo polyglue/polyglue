@@ -4,7 +4,7 @@
 #include <polyglue/status-guard.hpp>
 
 #include "login-provider.hpp"
-#include "polyglue-native.hpp"
+#include "auth.hpp"
 
 namespace fixture {
 

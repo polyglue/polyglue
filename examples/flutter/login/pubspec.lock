@@ -9,6 +9,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.13.1"
+  auth:
+    dependency: "direct main"
+    description:
+      path: "../bundle/dart"
+      relative: true
+    source: path
+    version: "0.0.0"
   boolean_selector:
     dependency: transitive
     description:
@@ -231,13 +238,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.2.0"
-  polyglue_generated_auth:
-    dependency: "direct main"
-    description:
-      path: "../bundle/dart"
-      relative: true
-    source: path
-    version: "0.0.0"
   polyglue_support:
     dependency: transitive
     description:

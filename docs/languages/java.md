@@ -26,7 +26,7 @@ polyglue generate --config module.yaml
 The Java folder contains:
 
 - `java/`: the generated Java sources, in the package you chose.
-- `polyglue-java.cpp`: the JNI bridge. Compile it into your native library.
+- `ledger-java.cpp`: the JNI bridge. Compile it into your native library.
 - `support/java/`: PolyGlue Java helpers such as `ServiceRegistry` and `PolyGlueRuntimeError`.
 - `support/jni/`: the JNI support library.
 - `support/CMakeLists.txt`: the PolyGlue runtime.
@@ -47,7 +47,7 @@ Build the JNI bridge into one shared library with your C++ code.
 add_subdirectory("${POLYGLUE_LEDGER_JAVA_BUNDLE}/support" support)
 include("${POLYGLUE_LEDGER_JAVA_BUNDLE}/support/jni/jni-target.cmake")
 
-add_library(ledger-java SHARED "${POLYGLUE_LEDGER_JAVA_BUNDLE}/polyglue-java.cpp")
+add_library(ledger-java SHARED "${POLYGLUE_LEDGER_JAVA_BUNDLE}/ledger-java.cpp")
 target_link_libraries(ledger-java PRIVATE polyglue::cpp polyglue::jni ledger-fixture)
 ```
 

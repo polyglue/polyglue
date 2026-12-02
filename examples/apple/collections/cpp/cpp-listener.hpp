@@ -1,7 +1,7 @@
 #ifndef COLLECTIONS_CPP_LISTENER_HPP
 #define COLLECTIONS_CPP_LISTENER_HPP
 
-#include <polyglue-native.hpp>
+#include <collections.hpp>
 
 #include <cstdint>
 

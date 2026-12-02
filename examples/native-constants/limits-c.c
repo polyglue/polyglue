@@ -1,4 +1,4 @@
-#include "polyglue-native.h"
+#include "quotas.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -30,30 +30,30 @@ static int text_equals(polyglue_bytes_view view, const char *expected) {
 }
 
 /* Integer, enum and flags constants are constant expressions, so they size arrays and label cases. */
-_Static_assert(POLYGLUE_LIMITS_MAX_ITEMS == 128 && POLYGLUE_LIMITS_ALIAS == POLYGLUE_LIMITS_MAX_ITEMS, "constant expressions");
+_Static_assert(QUOTAS_MAX_ITEMS == 128 && QUOTAS_ALIAS == QUOTAS_MAX_ITEMS, "constant expressions");
 
 int main(void) {
-    uint8_t buffer[POLYGLUE_LIMITS_MAX_ITEMS] = {0};
+    uint8_t buffer[QUOTAS_MAX_ITEMS] = {0};
 
-    switch (POLYGLUE_LIMITS_DEFAULT_LEVEL) {
-        case POLYGLUE_LIMITS_ENUM_LEVEL_HIGH:
+    switch (QUOTAS_DEFAULT_LEVEL) {
+        case QUOTAS_LEVEL_HIGH:
             break;
         default:
             CHECK(0);
     }
 
     CHECK(sizeof buffer == 128 && buffer[127] == 0);
-    CHECK(POLYGLUE_LIMITS_SMALLEST == INT64_MIN && POLYGLUE_LIMITS_LARGEST == UINT64_MAX && POLYGLUE_LIMITS_TINY == INT8_MIN);
-    CHECK(POLYGLUE_LIMITS_ENABLED == 1 && POLYGLUE_LIMITS_WRITE_ACCESS == POLYGLUE_LIMITS_FLAGS_ACCESS_WRITE);
-    CHECK(double_bits(POLYGLUE_LIMITS_RATIO) == UINT64_C(0x3fb999999999999a));
-    CHECK(float_bits(POLYGLUE_LIMITS_NEGATIVE_ZERO) == UINT32_C(0x80000000));
-    CHECK(text_equals(POLYGLUE_LIMITS_NAME, "Ol\xc3\xa1 \"PolyGlue\" \?\?=") && text_equals(POLYGLUE_LIMITS_EMPTY, ""));
+    CHECK(QUOTAS_SMALLEST == INT64_MIN && QUOTAS_LARGEST == UINT64_MAX && QUOTAS_TINY == INT8_MIN);
+    CHECK(QUOTAS_ENABLED == 1 && QUOTAS_WRITE_ACCESS == QUOTAS_ACCESS_WRITE);
+    CHECK(double_bits(QUOTAS_RATIO) == UINT64_C(0x3fb999999999999a));
+    CHECK(float_bits(QUOTAS_NEGATIVE_ZERO) == UINT32_C(0x80000000));
+    CHECK(text_equals(QUOTAS_NAME, "Ol\xc3\xa1 \"PolyGlue\" \?\?=") && text_equals(QUOTAS_EMPTY, ""));
 
-    CHECK(POLYGLUE_LIMITS_PRIMES.count == 4 && POLYGLUE_LIMITS_PRIMES.data[3] == 7);
-    CHECK(POLYGLUE_LIMITS_NOTHING.count == 0 && POLYGLUE_LIMITS_NOTHING.data == NULL);
-    CHECK(POLYGLUE_LIMITS_WEIGHTS.count == 3 && double_bits(POLYGLUE_LIMITS_WEIGHTS.data[1]) == UINT64_C(0x8000000000000000) && POLYGLUE_LIMITS_WEIGHTS.data[2] == 1e308);
-    CHECK(POLYGLUE_LIMITS_LABELS.count == 3 && text_equals(POLYGLUE_LIMITS_LABELS.elements[1], "") && text_equals(POLYGLUE_LIMITS_LABELS.elements[2], "\xc3\xa7"));
-    CHECK(POLYGLUE_LIMITS_LEVELS.count == 2 && POLYGLUE_LIMITS_LEVELS.data[0] == POLYGLUE_LIMITS_ENUM_LEVEL_LOW);
+    CHECK(QUOTAS_PRIMES.count == 4 && QUOTAS_PRIMES.data[3] == 7);
+    CHECK(QUOTAS_NOTHING.count == 0 && QUOTAS_NOTHING.data == NULL);
+    CHECK(QUOTAS_WEIGHTS.count == 3 && double_bits(QUOTAS_WEIGHTS.data[1]) == UINT64_C(0x8000000000000000) && QUOTAS_WEIGHTS.data[2] == 1e308);
+    CHECK(QUOTAS_LABELS.count == 3 && text_equals(QUOTAS_LABELS.elements[1], "") && text_equals(QUOTAS_LABELS.elements[2], "\xc3\xa7"));
+    CHECK(QUOTAS_LEVELS.count == 2 && QUOTAS_LEVELS.data[0] == QUOTAS_LEVEL_LOW);
     puts("C constants passed");
     return 0;
 }

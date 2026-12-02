@@ -9,7 +9,7 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: 1.11.1
-  polyglue_generated_auth:
+  auth:
     path: ../bundle/dart
 dev_dependencies:
   flutter_lints: ^6.0.0

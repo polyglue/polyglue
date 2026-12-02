@@ -5,7 +5,7 @@
 #include <polyglue/stream-abi.hpp>
 #include <utility>
 
-#include "polyglue-native.hpp"
+#include "advanced.hpp"
 
 namespace app::advanced::fixture {
 
@@ -47,7 +47,7 @@ class CountPump {
 
     void offer() noexcept {
         while (storedNext <= storedLimit) {
-            const auto status = polyglue_advanced_stream_int64_offer(storedProducer, storedNext);
+            const auto status = advanced_stream_int64_offer(storedProducer, storedNext);
 
             if (status == POLYGLUE_NOT_READY) {
                 arm();

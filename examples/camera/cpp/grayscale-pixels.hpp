@@ -3,7 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <polyglue-native.hpp>
+#include <camera.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <span>
 

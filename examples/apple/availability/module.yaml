@@ -1,5 +1,5 @@
 module:
-  name: availability
+  name: optics
 sources: [availability.idl]
 targets:
   cpp:

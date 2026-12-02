@@ -90,7 +90,7 @@ PolyGlue writes one folder per target, by default `greetings/generated/cpp`, `gr
 The generated C++ interface is an abstract class. Implement it like any other C++ class.
 
 ```cpp
-#include "polyglue-native.hpp"
+#include "greetings.hpp"
 
 namespace app::greetings {
 
@@ -124,11 +124,11 @@ std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::st
 }
 ```
 
-Build it with CMake. The generated `support` folder has its own `CMakeLists.txt`, and the generated `polyglue-native.cpp` connects the static operations to the other languages, so compile it with your code.
+Build it with CMake. The generated `support` folder has its own `CMakeLists.txt`, and the generated `greetings.cpp` connects the static operations to the other languages, so compile it with your code.
 
 ```cmake
 add_subdirectory(greetings/generated/cpp/support polyglue-support)
-add_library(greetings-core STATIC greeter.cpp greetings/generated/cpp/polyglue-native.cpp)
+add_library(greetings-core STATIC greeter.cpp greetings/generated/cpp/greetings.cpp)
 target_include_directories(greetings-core PUBLIC greetings/generated/cpp)
 target_link_libraries(greetings-core PUBLIC polyglue::cpp)
 ```

@@ -108,83 +108,60 @@ CPP_IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 CLANG_MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
-# Runtime and helper names use these segments after polyglue_. Generated names always add segments after the prefix, so only a prefix of exactly polyglue and one of these segments can reproduce a runtime name, such as POLYGLUE_INVALID_ARGUMENT from module invalid and constant argument.
-RESERVED_C_SEGMENTS = frozenset(
-    {
-        "abi",
-        "array",
-        "async",
-        "attachment",
-        "bool",
-        "bridge",
-        "building",
-        "byte",
-        "bytes",
-        "cancel",
-        "cancellation",
-        "closed",
-        "context",
-        "contract",
-        "conversion",
-        "cpp",
-        "dart",
-        "data",
-        "date",
-        "deadline",
-        "default",
-        "destroy",
-        "drain",
-        "duplicate",
-        "error",
-        "executor",
+# The support library owns every C name that starts with polyglue_ or POLYGLUE_, so a generated prefix never takes that namespace.
+def reserved_c_prefix(prefix: str) -> bool:
+    return prefix == "polyglue" or prefix.startswith("polyglue_")
+
+
+# Generated files are named after their module in kebab-case, such as shop-cart.h for the module shop.cart.
+def module_file_stem(module: tuple[str, ...]) -> str:
+    return "-".join(module).replace("_", "-")
+
+
+# A bundle folder is an include path, so a header named like a C standard header, or like a POSIX or Apple SDK header that the C library includes, would replace it. File systems on Apple platforms and Windows ignore case, so Availability.h on Apple platforms counts as availability.h.
+STANDARD_HEADERS = frozenset(
+    [
+        "assert",
+        "availability",
+        "complex",
+        "ctype",
+        "errno",
+        "fenv",
         "float",
-        "from",
-        "generated",
-        "host",
-        "incompatible",
-        "internal",
-        "invalid",
-        "jni",
-        "lease",
-        "list",
-        "materialize",
-        "max",
-        "missing",
-        "mutable",
-        "not",
-        "notification",
-        "ok",
-        "owned",
-        "precision",
-        "private",
-        "provider",
-        "reentrant",
-        "resource",
-        "result",
-        "runtime",
-        "scalar",
-        "scheduler",
-        "stale",
-        "status",
-        "stream",
-        "submit",
-        "task",
-        "ticket",
+        "inttypes",
+        "iso646",
+        "limits",
+        "locale",
+        "math",
+        "pthread",
+        "sched",
+        "setjmp",
+        "signal",
+        "stdalign",
+        "stdarg",
+        "stdatomic",
+        "stdbit",
+        "stdbool",
+        "stdckdint",
+        "stddef",
+        "stdint",
+        "stdio",
+        "stdlib",
+        "stdnoreturn",
+        "string",
+        "tgmath",
+        "threads",
         "time",
-        "to",
-        "token",
-        "unavailable",
-        "unsupported",
-        "value",
-        "wasm",
-        "wrong",
-    }
+        "uchar",
+        "unistd",
+        "wchar",
+        "wctype",
+    ]
 )
 
 
-def reserved_c_prefix(prefix: str) -> bool:
-    parts = prefix.split("_")
-    return parts[0] == "polyglue" and (len(parts) == 1 or (len(parts) == 2 and parts[1] in RESERVED_C_SEGMENTS))
+def hides_standard_header(header: str) -> bool:
+    return not header.startswith("include/") and header.rsplit("/", 1)[-1].casefold() in STANDARD_HEADERS
 
 
 def valid_cpp_namespace(name: str) -> bool:

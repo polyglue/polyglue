@@ -1,7 +1,7 @@
 #ifndef MAILBOX_CPP_CLOCK_HPP
 #define MAILBOX_CPP_CLOCK_HPP
 
-#include <polyglue-native.hpp>
+#include <mailbox.hpp>
 
 #include <cstdint>
 

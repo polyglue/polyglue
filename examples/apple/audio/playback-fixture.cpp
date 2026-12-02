@@ -2,7 +2,7 @@
 #include <string>
 #include <utility>
 
-#include "polyglue-native.hpp"
+#include "playback.hpp"
 
 // The statics call the audio player service from C++, so a failure in the Swift player reaches the Swift caller with its own status.
 void playback::PlaybackFixture::play(std::string url) {

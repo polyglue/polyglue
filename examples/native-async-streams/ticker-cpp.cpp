@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "ticker.hpp"
 
 #include <polyglue/service-registry.hpp>
 

@@ -19,14 +19,14 @@ The Dart bundle contains:
 
 | Path | What it is |
 | --- | --- |
-| `dart/` | The Dart package. Its entry file is named after the package, so import `package:polyglue_generated_messages/polyglue_generated_messages.dart`. Its pubspec version is `module.version`, and an unversioned module has none. |
+| `dart/` | The Dart package. Its entry file is named after the package, so import `package:messages/messages.dart`. Its pubspec version is `module.version`, and an unversioned module has none. |
 | `dart-support/` | The `polyglue_support` package with the Dart runtime, versioned like the PolyGlue generator. The generated package depends on it with a path dependency. |
-| `polyglue-dart.cpp` | The FFI adapter. Compile it into your native library. |
-| `polyglue-native.h` | The shared C interface of the module. |
+| `messages-dart.cpp` | The FFI adapter. Compile it into your native library. |
+| `messages.h` | The shared C interface of the module. |
 | `support/` | The PolyGlue runtime as a CMake project. |
 | `polyglue-manifest.json`, `polyglue-abi.json` | Records of what was generated. You do not edit them. |
 
-The package name defaults to `polyglue_generated_<module>`. To choose another name, set it in `module.yaml`. See [configuration](../configuration.md).
+The package name defaults to the module name in snake_case. To choose another name, set it in `module.yaml`. See [configuration](../configuration.md).
 
 ```yaml
 targets:
@@ -36,13 +36,13 @@ targets:
 
 ### 2. Build the native library
 
-Add the runtime and the Dart support to your CMake project. Then build one shared library that holds your provider code and `polyglue-dart.cpp`. This is the pattern from [examples/dart/CMakeLists.txt](../../examples/dart/CMakeLists.txt).
+Add the runtime and the Dart support to your CMake project. Then build one shared library that holds your provider code and `messages-dart.cpp`. This is the pattern from [examples/dart/CMakeLists.txt](../../examples/dart/CMakeLists.txt).
 
 ```cmake
 add_subdirectory("${POLYGLUE_DART_BUNDLE}/support" support)
 include("${POLYGLUE_DART_BUNDLE}/support/dart/dart-target.cmake")
 
-add_library(messages-dart SHARED store-provider.cpp "${POLYGLUE_DART_BUNDLE}/polyglue-dart.cpp")
+add_library(messages-dart SHARED store-provider.cpp "${POLYGLUE_DART_BUNDLE}/messages-dart.cpp")
 target_include_directories(messages-dart PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_DART_BUNDLE}")
 target_link_libraries(messages-dart PRIVATE polyglue::dart)
 ```
@@ -62,7 +62,7 @@ Add the generated package to your app as a path dependency. It brings the `polyg
 
 ```yaml
 dependencies:
-  polyglue_generated_messages:
+  messages:
     path: ../bundle/dart
 ```
 
@@ -71,7 +71,7 @@ Open the library and attach the bindings. `NativeBindings.attach` checks that th
 ```dart
 import 'dart:ffi';
 
-import 'package:polyglue_generated_messages/polyglue_generated_messages.dart';
+import 'package:messages/messages.dart';
 
 final library = DynamicLibrary.open(path);
 final bindings = NativeBindings.attach(library);
@@ -115,7 +115,7 @@ Implement the interface in C++ with the generated C++ class and set it as the se
 #include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
 
-#include "polyglue-native.hpp"
+#include "messages.hpp"
 
 class StoreProvider final : public messages::Store {
    public:
@@ -187,7 +187,7 @@ The native function opens a `polyglue::dart::Entry` with the attachment and then
 #include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
 
-#include "polyglue-native.hpp"
+#include "messages.hpp"
 
 class StoreCheck {
    public:
@@ -261,13 +261,13 @@ Set `targets.dart.web: true` and the package also gets a Web implementation. It 
 targets:
   cpp: {namespace: app::journal}
   wasm: {}
-  dart: {package: polyglue_generated_journal, web: true}
+  dart: {package: journal, web: true}
 ```
 
 Generate the `wasm` and `cpp` bundles too and build the WASM module as the [JavaScript guide](javascript.md) shows. The page loads the module, then publishes the host that `dartWebHost` builds from the generated module and its bindings, and only then starts the compiled Dart program.
 
 ```js
-import * as module from "./wasm/polyglue-wasm.mjs";
+import * as module from "./wasm/journal.mjs";
 import createModule from "./journal-wasm.mjs";
 import { dartWebHost } from "./wasm/support/wasm/dart-web.mjs";
 
@@ -598,7 +598,7 @@ targets:
 
 Generate both modules, for example from a `polyglue.yaml` project file. The importing package depends on the imported package with a path dependency. All packages share the one `polyglue_support` package of the module that imports nothing. The paths come from each module's configured Dart output, so generate the imported module there.
 
-Build one native library with the support runtime once and the `polyglue-dart.cpp` of every module. Attach the bindings of the importing module. It also checks the contract of every module it imports. Both packages export a `NativeBindings` class, so import one of them with a prefix.
+Build one native library with the support runtime once and the `<module>-dart.cpp` file of every module. Attach the bindings of the importing module. It also checks the contract of every module it imports. Both packages export a `NativeBindings` class, so import one of them with a prefix.
 
 ```dart
 import 'package:app_library/app_library.dart';
@@ -791,7 +791,7 @@ services.set<Store>(LocalStore());
 services.get<Store>().reset();
 ```
 
-In a module named `shop`, the C bind function becomes `polyglue_shop_interface_key_store_bind`. `@cpp.name` changes only the C++ names.
+In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@cpp.name` changes only the C++ names.
 
 ## Not available yet
 

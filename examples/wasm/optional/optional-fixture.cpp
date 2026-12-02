@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "web-preferences.hpp"
 
 namespace web_preferences::fixture {
 

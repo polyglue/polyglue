@@ -4,7 +4,7 @@
 #include <string>
 #include <utility>
 
-#include "polyglue-native.hpp"
+#include "hub.hpp"
 
 #include <polyglue/service-registry.hpp>
 

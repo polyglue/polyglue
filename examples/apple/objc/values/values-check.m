@@ -11,24 +11,24 @@
 static void verifyCppProvider(void) {
     REQUIRE(set_cpp_value_store_service() == POLYGLUE_OK);
     NSError *error = nil;
-    id<PolyGlueMessagesStore> api = [PolyGlueMessagesStoreService getWithError:&error];
+    id<MessagesStore> api = [MessagesStoreService getWithError:&error];
     REQUIRE(api != nil && error == nil);
 
     const unichar characters[] = {0xfeff, 'e', 0x0301, 0, 0xd83d, 0xdca1};
     NSString *text = [NSString stringWithCharacters:characters length:6];
     NSMutableString *mutableText = [text mutableCopy];
-    PolyGlueMessagesHeader *header = [[PolyGlueMessagesHeader alloc] initWithText:mutableText active:YES];
+    MessagesHeader *header = [[MessagesHeader alloc] initWithText:mutableText active:YES];
     [mutableText setString:@"changed"];
     REQUIRE([header.text isEqualToString:text]);
 
     uint8_t buffer[32] = {0xff, 0, 0x80};
     NSData *expected = [NSData dataWithBytes:buffer length:sizeof(buffer)];
     NSData *input = [NSData dataWithBytesNoCopy:buffer length:sizeof(buffer) freeWhenDone:NO];
-    PolyGlueMessagesPacket *packet = [[PolyGlueMessagesPacket alloc] initWithPayload:input header:header];
+    MessagesPacket *packet = [[MessagesPacket alloc] initWithPayload:input header:header];
     buffer[0] = 0;
     REQUIRE([packet.payload isEqualToData:expected]);
 
-    PolyGlueMessagesPacket *value = [api echo:packet error:&error];
+    MessagesPacket *value = [api echo:packet error:&error];
     REQUIRE([value isEqual:packet] && value.hash == packet.hash);
     REQUIRE([value.header.text isEqualToString:text] && [value.payload isEqualToData:expected]);
     REQUIRE([[api text:text error:&error] isEqualToString:text]);
@@ -43,20 +43,20 @@ static void verifyCppProvider(void) {
     NSString *invalid = [NSString stringWithCharacters:&surrogate length:1];
     REQUIRE([api text:invalid error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
 
-    PolyGlueMessagesHeader *composed = [[PolyGlueMessagesHeader alloc] initWithText:@"é" active:YES];
-    PolyGlueMessagesHeader *decomposed = [[PolyGlueMessagesHeader alloc] initWithText:@"é" active:YES];
+    MessagesHeader *composed = [[MessagesHeader alloc] initWithText:@"é" active:YES];
+    MessagesHeader *decomposed = [[MessagesHeader alloc] initWithText:@"é" active:YES];
     REQUIRE(![composed isEqual:decomposed]);
 }
 
 static void verifyObjcProvider(void) {
     NSError *error = nil;
-    REQUIRE([PolyGlueMessagesStoreService set:[[ObjcStore alloc] init] error:&error]);
+    REQUIRE([MessagesStoreService set:[[ObjcStore alloc] init] error:&error]);
     REQUIRE(verify_value_store_service() == POLYGLUE_OK);
 
-    id<PolyGlueMessagesStore> api = [PolyGlueMessagesStoreService getWithError:&error];
+    id<MessagesStore> api = [MessagesStoreService getWithError:&error];
     REQUIRE(api != nil && error == nil);
     REQUIRE([api text:@"invalid Objective-C result" error:&error] == nil && error.code == PolyGlueStatusInvalidDescriptor);
-    REQUIRE([PolyGlueMessagesStoreService clearWithError:&error]);
+    REQUIRE([MessagesStoreService clearWithError:&error]);
 }
 
 int main(void) {

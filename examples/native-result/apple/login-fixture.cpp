@@ -1,6 +1,6 @@
 #include "../../apple/fixture-status.hpp"
 #include "../managed-fixture.h"
-#include "polyglue-native.hpp"
+#include "auth.hpp"
 
 using polyglue::example::FixtureStatus;
 

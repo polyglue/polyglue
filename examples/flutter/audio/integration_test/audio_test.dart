@@ -5,7 +5,7 @@ import 'package:polyglue_flutter_audio/audio_page.dart';
 import 'package:polyglue_flutter_audio/audio_session.dart';
 import 'package:polyglue_flutter_audio/owner_layers.dart';
 import 'package:polyglue_flutter_audio/tone.dart';
-import 'package:polyglue_generated_playback/polyglue_generated_playback.dart';
+import 'package:playback/playback.dart';
 
 Future<void> _expectStatus(WidgetTester tester, String message) async {
   final expected = find.text(message);

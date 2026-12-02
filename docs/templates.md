@@ -268,7 +268,7 @@ Every template can also use these helpers:
 | `swift/lists.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/module.modulemap.jinja` | `swift` | One file per module | `swift_module` |
 | `swift/optional.swift.jinja` | `swift` | Partial | The including template's variables |
-| `swift/package.swift.jinja` | `swift` | One file per module without Swift dependencies | `excluded`, `swift_module` |
+| `swift/package.swift.jinja` | `swift` | One file per module without Swift dependencies | `excluded`, `source`, `swift_module` |
 | `swift/record-lists.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/results.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/variant.swift.jinja` | `swift` | Partial | The including template's variables |

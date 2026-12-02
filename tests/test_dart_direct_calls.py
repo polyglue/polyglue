@@ -38,36 +38,36 @@ def compiler(root: Path, source: str = GREETINGS) -> Compiler:
 def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(tmp_path):
     compiler(tmp_path).generate("dart", tmp_path / "dart")
     src = tmp_path / "dart/dart/lib/src"
-    greeter = (src / "polyglue_greetings_interface_greeter.dart").read_text(encoding="utf-8")
-    greeter_adapter = (src / "polyglue_greetings_interface_greeter_adapter.dart").read_text(encoding="utf-8")
-    listener = (src / "polyglue_greetings_interface_listener.dart").read_text(encoding="utf-8")
-    listener_adapter = (src / "polyglue_greetings_interface_listener_adapter.dart").read_text(encoding="utf-8")
+    greeter = (src / "greetings_greeter.dart").read_text(encoding="utf-8")
+    greeter_adapter = (src / "greetings_greeter_adapter.dart").read_text(encoding="utf-8")
+    listener = (src / "greetings_listener.dart").read_text(encoding="utf-8")
+    listener_adapter = (src / "greetings_listener_adapter.dart").read_text(encoding="utf-8")
     bindings = (src / "native_bindings.dart").read_text(encoding="utf-8")
-    glue = (tmp_path / "dart/polyglue-dart.cpp").read_text(encoding="utf-8")
+    glue = (tmp_path / "dart/greetings-dart.cpp").read_text(encoding="utf-8")
 
-    assert body(greeter) == "export 'polyglue_greetings_interface_greeter_adapter.dart' show Greeter;\n"
+    assert body(greeter) == "export 'greetings_greeter_adapter.dart' show Greeter;\n"
     assert "abstract final class Greeter {" in greeter_adapter
     assert "static Greeter create(String prefix) => polyglueStaticGreeterCreate(prefix);" in greeter_adapter
-    assert "bridge.invokeStatic('polyglue_dart_invoke_polyglue_greetings_static_greeter_create', 1, true, 4, false" in greeter_adapter
+    assert "bridge.invokeStatic('polyglue_dart_invoke_greetings_greeter_create', 1, true, 4, false" in greeter_adapter
     assert "polyglueReadGreeter(polyglueExchange, output, 0)" in greeter_adapter
     assert "polyglueWriteListener(polyglueExchange, _arg1, input, 0);" in greeter_adapter
     assert "polyglueWriteGreeter(polyglueExchange, _arg1, input, 0);" in greeter_adapter
     assert "final class _Proxy extends Greeter {" in greeter_adapter
     assert "void close() => _owner.close();" in greeter_adapter
     assert "DartDispatch dispatchGreeter" not in greeter_adapter
-    assert "import 'polyglue_greetings_interface_greeter.dart';" not in greeter_adapter
+    assert "import 'greetings_greeter.dart';" not in greeter_adapter
     assert "abstract interface class Listener {" in listener
     assert "static int shared() => polyglueStaticListenerShared();" in listener
-    assert "import 'polyglue_greetings_interface_listener_adapter.dart';" in listener
-    assert "owner = exchange.bridge.bindProvider('polyglue_dart_bind_polyglue_greetings_interface_listener', dispatchListener(value));" in listener_adapter
+    assert "import 'greetings_listener_adapter.dart';" in listener
+    assert "owner = exchange.bridge.bindProvider('polyglue_dart_bind_greetings_listener', dispatchListener(value));" in listener_adapter
     assert "polyglueReadListener" not in listener_adapter
     assert "if (T == Listener) {" in bindings and "if (T == Greeter) {\n            _bridge.setService" not in bindings
-    assert "import 'polyglue_greetings_interface_greeter.dart';" not in bindings
-    assert "polyglue_dart_invoke_polyglue_greetings_static_greeter_create(polyglue_dart::Attachment* attachment, const std::uint64_t* arguments" in glue
-    assert "polyglue_greetings_static_greeter_version(&value, details);" in glue
-    assert "polyglue_dart_bind_polyglue_greetings_interface_listener(" in glue
-    assert "polyglue_dart_service_set_polyglue_greetings_interface_greeter(" not in glue
-    assert "polyglue_dart_service_set_polyglue_greetings_interface_store(" in glue
+    assert "import 'greetings_greeter.dart';" not in bindings
+    assert "polyglue_dart_invoke_greetings_greeter_create(polyglue_dart::Attachment* attachment, const std::uint64_t* arguments" in glue
+    assert "greetings_greeter_version(&value, details);" in glue
+    assert "polyglue_dart_bind_greetings_listener(" in glue
+    assert "polyglue_dart_service_set_greetings_greeter(" not in glue
+    assert "polyglue_dart_service_set_greetings_store(" in glue
 
 
 @pytest.mark.parametrize(

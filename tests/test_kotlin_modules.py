@@ -24,8 +24,8 @@ def test_kotlin_refers_to_dependency_declarations_through_their_own_package_and_
     portion = (output / "kotlin/app/kitchen/Portion.kt").read_text(encoding="utf-8")
     binding = (output / "kotlin/app/kitchen/KitchenBinding.kt").read_text(encoding="utf-8")
     lists = (output / "kotlin/app/kitchen/_polyglue-record-lists.kt").read_text(encoding="utf-8")
-    glue = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
-    header = (output / "polyglue-native.h").read_text(encoding="utf-8")
+    glue = (output / "kitchen-kotlin.cpp").read_text(encoding="utf-8")
+    header = (output / "kitchen.h").read_text(encoding="utf-8")
 
     assert "val `item`: `app`.`pantry`.Item," in portion
     assert "`app`.`pantry`.Measure.fromRawValue(words[offset + 2].toInt())" in portion
@@ -33,8 +33,8 @@ def test_kotlin_refers_to_dependency_declarations_through_their_own_package_and_
     assert "`app`.`pantry`.ScaleBinding.write(`scale`, polyglueExchange)" in binding
     assert "return `app`.`pantry`.ScaleBinding.read(polyglueResult, 0, polyglueExchange)" in binding
     assert "items.add(`app`.`pantry`.polyglueReadItem(words, 0, bytes))" in lists
-    assert "static polyglue_status readPolygluePantryValueItem(" in glue
-    assert body(glue).startswith('#include "polyglue-native.h"')
+    assert "static polyglue_status readPantryItem(" in glue
+    assert body(glue).startswith('#include "kitchen.h"')
     assert "#include <app/pantry/pantry.h>" in header
     assert not (output / "kotlin/app/kitchen/Item.kt").exists()
 
@@ -49,6 +49,6 @@ def test_kotlin_bundle_publishes_its_header_under_the_include_prefix(tmp_path):
     Compiler.from_file(tmp_path / "pantry/module.yaml").generate("kotlin", output)
 
     assert (output / "include/app/pantry/pantry.h").is_file()
-    assert not (output / "polyglue-native.h").exists()
-    assert body((output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")).startswith('#include "include/app/pantry/pantry.h"')
+    assert not (output / "pantry.h").exists()
+    assert body((output / "pantry-kotlin.cpp").read_text(encoding="utf-8")).startswith('#include "include/app/pantry/pantry.h"')
     assert compiler.validate("kotlin").module == ("kitchen",)

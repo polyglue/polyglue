@@ -17,7 +17,7 @@ def test_kotlin_callbacks_are_function_types_that_cross_with_their_lifetime(tmp_
     callback = (directory / "ProgressBinding.kt").read_text(encoding="utf-8")
     watcher = (directory / "WatcherBinding.kt").read_text(encoding="utf-8")
     meter = (directory / "MeterBinding.kt").read_text(encoding="utf-8")
-    glue = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    glue = (output / "meter-kotlin.cpp").read_text(encoding="utf-8")
 
     assert "public typealias Progress = (`done`: kotlin.Long, `total`: kotlin.Long) -> kotlin.Boolean" in progress
     assert "val value = provider(input[0].toLong(), input[1].toLong())" in callback

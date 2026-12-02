@@ -8,7 +8,7 @@ import polyglue.example.inventory.Kind
 import polyglue.example.inventory.PolyGlueValue
 import polyglue.example.inventory.Shelf
 import polyglue.example.inventory.Visitor
-import polyglue.example.inventory.polyglueRead_polyglue_inventory_set_int32
+import polyglue.example.inventory.polyglueRead_inventory_set_int32
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 import java.nio.ByteBuffer
@@ -63,7 +63,7 @@ internal object InventoryChecks {
     // Native code that sends the same key twice is rejected, because a Kotlin set cannot hold both.
     private fun verifyDuplicates() {
         val packed = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN).putLong(2L).putLong(5L).putLong(5L).array()
-        val failure = runCatching { polyglueRead_polyglue_inventory_set_int32(packed) }.exceptionOrNull()
+        val failure = runCatching { polyglueRead_inventory_set_int32(packed) }.exceptionOrNull()
         check(failure is PolyGlueRuntimeError && failure.status == PolyGlueStatus.InvalidDescriptor)
     }
 }

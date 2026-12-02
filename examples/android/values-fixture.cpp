@@ -7,7 +7,7 @@
 
 namespace polyglue_jni = polyglue::jni;
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_generated_messages_StoreBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
+extern "C" JNIEXPORT jint JNICALL Java_messages_StoreBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
 
 namespace polyglue::example {
 
@@ -31,7 +31,7 @@ class PackedText {
             return polyglue_jni::Values::statusWord(found);
         }
 
-        const auto status = polyglue_jni::Values::writeToken(env, owner, token) ? Java_polyglue_generated_messages_StoreBinding_nativeInvoke(env, nullptr, owner, 1, input, inputBytes, output, outputBytes) : polyglue_jni::Values::statusWord(POLYGLUE_INTERNAL_ERROR);
+        const auto status = polyglue_jni::Values::writeToken(env, owner, token) ? Java_messages_StoreBinding_nativeInvoke(env, nullptr, owner, 1, input, inputBytes, output, outputBytes) : polyglue_jni::Values::statusWord(POLYGLUE_INTERNAL_ERROR);
         const auto released = polyglue_provider_release(token);
         return released == POLYGLUE_OK ? status : polyglue_jni::Values::statusWord(released);
     }

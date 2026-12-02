@@ -1,7 +1,7 @@
 #include <cstdlib>
 #include <memory>
 
-#include "polyglue-native.hpp"
+#include "async-example.hpp"
 
 #include <polyglue/service-registry.hpp>
 

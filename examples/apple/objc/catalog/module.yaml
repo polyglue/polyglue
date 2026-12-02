@@ -4,4 +4,4 @@ sources: [catalog.idl]
 targets:
   objc:
     module: CatalogBindings
-    prefix: PolyGlueCatalog
+    prefix: Catalog

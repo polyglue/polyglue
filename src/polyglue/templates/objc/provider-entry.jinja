@@ -1,7 +1,7 @@
 {% from "objc/value-conversions.jinja" import from_objc, to_objc %}
 {% from "objc/nominal-cast.jinja" import nominal_cast %}
 {% macro sync_entry(operation, profile, provider_type, call, label) %}
-    static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void *resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}, polyglue_error_details **details) noexcept {
+    static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void *resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}, polyglue_error_details **details) noexcept {
         @autoreleasepool {
             try {
                 @try {

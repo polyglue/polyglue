@@ -1,7 +1,7 @@
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:polyglue_generated_player/polyglue_generated_player.dart';
+import 'package:player/player.dart';
 
 import 'dart_media_player.dart';
 

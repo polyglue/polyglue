@@ -1,6 +1,6 @@
 #pragma once
 
-#import "polyglue-objc.h"
+#import "objc-options-objc.h"
 
-@interface ObjcOptionsStore : NSObject <PolyGlueOptionsOptionsStore>
+@interface ObjcOptionsStore : NSObject <OptionsOptionsStore>
 @end

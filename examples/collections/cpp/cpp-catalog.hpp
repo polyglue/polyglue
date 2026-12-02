@@ -1,7 +1,7 @@
 #ifndef COLLECTIONS_CPP_CATALOG_HPP
 #define COLLECTIONS_CPP_CATALOG_HPP
 
-#include <polyglue-native.hpp>
+#include <collections.hpp>
 
 #include <algorithm>
 #include <cstddef>

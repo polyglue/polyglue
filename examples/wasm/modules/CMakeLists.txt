@@ -5,7 +5,7 @@ project(PolyGlueWasmModules LANGUAGES C CXX)
 add_subdirectory("${POLYGLUE_DOMAIN_WASM}/support" support)
 include("${POLYGLUE_DOMAIN_WASM}/support/wasm/wasm-target.cmake")
 
-add_executable(accounts-wasm accounts/accounts.cpp "${POLYGLUE_ACCOUNTS_CPP}/include/app/accounts/accounts.cpp" "${POLYGLUE_DOMAIN_WASM}/polyglue-wasm.cpp" "${POLYGLUE_ACCOUNTS_WASM}/polyglue-wasm.cpp")
+add_executable(accounts-wasm accounts/accounts.cpp "${POLYGLUE_ACCOUNTS_CPP}/include/app/accounts/accounts.cpp" "${POLYGLUE_DOMAIN_WASM}/domain-wasm.cpp" "${POLYGLUE_ACCOUNTS_WASM}/accounts-wasm.cpp")
 target_include_directories(accounts-wasm PRIVATE "${POLYGLUE_DOMAIN_WASM}/include" "${POLYGLUE_ACCOUNTS_WASM}/include" "${POLYGLUE_DOMAIN_CPP}/include" "${POLYGLUE_ACCOUNTS_CPP}/include" accounts)
 target_link_libraries(accounts-wasm PRIVATE polyglue::wasm)
 target_compile_options(accounts-wasm PRIVATE -Wall -Wextra -Werror)

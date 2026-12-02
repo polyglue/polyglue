@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "arrays.hpp"
 
 class ListProvider final : public arrays::ListStore::Provider {
    public:

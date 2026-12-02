@@ -3,7 +3,7 @@
 #include <vector>
 
 #include "choices-fixture.h"
-#include "polyglue-native.hpp"
+#include "nominal-lists.hpp"
 
 #include <polyglue/service-registry.hpp>
 
@@ -69,7 +69,7 @@ using nominal_lists::check::ChoicesClient;
 
 // The C fixture takes C tickets, so the check passes it the runtime context and the service ticket of each implementation.
 int main() {
-    const auto key = polyglue_nominal_lists_interface_choices_service_key();
+    const auto key = nominal_lists_choices_service_key();
     polyglue_token context{};
     polyglue_token cOwner{};
     polyglue_token cppOwner{};

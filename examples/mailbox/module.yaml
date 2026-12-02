@@ -6,5 +6,4 @@ targets:
     namespace: app::mailbox
   swift:
     module: MailboxBindings
-  dart:
-    package: polyglue_generated_mailbox
+  dart: {}

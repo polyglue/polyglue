@@ -22,7 +22,7 @@ class InstanceNaming:
                 changes = {field.name: rename(getattr(value, field.name)) for field in fields(value)}
 
                 if isinstance(value, NativeType) and value.instance:
-                    stem = value.c_name.split("_value_", 1)[1]
+                    stem = value.c_name.removeprefix(f"{plan.prefix}_")
                     changes["cpp_name"] = "".join(part[:1].upper() + part[1:] for part in stem.split("_"))
 
                 if any(changes[name] is not getattr(value, name) for name in changes):

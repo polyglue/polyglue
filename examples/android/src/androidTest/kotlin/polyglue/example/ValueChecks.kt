@@ -1,11 +1,11 @@
 package polyglue.example
 
-import polyglue.generated.messages.Header
-import polyglue.generated.messages.Packet
-import polyglue.generated.messages.Store
-import polyglue.generated.messages.clear
-import polyglue.generated.messages.get
-import polyglue.generated.messages.set
+import messages.Header
+import messages.Packet
+import messages.Store
+import messages.clear
+import messages.get
+import messages.set
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 import polyglue.support.ServiceRegistry

@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "polyglue-native.h"
+#include "archive.h"
 
 #define CHECK(condition)                                                            \
     do {                                                                            \
@@ -13,30 +13,30 @@
 
 static polyglue_token stored = {{0, 0}, 0, 0};
 
-static polyglue_status POLYGLUE_CALL find(void* cookie, polyglue_bytes_view name, polyglue_submit_polyglue_archive_call_archive_find submit, void* resultCookie, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL find(void* cookie, polyglue_bytes_view name, archive_archive_find_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
-    return submit(resultCookie, name.size == 5 ? polyglue_archive_optional_data_ref_some(stored) : polyglue_archive_optional_data_ref_none());
+    return submit(resultCookie, name.size == 5 ? archive_optional_data_ref_some(stored) : archive_optional_data_ref_none());
 }
 
-static polyglue_status POLYGLUE_CALL load(void* cookie, polyglue_bytes_view name, polyglue_submit_polyglue_archive_call_archive_load submit, void* resultCookie, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL load(void* cookie, polyglue_bytes_view name, archive_archive_load_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
-    return submit(resultCookie, name.size == 5 ? polyglue_archive_result_8_data_ref_enum_failure_success(stored) : polyglue_archive_result_8_data_ref_enum_failure_failure(POLYGLUE_ARCHIVE_ENUM_FAILURE_MISSING));
+    return submit(resultCookie, name.size == 5 ? archive_result_8_data_ref_failure_success(stored) : archive_result_8_data_ref_failure_failure(ARCHIVE_FAILURE_MISSING));
 }
 
-static polyglue_status POLYGLUE_CALL all(void* cookie, polyglue_submit_polyglue_archive_call_archive_all submit, void* resultCookie, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL all(void* cookie, archive_archive_all_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)details;
 
     const polyglue_token items[3] = {stored, stored, stored};
-    const polyglue_archive_list_data_ref list = {items, 3};
+    const archive_list_data_ref list = {items, 3};
     (void)cookie;
     return submit(resultCookie, list);
 }
 
-static polyglue_status POLYGLUE_CALL total(void* cookie, polyglue_archive_list_data_ref chunks, uint64_t* result, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL total(void* cookie, archive_list_data_ref chunks, uint64_t* result, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
@@ -51,7 +51,7 @@ static polyglue_status POLYGLUE_CALL total(void* cookie, polyglue_archive_list_d
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL echo(void* cookie, polyglue_archive_optional_value_page page, polyglue_submit_polyglue_archive_call_archive_echo submit, void* resultCookie, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL echo(void* cookie, archive_optional_page page, archive_archive_echo_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
@@ -66,7 +66,7 @@ static void finish(polyglue_token completion, polyglue_token execution) {
 static polyglue_status POLYGLUE_CALL fetch(void* cookie, polyglue_token completion, polyglue_token execution, int32_t size) {
     (void)cookie;
     (void)size;
-    CHECK(polyglue_archive_async_loader_fetch_complete(completion, stored) == POLYGLUE_OK);
+    CHECK(archive_loader_fetch_complete(completion, stored) == POLYGLUE_OK);
     finish(completion, execution);
     return POLYGLUE_OK;
 }
@@ -76,7 +76,7 @@ static polyglue_status POLYGLUE_CALL measure(void* cookie, polyglue_token comple
     uint64_t second = 0;
     (void)cookie;
     CHECK(polyglue_data_size(data, &first) == POLYGLUE_OK && polyglue_data_size(extra, &second) == POLYGLUE_OK);
-    CHECK(polyglue_archive_async_loader_measure_complete(completion, first + second) == POLYGLUE_OK);
+    CHECK(archive_loader_measure_complete(completion, first + second) == POLYGLUE_OK);
     finish(completion, execution);
     return POLYGLUE_OK;
 }
@@ -87,7 +87,7 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 /* Each returned wrapper retains its DataRef owners, and its clear function releases them without copying the bytes. */
 int main(void) {
-    static const polyglue_archive_interface_archive_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_archive_interface_archive_table)}, find, load, all, total, echo};
+    static const archive_archive_table table = {{POLYGLUE_ABI_VERSION, sizeof(archive_archive_table)}, find, load, all, total, echo};
     static const uint8_t bytes[4] = {1, 2, 3, 4};
     polyglue_token context = {{0, 0}, 0, 0};
     polyglue_token owner = {{0, 0}, 0, 0};
@@ -98,40 +98,40 @@ int main(void) {
     uint64_t after = 0;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_data_copy(context, source, &stored) == POLYGLUE_OK);
-    CHECK(polyglue_archive_interface_archive_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
+    CHECK(archive_archive_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
     polyglue_data_copy_count(&before, NULL);
 
-    polyglue_owned_polyglue_archive_optional_data_ref found = {0, 0, {{0, 0}, 0, 0}};
-    CHECK(polyglue_archive_call_archive_find(owner, cover, &found, NULL) == POLYGLUE_OK && found.present == 1);
-    polyglue_owned_polyglue_archive_optional_data_ref_clear(&found);
-    CHECK(polyglue_archive_call_archive_find(owner, other, &found, NULL) == POLYGLUE_OK && found.present == 0);
-    polyglue_owned_polyglue_archive_optional_data_ref_clear(&found);
+    archive_optional_data_ref_owned found = {0, 0, {{0, 0}, 0, 0}};
+    CHECK(archive_archive_find(owner, cover, &found, NULL) == POLYGLUE_OK && found.present == 1);
+    archive_optional_data_ref_owned_clear(&found);
+    CHECK(archive_archive_find(owner, other, &found, NULL) == POLYGLUE_OK && found.present == 0);
+    archive_optional_data_ref_owned_clear(&found);
 
-    polyglue_owned_polyglue_archive_result_8_data_ref_enum_failure loaded = {0, 0, {{{0, 0}, 0, 0}}};
-    CHECK(polyglue_archive_call_archive_load(owner, cover, &loaded, NULL) == POLYGLUE_OK && loaded.tag == 0);
-    polyglue_owned_polyglue_archive_result_8_data_ref_enum_failure_clear(&loaded);
+    archive_result_8_data_ref_failure_owned loaded = {0, 0, {{{0, 0}, 0, 0}}};
+    CHECK(archive_archive_load(owner, cover, &loaded, NULL) == POLYGLUE_OK && loaded.tag == 0);
+    archive_result_8_data_ref_failure_owned_clear(&loaded);
 
-    polyglue_owned_polyglue_archive_list_data_ref listed = {NULL, 0};
-    CHECK(polyglue_archive_call_archive_all(owner, &listed, NULL) == POLYGLUE_OK && listed.count == 3);
-    const polyglue_archive_list_data_ref view = {listed.items, listed.count};
+    archive_list_data_ref_owned listed = {NULL, 0};
+    CHECK(archive_archive_all(owner, &listed, NULL) == POLYGLUE_OK && listed.count == 3);
+    const archive_list_data_ref view = {listed.items, listed.count};
     uint64_t size = 0;
-    CHECK(polyglue_archive_call_archive_total(owner, view, &size, NULL) == POLYGLUE_OK && size == 12);
-    polyglue_owned_polyglue_archive_list_data_ref_clear(&listed);
+    CHECK(archive_archive_total(owner, view, &size, NULL) == POLYGLUE_OK && size == 12);
+    archive_list_data_ref_owned_clear(&listed);
 
-    static const polyglue_archive_interface_loader_table loaderTable = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_archive_interface_loader_table)}, fetch, measure};
+    static const archive_loader_table loaderTable = {{POLYGLUE_ABI_VERSION, sizeof(archive_loader_table)}, fetch, measure};
     polyglue_token loader = {{0, 0}, 0, 0};
     polyglue_token operation = {{0, 0}, 0, 0};
     polyglue_token fetched = {{0, 0}, 0, 0};
-    CHECK(polyglue_archive_interface_loader_bind(context, &loaderTable, NULL, destroy, &loader) == POLYGLUE_OK);
-    CHECK(polyglue_archive_call_loader_fetch(context, loader, 3, &operation) == POLYGLUE_OK);
-    CHECK(polyglue_archive_async_loader_fetch_take(operation, &fetched) == POLYGLUE_OK && polyglue_data_size(fetched, &size) == POLYGLUE_OK && size == 4);
+    CHECK(archive_loader_bind(context, &loaderTable, NULL, destroy, &loader) == POLYGLUE_OK);
+    CHECK(archive_loader_fetch(context, loader, 3, &operation) == POLYGLUE_OK);
+    CHECK(archive_loader_fetch_take(operation, &fetched) == POLYGLUE_OK && polyglue_data_size(fetched, &size) == POLYGLUE_OK && size == 4);
     polyglue_data_clear(&fetched);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     uint64_t measured = 0;
     polyglue_token operation2 = {{0, 0}, 0, 0};
-    CHECK(polyglue_archive_call_loader_measure(context, loader, stored, stored, &operation2) == POLYGLUE_OK);
-    CHECK(polyglue_archive_async_loader_measure_take(operation2, &measured) == POLYGLUE_OK && measured == 8);
+    CHECK(archive_loader_measure(context, loader, stored, stored, &operation2) == POLYGLUE_OK);
+    CHECK(archive_loader_measure_take(operation2, &measured) == POLYGLUE_OK && measured == 8);
     CHECK(polyglue_async_operation_release(operation2) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(loader) == POLYGLUE_OK);
 

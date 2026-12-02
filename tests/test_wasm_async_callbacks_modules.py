@@ -10,7 +10,8 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples/wasm"
 
 def generate(config: Path, output: Path) -> tuple[str, str, str]:
     Compiler.from_file(config).generate("wasm", output)
-    return tuple((output / f"polyglue-wasm.{extension}").read_text(encoding="utf-8") for extension in ("mjs", "d.mts", "cpp"))
+    stem = next(output.glob("*-wasm.cpp")).name.removesuffix("-wasm.cpp")
+    return tuple((output / name).read_text(encoding="utf-8") for name in (f"{stem}.mjs", f"{stem}.d.mts", f"{stem}-wasm.cpp"))
 
 
 def module(tmp_path: Path, name: str, source: str, settings: str, dependencies: str = "") -> Path:
@@ -26,14 +27,14 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     js, types, cpp = generate(EXAMPLES / "tasks/module.yaml", tmp_path / "bundle")
 
     # A JavaScript caller starts the operation and takes the result after the readiness signal.
-    assert 'return bridge.invokeAsync(retained, "_polyglue_wasm_start_polyglue_tasks_call_scheduler_twice", "_polyglue_wasm_take_polyglue_tasks_call_scheduler_twice", 1, 1, false, false, (input, inputValues) => {' in js
+    assert 'return bridge.invokeAsync(retained, "_polyglue_wasm_start_tasks_scheduler_twice", "_polyglue_wasm_take_tasks_scheduler_twice", 1, 1, false, false, (input, inputValues) => {' in js
     assert "}, (output, outputValues) => outputValues.readText(0), []);" in js
     assert "twice(value: bigint): globalThis.Promise<bigint>;" in types
     assert "refuse(): globalThis.Promise<void>;" in types
     assert "run(job: Job): globalThis.Promise<string>;" in types
-    assert 'extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_polyglue_tasks_call_scheduler_twice(std::uint32_t owner, std::uint32_t arguments, std::uint32_t inputHandle, std::uint32_t pending, std::uint32_t key) {' in cpp
+    assert 'extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_tasks_scheduler_twice(std::uint32_t owner, std::uint32_t arguments, std::uint32_t inputHandle, std::uint32_t pending, std::uint32_t key) {' in cpp
     assert "return started == POLYGLUE_OK ? polyglue_wasm::AsyncWatch::start(operation, pending, key) : started;" in cpp
-    assert "return polyglue_private_polyglue_tasks_async_scheduler_twice_deliver(token, materialize, &delivery);" in cpp
+    assert "return polyglue_private_tasks_scheduler_twice_deliver(token, materialize, &delivery);" in cpp
     assert "#include <polyglue/wasm-async.hpp>" in cpp
 
     # An async start hands the provider no error details, because its failure travels through the completion, but it still names the operation.
@@ -41,14 +42,14 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     assert 'return provider->call(1, input, output, nullptr, nullptr, nullptr, "tasks.Worker.check");' in cpp
 
     # A JavaScript implementation receives its completion and execution after the argument words and settles them through finish.
-    assert 'bridge.serve(input.subarray(2, 10), "_polyglue_wasm_finish_polyglue_tasks_call_worker_run", 1, true, () => provider.run(polyglueArgument1), (value, output, outputValues) => {' in js
+    assert 'bridge.serve(input.subarray(2, 10), "_polyglue_wasm_finish_tasks_worker_run", 1, true, () => provider.run(polyglueArgument1), (value, output, outputValues) => {' in js
     assert "std::memcpy(input.data() + 2, &completion, sizeof(completion));" in cpp
     assert "std::memcpy(input.data() + 6, &execution, sizeof(execution));" in cpp
-    assert 'extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_polyglue_tasks_call_worker_run(std::uint32_t tokens, std::uint32_t status, std::uint32_t result, std::uint32_t outputHandle) {' in cpp
-    assert "(void)polyglue_tasks_async_worker_run_complete(completion, value);" in cpp
-    assert "(void)polyglue_tasks_async_worker_check_complete(completion);" in cpp
+    assert 'extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_tasks_worker_run(std::uint32_t tokens, std::uint32_t status, std::uint32_t result, std::uint32_t outputHandle) {' in cpp
+    assert "(void)tasks_worker_run_complete(completion, value);" in cpp
+    assert "(void)tasks_worker_check_complete(completion);" in cpp
     assert "(void)polyglue_async_completion_release(completion);" in cpp
-    assert "polyglue_wasm_finish_polyglue_tasks_call_scheduler" not in cpp
+    assert "polyglue_wasm_finish_tasks_scheduler" not in cpp
 
 
 def test_wasm_async_operations_lend_and_hand_over_interface_references(tmp_path):
@@ -69,10 +70,10 @@ def test_wasm_callbacks_are_functions_with_their_declared_lifetimes(tmp_path):
     assert "function polyglueCallableProgress(bridge, token) {" in js
     assert 'provider.watch(polyglueReceiveProgress(polyglueExchange, input, 0, "scoped"))' in js
     assert 'provider.hold(polyglueReceiveProgress(polyglueExchange, input, 0, "retained"))' in js
-    assert 'suffix: "polyglue_tasks_callback_progress"' not in js
-    assert "polyglue_wasm_lend_polyglue_tasks_callback_progress(" in cpp
-    assert "polyglue_wasm_service_set_polyglue_tasks_callback_progress" not in cpp
-    assert "polyglue_wasm_service_get_polyglue_tasks_callback_progress" not in cpp
+    assert 'suffix: "tasks_progress"' not in js
+    assert "polyglue_wasm_lend_tasks_progress(" in cpp
+    assert "polyglue_wasm_service_set_tasks_progress" not in cpp
+    assert "polyglue_wasm_service_get_tasks_progress" not in cpp
 
 
 def test_wasm_modules_import_the_helpers_of_their_dependencies(tmp_path):
@@ -99,9 +100,9 @@ def test_wasm_modules_import_the_helpers_of_their_dependencies(tmp_path):
     # The importing glue includes its own published header and carries the codecs of the dependency's values.
     assert "#include <app/accounts/accounts.h>" in cpp
     assert "polyglue_wasm_check_contract_accounts(std::uint64_t first" in cpp
-    assert "readPolyglueDomainValueUser(" in cpp
-    assert "readPolyglueAccountsValueAccount(" in cpp
-    assert "readPolyglueDomainResult" in cpp
+    assert "readDomainUser(" in cpp
+    assert "readAccountsAccount(" in cpp
+    assert "readDomainResult" in cpp
 
 
 def test_wasm_imports_need_the_dependency_include_prefix_and_a_portable_specifier(tmp_path):

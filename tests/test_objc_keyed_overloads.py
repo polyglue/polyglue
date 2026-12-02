@@ -24,17 +24,17 @@ OVERLOAD_CASES = [
 def test_sets_and_maps_become_foundation_collections_with_checked_keys(tmp_path):
     source = "enum Tier { Basic = 0, Gold = 1, }\nrecord Account { tags: set<string>; limits: map<Tier, int64>; notes: optional<map<string, optional<int32>>>; }\ninterface Ledger { groups(values: map<int32, set<string>>): map<int32, set<string>>; tiers(values: set<Tier>): set<Tier>; switches(values: set<bool>): set<bool>; first(values: set<uint64>): Result<set<uint64>, map<string, int64>>; }"
     objc = generate(tmp_path, source)
-    account = (objc / "polyglue-demo-value-account.h").read_text(encoding="utf-8")
-    ledger = (objc / "polyglue-demo-interface-ledger.h").read_text(encoding="utf-8")
+    account = (objc / "demo-account.h").read_text(encoding="utf-8")
+    ledger = (objc / "demo-ledger.h").read_text(encoding="utf-8")
     private = (objc / "records-private.h").read_text(encoding="utf-8")
 
     assert "@property (nonatomic, readonly, copy) NSSet<NSString *> *tags;" in account
     assert "@property (nonatomic, readonly, copy) NSDictionary<NSNumber *, NSNumber *> *limits;" in account
     assert "@property (nonatomic, readonly, nullable, copy) NSDictionary<NSString *, id> *notes;" in account
     assert "- (nullable NSDictionary<NSNumber *, NSSet<NSString *> *> *)groups:(NSDictionary<NSNumber *, NSSet<NSString *> *> *)arg1" in ledger
-    assert "- (nullable PolyGlueDemoUInt64SetStringInt64MapResult *)first:" in ledger
-    assert "capture.captureNominal<polyglue_demo_enum_tier>(value, polyglue_private_valid_polyglue_demo_enum_tier)" in private
-    assert "(polyglue_private_valid_polyglue_demo_enum_tier(value.items[index]) ? @(value.items[index]) : throw RuntimeError(Status::InvalidDescriptor))" in private
+    assert "- (nullable DemoUInt64SetStringInt64MapResult *)first:" in ledger
+    assert "capture.captureNominal<demo_tier>(value, polyglue_private_valid_demo_tier)" in private
+    assert "(polyglue_private_valid_demo_tier(value.items[index]) ? @(value.items[index]) : throw RuntimeError(Status::InvalidDescriptor))" in private
     assert "((value.items[index]) != 0 ? @YES : @NO)" in private
     assert "capture.captureBoolean(value)" in private
     assert "entry = [NSNull null];" in private
@@ -52,21 +52,21 @@ def test_objc_overloads_need_distinct_explicit_names(tmp_path, source, code, mes
 
 def test_objc_names_rename_methods_and_keep_the_c_contract(tmp_path):
     objc = generate(tmp_path, 'interface Finder { @objc.name("findByNumber") find(number: int64): string; @objc.name("findByName") find(name: string): int64; @objc.name("reset") clear(): void; }')
-    finder = (objc / "polyglue-demo-interface-finder.h").read_text(encoding="utf-8")
-    native = (objc.parent / "polyglue-native.h").read_text(encoding="utf-8")
+    finder = (objc / "demo-finder.h").read_text(encoding="utf-8")
+    native = (objc.parent / "demo.h").read_text(encoding="utf-8")
 
     assert "- (nullable NSString *)findByNumber:(int64_t)arg1 error:" in finder
     assert "- (BOOL)findByName:(NSString *)arg1 result:(int64_t *)result error:" in finder
     assert "- (BOOL)resetWithError:" in finder
-    assert "polyglue_demo_call_finder_find_int64(" in native
-    assert "polyglue_demo_call_finder_find_string(" in native
+    assert "demo_finder_find_int64(" in native
+    assert "demo_finder_find_string(" in native
 
 
 def test_support_like_type_names_are_free_unless_the_module_imports_them(tmp_path):
     objc = generate(tmp_path, "record Error { code: int32; }\nrecord FieldValue { name: string; }\nrecord PolyGlueValue { amount: int64; }\nrecord ObjcProvider { flag: bool; }\nrecord ObjcDate { day: int32; }\nrecord ServiceObservation { open: bool; }")
 
-    assert "NS_SWIFT_NAME(Error)" in (objc / "polyglue-demo-value-error.h").read_text(encoding="utf-8")
-    assert (objc / "polyglue-demo-value-poly-glue-value.h").is_file()
+    assert "NS_SWIFT_NAME(Error)" in (objc / "demo-error.h").read_text(encoding="utf-8")
+    assert (objc / "demo-poly-glue-value.h").is_file()
 
 
 @pytest.mark.parametrize(("source", "name"), [("record ObjcStatus { code: int32; }", "ObjcStatus"), ("record ObjcDate { day: date; }", "ObjcDate"), ("record ServiceObservation { open: bool; }\ninterface Store { open(): bool; }", "ServiceObservation"), ("record Self { value: int32; }", "Self")])

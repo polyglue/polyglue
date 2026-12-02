@@ -1,6 +1,6 @@
 import 'dart:ffi';
 
-import 'package:polyglue_generated_courier/polyglue_generated_courier.dart';
+import 'package:courier/courier.dart';
 
 void check(bool condition, String message) {
   if (!condition) {

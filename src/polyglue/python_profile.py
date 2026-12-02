@@ -6,6 +6,7 @@ from polyglue.instance_naming import InstanceNaming
 from polyglue.name_words import NAME_WORDS
 from polyglue.native_contract import contract_words
 from polyglue.native_interface import NativeInterface
+from polyglue.native_names import module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
@@ -21,11 +22,11 @@ RESERVED_MEMBERS = frozenset({"close", "polyglue_owned", "polyglue_release", "po
 
 # The Python target: a package of frozen dataclasses, enums, interface classes and service slots over one generated CPython extension. Values cross as the 64-bit words and byte slots of the shared word glue.
 class PythonProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, header: str = '"polyglue-native.h"') -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, header: str | None = None) -> None:
         plan = InstanceNaming.plan(plan)
         self.span = span
         self.package = package or "_".join(plan.module)
-        self.header = header
+        self.header = header or f'"{module_file_stem(plan.module)}.h"'
         # The extension module is a top-level module next to the package, so a build never writes into the generated output.
         self.extension = f"{self.package}_native"
         self.glue = plan
@@ -38,7 +39,7 @@ class PythonProfile:
         context = {"plan": plan, "profile": self}
         root = f"python/{self.package}"
         return {
-            "polyglue-python.cpp": environment.get_template("python/bindings.cpp.jinja").render(context).encode("utf-8"),
+            f"{module_file_stem(plan.module)}-python.cpp": environment.get_template("python/bindings.cpp.jinja").render(context).encode("utf-8"),
             f"{root}/__init__.py": b"",
             f"{root}/bindings.py": environment.get_template("python/bindings.py.jinja").render(context).encode("utf-8"),
             f"{root}/api.py": environment.get_template("python/api.py.jinja").render(context).encode("utf-8"),

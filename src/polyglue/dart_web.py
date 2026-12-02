@@ -9,6 +9,7 @@ from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
+from polyglue.output_files import add_output_file
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
@@ -108,10 +109,10 @@ class DartWebProfile:
         files = {"dart/lib/src/web/native_bindings.dart": environment.get_template("dart/web/bindings.dart.jinja").render(web=self, plan=plan).encode("utf-8")}
 
         for record in plan.records:
-            files[f"dart/lib/src/web/{record.type.c_name}.dart"] = record_template.render(record=record, profile=self.profile, web=self, members=members).encode("utf-8")
+            add_output_file(files, f"dart/lib/src/web/{record.type.c_name}.dart", record_template.render(record=record, profile=self.profile, web=self, members=members), self.profile.span)
 
         for interface in plan.interfaces:
-            files[f"dart/lib/src/web/{interface.c_name}.dart"] = interface_template.render(interface=interface, profile=self.profile, web=self).encode("utf-8")
+            add_output_file(files, f"dart/lib/src/web/{interface.c_name}.dart", interface_template.render(interface=interface, profile=self.profile, web=self), self.profile.span)
 
         return files
 

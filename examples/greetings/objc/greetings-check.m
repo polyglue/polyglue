@@ -3,19 +3,19 @@
 #import "objc-greeter-relay.h"
 #import "objc-greeting-listener.h"
 #import "objc-refusing-listener.h"
-#import "polyglue-objc.h"
+#import "greetings-objc.h"
 
 // Objective-C calls the C++ factory on the class itself and passes its own listener as an ordinary argument.
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
-        PolyGlueGreetingsGreeter *greeter = [PolyGlueGreetingsGreeter create:@"Hello" error:&error];
+        GreetingsGreeter *greeter = [GreetingsGreeter create:@"Hello" error:&error];
 
         if (greeter == nil) {
             return EXIT_FAILURE;
         }
 
-        PolyGlueGreetingsGreeting *greeting = [greeter greet:@"Ana" error:&error];
+        GreetingsGreeting *greeting = [greeter greet:@"Ana" error:&error];
 
         if (greeting == nil || ![greeting.text isEqualToString:@"Hello, Ana"]) {
             return EXIT_FAILURE;
@@ -28,7 +28,7 @@ int main(void) {
             return EXIT_FAILURE;
         }
 
-        PolyGlueGreetingsGreeting *relayed = [greeter relay:[[ObjcGreeterRelay alloc] init] name:@"Caio" error:&error];
+        GreetingsGreeting *relayed = [greeter relay:[[ObjcGreeterRelay alloc] init] name:@"Caio" error:&error];
 
         if (relayed == nil || ![relayed.text isEqualToString:@"Relayed, Caio"] || relayed.count != 2) {
             return EXIT_FAILURE;

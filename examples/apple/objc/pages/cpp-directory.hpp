@@ -1,7 +1,7 @@
 #ifndef OBJC_PAGES_CPP_DIRECTORY_HPP
 #define OBJC_PAGES_CPP_DIRECTORY_HPP
 
-#include <polyglue-native.hpp>
+#include <objc-pages.hpp>
 
 #include <memory>
 #include <string>

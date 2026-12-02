@@ -20,7 +20,7 @@ polyglue generate --config module.yaml
 The Kotlin folder contains:
 
 - `kotlin/`: the generated Kotlin sources, in the package you chose.
-- `polyglue-kotlin.cpp`: the JNI bridge. Compile it into your native library.
+- `demo-kotlin.cpp`: the JNI bridge. Compile it into your native library.
 - `support/kotlin/` and `support/kotlin-async/`: PolyGlue Kotlin helpers such as `ServiceRegistry` and `PolyGlueRuntimeError`.
 - `support/jni/`: the JNI support library.
 - `support/CMakeLists.txt`: the PolyGlue runtime.
@@ -50,7 +50,7 @@ Build one shared library with your C++ code, the JNI bridge and the PolyGlue run
 add_subdirectory(generated/kotlin/support polyglue-support)
 include(generated/kotlin/support/jni/jni-target.cmake)
 
-add_library(app-native SHARED generated/kotlin/polyglue-kotlin.cpp app-core.cpp)
+add_library(app-native SHARED generated/kotlin/demo-kotlin.cpp app-core.cpp)
 target_include_directories(app-native PRIVATE generated/cpp)
 target_link_libraries(app-native PRIVATE polyglue::cpp polyglue::jni)
 ```

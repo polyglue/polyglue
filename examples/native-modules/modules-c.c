@@ -14,19 +14,19 @@
 
 static const char name[] = "Ana";
 
-static polyglue_status POLYGLUE_CALL find(void* cookie, uint64_t id, polyglue_submit_polyglue_repository_call_users_find submit, void* resultCookie, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL find(void* cookie, uint64_t id, repository_users_find_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
-    const dom_value_user user = {id, {(const uint8_t*)name, sizeof(name) - 1}, 1};
+    const dom_user user = {id, {(const uint8_t*)name, sizeof(name) - 1}, 1};
     return submit(resultCookie, user);
 }
 
-static polyglue_status POLYGLUE_CALL save(void* cookie, polyglue_repository_value_account account, dom_enum_role* result, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL save(void* cookie, repository_account account, dom_role* result, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
-    *result = account.owner.active ? DOM_ENUM_ROLE_ADMIN : DOM_ENUM_ROLE_MEMBER;
+    *result = account.owner.active ? DOM_ROLE_ADMIN : DOM_ROLE_MEMBER;
     return POLYGLUE_OK;
 }
 
@@ -38,7 +38,7 @@ static polyglue_status POLYGLUE_CALL clock_now(void* cookie, int64_t* result, po
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL clock(void* cookie, polyglue_submit_polyglue_repository_call_users_clock submit, void* resultCookie, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL clock(void* cookie, repository_users_clock_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)details;
 
     return submit(resultCookie, *(const polyglue_token*)cookie);
@@ -47,7 +47,7 @@ static polyglue_status POLYGLUE_CALL clock(void* cookie, polyglue_submit_polyglu
 static polyglue_token streamScope = {0};
 
 // A stream of the domain module's records ends at once, so the caller receives a source whose stream is complete.
-static polyglue_status POLYGLUE_CALL updates(void* cookie, polyglue_submit_polyglue_repository_call_users_updates submit, void* resultCookie, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL updates(void* cookie, repository_users_updates_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)details;
 
     polyglue_token producer = {0};
@@ -64,36 +64,36 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 // A C caller of the repository module uses the domain module's separately generated types and interface.
 int main(void) {
-    static const polyglue_repository_interface_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_repository_interface_users_table)}, find, save, clock, updates};
-    static const dom_interface_clock_table clockTable = {{POLYGLUE_ABI_VERSION, sizeof(dom_interface_clock_table)}, clock_now};
+    static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates};
+    static const dom_clock_table clockTable = {{POLYGLUE_ABI_VERSION, sizeof(dom_clock_table)}, clock_now};
     polyglue_token context = {0};
     polyglue_token clockOwner = {0};
     polyglue_token users = {0};
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     streamScope = context;
-    CHECK(dom_interface_clock_bind(context, &clockTable, NULL, destroy, &clockOwner) == POLYGLUE_OK);
-    CHECK(polyglue_repository_interface_users_bind(context, &usersTable, &clockOwner, destroy, &users) == POLYGLUE_OK);
+    CHECK(dom_clock_bind(context, &clockTable, NULL, destroy, &clockOwner) == POLYGLUE_OK);
+    CHECK(repository_users_bind(context, &usersTable, &clockOwner, destroy, &users) == POLYGLUE_OK);
 
-    polyglue_owned_dom_value_user found = {0};
-    CHECK(polyglue_repository_call_users_find(users, 7, &found, NULL) == POLYGLUE_OK && found.id == 7 && found.active == 1);
-    polyglue_owned_dom_value_user_clear(&found);
+    dom_user_owned found = {0};
+    CHECK(repository_users_find(users, 7, &found, NULL) == POLYGLUE_OK && found.id == 7 && found.active == 1);
+    dom_user_owned_clear(&found);
 
-    const polyglue_repository_value_account account = {{9, {(const uint8_t*)name, 3}, 0}, DOM_ENUM_ROLE_ADMIN};
-    dom_enum_role role = 0;
-    CHECK(polyglue_repository_call_users_save(users, account, &role, NULL) == POLYGLUE_OK && role == DOM_ENUM_ROLE_MEMBER);
+    const repository_account account = {{9, {(const uint8_t*)name, 3}, 0}, DOM_ROLE_ADMIN};
+    dom_role role = 0;
+    CHECK(repository_users_save(users, account, &role, NULL) == POLYGLUE_OK && role == DOM_ROLE_MEMBER);
 
     polyglue_token returned = {0};
     int64_t now = 0;
-    CHECK(polyglue_repository_call_users_clock(users, &returned, NULL) == POLYGLUE_OK);
-    CHECK(dom_call_clock_now(returned, &now, NULL) == POLYGLUE_OK && now == 1700000000);
+    CHECK(repository_users_clock(users, &returned, NULL) == POLYGLUE_OK);
+    CHECK(dom_clock_now(returned, &now, NULL) == POLYGLUE_OK && now == 1700000000);
     polyglue_provider_clear(&returned);
 
     polyglue_token stream = {0};
     polyglue_token subscription = {0};
-    polyglue_repository_stream_dom_value_user_event event;
-    CHECK(polyglue_repository_call_users_updates(users, &stream, NULL) == POLYGLUE_OK && polyglue_stream_subscribe(stream, &subscription) == POLYGLUE_OK);
-    CHECK(polyglue_repository_stream_dom_value_user_take(subscription, &event) == POLYGLUE_OK && event.kind == POLYGLUE_STREAM_END && event.status == POLYGLUE_OK);
-    polyglue_repository_stream_dom_value_user_event_clear(&event);
+    repository_stream_dom_user_event event;
+    CHECK(repository_users_updates(users, &stream, NULL) == POLYGLUE_OK && polyglue_stream_subscribe(stream, &subscription) == POLYGLUE_OK);
+    CHECK(repository_stream_dom_user_take(subscription, &event) == POLYGLUE_OK && event.kind == POLYGLUE_STREAM_END && event.status == POLYGLUE_OK);
+    repository_stream_dom_user_event_clear(&event);
     polyglue_stream_clear(&subscription);
     polyglue_stream_clear(&stream);
 

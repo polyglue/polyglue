@@ -5222,6 +5222,7 @@ Found on 2026-12-01 while writing the documentation: a static such as `static sh
 - **Type:** refactor
 - **Priority:** critical
 - **Complexity:** 8
+- **Progress:** Generated names use the module prefix with no category words, Objective-C, Swift, Dart, Kotlin and Java defaults follow the module, and generated files are named after it. A shared symbol registry reports colliding C names and file names that differ only in case with `NATIVE_NAME`. Lint, 1146 tests at 100% coverage and the C, C++, Swift, Objective-C and Python bindings workflow steps pass locally on macOS. Hosted CI is the proof for Dart, Kotlin, Java, WASM, C#, Linux and Windows.
 
 #### Description
 

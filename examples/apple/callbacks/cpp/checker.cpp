@@ -2,7 +2,7 @@
 #include <memory>
 #include <string>
 
-#include "polyglue-native.hpp"
+#include "callbacks.hpp"
 
 namespace app::callbacks::example {
 

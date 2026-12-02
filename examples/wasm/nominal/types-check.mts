@@ -1,5 +1,5 @@
-import { Access, Envelope, Mode, Settings } from "./bundle/polyglue-wasm.mjs";
-import type { Configuration } from "./bundle/polyglue-wasm.mjs";
+import { Access, Envelope, Mode, Settings } from "./bundle/modes.mjs";
+import type { Configuration } from "./bundle/modes.mjs";
 
 export function configure(api: Configuration): Envelope {
     const flags: Access = Access.combine(Access.Read, Access.Remote);

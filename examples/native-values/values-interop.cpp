@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "messages.hpp"
 
 namespace messages::interop {
 
@@ -88,5 +88,5 @@ extern "C" polyglue_status verify_value_store_service(void) {
 }
 
 extern "C" polyglue_status get_value_store_service(polyglue_token* owner) {
-    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_get(polyglue_messages_interface_store_service_key(), owner);
+    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_get(messages_store_service_key(), owner);
 }

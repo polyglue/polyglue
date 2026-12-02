@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-#include "polyglue-native.hpp"
+#include "callbacks.hpp"
 
 namespace app::callbacks::example {
 

@@ -1,6 +1,6 @@
-import { Integers, PolyGlueError, PolyGlueStatus, Sample } from "./bundle/polyglue-wasm.mjs";
-import { Probe } from "./bundle/polyglue-wasm.mjs";
-import type { Bindings } from "./bundle/polyglue-wasm.mjs";
+import { Integers, PolyGlueError, PolyGlueStatus, Sample } from "./bundle/arithmetic.mjs";
+import { Probe } from "./bundle/arithmetic.mjs";
+import type { Bindings } from "./bundle/arithmetic.mjs";
 
 export function checkTypes(bindings: Bindings) {
     const provider: Probe = {

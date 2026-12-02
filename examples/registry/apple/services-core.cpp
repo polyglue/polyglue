@@ -1,6 +1,6 @@
 #include "../../apple/fixture-status.hpp"
 #include "../native/services-core.h"
-#include "polyglue-native.hpp"
+#include "services.hpp"
 
 #include <string>
 

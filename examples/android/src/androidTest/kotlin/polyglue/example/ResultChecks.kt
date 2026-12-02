@@ -4,11 +4,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import polyglue.generated.auth.LoginError
-import polyglue.generated.auth.LoginService
-import polyglue.generated.auth.clear
-import polyglue.generated.auth.get
-import polyglue.generated.auth.set
+import auth.LoginError
+import auth.LoginService
+import auth.clear
+import auth.get
+import auth.set
 import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus

@@ -13,7 +13,7 @@ static void await(void (^start)(dispatch_semaphore_t done)) {
 }
 
 // A declared token reaches C++ without cancel authority, and a cancelled token stops both a synchronous and an async call.
-static void checkDeclaredTokens(PolyGlueDownloadsDownloader *downloader) {
+static void checkDeclaredTokens(DownloadsDownloader *downloader) {
     NSError *error = nil;
     PolyGlueObjcCancellationSource *source = [[PolyGlueObjcCancellationSource alloc] initWithError:&error];
     CHECK(error == nil && source != nil && !source.token.cancelled);
@@ -47,7 +47,7 @@ static void checkDeclaredTokens(PolyGlueDownloadsDownloader *downloader) {
 }
 
 // The start companion cancels only its own operation, and the completion still runs exactly once.
-static void checkStartCompanion(PolyGlueDownloadsDownloader *downloader) {
+static void checkStartCompanion(DownloadsDownloader *downloader) {
     __block NSError *failure = nil;
     __block int count = 0;
     await(^(dispatch_semaphore_t done) {
@@ -78,7 +78,7 @@ static void checkStartCompanion(PolyGlueDownloadsDownloader *downloader) {
 }
 
 // C++ owns the source, the Objective-C watcher observes the token it receives, and an already cancelled token never enters the watcher.
-static void checkWatcher(PolyGlueDownloadsDownloader *downloader) {
+static void checkWatcher(DownloadsDownloader *downloader) {
     NSError *error = nil;
     ObjcWatcher *watcher = [[ObjcWatcher alloc] init];
     BOOL cancelled = YES;
@@ -90,13 +90,13 @@ static void checkWatcher(PolyGlueDownloadsDownloader *downloader) {
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
-        CHECK([PolyGlueDownloadsSetup installWithError:&error]);
-        PolyGlueDownloadsDownloader *downloader = [PolyGlueDownloadsDownloaderService getWithError:&error];
+        CHECK([DownloadsSetup installWithError:&error]);
+        DownloadsDownloader *downloader = [DownloadsDownloaderService getWithError:&error];
         CHECK(error == nil && downloader != nil);
         checkDeclaredTokens(downloader);
         checkStartCompanion(downloader);
         checkWatcher(downloader);
-        CHECK([PolyGlueDownloadsDownloaderService clearWithError:&error]);
+        CHECK([DownloadsDownloaderService clearWithError:&error]);
         printf("Objective-C cancellation passed\n");
     }
 

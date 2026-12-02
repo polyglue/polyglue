@@ -816,7 +816,7 @@ Status: JS/TS generates `Result` as a frozen object tagged by `ok`, typed as a d
 
 Status: Dart generates lists of enums and flags as `List<E>` read-only snapshots, converting each element through the type's `fromRawValue` or `fromBits` in both directions, and public constants as top-level camelCase declarations that are `const` when Dart evaluates them at compile time and otherwise `final` over unmodifiable values, with exact `BigInt` and float values. Dart also generates lists of records, variants, optionals and nested lists as read-only `List<T>` values. Each list crosses as one packed byte value in the layout of `polyglue::detail::RecordListWords`, which the JNI glue shares: the element count, then each element's words and the size and bytes of each of its byte slots. A variant is a `sealed class` with one `final class` per case named after the variant and the case. Dart also generates `set<K>` as a read-only `Set<K>` and `map<K, V>` as a read-only `Map<K, V>`, packed in the same layout as the list of their keys or of their entries, each a key followed by its value, and it rejects a repeated key that native code sends. Dart has no overloads, so every overload needs a distinct `@dart.name`, and generation fails otherwise. Lists of interface references, of records that hold them and map values with interface references are planned for Dart.
 
-Status: Objective-C generates `Result<T, E>` as an immutable class named after its types, such as `PolyGlueDemoBookFaultResult`, with `isSuccess`, `value`, `error` and success and failure constructors, so a business failure stays a result while a runtime failure is an `NSError`. Lists of enums and flags are `NSArray<NSNumber *>` with every element checked in both directions, and lists of records, interface references, optional elements and nested lists are `NSArray` of the generated objects with `NSNull` for an absent element, releasing every converted element when one fails. Public constants use the prefix and PascalCase: scalars, enums and flags are `static const` values with exact integer limits and float bits, and strings, lists and arrays are immutable objects created once. A variant is an immutable class with one factory per case, a `tag` enum and a payload property per case that is `nil` or zero for another case, and a tag the native side never declared fails with `InvalidDescriptor`. `date`, `timestamp` and `duration` are the support classes `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration` (Swift sees `ObjcDate`, `ObjcTimestamp` and `ObjcDuration`) with exact days, microseconds and nanoseconds, floor division for instants before 1970 and no dependence on the host time zone. Sets and maps are `NSSet` and `NSDictionary` with `NSNumber` for boolean, number and enum keys and values and `NSNull` for an absent optional value. Objective-C equality already keeps exact string, number and enum keys apart, so no key wrapper is needed, each key is checked on entry and a repeated key from the other language fails with `InvalidDescriptor`. Each overload of an operation needs its own `@objc.name`, and two methods that end with the same selector fail with `OBJC_NAME_COLLISION`. Variant payloads with interface references, callbacks or buffers and lists of temporal values are planned.
+Status: Objective-C generates `Result<T, E>` as an immutable class named after its types, such as `DemoBookFaultResult`, with `isSuccess`, `value`, `error` and success and failure constructors, so a business failure stays a result while a runtime failure is an `NSError`. Lists of enums and flags are `NSArray<NSNumber *>` with every element checked in both directions, and lists of records, interface references, optional elements and nested lists are `NSArray` of the generated objects with `NSNull` for an absent element, releasing every converted element when one fails. Public constants use the prefix and PascalCase: scalars, enums and flags are `static const` values with exact integer limits and float bits, and strings, lists and arrays are immutable objects created once. A variant is an immutable class with one factory per case, a `tag` enum and a payload property per case that is `nil` or zero for another case, and a tag the native side never declared fails with `InvalidDescriptor`. `date`, `timestamp` and `duration` are the support classes `PolyGlueDate`, `PolyGlueTimestamp` and `PolyGlueDuration` (Swift sees `ObjcDate`, `ObjcTimestamp` and `ObjcDuration`) with exact days, microseconds and nanoseconds, floor division for instants before 1970 and no dependence on the host time zone. Sets and maps are `NSSet` and `NSDictionary` with `NSNumber` for boolean, number and enum keys and values and `NSNull` for an absent optional value. Objective-C equality already keeps exact string, number and enum keys apart, so no key wrapper is needed, each key is checked on entry and a repeated key from the other language fails with `InvalidDescriptor`. Each overload of an operation needs its own `@objc.name`, and two methods that end with the same selector fail with `OBJC_NAME_COLLISION`. Variant payloads with interface references, callbacks or buffers and lists of temporal values are planned.
 
 Status: Swift generates lists of enums and flags as `[E]` crossing as raw values, with every element checked in both directions, and lists of records, interface references, optional elements and nested lists as Swift arrays. A Swift list with structured elements converts every element into an arena that keeps the copied bytes and lent providers alive until the native call returns and frees them when converting a later element fails. Public constants are module-level camelCase `let` values with exact integer limits and float bits, and list constants are Swift values that a copy cannot change.
 
@@ -1232,7 +1232,7 @@ file_header:                    # Module-wide generated file header (section 7.6
 
 targets:                        # Declared targets and their settings (section 6.8).
   c:
-    prefix: app_repository_     # Default: polyglue_<module>_.
+    prefix: app_repository      # Default: module segments in snake_case joined by "_".
     include_prefix: app/repository
     output: generated/c         # Default: generated/<target>, relative to this file.
   cpp:
@@ -1260,7 +1260,7 @@ targets:                        # Declared targets and their settings (section 6
     argument_labels:
       policy: parameter_names   # parameter_names, omit_first or omit_all.
   java:
-    package: com.app.repository # Default: polyglue.generated.<module>.
+    package: com.app.repository # Default: the module segments in snake_case, joined by `.`.
   kotlin:
     package: com.app.repository.kotlin  # Default in section 6.4.
     model_source: java          # Default: java when java is declared, otherwise kotlin.
@@ -1306,22 +1306,22 @@ targets:
 | `dependencies.<alias>.version` | No constraint | Accepted |
 | `targets.<id>` presence | No declared targets | Accepted for `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart` and `wasm`. Other target blocks planned |
 | `targets.<id>.output` | `generated/<target>` relative to the manifest. Plain directory names inside the module directory only. The CLI `--output` overrides it | Accepted |
-| `targets.c.prefix` | `polyglue_` followed by the module segments in snake_case. It prefixes every C ABI symbol, so it applies to every target of the module. `polyglue` is reserved | Accepted |
+| `targets.c.prefix` | The module segments in snake_case, joined by `_`. It prefixes every C ABI symbol, so it applies to every target of the module. `polyglue` and every prefix that starts with `polyglue_` are reserved for the support library | Accepted |
 | `targets.c.include_prefix`, `targets.cpp.include_prefix` | Files at the output root | Accepted. Publishes `include/<prefix>/<module>.h` and `.hpp` umbrella headers |
 | `targets.cpp.namespace` | Module segments in snake_case joined by `::` | Accepted |
 | `targets.objc.module` | Module name in PascalCase | Accepted |
-| `targets.objc.prefix` | `PolyGlue` followed by the module name in PascalCase. An empty string emits unprefixed names | Accepted |
+| `targets.objc.prefix` | The module name in PascalCase. An empty string emits unprefixed names | Accepted |
 | `targets.objc.swift_names.*` | `enabled`, `remove_prefix` and `remove_suffix` all `true` | Accepted |
 | `targets.swift.module` | Module name in PascalCase | Accepted |
 | `targets.swift.argument_labels.policy` | `parameter_names` | Accepted |
 | `targets.swift.model_source` | `objc` when `objc` is also declared, otherwise `swift` | Planned |
-| `targets.java.package` | `polyglue.generated.<module>` | Accepted |
-| `targets.kotlin.package` | `polyglue.generated.<module>`. When Java is also declared, the Java package plus `.kotlin` (section 9.5) | Accepted, including the paired default |
+| `targets.java.package` | The module segments in snake_case, joined by `.` | Accepted |
+| `targets.kotlin.package` | The module segments in snake_case, joined by `.`. When Java is also declared, the Java package plus `.kotlin` (section 9.5) | Accepted, including the paired default |
 | `targets.kotlin.model_source` | `java` when `java` is also declared, otherwise `kotlin` | Planned |
-| `targets.dart.package` | `polyglue_generated_<module>` | Accepted |
+| `targets.dart.package` | The module segments in snake_case, joined by `_` | Accepted |
 | `targets.flutter.package` | Dart package name plus `_flutter` | Planned |
 | `targets.python.package` | Module name in snake_case | Accepted |
-| `targets.csharp.namespace`, `targets.csharp.library` | Module name in PascalCase, and `polyglue-` plus the module name in kebab-case | Accepted. `targets.csharp.assembly` is planned |
+| `targets.csharp.namespace`, `targets.csharp.library` | Module name in PascalCase, and the module name in kebab-case | Accepted. `targets.csharp.assembly` is planned |
 | `targets.javascript.module`, `targets.typescript.module`, `targets.wasm.module` | Module name in kebab-case | Planned |
 | `targets.typescript.implementation_source` | `javascript` when `javascript` is also declared | Planned |
 | `naming.*`, `targets.<id>.naming.*` | Section 7.2 | Accepted for C++, Swift, Objective-C, Kotlin, Dart and JS/TS, with module-level naming that each target overrides one property at a time. C names follow only `@c.name` and the C ABI rules |
@@ -1471,13 +1471,13 @@ These are PolyGlue's defaults, not claims that every language enforces them. Var
 
 | Target | Source files | Default public scope for a module |
 | --- | --- | --- |
-| C | kebab-case `.h`, `.c` | Symbol prefix `polyglue_<module>_` with snake_case segments |
-| C++ | kebab-case `.hpp`, `.cpp` | Module-derived snake_case namespace |
-| Objective-C | PascalCase `.h`, `.mm` | PascalCase Clang module and prefix `PolyGlue<Module>` |
-| Swift | PascalCase `.swift` | Module-derived PascalCase Swift module |
-| Java, Kotlin | PascalCase `.java`, `.kt` | Package `polyglue.generated.<module>` |
+| C | kebab-case `.h`, `.c` named after the module, such as `shop.h` | Symbol prefix `<module>_` with snake_case segments, such as `shop_book` |
+| C++ | kebab-case `.hpp`, `.cpp` named after the module, such as `shop.hpp` | Module-derived snake_case namespace |
+| Objective-C | PascalCase `.h`, `.mm` | PascalCase Clang module and prefix, both `<Module>` |
+| Swift | One `.swift` source named after the module, such as `shop.swift` | Module-derived PascalCase Swift module |
+| Java, Kotlin | PascalCase `.java`, `.kt` | Package `<module>` in snake_case |
 | Python | snake_case `.py` | Module-derived snake_case package |
-| Dart, Flutter | snake_case `.dart` | Pub package `polyglue_generated_<module>` |
+| Dart, Flutter | snake_case `.dart` | Pub package `<module>` in snake_case |
 | C# | PascalCase `.cs` | Module-derived PascalCase namespace and assembly |
 | JS, TS | kebab-case `.js`, `.ts`, `.d.ts` | Module-derived kebab-case package |
 | WASM | kebab-case `.wasm` and adapter sources | Module ID |
@@ -1497,13 +1497,16 @@ naming:
   directories: kebab-case
 ```
 
-Status: the current profiles emit a fixed set of files per target, for example `polyglue-native.h` and `polyglue-native.hpp`. Per-declaration file planning and configurable naming are planned.
+Status: the current profiles emit a fixed set of files per target, named after the module, for example `shop.h` and `shop.hpp` for the module `shop`. Per-declaration file planning and configurable naming are planned.
 
 Rules for scopes:
 
 - A defining module owns its names. A consumer never derives a dependency's names from its own settings.
 - Never derive a reverse-DNS organization, registry owner or abbreviation from an arbitrary name. Where an ecosystem needs a real identity, the user sets it.
 - C and Objective-C keep configurable global-symbol prefixes because they prevent real link-time and runtime collisions. Internal stable ABI symbols use the ABI identity plan, not naming heuristics.
+- Names generated from a user's IDL never carry `polyglue`. The C prefix defaults to the module name, and C names carry no category words: a record is `shop_book`, an enum value is `SHOP_GENRE_NOVEL`, an interface table is `shop_cart_table`, an operation is `shop_cart_add`, and a composite type keeps its kind word, such as `shop_list_book` or `shop_optional_string`. Only the support library and private glue use `polyglue_` and `POLYGLUE_`, so a C prefix that is `polyglue` or starts with `polyglue_` is rejected.
+- Without category words, two declarations, or a declaration and a composite type, can derive one C name or one file name. Generation then fails with `NATIVE_NAME`, naming both owners, across every module that one header includes.
+- A bundle folder is an include path, so a header named after a module such as `limits` or `time` would hide the C standard header of that name. Generation fails with `NATIVE_NAME` unless the target publishes the header under `include_prefix`.
 - When Objective-C and Swift are both declared, they share one unsuffixed public module (section 9.5).
 - Java and Kotlin use distinct real packages only when independent callable artifacts must coexist (section 9.5).
 - There is no default interface `I` prefix, language-name prefix or static-helper suffix. Only C# adds `Async`, and only to genuinely async operations.
@@ -2020,7 +2023,7 @@ generated/dart/
 - Paths, filenames, extensions and import strings are configured through the target settings and naming rules in sections 6 and 7.
 - Tests cover separate source roots, imports between generated modules, Python import cycles, C++ forward declarations and valid package exports.
 
-Status: each current profile writes a fixed set of files with a `polyglue-manifest.json` into the target output directory, for example `polyglue-native.h` for C.
+Status: each current profile writes a fixed set of files with a `polyglue-manifest.json` into the target output directory, for example `shop.h` for C in the module `shop`.
 
 Status: a Swift bundle of a module without Swift dependencies is one Swift package. Its `Package.swift` declares a library product named after `targets.swift.module` and compiles the generated Swift, the `PolyGlue` support module and the PolyGlue runtime, which publishes the C headers as the `polyglue` Clang module, so a clean consumer depends on the folder, imports the module and links only its own C++ implementation, as `examples/greetings/swift` does in CI. A module that imports another Swift module gets no package yet, because both modules must share one `PolyGlue` support module. A Kotlin bundle carries `polyglue-integration.gradle`, a Gradle snippet that adds its Kotlin sources and, once per build, the Kotlin support sources of the same generator version, and the Android and desktop JVM examples apply it. A Dart package names its entry file after the package and takes its pubspec version from `module.version`, with no version for an unversioned module, while the `polyglue_support` package takes the generator version. The `javascript` and `typescript` target IDs with `package.json` metadata are planned.
 

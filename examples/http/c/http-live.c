@@ -3,7 +3,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "polyglue-native.h"
+#include "http.h"
 
 typedef struct Outcome {
     pthread_mutex_t lock;
@@ -35,15 +35,15 @@ int main(int argc, char** argv) {
     polyglue_token context = {0};
     polyglue_token client = {0};
     Outcome outcome = {PTHREAD_MUTEX_INITIALIZER, 0, POLYGLUE_OK, {{0, 0}, 0, 0}};
-    const polyglue_http_value_http_request request = {{(const uint8_t*)argv[1], strlen(argv[1])}, {(const uint8_t*)"GET", 3}, {NULL, 0}};
+    const http_http_request request = {{(const uint8_t*)argv[1], strlen(argv[1])}, {(const uint8_t*)"GET", 3}, {NULL, 0}};
     const struct timespec tick = {0, 10000000};
 
-    if (polyglue_runtime_context(&context) != POLYGLUE_OK || polyglue_http_static_http_client_create((polyglue_duration)30000000000, &client, NULL) != POLYGLUE_OK) {
+    if (polyglue_runtime_context(&context) != POLYGLUE_OK || http_http_client_create((polyglue_duration)30000000000, &client, NULL) != POLYGLUE_OK) {
         fprintf(stderr, "The HTTP client could not start\n");
         return 1;
     }
 
-    if (polyglue_http_async_http_client_request_start_completion(context, client, request, finished, &outcome) != POLYGLUE_OK) {
+    if (http_http_client_request_start_completion(context, client, request, finished, &outcome) != POLYGLUE_OK) {
         fprintf(stderr, "The request was rejected before it started\n");
         return 1;
     }
@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
     }
 
     int32_t status = 0;
-    polyglue_http_call_http_exchange_status(outcome.exchange, &status, NULL);
+    http_http_exchange_status(outcome.exchange, &status, NULL);
     printf("Live HTTP status %d\n", status);
     polyglue_provider_release(outcome.exchange);
     polyglue_provider_release(client);

@@ -1,7 +1,7 @@
 #ifndef COLLECTIONS_CPP_READER_HPP
 #define COLLECTIONS_CPP_READER_HPP
 
-#include <polyglue-native.hpp>
+#include <collections.hpp>
 
 #include <string>
 #include <utility>

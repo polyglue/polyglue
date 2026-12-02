@@ -8,7 +8,7 @@ def generate(tmp_path: Path, source: str) -> str:
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     Compiler.from_file(config).generate("swift", tmp_path / "swift")
-    return (tmp_path / "swift/polyglue-native.swift").read_text(encoding="utf-8")
+    return (tmp_path / "swift/demo.swift").read_text(encoding="utf-8")
 
 
 def test_swift_sets_and_maps_use_canonical_text_keys_and_reject_duplicates(tmp_path):
@@ -21,8 +21,8 @@ def test_swift_sets_and_maps_use_canonical_text_keys_and_reject_duplicates(tmp_p
     assert "public let tags: Swift.Dictionary<Swift.Int32, Tag>" in source
     assert "func totals(input: Swift.Dictionary<PolyGlueTextKey, Swift.Int64>) throws -> Swift.Dictionary<PolyGlueTextKey, Swift.Int64>" in source
     assert "let items = try value.map { (item) throws -> polyglue_bytes_view in arena.text(item.text) }" in source
-    assert "polyglue_demo_map_6_string_int64_entry(key: arena.text(entry.key.text), value: entry.value)" in source
-    assert "polyglue_demo_map_5_int32_value_tag_entry(key: entry.key, value: try polyglueToNative(entry.value, in: arena))" in source
+    assert "demo_map_6_string_int64_entry(key: arena.text(entry.key.text), value: entry.value)" in source
+    assert "demo_map_5_int32_tag_entry(key: entry.key, value: try polyglueToNative(entry.value, in: arena))" in source
     assert "let key = PolyGlueTextKey(try PolyGlueSupport.Values.text(item))" in source
     assert "guard result.insert(key).inserted else {" in source
     assert "guard result.updateValue(try polyglueFromNative(item.value), forKey: key) == nil else {" in source
@@ -33,11 +33,11 @@ def test_an_optional_set_follows_the_set_layout_it_embeds(tmp_path):
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
     (tmp_path / "demo.idl").write_text("interface Keys { maybe(input: optional<set<int16>>): optional<map<string, list<int32>>>; }", encoding="utf-8")
     plan = Compiler.from_file(config).generate("c", tmp_path / "c")
-    header = (tmp_path / "c/polyglue-native.h").read_text(encoding="utf-8")
+    header = (tmp_path / "c/demo.h").read_text(encoding="utf-8")
 
     assert plan
-    assert header.index("} polyglue_demo_set_int16;") < header.index("} polyglue_demo_optional_set_int16;")
-    assert header.index("} polyglue_demo_map_6_string_list_int32;") < header.index("} polyglue_demo_optional_map_6_string_list_int32;")
+    assert header.index("} demo_set_int16;") < header.index("} demo_optional_set_int16;")
+    assert header.index("} demo_map_6_string_list_int32;") < header.index("} demo_optional_map_6_string_list_int32;")
 
 
 def test_swift_overloads_differ_by_labels_or_types(tmp_path):

@@ -1,7 +1,7 @@
 #ifndef COLLECTIONS_SHAPE_FACTORY_HPP
 #define COLLECTIONS_SHAPE_FACTORY_HPP
 
-#include <polyglue-native.hpp>
+#include <collections.hpp>
 
 #include <cstdint>
 #include <optional>

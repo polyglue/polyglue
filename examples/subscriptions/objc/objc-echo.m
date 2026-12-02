@@ -2,7 +2,7 @@
 
 @implementation ObjcEcho
 
-- (PolyGlueSubscriptionsSubscription *)bounce:(PolyGlueSubscriptionsSubscription *)subscription error:(NSError **)error {
+- (SubscriptionsSubscription *)bounce:(SubscriptionsSubscription *)subscription error:(NSError **)error {
     if (![subscription.listener heard:@"bounced" error:error]) {
         return nil;
     }

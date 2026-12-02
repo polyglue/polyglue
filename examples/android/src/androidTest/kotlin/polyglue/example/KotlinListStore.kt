@@ -1,7 +1,7 @@
 package polyglue.example
 
-import polyglue.generated.arrays.ListStore
-import polyglue.generated.arrays.Series
+import arrays.ListStore
+import arrays.Series
 import polyglue.support.PolyGlueResult
 
 internal class KotlinListStore : ListStore {

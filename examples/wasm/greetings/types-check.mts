@@ -1,5 +1,5 @@
-import { Badge, Greeting, GreetingListener, Note, PolyGlueError, loadBindings } from "./bundle/polyglue-wasm.mjs";
-import type { Bindings, Greeter, GreeterRelay, PolyGlueErrorDetails } from "./bundle/polyglue-wasm.mjs";
+import { Badge, Greeting, GreetingListener, Note, PolyGlueError, loadBindings } from "./bundle/greetings.mjs";
+import type { Bindings, Greeter, GreeterRelay, PolyGlueErrorDetails } from "./bundle/greetings.mjs";
 
 export async function greet(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<number> {
     const bindings: Bindings = await loadBindings(createModule);

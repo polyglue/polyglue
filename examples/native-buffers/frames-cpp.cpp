@@ -1,4 +1,4 @@
-#include "polyglue-native.hpp"
+#include "imaging.hpp"
 
 #include <polyglue/service-registry.hpp>
 

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <polyglue-native.hpp>
+#include <tasks.hpp>
 #include <polyglue/service-registry.hpp>
 #include <string>
 #include <utility>

@@ -3,7 +3,7 @@
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
 
-#include "polyglue-native.hpp"
+#include "lists.hpp"
 
 namespace lists::fixture {
 

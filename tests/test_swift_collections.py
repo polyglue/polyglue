@@ -10,12 +10,12 @@ def generate(tmp_path: Path, source: str) -> str:
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
     (tmp_path / "demo.idl").write_text(source, encoding="utf-8")
     Compiler.from_file(config).generate("swift", tmp_path / "swift")
-    return (tmp_path / "swift/polyglue-native.swift").read_text(encoding="utf-8")
+    return (tmp_path / "swift/demo.swift").read_text(encoding="utf-8")
 
 
 def test_swift_constants_are_exact_camel_case_values(tmp_path):
     Compiler.from_file(ROOT / "examples/apple/collections/module.yaml").generate("swift", tmp_path / "swift")
-    source = (tmp_path / "swift/polyglue-native.swift").read_text(encoding="utf-8")
+    source = (tmp_path / "swift/collections.swift").read_text(encoding="utf-8")
 
     assert "public let maxItems: Swift.UInt32 = 128" in source
     assert "public let smallest: Swift.Int64 = -9223372036854775808" in source
@@ -38,13 +38,13 @@ def test_swift_enum_and_flags_lists_cross_as_validated_raw_values(tmp_path):
 def test_swift_record_lists_convert_elements_in_an_arena(tmp_path):
     source = generate(tmp_path, "record Player { name: string; } record Board { scores: list<optional<int32>>; rounds: list<list<int32>>; teams: list<list<Player>>; } interface Listener { heard(board: Board): void; } interface League { echo(board: Board): Board; all(listeners: list<Listener>): list<Listener>; }")
 
-    assert "package func polyglueToNative(_ value: Swift.Array<Swift.Array<Player>>, in arena: PolyGlueSupport.Arena) throws -> polyglue_demo_list_list_value_player {" in source
-    assert "package func polyglueToNative(_ value: Player, in arena: PolyGlueSupport.Arena) throws -> polyglue_demo_value_player {" in source
-    assert "polyglue_demo_value_player(name: arena.text(value.name))" in source
-    assert "polyglue_demo_optional_int32_some(value)" in source
-    assert "polyglue_private_array_polyglue_demo_list_int32(arena.array(item))" in source
+    assert "package func polyglueToNative(_ value: Swift.Array<Swift.Array<Player>>, in arena: PolyGlueSupport.Arena) throws -> demo_list_list_player {" in source
+    assert "package func polyglueToNative(_ value: Player, in arena: PolyGlueSupport.Arena) throws -> demo_player {" in source
+    assert "demo_player(name: arena.text(value.name))" in source
+    assert "demo_optional_int32_some(value)" in source
+    assert "polyglue_private_array_demo_list_int32(arena.array(item))" in source
     assert "(item: any Listener & Swift.Sendable) throws -> polyglue_token in arena.lend(try polyglueLend(item))" in source
-    assert "return polyglue_demo_list_value_player(items: arena.buffer(items), count: Swift.UInt64(items.count))" in source
-    assert "package func polyglueFromNative_polyglue_demo_list_value_player(_ value: polyglue_owned_polyglue_demo_list_value_player) throws -> Swift.Array<Player> {" in source
+    assert "return demo_list_player(items: arena.buffer(items), count: Swift.UInt64(items.count))" in source
+    assert "package func polyglueFromNative_demo_list_player(_ value: demo_list_player_owned) throws -> Swift.Array<Player> {" in source
     assert "guard value.count <= Swift.UInt64(Swift.Int.max), value.count == 0 || value.items != nil else {" in source
     assert source.count("package func polyglueToNative(_ value: Swift.Array<Player>, in arena: PolyGlueSupport.Arena)") == 1

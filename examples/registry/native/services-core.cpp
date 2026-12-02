@@ -4,7 +4,7 @@
 #include <polyglue/service-registry.hpp>
 
 #include "cpp-translator.hpp"
-#include "polyglue-native.hpp"
+#include "services.hpp"
 #include "services-core.h"
 
 namespace services::example {

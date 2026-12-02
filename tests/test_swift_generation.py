@@ -15,11 +15,11 @@ def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
     swift = tmp_path / "swift"
     native = tmp_path / "native"
 
-    assert compiler.generate("swift", swift) == ("native-abi/Widgets.h", "polyglue-abi.json", "polyglue-native.swift", "native-abi/module.modulemap", "Package.swift")
+    assert compiler.generate("swift", swift) == ("native-abi/Widgets.h", "polyglue-abi.json", "widgets.swift", "native-abi/module.modulemap", "Package.swift")
     compiler.generate("c", native)
 
-    assert (swift / "native-abi/Widgets.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
-    source = (swift / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert (swift / "native-abi/Widgets.h").read_bytes() == (native / "widgets.h").read_bytes()
+    source = (swift / "widgets.swift").read_text(encoding="utf-8")
     assert "public protocol Store: Swift.AnyObject" in source
     assert "func load(input: Widget, count: Swift.Int32) throws -> Widget" in source
     assert "public let `let`: Swift.Int16" in source
@@ -60,14 +60,14 @@ def test_swift_lowers_nominal_values_in_nested_records(tmp_path):
     compiler.generate("swift", output)
     compiler.generate("cpp", tmp_path / "cpp")
 
-    assert (output / "native-abi/Modes.h").read_bytes() == (tmp_path / "cpp" / "polyglue-native.h").read_bytes()
-    source = (output / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert (output / "native-abi/Modes.h").read_bytes() == (tmp_path / "cpp" / "modes.h").read_bytes()
+    source = (output / "modes.swift").read_text(encoding="utf-8")
     assert "public enum Mode: Swift.Int32, Swift.Sendable" in source
     assert "case `default` = -2147483648" in source and "case current = 7" in source
     assert "public struct Access: Swift.OptionSet, Swift.Sendable" in source
     assert "public static let none: Self = []" in source
     assert "public static let remote: Self = Self(rawValue: 2147483648)" in source
-    assert "package func polyglueFromNative(_ value: polyglue_modes_value_envelope) throws -> Envelope" in source
+    assert "package func polyglueFromNative(_ value: modes_envelope) throws -> Envelope" in source
     assert "func configure(input: Envelope) throws -> Envelope" in source
 
 
@@ -82,12 +82,12 @@ def test_swift_values_use_scoped_inputs_and_own_the_public_result(tmp_path):
     compiler.generate("swift", swift)
     compiler.generate("c", native)
 
-    assert (swift / "native-abi/Texts.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
+    assert (swift / "native-abi/Texts.h").read_bytes() == (native / "texts.h").read_bytes()
     assert (swift / "support/swift/PolyGlueValue.swift").is_file()
-    rendered = (swift / "polyglue-native.swift").read_text(encoding="utf-8")
+    rendered = (swift / "texts.swift").read_text(encoding="utf-8")
     assert "func combine(text: Swift.String, payload: Foundation.Data, model: Model) throws -> Model" in rendered
     assert "PolyGlueSupport.Values.withView(polyglueArg1) { polyglueView1 in\n            PolyGlueSupport.Values.withView(polyglueArg2) { polyglueView2 in\n                polyglueWithNative(polyglueArg3) { polyglueView3 in" in rendered
-    assert "defer { polyglue_owned_polyglue_texts_value_model_clear(&result) }" in rendered
+    assert "defer { texts_model_owned_clear(&result) }" in rendered
 
 
 def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp_path):
@@ -101,20 +101,20 @@ def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp
     compiler.generate("swift", swift)
     compiler.generate("c", native)
 
-    assert (swift / "native-abi/Demo.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
-    output = (swift / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert (swift / "native-abi/Demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    output = (swift / "demo.swift").read_text(encoding="utf-8")
     assert "public struct Track: Swift.Sendable" in output
     assert "func play(url: Swift.String) async throws" in output
     assert "func echo(input: Track) async throws -> Track" in output
     assert "func count() throws -> Swift.Int32" in output
     assert "let input1 = try PolyGlueSupport.Values.text(arg1)" in output
     assert "try await provider.play(url: input1)" in output
-    assert "polyglue_demo_async_player_echo_complete(completion, native)" in output
+    assert "demo_player_echo_complete(completion, native)" in output
     assert "polyglue_async_execution_end(execution)" in output
     assert "public protocol Player: Swift.AnyObject, Swift.Sendable" in output
     assert "public func connect" not in output and "public func bind" not in output
-    assert "polyglue_demo_async_player_echo_observing(context, owner, cancellation.token, polyglueView1, &operation)" in output
-    assert "polyglue_private_polyglue_demo_async_player_echo_deliver(operation, { cookie, _, value in" in output
+    assert "demo_player_echo_observing(context, owner, cancellation.token, polyglueView1, &operation)" in output
+    assert "polyglue_private_demo_player_echo_deliver(operation, { cookie, _, value in" in output
     assert (swift / "support/swift/PolyGlueAsyncNotification.swift").is_file()
     assert (swift / "support/swift/PolyGlueAsyncCancellation.swift").is_file()
 
@@ -130,8 +130,8 @@ def test_swift_results_share_the_c_abi_and_preserve_business_tags(tmp_path):
     compiler.generate("swift", swift)
     compiler.generate("c", native)
 
-    assert (swift / "native-abi/Auth.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
-    output = (swift / "polyglue-native.swift").read_text(encoding="utf-8")
+    assert (swift / "native-abi/Auth.h").read_bytes() == (native / "auth.h").read_bytes()
+    output = (swift / "auth.swift").read_text(encoding="utf-8")
     assert "public enum Fault: Swift.Int32, Swift.Sendable, Swift.Error" in output
     assert "func signIn() async throws -> Swift.Result<Session, Fault>" in output
     assert "func clear() throws -> Swift.Result<Swift.Void, Fault>" in output

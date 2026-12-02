@@ -2,7 +2,7 @@
 
 @implementation ObjcOptionsStore
 
-- (BOOL)select:(PolyGlueOptionsOptions *)input result:(PolyGlueOptionsOptions **)result error:(NSError **)error {
+- (BOOL)select:(OptionsOptions *)input result:(OptionsOptions **)result error:(NSError **)error {
     (void)error;
     *result = input;
     return YES;
@@ -26,29 +26,29 @@
     return YES;
 }
 
-- (BOOL)missingWithResult:(PolyGlueOptionsOptions **)result error:(NSError **)error {
+- (BOOL)missingWithResult:(OptionsOptions **)result error:(NSError **)error {
     (void)error;
     *result = nil;
     return YES;
 }
 
-- (PolyGlueOptionsUInt64Array *)exact:(PolyGlueOptionsUInt64Array *)input error:(NSError **)error {
+- (OptionsUInt64Array *)exact:(OptionsUInt64Array *)input error:(NSError **)error {
     (void)error;
 
     if (input.count == 1 && [input valueAtIndex:0] == 42) {
-        return (PolyGlueOptionsUInt64Array *)(id)[NSNull null];
+        return (OptionsUInt64Array *)(id)[NSNull null];
     }
 
     return input;
 }
 
-- (BOOL)samples:(PolyGlueOptionsFloat32Array *)input result:(PolyGlueOptionsFloat32Array **)result error:(NSError **)error {
+- (BOOL)samples:(OptionsFloat32Array *)input result:(OptionsFloat32Array **)result error:(NSError **)error {
     (void)error;
     *result = input;
     return YES;
 }
 
-- (PolyGlueOptionsSettings *)settings:(PolyGlueOptionsSettings *)input error:(NSError **)error {
+- (OptionsSettings *)settings:(OptionsSettings *)input error:(NSError **)error {
     (void)error;
     return input;
 }
@@ -58,7 +58,7 @@
     return [input isEqualToArray:@[@"reject"]] ? (NSArray<NSString *> *)(id)@[@42] : input;
 }
 
-- (PolyGlueOptionsBatch *)batch:(PolyGlueOptionsBatch *)input error:(NSError **)error {
+- (OptionsBatch *)batch:(OptionsBatch *)input error:(NSError **)error {
     (void)error;
     return input;
 }
@@ -73,7 +73,7 @@
     return input;
 }
 
-- (PolyGlueOptionsNumericLists *)numbers:(PolyGlueOptionsNumericLists *)input error:(NSError **)error {
+- (OptionsNumericLists *)numbers:(OptionsNumericLists *)input error:(NSError **)error {
     (void)error;
     return input;
 }

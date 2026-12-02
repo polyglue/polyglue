@@ -9,7 +9,7 @@
 #include <utility>
 
 #include "calculator-fixture.h"
-#include "polyglue-native.hpp"
+#include "calculator.hpp"
 
 namespace calculator {
 
@@ -38,7 +38,7 @@ class CalculatorImplementation final : public Calculator {
 
 // The C++ calculator and then the C calculator take the service slot, and the other language calls each one there.
 int main() {
-    const auto key = polyglue_calculator_interface_calculator_service_key();
+    const auto key = calculator_calculator_service_key();
     unsigned destructions = 0;
     const auto implementation = std::make_shared<calculator::CalculatorImplementation>(destructions);
     polyglue::ServiceRegistry::set<calculator::Calculator>(implementation);

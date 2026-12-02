@@ -1,6 +1,6 @@
 #pragma once
 
-#import "polyglue-objc.h"
+#import "messages-objc.h"
 
-@interface ObjcStore : NSObject <PolyGlueMessagesStore>
+@interface ObjcStore : NSObject <MessagesStore>
 @end

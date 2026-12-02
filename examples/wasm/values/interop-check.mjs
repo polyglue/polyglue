@@ -59,10 +59,10 @@ export async function verifyInterop(createModule, api) {
             const scratch = wasm._malloc(24) >>> 0;
             const input = wasm._polyglue_wasm_values_create(1) >>> 0;
             const output = wasm._polyglue_wasm_values_create(1) >>> 0;
-            const call = () => wasm._polyglue_wasm_invoke_polyglue_messages_call_store_text(owner, scratch, scratch + 8, input, output);
+            const call = () => wasm._polyglue_wasm_invoke_messages_store_text(owner, scratch, scratch + 8, input, output);
 
             try {
-                check(wasm._polyglue_wasm_service_get_polyglue_messages_interface_store(owner) === 0, "The store slot must give a native owner");
+                check(wasm._polyglue_wasm_service_get_messages_store(owner) === 0, "The store slot must give a native owner");
                 check(call() === 1, "An empty byte holder cannot supply a declared text argument");
                 check(wasm._polyglue_wasm_values_allocate(input, 0, 2, scratch + 16) === 0, "The fixture can prepare a raw UTF-8 argument");
                 const address = new DataView(wasm.HEAPU8.buffer).getUint32(scratch + 16, true);

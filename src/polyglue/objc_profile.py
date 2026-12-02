@@ -8,10 +8,12 @@ from polyglue.native_constants import c_float, c_string, integer
 from polyglue.native_defaults import objc_default
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
+from polyglue.native_names import module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.objc_swift_names import ObjcSwiftNames
+from polyglue.output_files import add_output_file
 from polyglue.scalar_value import ScalarValue
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
@@ -52,12 +54,14 @@ SWIFT_NAMES = re.compile(r"(?m)^NS_SWIFT_NAME\((?:[^()\n]|\([^()\n]*\))*\)\n| NS
 
 
 class ObjcProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, module: str | None, prefix: str | None, imports: "dict[tuple[str, ...], ObjcProfile] | None" = None, header: str = "polyglue-native", swift_names: ObjcSwiftNames | None = None, naming: NamingPolicy | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, module: str | None, prefix: str | None, imports: "dict[tuple[str, ...], ObjcProfile] | None" = None, header: str | None = None, swift_names: ObjcSwiftNames | None = None, naming: NamingPolicy | None = None) -> None:
         plan = InstanceNaming.plan(plan)
         default_scope = "".join(word.capitalize() for word in plan.namespace.replace("::", "_").split("_"))
         self.module = module if module is not None else default_scope
-        self.prefix = prefix if prefix is not None else f"PolyGlue{default_scope}"
-        self.header = header
+        self.prefix = prefix if prefix is not None else default_scope
+        self.header = header or module_file_stem(plan.module)
+        self.umbrella = f"{module_file_stem(plan.module)}-objc.h"
+        self.span = span
         self.swift_names = swift_names or ObjcSwiftNames()
         self.naming = naming
         imports = imports or {}
@@ -576,26 +580,26 @@ class ObjcProfile:
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["objc_default"] = objc_default
         plan = InstanceNaming.plan(plan)
-        files = {}
+        files: dict[str, bytes] = {}
 
-        for template, name in (("umbrella.h", "polyglue-objc.h"), ("module.modulemap", "module.modulemap"), ("records-private.h", "records-private.h"), ("module-private.h", self.private_header()), ("module.h", f"{self.module}.h")):
+        for template, name in (("umbrella.h", self.umbrella), ("module.modulemap", "module.modulemap"), ("records-private.h", "records-private.h"), ("module-private.h", self.private_header()), ("module.h", f"{self.module}.h")):
             contents = environment.get_template(f"objc/{template}.jinja").render(plan=plan, profile=self)
-            files[f"objc/{name}"] = contents.encode("utf-8")
+            add_output_file(files, f"objc/{name}", contents, self.span)
 
         for definition in plan.enums:
             contents = environment.get_template("objc/enum.h.jinja").render(definition=definition, profile=self)
-            files[f"objc/{self.stem(definition.type.c_name)}.h"] = contents.encode("utf-8")
+            add_output_file(files, f"objc/{self.stem(definition.type.c_name)}.h", contents, self.span)
 
         for array in self.arrays(plan):
             for extension in ("h", "mm"):
                 contents = environment.get_template(f"objc/array.{extension}.jinja").render(array=array, profile=self)
-                files[f"objc/{self.stem(array.c_name)}.{extension}"] = contents.encode("utf-8")
+                add_output_file(files, f"objc/{self.stem(array.c_name)}.{extension}", contents, self.span)
 
         for record in plan.records:
             if record.type.variant:
                 for template, name in (("variant-tag.h", f"{self.stem(record.type.c_name)}-tag.h"), ("variant.h", f"{self.stem(record.type.c_name)}.h"), ("variant.mm", f"{self.stem(record.type.c_name)}.mm")):
                     contents = environment.get_template(f"objc/{template}.jinja").render(variant=record, profile=self)
-                    files[f"objc/{name}"] = contents.encode("utf-8")
+                    add_output_file(files, f"objc/{name}", contents, self.span)
 
                 continue
 
@@ -604,26 +608,26 @@ class ObjcProfile:
             for suffix in groups:
                 for extension in ("h", "mm"):
                     contents = environment.get_template(f"objc/record{suffix}.{extension}.jinja").render(record=record, profile=self)
-                    files[f"objc/{self.stem(record.type.c_name)}{suffix}.{extension}"] = contents.encode("utf-8")
+                    add_output_file(files, f"objc/{self.stem(record.type.c_name)}{suffix}.{extension}", contents, self.span)
 
         for result in plan.results:
             for extension in ("h", "mm"):
                 contents = environment.get_template(f"objc/result.{extension}.jinja").render(result=result, profile=self)
-                files[f"objc/{self.stem(result.c_name)}.{extension}"] = contents.encode("utf-8")
+                add_output_file(files, f"objc/{self.stem(result.c_name)}.{extension}", contents, self.span)
 
         if plan.constants:
             for extension in ("h", "mm"):
                 contents = environment.get_template(f"objc/constants.{extension}.jinja").render(plan=plan, profile=self)
-                files[f"objc/constants.{extension}"] = contents.encode("utf-8")
+                add_output_file(files, f"objc/constants.{extension}", contents, self.span)
 
         if plan.interfaces:
             contents = environment.get_template("objc/interfaces-private.h.jinja").render(plan=plan, profile=self)
-            files["objc/interfaces-private.h"] = contents.encode("utf-8")
+            add_output_file(files, "objc/interfaces-private.h", contents, self.span)
 
         for interface in plan.interfaces:
             for extension in ("h", "mm"):
                 template = "callback" if interface.callback else "interface"
                 contents = environment.get_template(f"objc/{template}.{extension}.jinja").render(interface=interface, profile=self)
-                files[f"objc/{self.stem(interface.c_name)}.{extension}"] = contents.encode("utf-8")
+                add_output_file(files, f"objc/{self.stem(interface.c_name)}.{extension}", contents, self.span)
 
         return self.importer_metadata(files)

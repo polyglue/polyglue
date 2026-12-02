@@ -23,10 +23,10 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_s
         // clang-format off
         std::thread worker([&] {
             polyglue_token service{};
-            status = polyglue_service_get(polyglue_arithmetic_interface_probe_service_key(), &service);
+            status = polyglue_service_get(arithmetic_probe_service_key(), &service);
 
             if (status == POLYGLUE_OK) {
-                status = polyglue_arithmetic_call_probe_reset(service, nullptr);
+                status = arithmetic_probe_reset(service, nullptr);
                 (void)polyglue_provider_release(service);
             }
         });

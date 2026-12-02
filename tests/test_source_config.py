@@ -266,16 +266,23 @@ def test_specialization_limits_report_the_expansion_chain(tmp_path):
         analyze_source_config(module)
 
 
-def test_c_prefixes_reject_runtime_segments(tmp_path):
+@pytest.mark.parametrize(("module", "prefix"), [("polyglue", "polyglue"), ("polyglue.tools", "polyglue_tools")])
+def test_c_prefixes_leave_the_support_library_namespace_alone(tmp_path, module, prefix):
     root = tmp_path / "module"
     root.mkdir()
     (root / "main.idl").write_text("record Item { id: int32; }", encoding="utf-8")
-    (root / "module.yaml").write_text("module: {name: invalid}\nsources: [main.idl]\n", encoding="utf-8")
+    (root / "module.yaml").write_text(f"module: {{name: {module}}}\nsources: [main.idl]\n", encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="Module invalid derives the C prefix polyglue_invalid, which collides with PolyGlue runtime names"):
+    with pytest.raises(SemanticError, match=f"Module {module} derives the C prefix {prefix}, which the PolyGlue support library reserves. Set targets.c.prefix.") as raised:
         Compiler.from_file(root / "module.yaml").validate("c")
 
-    (root / "module.yaml").write_text("module: {name: invalid}\nsources: [main.idl]\ntargets: {c: {prefix: polyglue_invalid}}\n", encoding="utf-8")
+    assert raised.value.code == "NATIVE_NAME"
+
+    (root / "module.yaml").write_text(f"module: {{name: {module}}}\nsources: [main.idl]\ntargets: {{c: {{prefix: {prefix}}}}}\n", encoding="utf-8")
 
     with pytest.raises(SemanticError, match="Invalid targets.c.prefix"):
         Compiler.from_file(root / "module.yaml").validate("c")
+
+    (root / "module.yaml").write_text(f"module: {{name: {module}}}\nsources: [main.idl]\ntargets: {{c: {{prefix: tools}}}}\n", encoding="utf-8")
+
+    assert Compiler.from_file(root / "module.yaml").validate("c").records[0].type.c_name == "tools_item"

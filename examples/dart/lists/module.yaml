@@ -4,5 +4,4 @@ sources: [catalog.idl]
 targets:
   cpp:
     namespace: app::catalog
-  dart:
-    package: polyglue_generated_catalog
+  dart: {}

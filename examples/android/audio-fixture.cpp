@@ -3,7 +3,7 @@
 #include <string>
 #include <thread>
 
-#include "polyglue-native.hpp"
+#include "playback.hpp"
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayback(JNIEnv* env, jobject, jbyteArray pathBytes) {
     if (pathBytes == nullptr) {

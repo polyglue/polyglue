@@ -1,7 +1,7 @@
 #ifndef LEDGER_CPP_BANK_HPP
 #define LEDGER_CPP_BANK_HPP
 
-#include "polyglue-native.hpp"
+#include "ledger.hpp"
 
 #include <cstdint>
 #include <mutex>

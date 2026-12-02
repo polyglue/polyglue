@@ -43,8 +43,8 @@ def test_the_formatter_runs_on_staged_sources_only(tmp_path):
 
     Compiler.from_file(config).generate("cpp", tmp_path / "out")
 
-    assert (tmp_path / "out/polyglue-native.hpp").read_text(encoding="utf-8").endswith("// formatted tidy\n")
-    assert (tmp_path / "out/polyglue-native.h").read_text(encoding="utf-8").endswith("// formatted tidy\n")
+    assert (tmp_path / "out/demo.hpp").read_text(encoding="utf-8").endswith("// formatted tidy\n")
+    assert (tmp_path / "out/demo.h").read_text(encoding="utf-8").endswith("// formatted tidy\n")
     assert "formatted" not in (tmp_path / "out/polyglue-abi.json").read_text(encoding="utf-8")
     assert not any("formatted" in path.read_text(encoding="utf-8", errors="ignore") for path in (tmp_path / "out/support").rglob("*") if path.is_file())
 
@@ -62,7 +62,7 @@ def test_the_formatter_identity_is_part_of_the_fingerprint(tmp_path):
 
     assert again == first
     assert changed != first
-    assert (tmp_path / "out/polyglue-native.hpp").read_text(encoding="utf-8").endswith("// formatted neat\n")
+    assert (tmp_path / "out/demo.hpp").read_text(encoding="utf-8").endswith("// formatted neat\n")
 
 
 @pytest.mark.parametrize(("mode", "timeout", "code", "message"), [("fail", 60, "FORMATTER_FAILED", "exited with 3: style violation in bindings"), ("slow", 1, "FORMATTER_FAILED", "did not finish within 1 seconds")])
@@ -114,7 +114,7 @@ def test_a_formatter_that_cannot_start_or_has_no_sources_is_handled(tmp_path):
     assert formatter.format("cpp", {"polyglue-abi.json": b"{}"}, span) == {"polyglue-abi.json": b"{}"}
 
     with pytest.raises(SemanticError) as raised:
-        formatter.format("cpp", {"polyglue-native.hpp": b"int x;\n"}, span)
+        formatter.format("cpp", {"demo.hpp": b"int x;\n"}, span)
 
     assert raised.value.code == "FORMATTER_MISSING"
     assert "could not start" in str(raised.value)

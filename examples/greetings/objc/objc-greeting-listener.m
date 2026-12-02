@@ -8,7 +8,7 @@
     return storedText ?: @"";
 }
 
-- (BOOL)onGreeting:(PolyGlueGreetingsGreeting *)greeting error:(NSError **)error {
+- (BOOL)onGreeting:(GreetingsGreeting *)greeting error:(NSError **)error {
     (void)error;
     storedText = [greeting.text copy];
     return YES;

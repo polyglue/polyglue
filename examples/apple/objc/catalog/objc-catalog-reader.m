@@ -14,7 +14,7 @@
     return self;
 }
 
-- (BOOL)read:(PolyGlueCatalogBook *)book result:(int32_t *)result error:(NSError **)error {
+- (BOOL)read:(CatalogBook *)book result:(int32_t *)result error:(NSError **)error {
     (void)error;
     *result = storedWeight * (int32_t)[book.title lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
     return YES;

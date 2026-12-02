@@ -1,7 +1,7 @@
 #ifndef POLYGLUE_VALUES_FIXTURE_H
 #define POLYGLUE_VALUES_FIXTURE_H
 
-#include "polyglue-native.h"
+#include "messages.h"
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,4 +1,4 @@
-#include "polyglue-native.h"
+#include "settings.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -28,12 +28,12 @@ int main(void) {
     static const uint8_t header[] = {0, 255};
     static const uint8_t greeting[] = {'o', 'l', 0xc3, 0xa1};
 
-    CHECK(bytes_equal(POLYGLUE_SETTINGS_SIGNATURE, signature, 3) && POLYGLUE_SETTINGS_BLANK.size == 0);
-    CHECK(!POLYGLUE_SETTINGS_MISSING.present && POLYGLUE_SETTINGS_RETRIES.present && POLYGLUE_SETTINGS_RETRIES.value == 3);
-    CHECK(POLYGLUE_SETTINGS_FLOOR.value == INT64_MIN && POLYGLUE_SETTINGS_CEILING.value == UINT64_MAX);
-    CHECK(POLYGLUE_SETTINGS_OFFSET.present && double_bits(POLYGLUE_SETTINGS_OFFSET.value) == UINT64_C(0x8000000000000000));
-    CHECK(POLYGLUE_SETTINGS_GREETING.present && bytes_equal(POLYGLUE_SETTINGS_GREETING.value, greeting, 4) && !POLYGLUE_SETTINGS_SILENCE.present);
-    CHECK(POLYGLUE_SETTINGS_HEADER.present && bytes_equal(POLYGLUE_SETTINGS_HEADER.value, header, 2));
+    CHECK(bytes_equal(SETTINGS_SIGNATURE, signature, 3) && SETTINGS_BLANK.size == 0);
+    CHECK(!SETTINGS_MISSING.present && SETTINGS_RETRIES.present && SETTINGS_RETRIES.value == 3);
+    CHECK(SETTINGS_FLOOR.value == INT64_MIN && SETTINGS_CEILING.value == UINT64_MAX);
+    CHECK(SETTINGS_OFFSET.present && double_bits(SETTINGS_OFFSET.value) == UINT64_C(0x8000000000000000));
+    CHECK(SETTINGS_GREETING.present && bytes_equal(SETTINGS_GREETING.value, greeting, 4) && !SETTINGS_SILENCE.present);
+    CHECK(SETTINGS_HEADER.present && bytes_equal(SETTINGS_HEADER.value, header, 2));
     puts("C optional and bytes constants passed");
     return 0;
 }

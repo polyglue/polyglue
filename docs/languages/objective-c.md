@@ -16,7 +16,7 @@ targets:
   cpp: {}
 ```
 
-`targets.objc.module` is the Clang module name you import. `targets.objc.prefix` is added in front of every Objective-C type and function name. Without them, the module is the module name in PascalCase, such as `Calculator`, and the prefix is `PolyGlue` plus that name, such as `PolyGlueCalculator`.
+`targets.objc.module` is the Clang module name you import. `targets.objc.prefix` is added in front of every Objective-C type and function name. Without them, the module and the prefix are both the module name in PascalCase, such as `Calculator`.
 
 Generate every declared target from the repository root.
 
@@ -28,7 +28,7 @@ This writes `calculator/generated/objc` and `calculator/generated/cpp`. Use `--t
 
 The Objective-C bundle contains these files:
 
-- `objc/polyglue-objc.h`: the umbrella header that imports everything.
+- `objc/calculator-objc.h`: the umbrella header that imports everything.
 - `objc/*.h` and `objc/*.mm`: one header and one source for each record, interface and array type.
 - `objc/module.modulemap`: the Clang module, so you can write `@import AppCalculator;`.
 - `support/`: the PolyGlue runtime that your app compiles together with the bindings.
@@ -37,7 +37,7 @@ The generated module map looks like this.
 
 ```text
 module AppCalculator {
-    umbrella header "polyglue-objc.h"
+    umbrella header "calculator-objc.h"
     exclude header "records-private.h"
     export *
 }
@@ -88,8 +88,8 @@ An interface marked `+cpp` is implemented in C++. Objective-C sees a class that 
 
 ```objc
 NSError *error = nil;
-PolyGlueGreetingsGreeter *greeter = [PolyGlueGreetingsGreeter create:@"Hello" error:&error];
-PolyGlueGreetingsGreeting *greeting = [greeter greet:@"Ana" error:&error];
+GreetingsGreeter *greeter = [GreetingsGreeter create:@"Hello" error:&error];
+GreetingsGreeting *greeting = [greeter greet:@"Ana" error:&error];
 
 int32_t count = 0;
 [greeter announce:[[ObjcGreetingListener alloc] init] name:@"Bia" result:&count error:&error];
@@ -100,8 +100,8 @@ An interface marked `+objc` is a protocol that Objective-C implements. Pass your
 An interface can also sit inside a record or an optional, in arguments and results. The objects in a record you pass stay alive until the call returns, and ARC releases the objects in a returned record. This code comes from [examples/subscriptions](../../examples/subscriptions).
 
 ```objc
-PolyGlueSubscriptionsHub *hub = [PolyGlueSubscriptionsHub createWithError:&error];
-PolyGlueSubscriptionsSubscription *subscription = [[PolyGlueSubscriptionsSubscription alloc] initWithTopic:@"news" listener:[[ObjcListener alloc] init]];
+SubscriptionsHub *hub = [SubscriptionsHub createWithError:&error];
+SubscriptionsSubscription *subscription = [[SubscriptionsSubscription alloc] initWithTopic:@"news" listener:[[ObjcListener alloc] init]];
 int32_t subscribed = 0;
 [hub subscribe:subscription fallback:nil result:&subscribed error:&error];
 ```
@@ -321,28 +321,28 @@ Swift sees the class as `CalculatorService` with throwing methods, such as `try 
 | `bytes` | `NSData *` |
 | `enum` | `NS_CLOSED_ENUM` with an `int32_t` raw value |
 | `flags` | `NS_OPTIONS` with a `uint32_t` mask |
-| `record` | Immutable class, such as `PolyGlueDemoSettings *` |
+| `record` | Immutable class, such as `DemoSettings *` |
 | `optional<T>` | Nullable object. Scalars, enums and flags become `NSNumber *` |
-| `array<T>` | Generated array class, such as `PolyGlueDemoInt32Array *` |
+| `array<T>` | Generated array class, such as `DemoInt32Array *` |
 | `list<T>` of scalars | `NSArray<NSNumber *> *` |
 | `list<string>` | `NSArray<NSString *> *` |
 | `list<bytes>` | `NSArray<NSData *> *` |
 | `list<T>` of enums or flags | `NSArray<NSNumber *> *` with checked raw values |
-| `list<T>` of records, interfaces or lists | `NSArray`, such as `NSArray<PolyGlueDemoBook *> *` |
+| `list<T>` of records, interfaces or lists | `NSArray`, such as `NSArray<DemoBook *> *` |
 | `list<optional<T>>` | `NSArray<id> *`, with `NSNull` for an absent element |
-| `Result<T, E>` | Generated result class, such as `PolyGlueDemoBookFaultResult *` |
+| `Result<T, E>` | Generated result class, such as `DemoBookFaultResult *` |
 | `set<K>` | `NSSet`, such as `NSSet<NSString *> *`. Numbers, booleans and enums are `NSNumber *` |
 | `map<K, V>` | `NSDictionary`, such as `NSDictionary<NSString *, NSNumber *> *`, with `NSNull` for an absent optional value |
-| `variant` | Immutable tagged class, such as `PolyGlueDemoEntry *`, with a tag enum such as `PolyGlueDemoEntryTag` |
+| `variant` | Immutable tagged class, such as `DemoEntry *`, with a tag enum such as `DemoEntryTag` |
 | `date` | `PolyGlueDate *`, a calendar date from 0001-01-01 to 9999-12-31 |
 | `timestamp` | `PolyGlueTimestamp *`, exact UTC microseconds with an `NSDate` conversion |
 | `duration` | `PolyGlueDuration *`, exact nanoseconds with an `NSTimeInterval` conversion |
 | `uuid` | `NSUUID *` |
-| `interface` | Protocol, such as `id<PolyGlueDemoStore>` |
+| `interface` | Protocol, such as `id<DemoStore>` |
 
 ## Features
 
-The examples below use a module named `demo` without `targets.objc` settings. So the Clang module is `Demo` and the prefix is `PolyGlueDemo`.
+The examples below use a module named `demo` without `targets.objc` settings. So the Clang module and the prefix are both `Demo`.
 
 ### Records and field defaults
 
@@ -357,9 +357,9 @@ record Settings {
 ```
 
 ```objc
-PolyGlueDemoSettings *full = [[PolyGlueDemoSettings alloc] initWithRetries:5 name:@"backup" owner:7];
-PolyGlueDemoSettings *defaults = [PolyGlueDemoSettings makeWithOwner:7 configure:nil];
-PolyGlueDemoSettings *custom = [PolyGlueDemoSettings makeWithOwner:7 configure:^(PolyGlueDemoSettingsOptions *fields) {
+DemoSettings *full = [[DemoSettings alloc] initWithRetries:5 name:@"backup" owner:7];
+DemoSettings *defaults = [DemoSettings makeWithOwner:7 configure:nil];
+DemoSettings *custom = [DemoSettings makeWithOwner:7 configure:^(DemoSettingsOptions *fields) {
     fields.retries = 5;
 }];
 ```
@@ -398,8 +398,8 @@ interface Store {
 ```
 
 ```objc
-PolyGlueDemoMode mode = PolyGlueDemoModeIdle;
-if ([store mode:PolyGlueDemoModeBusy result:&mode error:&error]) {
+DemoMode mode = DemoModeIdle;
+if ([store mode:DemoModeBusy result:&mode error:&error]) {
     NSLog(@"mode %d", mode);
 }
 ```
@@ -419,9 +419,9 @@ interface Store {
 ```
 
 ```objc
-PolyGlueDemoAccess access = PolyGlueDemoAccessNone;
-BOOL ok = [store access:PolyGlueDemoAccessRead | PolyGlueDemoAccessWrite result:&access error:&error];
-if (ok && (access & PolyGlueDemoAccessWrite) != 0) {
+DemoAccess access = DemoAccessNone;
+BOOL ok = [store access:DemoAccessRead | DemoAccessWrite result:&access error:&error];
+if (ok && (access & DemoAccessWrite) != 0) {
     NSLog(@"writable");
 }
 ```
@@ -449,7 +449,7 @@ A method with an optional result returns `BOOL`, and `YES` with a `nil` result m
 
 ### Arrays
 
-`array<T>` becomes a generated immutable class for that element type, such as `PolyGlueDemoInt32Array`.
+`array<T>` becomes a generated immutable class for that element type, such as `DemoInt32Array`.
 
 ```idl
 interface Store {
@@ -459,8 +459,8 @@ interface Store {
 
 ```objc
 const int32_t values[] = {1, 2, 3};
-PolyGlueDemoInt32Array *input = [[PolyGlueDemoInt32Array alloc] initWithValues:values count:3 error:&error];
-PolyGlueDemoInt32Array *output = [store sum:input error:&error];
+DemoInt32Array *input = [[DemoInt32Array alloc] initWithValues:values count:3 error:&error];
+DemoInt32Array *output = [store sum:input error:&error];
 for (NSUInteger index = 0; index < output.count; ++index) {
     NSLog(@"%d", [output valueAtIndex:index]);
 }
@@ -507,8 +507,8 @@ interface Catalog +cpp {
 ```
 
 ```objc
-NSArray<PolyGlueDemoBook *> *books = [catalog booksWithError:&error];
-NSArray<NSNumber *> *tags = [catalog tags:@[@(PolyGlueDemoShelfFront)] error:&error];
+NSArray<DemoBook *> *books = [catalog booksWithError:&error];
+NSArray<NSNumber *> *tags = [catalog tags:@[@(DemoShelfFront)] error:&error];
 int32_t total = 0;
 [catalog visit:@[[[ObjcReader alloc] init]] book:books[0] result:&total error:&error];
 NSArray *firsts = [catalog groups:@[books, @[]] error:&error];
@@ -518,7 +518,7 @@ An element of the wrong class fails the whole call with `PolyGlueStatusInvalidAr
 
 ### Results
 
-`Result<T, E>` becomes an immutable class named after its two types, such as `PolyGlueDemoBookFaultResult`. It has `isSuccess`, `value` and `error`, with `successWithValue:` and `failureWithError:` constructors. `Result<void, E>` has `success` instead of `successWithValue:`.
+`Result<T, E>` becomes an immutable class named after its two types, such as `DemoBookFaultResult`. It has `isSuccess`, `value` and `error`, with `successWithValue:` and `failureWithError:` constructors. `Result<void, E>` has `success` instead of `successWithValue:`.
 
 ```idl
 enum Fault { Missing = 1, Locked = 2 }
@@ -530,18 +530,18 @@ interface Catalog +cpp {
 ```
 
 ```objc
-PolyGlueDemoBookFaultResult *found = [catalog find:@"Dune" error:&error];
+DemoBookFaultResult *found = [catalog find:@"Dune" error:&error];
 
 if (found == nil) {
     // A runtime failure, described by error.
 } else if (found.isSuccess) {
     NSLog(@"%@", found.value.title);
-} else if (found.error == PolyGlueDemoFaultLocked) {
+} else if (found.error == DemoFaultLocked) {
     NSLog(@"Locked");
 }
 ```
 
-A business failure is a result object, and a runtime failure is a `nil` return with an `NSError`. An Objective-C implementation returns `[PolyGlueDemoBookFaultResult failureWithError:PolyGlueDemoFaultMissing]` for a business failure, and C++ receives a `polyglue::Result` failure. When it returns `nil` with an error instead, C++ receives a runtime error.
+A business failure is a result object, and a runtime failure is a `nil` return with an `NSError`. An Objective-C implementation returns `[DemoBookFaultResult failureWithError:DemoFaultMissing]` for a business failure, and C++ receives a `polyglue::Result` failure. When it returns `nil` with an error instead, C++ receives a runtime error.
 
 ### Sets and maps
 
@@ -576,15 +576,15 @@ variant Entry {
 ```
 
 ```objc
-PolyGlueDemoEntry *entry = [PolyGlueDemoEntry note:@"Olá"];
+DemoEntry *entry = [DemoEntry note:@"Olá"];
 
 switch (entry.tag) {
-case PolyGlueDemoEntryTagBlank:
+case DemoEntryTagBlank:
     break;
-case PolyGlueDemoEntryTagCount:
+case DemoEntryTagCount:
     NSLog(@"%d", entry.count);
     break;
-case PolyGlueDemoEntryTagNote:
+case DemoEntryTagNote:
     NSLog(@"%@", entry.note);
     break;
 }
@@ -610,7 +610,7 @@ A date outside 0001-01-01 to 9999-12-31 that comes from another language fails t
 
 ### Constants
 
-Public constants use the prefix and PascalCase, such as `PolyGlueDemoLowest` for `LOWEST`, and Swift sees them in camelCase, such as `lowest`. Scalars, enums and flags are `static const` values in `constants.h`, with exact integer limits and float bits, including `-0`. Strings, lists and arrays are immutable objects created once when the library loads.
+Public constants use the prefix and PascalCase, such as `DemoLowest` for `LOWEST`, and Swift sees them in camelCase, such as `lowest`. Scalars, enums and flags are `static const` values in `constants.h`, with exact integer limits and float bits, including `-0`. Strings, lists and arrays are immutable objects created once when the library loads.
 
 ```idl
 const LOWEST: int64 = -9223372036854775808;
@@ -620,10 +620,10 @@ const SHELVES: list<Shelf> = [Shelf.Back, Shelf.Front];
 ```
 
 ```objc
-static const int64_t PolyGlueDemoLowest NS_SWIFT_NAME(lowest) = INT64_MIN;
-static const PolyGlueDemoShelf PolyGlueDemoFavorite NS_SWIFT_NAME(favorite) = PolyGlueDemoShelfBack;
-FOUNDATION_EXPORT NSString *const PolyGlueDemoGreeting NS_SWIFT_NAME(greeting);
-FOUNDATION_EXPORT NSArray<NSNumber *> *const PolyGlueDemoShelves NS_SWIFT_NAME(shelves);
+static const int64_t DemoLowest NS_SWIFT_NAME(lowest) = INT64_MIN;
+static const DemoShelf DemoFavorite NS_SWIFT_NAME(favorite) = DemoShelfBack;
+FOUNDATION_EXPORT NSString *const DemoGreeting NS_SWIFT_NAME(greeting);
+FOUNDATION_EXPORT NSArray<NSNumber *> *const DemoShelves NS_SWIFT_NAME(shelves);
 ```
 
 ### Async operations
@@ -689,9 +689,9 @@ interface Store {
 ```
 
 ```objc
-@protocol PolyGlueDemoStore <NSObject>
-- (nullable PolyGlueDemoSettings *)echo:(PolyGlueDemoSettings *)arg1 error:(NSError * _Nullable * _Nullable)error;
-- (BOOL)mode:(PolyGlueDemoMode)arg1 result:(PolyGlueDemoMode *)result error:(NSError * _Nullable * _Nullable)error;
+@protocol DemoStore <NSObject>
+- (nullable DemoSettings *)echo:(DemoSettings *)arg1 error:(NSError * _Nullable * _Nullable)error;
+- (BOOL)mode:(DemoMode)arg1 result:(DemoMode *)result error:(NSError * _Nullable * _Nullable)error;
 - (BOOL)resetWithError:(NSError * _Nullable * _Nullable)error;
 @end
 ```
@@ -711,15 +711,15 @@ interface Square : Shape +cpp { side(): float64; }
 
 ```objc
 // An object that implements Dog reaches C++ as an Animal and keeps its Dog view.
-id<PolyGlueZooDog> dog = [PolyGlueZooDogService cast:animal error:&error];
-PolyGlueZooSquare *square = [PolyGlueZooSquare cast:shape error:&error];
+id<ZooDog> dog = [ZooDogService cast:animal error:&error];
+ZooSquare *square = [ZooSquare cast:shape error:&error];
 ```
 
 `cast` returns the same implementation, with no second provider, or `nil` when the implementation does not provide the derived interface. It fills the error only when the check itself fails. An object you pass where a base is expected lends its most derived interface, so C++ can cast it back. An interface Objective-C implements cannot inherit an interface Objective-C only calls. The full example is [zoo-check.m](../../examples/apple/objc/zoo/zoo-check.m), and Swift uses it in [ImportedZooCheck.swift](../../examples/apple/objc/zoo/ImportedZooCheck.swift).
 
 ### Generic records
 
-Objective-C has no generic classes, so each concrete instance is its own class named after its C name, such as `PolyGluePagesPageUser` for `Page<User>` and `PolyGluePagesPairUserEnumStatus` for `Pair<User, Status>`. See [pages-check.m](../../examples/apple/objc/pages/pages-check.m).
+Objective-C has no generic classes, so each concrete instance is its own class named after its C name, such as `PagesPageUser` for `Page<User>` and `PagesPairUserEnumStatus` for `Pair<User, Status>`. See [pages-check.m](../../examples/apple/objc/pages/pages-check.m).
 
 ### Cancellation
 
@@ -748,7 +748,7 @@ A module can use the records, enums, flags and interfaces of a module it depends
 targets:
   objc:
     module: PantryBindings
-    prefix: PolyGluePantry
+    prefix: Pantry
     include_prefix: app/pantry
 ```
 
@@ -766,11 +766,11 @@ interface Storage {
 ```
 
 ```objc
-id<PolyGlueDemoStorage> storage = [PolyGlueDemoStorageService getWithError:&error];
+id<DemoStorage> storage = [DemoStorageService getWithError:&error];
 [storage clearWithError:&error];
 ```
 
-The Objective-C name stays `PolyGlueDemoStorage`, and `@cpp.name` changes only C++ names. Every target shares the C ABI, so generate all of them from the same IDL.
+The Objective-C name stays `DemoStorage`, and `@cpp.name` changes only C++ names. Every target shares the C ABI, so generate all of them from the same IDL.
 
 `@objc.name` renames an Objective-C method. Objective-C has no overloads, so every overload of an operation needs its own `@objc.name`, and generation fails with `NATIVE_UNSUPPORTED` when one is missing. Two methods that would end with the same selector fail with `OBJC_NAME_COLLISION`.
 

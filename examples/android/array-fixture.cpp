@@ -10,8 +10,8 @@
 
 namespace polyglue_jni = polyglue::jni;
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_generated_arrays_StoreBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_generated_arrays_ListStoreBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
+extern "C" JNIEXPORT jint JNICALL Java_arrays_StoreBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
+extern "C" JNIEXPORT jint JNICALL Java_arrays_ListStoreBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
 
 namespace polyglue::example {
 
@@ -68,11 +68,11 @@ class ListChecks {
 }  // namespace polyglue::example
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativePacked(JNIEnv* env, jobject, jint operation, jlongArray input, jobjectArray inputBytes, jlongArray output, jobjectArray outputBytes) {
-    return polyglue::example::PackedCalls::invoke(env, polyglue_arrays_interface_store_service_key(), Java_polyglue_generated_arrays_StoreBinding_nativeInvoke, operation, input, inputBytes, output, outputBytes);
+    return polyglue::example::PackedCalls::invoke(env, arrays_store_service_key(), Java_arrays_StoreBinding_nativeInvoke, operation, input, inputBytes, output, outputBytes);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativePackedList(JNIEnv* env, jobject, jint operation, jlongArray input, jobjectArray inputBytes, jlongArray output, jobjectArray outputBytes) {
-    return polyglue::example::PackedCalls::invoke(env, polyglue_arrays_interface_list_store_service_key(), Java_polyglue_generated_arrays_ListStoreBinding_nativeInvoke, operation, input, inputBytes, output, outputBytes);
+    return polyglue::example::PackedCalls::invoke(env, arrays_list_store_service_key(), Java_arrays_ListStoreBinding_nativeInvoke, operation, input, inputBytes, output, outputBytes);
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativeSetCpp(JNIEnv*, jobject) {

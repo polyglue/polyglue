@@ -1,7 +1,7 @@
 #ifndef OBJC_TASKS_CPP_TASKS_HPP
 #define OBJC_TASKS_CPP_TASKS_HPP
 
-#include <polyglue-native.hpp>
+#include <objc-tasks.hpp>
 
 #include <mutex>
 #include <optional>

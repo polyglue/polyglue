@@ -8,7 +8,7 @@
 #include <string>
 #include <utility>
 
-#include "polyglue-native.hpp"
+#include "devices.hpp"
 
 namespace devices::example {
 

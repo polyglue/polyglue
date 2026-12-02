@@ -67,7 +67,7 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
 
     names = ("Shade", "Access", "Inner", "Member", "PolyGlueCodecs", "Notifier", "NotifierBinding", "Ledger", "LedgerBinding", "Bank", "BankBinding", "Clock", "ClockBinding", "Setup", "SetupBinding")
     assert {f"java/app/ledger/{name}.java" for name in names} <= set(paths)
-    assert "polyglue-java.cpp" in paths
+    assert "ledger-java.cpp" in paths
     assert (output / "support/java/polyglue/support/ServiceRegistry.java").is_file()
     assert (output / "support/jni/owner.cpp").is_file()
     assert not (output / "support/kotlin").exists()
@@ -98,7 +98,7 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     assert "words[offset + 14] = polyglue.support.Values.require(value.shade()).rawValue() & 0xFFFFFFFFL;" in codecs
     assert "polyglue.support.Values.writeUuid(value.id(), words, offset + 0);" in codecs
     assert "references[offset + 3] = polyglue.support.Values.encodeBytes(value.avatar());" in codecs
-    assert "static java.lang.Float readPolyglueLedgerOptionalFloat32(long[] words, int offset)" in codecs
+    assert "static java.lang.Float readLedgerOptionalFloat32(long[] words, int offset)" in codecs
 
     flags = (package / "Access.java").read_text(encoding="utf-8")
     assert "public static final Access Audit = new Access((int) 2147483648L);" in flags
@@ -127,7 +127,7 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     bank = (package / "BankBinding.java").read_text(encoding="utf-8")
     assert "return polyglue.support.AsyncConsumer.start(storedContext, (polyglueResult, polyglueResultBytes) -> null," in bank
 
-    glue = (output / "polyglue-java.cpp").read_text(encoding="utf-8")
+    glue = (output / "ledger-java.cpp").read_text(encoding="utf-8")
     assert "Java_app_ledger_ClockBinding_nativeBind" in glue
     assert "Java_app_ledger_LedgerBinding_nativeBind" not in glue
 
@@ -137,13 +137,13 @@ def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(t
     assert (output / "kotlin/app/ledger/kotlin/Point.kt").is_file()
 
     default, _ = generate(tmp_path / "derived", "record Point { x: int32; }", "java: {}\n  kotlin: {}", "kotlin")
-    assert (default / "kotlin/polyglue/generated/ledger/kotlin/Point.kt").is_file()
+    assert (default / "kotlin/ledger/kotlin/Point.kt").is_file()
 
     chosen, _ = generate(tmp_path / "chosen", "record Point { x: int32; }", "java: {}\n  kotlin: {package: app.kotlin.points}", "kotlin")
     assert (chosen / "kotlin/app/kotlin/points/Point.kt").is_file()
 
     alone, _ = generate(tmp_path / "alone", "record Point { x: int32; }", "kotlin: {}", "kotlin")
-    assert (alone / "kotlin/polyglue/generated/ledger/Point.kt").is_file()
+    assert (alone / "kotlin/ledger/Point.kt").is_file()
 
 
 @pytest.mark.parametrize(

@@ -32,7 +32,7 @@ The Python bundle contains:
 | --- | --- |
 | `python/atelier/` | The generated package: `api.py` with the public names, `bindings.py` with the types and an empty `__init__.py` |
 | `python/polyglue_support/` | The PolyGlue Python runtime: `PolyGlueStatus`, `PolyGlueError` and `ServiceRegistry` |
-| `polyglue-python.cpp` | The source of the CPython extension module `atelier_native`, named after the package |
+| `atelier-python.cpp` | The source of the CPython extension module `atelier_native`, named after the package |
 | `polyglue-integration.cmake` | Attaches the extension source and the support it needs to a CMake target |
 
 Build the extension module with CMake. It holds the generated glue, your C++ implementation and the static factories, so all of them share one PolyGlue core. `Python3_add_library` gives the module the file name CPython expects. Build it outside the generated bundle, so generating again never finds files it does not own.
@@ -41,7 +41,7 @@ Build the extension module with CMake. It holds the generated glue, your C++ imp
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
 include("${POLYGLUE_PYTHON_BUNDLE}/polyglue-integration.cmake")
 
-Python3_add_library(atelier_native MODULE WITH_SOABI cpp/studio.cpp "${POLYGLUE_CPP_BUNDLE}/polyglue-native.cpp")
+Python3_add_library(atelier_native MODULE WITH_SOABI cpp/studio.cpp "${POLYGLUE_CPP_BUNDLE}/atelier.cpp")
 polyglue_attach_atelier(atelier_native)
 target_include_directories(atelier_native PRIVATE "${POLYGLUE_CPP_BUNDLE}")
 set_target_properties(atelier_native PROPERTIES LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}/modules>")

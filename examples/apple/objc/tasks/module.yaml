@@ -4,4 +4,4 @@ sources: [tasks.idl]
 targets:
   objc:
     module: TasksBindings
-    prefix: PolyGlueTasks
+    prefix: Tasks

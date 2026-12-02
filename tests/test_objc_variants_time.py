@@ -37,43 +37,43 @@ def read(directory, name):
 def test_objc_variants_are_tagged_classes_that_reject_undeclared_tags(tmp_path):
     objc = generate(tmp_path, SOURCE)
 
-    tag = read(objc, "polyglue-timeline-variant-entry-tag.h")
-    assert "typedef NS_ENUM(uint32_t, PolyGlueTimelineEntryTag) {" in tag
-    assert "    PolyGlueTimelineEntryTagMaybe = 4," in tag
+    tag = read(objc, "timeline-entry-tag.h")
+    assert "typedef NS_ENUM(uint32_t, TimelineEntryTag) {" in tag
+    assert "    TimelineEntryTagMaybe = 4," in tag
     assert "} NS_SWIFT_NAME(EntryTag);" in tag
 
-    header = read(objc, "polyglue-timeline-variant-entry.h")
-    assert '#import "polyglue-timeline-variant-entry-tag.h"' in header
-    assert "@property (nonatomic, readonly) PolyGlueTimelineEntryTag tag;" in header
+    header = read(objc, "timeline-entry.h")
+    assert '#import "timeline-entry-tag.h"' in header
+    assert "@property (nonatomic, readonly) TimelineEntryTag tag;" in header
     assert "@property (nonatomic, readonly, nullable, copy) NSString *note;" in header
     assert "@property (nonatomic, readonly) int32_t count;" in header
     assert "+ (instancetype)blank NS_SWIFT_NAME(blank());" in header
     assert "+ (instancetype)maybe:(NSNumber * _Nullable)value NS_SWIFT_NAME(maybe(_:));" in header
-    assert "@class PolyGlueTimelinePoint;" in header
+    assert "@class TimelinePoint;" in header
 
-    implementation = read(objc, "polyglue-timeline-variant-entry.mm")
+    implementation = read(objc, "timeline-entry.mm")
     assert "if (value.initialized != 1) {" in implementation
     assert implementation.count("        throw RuntimeError(Status::InvalidDescriptor);\n    }\n}") == 2
-    assert "capture.requireExactObject(value, [PolyGlueTimelineEntry class]);" in implementation
+    assert "capture.requireExactObject(value, [TimelineEntry class]);" in implementation
     assert "result.payload.note = capture.capture(value.note);" in implementation
     assert '[NSException raise:NSInvalidArgumentException format:@"The note case of Entry requires a value"];' in implementation
 
-    plain = read(objc, "polyglue-timeline-variant-flag.mm")
+    plain = read(objc, "timeline-flag.mm")
     assert "polyglue::FloatWord::comparable(storedWeight) == polyglue::FloatWord::comparable(other->storedWeight)" in plain
-    assert "fromObjc(PolyGlueTimelineFlag *value) {" in plain
+    assert "fromObjc(TimelineFlag *value) {" in plain
     assert "initialized" not in plain
 
-    umbrella = read(objc, "polyglue-objc.h")
-    assert '#import "polyglue-timeline-variant-entry.h"' in umbrella
+    umbrella = read(objc, "timeline-objc.h")
+    assert '#import "timeline-entry.h"' in umbrella
 
-    timeline = read(objc, "polyglue-timeline-interface-timeline.mm")
+    timeline = read(objc, "timeline-timeline.mm")
     assert timeline.count("    try {") >= 2
 
 
 def test_objc_dates_timestamps_and_durations_cross_as_exact_support_classes(tmp_path):
     objc = generate(tmp_path, SOURCE)
 
-    event = read(objc, "polyglue-timeline-value-event.h")
+    event = read(objc, "timeline-event.h")
     assert "#import <polyglue/objc-time.h>" in event
     assert "@property (nonatomic, readonly, strong) PolyGlueDate *day;" in event
     assert "@property (nonatomic, readonly, strong) PolyGlueTimestamp *at;" in event
@@ -84,20 +84,20 @@ def test_objc_dates_timestamps_and_durations_cross_as_exact_support_classes(tmp_
     assert "capture.requireObject(value, [PolyGlueTimestamp class]);" in conversions
     assert "[PolyGlueTimestamp timestampWithMicrosecondsSinceEpoch:value.value]" in conversions
 
-    record = read(objc, "polyglue-timeline-value-event.mm")
+    record = read(objc, "timeline-event.mm")
     assert "[PolyGlueDate dateWithDaysSinceEpoch:value.day]" in record
     assert "[PolyGlueDuration durationWithNanoseconds:value.took]" in record
     assert "(value.day).daysSinceEpoch" in record
 
-    timeline = read(objc, "polyglue-timeline-interface-timeline.h")
+    timeline = read(objc, "timeline-timeline.h")
     assert "#import <polyglue/objc-time.h>" in timeline
     assert "- (nullable PolyGlueTimestamp *)shift:(PolyGlueTimestamp *)arg1 by:(PolyGlueDuration *)arg2 error:" in timeline
-    implementation = read(objc, "polyglue-timeline-interface-timeline.mm")
+    implementation = read(objc, "timeline-timeline.mm")
     assert "if (arg1 == nil || arg2 == nil || false) {" in implementation
     assert "(arg1).microsecondsSinceEpoch, (arg2).nanoseconds" in implementation
 
-    assert "#import <polyglue/objc-time.h>" in read(objc, "polyglue-timeline-result-4-date-enum-mood.h")
-    visitor = read(objc, "polyglue-timeline-interface-visitor.mm")
+    assert "#import <polyglue/objc-time.h>" in read(objc, "timeline-result-4-date-mood.h")
+    visitor = read(objc, "timeline-visitor.mm")
     assert "[PolyGlueDate dateWithDaysSinceEpoch:arg2]" in visitor
 
 
@@ -107,7 +107,7 @@ def test_objc_dates_timestamps_and_durations_cross_as_exact_support_classes(tmp_
         ("variant Entry { Hash: int32; }", "Objective-C variant case conflicts with an NSObject member, the tag property or an ARC convention: Hash"),
         ("variant Entry { Tag: int32; }", "Objective-C variant case conflicts with an NSObject member, the tag property or an ARC convention: Tag"),
         ("variant Entry { NewItem: int32; }", "Objective-C variant case conflicts with an NSObject member, the tag property or an ARC convention: NewItem"),
-        ("record EntryTag { x: int32; } variant Entry { Count: int32; }", "Objective-C variant tag symbol is already used: PolyGlueTimelineEntryTag"),
+        ("record EntryTag { x: int32; } variant Entry { Count: int32; }", "Objective-C variant tag symbol is already used: TimelineEntryTag"),
     ],
 )
 def test_objc_rejects_variant_names_that_collide(tmp_path, source, message):

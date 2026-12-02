@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "managed-fixture.h"
-#include "polyglue-native.hpp"
+#include "preferences.hpp"
 
 namespace preferences::fixture {
 

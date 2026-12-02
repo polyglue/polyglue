@@ -6,5 +6,4 @@ targets:
     namespace: app::journal
   wasm: {}
   dart:
-    package: polyglue_generated_journal
     web: true

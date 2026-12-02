@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static polyglue_status POLYGLUE_CALL sum(void* cookie, polyglue_calculator_value_operands input, polyglue_calculator_value_answer* result, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL sum(void* cookie, calculator_operands input, calculator_answer* result, polyglue_error_details** details) {
     (void)cookie;
 
     if (input.leftValue < 0) {
@@ -38,27 +38,27 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 }
 
 polyglue_status bind_c_fixture(polyglue_token context, unsigned* destructions, polyglue_token* owner) {
-    static const polyglue_calculator_interface_calculator_table table = {
-        {POLYGLUE_ABI_VERSION, sizeof(polyglue_calculator_interface_calculator_table)},
+    static const calculator_calculator_table table = {
+        {POLYGLUE_ABI_VERSION, sizeof(calculator_calculator_table)},
         sum,
         reset,
     };
-    return polyglue_calculator_interface_calculator_bind(context, &table, destructions, destroy, owner);
+    return calculator_calculator_bind(context, &table, destructions, destroy, owner);
 }
 
 void check_c_consumer(polyglue_token owner) {
-    const polyglue_calculator_value_operands input = {INT32_MAX, 23};
-    const polyglue_calculator_value_operands invalid = {-1, 7};
-    polyglue_calculator_value_answer answer = {0};
+    const calculator_operands input = {INT32_MAX, 23};
+    const calculator_operands invalid = {-1, 7};
+    calculator_answer answer = {0};
 
-    if (polyglue_calculator_call_calculator_sum(owner, input, &answer, NULL) != POLYGLUE_OK || answer.value != INT64_C(2147483670) || answer.nonnegativeRight != 1 || !signbit(answer.ratio) || answer.precision != DBL_TRUE_MIN) {
+    if (calculator_calculator_sum(owner, input, &answer, NULL) != POLYGLUE_OK || answer.value != INT64_C(2147483670) || answer.nonnegativeRight != 1 || !signbit(answer.ratio) || answer.precision != DBL_TRUE_MIN) {
         abort();
     }
 
     // Both the C and the C++ calculator explain the rejected operands, and the details name the operation that failed.
     polyglue_error_details* details = NULL;
 
-    if (polyglue_calculator_call_calculator_sum(owner, invalid, &answer, &details) != POLYGLUE_PROVIDER_FAILED || answer.value != 0 || details == NULL) {
+    if (calculator_calculator_sum(owner, invalid, &answer, &details) != POLYGLUE_PROVIDER_FAILED || answer.value != 0 || details == NULL) {
         abort();
     }
 
@@ -68,7 +68,7 @@ void check_c_consumer(polyglue_token owner) {
 
     polyglue_error_details_destroy(details);
 
-    if (polyglue_calculator_call_calculator_reset(owner, NULL) != POLYGLUE_OK) {
+    if (calculator_calculator_reset(owner, NULL) != POLYGLUE_OK) {
         abort();
     }
 }

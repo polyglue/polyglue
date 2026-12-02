@@ -28,7 +28,7 @@ def generate(tmp_path, target, source):
 
 
 def test_swift_views_borrow_data_in_place_and_a_data_ref_owns_native_bytes(tmp_path):
-    swift = (generate(tmp_path, "swift", SOURCE) / "polyglue-native.swift").read_text(encoding="utf-8")
+    swift = (generate(tmp_path, "swift", SOURCE) / "shop.swift").read_text(encoding="utf-8")
 
     assert "public func process(width polyglueArg1: Swift.Int32, data polyglueArg2: Foundation.Data) throws -> PolyGlueData {" in swift
     assert "public func processInPlace(data polyglueArg1: inout Foundation.Data) throws {" in swift
@@ -43,9 +43,9 @@ def test_swift_views_borrow_data_in_place_and_a_data_ref_owns_native_bytes(tmp_p
 
 def test_objc_views_pass_the_bytes_of_ns_data_and_a_data_ref_is_an_owner_object(tmp_path):
     objc = generate(tmp_path, "objc", SOURCE) / "objc"
-    header = (objc / "polyglue-shop-interface-processor.h").read_text(encoding="utf-8")
-    source = (objc / "polyglue-shop-interface-processor.mm").read_text(encoding="utf-8")
-    record = (objc / "polyglue-shop-value-frame.mm").read_text(encoding="utf-8")
+    header = (objc / "shop-processor.h").read_text(encoding="utf-8")
+    source = (objc / "shop-processor.mm").read_text(encoding="utf-8")
+    record = (objc / "shop-frame.mm").read_text(encoding="utf-8")
 
     assert "#import <polyglue/objc-data.h>" in header
     assert "- (nullable PolyGlueObjcData *)process:(int32_t)arg1 data:(NSData *)arg2 error:" in header
@@ -59,14 +59,14 @@ def test_objc_views_pass_the_bytes_of_ns_data_and_a_data_ref_is_an_owner_object(
 
 def test_kotlin_views_lend_a_data_ref_under_a_scoped_lease_in_the_jni_glue(tmp_path):
     bundle = generate(tmp_path, "kotlin", SOURCE)
-    glue = (bundle / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    glue = (bundle / "shop-kotlin.cpp").read_text(encoding="utf-8")
     interface = (bundle / "kotlin/shop/Processor.kt").read_text(encoding="utf-8")
 
     assert "fun `process`(`width`: kotlin.Int, `data`: polyglue.support.PolyGlueData): polyglue.support.PolyGlueData" in interface
     assert "polyglue::detail::DataLease::read(argument2, [&](polyglue_bytes_view view2) noexcept {" in glue
     assert "polyglue::detail::DataLease::write(argument1, [&](polyglue_mutable_bytes_view view1) noexcept {" in glue
     assert "return polyglue::detail::DataLease::write(argument2, [&](polyglue_mutable_bytes_view view2) noexcept {" in glue
-    assert "return polyglue_shop_call_processor_both(owner, view1, view2, &details);" in glue
+    assert "return shop_processor_both(owner, view1, view2, &details);" in glue
     assert "polyglue_data_release(nativeResult);" in glue
     assert "const auto kept = polyglue_data_retain(value.data, &retained);" in glue
     assert "polyglue_data_release(polyglue_token{" in glue
@@ -98,6 +98,6 @@ def test_swift_references_an_async_interface_it_only_calls(tmp_path):
     with pytest.raises(SemanticError, match="Native type is not implemented: Agent"):
         generate(tmp_path, "swift", source)
 
-    swift = (generate(tmp_path, "swift", "interface Client +cpp { static create(): Client; async fetch(): int32; }") / "polyglue-native.swift").read_text(encoding="utf-8")
+    swift = (generate(tmp_path, "swift", "interface Client +cpp { static create(): Client; async fetch(): int32; }") / "shop.swift").read_text(encoding="utf-8")
     assert "public static func create() throws -> Client {" in swift
     assert "public func fetch() async throws -> Swift.Int32 {" in swift

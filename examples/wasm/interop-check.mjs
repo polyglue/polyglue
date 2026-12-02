@@ -112,9 +112,9 @@ export async function verifyInterop(createModule, generated) {
     });
 
     check(wasm[generated.polyglueContract.entry](0n, 0n, 0n, 0n) === 6, "The compiled adapter must reject a foreign descriptor");
-    check(wasm._polyglue_wasm_service_get_polyglue_arithmetic_interface_probe(0) === 1, "A null offset must fail");
-    check(wasm._polyglue_wasm_service_get_polyglue_arithmetic_interface_probe(3) === 1, "An unaligned offset must fail");
-    check(wasm._polyglue_wasm_service_get_polyglue_arithmetic_interface_probe(wasm.HEAPU8.length - 8) === 1, "An incomplete output span must fail");
+    check(wasm._polyglue_wasm_service_get_arithmetic_probe(0) === 1, "A null offset must fail");
+    check(wasm._polyglue_wasm_service_get_arithmetic_probe(3) === 1, "An unaligned offset must fail");
+    check(wasm._polyglue_wasm_service_get_arithmetic_probe(wasm.HEAPU8.length - 8) === 1, "An incomplete output span must fail");
 
     check(wasm._polyglue_fixture_service_set_native() === 0, "C++ sets its probe");
     const native = services.get(Probe);
@@ -122,7 +122,7 @@ export async function verifyInterop(createModule, generated) {
     check(scratch !== 0, "The boundary checks need a word buffer");
 
     try {
-        check(wasm._polyglue_wasm_service_get_polyglue_arithmetic_interface_probe(scratch) === 0, "The probe slot must give a native owner");
+        check(wasm._polyglue_wasm_service_get_arithmetic_probe(scratch) === 0, "The probe slot must give a native owner");
         const words = [0, 8, 16, 24].map((offset) => new DataView(wasm.HEAPU8.buffer, scratch, 32).getBigUint64(offset, true));
         check(other._polyglue_wasm_provider_release(...words) === 3, "The core must reject a ticket from another WASM instance");
 
@@ -132,11 +132,11 @@ export async function verifyInterop(createModule, generated) {
         packed.setBigUint64(8, 0n, true);
         packed.setBigUint64(16, 17n, true);
         packed.setBigUint64(24, 256n, true);
-        check(wasm._polyglue_wasm_invoke_polyglue_arithmetic_call_probe_echo(scratch, argumentsAt, argumentsAt + 48, 0, 0) === 1, "A noncanonical boolean must fail before narrowing");
+        check(wasm._polyglue_wasm_invoke_arithmetic_probe_echo(scratch, argumentsAt, argumentsAt + 48, 0, 0) === 1, "A noncanonical boolean must fail before narrowing");
         packed.setBigUint64(24, 1n, true);
         packed.setBigUint64(32, 1n << 32n, true);
         packed.setBigUint64(40, 0n, true);
-        check(wasm._polyglue_wasm_invoke_polyglue_arithmetic_call_probe_echo(scratch, argumentsAt, argumentsAt + 48, 0, 0) === 1, "A float32 carrier with high bits must fail");
+        check(wasm._polyglue_wasm_invoke_arithmetic_probe_echo(scratch, argumentsAt, argumentsAt + 48, 0, 0) === 1, "A float32 carrier with high bits must fail");
         check(wasm._polyglue_wasm_provider_release(...words) === 0, "The native owner must be released once");
     } finally {
         wasm._free(scratch);

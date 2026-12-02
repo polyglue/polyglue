@@ -15,3 +15,5 @@ class NativeOperation:
     async_prefix: str
     async_contract: bytes | None
     selector: str = ""
+    # The public C function of a static operation, which an operation of the hidden statics interface backs.
+    entry: str = ""

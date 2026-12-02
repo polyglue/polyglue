@@ -43,9 +43,9 @@ def test_an_override_replaces_one_template_and_records_its_hash(tmp_path):
     (tmp_path / "module.yaml").write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
     Compiler.from_file(tmp_path / "module.yaml").generate("cpp", plain)
 
-    header = (tmp_path / "custom/polyglue-native.hpp").read_text(encoding="utf-8")
-    assert body(header) == "// Custom header.\n" + body((plain / "polyglue-native.hpp").read_text(encoding="utf-8"))
-    assert (tmp_path / "custom/polyglue-native.h").read_bytes() == (plain / "polyglue-native.h").read_bytes()
+    header = (tmp_path / "custom/demo.hpp").read_text(encoding="utf-8")
+    assert body(header) == "// Custom header.\n" + body((plain / "demo.hpp").read_text(encoding="utf-8"))
+    assert (tmp_path / "custom/demo.h").read_bytes() == (plain / "demo.h").read_bytes()
     manifest = json.loads((tmp_path / "custom/polyglue-manifest.json").read_text(encoding="utf-8"))
     recorded = manifest["templates"]["native/bindings.hpp.jinja"]
     assert recorded["source"] == "templates/header.jinja"
@@ -72,9 +72,9 @@ def test_a_directory_overrides_a_nested_partial_and_keeps_the_rest(tmp_path):
 
     compiler.generate("c", tmp_path / "out")
 
-    header = (tmp_path / "out/polyglue-native.h").read_text(encoding="utf-8")
+    header = (tmp_path / "out/demo.h").read_text(encoding="utf-8")
     assert header.count("/* Custom enums. */") == 1
-    assert "polyglue_demo_enum_mode" in header
+    assert "demo_mode" in header
     manifest = json.loads((tmp_path / "out/polyglue-manifest.json").read_text(encoding="utf-8"))
     sources = {template: entry["source"] for template, entry in manifest["templates"].items()}
     assert sources["native/enums.h.jinja"] == "custom/native/enums.h.jinja"
@@ -91,7 +91,7 @@ def test_disabled_inheritance_uses_only_custom_templates(tmp_path):
 
     compiler.generate("c", tmp_path / "out")
 
-    assert body((tmp_path / "out/polyglue-native.h").read_text(encoding="utf-8")) == "/* demo */\n"
+    assert body((tmp_path / "out/demo.h").read_text(encoding="utf-8")) == "/* demo */\n"
     error = failure(compiler, "cpp", tmp_path / "cpp")
     assert error.code == "TEMPLATE_MISSING"
     assert "native/bindings.hpp.jinja" in str(error)
@@ -222,8 +222,8 @@ def test_an_override_includes_or_extends_a_built_in_partial(tmp_path):
     compiler.generate("cpp", tmp_path / "custom")
     Compiler.from_file(tmp_path / "plain.yaml").generate("cpp", tmp_path / "plain")
 
-    custom = (tmp_path / "custom/polyglue-native.hpp").read_text(encoding="utf-8")
-    plain = (tmp_path / "plain/polyglue-native.hpp").read_text(encoding="utf-8")
+    custom = (tmp_path / "custom/demo.hpp").read_text(encoding="utf-8")
+    plain = (tmp_path / "plain/demo.hpp").read_text(encoding="utf-8")
     assert "// Pushed by the module.\n" in custom
     assert body(custom).replace("// Pushed by the module.\n", "") == body(plain)
     templates = json.loads((tmp_path / "custom/polyglue-manifest.json").read_text(encoding="utf-8"))["templates"]

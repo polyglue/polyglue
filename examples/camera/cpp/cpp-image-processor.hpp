@@ -2,7 +2,7 @@
 #define SAMPLE_CAMERA_CPP_IMAGE_PROCESSOR_HPP
 
 #include <cstdint>
-#include <polyglue-native.hpp>
+#include <camera.hpp>
 #include <span>
 #include <utility>
 

@@ -21,8 +21,8 @@ polyglue generate --config module.yaml --target cpp --output generated/cpp
 
 The output folder contains:
 
-- `polyglue-native.hpp`: the C++ types and interfaces. Include this one.
-- `polyglue-native.h`: the C layer that every language shares. The C++ header includes it.
+- `demo.hpp`: the C++ types and interfaces. Include this one.
+- `demo.h`: the C layer that every language shares. The C++ header includes it.
 - `support/`: the PolyGlue runtime and C++ helpers, with a `CMakeLists.txt`.
 
 Add the support folder to your CMake project and link `polyglue::cpp`.
@@ -86,7 +86,7 @@ std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::st
 }
 ```
 
-Compile the generated `polyglue-native.cpp` with your code. It connects the static operations to every other language, which calls `Greeter.create(...)` directly. An interface whose markers do not include `+cpp` is call-only in C++: only the generated proxy can derive from its class. This code comes from [examples/greetings](../../examples/greetings).
+Compile the generated `demo.cpp` with your code. It connects the static operations to every other language, which calls `Greeter.create(...)` directly. An interface whose markers do not include `+cpp` is call-only in C++: only the generated proxy can derive from its class. This code comes from [examples/greetings](../../examples/greetings).
 
 ## Set and use services
 

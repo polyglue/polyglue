@@ -1,5 +1,5 @@
-import { Access, Book, Denial, Event, Failure, Holder, MODES, Mode, NAMES, PolyGlueDate, PolyGlueTimestamp, SMALLEST, Shape, Shelf, loadBindings } from "./bundle/polyglue-wasm.mjs";
-import type { Bindings, Checker, Library, Planner } from "./bundle/polyglue-wasm.mjs";
+import { Access, Book, Denial, Event, Failure, Holder, MODES, Mode, NAMES, PolyGlueDate, PolyGlueTimestamp, SMALLEST, Shape, Shelf, loadBindings } from "./bundle/checks.mjs";
+import type { Bindings, Checker, Library, Planner } from "./bundle/checks.mjs";
 
 // A result is a discriminated union, so TypeScript reaches the value or the error only after checking ok.
 export async function check(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<number> {

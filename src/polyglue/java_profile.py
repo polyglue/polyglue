@@ -3,7 +3,7 @@ from jinja2 import Environment
 from polyglue.instance_naming import InstanceNaming
 from polyglue.kotlin_profile import JAVA_TIME_SDK, KotlinProfile
 from polyglue.native_interface import NativeInterface
-from polyglue.native_names import camel_from_snake
+from polyglue.native_names import camel_from_snake, module_file_stem
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
@@ -28,7 +28,7 @@ OBJECT_MEMBERS = {"clone", "close", "equals", "finalize", "getClass", "hashCode"
 class JavaProfile(KotlinProfile):
     language = "java"
 
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, header: str = "polyglue-native") -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, header: str | None = None) -> None:
         plan = InstanceNaming.plan(plan)
         self.check_plan(plan, span)
         self.check_names(plan, span)
@@ -123,7 +123,7 @@ class JavaProfile(KotlinProfile):
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         plan = InstanceNaming.plan(plan)
         directory = "java/" + self.package.replace(".", "/")
-        files = {"polyglue-java.cpp": environment.get_template("kotlin/bindings.cpp.jinja").render(plan=plan, profile=self).encode("utf-8")}
+        files = {f"{module_file_stem(plan.module)}-java.cpp": environment.get_template("kotlin/bindings.cpp.jinja").render(plan=plan, profile=self).encode("utf-8")}
 
         for definition in plan.enums:
             template = environment.get_template("java/flags.java.jinja" if definition.flags else "java/enum.java.jinja")

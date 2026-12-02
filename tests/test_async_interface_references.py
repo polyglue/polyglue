@@ -17,8 +17,8 @@ def module(root: Path, targets: str) -> Path:
 
 def test_cpp_references_interfaces_with_async_operations_through_an_async_proxy(tmp_path):
     Compiler.from_file(module(tmp_path / "crew", "cpp: {namespace: app::crew}")).generate("cpp", tmp_path / "out")
-    cpp = (tmp_path / "out/polyglue-native.hpp").read_text(encoding="utf-8")
-    header = (tmp_path / "out/polyglue-native.h").read_text(encoding="utf-8")
+    cpp = (tmp_path / "out/crew.hpp").read_text(encoding="utf-8")
+    header = (tmp_path / "out/crew.h").read_text(encoding="utf-8")
 
     assert "virtual ::std::shared_ptr<Worker> pick() = 0;" in cpp
     assert "static ::std::shared_ptr<Worker> wrap(::std::shared_ptr<Provider> provider);" in cpp

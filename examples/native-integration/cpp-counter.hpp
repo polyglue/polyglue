@@ -1,7 +1,7 @@
 #ifndef TALLY_CPP_COUNTER_HPP
 #define TALLY_CPP_COUNTER_HPP
 
-#include <polyglue-native.hpp>
+#include <tally.hpp>
 
 #include <cstdint>
 

@@ -25,7 +25,7 @@ foreach(bindings pantry-objc kitchen-objc)
     set_target_properties(${bindings} PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
 endforeach()
 
-add_library(cpp-fixture STATIC cpp/kitchen.cpp "${POLYGLUE_KITCHEN_CPP_BUNDLE}/polyglue-native.cpp")
+add_library(cpp-fixture STATIC cpp/kitchen.cpp "${POLYGLUE_KITCHEN_CPP_BUNDLE}/kitchen.cpp")
 target_include_directories(cpp-fixture PRIVATE "${POLYGLUE_KITCHEN_CPP_BUNDLE}" "${POLYGLUE_PANTRY_CPP_BUNDLE}/include")
 target_link_libraries(cpp-fixture PUBLIC polyglue::cpp)
 

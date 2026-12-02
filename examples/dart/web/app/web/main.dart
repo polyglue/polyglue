@@ -1,5 +1,5 @@
 import 'package:polyglue_dart_web_example/journal_checks.dart';
-import 'package:polyglue_generated_journal/polyglue_generated_journal.dart';
+import 'package:journal/journal.dart';
 
 /// The page loads the WASM core and the JavaScript bindings first and publishes them as `polyglueJournal`, then runs this program.
 Future<void> main() async {

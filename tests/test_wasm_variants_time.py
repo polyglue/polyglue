@@ -11,7 +11,8 @@ EXAMPLE = Path(__file__).resolve().parents[1] / "examples/wasm/checks/module.yam
 def generate(tmp_path: Path) -> tuple[str, str, str]:
     bundle = tmp_path / "bundle"
     Compiler.from_file(EXAMPLE).generate("wasm", bundle)
-    return tuple((bundle / f"polyglue-wasm.{extension}").read_text(encoding="utf-8") for extension in ("mjs", "d.mts", "cpp"))
+    stem = next(bundle.glob("*-wasm.cpp")).name.removesuffix("-wasm.cpp")
+    return tuple((bundle / name).read_text(encoding="utf-8") for name in (f"{stem}.mjs", f"{stem}.d.mts", f"{stem}-wasm.cpp"))
 
 
 def test_wasm_variants_are_frozen_tagged_objects_and_a_discriminated_union(tmp_path):
@@ -27,7 +28,7 @@ def test_wasm_variants_are_frozen_tagged_objects_and_a_discriminated_union(tmp_p
     assert "    this.shape = polyglueRequireShape(polyglueField5);" in js
     assert 'export type Shape = { readonly tag: "Circle"; readonly value: number } | { readonly tag: "Label"; readonly value: string } | { readonly tag: "Badge"; readonly value: Failure } | { readonly tag: "Point" };' in types
     assert '    Point(): globalThis.Extract<Shape, { readonly tag: "Point" }>;' in types
-    assert "static polyglue_status readPolyglueChecksVariantShape(" in glue
+    assert "static polyglue_status readChecksShape(" in glue
 
 
 def test_wasm_variants_carry_interface_references_through_the_call_exchange(tmp_path):

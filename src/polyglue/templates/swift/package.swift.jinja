@@ -12,7 +12,7 @@ let package = Package(
         .target(name: "PolyGlueRuntime", path: "support", sources: ["core/src"], publicHeadersPath: "c/include", cxxSettings: [.headerSearchPath("cpp/include")]),
         .systemLibrary(name: "{{ swift_module }}NativeABI", path: "native-abi"),
         .target(name: "PolyGlue", dependencies: ["PolyGlueRuntime"], path: "support/swift"),
-        .target(name: "{{ swift_module }}", dependencies: ["PolyGlue", "PolyGlueRuntime", "{{ swift_module }}NativeABI"], path: ".", exclude: [{% for entry in excluded %}"{{ entry }}"{% if not loop.last %}, {% endif %}{% endfor %}], sources: ["polyglue-native.swift"]),
+        .target(name: "{{ swift_module }}", dependencies: ["PolyGlue", "PolyGlueRuntime", "{{ swift_module }}NativeABI"], path: ".", exclude: [{% for entry in excluded %}"{{ entry }}"{% if not loop.last %}, {% endif %}{% endfor %}], sources: ["{{ source }}"]),
     ],
     cxxLanguageStandard: .cxx20
 )

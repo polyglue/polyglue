@@ -19,20 +19,20 @@ def project(path: Path, source: str, settings: str = "{package: demo_web, web: t
 def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_path):
     Compiler.from_file(EXAMPLES / "dart/web/module.yaml").generate("dart", tmp_path / "dart")
     lib = tmp_path / "dart/dart/lib"
-    barrel = (lib / "polyglue_generated_journal.dart").read_text(encoding="utf-8")
-    record = (lib / "src/web/polyglue_journal_value_entry.dart").read_text(encoding="utf-8")
-    journal = (lib / "src/web/polyglue_journal_interface_journal.dart").read_text(encoding="utf-8")
-    listener = (lib / "src/web/polyglue_journal_interface_listener.dart").read_text(encoding="utf-8")
-    setup = (lib / "src/web/polyglue_journal_interface_setup.dart").read_text(encoding="utf-8")
+    barrel = (lib / "journal.dart").read_text(encoding="utf-8")
+    record = (lib / "src/web/journal_entry.dart").read_text(encoding="utf-8")
+    journal = (lib / "src/web/journal_journal.dart").read_text(encoding="utf-8")
+    listener = (lib / "src/web/journal_listener.dart").read_text(encoding="utf-8")
+    setup = (lib / "src/web/journal_setup.dart").read_text(encoding="utf-8")
     bindings = (lib / "src/web/native_bindings.dart").read_text(encoding="utf-8")
 
     assert "export 'src/native_bindings.dart' if (dart.library.js_interop) 'src/web/native_bindings.dart';" in barrel
     assert "export 'package:polyglue_support/dart_attachment.dart' if (dart.library.js_interop) 'package:polyglue_support/web_platform.dart';" in barrel
-    assert "export 'src/polyglue_journal_value_entry.dart' if (dart.library.js_interop) 'src/web/polyglue_journal_value_entry.dart' show Entry;" in barrel
-    assert "export 'src/polyglue_journal_enum_tone.dart';" in barrel
+    assert "export 'src/journal_entry.dart' if (dart.library.js_interop) 'src/web/journal_entry.dart' show Entry;" in barrel
+    assert "export 'src/journal_tone.dart';" in barrel
     assert "result.dart" not in barrel
     assert "dart:ffi" not in record + journal + listener + setup + bindings
-    assert "import '../polyglue_journal_enum_tone.dart';" in record
+    assert "import '../journal_tone.dart';" in record
     assert "bridge.construct('Entry', [value.title.toJS, bridge.bigint(value.count), bridge.bigint(value.total), value.ratio.toJS, value.data.toJS, value.tone.rawValue.toJS, value.marks.bits.toJS, bridge.options({ 'note': switch (value.note) { final present? => present.toJS, null => null } })]);" in record
     assert "note: bridge.field(value, 'note') == null ? null : (bridge.field(value, 'note') as JSString).toDart" in record
     assert "static Journal create(String owner) => polyglueWebStaticJournalCreate(owner);" in journal
@@ -57,9 +57,9 @@ def test_web_values_convert_every_scalar_through_its_exact_javascript_form(tmp_p
     source = "const Limit: int32 = 3;\nrecord Sample { flag: bool; small: int16; wide: uint64; }\ninterface Probe +cpp { static make(): Probe; echo(sample: Sample, flag: bool, ratio: float32, wide: optional<int64>): Sample; }\ninterface Lamp +dart +js { lit(level: int32): bool; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
     web = tmp_path / "dart/dart/lib/src/web"
-    record = (web / "polyglue_demo_value_sample.dart").read_text(encoding="utf-8")
-    probe = (web / "polyglue_demo_interface_probe.dart").read_text(encoding="utf-8")
-    lamp = (web / "polyglue_demo_interface_lamp.dart").read_text(encoding="utf-8")
+    record = (web / "demo_sample.dart").read_text(encoding="utf-8")
+    probe = (web / "demo_probe.dart").read_text(encoding="utf-8")
+    lamp = (web / "demo_lamp.dart").read_text(encoding="utf-8")
 
     assert "Sample((bridge.field(value, 'flag') as JSBoolean).toDart, (bridge.field(value, 'small') as JSNumber).toDartInt, bridge.dartBigInt(bridge.field(value, 'wide')))" in record
     assert "import 'package:polyglue_support/scalar_values.dart';" in record
@@ -70,7 +70,7 @@ def test_web_values_convert_every_scalar_through_its_exact_javascript_form(tmp_p
 
 def test_a_record_without_checked_scalars_skips_the_scalar_helpers(tmp_path):
     Compiler.from_file(project(tmp_path / "module", "record Label { text: string; on: bool; }\n")).generate("dart", tmp_path / "dart")
-    record = (tmp_path / "dart/dart/lib/src/web/polyglue_demo_value_label.dart").read_text(encoding="utf-8")
+    record = (tmp_path / "dart/dart/lib/src/web/demo_label.dart").read_text(encoding="utf-8")
 
     assert "scalar_values" not in record
 

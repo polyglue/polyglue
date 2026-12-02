@@ -1,5 +1,5 @@
-import { Job, Scheduler, Worker, loadBindings } from "./bundle/polyglue-wasm.mjs";
-import type { Bindings, Label, Listener, Progress } from "./bundle/polyglue-wasm.mjs";
+import { Job, Scheduler, Worker, loadBindings } from "./bundle/tasks.mjs";
+import type { Bindings, Label, Listener, Progress } from "./bundle/tasks.mjs";
 
 // An async operation answers with a promise, a callback is a plain function and a JavaScript worker implements its async operations with promises.
 export async function check(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<number> {

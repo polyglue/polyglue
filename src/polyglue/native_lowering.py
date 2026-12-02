@@ -31,6 +31,7 @@ from polyglue.native_note import NativeNote
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
+from polyglue.native_symbols import NativeSymbols
 from polyglue.native_type import NativeType
 from polyglue.record_body import RecordBody
 from polyglue.scalar_value import ScalarValue
@@ -90,11 +91,12 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     types: dict[tuple[str, ...], NativeType] = {}
     graph = ContractGraph()
     prefixes = {name: module_prefix(name, c_prefixes[name], source_span) for name in (*dependencies, module)}
+    declared = NativeSymbols()
 
     for name in dependencies:
-        lower_module(analysis, source_span, target, name, prefixes[name], types, graph, module_policy(naming, name))
+        lower_module(analysis, source_span, target, name, prefixes[name], types, graph, module_policy(naming, name), declared)
 
-    plan = lower_module(analysis, source_span, target, module, prefixes[module], types, graph, module_policy(naming, module))
+    plan = lower_module(analysis, source_span, target, module, prefixes[module], types, graph, module_policy(naming, module), declared)
     imported: dict[tuple[str, ...], dict[tuple[str, ...], NativeType]] = {}
 
     for native_type in plan_types(plan):
@@ -114,10 +116,10 @@ def module_prefix(module: tuple[str, ...], c_prefix: str | None, source_span: So
     if c_prefix is not None:
         return c_prefix
 
-    prefix = "polyglue_" + "_".join(module_c_parts(module, source_span))
+    prefix = "_".join(module_c_parts(module, source_span))
 
     if reserved_c_prefix(prefix):
-        raise SemanticError("NATIVE_NAME", f"Module {'.'.join(module)} derives the C prefix {prefix}, which collides with PolyGlue runtime names. Set targets.c.prefix.", source_span)
+        raise SemanticError("NATIVE_NAME", f"Module {'.'.join(module)} derives the C prefix {prefix}, which the PolyGlue support library reserves. Set targets.c.prefix.", source_span)
 
     return prefix
 
@@ -145,7 +147,7 @@ def plan_types(plan: NativePlan) -> Iterator[NativeType]:
         roots.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.stream_element) if item is not None)
 
 
-def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy) -> NativePlan:
+def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy, declared: NativeSymbols) -> NativePlan:
     namespace = "::".join(module_c_parts(module, source_span))
     naming = NativeNaming(policy, target)
     entries = {}
@@ -198,25 +200,25 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         reserve(cpp_name, cpp_names, declaration.span)
 
         if isinstance(declaration.body, RecordBody) and not declaration.body.parameters:
-            types[identity] = NativeType(identity, f"{prefix}_value_{c_name}", cpp_name)
+            types[identity] = NativeType(identity, f"{prefix}_{c_name}", cpp_name)
 
         if isinstance(declaration.body, VariantBody):
-            types[identity] = NativeType(identity, f"{prefix}_variant_{c_name}", cpp_name, variant=True)
+            types[identity] = NativeType(identity, f"{prefix}_{c_name}", cpp_name, variant=True)
 
         if isinstance(declaration.body, CallableSignature):
             if declaration.body.asynchronous:
                 raise unsupported("Async callbacks are not implemented", declaration.span)
 
-            types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_callback_{c_name}", captures_providers=True, callback=True)
+            types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_{c_name}", captures_providers=True, callback=True)
 
         # C and C++ reference interfaces with async operations through an async proxy. Swift references them when it only calls them, through the same call-only class that services return. The other managed targets reference only interfaces without them.
         if isinstance(declaration.body, InterfaceBody) and (target in REFERENCE_TARGETS or not any(method.asynchronous for method in declaration.body.methods) or call_only_async_reference(declaration.body, target)):
-            types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_interface_{c_name}", captures_providers=True)
+            types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_{c_name}", captures_providers=True)
 
         if isinstance(declaration.body, EnumBody):
             flags = declaration.kind == DeclarationKind.FLAGS
             kind = "flags" if flags else "enum"
-            native_type = NativeType(identity, f"{prefix}_{kind}_{c_name}", cpp_name, nominal=kind)
+            native_type = NativeType(identity, f"{prefix}_{c_name}", cpp_name, nominal=kind)
             types[identity] = native_type
             enums.append(lower_enum(declaration.body, native_type, flags, constants, naming))
 
@@ -266,7 +268,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
     # A record that lists itself, directly or through other records, owns its list, so every record in the cycle is owned before any of them is lowered.
     for identity in sorted(recursive):
-        types[identity] = replace(types[identity], owned_name=f"polyglue_owned_{types[identity].c_name}", captures_list=True)
+        types[identity] = replace(types[identity], owned_name=owned_name(types[identity].c_name), captures_list=True)
 
     captures_changed = bool(recursive)
 
@@ -312,7 +314,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             captures_list = any(field.type.captures_list for field in fields)
             captures_providers = any(field.type.captures_providers for field in fields)
             captures_buffers = any(field.type.captures_buffers for field in fields)
-            types[identity] = replace(record.type, owned_name=f"polyglue_owned_{record.type.c_name}", captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
+            types[identity] = replace(record.type, owned_name=owned_name(record.type.c_name), captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
 
         lowered = NativeRecord(types[identity], fields)
         layouts[record.type.c_name] = lowered
@@ -337,7 +339,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
                 if statics_identity in entries:
                     raise SemanticError("NATIVE_NAME_COLLISION", f"{'.'.join(statics_identity)} is reserved for the static operations of {declaration.name}", declaration.span)
 
-                lowered_interfaces.append((statics_identity, declaration, statics_interface(lowered, statics_identity, prefix, graph)))
+                lowered_interfaces.append((statics_identity, declaration, statics_interface(lowered, statics_identity, graph)))
 
         # A callback lowers to a one-operation interface whose single operation is invoke.
         if isinstance(declaration.body, CallableSignature):
@@ -394,7 +396,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     final_aliases = tuple(replace(alias, type=types[alias.type.identity]) for alias in aliases)
     constant_fields = tuple(constant for _, constant in lowered_constants)
     guard = prefix.upper() + "_NATIVE"
-    return NativePlan(
+    plan = NativePlan(
         module,
         namespace,
         guard,
@@ -412,7 +414,10 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         final_aliases,
         frozenset(types[identity].c_name for identity in recursive),
         collect_notes(analysis, entries, types, records, enums, lowered_interfaces, lowered_constants),
+        prefix,
     )
+    declared.declare(plan, {identity: declaration.span for identity, (declaration, _) in entries.items()}, source_span)
+    return plan
 
 
 # Notes are keyed by C names, which are unique in a plan: a declaration by its C name and a member by the C names of its owner and itself.
@@ -548,12 +553,12 @@ def instance_types(analysis: SourceAnalysis, module: tuple[str, ...], entries: M
 
         stem, template = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)
         parts = [stem]
-        parts.extend(argument.c_name.removeprefix(f"{prefix}_").removeprefix("value_") if argument.c_name.startswith(f"{prefix}_") else "_".join(argument.identity) for argument in arguments)
+        parts.extend(argument.c_name.removeprefix(f"{prefix}_") if argument.c_name.startswith(f"{prefix}_") else "_".join(argument.identity) for argument in arguments)
         c_name = "_".join(parts)
         reserve(c_name, c_names, instance.span)
         identity = (*module, instance.name)
         cpp_name = f"{template}<{', '.join(argument.cpp_name for argument in arguments)}>"
-        types[identity] = NativeType(identity, f"{prefix}_value_{c_name}", cpp_name, generic=template, instance=instance.name, generic_arguments=arguments)
+        types[identity] = NativeType(identity, f"{prefix}_{c_name}", cpp_name, generic=template, instance=instance.name, generic_arguments=arguments)
 
     return tuple(instances)
 
@@ -571,7 +576,7 @@ def lower_aliases(specializations: Iterable[tuple[tuple[str, ...], Declaration, 
         c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)
         reserve(c_name, c_names, declaration.span)
         reserve(cpp_name, cpp_names, declaration.span)
-        aliases.append(NativeAlias(f"{prefix}_value_{c_name}", cpp_name, types[identity]))
+        aliases.append(NativeAlias(f"{prefix}_{c_name}", cpp_name, types[identity]))
 
     return tuple(aliases)
 
@@ -720,7 +725,7 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
             raise unsupported("Inheriting an interface of another module is not implemented", body.base.span)
 
     c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, "callbacks" if callback else "interfaces", type_name=True)
-    c_interface = f"{prefix}_{'callback' if callback else 'interface'}_{c_name}"
+    c_interface = f"{prefix}_{c_name}"
     c_members: dict[str, SourceSpan | None] = dict.fromkeys(("header", "base"))
     # Generated proxies keep their provider and context in these members, so an operation cannot take their names.
     cpp_members = {"bind", "connect", "cast", "storedReference", "storedContext", cpp_name}
@@ -767,8 +772,8 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         cpp_signatures[cpp_method][signature] = method.metadata.span
         result = lower_return_type(method.return_type, scope, types, prefix, results)
-        function = f"{prefix}_{'static' if method.static else 'call'}_{c_name}_{c_method}"
-        async_prefix = f"{prefix}_async_{c_name}_{c_method}" if method.asynchronous else ""
+        function = f"{c_interface}_{c_method}"
+        async_prefix = function if method.asynchronous else ""
 
         # A managed target passes interface references directly and inside records, optionals and results, and async operations only directly. Callback references and lists of references still need C or C++.
         references = [item for item in (result, *(argument.type for argument in arguments)) if item.captures_providers]
@@ -829,11 +834,11 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
 
 # The static operations of an interface form a hidden statics contract, so a static call reuses the ordinary call path through one statics provider.
-def statics_interface(interface: NativeInterface, identity: tuple[str, ...], prefix: str, graph: ContractGraph) -> NativeInterface:
-    c_name = interface.c_name.removeprefix(f"{prefix}_interface_")
-    c_interface = f"{prefix}_statics_{c_name}"
+# Each statics operation keeps the public function of its static operation as its entry and is called through the statics table under its own function name.
+def statics_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph) -> NativeInterface:
+    c_interface = f"{interface.c_name}_statics"
     cpp_name = f"{interface.cpp_name}Statics"
-    operations = tuple(replace(operation, function=operation.function.replace(f"{prefix}_static_", f"{prefix}_call_statics_", 1)) for operation in interface.statics)
+    operations = tuple(replace(operation, function=c_interface + operation.function.removeprefix(interface.c_name), entry=operation.function) for operation in interface.statics)
 
     graph.add(interface_node(identity, c_interface, cpp_name, list(operations), "interface", None))
     return NativeInterface(c_interface, cpp_name, operations, b"", False, implementations=interface.implementations, statics_of=interface.cpp_name)
@@ -862,6 +867,11 @@ def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph:
     return replace(interface, operations=operations, contract=contract, ancestors=ancestors, identity=".".join(identity))
 
 
+# The owned form of a C value type, which owns the bytes, lists and references its views borrow.
+def owned_name(c_name: str) -> str:
+    return f"{c_name}_owned"
+
+
 # Every interface reference crosses as polyglue_token, so a wrapper of one is named after the interface.
 def payload_name(native_type: NativeType, prefix: str) -> str:
     if native_type.interface:
@@ -877,7 +887,7 @@ def signature_part(native_type: NativeType, prefix: str) -> str:
     name = native_type.interface or native_type.c_name
 
     if name.startswith(f"{prefix}_"):
-        return name.removeprefix(f"{prefix}_").removeprefix("value_")
+        return name.removeprefix(f"{prefix}_")
 
     return "_".join(native_type.identity).lower()
 
@@ -1021,7 +1031,7 @@ def lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tupl
     captures_list = any(argument.captures_list for argument in arguments)
     captures_providers = any(argument.captures_providers for argument in arguments)
     captures_buffers = any(argument.captures_buffers for argument in arguments)
-    lowered = NativeType(identity, c_name, "", owned_name=f"polyglue_owned_{c_name}", result_arguments=arguments, captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
+    lowered = NativeType(identity, c_name, "", owned_name=owned_name(c_name), result_arguments=arguments, captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
     return results.setdefault(c_name, lowered)
 
 
@@ -1051,7 +1061,7 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
                 raise unsupported("Optional callbacks are not implemented", node.span)
 
             c_name = f"{prefix}_optional_{payload_name(payload, prefix)}"
-            return NativeType(("optional", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", optional_payload=payload, captures_list=payload.captures_list, captures_providers=payload.captures_providers, captures_buffers=payload.captures_buffers)
+            return NativeType(("optional", c_name), c_name, "", owned_name=owned_name(c_name), optional_payload=payload, captures_list=payload.captures_list, captures_providers=payload.captures_providers, captures_buffers=payload.captures_buffers)
 
         if node.name in {("set",), ("map",)}:
             return lower_keyed(node, scope, types, prefix)
@@ -1089,7 +1099,7 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
         if owner is not None:
             element = owner
             c_name = f"{prefix}_list_{payload_name(element, prefix)}"
-            return NativeType(("list", *element.identity), c_name, "", owned_name=f"polyglue_owned_{c_name}", record_element=element, captures_list=True, captures_providers=element.captures_providers, captures_buffers=element.captures_buffers)
+            return NativeType(("list", *element.identity), c_name, "", owned_name=owned_name(c_name), record_element=element, captures_list=True, captures_providers=element.captures_providers, captures_buffers=element.captures_buffers)
 
         if node.name == ("bool",):
             return NativeType(node.name, "uint8_t", "bool", boolean=True)
@@ -1154,7 +1164,7 @@ def lower_keyed(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
 
     if node.name == ("set",):
         c_name = f"{prefix}_set_{key_name}"
-        return NativeType(("set", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", set_key=key, captures_list=True)
+        return NativeType(("set", c_name), c_name, "", owned_name=owned_name(c_name), set_key=key, captures_list=True)
 
     value = lower_type(node.arguments[1], scope, types, prefix)
 
@@ -1162,7 +1172,7 @@ def lower_keyed(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
         raise unsupported("Map values with callbacks, cancellation tokens or streams are not implemented", node.span)
 
     c_name = f"{prefix}_map_{len(key_name)}_{key_name}_{payload_name(value, prefix)}"
-    return NativeType(("map", c_name), c_name, "", owned_name=f"polyglue_owned_{c_name}", set_key=key, map_value=value, captures_list=True, captures_providers=value.captures_providers, captures_buffers=value.captures_buffers)
+    return NativeType(("map", c_name), c_name, "", owned_name=owned_name(c_name), set_key=key, map_value=value, captures_list=True, captures_providers=value.captures_providers, captures_buffers=value.captures_buffers)
 
 
 def owner_element(argument: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType | None:

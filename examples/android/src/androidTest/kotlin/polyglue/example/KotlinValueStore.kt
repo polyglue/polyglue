@@ -1,7 +1,7 @@
 package polyglue.example
 
-import polyglue.generated.messages.Packet
-import polyglue.generated.messages.Store
+import messages.Packet
+import messages.Store
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 

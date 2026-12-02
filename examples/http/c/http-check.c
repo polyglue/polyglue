@@ -4,7 +4,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "polyglue-native.h"
+#include "http.h"
 
 #define CHECK(condition)                                                            \
     do {                                                                            \
@@ -101,8 +101,8 @@ static polyglue_bytes_view view_of(const char* text) {
     return (polyglue_bytes_view){(const uint8_t*)text, strlen(text)};
 }
 
-static polyglue_http_value_http_request request_of(const char* url, const char* method, const polyglue_http_value_http_header* headers, uint64_t count) {
-    return (polyglue_http_value_http_request){view_of(url), view_of(method), {headers, count}};
+static http_http_request request_of(const char* url, const char* method, const http_http_header* headers, uint64_t count) {
+    return (http_http_request){view_of(url), view_of(method), {headers, count}};
 }
 
 static void url_of(const Client* client, const char* path, char* url, size_t size) {
@@ -112,30 +112,30 @@ static void url_of(const Client* client, const char* path, char* url, size_t siz
 static polyglue_status fetch(const Client* client, const char* path, const char* method, const char* body, Outcome* outcome) {
     char url[128];
     url_of(client, path, url, sizeof(url));
-    const polyglue_http_value_http_request request = request_of(url, method, NULL, 0);
+    const http_http_request request = request_of(url, method, NULL, 0);
     outcome_init(outcome);
 
     if (!body) {
-        return polyglue_http_async_http_client_request_start_completion(client->context, client->owner, request, finished, outcome);
+        return http_http_client_request_start_completion(client->context, client->owner, request, finished, outcome);
     }
 
     polyglue_token data = {0};
     CHECK(polyglue_data_copy(client->context, view_of(body), &data) == POLYGLUE_OK);
-    const polyglue_status status = polyglue_http_async_http_client_send_start_completion(client->context, client->owner, request, data, finished, outcome);
+    const polyglue_status status = http_http_client_send_start_completion(client->context, client->owner, request, data, finished, outcome);
     CHECK(polyglue_data_release(data) == POLYGLUE_OK);
     return status;
 }
 
 static int32_t status_of(polyglue_token exchange) {
     int32_t status = 0;
-    CHECK(polyglue_http_call_http_exchange_status(exchange, &status, NULL) == POLYGLUE_OK);
+    CHECK(http_http_exchange_status(exchange, &status, NULL) == POLYGLUE_OK);
     return status;
 }
 
 static Text body_of(polyglue_token exchange) {
     Text text = {{0}, 0};
     polyglue_token body = {0};
-    CHECK(polyglue_http_call_http_exchange_body(exchange, &body, NULL) == POLYGLUE_OK);
+    CHECK(http_http_exchange_body(exchange, &body, NULL) == POLYGLUE_OK);
     CHECK(polyglue_data_read(body, append_text, &text) == POLYGLUE_OK);
     CHECK(polyglue_data_release(body) == POLYGLUE_OK);
     return text;
@@ -143,9 +143,9 @@ static Text body_of(polyglue_token exchange) {
 
 /* Joins every value of the named header with commas, in arrival order, and returns how many fields had that name. */
 static unsigned header_of(polyglue_token exchange, const char* name, Text* joined) {
-    polyglue_owned_polyglue_http_list_value_http_header headers = {0};
+    http_list_http_header_owned headers = {0};
     unsigned found = 0;
-    CHECK(polyglue_http_call_http_exchange_headers(exchange, &headers, NULL) == POLYGLUE_OK);
+    CHECK(http_http_exchange_headers(exchange, &headers, NULL) == POLYGLUE_OK);
 
     for (uint64_t index = 0; index < headers.count; ++index) {
         Text field = {{0}, 0};
@@ -163,7 +163,7 @@ static unsigned header_of(polyglue_token exchange, const char* name, Text* joine
         found += 1;
     }
 
-    polyglue_owned_polyglue_http_list_value_http_header_clear(&headers);
+    http_list_http_header_owned_clear(&headers);
     return found;
 }
 
@@ -199,7 +199,7 @@ static polyglue_status expect_failure(const Client* client, const char* path) {
 static Client client_of(polyglue_token context, const char* port, polyglue_duration deadline) {
     Client client = {context, {{0, 0}, 0, 0}, {0}};
     snprintf(client.base, sizeof(client.base), "http://127.0.0.1:%s", port);
-    CHECK(polyglue_http_static_http_client_create(deadline, &client.owner, NULL) == POLYGLUE_OK);
+    CHECK(http_http_client_create(deadline, &client.owner, NULL) == POLYGLUE_OK);
     return client;
 }
 
@@ -252,9 +252,9 @@ static void check_failures(const Client* client, polyglue_token context, const c
     CHECK(expect_failure(client, "/disconnect") == POLYGLUE_PROVIDER_FAILED);
 
     Outcome rejected;
-    const polyglue_http_value_http_request secure = request_of("https://127.0.0.1/hello", "GET", NULL, 0);
+    const http_http_request secure = request_of("https://127.0.0.1/hello", "GET", NULL, 0);
     outcome_init(&rejected);
-    CHECK(polyglue_http_async_http_client_request_start_completion(client->context, client->owner, secure, finished, &rejected) == POLYGLUE_OK);
+    CHECK(http_http_client_request_start_completion(client->context, client->owner, secure, finished, &rejected) == POLYGLUE_OK);
     wait_for(&rejected);
     CHECK(rejected.status == POLYGLUE_INVALID_ARGUMENT);
     outcome_destroy(&rejected);
@@ -262,9 +262,9 @@ static void check_failures(const Client* client, polyglue_token context, const c
     Outcome injected;
     char url[128];
     url_of(client, "/hello", url, sizeof(url));
-    const polyglue_http_value_http_header header = {view_of("X-Bad"), view_of("one\r\nInjected: two")};
+    const http_http_header header = {view_of("X-Bad"), view_of("one\r\nInjected: two")};
     outcome_init(&injected);
-    CHECK(polyglue_http_async_http_client_request_start_completion(client->context, client->owner, request_of(url, "GET", &header, 1), finished, &injected) == POLYGLUE_OK);
+    CHECK(http_http_client_request_start_completion(client->context, client->owner, request_of(url, "GET", &header, 1), finished, &injected) == POLYGLUE_OK);
     wait_for(&injected);
     CHECK(injected.status == POLYGLUE_INVALID_ARGUMENT);
     outcome_destroy(&injected);
@@ -277,7 +277,7 @@ static void check_failures(const Client* client, polyglue_token context, const c
     polyglue_token operation = {0};
     url_of(client, "/stall", url, sizeof(url));
     outcome_init(&cancelled);
-    CHECK(polyglue_http_async_http_client_request_start_completion_tracked(client->context, client->owner, request_of(url, "GET", NULL, 0), finished, &cancelled, &operation) == POLYGLUE_OK);
+    CHECK(http_http_client_request_start_completion_tracked(client->context, client->owner, request_of(url, "GET", NULL, 0), finished, &cancelled, &operation) == POLYGLUE_OK);
     CHECK(polyglue_async_cancel(operation) == POLYGLUE_OK);
     wait_for(&cancelled);
     CHECK(cancelled.status == POLYGLUE_CANCELLED);
@@ -293,7 +293,7 @@ int main(int argc, char** argv) {
     polyglue_token context = {0};
     CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
     Client client = client_of(context, argv[1], 5000 * MILLISECONDS);
-    CHECK(polyglue_http_static_http_client_create(0, &(polyglue_token){0}, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(http_http_client_create(0, &(polyglue_token){0}, NULL) == POLYGLUE_INVALID_ARGUMENT);
 
     check_responses(&client);
     check_bodies(&client);

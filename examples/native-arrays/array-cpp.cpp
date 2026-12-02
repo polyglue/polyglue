@@ -2,11 +2,11 @@
 
 #include "array-fixture.h"
 #include "array-provider.h"
-#include "polyglue-native.h"
+#include "arrays.h"
 
 // The C store and the C++ store each take the service slot in turn, and the other language calls it there.
 int main() {
-    const auto key = polyglue_arrays_interface_store_service_key();
+    const auto key = arrays_store_service_key();
     polyglue_token context{};
     polyglue_token cOwner{};
     polyglue_token cppOwner{};

@@ -13,5 +13,5 @@ target_compile_options(services-native PRIVATE -Wall -Wextra -Werror)
 # The Apple checks reach the C++ core through the static operations of apple.yaml.
 option(POLYGLUE_APPLE_FIXTURE "Build the static fixture operations the Apple checks call" OFF)
 if(POLYGLUE_APPLE_FIXTURE)
-    target_sources(services-native PRIVATE ../apple/services-core.cpp "${POLYGLUE_CPP_BUNDLE}/polyglue-native.cpp")
+    target_sources(services-native PRIVATE ../apple/services-core.cpp "${POLYGLUE_CPP_BUNDLE}/services.cpp")
 endif()

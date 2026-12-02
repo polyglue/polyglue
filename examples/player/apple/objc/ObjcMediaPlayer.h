@@ -2,7 +2,7 @@
 
 #import <AVFAudio/AVFAudio.h>
 
-#import "polyglue-objc.h"
+#import "player-objc.h"
 
 NS_ASSUME_NONNULL_BEGIN
 

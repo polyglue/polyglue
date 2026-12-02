@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:polyglue_generated_auth/polyglue_generated_auth.dart';
+import 'package:auth/auth.dart';
 
 final class ProofProvider implements LoginProof {
   @override

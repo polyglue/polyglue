@@ -1,6 +1,6 @@
 # PolyGlue for C
 
-PolyGlue reads your IDL files and writes one C11 header, `polyglue-native.h`, plus a small runtime library in a `support` folder. The header gives you plain C structs for your records, a table of function pointers for each interface, and one call function for each operation. You implement an interface by filling a table with your own functions. You call an interface by passing a handle to the generated call function. Any other language that PolyGlue supports can implement or call the same interface in the same process.
+PolyGlue reads your IDL files and writes one C11 header, `calculator.h`, plus a small runtime library in a `support` folder. The header gives you plain C structs for your records, a table of function pointers for each interface, and one call function for each operation. You implement an interface by filling a table with your own functions. You call an interface by passing a handle to the generated call function. Any other language that PolyGlue supports can implement or call the same interface in the same process.
 
 ## Generate and build
 
@@ -43,12 +43,12 @@ The output folder contains these files.
 
 | Path | What it is |
 | --- | --- |
-| `polyglue-native.h` | Your bindings. Include this header in your C code. |
+| `calculator.h` | Your bindings. Include this header in your C code. |
 | `support/` | The PolyGlue runtime sources and headers, with a `CMakeLists.txt` that builds them. |
 | `polyglue-abi.json` | The size, alignment and field offsets of every generated C type. |
 | `polyglue-manifest.json` | The list of generated files with their hashes. PolyGlue uses it to update the folder safely. |
 
-Generated names start with `polyglue_` followed by the module name, such as `polyglue_calculator_`. Set `targets.c.prefix` in `module.yaml` to use another prefix, and `targets.c.include_prefix` to publish the header as `include/<prefix>/<module>.h`. See [configuration](../configuration.md) for every setting.
+Generated names start with the module name, such as `calculator_operands` and `calculator_calculator_add`. Names that start with `polyglue_` belong to the PolyGlue support library. Set `targets.c.prefix` in `module.yaml` to use another prefix, and `targets.c.include_prefix` to publish the header as `include/<prefix>/<module>.h`. See [configuration](../configuration.md) for every setting.
 
 The runtime is written in C++20, so your project needs a C++20 compiler even when all your own code is C. This CMake file is based on [examples/native/CMakeLists.txt](../../examples/native/CMakeLists.txt), which CI builds and runs.
 
@@ -100,9 +100,9 @@ This complete program implements the calculator above in C and calls it from C. 
 ```c
 #include <stdio.h>
 
-#include "polyglue-native.h"
+#include "calculator.h"
 
-static polyglue_status POLYGLUE_CALL sum(void *cookie, polyglue_calculator_value_operands input, polyglue_calculator_value_answer *result) {
+static polyglue_status POLYGLUE_CALL sum(void *cookie, calculator_operands input, calculator_answer *result) {
     (void)cookie;
 
     if (input.leftValue < 0) {
@@ -126,8 +126,8 @@ static void POLYGLUE_CALL destroy(void *cookie) {
 }
 
 int main(void) {
-    static const polyglue_calculator_interface_calculator_table table = {
-        {POLYGLUE_ABI_VERSION, sizeof(polyglue_calculator_interface_calculator_table)},
+    static const calculator_calculator_table table = {
+        {POLYGLUE_ABI_VERSION, sizeof(calculator_calculator_table)},
         sum,
         reset,
     };
@@ -138,13 +138,13 @@ int main(void) {
         return 1;
     }
 
-    if (polyglue_calculator_interface_calculator_bind(context, &table, NULL, destroy, &calculator) != POLYGLUE_OK) {
+    if (calculator_calculator_bind(context, &table, NULL, destroy, &calculator) != POLYGLUE_OK) {
         return 1;
     }
 
-    const polyglue_calculator_value_operands input = {40, 2};
-    polyglue_calculator_value_answer answer = {0};
-    const polyglue_status status = polyglue_calculator_call_calculator_sum(calculator, input, &answer);
+    const calculator_operands input = {40, 2};
+    calculator_answer answer = {0};
+    const polyglue_status status = calculator_calculator_sum(calculator, input, &answer);
 
     if (status == POLYGLUE_OK) {
         printf("%lld\n", (long long)answer.value);
@@ -163,11 +163,11 @@ The same pattern applies to every interface.
 
 | Generated name | Use |
 | --- | --- |
-| `polyglue_<module>_interface_<interface>_table` | The table you fill with your functions. The first member is always `{POLYGLUE_ABI_VERSION, sizeof(table)}`. |
-| `polyglue_<module>_interface_<interface>_bind` | Creates a provider from your table, cookie and `destroy` function. |
-| `polyglue_<module>_interface_<interface>_contract` | Returns the contract ID of the interface. |
-| `polyglue_<module>_interface_<interface>_service_key` | Returns the key of the interface's service slot. |
-| `polyglue_<module>_call_<interface>_<operation>` | Calls one operation through an owner handle. |
+| `<module>_<interface>_table` | The table you fill with your functions. The first member is always `{POLYGLUE_ABI_VERSION, sizeof(table)}`. |
+| `<module>_<interface>_bind` | Creates a provider from your table, cookie and `destroy` function. |
+| `<module>_<interface>_contract` | Returns the contract ID of the interface. |
+| `<module>_<interface>_service_key` | Returns the key of the interface's service slot. |
+| `<module>_<interface>_<operation>` | Calls one operation through an owner handle. |
 
 The handle can point to a provider written in any language, not only C. A failed call leaves your output zeroed. A provider returns `POLYGLUE_PROVIDER_FAILED` to report a failure, and the caller receives that status. Release every provider before you close the context, then release the context.
 
@@ -182,12 +182,12 @@ The slots live in the process runtime. `polyglue_runtime_context` returns it, an
 ```c
 #include <polyglue/service.h>
 
-const polyglue_service_key key = polyglue_calculator_interface_calculator_service_key();
+const polyglue_service_key key = calculator_calculator_service_key();
 polyglue_token context = {0};
 polyglue_token provider = {0};
 
 polyglue_runtime_context(&context);
-polyglue_calculator_interface_calculator_bind(context, &table, NULL, destroy, &provider);
+calculator_calculator_bind(context, &table, NULL, destroy, &provider);
 polyglue_service_set(key, provider);
 polyglue_provider_release(provider);
 ```
@@ -196,11 +196,11 @@ polyglue_provider_release(provider);
 
 ```c
 polyglue_token calculator = {0};
-polyglue_calculator_value_answer answer = {0};
-const polyglue_calculator_value_operands input = {40, 2};
+calculator_answer answer = {0};
+const calculator_operands input = {40, 2};
 
 polyglue_service_get(key, &calculator);
-polyglue_calculator_call_calculator_sum(calculator, input, &answer);
+calculator_calculator_sum(calculator, input, &answer);
 polyglue_provider_release(calculator);
 ```
 
@@ -237,7 +237,7 @@ Closing never waits for a `notify` that is running, so `notify` may close its ow
 
 ## Types
 
-The table uses the default prefix `polyglue_<module>`. `<name>` is the IDL name in snake case.
+The table uses the default prefix, the module name. `<name>` is the IDL name in snake case.
 
 | IDL type | C type |
 | --- | --- |
@@ -251,19 +251,19 @@ The table uses the default prefix `polyglue_<module>`. `<name>` is the IDL name 
 | `timestamp` | `polyglue_timestamp`, UTC microseconds since 1970-01-01T00:00:00Z |
 | `duration` | `polyglue_duration`, nanoseconds |
 | `uuid` | `polyglue_uuid`, 16 bytes in network order |
-| `enum` | `polyglue_<module>_enum_<name>`, an `int32_t` |
-| `flags` | `polyglue_<module>_flags_<name>`, a `uint32_t` |
-| `record` | `polyglue_<module>_value_<name>`, and `polyglue_owned_polyglue_<module>_value_<name>` for results that own text, bytes or lists |
-| `variant` | `polyglue_<module>_variant_<name>` |
-| `optional<T>` | `polyglue_<module>_optional_<T>` |
-| `array<T>` | `polyglue_<module>_array_<T>` as input, an owned `polyglue_token` as result |
-| `list<T>` | `polyglue_<module>_list_<T>` as input. The result is an owned `polyglue_token` for scalars, enums, flags, text and bytes, and an owned struct for records. |
-| `set<K>`, `map<K, V>` | `polyglue_<module>_set_<K>` and `polyglue_<module>_map_<n>_<K>_<V>`, with owned forms |
-| `Result<T, E>` | `polyglue_<module>_result_<n>_<T>_<E>`, with an owned form |
+| `enum` | `<module>_<name>`, an `int32_t`. Its values are `<MODULE>_<NAME>_<VALUE>` |
+| `flags` | `<module>_<name>`, a `uint32_t` |
+| `record` | `<module>_<name>`, and `<module>_<name>_owned` for results that own text, bytes or lists |
+| `variant` | `<module>_<name>` |
+| `optional<T>` | `<module>_optional_<T>` |
+| `array<T>` | `<module>_array_<T>` as input, an owned `polyglue_token` as result |
+| `list<T>` | `<module>_list_<T>` as input. The result is an owned `polyglue_token` for scalars, enums, flags, text and bytes, and an owned struct for records. |
+| `set<K>`, `map<K, V>` | `<module>_set_<K>` and `<module>_map_<n>_<K>_<V>`, with owned forms |
+| `Result<T, E>` | `<module>_result_<n>_<T>_<E>`, with an owned form |
 | interface, `callback`, `CancellationToken`, `Stream<T>`, `DataRef` | `polyglue_token` |
 | `DataView`, `MutableDataView` | `polyglue_bytes_view`, `polyglue_mutable_bytes_view` |
 
-Some generated names contain a number, such as `result_6_string_enum_load_error`. Copy the exact name from `polyglue-native.h`.
+Some generated names contain a number, such as `result_6_string_load_error`. Copy the exact name from `calculator.h`.
 
 Two rules apply to every type. First, zero-initialize every output before a call. A call refuses an output that still holds a value and returns `POLYGLUE_INVALID_ARGUMENT`. Second, every owned result has a cleanup function, such as `polyglue_value_clear` or a generated `_clear` function. The cleanup releases what the value owns and zeroes it, so you can reuse the variable.
 
@@ -287,14 +287,14 @@ interface Store {
 ```
 
 ```c
-const polyglue_demo_value_settings input = {3, {(const uint8_t *)"main", 4}};
-polyglue_owned_polyglue_demo_value_settings output = {0};
+const demo_settings input = {3, {(const uint8_t *)"main", 4}};
+demo_settings_owned output = {0};
 
-if (polyglue_demo_call_store_echo(store, input, &output) == POLYGLUE_OK) {
+if (demo_store_echo(store, input, &output) == POLYGLUE_OK) {
     printf("retries: %d\n", output.retries);
 }
 
-polyglue_owned_polyglue_demo_value_settings_clear(&output);
+demo_settings_owned_clear(&output);
 ```
 
 C has no default values, so you always set every field yourself. A record that only holds scalars, like `Answer` in the calculator, has no owned form and no cleanup.
@@ -313,7 +313,7 @@ interface Store {
 A provider returns text through the `submit` function it receives. `submit` copies the value right away.
 
 ```c
-static polyglue_status POLYGLUE_CALL echo(void *cookie, polyglue_bytes_view text, polyglue_submit_polyglue_demo_call_store_echo submit, void *resultCookie) {
+static polyglue_status POLYGLUE_CALL echo(void *cookie, polyglue_bytes_view text, demo_store_echo_submit submit, void *resultCookie) {
     (void)cookie;
     return submit(resultCookie, text);
 }
@@ -331,7 +331,7 @@ static polyglue_status POLYGLUE_CALL print_text(void *cookie, polyglue_bytes_vie
 const polyglue_bytes_view hello = {(const uint8_t *)"hello", 5};
 polyglue_token reply = {0};
 
-if (polyglue_demo_call_store_echo(store, hello, &reply) == POLYGLUE_OK) {
+if (demo_store_echo(store, hello, &reply) == POLYGLUE_OK) {
     polyglue_value_read(reply, POLYGLUE_VALUE_UTF8, print_text, NULL);
 }
 
@@ -353,8 +353,8 @@ interface Store {
 ```
 
 ```c
-polyglue_demo_enum_mode next = POLYGLUE_DEMO_ENUM_MODE_IDLE;
-polyglue_status status = polyglue_demo_call_store_mode(store, POLYGLUE_DEMO_ENUM_MODE_IDLE, &next);
+demo_mode next = DEMO_MODE_IDLE;
+polyglue_status status = demo_store_mode(store, DEMO_MODE_IDLE, &next);
 ```
 
 An unknown value fails with `POLYGLUE_INVALID_ARGUMENT` when you pass it, and with `POLYGLUE_INVALID_DESCRIPTOR` when a provider returns it.
@@ -372,9 +372,9 @@ interface Store {
 ```
 
 ```c
-const polyglue_demo_flags_access wanted = POLYGLUE_DEMO_FLAGS_ACCESS_READ | POLYGLUE_DEMO_FLAGS_ACCESS_WRITE;
-polyglue_demo_flags_access granted = 0;
-polyglue_status status = polyglue_demo_call_store_access(store, wanted, &granted);
+const demo_access wanted = DEMO_ACCESS_READ | DEMO_ACCESS_WRITE;
+demo_access granted = 0;
+polyglue_status status = demo_store_access(store, wanted, &granted);
 ```
 
 Zero is the empty set. A bit that the IDL does not declare is rejected like an unknown enum value.
@@ -391,16 +391,16 @@ interface Store {
 
 ```c
 const polyglue_bytes_view key = {(const uint8_t *)"apple", 5};
-polyglue_owned_polyglue_demo_optional_int32 found = {0};
+demo_optional_int32_owned found = {0};
 
-if (polyglue_demo_call_store_find(store, polyglue_demo_optional_string_some(key), &found) == POLYGLUE_OK && found.present) {
+if (demo_store_find(store, demo_optional_string_some(key), &found) == POLYGLUE_OK && found.present) {
     printf("found %d\n", found.value);
 }
 
-polyglue_owned_polyglue_demo_optional_int32_clear(&found);
+demo_optional_int32_owned_clear(&found);
 ```
 
-A provider returns absence with `submit(result_cookie, polyglue_demo_optional_int32_none())`. See [examples/native-optional/optional-c.c](../../examples/native-optional/optional-c.c) for optional records and fields.
+A provider returns absence with `submit(result_cookie, demo_optional_int32_none())`. See [examples/native-optional/optional-c.c](../../examples/native-optional/optional-c.c) for optional records and fields.
 
 ### Arrays
 
@@ -425,10 +425,10 @@ static polyglue_status POLYGLUE_CALL print_numbers(void *cookie, polyglue_array_
 }
 
 const int32_t numbers[] = {1, 2, 3};
-const polyglue_demo_array_int32 input = {numbers, 3};
+const demo_array_int32 input = {numbers, 3};
 polyglue_token output = {0};
 
-if (polyglue_demo_call_store_sum(store, input, &output) == POLYGLUE_OK) {
+if (demo_store_sum(store, input, &output) == POLYGLUE_OK) {
     polyglue_array_read(output, POLYGLUE_SCALAR_I32, print_numbers, NULL);
 }
 
@@ -461,10 +461,10 @@ static polyglue_status POLYGLUE_CALL print_names(void *cookie, const polyglue_li
 }
 
 const polyglue_bytes_view names[] = {{(const uint8_t *)"ana", 3}, {(const uint8_t *)"bob", 3}};
-const polyglue_demo_list_string input = {names, 2};
+const demo_list_string input = {names, 2};
 polyglue_token output = {0};
 
-if (polyglue_demo_call_store_echo(store, input, &output) == POLYGLUE_OK) {
+if (demo_store_echo(store, input, &output) == POLYGLUE_OK) {
     polyglue_list_read(output, POLYGLUE_LIST_UTF8, print_names, NULL);
 }
 
@@ -482,17 +482,17 @@ interface Store {
 ```
 
 ```c
-const polyglue_demo_value_item items[] = {{1}, {2}};
-const polyglue_demo_list_value_item input = {items, 2};
-polyglue_owned_polyglue_demo_list_value_item output = {0};
+const demo_item items[] = {{1}, {2}};
+const demo_list_item input = {items, 2};
+demo_list_item_owned output = {0};
 
-if (polyglue_demo_call_store_echo(store, input, &output) == POLYGLUE_OK) {
+if (demo_store_echo(store, input, &output) == POLYGLUE_OK) {
     for (uint64_t index = 0; index < output.count; ++index) {
         printf("%d\n", output.items[index].id);
     }
 }
 
-polyglue_owned_polyglue_demo_list_value_item_clear(&output);
+demo_list_item_owned_clear(&output);
 ```
 
 Read a list of numbers with `polyglue_array_read` and a list kind such as `POLYGLUE_LIST_I32`, which differs from the array kind. A list of enums uses `POLYGLUE_LIST_I32` and a list of flags uses `POLYGLUE_LIST_U32`.
@@ -507,15 +507,15 @@ record Node {
 ```
 
 ```c
-polyglue_garden_value_node leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};
-const polyglue_garden_value_node root = {text("r"), {leaves, 2}};
-polyglue_owned_polyglue_garden_value_node copy = {0};
+garden_node leaves[2] = {{text("a"), {NULL, 0}}, {text("b"), {NULL, 0}}};
+const garden_node root = {text("r"), {leaves, 2}};
+garden_node_owned copy = {0};
 
-if (polyglue_garden_call_garden_echo(garden, root, &copy) == POLYGLUE_OK) {
+if (garden_garden_echo(garden, root, &copy) == POLYGLUE_OK) {
     printf("%llu children\n", (unsigned long long)copy.children.count);
 }
 
-polyglue_owned_polyglue_garden_value_node_clear(&copy);
+garden_node_owned_clear(&copy);
 ```
 
 A record must reach itself through a list. Holding itself through an optional or a map value is rejected.
@@ -532,16 +532,16 @@ interface Store {
 
 ```c
 const polyglue_bytes_view words[] = {{(const uint8_t *)"red", 3}, {(const uint8_t *)"blue", 4}};
-const polyglue_demo_set_string input = {words, 2};
-polyglue_owned_polyglue_demo_map_6_string_int32 output = {0};
+const demo_set_string input = {words, 2};
+demo_map_6_string_int32_owned output = {0};
 
-if (polyglue_demo_call_store_tags(store, input, &output) == POLYGLUE_OK) {
+if (demo_store_tags(store, input, &output) == POLYGLUE_OK) {
     for (uint64_t index = 0; index < output.count; ++index) {
         printf("value %d\n", output.items[index].value);
     }
 }
 
-polyglue_owned_polyglue_demo_map_6_string_int32_clear(&output);
+demo_map_6_string_int32_owned_clear(&output);
 ```
 
 A duplicate key fails with `POLYGLUE_INVALID_ARGUMENT`, and PolyGlue never keeps the last one silently. Do not rely on the order of the entries. In the owned result, each text key is a `polyglue_token`.
@@ -563,20 +563,20 @@ interface Store {
 ```
 
 ```c
-polyglue_demo_variant_shape circle = {0};
-circle.tag = POLYGLUE_DEMO_VARIANT_SHAPE_CIRCLE;
+demo_shape circle = {0};
+circle.tag = DEMO_SHAPE_CIRCLE;
 circle.payload.circle = 2.5;
-polyglue_demo_variant_shape echoed = {0};
+demo_shape echoed = {0};
 
-if (polyglue_demo_call_store_echo(store, circle, &echoed) == POLYGLUE_OK) {
+if (demo_store_echo(store, circle, &echoed) == POLYGLUE_OK) {
     switch (echoed.tag) {
-        case POLYGLUE_DEMO_VARIANT_SHAPE_CIRCLE:
+        case DEMO_SHAPE_CIRCLE:
             printf("circle %f\n", echoed.payload.circle);
             break;
-        case POLYGLUE_DEMO_VARIANT_SHAPE_SQUARE:
+        case DEMO_SHAPE_SQUARE:
             printf("square %f\n", echoed.payload.square);
             break;
-        case POLYGLUE_DEMO_VARIANT_SHAPE_EMPTY:
+        case DEMO_SHAPE_EMPTY:
             printf("empty\n");
             break;
     }
@@ -600,14 +600,14 @@ const polyglue_date day = 19723;
 const polyglue_timestamp at = INT64_C(1704067200000000);
 const polyglue_duration wait = INT64_C(1500000000);
 polyglue_timestamp later = 0;
-polyglue_status status = polyglue_demo_call_store_echo(store, day, at, wait, &later);
+polyglue_status status = demo_store_echo(store, day, at, wait, &later);
 ```
 
 Here `day` is 2024-01-01, `at` is midnight UTC on that day, and `wait` is 1.5 seconds. A date outside the years 0001 to 9999 fails with `POLYGLUE_INVALID_ARGUMENT`.
 
 ### Constants
 
-A public `const` becomes a C constant named `POLYGLUE_<MODULE>_<NAME>`. This example uses the `limits` module from [examples/native-constants](../../examples/native-constants/limits-c.c).
+A public `const` becomes a C constant named `<MODULE>_<NAME>`. This example uses the `quotas` module from [examples/native-constants](../../examples/native-constants/limits-c.c).
 
 ```idl
 const MaxItems: uint32 = 128;
@@ -616,11 +616,11 @@ const Primes: list<int32> = [2, 3, 5, 7];
 ```
 
 ```c
-uint8_t buffer[POLYGLUE_LIMITS_MAX_ITEMS] = {0};
-printf("%.*s\n", (int)POLYGLUE_LIMITS_NAME.size, (const char *)POLYGLUE_LIMITS_NAME.data);
+uint8_t buffer[QUOTAS_MAX_ITEMS] = {0};
+printf("%.*s\n", (int)QUOTAS_NAME.size, (const char *)QUOTAS_NAME.data);
 
-for (uint64_t index = 0; index < POLYGLUE_LIMITS_PRIMES.count; ++index) {
-    printf("%d\n", POLYGLUE_LIMITS_PRIMES.data[index]);
+for (uint64_t index = 0; index < QUOTAS_PRIMES.count; ++index) {
+    printf("%d\n", QUOTAS_PRIMES.data[index]);
 }
 ```
 
@@ -635,8 +635,8 @@ const Silence: optional<string> = null;
 ```
 
 ```c
-if (POLYGLUE_SETTINGS_RETRIES.present) {
-    printf("%d retries, %llu signature bytes\n", POLYGLUE_SETTINGS_RETRIES.value, (unsigned long long)POLYGLUE_SETTINGS_SIGNATURE.size);
+if (SETTINGS_RETRIES.present) {
+    printf("%d retries, %llu signature bytes\n", SETTINGS_RETRIES.value, (unsigned long long)SETTINGS_SIGNATURE.size);
 }
 ```
 
@@ -669,7 +669,7 @@ static polyglue_status POLYGLUE_CALL load(void *cookie, polyglue_token completio
     (void)cookie;
     (void)id;
     const polyglue_bytes_view text = {(const uint8_t *)"loaded", 6};
-    polyglue_demo_async_store_load_complete(completion, text);
+    demo_store_load_complete(completion, text);
     polyglue_async_execution_end(execution);
     polyglue_async_execution_release(execution);
     polyglue_async_completion_release(completion);
@@ -683,8 +683,8 @@ The caller starts the operation with the context and the provider, then takes th
 polyglue_token operation = {0};
 polyglue_token text = {0};
 
-if (polyglue_demo_call_store_load(context, store, 7, &operation) == POLYGLUE_OK) {
-    if (polyglue_demo_async_store_load_take(operation, &text) == POLYGLUE_OK) {
+if (demo_store_load(context, store, 7, &operation) == POLYGLUE_OK) {
+    if (demo_store_load_take(operation, &text) == POLYGLUE_OK) {
         polyglue_value_read(text, POLYGLUE_VALUE_UTF8, print_text, NULL);
         polyglue_value_clear(&text);
     }
@@ -705,10 +705,10 @@ static void POLYGLUE_CALL loaded(void *user, polyglue_status status, polyglue_to
     }
 }
 
-polyglue_demo_async_store_load_start_completion(context, store, 7, loaded, NULL);
+demo_store_load_start_completion(context, store, 7, loaded, NULL);
 ```
 
-A provider reports a failure with `polyglue_demo_async_store_load_fail(completion, status)`. PolyGlue never creates a thread for you. If the provider works in the background, your code owns that thread or queue. You can also register a wakeup with `polyglue_async_watch` instead of polling.
+A provider reports a failure with `demo_store_load_fail(completion, status)`. PolyGlue never creates a thread for you. If the provider works in the background, your code owns that thread or queue. You can also register a wakeup with `polyglue_async_watch` instead of polling.
 
 To cancel one operation, call `polyglue_async_cancel(operation)`. Its `_take` then returns `POLYGLUE_CANCELLED`. The provider sees the request through `polyglue_async_execution_cancelled(execution, &cancelled)`. Cancelling only stops delivery. The provider still decides when its work stops, and it still ends the execution.
 
@@ -727,7 +727,7 @@ polyglue_token operation = {0};
 polyglue_cancel_source_create(context, &source);
 polyglue_cancel_source_token(source, &token);
 
-polyglue_demo_call_store_load(context, store, 7, token, &operation);
+demo_store_load(context, store, 7, token, &operation);
 polyglue_cancel_source_request(source);
 
 polyglue_async_operation_release(operation);
@@ -752,30 +752,30 @@ interface Store {
 The provider builds the result with the generated `_success` or `_failure` function.
 
 ```c
-static polyglue_status POLYGLUE_CALL load(void *cookie, int32_t id, polyglue_submit_polyglue_demo_call_store_load submit, void *resultCookie) {
+static polyglue_status POLYGLUE_CALL load(void *cookie, int32_t id, demo_store_load_submit submit, void *resultCookie) {
     (void)cookie;
 
     if (id != 1) {
-        return submit(resultCookie, polyglue_demo_result_6_string_enum_load_error_failure(POLYGLUE_DEMO_ENUM_LOAD_ERROR_MISSING));
+        return submit(resultCookie, demo_result_6_string_load_error_failure(DEMO_LOAD_ERROR_MISSING));
     }
 
     const polyglue_bytes_view text = {(const uint8_t *)"first", 5};
-    return submit(resultCookie, polyglue_demo_result_6_string_enum_load_error_success(text));
+    return submit(resultCookie, demo_result_6_string_load_error_success(text));
 }
 ```
 
 ```c
-polyglue_owned_polyglue_demo_result_6_string_enum_load_error outcome = {0};
+demo_result_6_string_load_error_owned outcome = {0};
 
-if (polyglue_demo_call_store_load(store, 2, &outcome) == POLYGLUE_OK) {
+if (demo_store_load(store, 2, &outcome) == POLYGLUE_OK) {
     if (outcome.tag == 0) {
         /* outcome.payload.success is an owned text ticket. */
-    } else if (outcome.payload.failure == POLYGLUE_DEMO_ENUM_LOAD_ERROR_MISSING) {
+    } else if (outcome.payload.failure == DEMO_LOAD_ERROR_MISSING) {
         printf("missing\n");
     }
 }
 
-polyglue_owned_polyglue_demo_result_6_string_enum_load_error_clear(&outcome);
+demo_result_6_string_load_error_owned_clear(&outcome);
 ```
 
 Check the call status first. A business error is a successful call with `tag` 1, while a failed call returns a status other than `POLYGLUE_OK`. Results also work in async operations, as [examples/native-result/result-c.c](../../examples/native-result/result-c.c) shows. A synchronous operation can take a `Result` as a parameter too, built with the same `_success` and `_failure` helpers, as [examples/native-result-parameters/outcomes-c.c](../../examples/native-result-parameters/outcomes-c.c) shows.
@@ -798,8 +798,8 @@ interface Store {
 polyglue_token item = {0};
 polyglue_token text = {0};
 
-if (polyglue_demo_call_store_find(store, 1, &item) == POLYGLUE_OK) {
-    polyglue_demo_call_item_name(item, &text);
+if (demo_store_find(store, 1, &item) == POLYGLUE_OK) {
+    demo_item_name(item, &text);
     polyglue_value_clear(&text);
 }
 
@@ -823,18 +823,18 @@ interface Dog : Animal {
 ```
 
 ```c
-static const polyglue_demo_interface_dog_table table = {
-    {POLYGLUE_ABI_VERSION, sizeof(polyglue_demo_interface_dog_table)},
-    {{POLYGLUE_ABI_VERSION, sizeof(polyglue_demo_interface_animal_table)}, dog_name},
+static const demo_dog_table table = {
+    {POLYGLUE_ABI_VERSION, sizeof(demo_dog_table)},
+    {{POLYGLUE_ABI_VERSION, sizeof(demo_animal_table)}, dog_name},
     bark,
 };
 polyglue_token dog = {0};
 polyglue_token text = {0};
-polyglue_demo_interface_dog_bind(context, &table, NULL, destroy, &dog);
+demo_dog_bind(context, &table, NULL, destroy, &dog);
 
-polyglue_demo_call_animal_name(dog, &text);
+demo_animal_name(dog, &text);
 polyglue_value_clear(&text);
-polyglue_demo_call_dog_bark(dog, &text);
+demo_dog_bark(dog, &text);
 polyglue_value_clear(&text);
 ```
 
@@ -853,8 +853,8 @@ interface Store {
 
 ```c
 const polyglue_bytes_view text = {(const uint8_t *)"seven", 5};
-polyglue_demo_call_store_put_int32(store, 7);
-polyglue_demo_call_store_put_string(store, text);
+demo_store_put_int32(store, 7);
+demo_store_put_string(store, text);
 ```
 
 The table has the matching members `put_int32` and `put_string`. An overload without parameters ends in `_void`. See [examples/native-overloads/directory-c.c](../../examples/native-overloads/directory-c.c).
@@ -877,19 +877,19 @@ interface Store {
 ```
 
 ```c
-static polyglue_status POLYGLUE_CALL first(void *cookie, polyglue_submit_polyglue_demo_call_store_first submit, void *resultCookie) {
+static polyglue_status POLYGLUE_CALL first(void *cookie, demo_store_first_submit submit, void *resultCookie) {
     static const int32_t numbers[] = {1, 2, 3};
     (void)cookie;
-    const polyglue_demo_value_number_page page = {{numbers, 3}, polyglue_demo_optional_string_none()};
+    const demo_number_page page = {{numbers, 3}, demo_optional_string_none()};
     return submit(resultCookie, page);
 }
 
-polyglue_owned_polyglue_demo_value_page_int32 page = {0};
-polyglue_demo_call_store_first(store, &page);
-polyglue_owned_polyglue_demo_value_page_int32_clear(&page);
+demo_page_int32_owned page = {0};
+demo_store_first(store, &page);
+demo_page_int32_owned_clear(&page);
 ```
 
-`polyglue_demo_value_number_page` is a typedef of `polyglue_demo_value_page_int32`. See [examples/native-generics/pages-c.c](../../examples/native-generics/pages-c.c).
+`demo_number_page` is a typedef of `demo_page_int32`. See [examples/native-generics/pages-c.c](../../examples/native-generics/pages-c.c).
 
 ### Callbacks
 
@@ -912,11 +912,11 @@ static polyglue_status POLYGLUE_CALL on_progress(void *cookie, int32_t done) {
     return POLYGLUE_OK;
 }
 
-static const polyglue_demo_callback_progress_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_demo_callback_progress_table)}, on_progress};
+static const demo_progress_table table = {{POLYGLUE_ABI_VERSION, sizeof(demo_progress_table)}, on_progress};
 polyglue_token progress = {0};
 
-if (polyglue_demo_callback_progress_bind(context, &table, NULL, destroy, &progress) == POLYGLUE_OK) {
-    polyglue_demo_call_store_download(store, progress);
+if (demo_progress_bind(context, &table, NULL, destroy, &progress) == POLYGLUE_OK) {
+    demo_store_download(store, progress);
     polyglue_provider_release(progress);
 }
 ```
@@ -928,7 +928,7 @@ static polyglue_status POLYGLUE_CALL download(void *cookie, polyglue_token progr
     (void)cookie;
 
     for (int32_t done = 0; done <= 100; done += 50) {
-        const polyglue_status status = polyglue_demo_call_progress_invoke(progress, done);
+        const polyglue_status status = demo_progress_invoke(progress, done);
 
         if (status != POLYGLUE_OK) {
             return status;
@@ -954,7 +954,7 @@ interface Store {
 ```c
 static polyglue_token producer = {{0, 0}, 0, 0};
 
-static polyglue_status POLYGLUE_CALL watch(void *cookie, polyglue_submit_polyglue_demo_call_store_watch submit, void *resultCookie) {
+static polyglue_status POLYGLUE_CALL watch(void *cookie, demo_store_watch_submit submit, void *resultCookie) {
     const polyglue_token *context = cookie;
     polyglue_token source = {0};
     const polyglue_status status = polyglue_stream_create(*context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source);
@@ -972,25 +972,25 @@ The consumer subscribes and asks for a number of items. The producer offers item
 ```c
 polyglue_token source = {0};
 polyglue_token subscription = {0};
-polyglue_demo_call_store_watch(store, &source);
+demo_store_watch(store, &source);
 polyglue_stream_subscribe(source, &subscription);
 polyglue_stream_request(subscription, 2);
 
-polyglue_demo_stream_int32_offer(producer, 1);
-polyglue_demo_stream_int32_offer(producer, 2);
+demo_stream_int32_offer(producer, 1);
+demo_stream_int32_offer(producer, 2);
 polyglue_stream_end(producer, POLYGLUE_OK);
 polyglue_stream_release(producer);
 
-polyglue_demo_stream_int32_event event;
+demo_stream_int32_event event;
 
-while (polyglue_demo_stream_int32_take(subscription, &event) == POLYGLUE_OK) {
+while (demo_stream_int32_take(subscription, &event) == POLYGLUE_OK) {
     if (event.kind == POLYGLUE_STREAM_END) {
         printf("end: %s\n", polyglue_status_name(event.status));
         break;
     }
 
     printf("item %d\n", event.value);
-    polyglue_demo_stream_int32_event_clear(&event);
+    demo_stream_int32_event_clear(&event);
 }
 
 polyglue_stream_clear(&subscription);
@@ -1015,8 +1015,8 @@ uint8_t buffer[4] = {1, 2, 3, 4};
 uint32_t sum = 0;
 const polyglue_bytes_view input = {buffer, sizeof(buffer)};
 const polyglue_mutable_bytes_view output = {buffer, sizeof(buffer)};
-polyglue_demo_call_store_checksum(store, input, &sum);
-polyglue_demo_call_store_fill(store, output);
+demo_store_checksum(store, input, &sum);
+demo_store_fill(store, output);
 ```
 
 The provider must not keep a view after it returns. Views are allowed only as parameters of sync operations.
@@ -1036,7 +1036,7 @@ polyglue_data_copy(context, view, &stored);
 polyglue_token data = {0};
 uint64_t size = 0;
 
-if (polyglue_demo_call_store_load(store, &data) == POLYGLUE_OK) {
+if (demo_store_load(store, &data) == POLYGLUE_OK) {
     polyglue_data_size(data, &size);
 }
 
@@ -1066,16 +1066,16 @@ const MaxItems: int32 = 4;
 ```
 
 ```c
-polyglue_owned_polyglue_names_value_account account = {0};
+names_account_owned account = {0};
 
-if (polyglue_names_call_store_fetch(store, 9, &account) == POLYGLUE_OK) {
+if (names_store_fetch(store, 9, &account) == POLYGLUE_OK) {
     printf("%llu\n", (unsigned long long)account.accountId);
 }
 
-polyglue_owned_polyglue_names_value_account_clear(&account);
+names_account_owned_clear(&account);
 ```
 
-The constant becomes `POLYGLUE_NAMES_LIMIT`. Every PolyGlue target uses the C header, so `@c.name` changes the C symbol for all of them. The C target ignores `@cpp.name` and other language annotations.
+The constant becomes `NAMES_LIMIT`. Every PolyGlue target uses the C header, so `@c.name` changes the C symbol for all of them. The C target ignores `@cpp.name` and other language annotations.
 
 ## Error details
 
@@ -1084,7 +1084,7 @@ Every generated operation takes a last `polyglue_error_details **details` output
 ```c
 polyglue_error_details *details = NULL;
 
-if (polyglue_calculator_call_calculator_sum(owner, invalid, &answer, &details) != POLYGLUE_OK) {
+if (calculator_calculator_sum(owner, invalid, &answer, &details) != POLYGLUE_OK) {
     const polyglue_bytes_view message = polyglue_error_details_message(details);
     fprintf(stderr, "%.*s\n", (int)message.size, (const char *)message.data);
     polyglue_error_details_destroy(details);

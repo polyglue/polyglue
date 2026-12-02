@@ -1,4 +1,4 @@
-import 'package:polyglue_generated_preferences/polyglue_generated_preferences.dart';
+import 'package:preferences/preferences.dart';
 
 final class ProfileSettingsProvider implements ProfileSettingsStore {
   @override

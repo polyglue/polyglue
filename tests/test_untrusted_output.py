@@ -51,7 +51,7 @@ def test_regeneration_never_writes_through_a_hard_linked_owned_file(tmp_path):
     compiler = project(tmp_path / "module")
     root = tmp_path / "generated"
     compiler.generate("c", root)
-    header = root / "polyglue-native.h"
+    header = root / "demo.h"
     original = header.read_bytes()
     outside = tmp_path / "outside.h"
     outside.write_bytes(original)

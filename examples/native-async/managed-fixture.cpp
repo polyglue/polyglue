@@ -9,7 +9,7 @@
 #include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
 
-#include "polyglue-native.hpp"
+#include "async-example.hpp"
 
 namespace app::async_example::fixture {
 

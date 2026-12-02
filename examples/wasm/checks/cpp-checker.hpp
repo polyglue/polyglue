@@ -1,7 +1,7 @@
 #ifndef CHECKS_CPP_CHECKER_HPP
 #define CHECKS_CPP_CHECKER_HPP
 
-#include <polyglue-native.hpp>
+#include <checks.hpp>
 
 #include <algorithm>
 #include <string>

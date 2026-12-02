@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:polyglue_generated_journal/polyglue_generated_journal.dart';
+import 'package:journal/journal.dart';
 
 void check(bool condition, String message) {
   if (!condition) {

@@ -18,11 +18,11 @@ def write_module(tmp_path: Path, source: str) -> Path:
 def test_c_and_cpp_pass_business_results_as_arguments(tmp_path):
     bundle = tmp_path / "cpp"
     Compiler.from_file(EXAMPLE).generate("cpp", bundle)
-    header = (bundle / "polyglue-native.h").read_text(encoding="utf-8")
-    cpp = (bundle / "polyglue-native.hpp").read_text(encoding="utf-8")
+    header = (bundle / "outcomes.h").read_text(encoding="utf-8")
+    cpp = (bundle / "outcomes.hpp").read_text(encoding="utf-8")
 
-    assert "polyglue_outcomes_result_5_int32_enum_fault arg1, polyglue_outcomes_result_10_value_note_enum_fault arg2, polyglue_outcomes_result_4_void_enum_fault arg3, int32_t *result" in header
-    assert "polyglue_private_check_polyglue_outcomes_result_10_value_note_enum_fault(arg2, &inputSize)" in header
+    assert "outcomes_result_5_int32_fault arg1, outcomes_result_4_note_fault arg2, outcomes_result_4_void_fault arg3, int32_t *result" in header
+    assert "polyglue_private_check_outcomes_result_4_note_fault(arg2, &inputSize)" in header
     assert "virtual int32_t score(::polyglue::Result<int32_t, ::outcomes::Fault> points, ::polyglue::Result<::outcomes::Note, ::outcomes::Fault> note, ::polyglue::Result<void, ::outcomes::Fault> done) = 0;" in cpp
 
 

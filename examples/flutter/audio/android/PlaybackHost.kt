@@ -1,7 +1,7 @@
 package polyglue.example.polyglue_flutter_audio
 
-import polyglue.generated.playback.PlaybackOwner
-import polyglue.generated.playback.set
+import playback.PlaybackOwner
+import playback.set
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.ServiceRegistry
 

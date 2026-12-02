@@ -1,5 +1,5 @@
 module {{ profile.module }} {
-    umbrella header "polyglue-objc.h"
+    umbrella header "{{ profile.umbrella }}"
     header "{{ profile.module }}.h"
     exclude header "records-private.h"
     exclude header "{{ profile.private_header() }}"

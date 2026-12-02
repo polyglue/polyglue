@@ -37,7 +37,7 @@ def generate(path: Path, profile: str | None) -> Path:
 
 def test_the_portable_profile_keeps_every_64_bit_integer_as_big_int(tmp_path):
     src = generate(tmp_path / "portable", None)
-    record = (src / "polyglue_demo_value_sample.dart").read_text(encoding="utf-8")
+    record = (src / "demo_sample.dart").read_text(encoding="utf-8")
     constants = (src / "constants.dart").read_text(encoding="utf-8")
 
     assert "final BigInt count;" in record
@@ -48,9 +48,9 @@ def test_the_portable_profile_keeps_every_64_bit_integer_as_big_int(tmp_path):
 
 def test_the_native_profile_maps_only_signed_int64_to_int_at_both_extremes(tmp_path):
     src = generate(tmp_path / "native", "native")
-    record = (src / "polyglue_demo_value_sample.dart").read_text(encoding="utf-8")
-    adapter = (src / "polyglue_demo_interface_counter_adapter.dart").read_text(encoding="utf-8")
-    interface = (src / "polyglue_demo_interface_counter.dart").read_text(encoding="utf-8")
+    record = (src / "demo_sample.dart").read_text(encoding="utf-8")
+    adapter = (src / "demo_counter_adapter.dart").read_text(encoding="utf-8")
+    interface = (src / "demo_counter.dart").read_text(encoding="utf-8")
     constants = (src / "constants.dart").read_text(encoding="utf-8")
 
     assert "final int count;" in record

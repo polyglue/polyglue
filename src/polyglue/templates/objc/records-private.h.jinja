@@ -1,7 +1,7 @@
 {% from "objc/value-conversions.jinja" import to_objc, from_objc %}
 #pragma once
 
-#import "polyglue-objc.h"
+#import "{{ profile.umbrella }}"
 #include "../{{ profile.header }}.h"
 {% for dependency in profile.dependencies %}
 #import "{{ dependency.private_header() }}"

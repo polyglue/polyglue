@@ -1,7 +1,7 @@
 #ifndef OBJC_DOWNLOADS_CPP_DOWNLOADER_HPP
 #define OBJC_DOWNLOADS_CPP_DOWNLOADER_HPP
 
-#include <polyglue-native.hpp>
+#include <objc-downloads.hpp>
 
 #include <memory>
 #include <mutex>

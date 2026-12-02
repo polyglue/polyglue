@@ -6,7 +6,7 @@
 #include <memory>
 #include <polyglue/service-registry.hpp>
 
-#include "polyglue-native.hpp"
+#include "agenda.hpp"
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -73,10 +73,10 @@ int main() {
 
     // The C ABI checks each value that reaches it, so C callers get the same validation as the generated proxy.
     polyglue_token owner{};
-    CHECK(polyglue_service_get(polyglue_agenda_interface_calendar_service_key(), &owner) == POLYGLUE_OK);
+    CHECK(polyglue_service_get(agenda_calendar_service_key(), &owner) == POLYGLUE_OK);
     polyglue_date result = 0;
-    CHECK(polyglue_agenda_call_calendar_next(owner, POLYGLUE_DATE_MAX + 1, &result, nullptr) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_agenda_call_calendar_next(owner, POLYGLUE_DATE_MIN, &result, nullptr) == POLYGLUE_OK && result == POLYGLUE_DATE_MIN + 1);
+    CHECK(agenda_calendar_next(owner, POLYGLUE_DATE_MAX + 1, &result, nullptr) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(agenda_calendar_next(owner, POLYGLUE_DATE_MIN, &result, nullptr) == POLYGLUE_OK && result == POLYGLUE_DATE_MIN + 1);
 
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     polyglue::ServiceRegistry::clear<agenda::Calendar>();

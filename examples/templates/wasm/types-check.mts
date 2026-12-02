@@ -1,4 +1,4 @@
-import { Point, stampsRecordCount } from "./bundle/polyglue-wasm.mjs";
+import { Point, stampsRecordCount } from "./bundle/stamps.mjs";
 
 const point: Point = new Point(3, -4);
 const count: number = stampsRecordCount;

@@ -1,6 +1,6 @@
 #include <cstdlib>
 #include <memory>
-#include <polyglue-native.hpp>
+#include <greetings.hpp>
 #include <string>
 
 namespace app::greetings::check {
@@ -40,8 +40,8 @@ class GreetingsCheck {
     // Other languages reach the same factory through its C function, and the object comes back as an interface value.
     static void callThroughC() {
         polyglue_token owner{};
-        require(polyglue_greetings_static_greeter_create(polyglue_bytes_view{reinterpret_cast<const uint8_t*>("Hi"), 2}, &owner, nullptr) == POLYGLUE_OK);
-        const auto greeter = detail::Bridge<polyglue_greetings_interface_greeter_table>::fromOwner(owner);
+        require(greetings_greeter_create(polyglue_bytes_view{reinterpret_cast<const uint8_t*>("Hi"), 2}, &owner, nullptr) == POLYGLUE_OK);
+        const auto greeter = detail::Bridge<greetings_greeter_table>::fromOwner(owner);
         require(greeter->greet("Caio").text == "Hi, Caio");
     }
 

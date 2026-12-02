@@ -10,7 +10,7 @@ const compiledFile = basename(compiledPath);
 const wasmFile = compiledFile.replace(/\.mjs$/, ".wasm");
 const compiledRoute = `/compiled/${compiledFile}`;
 const routes = new Map([
-    ["/generated/polyglue-wasm.mjs", generatedPath],
+    ["/generated/bindings.mjs", generatedPath],
     ["/generated/support/wasm/byte-values.mjs", resolve(support, "byte-values.mjs")],
     ["/generated/support/wasm/polyglue-date.mjs", resolve(support, "polyglue-date.mjs")],
     ["/generated/support/wasm/polyglue-error.mjs", resolve(support, "polyglue-error.mjs")],
@@ -60,7 +60,7 @@ try {
 
     await page.goto(origin);
     await page.evaluate(async (compiledRoute) => {
-        const bindings = await import("/generated/polyglue-wasm.mjs");
+        const bindings = await import("/generated/bindings.mjs");
         const { default: createModule } = await import(compiledRoute);
         const { verifyInterop } = await import("/interop-check.mjs");
         await verifyInterop(createModule, bindings);

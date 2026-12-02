@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-#include "polyglue-native.hpp"
+#include "advanced.hpp"
 
 namespace app::advanced::fixture {
 

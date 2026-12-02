@@ -5,7 +5,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
-#include <polyglue-native.hpp>
+#include <journal.hpp>
 #include <string>
 #include <utility>
 #include <vector>

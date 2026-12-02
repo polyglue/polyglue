@@ -4,7 +4,7 @@
 #include <optional>
 #include <thread>
 
-#include "polyglue-native.hpp"
+#include "async-example.hpp"
 
 #include <polyglue/service-registry.hpp>
 
@@ -99,12 +99,12 @@ class SensorChecks {
         CHECK(bind_inline_sensor(context, &owner) == POLYGLUE_OK);
         // clang-format off
         const auto start = [&](polyglue_token* operation) {
-            CHECK(polyglue_async_example_call_sensor_reset(context, owner, operation) == POLYGLUE_OK);
+            CHECK(async_example_sensor_reset(context, owner, operation) == POLYGLUE_OK);
             CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
             return POLYGLUE_OK;
         };
         const auto take = [](polyglue_token operation, void*) noexcept {
-            return polyglue_async_example_async_sensor_reset_take(operation);
+            return async_example_sensor_reset_take(operation);
         };
         // clang-format on
         auto future = polyglue::detail::AsyncAbi::start<void>(start, take);
@@ -151,12 +151,12 @@ class SensorChecks {
         polyglue_token owner{};
         polyglue_token operation{};
         CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
-        CHECK(polyglue_service_get(polyglue_async_example_interface_sensor_service_key(), &owner) == POLYGLUE_OK);
-        CHECK(polyglue_async_example_call_sensor_calibrate(context, owner, {1024, 800}, 10, &operation) == POLYGLUE_OK);
+        CHECK(polyglue_service_get(async_example_sensor_service_key(), &owner) == POLYGLUE_OK);
+        CHECK(async_example_sensor_calibrate(context, owner, {1024, 800}, 10, &operation) == POLYGLUE_OK);
         auto worker = completeOnWorker(pending, output);
         worker.join();
-        polyglue_async_example_value_reading value{};
-        CHECK(polyglue_async_example_async_sensor_calibrate_take(operation, &value) == POLYGLUE_OK);
+        async_example_reading value{};
+        CHECK(async_example_sensor_calibrate_take(operation, &value) == POLYGLUE_OK);
         CHECK(value.sensor == 1024 && value.value == 810);
         CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
         CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);

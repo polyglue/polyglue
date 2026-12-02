@@ -1,9 +1,9 @@
-#import "polyglue-objc.h"
+#import "objc-zoo-objc.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
 // An Objective-C dog that C++ receives as an animal and casts back to a dog.
-@interface ObjcDog : NSObject <PolyGlueZooDog>
+@interface ObjcDog : NSObject <ZooDog>
 - (instancetype)initWithName:(NSString *)name;
 @end
 

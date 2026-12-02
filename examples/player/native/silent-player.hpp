@@ -9,7 +9,7 @@
 #include <string>
 #include <utility>
 
-#include "polyglue-native.hpp"
+#include "player.hpp"
 
 namespace player::example {
 

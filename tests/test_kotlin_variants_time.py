@@ -17,8 +17,8 @@ def test_kotlin_variants_are_sealed_classes_tagged_in_both_directions(tmp_path):
     source = "interface Reminder +cpp +kotlin { remind(at: int32): int32; } record Meeting { title: string; at: int64; } variant Slot { Free; Busy: string; Booked: Meeting; Bell: Reminder; Raw: bytes; } interface Planner +cpp { echo(slot: Slot): Slot; maybe(slot: optional<Slot>): optional<Slot>; }"
     output = tmp_path / "bundle"
     module(tmp_path, source).generate("kotlin", output)
-    variant = (output / "kotlin/polyglue/generated/demo/Slot.kt").read_text(encoding="utf-8")
-    shim = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    variant = (output / "kotlin/demo/Slot.kt").read_text(encoding="utf-8")
+    shim = (output / "demo-kotlin.cpp").read_text(encoding="utf-8")
 
     assert "public sealed class Slot {" in variant
     assert "public data object `Free` : Slot()" in variant
@@ -30,7 +30,7 @@ def test_kotlin_variants_are_sealed_classes_tagged_in_both_directions(tmp_path):
     assert "ReminderBinding.write(value.value, polyglueExchange).copyInto(words, offset + 1)" in variant
     assert "value.tag = 3;" in shim
     assert "switch (value.tag) {" in shim
-    assert "polyglue_demo_variant_slot& value) noexcept" in shim
+    assert "demo_slot& value) noexcept" in shim
 
 
 def test_variant_words_hold_the_tag_and_the_widest_case(tmp_path):
@@ -47,7 +47,7 @@ def test_cpp_variants_bind_interface_payloads_through_the_provider_scope(tmp_pat
     source = "interface Reminder { remind(): int32; } variant Slot { Free; Bell: Reminder; } interface Planner { echo(slot: Slot): Slot; }"
     output = tmp_path / "bundle"
     module(tmp_path, source).generate("cpp", output)
-    header = (output / "polyglue-native.hpp").read_text(encoding="utf-8")
+    header = (output / "demo.hpp").read_text(encoding="utf-8")
 
     assert "toNative(const ::demo::Slot& value, ::polyglue::detail::ProviderScope& providers)" in header
 
@@ -56,8 +56,8 @@ def test_kotlin_maps_dates_instants_and_durations_to_java_time(tmp_path):
     source = "record Meeting { day: date; start: timestamp; length: duration; } interface Planner { shift(meeting: Meeting, by: duration): optional<timestamp>; }"
     output = tmp_path / "bundle"
     module(tmp_path, source).generate("kotlin", output)
-    record = (output / "kotlin/polyglue/generated/demo/Meeting.kt").read_text(encoding="utf-8")
-    interface = (output / "kotlin/polyglue/generated/demo/Planner.kt").read_text(encoding="utf-8")
+    record = (output / "kotlin/demo/Meeting.kt").read_text(encoding="utf-8")
+    interface = (output / "kotlin/demo/Planner.kt").read_text(encoding="utf-8")
 
     assert "val `day`: java.time.LocalDate," in record
     assert "polyglue.support.decodeTimestamp(words[offset + 1])" in record

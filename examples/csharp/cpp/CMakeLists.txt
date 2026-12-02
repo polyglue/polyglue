@@ -8,7 +8,7 @@ add_subdirectory("${POLYGLUE_CPP_BUNDLE}/support" support)
 include("${POLYGLUE_CSHARP_BUNDLE}/support/csharp/csharp-target.cmake")
 
 # The native library the generated C# loads with P/Invoke: the C++ ledger, the static operations and the C# glue.
-add_library(ledger-native SHARED ledger.cpp "${POLYGLUE_CPP_BUNDLE}/polyglue-native.cpp" "${POLYGLUE_CSHARP_BUNDLE}/polyglue-csharp.cpp")
+add_library(ledger-native SHARED ledger.cpp "${POLYGLUE_CPP_BUNDLE}/ledger.cpp" "${POLYGLUE_CSHARP_BUNDLE}/ledger-csharp.cpp")
 target_include_directories(ledger-native PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_CSHARP_BUNDLE}")
 target_link_libraries(ledger-native PRIVATE polyglue::csharp)
 set_target_properties(ledger-native PROPERTIES OUTPUT_NAME polyglue-ledger CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)

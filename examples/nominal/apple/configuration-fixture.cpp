@@ -1,6 +1,6 @@
 #include "../../apple/fixture-status.hpp"
 #include "../modes-interop.h"
-#include "polyglue-native.hpp"
+#include "modes.hpp"
 
 using polyglue::example::FixtureStatus;
 

@@ -1,7 +1,7 @@
 #ifndef OBJC_ZOO_CPP_DOG_HPP
 #define OBJC_ZOO_CPP_DOG_HPP
 
-#include <polyglue-native.hpp>
+#include <objc-zoo.hpp>
 
 #include <string>
 #include <utility>

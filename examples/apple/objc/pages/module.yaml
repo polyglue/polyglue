@@ -4,4 +4,4 @@ sources: [pages.idl]
 targets:
   objc:
     module: PagesBindings
-    prefix: PolyGluePages
+    prefix: Pages

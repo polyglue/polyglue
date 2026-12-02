@@ -56,11 +56,11 @@ PolyGlue writes `messages/generated/wasm` and `messages/generated/cpp`. These ar
 
 | File | What it is |
 | --- | --- |
-| `generated/wasm/polyglue-wasm.mjs` | The JavaScript module you import. |
-| `generated/wasm/polyglue-wasm.d.mts` | The TypeScript declarations for that module. |
-| `generated/wasm/polyglue-wasm.cpp` | The adapter you compile into your WebAssembly module. |
+| `generated/wasm/messages.mjs` | The JavaScript module you import. |
+| `generated/wasm/messages.d.mts` | The TypeScript declarations for that module. |
+| `generated/wasm/messages-wasm.cpp` | The adapter you compile into your WebAssembly module. |
 | `generated/wasm/support/` | Runtime sources for C++ and the JavaScript helpers the module imports. |
-| `generated/cpp/polyglue-native.hpp` | The C++ classes, such as `messages::Store`. |
+| `generated/cpp/messages.hpp` | The C++ classes, such as `messages::Store`. |
 
 Install Emscripten and activate it in your shell. PolyGlue CI uses Emscripten 7.0.1 and Node.js 26. The CMake project adds the support runtime, compiles your code with the adapter and builds an ES module.
 
@@ -72,7 +72,7 @@ set(bundle "${CMAKE_CURRENT_SOURCE_DIR}/generated/wasm")
 add_subdirectory("${bundle}/support" support)
 include("${bundle}/support/wasm/wasm-target.cmake")
 
-add_executable(messages-wasm store.cpp "${bundle}/polyglue-wasm.cpp")
+add_executable(messages-wasm store.cpp "${bundle}/messages-wasm.cpp")
 target_include_directories(messages-wasm PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/generated/cpp" "${bundle}")
 target_link_libraries(messages-wasm PRIVATE polyglue::wasm)
 target_link_options(messages-wasm PRIVATE --no-entry -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8)
@@ -94,7 +94,7 @@ The build writes `build/messages-wasm.mjs` and `build/messages-wasm.wasm`.
 Import the generated module and the Emscripten factory. Pass the factory to `loadBindings`. It starts the WebAssembly module and checks that the compiled adapter matches the generated JavaScript. A mismatch throws a `PolyGlueError`.
 
 ```js
-import { Header, Packet, Store, loadBindings } from "./generated/wasm/polyglue-wasm.mjs";
+import { Header, Packet, Store, loadBindings } from "./generated/wasm/messages.mjs";
 import createModule from "./build/messages-wasm.mjs";
 
 let wasm;
@@ -110,17 +110,17 @@ Save this code as `messages/main.mjs`. In Node, run it with `node main.mjs` from
 
 In a browser, serve these files from the same origin and run the same code from a module script:
 
-- `generated/wasm/polyglue-wasm.mjs`
+- `generated/wasm/messages.mjs`
 - every `.mjs` file in `generated/wasm/support/wasm/`
 - `build/messages-wasm.mjs`
 - `build/messages-wasm.wasm`, with the content type `application/wasm`
 
 The generated module imports its helpers from `./support/wasm/`, so keep that folder next to it. The Emscripten module loads its `.wasm` file from its own folder.
 
-TypeScript reads the types from `polyglue-wasm.d.mts` when you import `polyglue-wasm.mjs`. CI checks them with `tsc --strict --target ES2022 --module NodeNext`. Emscripten does not write declarations for its factory, so the examples load the module in a `.mjs` file and pass the typed `Bindings` object to TypeScript code.
+TypeScript reads the types from `messages.d.mts` when you import `messages.mjs`. CI checks them with `tsc --strict --target ES2022 --module NodeNext`. Emscripten does not write declarations for its factory, so the examples load the module in a `.mjs` file and pass the typed `Bindings` object to TypeScript code.
 
 ```ts
-import type { Bindings } from "./generated/wasm/polyglue-wasm.mjs";
+import type { Bindings } from "./generated/wasm/messages.mjs";
 
 export function run(bindings: Bindings) {
     // Set and get services here.
@@ -145,7 +145,7 @@ Implement the interface in `store.cpp` by subclassing the generated class.
 #include <string>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "messages.hpp"
 
 class StoreProvider final : public messages::Store {
    public:
@@ -529,7 +529,7 @@ A `date` is a `PolyGlueDate`: a calendar date between 0001-01-01 and 9999-12-31 
 A `timestamp` is a `bigint` of UTC microseconds since 1970, and a `duration` is a `bigint` of nanoseconds. Both are exact over the whole 64-bit range, including negative instants. `PolyGlueTimestamp.fromDate(date)` and `PolyGlueTimestamp.toDate(microseconds)` convert to and from a JavaScript `Date`. A `Date` holds whole milliseconds, so `toDate` throws a `RangeError` instead of rounding a finer value.
 
 ```ts
-import { Event, PolyGlueDate, PolyGlueTimestamp, Shape } from "./generated/polyglue-wasm.mjs";
+import { Event, PolyGlueDate, PolyGlueTimestamp, Shape } from "./generated/checks.mjs";
 
 const event = new Event("launch", new PolyGlueDate(2000, 2, 29), PolyGlueTimestamp.fromDate(new Date(0)), 5n, Shape.Point());
 const next = planner.next(event);
@@ -546,7 +546,7 @@ const NAMES: list<string> = ["a", "b"];
 ```
 
 ```ts
-import { LARGEST, NAMES } from "./generated/polyglue-wasm.mjs";
+import { LARGEST, NAMES } from "./generated/checks.mjs";
 
 const largest: bigint = LARGEST;
 const first: string | undefined = NAMES[0];
@@ -710,19 +710,19 @@ for await (const value of keeper.count(40n)) {
 
 ### Modules
 
-A module can use the types of another module. Both modules share one WebAssembly instance: build their two `polyglue-wasm.cpp` files into one Emscripten module, with the support folder of one bundle.
+A module can use the types of another module. Both modules share one WebAssembly instance: build their two `<module>-wasm.cpp` files, here `domain-wasm.cpp` and `accounts-wasm.cpp`, into one Emscripten module, with the support folder of one bundle.
 
 ```yaml
 # domain/module.yaml
 targets:
-  wasm: {include_prefix: app/domain, module: ../domain/polyglue-wasm.mjs}
+  wasm: {include_prefix: app/domain, module: ../domain/domain.mjs}
 ```
 
 `targets.wasm.module` is the specifier the importing module writes in its `import` statement: a package name, or a path relative to the importing bundle. `loadBindings` of the importing module checks the native glue of every module it imports. Reach the other module's own services and static operations with `attachBindings`:
 
 ```ts
-import { Account, loadBindings } from "./accounts/polyglue-wasm.mjs";
-import { Role, User, attachBindings } from "./domain/polyglue-wasm.mjs";
+import { Account, loadBindings } from "./accounts/accounts.mjs";
+import { Role, User, attachBindings } from "./domain/domain.mjs";
 
 const bindings = await loadBindings(createModule);
 const domain = attachBindings(bindings);
@@ -747,7 +747,7 @@ services.set(Store, { reset() {} });
 const store = services.get(Store);
 ```
 
-The C functions now use `acme_store` instead of `store`, for example `polyglue_demo_interface_acme_store_bind` in the module `demo`. `@cpp.name` renames only the C++ class, and the JavaScript names still come from the IDL names.
+The C functions now use `acme_store` instead of `store`, for example `demo_acme_store_bind` in the module `demo`. `@cpp.name` renames only the C++ class, and the JavaScript names still come from the IDL names.
 
 JavaScript has no overloading, so every overload needs its own JavaScript name with `@javascript.name`. Generation fails when an overload has none, or when two methods end up with the same JavaScript name.
 

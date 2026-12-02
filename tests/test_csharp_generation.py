@@ -24,10 +24,10 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     listener = (tmp_path / "csharp/Listener.cs").read_text(encoding="utf-8")
     binding = (tmp_path / "csharp/LedgerBinding.cs").read_text(encoding="utf-8")
     bank = (tmp_path / "csharp/Bank.cs").read_text(encoding="utf-8")
-    glue = (tmp_path / "polyglue-csharp.cpp").read_text(encoding="utf-8")
+    glue = (tmp_path / "ledger-csharp.cpp").read_text(encoding="utf-8")
     constants = (tmp_path / "csharp/PolyGlueConstants.cs").read_text(encoding="utf-8")
 
-    assert {"polyglue-csharp.cpp", "csharp/Entry.cs", "csharp/Kind.cs", "csharp/ListenerProxy.cs", "csharp/ListenerDispatcher.cs", "csharp/ClockService.cs", "csharp/PolyGlueServices.cs"} <= set(files)
+    assert {"ledger-csharp.cpp", "csharp/Entry.cs", "csharp/Kind.cs", "csharp/ListenerProxy.cs", "csharp/ListenerDispatcher.cs", "csharp/ClockService.cs", "csharp/PolyGlueServices.cs"} <= set(files)
     assert "csharp/SetupService.cs" not in files and "csharp/LedgerProxy.cs" not in files
     assert (tmp_path / "support/csharp/runtime/ServiceRegistry.cs").is_file() and (tmp_path / "support/csharp/csharp-bridge.cpp").is_file()
     assert not (tmp_path / "support/dart").exists()
@@ -37,8 +37,8 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     assert "ListenerBinding.Lend(listener, call, call.Input, 0);" in binding and "PolyGlueException.Check(status, details);" in binding
     assert "Task<Amount> SettleAsync(int delay, global::System.Threading.CancellationToken cancellationToken = default)" in bank
     assert "public global::System.Threading.Tasks.Task CloseAsync(" in bank
-    assert 'extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_take_polyglue_ledger_call_bank_settle(' in glue
-    assert "polyglue_csharp_service_set_polyglue_ledger_interface_clock(std::intptr_t key)" in glue
+    assert 'extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_take_ledger_bank_settle(' in glue
+    assert "polyglue_csharp_service_set_ledger_clock(std::intptr_t key)" in glue
     assert "public const long Lowest = long.MinValue;" in constants and 'public const string Greeting = "Ol\\u00e1";' in constants
     assert "public static readonly float Half = global::System.BitConverter.UInt32BitsToSingle(0x3F000000U);" in constants
     assert "/// <summary>\n/// A ledger implemented in C++. C# creates it with its static factory and calls it directly.\n/// </summary>" in ledger
@@ -187,5 +187,5 @@ def test_csharp_rejects_imports_and_invalid_settings(tmp_path):
 
 
 def test_csharp_names_follow_its_conventions():
-    assert CsharpProfile.pascal("polyglue_demo_call_job_run") == "PolyglueDemoCallJobRun"
+    assert CsharpProfile.pascal("demo_job_run") == "DemoJobRun"
     assert CsharpProfile.escape("event") == "@event" and CsharpProfile.escape("name") == "name"

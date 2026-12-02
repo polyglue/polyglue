@@ -9,11 +9,12 @@ from polyglue.native_contract import contract_words
 from polyglue.native_defaults import DART_ARRAY_TYPES, dart_default
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
-from polyglue.native_names import camel_from_snake
+from polyglue.native_names import camel_from_snake, module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
+from polyglue.output_files import add_output_file
 from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
@@ -128,7 +129,7 @@ class DartProfile:
         *,
         package: str | None = None,
         imports: "Mapping[tuple[str, ...], DartProfile] | None" = None,
-        header: str = '"polyglue-native.h"',
+        header: str | None = None,
         dependencies: Mapping[str, str] | None = None,
         support: str = "../dart-support",
         version: str | None = None,
@@ -137,9 +138,10 @@ class DartProfile:
     ) -> None:
         # Dart has no generic records, so each concrete instance is named after its C name, such as BoxInt32 for Box<int32>.
         plan = InstanceNaming.plan(plan)
-        self.package = package or "polyglue_generated_" + plan.namespace.replace("::", "_")
+        self.package = package or plan.namespace.replace("::", "_")
+        self.span = span
         self.imports = dict(imports or {})
-        self.header = header
+        self.header = header or f'"{module_file_stem(plan.module)}.h"'
         self.dependencies = dict(sorted((dependencies or {}).items()))
         self.support = support
         self.version = version
@@ -228,7 +230,7 @@ class DartProfile:
         plan = InstanceNaming.plan(plan)
         environment.filters["dart_default"] = self.default
         members = plan.enum_member_names
-        paths = {"bindings.cpp": "polyglue-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": f"dart/lib/{self.package}.dart", "bindings.dart": "dart/lib/src/native_bindings.dart"}
+        paths = {"bindings.cpp": f"{module_file_stem(plan.module)}-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": f"dart/lib/{self.package}.dart", "bindings.dart": "dart/lib/src/native_bindings.dart"}
         files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan).encode("utf-8") for template, path in paths.items()}
 
         # A module without Dart dependencies publishes the support package, and the modules that import it use that same package.
@@ -242,24 +244,24 @@ class DartProfile:
         callback_adapter_template = environment.get_template("dart/callback-adapter.dart.jinja")
 
         if plan.constants:
-            files["dart/lib/src/constants.dart"] = environment.get_template("dart/constants.dart.jinja").render(plan=plan, profile=self, members=members).encode("utf-8")
+            add_output_file(files, "dart/lib/src/constants.dart", environment.get_template("dart/constants.dart.jinja").render(plan=plan, profile=self, members=members), self.span)
 
         for definition in plan.enums:
             template = environment.get_template("dart/flags.dart.jinja" if definition.flags else "dart/enum.dart.jinja")
-            files[f"dart/lib/src/{definition.type.c_name}.dart"] = template.render(definition=definition).encode("utf-8")
+            add_output_file(files, f"dart/lib/src/{definition.type.c_name}.dart", template.render(definition=definition), self.span)
 
         for record in plan.records:
             template = variant_template if record.type.variant else record_template
-            files[f"dart/lib/src/{record.type.c_name}.dart"] = template.render(record=record, profile=self, members=members).encode("utf-8")
+            add_output_file(files, f"dart/lib/src/{record.type.c_name}.dart", template.render(record=record, profile=self, members=members), self.span)
 
         for alias in plan.aliases:
-            files[f"dart/lib/src/{alias.c_name}.dart"] = environment.get_template("dart/alias.dart.jinja").render(alias=alias, profile=self).encode("utf-8")
+            add_output_file(files, f"dart/lib/src/{alias.c_name}.dart", environment.get_template("dart/alias.dart.jinja").render(alias=alias, profile=self), self.span)
 
         for interface in plan.interfaces:
             declaration = callback_template if interface.callback else interface_template
             adapter = callback_adapter_template if interface.callback else adapter_template
-            files[f"dart/lib/src/{interface.c_name}.dart"] = declaration.render(interface=interface, profile=self).encode("utf-8")
-            files[f"dart/lib/src/{interface.c_name}_adapter.dart"] = adapter.render(interface=interface, profile=self).encode("utf-8")
+            add_output_file(files, f"dart/lib/src/{interface.c_name}.dart", declaration.render(interface=interface, profile=self), self.span)
+            add_output_file(files, f"dart/lib/src/{interface.c_name}_adapter.dart", adapter.render(interface=interface, profile=self), self.span)
 
         return files
 

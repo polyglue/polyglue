@@ -1,5 +1,5 @@
 {% set invoke = callback.operations[0] %}
-extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.function }}(void* cookie{% for arg in invoke.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if invoke.result.owned_name %}, polyglue_submit_{{ invoke.function }} submit, void* resultCookie{% elif invoke.result.c_name != "void" %}, {{ invoke.result.c_name }}* result{% endif %}, polyglue_error_details** details) noexcept {
+extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.function }}(void* cookie{% for arg in invoke.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if invoke.result.owned_name %}, {{ invoke.function }}_submit submit, void* resultCookie{% elif invoke.result.c_name != "void" %}, {{ invoke.result.c_name }}* result{% endif %}, polyglue_error_details** details) noexcept {
     const auto& function = static_cast<{{ callback.c_name }}_holder*>(cookie)->function;
 
     try {

@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "preferences.hpp"
 
 using preferences::Preferences;
 using preferences::Search;

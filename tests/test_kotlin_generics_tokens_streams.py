@@ -59,13 +59,13 @@ def test_kotlin_collects_synchronous_streams_as_flows(tmp_path):
     module(tmp_path, source).generate("kotlin", output)
     directory = output / "kotlin/app/zoo"
     streams = (directory / "_polyglue-streams.kt").read_text(encoding="utf-8")
-    glue = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    glue = (output / "zoo-kotlin.cpp").read_text(encoding="utf-8")
 
     assert "fun `walks`(`count`: kotlin.Int): kotlinx.coroutines.flow.Flow<Visit>" in (directory / "Shelter.kt").read_text(encoding="utf-8")
     assert "return PolyGlueStreams.flow0(polyglueResult.copyOfRange(0, 0 + 4))" in (directory / "ShelterBinding.kt").read_text(encoding="utf-8")
     assert "internal fun flow0(source: kotlin.LongArray): kotlinx.coroutines.flow.Flow<Visit> = polyglue.support.StreamFlow.flow(source) { subscription ->" in streams
     assert "if (status == 0 && event[0] == 1) polyglueReadVisit(words, 0, bytes) else null" in streams
-    assert "Java_app_zoo_PolyGlueStreams_nativeTake1" in glue and "polyglue_zoo_stream_int32_event_clear" in glue
+    assert "Java_app_zoo_PolyGlueStreams_nativeTake1" in glue and "zoo_stream_int32_event_clear" in glue
     assert "polyglue_stream_release(nativeResult);" in glue
 
 

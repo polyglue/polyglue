@@ -11,7 +11,7 @@
         sum += totals[name].longLongValue;
     }
 
-    BOOL complete = [tiers containsObject:@(PolyGlueLedgerTierBasic)] && [tiers containsObject:@(PolyGlueLedgerTierGold)];
+    BOOL complete = [tiers containsObject:@(LedgerTierBasic)] && [tiers containsObject:@(LedgerTierGold)];
     *result = sum * 10 + (complete ? (int64_t)tiers.count : 0);
     return YES;
 }

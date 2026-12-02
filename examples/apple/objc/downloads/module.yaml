@@ -4,4 +4,4 @@ sources: [downloads.idl]
 targets:
   objc:
     module: DownloadsBindings
-    prefix: PolyGlueDownloads
+    prefix: Downloads

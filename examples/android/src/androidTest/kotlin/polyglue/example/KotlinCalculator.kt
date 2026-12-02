@@ -1,8 +1,8 @@
 package polyglue.example
 
-import polyglue.generated.calculator.Answer
-import polyglue.generated.calculator.Calculator
-import polyglue.generated.calculator.Operands
+import calculator.Answer
+import calculator.Calculator
+import calculator.Operands
 
 internal class KotlinCalculator(private val registrationThread: Thread) : Calculator {
     override fun sum(input: Operands): Answer {

@@ -1,8 +1,8 @@
 package polyglue.example
 
-import polyglue.generated.preferences.Preferences
-import polyglue.generated.preferences.Search
-import polyglue.generated.preferences.Selection
+import preferences.Preferences
+import preferences.Search
+import preferences.Selection
 import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus

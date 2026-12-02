@@ -1,4 +1,4 @@
-import 'package:polyglue_generated_stamps/polyglue_generated_stamps.dart';
+import 'package:stamps/stamps.dart';
 
 void main() {
   final point = Point(3, -4);

@@ -1,8 +1,8 @@
 package polyglue.example
 
-import polyglue.generated.auth.LoginError
-import polyglue.generated.auth.LoginService
-import polyglue.generated.auth.Session
+import auth.LoginError
+import auth.LoginService
+import auth.Session
 import polyglue.support.PolyGlueResult
 
 internal class KotlinLogin : LoginService {

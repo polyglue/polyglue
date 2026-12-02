@@ -4,4 +4,4 @@ sources: [ledger.idl]
 targets:
   objc:
     module: LedgerBindings
-    prefix: PolyGlueLedger
+    prefix: Ledger

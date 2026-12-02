@@ -4,7 +4,7 @@
 #include <type_traits>
 
 #include "login-provider.hpp"
-#include "polyglue-native.hpp"
+#include "auth.hpp"
 
 #include <polyglue/service-registry.hpp>
 

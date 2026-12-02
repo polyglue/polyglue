@@ -1,7 +1,7 @@
 #ifndef SUBSCRIPTIONS_CPP_HUB_HPP
 #define SUBSCRIPTIONS_CPP_HUB_HPP
 
-#include <polyglue-native.hpp>
+#include <subscriptions.hpp>
 
 #include <memory>
 #include <optional>

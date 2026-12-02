@@ -4,4 +4,4 @@ sources: [zoo.idl]
 targets:
   objc:
     module: ZooBindings
-    prefix: PolyGlueZoo
+    prefix: Zoo

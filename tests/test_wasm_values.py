@@ -11,7 +11,8 @@ EXAMPLE = Path(__file__).resolve().parents[1] / "examples/wasm/checks/module.yam
 def generate(tmp_path: Path) -> tuple[str, str, str]:
     bundle = tmp_path / "bundle"
     Compiler.from_file(EXAMPLE).generate("wasm", bundle)
-    return tuple((bundle / f"polyglue-wasm.{extension}").read_text(encoding="utf-8") for extension in ("mjs", "d.mts", "cpp"))
+    stem = next(bundle.glob("*-wasm.cpp")).name.removesuffix("-wasm.cpp")
+    return tuple((bundle / name).read_text(encoding="utf-8") for name in (f"{stem}.mjs", f"{stem}.d.mts", f"{stem}-wasm.cpp"))
 
 
 def test_wasm_constants_are_exact_frozen_exports(tmp_path):
@@ -51,7 +52,7 @@ def test_wasm_results_are_tagged_objects_and_discriminated_unions(tmp_path):
     assert "decodeResult(output[0], () => globalThis.Object.freeze({ ok: true }), () => globalThis.Object.freeze({ ok: false, error: polyglueReadFailure(output, 1, outputValues) }))" in js
     assert "const polyglueResult = requireResult(value); if (polyglueResult.ok) { output[0] = 0n; output[1] = globalThis.BigInt.asUintN(64, globalThis.BigInt(requireInteger(polyglueResult.value, 32, true))); }" in js
     assert "decodeResult, decodeSet, decodeUuid, encodeFloat, encodeUuid" in js and "requireRecord, requireResult, requireSet, requireUuid }" in js
-    assert "writePolyglueChecksResult4VoidValueFailure" in cpp
+    assert "writeChecksResult4VoidFailure" in cpp
 
 
 def test_wasm_lists_of_records_sets_and_maps_cross_packed_and_overloads_keep_their_javascript_names(tmp_path):
@@ -65,7 +66,7 @@ def test_wasm_lists_of_records_sets_and_maps_cross_packed_and_overloads_keep_the
     assert "readonly books: globalThis.ReadonlyArray<Book>;" in types and "readonly ratings: globalThis.ReadonlyMap<string, number>;" in types
     assert "merge(left: globalThis.ReadonlySet<bigint>, right: globalThis.ReadonlySet<bigint>): globalThis.ReadonlySet<bigint>;" in types
     assert "findByCode(code: number): string;" in types and "findByTitle(title: string): number;" in types and "find(" not in types
-    assert "static polyglue_status readPolyglueChecksListValueBook(" in cpp and "static polyglue_status readPolyglueChecksSetString(" in cpp
+    assert "static polyglue_status readChecksListBook(" in cpp and "static polyglue_status readChecksSetString(" in cpp
     assert "#include <polyglue/record-list-words.hpp>" in cpp
 
 

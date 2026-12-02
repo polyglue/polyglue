@@ -1,7 +1,7 @@
 #ifndef PLAYBACK_FLUTTER_CPP_PLAYBACK_OWNER_HPP
 #define PLAYBACK_FLUTTER_CPP_PLAYBACK_OWNER_HPP
 
-#include <polyglue-native.hpp>
+#include <playback.hpp>
 #include <string>
 
 namespace playback::flutter {

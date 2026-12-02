@@ -3,4 +3,4 @@ module:
 sources: [domain.idl]
 targets:
   cpp: {namespace: app::domain, include_prefix: app/domain}
-  wasm: {include_prefix: app/domain, module: ../domain/polyglue-wasm.mjs}
+  wasm: {include_prefix: app/domain, module: ../domain/domain.mjs}

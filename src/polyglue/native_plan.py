@@ -31,6 +31,8 @@ class NativePlan:
     aliases: tuple[NativeAlias, ...]
     recursive: frozenset[str] = frozenset()
     notes: Mapping[str, NativeNote] = field(default_factory=dict)
+    # The C prefix of the module, which starts every C name the plan declares.
+    prefix: str = ""
 
     @property
     def records(self) -> tuple[NativeRecord, ...]:

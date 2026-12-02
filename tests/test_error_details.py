@@ -32,19 +32,19 @@ def text(path: Path) -> str:
 
 
 def test_every_c_call_and_provider_entry_carries_optional_details_named_by_idl_identity(tmp_path):
-    header = text(generate(tmp_path, "c") / "polyglue-native.h")
+    header = text(generate(tmp_path, "c") / "greetings.h")
 
     assert "#include <polyglue/error-details.h>" in header
-    assert "polyglue_status (POLYGLUE_CALL *onGreeting)(void *cookie, polyglue_greetings_value_greeting arg1, polyglue_error_details **details);" in header
-    assert "polyglue_greetings_call_greeter_greet(polyglue_token owner, polyglue_bytes_view arg1, polyglue_owned_polyglue_greetings_value_greeting *result, polyglue_error_details **details) {" in header
+    assert "polyglue_status (POLYGLUE_CALL *onGreeting)(void *cookie, greetings_greeting arg1, polyglue_error_details **details);" in header
+    assert "greetings_greeter_greet(polyglue_token owner, polyglue_bytes_view arg1, greetings_greeting_owned *result, polyglue_error_details **details) {" in header
     assert 'polyglue_error_details_publish(details, status, polyglue_error_text("greetings.Greeter.greet"), polyglue_error_text("call"), polyglue_error_text(polyglue_status_name(status)));' in header
     assert "if (status == POLYGLUE_OK && details && *details) {" in header
     assert 'polyglue_error_text("greetings.GreeterStatics.create"), polyglue_error_text("provider lookup")' in header
-    assert "polyglue_greetings_static_greeter_note(polyglue_bytes_view arg1, polyglue_error_details **details) {" in header
+    assert "greetings_greeter_note(polyglue_bytes_view arg1, polyglue_error_details **details) {" in header
 
 
 def test_cpp_publishes_provider_failures_and_raises_the_details_it_receives(tmp_path):
-    bindings = text(generate(tmp_path, "cpp") / "polyglue-native.hpp")
+    bindings = text(generate(tmp_path, "cpp") / "greetings.hpp")
 
     assert 'return ::polyglue::detail::ErrorDetailsAbi::fail(details, "greetings.Greeter.greet", ::std::current_exception());' in bindings
     assert "throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(polyglueStatus), ::polyglue::detail::ErrorDetailsAbi::adopt(polyglueDetails));" in bindings
@@ -52,13 +52,13 @@ def test_cpp_publishes_provider_failures_and_raises_the_details_it_receives(tmp_
 
 def test_managed_targets_carry_details_in_both_directions(tmp_path):
     kotlin = generate(tmp_path, "kotlin")
-    jni = text(kotlin / "polyglue-kotlin.cpp")
+    jni = text(kotlin / "greetings-kotlin.cpp")
     binding = "\n".join(text(path) for path in (kotlin / "kotlin").rglob("*Binding.kt"))
     assert "polyglue_jni::Errors::raise(env, status, details);" in jni
     assert 'send, receive, nullptr, nullptr, details, "greetings.Listener.onGreeting");' in jni
     assert "error.record(failure)" in binding and "polyglue.support.PolyGlueRuntimeError.record(failure, error)" in binding
 
-    swift = text(generate(tmp_path, "swift") / "polyglue-native.swift")
+    swift = text(generate(tmp_path, "swift") / "greetings.swift")
     assert "try PolyGlueSupport.Provider.check(status, details: polyglueDetails)" in swift
     assert 'return PolyGlueSupport.ErrorDetails.fail(details, operation: "greetings.Listener.onGreeting", error: error)' in swift
     assert "public typealias PolyGlueErrorDetails = PolyGlue.PolyGlueErrorDetails" in swift
@@ -67,10 +67,10 @@ def test_managed_targets_carry_details_in_both_directions(tmp_path):
     assert "polyglue::ObjcBridge::check(invoked, details, error)" in objc
     assert 'polyglue::ObjcBridge::providerFailure(error, details, "greetings.Listener.onGreeting")' in objc
 
-    dart = text(generate(tmp_path, "dart") / "polyglue-dart.cpp")
+    dart = text(generate(tmp_path, "dart") / "greetings-dart.cpp")
     assert "polyglue::detail::ByteValues* outputValues, polyglue_error_details** details) {" in dart
     assert 'details, "greetings.Listener.onGreeting");' in dart
 
     wasm = generate(tmp_path, "wasm")
-    assert 'details, "greetings.Listener.onGreeting");' in text(wasm / "polyglue-wasm.cpp")
-    assert "readonly details: PolyGlueErrorDetails | null;" in text(wasm / "polyglue-wasm.d.mts")
+    assert 'details, "greetings.Listener.onGreeting");' in text(wasm / "greetings-wasm.cpp")
+    assert "readonly details: PolyGlueErrorDetails | null;" in text(wasm / "greetings.d.mts")

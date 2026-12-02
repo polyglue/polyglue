@@ -1,6 +1,6 @@
 #pragma once
 
-#import "polyglue-objc.h"
+#import "modes-objc.h"
 
-@interface ObjcConfiguration : NSObject <PolyGlueModesConfiguration>
+@interface ObjcConfiguration : NSObject <ModesConfiguration>
 @end

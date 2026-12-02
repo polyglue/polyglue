@@ -1,7 +1,7 @@
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:polyglue_generated_modes/polyglue_generated_modes.dart';
+import 'package:modes/modes.dart';
 
 import 'checking_configuration.dart';
 

@@ -3,7 +3,7 @@
 #include <string>
 #include <utility>
 
-#include "polyglue-native.hpp"
+#include "zoo.hpp"
 
 namespace app::zoo::example {
 

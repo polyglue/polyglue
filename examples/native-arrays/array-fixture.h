@@ -1,7 +1,7 @@
 #ifndef POLYGLUE_ARRAY_FIXTURE_H
 #define POLYGLUE_ARRAY_FIXTURE_H
 
-#include "polyglue-native.h"
+#include "arrays.h"
 
 #ifdef __cplusplus
 extern "C" {

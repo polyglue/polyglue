@@ -2,16 +2,16 @@
 
 #import "objc-echo.h"
 #import "objc-listener.h"
-#import "polyglue-objc.h"
+#import "subscriptions-objc.h"
 
 // Objective-C passes its listener inside a record and an optional, and reads listeners back from C++.
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
-        PolyGlueSubscriptionsHub *hub = [PolyGlueSubscriptionsHub createWithError:&error];
+        SubscriptionsHub *hub = [SubscriptionsHub createWithError:&error];
         ObjcListener *listener = [[ObjcListener alloc] init];
         ObjcListener *fallback = [[ObjcListener alloc] init];
-        PolyGlueSubscriptionsSubscription *subscription = [[PolyGlueSubscriptionsSubscription alloc] initWithTopic:@"news" listener:listener];
+        SubscriptionsSubscription *subscription = [[SubscriptionsSubscription alloc] initWithTopic:@"news" listener:listener];
         int32_t subscribed = 0;
         int32_t published = 0;
 
@@ -23,13 +23,13 @@ int main(void) {
             return EXIT_FAILURE;
         }
 
-        id<PolyGlueSubscriptionsListener> latest = nil;
+        id<SubscriptionsListener> latest = nil;
 
         if (![hub latestWithResult:&latest error:&error] || latest == nil || ![latest heard:@"direct" error:&error] || ![fallback.topics isEqualToArray:@[ @"weather", @"direct" ]]) {
             return EXIT_FAILURE;
         }
 
-        PolyGlueSubscriptionsSubscription *echoed = [hub echo:[[ObjcEcho alloc] init] topic:@"echo" error:&error];
+        SubscriptionsSubscription *echoed = [hub echo:[[ObjcEcho alloc] init] topic:@"echo" error:&error];
 
         if (echoed == nil || ![echoed.topic isEqualToString:@"echo"] || ![echoed.listener heard:@"again" error:&error]) {
             return EXIT_FAILURE;

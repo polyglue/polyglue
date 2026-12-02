@@ -1,7 +1,7 @@
 #pragma once
 
 #include <pthread.h>
-#import "polyglue-objc.h"
+#import "calculator-objc.h"
 
 NS_ASSUME_NONNULL_BEGIN
 

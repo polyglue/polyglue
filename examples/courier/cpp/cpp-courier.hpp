@@ -2,7 +2,7 @@
 #define COURIER_CPP_COURIER_HPP
 
 #include "cpp-errand.hpp"
-#include "polyglue-native.hpp"
+#include "courier.hpp"
 
 #include <cstdint>
 #include <memory>

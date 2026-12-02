@@ -11,7 +11,7 @@
 #include <stdexcept>
 #include <thread>
 
-#include "polyglue-native.hpp"
+#include "calculator.hpp"
 
 namespace calculator {
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "polyglue-native.hpp"
+#include "objc-catalog.hpp"
 
 namespace objc_catalog::fixture {
 

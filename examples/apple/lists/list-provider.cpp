@@ -7,7 +7,7 @@
 #include <optional>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "scalar-lists.hpp"
 
 namespace scalar_lists::fixture {
 

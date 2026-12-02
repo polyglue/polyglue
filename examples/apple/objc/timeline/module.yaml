@@ -4,4 +4,4 @@ sources: [timeline.idl]
 targets:
   objc:
     module: TimelineBindings
-    prefix: PolyGlueTimeline
+    prefix: Timeline

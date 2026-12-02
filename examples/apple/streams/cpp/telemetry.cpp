@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "telemetry.hpp"
 
 namespace app::telemetry::example {
 

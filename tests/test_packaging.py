@@ -31,7 +31,7 @@ def test_a_swift_module_is_one_swiftpm_package_named_after_its_module(tmp_path):
     assert '        .library(name: "GreetingsBindings", targets: ["GreetingsBindings"]),' in manifest
     assert '.target(name: "PolyGlueRuntime", path: "support", sources: ["core/src"], publicHeadersPath: "c/include"' in manifest
     assert '.systemLibrary(name: "GreetingsBindingsNativeABI", path: "native-abi")' in manifest
-    assert 'exclude: ["native-abi", "polyglue-abi.json", "polyglue-manifest.json", "support"], sources: ["polyglue-native.swift"]' in manifest
+    assert 'exclude: ["native-abi", "polyglue-abi.json", "polyglue-manifest.json", "support"], sources: ["greetings.swift"]' in manifest
     assert "unsafeFlags" not in manifest
     assert (bundle / "native-abi/GreetingsBindings.h").is_file()
     assert (bundle / "support/c/include/module.modulemap").read_text(encoding="utf-8").startswith('module polyglue {\n    umbrella "polyglue"')
@@ -49,9 +49,9 @@ def test_the_dart_entry_is_named_after_the_package_and_the_pubspec_follows_the_m
     versioned = generate(tmp_path, module(tmp_path, "module:\n  name: shapes\n  version: 1.2.0\nsources: [shapes.idl]\ntargets:\n  dart:\n    package: app_shapes\n"), "dart", "versioned")
     unversioned_pubspec = (unversioned / "dart/pubspec.yaml").read_text(encoding="utf-8")
 
-    assert (unversioned / "dart/lib/polyglue_generated_greetings.dart").is_file()
+    assert (unversioned / "dart/lib/greetings.dart").is_file()
     assert not (unversioned / "dart/lib/polyglue.dart").exists()
-    assert "\nversion:" not in unversioned_pubspec and "name: polyglue_generated_greetings" in unversioned_pubspec
+    assert "\nversion:" not in unversioned_pubspec and "name: greetings" in unversioned_pubspec
     assert (versioned / "dart/lib/app_shapes.dart").is_file()
     assert "\nversion: 1.2.0\n" in (versioned / "dart/pubspec.yaml").read_text(encoding="utf-8")
     assert f"\nversion: {version('polyglue')}\n" in (versioned / "dart-support/pubspec.yaml").read_text(encoding="utf-8")

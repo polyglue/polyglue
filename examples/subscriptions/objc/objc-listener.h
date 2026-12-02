@@ -1,11 +1,11 @@
 #pragma once
 
-#import "polyglue-objc.h"
+#import "subscriptions-objc.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
 // The listener records every topic C++ publishes to it.
-@interface ObjcListener : NSObject <PolyGlueSubscriptionsListener>
+@interface ObjcListener : NSObject <SubscriptionsListener>
 @property(nonatomic, readonly, copy) NSArray<NSString *> *topics;
 @end
 

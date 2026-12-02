@@ -1,7 +1,7 @@
 #import "objc-store.h"
 
 @implementation ObjcStore
-- (PolyGlueMessagesPacket *)echo:(PolyGlueMessagesPacket *)input error:(NSError **)error {
+- (MessagesPacket *)echo:(MessagesPacket *)input error:(NSError **)error {
     (void)error;
     return input;
 }

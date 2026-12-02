@@ -14,7 +14,7 @@ polyglue generate --config module.yaml --target cpp --output generated/cpp
 The Swift folder contains:
 
 - `Package.swift`: a Swift package with one library product, named after the Swift module.
-- `polyglue-native.swift`: the generated Swift API.
+- `demo.swift`: the generated Swift API.
 - `native-abi/`: the module's C header and a Clang module map. The header and the module are named after the Swift module, such as `Demo.h` and `DemoNativeABI`.
 - `support/swift/`: the PolyGlue Swift support, such as `ServiceRegistry` and `PolyGlueRuntimeError`. It is compiled as a module named `PolyGlue`.
 - `support/c/include/`: the C headers. They hold their own Clang module, `polyglue`, so every generated module shares the same C types.
@@ -67,7 +67,7 @@ common="-swift-version 6 -package-name PolyGlue -I modules -I generated/swift/na
 swiftc $common -parse-as-library -module-name PolyGlue -emit-module -emit-module-path modules/PolyGlue.swiftmodule \
     -emit-library -static generated/swift/support/swift/*.swift -o modules/libPolyGlue.a
 swiftc $common -parse-as-library -module-name Demo -emit-module -emit-module-path modules/Demo.swiftmodule \
-    -emit-library -static generated/swift/polyglue-native.swift -o modules/libDemo.a
+    -emit-library -static generated/swift/demo.swift -o modules/libDemo.a
 ```
 
 [examples/apple/swift-module.sh](../../examples/apple/swift-module.sh) runs these two steps and reads the module name from the bundle. The full working builds are in [.github/workflows/swift.yml](../../.github/workflows/swift.yml).

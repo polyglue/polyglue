@@ -20,7 +20,7 @@ from polyglue.native_constants import c_scalar, c_string, cpp_scalar
 from polyglue.native_defaults import cpp_default, swift_default
 from polyglue.native_dependency import NativeDependency
 from polyglue.native_lowering import lower_native
-from polyglue.native_names import camel_from_snake, valid_cpp_namespace
+from polyglue.native_names import camel_from_snake, hides_standard_header, module_file_stem, valid_cpp_namespace
 from polyglue.native_plan import NativePlan
 from polyglue.note_renderer import NoteRenderer
 from polyglue.objc_profile import ObjcProfile
@@ -119,6 +119,13 @@ class Compiler:
 
         analysis, manifests, selected = load_source_config(self.config)
         manifest = manifests[self.select(selected, module)]
+        header = self.native_header(manifest, target)
+
+        if hides_standard_header(header):
+            raise SemanticError(
+                "NATIVE_NAME", f"Module {'.'.join(manifest.name)} writes the C header {header}.h, which hides the standard header of the same name wherever its folder is an include path. Rename the module, set targets.{target}.include_prefix where the target accepts it, or set targets.swift.module for Swift.", span
+            )
+
         c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
         naming = {name: dependency.naming[target] for name, dependency in manifests.items()} if target != "c" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming)
@@ -306,7 +313,7 @@ class Compiler:
             return f"native-abi/{swift_module_name(manifest)}"
 
         if include_prefix is None:
-            return "polyglue-native"
+            return module_file_stem(manifest.name)
 
         return f"include/{include_prefix}/{manifest.name[-1].replace('_', '-')}"
 
@@ -314,7 +321,7 @@ class Compiler:
     @staticmethod
     def c_include(manifest: SourceManifest, target: str) -> str:
         include_prefix = manifest.include_prefixes.get(target)
-        return '"polyglue-native.h"' if include_prefix is None else f"<{include_prefix}/{manifest.name[-1].replace('_', '-')}.h>"
+        return f'"{module_file_stem(manifest.name)}.h"' if include_prefix is None else f"<{include_prefix}/{manifest.name[-1].replace('_', '-')}.h>"
 
     # Dart resolves one package per name, so every dependency of a Dart module must reach the same support package.
     @staticmethod
@@ -370,7 +377,8 @@ class Compiler:
             error_enums = {result.result_arguments[1].c_name for result in plan.results}
             arena_values = swift_arena_values(plan)
             constant_names = swift_constant_names(plan, self.config_span())
-            files["polyglue-native.swift"] = (
+            swift_file = f"{module_file_stem(manifest.name)}.swift"
+            files[swift_file] = (
                 environment.get_template("swift/bindings.swift.jinja")
                 .render(
                     plan=plan,
@@ -390,8 +398,8 @@ class Compiler:
             # A module without Swift dependencies is one SwiftPM package, so a consumer depends on its folder and imports the module. Only the generated Swift source belongs to the module target.
             if not dependencies:
                 entries = {PurePosixPath(name).parts[0] for name in files} | {"support", MANIFEST}
-                excluded = sorted(entries - {"polyglue-native.swift"})
-                files["Package.swift"] = environment.get_template("swift/package.swift.jinja").render(swift_module=swift_module, excluded=excluded).encode("utf-8")
+                excluded = sorted(entries - {swift_file})
+                files["Package.swift"] = environment.get_template("swift/package.swift.jinja").render(swift_module=swift_module, excluded=excluded, source=swift_file).encode("utf-8")
 
         if profile is not None:
             files.update(profile.render(environment, plan))
@@ -422,5 +430,5 @@ def kotlin_package(manifest: SourceManifest, plan: NativePlan) -> str | None:
     if manifest.kotlin_package is not None or "java" not in manifest.targets:
         return manifest.kotlin_package
 
-    java_package = manifest.java_package or f"polyglue.generated.{plan.namespace.replace('::', '.')}"
+    java_package = manifest.java_package or plan.namespace.replace("::", ".")
     return f"{java_package}.kotlin"

@@ -135,7 +135,7 @@ The generated C++ class `Greeter` declares `create` and `shared`. You write the 
 #include <string>
 #include <utility>
 
-#include "polyglue-native.hpp"
+#include "network.hpp"
 
 namespace app::network {
 
@@ -164,7 +164,7 @@ std::shared_ptr<Greeter> Greeter::shared() {
 }  // namespace app::network
 ```
 
-Compile this file and the generated `polyglue-native.cpp` into your C++ core. Every language below calls these two functions.
+Compile this file and the generated `network.cpp` into your C++ core. Every language below calls these two functions.
 
 ### 📞 Call it from every language
 
@@ -182,13 +182,13 @@ const polyglue_bytes_view ana = {(const uint8_t*)"Ana", 3};
 polyglue_token greeter = {{0, 0}, 0, 0};
 polyglue_token text = {{0, 0}, 0, 0};
 
-polyglue_network_static_greeter_create(hi, &greeter, NULL);
-polyglue_network_call_greeter_greet(greeter, ana, &text, NULL);
+network_greeter_create(hi, &greeter, NULL);
+network_greeter_greet(greeter, ana, &text, NULL);
 polyglue_value_read(text, POLYGLUE_VALUE_UTF8, print_text, NULL);
 polyglue_value_clear(&text);
 polyglue_provider_release(greeter);
 
-polyglue_network_static_greeter_shared(&greeter, NULL);
+network_greeter_shared(&greeter, NULL);
 polyglue_provider_release(greeter);
 ```
 
@@ -378,7 +378,7 @@ An async operation gets a `polyglue::Completion`. Complete it once, now or later
 #include <polyglue/service-registry.hpp>
 #include <thread>
 
-#include "polyglue-native.hpp"
+#include "network.hpp"
 
 namespace app::network {
 
@@ -405,13 +405,13 @@ To report a failure instead, call `done.fail(polyglue::Status::ProviderFailed)`.
 C starts the operation and gets one call when it finishes, on the thread that completed it. The result is yours to clear.
 
 ```c
-static void POLYGLUE_CALL fetched(void* user, polyglue_status status, polyglue_owned_polyglue_network_value_http_response* response) {
+static void POLYGLUE_CALL fetched(void* user, polyglue_status status, network_http_response_owned* response) {
     (void)user;
 
     if (status == POLYGLUE_OK) {
         printf("%d ", response->status);
         polyglue_value_read(response->body, POLYGLUE_VALUE_UTF8, print_text, NULL);
-        polyglue_owned_polyglue_network_value_http_response_clear(response);
+        network_http_response_owned_clear(response);
     }
 }
 
@@ -420,8 +420,8 @@ polyglue_token context = {{0, 0}, 0, 0};
 polyglue_token client = {{0, 0}, 0, 0};
 
 polyglue_runtime_context(&context);
-polyglue_service_get(polyglue_network_interface_http_client_service_key(), &client);
-polyglue_network_async_http_client_fetch_start_completion(context, client, url, fetched, NULL);
+polyglue_service_get(network_http_client_service_key(), &client);
+network_http_client_fetch_start_completion(context, client, url, fetched, NULL);
 polyglue_provider_release(client);
 ```
 
@@ -501,7 +501,7 @@ print('${response.status} ${response.body}');
 🟨 **JavaScript / TypeScript**
 
 ```ts
-import { HttpClient } from "./generated/polyglue-wasm.mjs";
+import { HttpClient } from "./generated/network.mjs";
 
 const client = services.get(HttpClient);
 const response = await client.fetch("https://example.com");
@@ -563,14 +563,14 @@ static void POLYGLUE_CALL keep_logger(void* cookie) {
     (void)cookie;
 }
 
-static const polyglue_network_interface_logger_table logger_table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_network_interface_logger_table)}, c_log};
+static const network_logger_table logger_table = {{POLYGLUE_ABI_VERSION, sizeof(network_logger_table)}, c_log};
 
 polyglue_token context = {{0, 0}, 0, 0};
 polyglue_token logger = {{0, 0}, 0, 0};
 
 polyglue_runtime_context(&context);
-polyglue_network_interface_logger_bind(context, &logger_table, NULL, keep_logger, &logger);
-polyglue_service_set(polyglue_network_interface_logger_service_key(), logger);
+network_logger_bind(context, &logger_table, NULL, keep_logger, &logger);
+polyglue_service_set(network_logger_service_key(), logger);
 polyglue_provider_release(logger);
 ```
 
@@ -674,7 +674,7 @@ Dart runs its implementations only on its own isolate. Another language reaches 
 Every interface has a runtime export with the same name. It is the token for its slot.
 
 ```ts
-import { Logger } from "./generated/polyglue-wasm.mjs";
+import { Logger } from "./generated/network.mjs";
 
 class ConsoleLogger implements Logger {
     log(message: string): void {
@@ -722,8 +722,8 @@ Any language can also get the logger back and call it, whoever set it.
 
 ```c
 const polyglue_bytes_view message = {(const uint8_t*)"Started", 7};
-polyglue_service_get(polyglue_network_interface_logger_service_key(), &logger);
-polyglue_network_call_logger_log(logger, message, NULL);
+polyglue_service_get(network_logger_service_key(), &logger);
+network_logger_log(logger, message, NULL);
 polyglue_provider_release(logger);
 ```
 
@@ -805,7 +805,7 @@ static void POLYGLUE_CALL keep_counter(void* data) {
 int signals = 0;
 polyglue_notification notification = {&signals, count_signal, keep_counter};
 polyglue_token observation = {{0, 0}, 0, 0};
-polyglue_service_observe(context, polyglue_network_interface_http_client_service_key(), &notification, &observation);
+polyglue_service_observe(context, network_http_client_service_key(), &notification, &observation);
 ```
 
 Close it with `polyglue_service_observation_close(observation)`.
@@ -886,8 +886,8 @@ Not available yet: C# has no `observe`.
 
 ```c
 uint8_t present = 0;
-polyglue_service_contains(polyglue_network_interface_logger_service_key(), &present);
-polyglue_service_clear(polyglue_network_interface_logger_service_key());
+polyglue_service_contains(network_logger_service_key(), &present);
+polyglue_service_clear(network_logger_service_key());
 ```
 
 🟦 **C++**

@@ -1,7 +1,7 @@
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:polyglue_generated_greetings/polyglue_generated_greetings.dart';
+import 'package:greetings/greetings.dart';
 
 void check(bool condition, String message) {
   if (!condition) {

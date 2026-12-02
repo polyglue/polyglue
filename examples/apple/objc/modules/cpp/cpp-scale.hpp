@@ -1,7 +1,7 @@
 #ifndef OBJC_MODULES_CPP_SCALE_HPP
 #define OBJC_MODULES_CPP_SCALE_HPP
 
-#include "polyglue-native.hpp"
+#include "kitchen.hpp"
 
 #include <cstdint>
 

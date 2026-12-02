@@ -3,15 +3,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = sorted(path for folder in ("examples", "tests") for pattern in ("*.c", "*.cpp", "*.mm") for path in (ROOT / folder).rglob(pattern))
-# Only generated tables are checked, because a test may define its own table type for the C core.
-TABLE = re.compile(r"\bpolyglue_\w+_table\s+[\w:]+\s*=\s*\{\s*\{POLYGLUE_ABI_VERSION,\s*sizeof\(\w+\)\},\s*([^;]*)\};")
+# Only generated tables are checked. A table type that the source defines itself belongs to a test of the C core.
+TABLE = re.compile(r"\b([a-z]\w*_table)\s+[\w:]+\s*=\s*\{\s*\{POLYGLUE_ABI_VERSION,\s*sizeof\(\w+\)\},\s*([^;]*)\};")
 
 
 def provider_entries(source: str) -> list[str]:
     entries = []
 
     for match in TABLE.finditer(source):
-        entries.extend(name.strip() for name in match.group(1).split(",") if re.fullmatch(r"\s*[A-Za-z_]\w*\s*", name) and name.strip() not in {"NULL", "nullptr"})
+        if re.search(rf"\}}\s*{match.group(1)};", source):
+            continue
+
+        entries.extend(name.strip() for name in match.group(2).split(",") if re.fullmatch(r"\s*[A-Za-z_]\w*\s*", name) and name.strip() not in {"NULL", "nullptr"})
 
     return entries
 

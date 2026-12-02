@@ -29,7 +29,7 @@ def generate(path: Path, target: str, source: str = SOURCE) -> Path:
 
 
 def test_swift_availability_intersects_members_with_their_interface(tmp_path):
-    swift = (generate(tmp_path, "swift") / "polyglue-native.swift").read_text(encoding="utf-8")
+    swift = (generate(tmp_path, "swift") / "demo.swift").read_text(encoding="utf-8")
 
     assert "@available(iOS 15.0, macOS 12.0, *)\npublic struct Frame" in swift
     assert "@available(macOS 13.0, *)\npublic protocol Camera" in swift
@@ -49,7 +49,7 @@ def test_objective_c_declarations_carry_api_available(tmp_path):
 
 
 def test_other_targets_ignore_apple_availability(tmp_path):
-    header = (generate(tmp_path, "cpp") / "polyglue-native.hpp").read_text(encoding="utf-8")
+    header = (generate(tmp_path, "cpp") / "demo.hpp").read_text(encoding="utf-8")
 
     assert "available" not in header.lower()
 

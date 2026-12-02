@@ -1,4 +1,4 @@
-#include "polyglue-native.hpp"
+#include "inventory.hpp"
 
 #include <polyglue/service-registry.hpp>
 

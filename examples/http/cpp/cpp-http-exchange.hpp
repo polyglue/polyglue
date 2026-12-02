@@ -2,7 +2,7 @@
 #define SAMPLE_HTTP_CPP_HTTP_EXCHANGE_HPP
 
 #include <cstdint>
-#include <polyglue-native.hpp>
+#include <http.hpp>
 #include <utility>
 #include <vector>
 

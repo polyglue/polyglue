@@ -1,6 +1,6 @@
 #include "../../apple/fixture-status.hpp"
 #include "../calculator-interop.h"
-#include "polyglue-native.hpp"
+#include "calculator.hpp"
 
 using polyglue::example::FixtureStatus;
 

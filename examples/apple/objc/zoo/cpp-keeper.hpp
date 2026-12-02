@@ -1,7 +1,7 @@
 #ifndef OBJC_ZOO_CPP_KEEPER_HPP
 #define OBJC_ZOO_CPP_KEEPER_HPP
 
-#include <polyglue-native.hpp>
+#include <objc-zoo.hpp>
 
 #include <memory>
 #include <string>

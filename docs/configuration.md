@@ -67,7 +67,7 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `module.name` | The folder name of `module.yaml`, with `-` replaced by `_` | The module name used by imports and default names. Dotted names such as `app.domain` are allowed. |
+| `module.name` | The folder name of `module.yaml`, with `-` replaced by `_` | The module name used by imports and default names. Dotted names such as `app.domain` are allowed. Generated files are named after it, such as `shop.h` and `shop.hpp`, so a name like `limits` or `time`, which would hide a C standard header, needs `include_prefix` on the target. |
 | `module.version` | No version | A `MAJOR.MINOR.PATCH` version that dependent modules can require. It is also the version of the generated Dart package. |
 | `sources` | `[idl/**/*.idl]` | IDL files or patterns, relative to `module.yaml`. |
 | `excludes` | `[]` | Files or patterns removed from `sources`. |
@@ -92,7 +92,7 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | --- | --- | --- |
 | `targets.<target>` | Not generated | Turns on one target. `{}` uses every default. |
 | `targets.<target>.output` | `generated/<target>` | Output folder, relative to `module.yaml` and inside its folder. `--output` overrides it. |
-| `targets.c.prefix` | `polyglue_` plus the module name | Prefix of every C symbol. All languages share the C layer, so this prefix applies to every target. |
+| `targets.c.prefix` | The module name in snake_case, with `.` replaced by `_` | Prefix of every C symbol. All languages share the C layer, so this prefix applies to every target. It cannot be `polyglue` or start with `polyglue_`, because the support library owns those names. |
 | `targets.c.include_prefix`, `targets.cpp.include_prefix` | None | Writes the headers as `include/<prefix>/<module>.h` and `.hpp`, so you include them as `<prefix>/<module>.hpp`. Required when another module imports this one in C or C++. |
 | `targets.cpp.namespace` | The module name, with `.` replaced by `::` | C++ namespace. |
 | `targets.<named>.naming.<category>` | The module `naming`, see [Naming](#naming) | Case style and affixes of one target's public names. `<named>` is `cpp`, `swift`, `objc`, `kotlin`, `dart` or `wasm`. |
@@ -100,24 +100,24 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.swift.argument_labels.policy` | `parameter_names` | Swift argument labels: `parameter_names` labels every argument with its name, `omit_first` omits the first label and `omit_all` omits every label. `@swift.label` and the labels of `@swift.name` win over the policy. |
 | `targets.objc.module` | The module name in PascalCase | Clang module name for Objective-C and Swift imports. |
 | `targets.swift.module` | The module name in PascalCase | Swift module name. Modules that import this one write `import` with it, so compile the generated Swift with the same `-module-name`. |
-| `targets.objc.prefix` | `PolyGlue` plus the module name in PascalCase | Objective-C class prefix. An empty string means no prefix. |
+| `targets.objc.prefix` | The module name in PascalCase | Objective-C class prefix. An empty string means no prefix. |
 | `targets.objc.swift_names` | All `true` | Swift importer names for the Objective-C headers. |
 | `targets.objc.swift_names.enabled` | `true` | Emit `NS_SWIFT_NAME` and `NS_SWIFT_ASYNC_NAME` for the Swift importer. `false` removes only this importer metadata, so Swift sees the Objective-C spellings. |
 | `targets.objc.swift_names.remove_prefix` | `true` | Drop the Objective-C class prefix and the naming prefix from the Swift type names. `false` keeps them. |
 | `targets.objc.swift_names.remove_suffix` | `true` | Drop the naming suffix, such as `Protocol` from `targets.objc.naming`, from the Swift type names. `false` keeps it. An explicit `@objc.name` is never shortened. |
-| `targets.java.package` | `polyglue.generated.<module>` | Java package. It cannot start with `java` or `kotlin`. |
-| `targets.kotlin.package` | `polyglue.generated.<module>`, or the Java package plus `.kotlin` when the module also declares Java | Kotlin package. It cannot start with `java` or `kotlin`. |
+| `targets.java.package` | The module name in snake_case | Java package. It cannot start with `java` or `kotlin`. |
+| `targets.kotlin.package` | The module name in snake_case, or the Java package plus `.kotlin` when the module also declares Java | Kotlin package. It cannot start with `java` or `kotlin`. |
 | `targets.kotlin.min_sdk` | `26` | The lowest Android API level the generated Kotlin runs on, at least 21. Dates, timestamps and durations use `java.time`, which needs 26. |
 | `targets.kotlin.include_prefix` | None | Writes the C header of the Kotlin bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Kotlin. |
 | `targets.wasm.include_prefix` | None | Writes the C header of the WebAssembly bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in JavaScript. |
 | `targets.wasm.module` | The module name in kebab-case | The ESM specifier that importing modules write to import this module's JavaScript, a package name or a path relative to the importing bundle. |
 | `targets.objc.include_prefix` | None | Writes the C header of the Objective-C bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Objective-C. |
-| `targets.dart.package` | `polyglue_generated_<module>` | Dart package name in the generated `pubspec.yaml`. |
+| `targets.dart.package` | The module name in snake_case, with `.` replaced by `_` | Dart package name in the generated `pubspec.yaml`. |
 | `targets.dart.integer_profile` | `portable` | `portable` maps `int64` and `uint64` to `BigInt` on every platform. `native` maps `int64` to `int` for a package that only runs on native platforms, while `uint64` stays `BigInt`. |
 | `targets.dart.web` | `false` | Also generates the Dart Web implementation, which reaches the same WASM core through the generated JavaScript bundle. The package then compiles for native and Web through conditional exports. See [Dart Web](languages/dart.md#dart-web). |
 | `targets.python.package` | The module name in snake_case | The Python package name. It must be snake_case and not a Python keyword. |
 | `targets.csharp.namespace` | The module name in PascalCase | C# namespace of the generated types. |
-| `targets.csharp.library` | `polyglue-` plus the module name in kebab-case | Name of the native library the generated C# loads with P/Invoke. Build the generated C# glue into a shared library with this name. |
+| `targets.csharp.library` | The module name in kebab-case | Name of the native library the generated C# loads with P/Invoke. Build the generated C# glue into a shared library with this name. |
 | `targets.dart.include_prefix` | None | Writes the C header of the Dart bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Dart. |
 | `targets.<target>.file_header` | The module `file_header` | Header settings for one target. |
 | `targets.<target>.formatter` | No formatter | An external formatter that runs on the generated sources before they are written. See [External formatter](#external-formatter). |

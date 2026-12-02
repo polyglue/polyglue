@@ -1,7 +1,7 @@
 #ifndef POLYGLUE_EXAMPLE_CPP_SCALE_HPP
 #define POLYGLUE_EXAMPLE_CPP_SCALE_HPP
 
-#include "polyglue-native.hpp"
+#include "kitchen.hpp"
 
 namespace app::kitchen {
 

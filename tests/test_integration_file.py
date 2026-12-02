@@ -22,7 +22,7 @@ def test_a_native_bundle_attaches_its_sources_and_only_the_support_it_needs(tmp_
     assert 'include("${CMAKE_CURRENT_LIST_DIR}/support/cmake/support-lib.cmake")' in cpp
     assert "function(polyglue_attach_tally target)" in cpp
     assert "    polyglue_attach_support(${target} COMPONENTS cpp)" in cpp
-    assert 'target_sources(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/polyglue-native.cpp")' in cpp
+    assert 'target_sources(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/tally.cpp")' in cpp
     assert "    polyglue_attach_tally(${target})" in cpp
     assert "COMPONENTS c)" in c
     assert "target_sources" not in c
@@ -37,9 +37,9 @@ def test_each_bridge_selects_its_component_and_swift_has_no_integration_file(tmp
     objc = integration(generate(tmp_path, config, "objc"))
     swift = generate(tmp_path, config, "swift")
 
-    assert "COMPONENTS jni)" in kotlin and "/polyglue-kotlin.cpp" in kotlin
-    assert "COMPONENTS dart)" in dart and "/polyglue-dart.cpp" in dart
-    assert "COMPONENTS wasm)" in wasm and "/polyglue-wasm.cpp" in wasm
+    assert "COMPONENTS jni)" in kotlin and "/greetings-kotlin.cpp" in kotlin
+    assert "COMPONENTS dart)" in dart and "/greetings-dart.cpp" in dart
+    assert "COMPONENTS wasm)" in wasm and "/greetings-wasm.cpp" in wasm
     assert "COMPONENTS objc)" in objc
     assert 'target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/objc")' in objc
     assert "PROPERTIES COMPILE_OPTIONS -fobjc-arc)" in objc

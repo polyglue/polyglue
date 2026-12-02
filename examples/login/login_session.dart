@@ -1,6 +1,6 @@
 import 'dart:ffi';
 
-import 'package:polyglue_generated_auth/polyglue_generated_auth.dart';
+import 'package:auth/auth.dart';
 
 final class _Worker extends Opaque {}
 

@@ -16,24 +16,24 @@ def test_kotlin_enum_and_flags_lists_validate_every_element(tmp_path):
     source = "enum Mode { Ready = 7, Busy = -3 } flags Access { Read = 1, Write = 2 } record Grants { modes: list<Mode>; access: list<Access>; } interface Service { run(input: list<Mode>, grants: Grants): list<Access>; }"
     output = tmp_path / "bundle"
     module(tmp_path, source).generate("kotlin", output)
-    arrays = (output / "kotlin/polyglue/generated/demo/_polyglue-arrays.kt").read_text(encoding="utf-8")
-    shim = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    arrays = (output / "kotlin/demo/_polyglue-arrays.kt").read_text(encoding="utf-8")
+    shim = (output / "demo-kotlin.cpp").read_text(encoding="utf-8")
 
-    assert "internal fun polyglueWrite_polyglue_demo_list_enum_mode(value: kotlin.collections.List<Mode>, failure: kotlin.Int): kotlin.ByteArray" in arrays
+    assert "internal fun polyglueWrite_demo_list_mode(value: kotlin.collections.List<Mode>, failure: kotlin.Int): kotlin.ByteArray" in arrays
     assert "buffer.putInt(item.rawValue)" in arrays
     assert "buffer.putInt(item.rawValue.toInt())" in arrays
     assert "Mode.fromRawValue(buffer.getInt())" in arrays
     assert "Access.fromBits(buffer.getInt().toUInt())" in arrays
-    assert "references.readScalarArray<polyglue_demo_enum_mode>(offset + 0, POLYGLUE_LIST_I32" in shim
+    assert "references.readScalarArray<demo_mode>(offset + 0, POLYGLUE_LIST_I32" in shim
 
 
 def test_kotlin_constants_are_immutable_and_exact(tmp_path):
     source = 'enum Mode { Ready = 7, Busy = -3 } public const Tiny: int8 = -128; public const Small: int16 = -32768; public const Least: int32 = -2147483648; public const Smallest: int64 = -9223372036854775808; public const Largest: int64 = 9223372036854775807; public const Huge: uint64 = 18446744073709551615; public const NegativeZero: float64 = -0.0; public const Ratio: float32 = 1.5; public const Greeting: string = "Olá $name"; public const Fallback: Mode = Mode.Busy; public const Names: list<string> = ["a", "b"]; public const Bytes: array<int8> = [-128, 127]; interface Service { run(): void; }'
     output = tmp_path / "bundle"
     paths = module(tmp_path, source).generate("kotlin", output)
-    constants = (output / "kotlin/polyglue/generated/demo/polyglue-constants.kt").read_text(encoding="utf-8")
+    constants = (output / "kotlin/demo/polyglue-constants.kt").read_text(encoding="utf-8")
 
-    assert "kotlin/polyglue/generated/demo/polyglue-constants.kt" in paths
+    assert "kotlin/demo/polyglue-constants.kt" in paths
     assert body(constants).startswith('@file:kotlin.jvm.JvmName("PolyGlueConstants")\n')
     assert "public val TINY: kotlin.Byte = kotlin.Byte.MIN_VALUE" in constants
     assert "public val SMALL: kotlin.Short = kotlin.Short.MIN_VALUE" in constants
@@ -53,18 +53,18 @@ def test_kotlin_lists_of_records_references_and_optionals_cross_as_packed_bytes(
     source = "record Point { x: int32; y: int32; } record Tag { name: string; weight: optional<float64>; ratio: optional<float64>; } record Shape { label: string; first: Point; last: Point; points: list<Point>; tags: list<Tag>; } record Fault { code: int32; } interface Greeter +cpp { greet(name: string): string; } interface Service +cpp +kotlin { draw(shape: Shape): list<Tag>; greeters(count: int32): list<Greeter>; count(items: list<Greeter>): int32; nested(values: list<optional<int32>>): list<list<int32>>; checked(value: int32): Result<list<Point>, Fault>; }"
     output = tmp_path / "bundle"
     module(tmp_path, source).generate("kotlin", output)
-    kotlin = output / "kotlin/polyglue/generated/demo"
+    kotlin = output / "kotlin/demo"
     lists = (kotlin / "_polyglue-record-lists.kt").read_text(encoding="utf-8")
-    shim = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    shim = (output / "demo-kotlin.cpp").read_text(encoding="utf-8")
 
-    assert "references[offset + 5] = polyglueWrite_polyglue_demo_list_value_point(value.`points`, failure)" in (kotlin / "Shape.kt").read_text(encoding="utf-8")
+    assert "references[offset + 5] = polyglueWrite_demo_list_point(value.`points`, failure)" in (kotlin / "Shape.kt").read_text(encoding="utf-8")
     assert "val writer = RecordListWriter(value.size, kotlin.intArrayOf(0))" in lists
     assert "items.add(polyglueReadTag(words, 0, bytes))" in lists
     assert "items.forEach { (it as? kotlin.AutoCloseable)?.close() }" in lists
-    assert "        reader.words()\n        val bytes = reader.bytes()\n        items.add(polyglueRead_polyglue_demo_list_int32(bytes?.get(0)))" in lists
+    assert "        reader.words()\n        val bytes = reader.bytes()\n        items.add(polyglueRead_demo_list_int32(bytes?.get(0)))" in lists
     assert "#include <polyglue/jni-record-lists.hpp>" in shim
     assert "class WordBridge {" in shim
-    assert "polyglue_jni::RecordLists::read<polyglue_demo_value_tag>(references, index, snapshot, invalid, 5, slots.data(), slots.size(), read, value.items, value.count)" in shim
+    assert "polyglue_jni::RecordLists::read<demo_tag>(references, index, snapshot, invalid, 5, slots.data(), slots.size(), read, value.items, value.count)" in shim
     assert "const auto kept = polyglue_provider_retain(value.items[at], &token);" in shim
     assert "polyglue_provider_release(value.items[index]);" in shim
     assert shim.count("RecordLists::write(") >= 2

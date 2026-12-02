@@ -37,8 +37,8 @@ def test_unset_formatting_keeps_the_output_byte_identical(tmp_path, target):
 def test_indentation_line_endings_and_final_newline_follow_the_settings(tmp_path):
     plain = rendered(generate(tmp_path / "plain", "cpp", ""))
     two = rendered(generate(tmp_path / "two", "cpp", "formatting: {indent: 2, line_endings: crlf, final_newline: false}\n"))
-    header = plain["polyglue-native.hpp"].decode("utf-8")
-    reformatted = two["polyglue-native.hpp"].decode("utf-8")
+    header = plain["demo.hpp"].decode("utf-8")
+    reformatted = two["demo.hpp"].decode("utf-8")
 
     assert "\n        " in header
     assert rescaled(header.removesuffix("\n"), reformatted.replace("\r\n", "\n"), 4, 2)
@@ -49,11 +49,11 @@ def test_indentation_line_endings_and_final_newline_follow_the_settings(tmp_path
 
 def test_tabs_replace_whole_levels_and_a_target_setting_wins_over_the_module(tmp_path):
     root = generate(tmp_path / "tabs", "swift", "formatting: {indent_style: spaces, indent: 3}\n")
-    module = (root / "polyglue-native.swift").read_text(encoding="utf-8")
+    module = (root / "demo.swift").read_text(encoding="utf-8")
     config = tmp_path / "tabs/module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\nformatting: {indent: 3}\ntargets:\n  swift: {formatting: {indent_style: tabs}}\n", encoding="utf-8")
     Compiler.from_file(config).generate("swift", tmp_path / "tabbed")
-    tabbed = (tmp_path / "tabbed/polyglue-native.swift").read_text(encoding="utf-8")
+    tabbed = (tmp_path / "tabbed/demo.swift").read_text(encoding="utf-8")
 
     assert "\n   " in module and "\n    " not in module.replace("\n      ", "")
     assert "\n\t" in tabbed and "\n    " not in tabbed

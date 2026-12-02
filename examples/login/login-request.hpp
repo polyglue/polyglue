@@ -1,7 +1,7 @@
 #ifndef POLYGLUE_EXAMPLE_LOGIN_REQUEST_HPP
 #define POLYGLUE_EXAMPLE_LOGIN_REQUEST_HPP
 
-#include "polyglue-native.hpp"
+#include "auth.hpp"
 
 namespace auth::login {
 

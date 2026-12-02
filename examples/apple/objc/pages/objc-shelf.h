@@ -1,9 +1,9 @@
-#import "polyglue-objc.h"
+#import "objc-pages-objc.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
 // An Objective-C shelf that C++ calls with a concrete generic instance.
-@interface ObjcShelf : NSObject <PolyGluePagesShelf>
+@interface ObjcShelf : NSObject <PagesShelf>
 @end
 
 NS_ASSUME_NONNULL_END

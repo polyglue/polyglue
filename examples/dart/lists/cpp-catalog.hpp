@@ -9,7 +9,7 @@
 #include <memory>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "catalog.hpp"
 
 namespace app::catalog {
 

@@ -1,7 +1,7 @@
 #ifndef CHECKS_CPP_LIBRARY_HPP
 #define CHECKS_CPP_LIBRARY_HPP
 
-#include <polyglue-native.hpp>
+#include <checks.hpp>
 
 #include <algorithm>
 #include <map>

@@ -1,5 +1,5 @@
-import { MediaPlayer, PlayerStatus } from "./bundle/polyglue-wasm.mjs";
-import type { Bindings } from "./bundle/polyglue-wasm.mjs";
+import { MediaPlayer, PlayerStatus } from "./bundle/player.mjs";
+import type { Bindings } from "./bundle/player.mjs";
 
 export function checkTypes(bindings: Bindings) {
     const implementation: MediaPlayer = {

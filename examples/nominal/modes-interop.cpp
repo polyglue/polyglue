@@ -8,7 +8,7 @@
 #include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
 
-#include "polyglue-native.hpp"
+#include "modes.hpp"
 
 namespace modes {
 
@@ -39,15 +39,15 @@ class ConfigurationChecks {
         }
 
         polyglue_token owner{};
-        const auto found = polyglue_service_get(polyglue_modes_interface_configuration_service_key(), &owner);
+        const auto found = polyglue_service_get(modes_configuration_service_key(), &owner);
 
         if (found != POLYGLUE_OK) {
             return found;
         }
 
-        polyglue_modes_value_envelope output{};
-        polyglue_modes_value_envelope input{{42, POLYGLUE_MODES_FLAGS_ACCESS_NONE}};
-        const auto rejected = polyglue_modes_call_configuration_configure(owner, input, &output, nullptr);
+        modes_envelope output{};
+        modes_envelope input{{42, MODES_ACCESS_NONE}};
+        const auto rejected = modes_configuration_configure(owner, input, &output, nullptr);
         const auto released = polyglue_provider_release(owner);
 
         if (rejected != POLYGLUE_INVALID_ARGUMENT) {
@@ -82,5 +82,5 @@ extern "C" polyglue_status verify_configuration_service(void) {
 }
 
 extern "C" polyglue_status get_configuration_service(polyglue_token* owner) {
-    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_get(polyglue_modes_interface_configuration_service_key(), owner);
+    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_get(modes_configuration_service_key(), owner);
 }

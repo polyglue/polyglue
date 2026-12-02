@@ -17,7 +17,7 @@ find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
 include("${POLYGLUE_PYTHON_BUNDLE}/polyglue-integration.cmake")
 
 # The extension module holds the generated glue, the C++ implementation and the static factories, so all of them share one embedded core. It is built outside the generated bundle, so generating again never meets files it does not own.
-Python3_add_library(atelier_native MODULE WITH_SOABI cpp/studio.cpp "${POLYGLUE_CPP_BUNDLE}/polyglue-native.cpp")
+Python3_add_library(atelier_native MODULE WITH_SOABI cpp/studio.cpp "${POLYGLUE_CPP_BUNDLE}/atelier.cpp")
 polyglue_attach_atelier(atelier_native)
 target_include_directories(atelier_native PRIVATE "${POLYGLUE_CPP_BUNDLE}")
 set_target_properties(atelier_native PROPERTIES LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}/modules>")

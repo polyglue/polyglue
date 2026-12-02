@@ -1,5 +1,5 @@
-import { Header, Packet } from "./bundle/polyglue-wasm.mjs";
-import type { Store } from "./bundle/polyglue-wasm.mjs";
+import { Header, Packet } from "./bundle/messages.mjs";
+import type { Store } from "./bundle/messages.mjs";
 
 export function roundTrip(store: Store): Packet {
     const bytes: Uint8Array = store.binary(new Uint8Array([1, 2]));

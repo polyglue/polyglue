@@ -1,7 +1,7 @@
 #ifndef TIMELINE_CPP_TIMELINE_HPP
 #define TIMELINE_CPP_TIMELINE_HPP
 
-#include "polyglue-native.hpp"
+#include "timeline.hpp"
 
 #include <chrono>
 #include <cstdint>

@@ -10,7 +10,7 @@
 
 #include "array-provider.h"
 #include "list-provider.h"
-#include "polyglue-native.hpp"
+#include "arrays.hpp"
 
 namespace dart = polyglue::dart;
 

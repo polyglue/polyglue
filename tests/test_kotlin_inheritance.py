@@ -19,7 +19,7 @@ def test_kotlin_interfaces_inherit_natively_and_reach_every_inherited_operation(
     dog = (directory / "Dog.kt").read_text(encoding="utf-8")
     binding = (directory / "DogBinding.kt").read_text(encoding="utf-8")
     named = (directory / "NamedBinding.kt").read_text(encoding="utf-8")
-    glue = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    glue = (output / "zoo-kotlin.cpp").read_text(encoding="utf-8")
 
     assert "public interface Dog : Animal {" in dog and "fun `legs`" not in dog
     assert "public fun cast(value: Named): Dog? = DogBinding.cast(value)" in dog
@@ -33,10 +33,10 @@ def test_kotlin_interfaces_inherit_natively_and_reach_every_inherited_operation(
     assert "if (value is polyglue.support.PolyGlueReference) {\n            return value.owner.transfer()" in named
 
     # The provider table embeds each base table, and the inherited operations use their own indices after the declared ones.
-    assert "{ {POLYGLUE_ABI_VERSION, sizeof(polyglue_zoo_interface_animal_table)}, { {POLYGLUE_ABI_VERSION, sizeof(polyglue_zoo_interface_named_table)}, providePolyglueZooInterfaceDogPolyglueZooCallNamedName, }, providePolyglueZooInterfaceDogPolyglueZooCallAnimalLegs, }," in glue
+    assert "{ {POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, { {POLYGLUE_ABI_VERSION, sizeof(zoo_named_table)}, provideZooDogZooNamedName, }, provideZooDogZooAnimalLegs, }," in glue
     assert "return provider->call(2, input, output" in glue
-    assert "case 2:\n            return polyglue_jni::Values::statusWord(JniBridge::consume_polyglue_zoo_call_named_name(" in glue
-    assert "Java_app_zoo_DogBinding_nativeSupports" in glue and "polyglue_provider_supports(token, polyglue_zoo_interface_dog_contract(), sizeof(polyglue_zoo_interface_dog_table))" in glue
+    assert "case 2:\n            return polyglue_jni::Values::statusWord(JniBridge::consume_zoo_named_name(" in glue
+    assert "Java_app_zoo_DogBinding_nativeSupports" in glue and "polyglue_provider_supports(token, zoo_dog_contract(), sizeof(zoo_dog_table))" in glue
     assert "Java_app_zoo_NamedBinding_nativeSupports" not in glue
 
 

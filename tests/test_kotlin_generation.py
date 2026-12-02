@@ -20,15 +20,15 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
     paths = compiler.generate("kotlin", result)
     compiler.generate("c", native)
 
-    assert (result / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
-    kotlin = result / "kotlin/polyglue/generated/demo_tools"
-    assert set(paths) == {"polyglue-native.h", "polyglue-abi.json", "polyglue-kotlin.cpp", "polyglue-integration.cmake", "polyglue-integration.gradle", *(f"kotlin/polyglue/generated/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry"))}
+    assert (result / "demo-tools.h").read_bytes() == (native / "demo-tools.h").read_bytes()
+    kotlin = result / "kotlin/demo_tools"
+    assert set(paths) == {"demo-tools.h", "polyglue-abi.json", "demo-tools-kotlin.cpp", "polyglue-integration.cmake", "polyglue-integration.gradle", *(f"kotlin/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry"))}
     assert "val `id`: kotlin.ULong" in (kotlin / "Part.kt").read_text(encoding="utf-8")
     assert "val `object`: kotlin.Short" in (kotlin / "Box.kt").read_text(encoding="utf-8")
     assert "fun `roundTrip`(`item`: Box, `count`: kotlin.UInt): Box" in (kotlin / "Store.kt").read_text(encoding="utf-8")
     assert "kotlin.LongArray(3)" in (kotlin / "StoreBinding.kt").read_text(encoding="utf-8")
-    shim = (result / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
-    assert "Java_polyglue_generated_demo_1tools_StoreBinding_nativeBind" in shim
+    shim = (result / "demo-tools-kotlin.cpp").read_text(encoding="utf-8")
+    assert "Java_demo_1tools_StoreBinding_nativeBind" in shim
     assert 'provider->call(1, input, output, 0, 0, send, receive, nullptr, nullptr, details, "demo_tools.Store.reset")' in shim
 
     manifest = json.loads((result / "polyglue-manifest.json").read_text(encoding="utf-8"))
@@ -72,15 +72,15 @@ def test_kotlin_generates_closed_nominal_values_and_checks_jni_word_widths(tmp_p
     compiler.generate("kotlin", output)
     compiler.generate("c", tmp_path / "native")
 
-    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "native/polyglue-native.h").read_bytes()
-    kotlin = output / "kotlin/polyglue/generated/demo"
+    assert (output / "demo.h").read_bytes() == (tmp_path / "native/demo.h").read_bytes()
+    kotlin = output / "kotlin/demo"
     assert "`Default`(-2147483648)" in (kotlin / "Mode.kt").read_text(encoding="utf-8")
     assert "public val `High`: Rights = Rights(2147483648u)" in (kotlin / "Rights.kt").read_text(encoding="utf-8")
     bridge = (kotlin / "Request.kt").read_text(encoding="utf-8")
     assert "Mode.fromRawValue(words[offset + 0].toInt())" in bridge
     assert "Rights.fromBits(words[offset + 1].toUInt())" in bridge
     assert "words[offset + 0] = value.`mode`.rawValue.toUInt().toLong()" in bridge
-    shim = (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    shim = (output / "demo-kotlin.cpp").read_text(encoding="utf-8")
     assert "static_cast<std::uint64_t>(words[offset + 1]) > 4294967295ULL" in shim
     assert "static_cast<std::uint32_t>(value.mode)" in shim
 
@@ -104,8 +104,8 @@ def test_kotlin_package_override_keeps_the_logical_module_and_c_contract(tmp_pat
     assert "kotlin/com/example/store_bindings/Store.kt" in paths
     assert "kotlin/com/example/store_bindings/Request.kt" in paths
     assert body((output / "kotlin/com/example/store_bindings/Store.kt").read_text(encoding="utf-8")).startswith("package `com`.`example`.`store_bindings`\n")
-    assert "Java_com_example_store_1bindings_StoreBinding_nativeBind" in (output / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
-    assert (output / "polyglue-native.h").read_bytes() == (tmp_path / "default/polyglue-native.h").read_bytes()
+    assert "Java_com_example_store_1bindings_StoreBinding_nativeBind" in (output / "demo-tools-kotlin.cpp").read_text(encoding="utf-8")
+    assert (output / "demo-tools.h").read_bytes() == (tmp_path / "default/demo-tools.h").read_bytes()
     assert compiler.validate("kotlin").module == ("demo_tools",)
 
 
@@ -117,7 +117,7 @@ def test_kotlin_regeneration_retires_files_it_no_longer_emits_without_losing_edi
     compiler = Compiler.from_file(config)
     root = tmp_path / "output"
     compiler.generate("kotlin", root)
-    kotlin = root / "kotlin/polyglue/generated/demo"
+    kotlin = root / "kotlin/demo"
     edited = kotlin / "First.kt"
     edited.write_text("edited", encoding="utf-8")
     source.write_text("record Second { id: uint64; }", encoding="utf-8")
@@ -127,14 +127,14 @@ def test_kotlin_regeneration_retires_files_it_no_longer_emits_without_losing_edi
 
     assert edited.read_text(encoding="utf-8") == "edited"
     assert (kotlin / "Kept.kt").is_file() and (kotlin / "Second.kt").is_file()
-    assert set(manifest["retired"]) == {"kotlin/polyglue/generated/demo/First.kt", "kotlin/polyglue/generated/demo/Kept.kt"}
+    assert set(manifest["retired"]) == {"kotlin/demo/First.kt", "kotlin/demo/Kept.kt"}
 
     compiler.generate("kotlin", root, cleanup_retired=True)
     manifest = json.loads((root / "polyglue-manifest.json").read_text(encoding="utf-8"))
 
     assert edited.read_text(encoding="utf-8") == "edited"
     assert not (kotlin / "Kept.kt").exists()
-    assert set(manifest["retired"]) == {"kotlin/polyglue/generated/demo/First.kt"}
+    assert set(manifest["retired"]) == {"kotlin/demo/First.kt"}
 
 
 def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path):
@@ -148,11 +148,11 @@ def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path)
     compiler.generate("kotlin", kotlin)
     compiler.generate("c", native)
 
-    assert (kotlin / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
-    package = kotlin / "kotlin/polyglue/generated/data_store"
+    assert (kotlin / "data-store.h").read_bytes() == (native / "data-store.h").read_bytes()
+    package = kotlin / "kotlin/data_store"
     model = (package / "Binary.kt").read_text(encoding="utf-8")
     binding = (package / "StoreBinding.kt").read_text(encoding="utf-8")
-    shim = (kotlin / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    shim = (kotlin / "data-store-kotlin.cpp").read_text(encoding="utf-8")
     assert "val `payload`: kotlin.ByteArray" in model
     assert "private val polyglueBytes1 = `payload`.copyOf()" in model
     assert "get() = polyglueBytes1.copyOf()" in model
@@ -172,11 +172,11 @@ def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_p
     compiler.generate("kotlin", kotlin)
     compiler.generate("c", native)
 
-    assert (kotlin / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
-    source_dir = kotlin / "kotlin/polyglue/generated/demo"
+    assert (kotlin / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    source_dir = kotlin / "kotlin/demo"
     interface = (source_dir / "Player.kt").read_text(encoding="utf-8")
     binding = (source_dir / "PlayerBinding.kt").read_text(encoding="utf-8")
-    bridge = (kotlin / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    bridge = (kotlin / "demo-kotlin.cpp").read_text(encoding="utf-8")
     assert "suspend fun `play`(`url`: kotlin.String): kotlin.Unit" in interface
     assert "fun `pause`(): kotlin.Unit" in interface
     assert "scope: kotlinx.coroutines.CoroutineScope" in binding
@@ -187,7 +187,7 @@ def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_p
     assert (kotlin / "support/kotlin-async/AsyncProvider.kt").is_file()
     assert not (native / "support/kotlin-async").exists()
     assert not (kotlin / "kotlin/polyglue/support/AsyncProvider.kt").exists()
-    assert "polyglue_demo_async_player_echo_complete" in bridge
+    assert "demo_player_echo_complete" in bridge
     assert "polyglue_async_execution_end(execution)" in bridge
     assert "_echo_observing(" in bridge
     assert "_echo_deliver(" in bridge
@@ -206,17 +206,17 @@ def test_kotlin_business_results_export_typed_branches_in_both_directions(tmp_pa
     compiler.generate("kotlin", kotlin)
     compiler.generate("c", native)
 
-    assert (kotlin / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
-    source_dir = kotlin / "kotlin/polyglue/generated/demo"
+    assert (kotlin / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    source_dir = kotlin / "kotlin/demo"
     interface = (source_dir / "Service.kt").read_text(encoding="utf-8")
     results = (source_dir / "_polyglue-results.kt").read_text(encoding="utf-8")
-    bridge = (kotlin / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
+    bridge = (kotlin / "demo-kotlin.cpp").read_text(encoding="utf-8")
     assert "PolyGlueResult<Item, Rejection>" in interface
     assert "PolyGlueResult<kotlin.Unit, kotlin.String>" in interface
     assert "PolyGlueResult.Success(kotlin.Unit)" in results
-    assert "readPolyglueDemoResult10ValueItemEnumRejection(output.data(), 0, references, buffers.data(), POLYGLUE_INVALID_DESCRIPTOR, value)" in bridge
-    assert "writePolyglueDemoResult10ValueItemEnumRejection(value, words.data(), 0, bytes)" in bridge
-    assert "writePolyglueDemoResult5Int32Int32(nativeResult, output.data(), 0, outputValues)" in bridge
+    assert "readDemoResult4ItemRejection(output.data(), 0, references, buffers.data(), POLYGLUE_INVALID_DESCRIPTOR, value)" in bridge
+    assert "writeDemoResult4ItemRejection(value, words.data(), 0, bytes)" in bridge
+    assert "writeDemoResult5Int32Int32(nativeResult, output.data(), 0, outputValues)" in bridge
     assert (kotlin / "support/kotlin/PolyGlueResult.kt").is_file()
 
 
@@ -231,8 +231,8 @@ def test_kotlin_optionals_preserve_presence_in_records_calls_and_results(tmp_pat
     compiler.generate("kotlin", kotlin)
     compiler.generate("c", native)
 
-    assert (kotlin / "polyglue-native.h").read_bytes() == (native / "polyglue-native.h").read_bytes()
-    directory = kotlin / "kotlin/polyglue/generated/demo"
+    assert (kotlin / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    directory = kotlin / "kotlin/demo"
     assert "suspend fun `load`(`id`: kotlin.Int?): Asset?" in (directory / "Store.kt").read_text(encoding="utf-8")
     record = (directory / "Asset.kt").read_text(encoding="utf-8")
     assert "`file`: kotlin.ByteArray? = null" in record
@@ -242,7 +242,7 @@ def test_kotlin_optionals_preserve_presence_in_records_calls_and_results(tmp_pat
     assert "1L -> polyglue.support.decodeBytes(bytes?.get(offset + 1))" in optional
     assert "else -> throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)" in optional
     results = (directory / "_polyglue-results.kt").read_text(encoding="utf-8")
-    assert "polyglueWrite_polyglue_demo_optional_int32(value.value, words, 1)" in results
-    bridge = (kotlin / "polyglue-kotlin.cpp").read_text(encoding="utf-8")
-    assert "value = polyglue_demo_optional_bytes_none();" in bridge
-    assert "value = polyglue_demo_optional_bytes_some(payload);" in bridge
+    assert "polyglueWrite_demo_optional_int32(value.value, words, 1)" in results
+    bridge = (kotlin / "demo-kotlin.cpp").read_text(encoding="utf-8")
+    assert "value = demo_optional_bytes_none();" in bridge
+    assert "value = demo_optional_bytes_some(payload);" in bridge

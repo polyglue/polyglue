@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:polyglue_generated_messages/polyglue_generated_messages.dart';
+import 'package:messages/messages.dart';
 
 final class CheckingStore implements Store {
   @override

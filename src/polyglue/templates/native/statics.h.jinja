@@ -4,7 +4,7 @@ polyglue_status POLYGLUE_CALL {{ interface.c_name }}_provider(polyglue_token *ow
 {% for operation in interface.operations %}
 {% set result_type = operation.result.owned_name or operation.result.c_name %}
 
-static inline polyglue_status {{ operation.function | replace("_call_statics_", "_static_") }}({% for arg in operation.arguments %}{{ arg.type.c_name }} arg{{ loop.index }}, {% endfor %}{% if result_type != "void" %}{{ result_type }} *result, {% endif %}polyglue_error_details **details) {
+static inline polyglue_status {{ operation.entry }}({% for arg in operation.arguments %}{{ arg.type.c_name }} arg{{ loop.index }}, {% endfor %}{% if result_type != "void" %}{{ result_type }} *result, {% endif %}polyglue_error_details **details) {
     polyglue_token owner = {{ plan.guard }}_ZERO;
     const polyglue_status status = {{ interface.c_name }}_provider(&owner);
 

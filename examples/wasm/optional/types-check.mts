@@ -1,5 +1,5 @@
-import { Selection } from "./bundle/polyglue-wasm.mjs";
-import type { Preferences } from "./bundle/polyglue-wasm.mjs";
+import { Selection } from "./bundle/web-preferences.mjs";
+import type { Preferences } from "./bundle/web-preferences.mjs";
 
 export function select(preferences: Preferences): Selection | null {
     const fields = new Selection("", { enabled: false, attachment: new Uint8Array() });

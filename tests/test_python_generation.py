@@ -27,7 +27,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     bundle = tmp_path / "python"
     bindings = (bundle / "python/atelier/bindings.py").read_text(encoding="utf-8")
     api = (bundle / "python/atelier/api.py").read_text(encoding="utf-8")
-    extension = (bundle / "polyglue-python.cpp").read_text(encoding="utf-8")
+    extension = (bundle / "atelier-python.cpp").read_text(encoding="utf-8")
     integration = (bundle / "polyglue-integration.cmake").read_text(encoding="utf-8")
 
     ast.parse(bindings)
@@ -38,7 +38,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert (bundle / "support/python/include/polyglue/python-provider.hpp").is_file()
     assert not (bundle / "support/python/runtime").exists()
     assert "polyglue_attach_support(${target} COMPONENTS cpp python)" in integration
-    assert '"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/polyglue-python.cpp"' in integration
+    assert '"${CMAKE_CURRENT_FUNCTION_LIST_DIR}/atelier-python.cpp"' in integration
 
     # Records are frozen dataclasses, enums use SCREAMING_SNAKE_CASE members and flags reject unknown bits.
     assert "@dataclasses.dataclass(frozen=True, slots=True)\nclass Profile:" in bindings
@@ -61,9 +61,9 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "PyMODINIT_FUNC PyInit_atelier_native() {" in extension
     assert "import atelier_native as native\n" in bindings
     assert "auto* saved = PyEval_SaveThread();" in extension
-    assert "polyglue_python::Provider::bind(dispatcher, WordBridge::polyglue_atelier_interface_listener_python_table, polyglue_atelier_interface_listener_bind, &owner)" in extension
-    assert '{"invoke_polyglue_atelier_static_studio_create", Module::invokePolyglueAtelierStaticStudioCreate, METH_VARARGS, nullptr},' in extension
-    assert "service_set_polyglue_atelier_interface_studio" not in extension
+    assert "polyglue_python::Provider::bind(dispatcher, WordBridge::atelier_listener_python_table, atelier_listener_bind, &owner)" in extension
+    assert '{"invoke_atelier_studio_create", Module::invokeAtelierStudioCreate, METH_VARARGS, nullptr},' in extension
+    assert "service_set_atelier_studio" not in extension
 
 
 def test_python_names_documentation_and_deprecation_follow_pep_8(tmp_path):

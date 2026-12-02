@@ -3,7 +3,7 @@
 #include <cstdlib>
 
 #include "list-fixture.h"
-#include "polyglue-native.hpp"
+#include "lists.hpp"
 
 #include <polyglue/service-registry.hpp>
 
@@ -49,7 +49,7 @@ using lists::check::ListStore;
 
 int main() {
     // The C fixture takes C tickets, so the check passes it the runtime context and the service ticket of each implementation.
-    const auto key = polyglue_lists_interface_store_service_key();
+    const auto key = lists_store_service_key();
     const auto cppStore = std::make_shared<ListStore>();
     polyglue_token context{};
     polyglue_token cOwner{};

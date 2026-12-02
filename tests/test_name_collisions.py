@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -57,7 +58,7 @@ def test_a_reserved_word_a_target_cannot_escape_is_rejected(tmp_path, target, so
     assert raised.value.code == code
 
 
-@pytest.mark.parametrize(("target", "file", "escaped"), [("swift", "polyglue-native.swift", "`fileprivate`"), ("swift", "polyglue-native.swift", "`self`"), ("kotlin", "kotlin/polyglue/generated/demo/User.kt", "val `fun`:")])
+@pytest.mark.parametrize(("target", "file", "escaped"), [("swift", "demo.swift", "`fileprivate`"), ("swift", "demo.swift", "`self`"), ("kotlin", "kotlin/demo/User.kt", "val `fun`:")])
 def test_a_reserved_word_a_target_can_escape_is_escaped(tmp_path, target, file, escaped):
     name = escaped.strip("`").removeprefix("val ").strip("`:")
     source = f"record User {{ {name}: int32; }} interface Service {{ fetch(user: User): int32; }}"
@@ -65,3 +66,50 @@ def test_a_reserved_word_a_target_can_escape_is_escaped(tmp_path, target, file, 
     Compiler.from_file(project(tmp_path, source)).generate(target, tmp_path / "out")
 
     assert escaped in (tmp_path / "out" / file).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "message"),
+    [
+        ("interface Store {\n    async load(): int32;\n    loadComplete(): int32;\n}\n", "c", "The generated C name demo_store_load_complete of operation demo.Store.loadComplete collides with the same name of operation demo.Store.load."),
+        ("record OptionalString { id: int32; }\nrecord Holder { name: optional<string>; }\n", "cpp", "The generated C name demo_optional_string of optional<string> in module demo collides with the same name of record demo.OptionalString."),
+        ("interface Store { ping(): void; }\nrecord StoreAdapter { id: int32; }\n", "dart", "Two generated files share the name dart/lib/src/demo_store_adapter.dart."),
+    ],
+)
+def test_generated_names_without_category_words_reject_two_owners(tmp_path, source, target, message):
+    with pytest.raises(SemanticError, match=re.escape(message)) as raised:
+        Compiler.from_file(project(tmp_path, source)).generate(target, tmp_path / "out")
+
+    assert raised.value.code == "NATIVE_NAME"
+    assert not (tmp_path / "out").exists()
+
+
+def test_modules_that_share_a_header_namespace_reject_the_same_c_name(tmp_path):
+    (tmp_path / "domain").mkdir()
+    (tmp_path / "domain/main.idl").write_text("record UserEntry { id: int32; }\n", encoding="utf-8")
+    (tmp_path / "domain/module.yaml").write_text("module: {name: domain}\nsources: [main.idl]\ntargets: {c: {prefix: shared, include_prefix: app/domain}}\n", encoding="utf-8")
+    (tmp_path / "repository").mkdir()
+    (tmp_path / "repository/main.idl").write_text("import domain.UserEntry;\nrecord Entry { owner: UserEntry; }\n", encoding="utf-8")
+    (tmp_path / "repository/module.yaml").write_text("module: {name: repository}\nsources: [main.idl]\ndependencies: {domain: {path: ../domain/module.yaml}}\ntargets: {c: {prefix: shared_user}}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match=re.escape("The generated C name shared_user_entry of record repository.Entry collides with the same name of record domain.UserEntry.")) as raised:
+        Compiler.from_file(tmp_path / "repository/module.yaml").validate("c")
+
+    assert raised.value.span.line == 2
+    assert [span.line for span in raised.value.related] == [1]
+
+
+@pytest.mark.parametrize(("module", "target", "settings", "header"), [("limits", "cpp", "", "limits"), ("time", "swift", "", "native-abi/Time"), ("math", "c", "targets: {c: {include_prefix: app/math}}\n", None)])
+def test_a_bundle_header_never_hides_a_standard_header(tmp_path, module, target, settings, header):
+    config = tmp_path / "module.yaml"
+    config.write_text(f"module: {{name: {module}}}\nsources: [main.idl]\n{settings}", encoding="utf-8")
+    (tmp_path / "main.idl").write_text("record Item { id: int32; }\n", encoding="utf-8")
+
+    if header is None:
+        assert Compiler.from_file(config).validate(target).module == (module,)
+        return
+
+    with pytest.raises(SemanticError, match=re.escape(f"Module {module} writes the C header {header}.h, which hides the standard header of the same name")) as raised:
+        Compiler.from_file(config).validate(target)
+
+    assert raised.value.code == "NATIVE_NAME"

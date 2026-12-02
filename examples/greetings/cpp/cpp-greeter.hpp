@@ -3,7 +3,7 @@
 
 #include <memory>
 #include <optional>
-#include <polyglue-native.hpp>
+#include <greetings.hpp>
 #include <stdexcept>
 #include <string>
 #include <utility>

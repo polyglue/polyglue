@@ -13,40 +13,40 @@ static PolyGlueDate *date(NSInteger year, NSInteger month, NSInteger day) {
     return value;
 }
 
-static void checkVariants(PolyGlueTimelineTimeline *timeline) {
+static void checkVariants(TimelineTimeline *timeline) {
     NSError *error = nil;
-    PolyGlueTimelinePoint *point = [[PolyGlueTimelinePoint alloc] initWithX:1.5 y:-2.0];
+    TimelinePoint *point = [[TimelinePoint alloc] initWithX:1.5 y:-2.0];
 
-    PolyGlueTimelineEntry *count = [timeline echo:[PolyGlueTimelineEntry count:41] error:&error];
-    CHECK(count.tag == PolyGlueTimelineEntryTagCount && count.count == 42 && count.note == nil && count.spot == nil);
-    CHECK([[timeline echo:[PolyGlueTimelineEntry ratio:-0.75] error:&error] isEqual:[PolyGlueTimelineEntry ratio:-1.5]]);
-    CHECK([[timeline echo:[PolyGlueTimelineEntry note:@"Olá"] error:&error].note isEqualToString:@"Olá!"]);
-    CHECK([[timeline echo:[PolyGlueTimelineEntry spot:point] error:&error] isEqual:[PolyGlueTimelineEntry spot:[[PolyGlueTimelinePoint alloc] initWithX:-2.0 y:1.5]]]);
-    CHECK([timeline echo:[PolyGlueTimelineEntry feeling:PolyGlueTimelineMoodCalm] error:&error].feeling == PolyGlueTimelineMoodBusy);
-    CHECK([[timeline echo:[PolyGlueTimelineEntry maybe:@7] error:&error].maybe isEqualToNumber:@8]);
+    TimelineEntry *count = [timeline echo:[TimelineEntry count:41] error:&error];
+    CHECK(count.tag == TimelineEntryTagCount && count.count == 42 && count.note == nil && count.spot == nil);
+    CHECK([[timeline echo:[TimelineEntry ratio:-0.75] error:&error] isEqual:[TimelineEntry ratio:-1.5]]);
+    CHECK([[timeline echo:[TimelineEntry note:@"Olá"] error:&error].note isEqualToString:@"Olá!"]);
+    CHECK([[timeline echo:[TimelineEntry spot:point] error:&error] isEqual:[TimelineEntry spot:[[TimelinePoint alloc] initWithX:-2.0 y:1.5]]]);
+    CHECK([timeline echo:[TimelineEntry feeling:TimelineMoodCalm] error:&error].feeling == TimelineMoodBusy);
+    CHECK([[timeline echo:[TimelineEntry maybe:@7] error:&error].maybe isEqualToNumber:@8]);
 
-    PolyGlueTimelineEntry *absent = [timeline echo:[PolyGlueTimelineEntry maybe:nil] error:&error];
-    CHECK(absent.tag == PolyGlueTimelineEntryTagMaybe && absent.maybe == nil);
-    CHECK([[timeline echo:[PolyGlueTimelineEntry blank] error:&error] isEqual:[PolyGlueTimelineEntry count:0]]);
-    CHECK(![[PolyGlueTimelineEntry count:1] isEqual:[PolyGlueTimelineEntry maybe:@1]]);
-    CHECK([PolyGlueTimelineEntry note:@"a"].hash == [PolyGlueTimelineEntry note:@"a"].hash);
+    TimelineEntry *absent = [timeline echo:[TimelineEntry maybe:nil] error:&error];
+    CHECK(absent.tag == TimelineEntryTagMaybe && absent.maybe == nil);
+    CHECK([[timeline echo:[TimelineEntry blank] error:&error] isEqual:[TimelineEntry count:0]]);
+    CHECK(![[TimelineEntry count:1] isEqual:[TimelineEntry maybe:@1]]);
+    CHECK([TimelineEntry note:@"a"].hash == [TimelineEntry note:@"a"].hash);
 
-    PolyGlueTimelineFlag *level = [timeline flip:[PolyGlueTimelineFlag off] error:&error];
-    CHECK(level.tag == PolyGlueTimelineFlagTagLevel && level.level == 1);
-    PolyGlueTimelineFlag *weight = [timeline flip:[PolyGlueTimelineFlag level:3] error:&error];
-    CHECK(weight.tag == PolyGlueTimelineFlagTagWeight && weight.weight == 1.5f && weight.level == 0);
-    CHECK([[timeline flip:weight error:&error] isEqual:[PolyGlueTimelineFlag off]]);
+    TimelineFlag *level = [timeline flip:[TimelineFlag off] error:&error];
+    CHECK(level.tag == TimelineFlagTagLevel && level.level == 1);
+    TimelineFlag *weight = [timeline flip:[TimelineFlag level:3] error:&error];
+    CHECK(weight.tag == TimelineFlagTagWeight && weight.weight == 1.5f && weight.level == 0);
+    CHECK([[timeline flip:weight error:&error] isEqual:[TimelineFlag off]]);
 
-    PolyGlueTimelineEntry *result = nil;
+    TimelineEntry *result = nil;
     CHECK([timeline maybe:nil result:&result error:&error] && [result.note isEqualToString:@"none"]);
-    CHECK([timeline maybe:[PolyGlueTimelineEntry blank] result:&result error:&error] && result == nil);
-    CHECK([timeline maybe:[PolyGlueTimelineEntry count:1] result:&result error:&error] && result.count == 2);
+    CHECK([timeline maybe:[TimelineEntry blank] result:&result error:&error] && result == nil);
+    CHECK([timeline maybe:[TimelineEntry count:1] result:&result error:&error] && result.count == 2);
     CHECK(error == nil);
 
     CHECK([TimelineTags rejectsUnknownTags]);
 }
 
-static void checkDates(PolyGlueTimelineTimeline *timeline) {
+static void checkDates(TimelineTimeline *timeline) {
     NSError *error = nil;
     CHECK(date(1970, 1, 1).daysSinceEpoch == 0 && date(1969, 12, 31).daysSinceEpoch == -1);
     CHECK(date(1, 1, 1).daysSinceEpoch == -719162 && date(9999, 12, 31).daysSinceEpoch == 2932896);
@@ -67,7 +67,7 @@ static void checkDates(PolyGlueTimelineTimeline *timeline) {
     CHECK([timeline nextDay:date(9999, 12, 31) error:&error] == nil && error.code == PolyGlueStatusInvalidDescriptor);
 }
 
-static void checkInstants(PolyGlueTimelineTimeline *timeline) {
+static void checkInstants(TimelineTimeline *timeline) {
     NSError *error = nil;
     PolyGlueTimestamp *origin = [PolyGlueTimestamp timestampWithMicrosecondsSinceEpoch:0];
     PolyGlueTimestamp *before = [PolyGlueTimestamp timestampWithMicrosecondsSinceEpoch:-1];
@@ -94,25 +94,25 @@ static void checkInstants(PolyGlueTimelineTimeline *timeline) {
     CHECK([[PolyGlueDuration durationWithNanoseconds:INT64_MIN] isEqual:[PolyGlueDuration durationWithNanoseconds:INT64_MIN]]);
 }
 
-static void checkRecords(PolyGlueTimelineTimeline *timeline) {
+static void checkRecords(TimelineTimeline *timeline) {
     NSError *error = nil;
     PolyGlueTimestamp *at = [PolyGlueTimestamp timestampWithMicrosecondsSinceEpoch:INT64_MAX - 1];
     PolyGlueDuration *took = [PolyGlueDuration durationWithNanoseconds:-4];
-    PolyGlueTimelineEvent *event = [[PolyGlueTimelineEvent alloc] initWithDay:date(1969, 12, 31) at:at took:took entry:[PolyGlueTimelineEntry note:@"x"] later:nil];
+    TimelineEvent *event = [[TimelineEvent alloc] initWithDay:date(1969, 12, 31) at:at took:took entry:[TimelineEntry note:@"x"] later:nil];
 
-    PolyGlueTimelineEvent *described = [timeline describe:event error:&error];
+    TimelineEvent *described = [timeline describe:event error:&error];
     CHECK([described.day isEqual:date(1970, 1, 1)] && described.at.microsecondsSinceEpoch == INT64_MAX && described.took.nanoseconds == -8);
     CHECK([described.entry.note isEqualToString:@"x!"] && [described.later isEqual:date(1969, 12, 31)]);
     CHECK([timeline describe:described error:&error].later == nil);
 
-    PolyGlueTimelineEntry *visited = [timeline visit:[ObjcTimelineVisitor new] event:event error:&error];
+    TimelineEntry *visited = [timeline visit:[ObjcTimelineVisitor new] event:event error:&error];
     CHECK(error == nil && [visited.note isEqualToString:@"1969-12-31 3 -4"]);
 }
 
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
-        PolyGlueTimelineTimeline *timeline = [PolyGlueTimelineTimeline createWithError:&error];
+        TimelineTimeline *timeline = [TimelineTimeline createWithError:&error];
         CHECK(timeline != nil && error == nil);
         checkVariants(timeline);
         checkDates(timeline);

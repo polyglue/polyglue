@@ -2,7 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:polyglue_generated_keyed/polyglue_generated_keyed.dart';
+import 'package:keyed/keyed.dart';
 import 'package:polyglue_support/record_list_codec.dart';
 
 void check(bool condition, String message) {

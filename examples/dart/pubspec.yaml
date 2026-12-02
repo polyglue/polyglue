@@ -3,5 +3,5 @@ publish_to: none
 environment:
   sdk: ">=3.14.1 <4.0.0"
 dependencies:
-  polyglue_generated_arithmetic:
+  arithmetic:
     path: ../bundle/dart

@@ -3,8 +3,8 @@
 package polyglue.example
 
 import kotlinx.coroutines.yield
-import polyglue.generated.arrays.Packet
-import polyglue.generated.arrays.Store
+import arrays.Packet
+import arrays.Store
 import polyglue.support.PolyGlueResult
 
 internal class KotlinArrayStore : Store {

@@ -121,9 +121,9 @@ export async function verifyInterop(createModule, api) {
             const packedOut = wasm._polyglue_wasm_values_create(1);
 
             try {
-                check(wasm._polyglue_wasm_service_get_polyglue_web_preferences_interface_preferences(owner) === 0, "The preferences slot must give a native owner");
+                check(wasm._polyglue_wasm_service_get_web_preferences_preferences(owner) === 0, "The preferences slot must give a native owner");
                 const words = new DataView(wasm.HEAPU8.buffer);
-                const call = () => wasm._polyglue_wasm_invoke_polyglue_web_preferences_call_preferences_lookup(owner, scratch, scratch + 16, bytesIn, bytesOut);
+                const call = () => wasm._polyglue_wasm_invoke_web_preferences_preferences_lookup(owner, scratch, scratch + 16, bytesIn, bytesOut);
                 words.setBigUint64(scratch, 2n, true);
                 check(call() === 1, "Invalid presence tags are rejected");
                 words.setBigUint64(scratch, 1n, true);
@@ -131,14 +131,14 @@ export async function verifyInterop(createModule, api) {
                 words.setBigUint64(scratch, 0n, true);
                 check(call() === 0 && words.getBigUint64(scratch + 16, true) === 0n, "An absent string needs no byte slot");
                 check(wasm._polyglue_wasm_values_allocate(bytesIn, 0, 3, scratch + 24) === 0, "Allocate a malformed array slot");
-                const malformed = wasm._polyglue_wasm_invoke_polyglue_web_preferences_call_preferences_wide(owner, scratch, scratch + 16, bytesIn, bytesOut);
+                const malformed = wasm._polyglue_wasm_invoke_web_preferences_preferences_wide(owner, scratch, scratch + 16, bytesIn, bytesOut);
                 check(malformed === 1, "The native adapter rejects a uint64 array with a partial element");
-                const malformedList = wasm._polyglue_wasm_invoke_polyglue_web_preferences_call_preferences_sequence(owner, scratch, scratch + 16, bytesIn, bytesOut);
+                const malformedList = wasm._polyglue_wasm_invoke_web_preferences_preferences_sequence(owner, scratch, scratch + 16, bytesIn, bytesOut);
                 check(malformedList === 1, "The native adapter rejects a uint64 list with a partial element");
                 check(wasm._polyglue_wasm_values_allocate(packedIn, 0, 17, scratch + 24) === 0, "Allocate a single-element packed list");
                 const heap = new DataView(wasm.HEAPU8.buffer);
                 const packed = heap.getUint32(scratch + 24, true);
-                const invokeText = () => wasm._polyglue_wasm_invoke_polyglue_web_preferences_call_preferences_texts(owner, scratch, scratch + 16, packedIn, packedOut);
+                const invokeText = () => wasm._polyglue_wasm_invoke_web_preferences_preferences_texts(owner, scratch, scratch + 16, packedIn, packedOut);
                 heap.setBigUint64(packed, 0xffffffffffffffffn, true);
                 check(invokeText() === 1, "The native adapter bounds the packed list count");
                 heap.setBigUint64(packed, 1n, true);

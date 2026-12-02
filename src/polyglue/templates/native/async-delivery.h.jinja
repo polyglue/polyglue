@@ -1,7 +1,7 @@
 {% set has_result = operation.result.c_name != "void" %}
-typedef polyglue_status (POLYGLUE_CALL *polyglue_materialize_{{ operation.async_prefix }})(void *cookie, polyglue_token scope{% if has_result %}, {{ operation.result.c_name }} value{% endif %});
+typedef polyglue_status (POLYGLUE_CALL *{{ operation.async_prefix }}_materialize)(void *cookie, polyglue_token scope{% if has_result %}, {{ operation.result.c_name }} value{% endif %});
 
-static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_deliver(polyglue_token operation, polyglue_materialize_{{ operation.async_prefix }} materialize, void *cookie) {
+static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_deliver(polyglue_token operation, {{ operation.async_prefix }}_materialize materialize, void *cookie) {
     polyglue_async_delivery delivery = {{ plan.guard }}_ZERO;
     const polyglue_status claimed = polyglue_async_delivery_claim(operation, {{ operation.async_prefix }}_contract(), &delivery);
 

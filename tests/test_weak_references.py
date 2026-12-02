@@ -17,8 +17,8 @@ def module(root: Path, source: str, targets: str = "cpp: {namespace: app::hub}")
 def test_weak_references_cross_as_weak_tickets_that_c_copies_and_cpp_locks(tmp_path):
     source = "interface Listener { hear(text: string): int32; } record Watch { target: WeakRef<Listener>; backup: optional<WeakRef<Listener>>; } interface Hub { keep(listener: WeakRef<Listener>): void; current(): WeakRef<Listener>; watch(watch: Watch): Watch; }"
     Compiler.from_file(module(tmp_path / "hub", source)).generate("cpp", tmp_path / "out")
-    header = (tmp_path / "out/polyglue-native.h").read_text(encoding="utf-8")
-    cpp = (tmp_path / "out/polyglue-native.hpp").read_text(encoding="utf-8")
+    header = (tmp_path / "out/hub.h").read_text(encoding="utf-8")
+    cpp = (tmp_path / "out/hub.hpp").read_text(encoding="utf-8")
 
     assert "polyglue_token target;" in header and "polyglue_weak_retain(" in header and "polyglue_weak_clear(" in header
     assert "virtual void keep(::polyglue::WeakRef<Listener> listener) = 0;" in cpp

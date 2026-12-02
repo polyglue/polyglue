@@ -139,7 +139,7 @@ interface Library +cpp {
 🟦 **C++**
 
 ```cpp
-#include "polyglue-native.hpp"
+#include "shop.hpp"
 
 #include <memory>
 #include <mutex>
@@ -202,7 +202,7 @@ std::shared_ptr<shop::Library> shop::Library::shared() {
 }
 ```
 
-Compile the generated `polyglue-native.cpp` together with this file. It connects the static operations to every other language.
+Compile the generated `shop.cpp` together with this file. It connects the static operations to every other language.
 
 ### 📞 Usage
 
@@ -211,28 +211,28 @@ Compile the generated `polyglue-native.cpp` together with this file. It connects
 ```c
 #include <string.h>
 
-#include "polyglue-native.h"
+#include "shop.h"
 
 static int add_one_book(void) {
     const char* name = "Downtown";
     polyglue_token library = {{0, 0}, 0, 0};
     polyglue_error_details* details = NULL;
 
-    if (polyglue_shop_static_library_create((polyglue_bytes_view){(const uint8_t*)name, strlen(name)}, &library, &details) != POLYGLUE_OK) {
+    if (shop_library_create((polyglue_bytes_view){(const uint8_t*)name, strlen(name)}, &library, &details) != POLYGLUE_OK) {
         polyglue_error_details_destroy(details);
         return -1;
     }
 
-    const polyglue_shop_value_book book = {{(const uint8_t*)"Dune", 4}, 412, POLYGLUE_SHOP_ENUM_GENRE_NOVEL, POLYGLUE_SHOP_FLAGS_BADGES_SIGNED, {0, {NULL, 0}}};
+    const shop_book book = {{(const uint8_t*)"Dune", 4}, 412, SHOP_GENRE_NOVEL, SHOP_BADGES_SIGNED, {0, {NULL, 0}}};
     int32_t count = 0;
-    const polyglue_status status = polyglue_shop_call_library_add(library, book, &count, &details);
+    const polyglue_status status = shop_library_add(library, book, &count, &details);
     polyglue_error_details_destroy(details);
     polyglue_provider_release(library);
     return status == POLYGLUE_OK ? count : -1;
 }
 ```
 
-`polyglue_shop_static_library_shared(&library, &details)` returns the shared library the same way.
+`shop_library_shared(&library, &details)` returns the shared library the same way.
 
 🟦 **C++**
 
@@ -258,12 +258,12 @@ let everyone = try Library.shared()
 
 ```objc
 NSError *error = nil;
-PolyGlueShopLibrary *library = [PolyGlueShopLibrary create:@"Downtown" error:&error];
-PolyGlueShopBook *book = [[PolyGlueShopBook alloc] initWithTitle:@"Dune" pages:412 genre:PolyGlueShopGenreNovel badges:PolyGlueShopBadgesSigned note:nil];
+ShopLibrary *library = [ShopLibrary create:@"Downtown" error:&error];
+ShopBook *book = [[ShopBook alloc] initWithTitle:@"Dune" pages:412 genre:ShopGenreNovel badges:ShopBadgesSigned note:nil];
 int32_t count = 0;
 [library add:book result:&count error:&error];
 
-PolyGlueShopLibrary *everyone = [PolyGlueShopLibrary sharedWithError:&error];
+ShopLibrary *everyone = [ShopLibrary sharedWithError:&error];
 ```
 
 🤖 **Kotlin**
@@ -318,7 +318,7 @@ final everyone = Library.shared();
 🟨 **JavaScript / TypeScript**
 
 ```ts
-import { Badges, Book, Genre, loadBindings } from "./shop/polyglue-wasm.mjs";
+import { Badges, Book, Genre, loadBindings } from "./shop/shop.mjs";
 import createModule from "./shop-wasm.mjs";
 
 const { Library } = await loadBindings(createModule);
@@ -364,21 +364,21 @@ var everyone = Library.Shared();
 ⚙️ **C**
 
 ```c
-static polyglue_status POLYGLUE_CALL on_added(void* cookie, polyglue_shop_value_book book, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL on_added(void* cookie, shop_book book, polyglue_error_details** details) {
     (void)cookie;
     (void)details;
     printf("Added %.*s\n", (int)book.title.size, (const char*)book.title.data);
     return POLYGLUE_OK;
 }
 
-static const polyglue_shop_interface_listener_table listener_table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_shop_interface_listener_table)}, on_added};
+static const shop_listener_table listener_table = {{POLYGLUE_ABI_VERSION, sizeof(shop_listener_table)}, on_added};
 
 static void watch_library(polyglue_token library) {
     polyglue_token context = {{0, 0}, 0, 0};
     polyglue_token listener = {{0, 0}, 0, 0};
     polyglue_runtime_context(&context);
-    polyglue_shop_interface_listener_bind(context, &listener_table, NULL, NULL, &listener);
-    polyglue_shop_call_library_watch(library, listener, NULL);
+    shop_listener_bind(context, &listener_table, NULL, NULL, &listener);
+    shop_library_watch(library, listener, NULL);
     polyglue_provider_release(listener);
 }
 ```
@@ -409,11 +409,11 @@ try library.watch(listener: SwiftListener())
 🅾️ **Objective-C**
 
 ```objc
-@interface ObjcListener : NSObject <PolyGlueShopListener>
+@interface ObjcListener : NSObject <ShopListener>
 @end
 
 @implementation ObjcListener
-- (BOOL)onAdded:(PolyGlueShopBook *)book error:(NSError **)error {
+- (BOOL)onAdded:(ShopBook *)book error:(NSError **)error {
     NSLog(@"Added %@", book.title);
     return YES;
 }
@@ -498,15 +498,15 @@ A `record` is a plain value that every language copies. An `enum` is a closed se
 
 | IDL | ⚙️ C | 🟦 C++ | 🍎 Swift | 🅾️ Objective-C | 🤖 Kotlin | ☕ Java | 🎯 Dart | 🟨 JS/TS | 🐍 Python | 🟪 C# |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `record Book` | `polyglue_shop_value_book` | `shop::Book` | `struct Book` | `PolyGlueShopBook` | `data class Book` | `final class Book` | `final class Book` | `class Book` | frozen `@dataclass Book` | `sealed record Book` |
-| `enum Genre` | `polyglue_shop_enum_genre` | `enum class Genre` | `enum Genre` (`.novel`) | `PolyGlueShopGenre` | `enum class Genre` | `enum Genre` | `enum Genre` | `Genre.Novel` | `Genre.NOVEL` | `enum Genre` |
-| `flags Badges` | `polyglue_shop_flags_badges` | `Badges::Signed \| Badges::Rare` | `[.signed, .rare]` | `PolyGlueShopBadgesSigned \| …` | `Badges.Signed or Badges.Rare` | `Badges.Signed.or(Badges.Rare)` | `Badges.Signed \| Badges.Rare` | `Badges.combine(...)` | `Badges.SIGNED \| Badges.RARE` | `Badges.Signed \| Badges.Rare` |
-| `optional<string>` | `polyglue_shop_optional_string` | `std::optional<std::string>` | `String?` | `NSString * _Nullable` | `String?` | `String` or `null` | `String?` | `string \| null` | `str \| None` | `string?` |
+| `record Book` | `shop_book` | `shop::Book` | `struct Book` | `ShopBook` | `data class Book` | `final class Book` | `final class Book` | `class Book` | frozen `@dataclass Book` | `sealed record Book` |
+| `enum Genre` | `shop_genre` | `enum class Genre` | `enum Genre` (`.novel`) | `ShopGenre` | `enum class Genre` | `enum Genre` | `enum Genre` | `Genre.Novel` | `Genre.NOVEL` | `enum Genre` |
+| `flags Badges` | `shop_badges` | `Badges::Signed \| Badges::Rare` | `[.signed, .rare]` | `ShopBadgesSigned \| …` | `Badges.Signed or Badges.Rare` | `Badges.Signed.or(Badges.Rare)` | `Badges.Signed \| Badges.Rare` | `Badges.combine(...)` | `Badges.SIGNED \| Badges.RARE` | `Badges.Signed \| Badges.Rare` |
+| `optional<string>` | `shop_optional_string` | `std::optional<std::string>` | `String?` | `NSString * _Nullable` | `String?` | `String` or `null` | `String?` | `string \| null` | `str \| None` | `string?` |
 
 ⚙️ **C**
 
 ```c
-const polyglue_shop_value_book book = {{(const uint8_t*)"Odes", 4}, 90, POLYGLUE_SHOP_ENUM_GENRE_POETRY, POLYGLUE_SHOP_FLAGS_BADGES_SIGNED | POLYGLUE_SHOP_FLAGS_BADGES_RARE, {1, {(const uint8_t*)"first", 5}}};
+const shop_book book = {{(const uint8_t*)"Odes", 4}, 90, SHOP_GENRE_POETRY, SHOP_BADGES_SIGNED | SHOP_BADGES_RARE, {1, {(const uint8_t*)"first", 5}}};
 ```
 
 🟦 **C++**
@@ -524,7 +524,7 @@ let book = Book(title: "Odes", pages: 90, genre: .poetry, badges: [.signed, .rar
 🅾️ **Objective-C**
 
 ```objc
-PolyGlueShopBook *book = [[PolyGlueShopBook alloc] initWithTitle:@"Odes" pages:90 genre:PolyGlueShopGenrePoetry badges:PolyGlueShopBadgesSigned | PolyGlueShopBadgesRare note:@"first"];
+ShopBook *book = [[ShopBook alloc] initWithTitle:@"Odes" pages:90 genre:ShopGenrePoetry badges:ShopBadgesSigned | ShopBadgesRare note:@"first"];
 ```
 
 🤖 **Kotlin**
@@ -579,7 +579,7 @@ polyglue::ServiceRegistry::set<shop::Library>(shop::Library::shared());
 
 ```c
 polyglue_token library = {{0, 0}, 0, 0};
-polyglue_service_get(polyglue_shop_interface_library_service_key(), &library);
+polyglue_service_get(shop_library_service_key(), &library);
 ```
 
 🟦 **C++**
@@ -597,7 +597,7 @@ let library = try ServiceRegistry.get(Library.self)
 🅾️ **Objective-C**
 
 ```objc
-PolyGlueShopLibrary *library = [PolyGlueShopLibraryService getWithError:&error];
+ShopLibrary *library = [ShopLibraryService getWithError:&error];
 ```
 
 🤖 **Kotlin**
@@ -672,7 +672,7 @@ interface HttpSetup +cpp {
 🟦 **C++**
 
 ```cpp
-#include "polyglue-native.hpp"
+#include "shop.hpp"
 
 #include <memory>
 #include <polyglue/service-registry.hpp>
@@ -702,12 +702,12 @@ void web::HttpSetup::install() {
 ⚙️ **C**
 
 ```c
-static void POLYGLUE_CALL on_fetched(void* user, polyglue_status status, polyglue_owned_polyglue_web_value_http_response* response) {
+static void POLYGLUE_CALL on_fetched(void* user, polyglue_status status, web_http_response_owned* response) {
     (void)user;
 
     if (status == POLYGLUE_OK) {
         printf("%d\n", response->status);
-        polyglue_owned_polyglue_web_value_http_response_clear(response);
+        web_http_response_owned_clear(response);
     }
 }
 
@@ -715,10 +715,10 @@ static void fetch_page(void) {
     const char* url = "https://example.com";
     polyglue_token context = {{0, 0}, 0, 0};
     polyglue_token client = {{0, 0}, 0, 0};
-    polyglue_web_static_http_setup_install(NULL);
+    web_http_setup_install(NULL);
     polyglue_runtime_context(&context);
-    polyglue_service_get(polyglue_web_interface_http_client_service_key(), &client);
-    polyglue_web_async_http_client_fetch_start_completion(context, client, (polyglue_bytes_view){(const uint8_t*)url, strlen(url)}, on_fetched, NULL);
+    polyglue_service_get(web_http_client_service_key(), &client);
+    web_http_client_fetch_start_completion(context, client, (polyglue_bytes_view){(const uint8_t*)url, strlen(url)}, on_fetched, NULL);
     polyglue_provider_release(client);
 }
 ```
@@ -744,9 +744,9 @@ let response = try await client.fetch(url: "https://example.com")
 🅾️ **Objective-C**
 
 ```objc
-[PolyGlueWebHttpSetup installWithError:&error];
-PolyGlueWebHttpClient *client = [PolyGlueWebHttpClientService getWithError:&error];
-[client fetch:@"https://example.com" completion:^(PolyGlueWebHttpResponse *response, NSError *failure) {
+[WebHttpSetup installWithError:&error];
+WebHttpClient *client = [WebHttpClientService getWithError:&error];
+[client fetch:@"https://example.com" completion:^(WebHttpResponse *response, NSError *failure) {
     NSLog(@"%d %@", response.status, response.body);
 }];
 ```
@@ -826,7 +826,7 @@ interface TokenStore +cpp +c +swift +objc +kotlin +java +dart +js {
 ```c
 static polyglue_status POLYGLUE_CALL token(void* cookie, polyglue_token completion, polyglue_token execution) {
     (void)cookie;
-    polyglue_web_async_token_store_token_complete(completion, (polyglue_bytes_view){(const uint8_t*)"secret", 6});
+    web_token_store_token_complete(completion, (polyglue_bytes_view){(const uint8_t*)"secret", 6});
     polyglue_async_execution_end(execution);
     polyglue_async_execution_release(execution);
     polyglue_async_completion_release(completion);
@@ -858,7 +858,7 @@ try ServiceRegistry.set(TokenStore.self, SwiftTokens())
 🅾️ **Objective-C**
 
 ```objc
-@interface ObjcTokens : NSObject <PolyGlueWebTokenStore>
+@interface ObjcTokens : NSObject <WebTokenStore>
 @end
 
 @implementation ObjcTokens
@@ -867,7 +867,7 @@ try ServiceRegistry.set(TokenStore.self, SwiftTokens())
 }
 @end
 
-[PolyGlueWebTokenStoreService set:[[ObjcTokens alloc] init] error:&error];
+[WebTokenStoreService set:[[ObjcTokens alloc] init] error:&error];
 ```
 
 🤖 **Kotlin**
@@ -1002,10 +1002,10 @@ interface Shelf +cpp {
 
 | Language | `list<Tag>` | `array<int32>` |
 | --- | --- | --- |
-| ⚙️ C | `polyglue_lists_list_value_tag` | `polyglue_array_view` |
+| ⚙️ C | `lists_list_tag` | `polyglue_array_view` |
 | 🟦 C++ | `std::vector<Tag>` | `std::vector<int32_t>` |
 | 🍎 Swift | `[Tag]` | `[Int32]` |
-| 🅾️ Objective-C | `NSArray<PolyGlueListsTag *> *` | generated array object |
+| 🅾️ Objective-C | `NSArray<ListsTag *> *` | generated array object |
 | 🤖 Kotlin | `List<Tag>` | `IntArray` |
 | 🎯 Dart | `List<Tag>` | `Int32List` |
 | 🟨 JS/TS | `ReadonlyArray<Tag>` | `Int32Array` |
@@ -1019,7 +1019,7 @@ let names = try shelf.tags().map(\.name)
 🅾️ **Objective-C**
 
 ```objc
-NSArray<PolyGlueListsTag *> *tags = [shelf tagsWithError:&error];
+NSArray<ListsTag *> *tags = [shelf tagsWithError:&error];
 ```
 
 🤖 **Kotlin**
@@ -1195,7 +1195,7 @@ case .failure(let fault): print(fault)
 🅾️ **Objective-C**
 
 ```objc
-PolyGlueResultsInt32FaultResult *result = [vault open:@"1234" error:&error];
+ResultsInt32FaultResult *result = [vault open:@"1234" error:&error];
 ```
 
 🤖 **Kotlin**
@@ -1395,7 +1395,7 @@ val again: Dog? = Dog.cast(animal)
 🅾️ **Objective-C**
 
 ```objc
-PolyGlueInheritDog *again = [PolyGlueInheritDog cast:animal error:&error];
+InheritDog *again = [InheritDog cast:animal error:&error];
 ```
 
 🟨 **JavaScript / TypeScript**

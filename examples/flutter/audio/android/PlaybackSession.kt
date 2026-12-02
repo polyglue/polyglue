@@ -10,8 +10,8 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import polyglue.example.AndroidAudioPlayer
-import polyglue.generated.playback.AudioPlayer
-import polyglue.generated.playback.set
+import playback.AudioPlayer
+import playback.set
 import polyglue.support.ServiceRegistry
 
 internal class PlaybackSession {

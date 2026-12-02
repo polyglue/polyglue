@@ -7,7 +7,7 @@
 #include <polyglue/dart-attachment.hpp>
 #include <polyglue/service-registry.hpp>
 
-#include "polyglue-native.hpp"
+#include "async-example.hpp"
 
 namespace example = app::async_example;
 

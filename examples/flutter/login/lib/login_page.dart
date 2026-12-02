@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:polyglue_generated_auth/polyglue_generated_auth.dart';
+import 'package:auth/auth.dart';
 
 final class LoginPage extends StatefulWidget {
   const LoginPage({required this.login, super.key});

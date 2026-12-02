@@ -9,7 +9,7 @@
 
 #include "count-pump.hpp"
 #include "cpp-dog.hpp"
-#include "polyglue-native.hpp"
+#include "advanced.hpp"
 
 namespace app::advanced::fixture {
 

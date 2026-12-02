@@ -1,4 +1,4 @@
-import 'package:polyglue_generated_modes/polyglue_generated_modes.dart';
+import 'package:modes/modes.dart';
 
 final class CheckingConfiguration implements Configuration {
   @override

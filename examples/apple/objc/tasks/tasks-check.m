@@ -14,8 +14,8 @@ static void await(void (^start)(dispatch_semaphore_t done)) {
     CHECK(dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0);
 }
 
-static void checkCompletions(PolyGlueTasksTasks *tasks) {
-    PolyGlueTasksJob *job = [[PolyGlueTasksJob alloc] initWithName:@"a" size:3];
+static void checkCompletions(TasksTasks *tasks) {
+    TasksJob *job = [[TasksJob alloc] initWithName:@"a" size:3];
     __block int32_t count = 0;
     __block NSError *failure = nil;
     await(^(dispatch_semaphore_t done) {
@@ -28,9 +28,9 @@ static void checkCompletions(PolyGlueTasksTasks *tasks) {
     });
     CHECK(count == 6 && failure == nil);
 
-    __block PolyGlueTasksJob *echoed = nil;
+    __block TasksJob *echoed = nil;
     await(^(dispatch_semaphore_t done) {
-        [tasks echo:job completion:^(PolyGlueTasksJob *result, NSError *error) {
+        [tasks echo:job completion:^(TasksJob *result, NSError *error) {
             echoed = result;
             failure = error;
             dispatch_semaphore_signal(done);
@@ -65,9 +65,9 @@ static void checkCompletions(PolyGlueTasksTasks *tasks) {
     });
     CHECK(failure == nil && found == nil);
 
-    __block PolyGlueTasksHandle *handle = nil;
+    __block TasksHandle *handle = nil;
     await(^(dispatch_semaphore_t done) {
-        [tasks open:@"h" completion:^(PolyGlueTasksHandle *result, NSError *error) {
+        [tasks open:@"h" completion:^(TasksHandle *result, NSError *error) {
             handle = result;
             failure = error;
             dispatch_semaphore_signal(done);
@@ -96,7 +96,7 @@ static void checkCompletions(PolyGlueTasksTasks *tasks) {
     CHECK(count == 0 && [failure.domain isEqualToString:PolyGlueObjcErrorDomain] && failure.code == PolyGlueStatusInvalidState);
 }
 
-static void checkCallbacks(PolyGlueTasksTasks *tasks) {
+static void checkCallbacks(TasksTasks *tasks) {
     NSError *error = nil;
     NSMutableArray<NSString *> *reports = [NSMutableArray array];
     int32_t steps = 0;
@@ -150,17 +150,17 @@ static void checkCallbacks(PolyGlueTasksTasks *tasks) {
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
-        CHECK([PolyGlueTasksSetup installWithError:&error]);
-        PolyGlueTasksTasks *tasks = [PolyGlueTasksTasksService getWithError:&error];
+        CHECK([TasksSetup installWithError:&error]);
+        TasksTasks *tasks = [TasksTasksService getWithError:&error];
         CHECK(tasks != nil);
 
         checkCompletions(tasks);
         checkCallbacks(tasks);
 
-        CHECK([PolyGlueTasksWorkerService set:[[ObjcWorker alloc] init] error:&error]);
+        CHECK([TasksWorkerService set:[[ObjcWorker alloc] init] error:&error]);
         int32_t driven = 0;
         CHECK([tasks driveWithResult:&driven error:&error] && driven == 7);
-        CHECK([PolyGlueTasksWorkerService clearWithError:&error] && [PolyGlueTasksTasksService clearWithError:&error]);
+        CHECK([TasksWorkerService clearWithError:&error] && [TasksTasksService clearWithError:&error]);
         printf("Objective-C async and callbacks passed\n");
     }
 

@@ -1,6 +1,6 @@
 #include "../../apple/fixture-status.hpp"
 #include "../array-provider.h"
-#include "polyglue-native.hpp"
+#include "arrays.hpp"
 
 using polyglue::example::FixtureStatus;
 

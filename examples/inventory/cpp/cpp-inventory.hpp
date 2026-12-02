@@ -1,7 +1,7 @@
 #ifndef INVENTORY_CPP_INVENTORY_HPP
 #define INVENTORY_CPP_INVENTORY_HPP
 
-#include <polyglue-native.hpp>
+#include <inventory.hpp>
 
 #include <cstdint>
 #include <map>

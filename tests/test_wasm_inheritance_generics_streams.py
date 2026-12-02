@@ -10,7 +10,8 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 def generate(config: Path, output: Path) -> tuple[str, str, str]:
     Compiler.from_file(config).generate("wasm", output)
-    return tuple((output / f"polyglue-wasm.{extension}").read_text(encoding="utf-8") for extension in ("mjs", "d.mts", "cpp"))
+    stem = next(output.glob("*-wasm.cpp")).name.removesuffix("-wasm.cpp")
+    return tuple((output / name).read_text(encoding="utf-8") for name in (f"{stem}.mjs", f"{stem}.d.mts", f"{stem}-wasm.cpp"))
 
 
 def module(tmp_path: Path, source: str) -> Path:
@@ -24,12 +25,12 @@ def test_wasm_derived_interfaces_call_inherited_operations_and_cast_down_through
     js, types, cpp = generate(EXAMPLES / "native-inheritance/module.yaml", tmp_path / "bundle")
 
     # A derived provider table embeds its base tables, and its own entries dispatch from the root interface's operations to its own.
-    assert "{ {POLYGLUE_ABI_VERSION, sizeof(polyglue_zoo_interface_animal_table)}, { {POLYGLUE_ABI_VERSION, sizeof(polyglue_zoo_interface_named_table)}, providePolyglueZooInterfaceDogPolyglueZooCallNamedName }, providePolyglueZooInterfaceDogPolyglueZooCallAnimalLegs }," in cpp
-    assert "return polyglue_provider_supports(token, polyglue_zoo_interface_dog_contract(), sizeof(polyglue_zoo_interface_dog_table));" in cpp
+    assert "{ {POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, { {POLYGLUE_ABI_VERSION, sizeof(zoo_named_table)}, provideZooDogZooNamedName }, provideZooDogZooAnimalLegs }," in cpp
+    assert "return polyglue_provider_supports(token, zoo_dog_contract(), sizeof(zoo_dog_table));" in cpp
     assert 'export const Dog = globalThis.Object.freeze({ name: "Dog", cast: (value) => polyglueCastDog(value) });' in js
-    assert 'return owner.bridge.supports("_polyglue_wasm_supports_polyglue_zoo_interface_dog", owner.retained) ? polyglueProxyDog(owner.bridge, owner.retained) : null;' in js
+    assert 'return owner.bridge.supports("_polyglue_wasm_supports_zoo_dog", owner.retained) ? polyglueProxyDog(owner.bridge, owner.retained) : null;' in js
     assert 'return typeof value.name === "function" && typeof value.legs === "function" && typeof value.bark === "function" ? value : null;' in js
-    assert '"_polyglue_wasm_invoke_polyglue_zoo_call_named_name"' in js.split("function polyglueProxyDog(")[1].split("function polyglueAdoptDog(")[0]
+    assert '"_polyglue_wasm_invoke_zoo_named_name"' in js.split("function polyglueProxyDog(")[1].split("function polyglueAdoptDog(")[0]
     assert "export interface Dog extends Animal {" in types
     assert "export declare const Dog: ServiceType<Dog> & { cast(value: Named | null | undefined): Dog | null };" in types.replace("ImplementableServiceType", "ServiceType")
 
@@ -55,7 +56,7 @@ def test_wasm_cancellation_tokens_are_abort_signals_in_both_directions(tmp_path)
     assert "input.set(polyglueExchange.bridge.cancellation(polyglueArg2, polyglueExchange.lent), 1);" in js
     assert "polyglueExchange.bridge.observeCancellation(input.subarray(1, 1 + 4), polyglueExchange.lent)" in js
     # The declared token also cancels the caller's async operation.
-    assert "const auto started = polyglue_downloads_async_downloader_download_observing(context, token, argument2, argument1, argument2, &operation);" in cpp
+    assert "const auto started = downloads_downloader_download_observing(context, token, argument2, argument1, argument2, &operation);" in cpp
     assert "argument2 = polyglue_token{" in cpp
 
 
@@ -63,10 +64,10 @@ def test_wasm_streams_are_async_iterables_backed_by_typed_take_and_offer_exports
     js, types, cpp = generate(EXAMPLES / "native-streams/module.yaml", tmp_path / "bundle")
 
     assert "readings(count: number): globalThis.AsyncIterable<Reading>;" in types
-    assert 'return bridge.stream(words.subarray(offset, offset + 4), "_polyglue_wasm_take_polyglue_telemetry_stream_value_reading", 4, false, (output, outputValues) => polyglueReadReading(output, 0));' in js
-    assert 'return bridge.produce(value, "_polyglue_wasm_offer_polyglue_telemetry_stream_int64",' in js
-    assert 'extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_polyglue_telemetry_stream_value_reading(std::uint32_t subscription, std::uint32_t header, std::uint32_t result, std::uint32_t outputHandle) {' in cpp
-    assert "return polyglue_telemetry_stream_enum_unit_offer(token, value);" in cpp
+    assert 'return bridge.stream(words.subarray(offset, offset + 4), "_polyglue_wasm_take_telemetry_stream_reading", 4, false, (output, outputValues) => polyglueReadReading(output, 0));' in js
+    assert 'return bridge.produce(value, "_polyglue_wasm_offer_telemetry_stream_int64",' in js
+    assert 'extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_telemetry_stream_reading(std::uint32_t subscription, std::uint32_t header, std::uint32_t result, std::uint32_t outputHandle) {' in cpp
+    assert "return telemetry_stream_unit_offer(token, value);" in cpp
     # A caller owns the stream source it receives, so the glue never clears it.
     assert "polyglue_token_clear" not in cpp
 

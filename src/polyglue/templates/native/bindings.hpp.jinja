@@ -10,7 +10,7 @@
 {% from "native/owned-values.h.jinja" import release %}
 {% macro view_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ view_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}polyglue_bridge_{{ owner.c_name }}_{{ operation.function }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% macro bridge(interface, operation, name, owner=none) %}
-extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ name }}(void*{% if not owner %} cookie{% endif %}{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, polyglue_submit_{{ operation.function }} submit, void* resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}, polyglue_error_details** details) noexcept {
+extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ name }}(void*{% if not owner %} cookie{% endif %}{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void* resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}, polyglue_error_details** details) noexcept {
 {% if not owner %}
     auto& holder = *static_cast<{{ interface.c_name }}_holder*>(cookie);
     auto& provider = *holder.provider;

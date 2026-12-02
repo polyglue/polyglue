@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "telemetry.hpp"
 
 #include <polyglue/service-registry.hpp>
 
@@ -131,7 +131,7 @@ int main() {
     polyglue_token source{};
     CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
     CHECK(polyglue_stream_create(context, 1, &producer, &source) == POLYGLUE_OK);
-    CHECK(polyglue_telemetry_stream_enum_unit_offer(producer, 9) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(telemetry_stream_unit_offer(producer, 9) == POLYGLUE_INVALID_ARGUMENT);
     CHECK(polyglue_stream_release(producer) == POLYGLUE_OK && polyglue_stream_release(source) == POLYGLUE_OK);
 
     polyglue::ServiceRegistry::clear<telemetry::Sensor>();

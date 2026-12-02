@@ -2,7 +2,7 @@
 #define JOURNAL_CPP_ARCHIVE_HPP
 
 #include <cstdint>
-#include <polyglue-native.hpp>
+#include <journal.hpp>
 
 namespace app::journal {
 

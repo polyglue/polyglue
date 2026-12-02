@@ -7,7 +7,7 @@ import java.io.FileInputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
-import polyglue.generated.playback.AudioPlayer
+import playback.AudioPlayer
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 

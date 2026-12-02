@@ -6,7 +6,7 @@
 
 #include <polyglue/service-registry.hpp>
 
-#include "polyglue-native.hpp"
+#include "downloads.hpp"
 
 namespace app::downloads::example {
 

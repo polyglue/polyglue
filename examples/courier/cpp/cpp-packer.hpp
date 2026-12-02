@@ -1,7 +1,7 @@
 #ifndef COURIER_CPP_PACKER_HPP
 #define COURIER_CPP_PACKER_HPP
 
-#include "polyglue-native.hpp"
+#include "courier.hpp"
 
 #include <cstdint>
 #include <memory>

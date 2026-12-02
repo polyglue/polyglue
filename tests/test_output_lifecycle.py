@@ -72,7 +72,7 @@ def test_unchanged_inputs_reuse_the_output_and_any_input_change_renders_again(tm
     root = tmp_path / "out"
     compiler = Compiler.from_file(config)
     generated = compiler.generate("cpp", root)
-    header = root / "polyglue-native.hpp"
+    header = root / "demo.hpp"
     stamp = header.stat().st_mtime_ns
 
     with monkeypatch.context() as patch:
@@ -99,7 +99,7 @@ def test_unchanged_inputs_reuse_the_output_and_any_input_change_renders_again(tm
     compiler.generate("cpp", root)
 
     assert manifest(root)["input_fingerprint"] != customized["input_fingerprint"]
-    assert b"Changed enums" in header.read_bytes() or b"Changed enums" in (root / "polyglue-native.h").read_bytes()
+    assert b"Changed enums" in header.read_bytes() or b"Changed enums" in (root / "demo.h").read_bytes()
 
 
 def test_a_manifest_without_a_usable_fingerprint_renders_again(tmp_path):
@@ -145,12 +145,12 @@ def test_retired_files_stay_owned_until_an_explicit_cleanup_and_can_return(tmp_p
     config = module(tmp_path / "module", "record First { id: uint64; } record Second { id: uint64; }", "{kotlin: {}}")
     root = tmp_path / "out"
     source = tmp_path / "module/main.idl"
-    kotlin = root / "kotlin/polyglue/generated/demo"
+    kotlin = root / "kotlin/demo"
     compiler = Compiler.from_file(config)
     compiler.generate("kotlin", root)
     source.write_text("record Second { id: uint64; }", encoding="utf-8")
     compiler.generate("kotlin", root)
-    retired = "kotlin/polyglue/generated/demo/First.kt"
+    retired = "kotlin/demo/First.kt"
 
     assert (kotlin / "First.kt").is_file() and retired in manifest(root)["retired"]
 

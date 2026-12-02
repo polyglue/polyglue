@@ -1,7 +1,7 @@
 #ifndef CHECKS_CPP_PLANNER_HPP
 #define CHECKS_CPP_PLANNER_HPP
 
-#include <polyglue-native.hpp>
+#include <checks.hpp>
 
 #include <chrono>
 #include <string>

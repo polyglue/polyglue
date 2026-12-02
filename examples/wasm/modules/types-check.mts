@@ -1,6 +1,6 @@
-import { Account, loadBindings } from "./accounts/polyglue-wasm.mjs";
-import { Clock, Role, User, attachBindings } from "./domain/polyglue-wasm.mjs";
-import type { Bindings } from "./accounts/polyglue-wasm.mjs";
+import { Account, loadBindings } from "./accounts/accounts.mjs";
+import { Clock, Role, User, attachBindings } from "./domain/domain.mjs";
+import type { Bindings } from "./accounts/accounts.mjs";
 
 // The accounts declarations use the domain types, and the attached domain bindings are typed by the domain module.
 export async function check(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<number> {

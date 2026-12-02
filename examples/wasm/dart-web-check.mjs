@@ -10,7 +10,7 @@ const compiledFile = basename(compiledPath);
 const wasmFile = compiledFile.replace(/\.mjs$/, ".wasm");
 const compiledRoute = `/compiled/${compiledFile}`;
 const routes = new Map([
-    ["/generated/polyglue-wasm.mjs", generatedPath],
+    ["/generated/bindings.mjs", generatedPath],
     [compiledRoute, compiledPath],
     [`/compiled/${wasmFile}`, resolve(dirname(compiledPath), wasmFile)],
     ["/main.dart.js", dartPath],
@@ -61,7 +61,7 @@ try {
 
     await page.goto(origin);
     await page.evaluate(async (compiledRoute) => {
-        const module = await import("/generated/polyglue-wasm.mjs");
+        const module = await import("/generated/bindings.mjs");
         const { default: createModule } = await import(compiledRoute);
         const { dartWebHost } = await import("/generated/support/wasm/dart-web.mjs");
         const bindings = await module.loadBindings(createModule);

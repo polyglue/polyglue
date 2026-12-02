@@ -2,14 +2,14 @@
 
 @implementation ObjcWorker
 
-- (void)run:(PolyGlueTasksJob *)arg1 completion:(void (^)(int32_t, NSError *_Nullable))completion {
+- (void)run:(TasksJob *)arg1 completion:(void (^)(int32_t, NSError *_Nullable))completion {
     const int32_t doubled = arg1.size * 2;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
         completion(doubled, nil);
     });
 }
 
-- (void)label:(PolyGlueTasksJob *)arg1 completion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
+- (void)label:(TasksJob *)arg1 completion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
     completion([@"label " stringByAppendingString:arg1.name], nil);
 }
 

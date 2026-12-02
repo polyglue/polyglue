@@ -1,5 +1,5 @@
-import { Animal, Dog, PageInt64, PageTag, Tag, TagPage, Timer, loadBindings } from "./bundle/polyglue-wasm.mjs";
-import type { Bindings, Feed, Keeper, Named } from "./bundle/polyglue-wasm.mjs";
+import { Animal, Dog, PageInt64, PageTag, Tag, TagPage, Timer, loadBindings } from "./bundle/advanced.mjs";
+import type { Bindings, Feed, Keeper, Named } from "./bundle/advanced.mjs";
 
 // Inheritance, generic records, AbortSignal parameters and AsyncIterable streams keep their TypeScript types.
 export async function check(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<bigint> {

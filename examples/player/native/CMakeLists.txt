@@ -15,7 +15,7 @@ target_link_libraries(player-core PUBLIC polyglue::cpp)
 # The Apple checks reach the C++ core through the static operations of apple.yaml.
 option(POLYGLUE_APPLE_FIXTURE "Build the static fixture operations the Apple checks call" OFF)
 if(POLYGLUE_APPLE_FIXTURE)
-    target_sources(player-core PRIVATE ../apple/player-core.cpp "${POLYGLUE_CPP_BUNDLE}/polyglue-native.cpp")
+    target_sources(player-core PRIVATE ../apple/player-core.cpp "${POLYGLUE_CPP_BUNDLE}/player.cpp")
 endif()
 
 add_executable(player-cpp player-cpp.cpp)

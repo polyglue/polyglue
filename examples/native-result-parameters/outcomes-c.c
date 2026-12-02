@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "polyglue-native.h"
+#include "outcomes.h"
 
 #define CHECK(condition)                                                            \
     do {                                                                            \
@@ -14,7 +14,7 @@
     } while (0)
 
 /* Tag 0 is success. The judge adds the points, the note length and 100 for a finished task, and subtracts each failure code. */
-static polyglue_status POLYGLUE_CALL score(void* cookie, polyglue_outcomes_result_5_int32_enum_fault points, polyglue_outcomes_result_10_value_note_enum_fault note, polyglue_outcomes_result_4_void_enum_fault done, int32_t* result, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL score(void* cookie, outcomes_result_5_int32_fault points, outcomes_result_4_note_fault note, outcomes_result_4_void_fault done, int32_t* result, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
@@ -31,25 +31,25 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 }
 
 int main(void) {
-    const polyglue_outcomes_interface_judge_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, score};
+    const outcomes_judge_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, score};
     polyglue_token context = {0};
     polyglue_token owner = {0};
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
-    CHECK(polyglue_outcomes_interface_judge_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
+    CHECK(outcomes_judge_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
-    const polyglue_outcomes_value_note note = {{(const uint8_t*)"four", 4}};
+    const outcomes_note note = {{(const uint8_t*)"four", 4}};
     int32_t total = 0;
-    CHECK(polyglue_outcomes_call_judge_score(owner, polyglue_outcomes_result_5_int32_enum_fault_success(7), polyglue_outcomes_result_10_value_note_enum_fault_success(note), polyglue_outcomes_result_4_void_enum_fault_success(), &total, NULL) == POLYGLUE_OK);
+    CHECK(outcomes_judge_score(owner, outcomes_result_5_int32_fault_success(7), outcomes_result_4_note_fault_success(note), outcomes_result_4_void_fault_success(), &total, NULL) == POLYGLUE_OK);
     CHECK(total == 111);
 
-    CHECK(polyglue_outcomes_call_judge_score(owner, polyglue_outcomes_result_5_int32_enum_fault_failure(POLYGLUE_OUTCOMES_ENUM_FAULT_GONE), polyglue_outcomes_result_10_value_note_enum_fault_failure(POLYGLUE_OUTCOMES_ENUM_FAULT_BUSY), polyglue_outcomes_result_4_void_enum_fault_failure(POLYGLUE_OUTCOMES_ENUM_FAULT_GONE), &total, NULL) == POLYGLUE_OK);
+    CHECK(outcomes_judge_score(owner, outcomes_result_5_int32_fault_failure(OUTCOMES_FAULT_GONE), outcomes_result_4_note_fault_failure(OUTCOMES_FAULT_BUSY), outcomes_result_4_void_fault_failure(OUTCOMES_FAULT_GONE), &total, NULL) == POLYGLUE_OK);
     CHECK(total == -5);
 
     /* An undeclared failure code and invalid UTF-8 in a success payload are rejected before the provider runs. */
-    CHECK(polyglue_outcomes_call_judge_score(owner, polyglue_outcomes_result_5_int32_enum_fault_failure((polyglue_outcomes_enum_fault)9), polyglue_outcomes_result_10_value_note_enum_fault_success(note), polyglue_outcomes_result_4_void_enum_fault_success(), &total, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(outcomes_judge_score(owner, outcomes_result_5_int32_fault_failure((outcomes_fault)9), outcomes_result_4_note_fault_success(note), outcomes_result_4_void_fault_success(), &total, NULL) == POLYGLUE_INVALID_ARGUMENT);
     static const uint8_t broken[] = {0xff};
-    const polyglue_outcomes_value_note invalid = {{broken, 1}};
-    CHECK(polyglue_outcomes_call_judge_score(owner, polyglue_outcomes_result_5_int32_enum_fault_success(1), polyglue_outcomes_result_10_value_note_enum_fault_success(invalid), polyglue_outcomes_result_4_void_enum_fault_success(), &total, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    const outcomes_note invalid = {{broken, 1}};
+    CHECK(outcomes_judge_score(owner, outcomes_result_5_int32_fault_success(1), outcomes_result_4_note_fault_success(invalid), outcomes_result_4_void_fault_success(), &total, NULL) == POLYGLUE_INVALID_ARGUMENT);
 
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK);

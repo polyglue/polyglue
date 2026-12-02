@@ -8,6 +8,7 @@ from polyglue.kotlin_word_layout import KotlinWordLayout
 from polyglue.native_defaults import KOTLIN_ARRAY_ELEMENTS, kotlin_default
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
+from polyglue.native_names import module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -29,14 +30,14 @@ class KotlinProfile:
     # The JVM language whose implementations the shared JNI glue binds.
     language = "kotlin"
 
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: "Mapping[tuple[str, ...], KotlinProfile] | None" = None, header: str = "polyglue-native") -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: "Mapping[tuple[str, ...], KotlinProfile] | None" = None, header: str | None = None) -> None:
         plan = InstanceNaming.plan(plan)
-        self.package = package if package is not None else f"polyglue.generated.{plan.namespace.replace('::', '.')}"
+        self.package = package if package is not None else plan.namespace.replace("::", ".")
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
         self.module = plan.module
         self.imports = dict(imports or {})
-        self.header = header
+        self.header = header or module_file_stem(plan.module)
         self.merged = self.merge(plan, self.imports)
         self.callback_arities = {interface.c_name: len(interface.operations[0].arguments) for interface in plan.interfaces if interface.callback}
         self.unsigned_arrays = any(array.identity[0] == "array" and array.identity[1].startswith("uint") for array in self.merged.arrays)
@@ -124,7 +125,7 @@ class KotlinProfile:
         registry_template = environment.get_template("kotlin/registry.kt.jinja")
         jni_template = environment.get_template("kotlin/bindings.cpp.jinja")
         composites = self.merge(plan, self.imports)
-        files = {"polyglue-kotlin.cpp": jni_template.render(plan=composites, profile=self).encode("utf-8")}
+        files = {f"{module_file_stem(plan.module)}-kotlin.cpp": jni_template.render(plan=composites, profile=self).encode("utf-8")}
         members = plan.enum_member_names
 
         for definition in plan.enums:

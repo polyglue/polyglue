@@ -1,7 +1,7 @@
 #ifndef KEYS_CPP_KEYS_HPP
 #define KEYS_CPP_KEYS_HPP
 
-#include "polyglue-native.hpp"
+#include "keys.hpp"
 
 #include <cstdint>
 #include <map>
@@ -102,9 +102,9 @@ class CppKeys final : public Keys {
         const polyglue_bytes_view twice[] = {{reinterpret_cast<const uint8_t*>(&letter), 1}, {reinterpret_cast<const uint8_t*>(&letter), 1}};
         const polyglue_bytes_view distinct[] = {{reinterpret_cast<const uint8_t*>("a"), 1}, {reinterpret_cast<const uint8_t*>("b"), 1}};
         uint64_t total = 0;
-        const auto rejected = polyglue_private_check_polyglue_keys_set_string(polyglue_keys_set_string{twice, 2}, &total);
+        const auto rejected = polyglue_private_check_keys_set_string(keys_set_string{twice, 2}, &total);
         total = 0;
-        const auto accepted = polyglue_private_check_polyglue_keys_set_string(polyglue_keys_set_string{distinct, 2}, &total);
+        const auto accepted = polyglue_private_check_keys_set_string(keys_set_string{distinct, 2}, &total);
         return rejected == POLYGLUE_INVALID_ARGUMENT && accepted == POLYGLUE_OK;
     }
 

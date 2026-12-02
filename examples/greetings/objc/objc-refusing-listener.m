@@ -2,7 +2,7 @@
 
 @implementation ObjcRefusingListener
 
-- (BOOL)onGreeting:(PolyGlueGreetingsGreeting *)greeting error:(NSError **)error {
+- (BOOL)onGreeting:(GreetingsGreeting *)greeting error:(NSError **)error {
     (void)greeting;
 
     if (error != NULL) {

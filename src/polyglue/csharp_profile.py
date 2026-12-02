@@ -8,7 +8,7 @@ from polyglue.native_contract import contract_words
 from polyglue.native_enum import NativeEnum
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
-from polyglue.native_names import camel_from_snake
+from polyglue.native_names import camel_from_snake, module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
@@ -130,11 +130,11 @@ KEYWORDS = {
 
 # C# reaches the C ABI through P/Invoke and one generated native glue library. Values cross as 64-bit words with byte slots for text and bytes, the protocol the Dart and WASM glue share.
 class CsharpProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, namespace: str | None = None, library: str | None = None, header: str = '"polyglue-native.h"') -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, namespace: str | None = None, library: str | None = None, header: str | None = None) -> None:
         self.span = span
-        self.header = header
+        self.header = header or f'"{module_file_stem(plan.module)}.h"'
         self.namespace = namespace or ".".join(CsharpProfile.pascal(part) for part in plan.module)
-        self.library = library or "polyglue-" + "-".join(plan.module).replace("_", "-")
+        self.library = library or module_file_stem(plan.module)
         self.contract = contract_words(plan)
         self.contract_entry = f"polyglue_csharp_check_contract_{'_'.join(plan.module)}"
         self.glue = plan
@@ -246,7 +246,7 @@ class CsharpProfile:
         def render(template: str, **context: object) -> bytes:
             return environment.get_template(f"csharp/{template}").render(profile=self, plan=plan, **context).encode("utf-8")
 
-        files = {"polyglue-csharp.cpp": render("bindings.cpp.jinja")}
+        files = {f"{module_file_stem(plan.module)}-csharp.cpp": render("bindings.cpp.jinja")}
 
         for record in plan.records:
             files[f"csharp/{record.type.cpp_name}.cs"] = render("record.cs.jinja", record=record)

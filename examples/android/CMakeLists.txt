@@ -48,68 +48,68 @@ target_include_directories(player-fixture PRIVATE "${POLYGLUE_PLAYER_CPP_BUNDLE}
 target_link_libraries(player-fixture PRIVATE polyglue::cpp polyglue::jni)
 target_compile_options(player-fixture PRIVATE -Wall -Wextra -Werror)
 
-add_library(greetings-fixture OBJECT ../greetings/cpp/greeter.cpp "${POLYGLUE_GREETINGS_CPP_BUNDLE}/polyglue-native.cpp")
+add_library(greetings-fixture OBJECT ../greetings/cpp/greeter.cpp "${POLYGLUE_GREETINGS_CPP_BUNDLE}/greetings.cpp")
 target_include_directories(greetings-fixture PRIVATE "${POLYGLUE_GREETINGS_CPP_BUNDLE}")
 target_link_libraries(greetings-fixture PRIVATE polyglue::cpp)
 target_compile_options(greetings-fixture PRIVATE -Wall -Wextra -Werror)
 
-add_library(subscriptions-fixture OBJECT ../subscriptions/cpp/hub.cpp "${POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE}/polyglue-native.cpp")
+add_library(subscriptions-fixture OBJECT ../subscriptions/cpp/hub.cpp "${POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE}/subscriptions.cpp")
 target_include_directories(subscriptions-fixture PRIVATE "${POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE}")
 target_link_libraries(subscriptions-fixture PRIVATE polyglue::cpp)
 target_compile_options(subscriptions-fixture PRIVATE -Wall -Wextra -Werror)
 
-add_library(collections-fixture OBJECT ../collections/cpp/catalog.cpp "${POLYGLUE_COLLECTIONS_CPP_BUNDLE}/polyglue-native.cpp")
+add_library(collections-fixture OBJECT ../collections/cpp/catalog.cpp "${POLYGLUE_COLLECTIONS_CPP_BUNDLE}/collections.cpp")
 target_include_directories(collections-fixture PRIVATE "${POLYGLUE_COLLECTIONS_CPP_BUNDLE}")
 target_link_libraries(collections-fixture PRIVATE polyglue::cpp)
 target_compile_options(collections-fixture PRIVATE -Wall -Wextra -Werror)
 
-add_library(schedule-fixture OBJECT ../schedule/cpp/planner.cpp "${POLYGLUE_SCHEDULE_CPP_BUNDLE}/polyglue-native.cpp")
+add_library(schedule-fixture OBJECT ../schedule/cpp/planner.cpp "${POLYGLUE_SCHEDULE_CPP_BUNDLE}/schedule.cpp")
 target_include_directories(schedule-fixture PRIVATE "${POLYGLUE_SCHEDULE_CPP_BUNDLE}")
 target_link_libraries(schedule-fixture PRIVATE polyglue::cpp)
 target_compile_options(schedule-fixture PRIVATE -Wall -Wextra -Werror)
 
-add_library(inventory-fixture OBJECT ../inventory/cpp/inventory.cpp "${POLYGLUE_INVENTORY_CPP_BUNDLE}/polyglue-native.cpp")
+add_library(inventory-fixture OBJECT ../inventory/cpp/inventory.cpp "${POLYGLUE_INVENTORY_CPP_BUNDLE}/inventory.cpp")
 target_include_directories(inventory-fixture PRIVATE "${POLYGLUE_INVENTORY_CPP_BUNDLE}")
 target_link_libraries(inventory-fixture PRIVATE polyglue::cpp)
 target_compile_options(inventory-fixture PRIVATE -Wall -Wextra -Werror)
 
-add_library(kitchen-fixture OBJECT ../linked-modules/kitchen/cpp/kitchen.cpp "${POLYGLUE_KITCHEN_CPP_BUNDLE}/polyglue-native.cpp")
+add_library(kitchen-fixture OBJECT ../linked-modules/kitchen/cpp/kitchen.cpp "${POLYGLUE_KITCHEN_CPP_BUNDLE}/kitchen.cpp")
 target_include_directories(kitchen-fixture PRIVATE "${POLYGLUE_KITCHEN_CPP_BUNDLE}" "${POLYGLUE_PANTRY_CPP_BUNDLE}/include")
 target_link_libraries(kitchen-fixture PRIVATE polyglue::cpp)
 target_compile_options(kitchen-fixture PRIVATE -Wall -Wextra -Werror)
 
-add_library(meter-fixture OBJECT ../meter/cpp/meter.cpp "${POLYGLUE_METER_CPP_BUNDLE}/polyglue-native.cpp" meter-fixture.cpp)
+add_library(meter-fixture OBJECT ../meter/cpp/meter.cpp "${POLYGLUE_METER_CPP_BUNDLE}/meter.cpp" meter-fixture.cpp)
 target_include_directories(meter-fixture PRIVATE "${POLYGLUE_METER_CPP_BUNDLE}")
 target_link_libraries(meter-fixture PRIVATE polyglue::cpp polyglue::jni)
 target_compile_options(meter-fixture PRIVATE -Wall -Wextra -Werror)
-add_library(shelter-fixture OBJECT ../shelter/cpp/shelter.cpp "${POLYGLUE_SHELTER_CPP_BUNDLE}/polyglue-native.cpp")
+add_library(shelter-fixture OBJECT ../shelter/cpp/shelter.cpp "${POLYGLUE_SHELTER_CPP_BUNDLE}/shelter.cpp")
 target_include_directories(shelter-fixture PRIVATE "${POLYGLUE_SHELTER_CPP_BUNDLE}")
 target_link_libraries(shelter-fixture PRIVATE polyglue::cpp)
 target_compile_options(shelter-fixture PRIVATE -Wall -Wextra -Werror)
 
 # The kitchen header includes the pantry header through the pantry bundle's include prefix.
-set_source_files_properties("${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/polyglue-kotlin.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_PANTRY_KOTLIN_BUNDLE}/include")
+set_source_files_properties("${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/kitchen-kotlin.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_PANTRY_KOTLIN_BUNDLE}/include")
 
 add_library(android-fixture SHARED
-    "${POLYGLUE_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_NOMINAL_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_VALUES_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_AUDIO_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_ASYNC_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_RESULT_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_OPTIONAL_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_ARRAY_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_REGISTRY_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_PLAYER_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_GREETINGS_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_SUBSCRIPTIONS_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_COLLECTIONS_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_SCHEDULE_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_INVENTORY_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_PANTRY_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_METER_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
-    "${POLYGLUE_SHELTER_KOTLIN_BUNDLE}/polyglue-kotlin.cpp"
+    "${POLYGLUE_KOTLIN_BUNDLE}/calculator-kotlin.cpp"
+    "${POLYGLUE_NOMINAL_KOTLIN_BUNDLE}/modes-kotlin.cpp"
+    "${POLYGLUE_VALUES_KOTLIN_BUNDLE}/messages-kotlin.cpp"
+    "${POLYGLUE_AUDIO_KOTLIN_BUNDLE}/playback-kotlin.cpp"
+    "${POLYGLUE_ASYNC_KOTLIN_BUNDLE}/async-example-kotlin.cpp"
+    "${POLYGLUE_RESULT_KOTLIN_BUNDLE}/auth-kotlin.cpp"
+    "${POLYGLUE_OPTIONAL_KOTLIN_BUNDLE}/preferences-kotlin.cpp"
+    "${POLYGLUE_ARRAY_KOTLIN_BUNDLE}/arrays-kotlin.cpp"
+    "${POLYGLUE_REGISTRY_KOTLIN_BUNDLE}/services-kotlin.cpp"
+    "${POLYGLUE_PLAYER_KOTLIN_BUNDLE}/player-kotlin.cpp"
+    "${POLYGLUE_GREETINGS_KOTLIN_BUNDLE}/greetings-kotlin.cpp"
+    "${POLYGLUE_SUBSCRIPTIONS_KOTLIN_BUNDLE}/subscriptions-kotlin.cpp"
+    "${POLYGLUE_COLLECTIONS_KOTLIN_BUNDLE}/collections-kotlin.cpp"
+    "${POLYGLUE_SCHEDULE_KOTLIN_BUNDLE}/schedule-kotlin.cpp"
+    "${POLYGLUE_INVENTORY_KOTLIN_BUNDLE}/inventory-kotlin.cpp"
+    "${POLYGLUE_PANTRY_KOTLIN_BUNDLE}/pantry-kotlin.cpp"
+    "${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/kitchen-kotlin.cpp"
+    "${POLYGLUE_METER_KOTLIN_BUNDLE}/meter-kotlin.cpp"
+    "${POLYGLUE_SHELTER_KOTLIN_BUNDLE}/shelter-kotlin.cpp"
     ../native/calculator-interop.cpp
     calculator-fixture.cpp
     nominal-fixture.cpp

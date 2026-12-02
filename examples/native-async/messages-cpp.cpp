@@ -3,7 +3,7 @@
 #include <string>
 #include <utility>
 
-#include "polyglue-native.hpp"
+#include "async-example.hpp"
 
 #include <polyglue/service-registry.hpp>
 

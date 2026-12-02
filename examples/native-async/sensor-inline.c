@@ -1,18 +1,18 @@
-#include "polyglue-native.h"
+#include "async-example.h"
 
 static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
-static polyglue_status POLYGLUE_CALL calibrate(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_async_example_value_reading reading, int16_t offset) {
+static polyglue_status POLYGLUE_CALL calibrate(void* cookie, polyglue_token completion, polyglue_token execution, async_example_reading reading, int16_t offset) {
     (void)cookie;
     const int64_t adjusted = (int64_t)reading.value + offset;
 
     if (adjusted < INT32_MIN || adjusted > INT32_MAX) {
-        polyglue_async_example_async_sensor_calibrate_fail(completion, POLYGLUE_INVALID_ARGUMENT);
+        async_example_sensor_calibrate_fail(completion, POLYGLUE_INVALID_ARGUMENT);
     } else {
         reading.value = (int32_t)adjusted;
-        polyglue_async_example_async_sensor_calibrate_complete(completion, reading);
+        async_example_sensor_calibrate_complete(completion, reading);
     }
 
     polyglue_async_execution_end(execution);
@@ -23,7 +23,7 @@ static polyglue_status POLYGLUE_CALL calibrate(void* cookie, polyglue_token comp
 
 static polyglue_status POLYGLUE_CALL reset(void* cookie, polyglue_token completion, polyglue_token execution) {
     (void)cookie;
-    polyglue_async_example_async_sensor_reset_complete(completion);
+    async_example_sensor_reset_complete(completion);
     polyglue_async_execution_end(execution);
     polyglue_async_execution_release(execution);
     polyglue_async_completion_release(completion);
@@ -39,8 +39,8 @@ static polyglue_status POLYGLUE_CALL count(void* cookie, uint32_t* output, polyg
 }
 
 polyglue_status bind_inline_sensor(polyglue_token context, polyglue_token* owner) {
-    static const polyglue_async_example_interface_sensor_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, calibrate, reset, count};
-    return polyglue_async_example_interface_sensor_bind(context, &table, NULL, destroy, owner);
+    static const async_example_sensor_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, calibrate, reset, count};
+    return async_example_sensor_bind(context, &table, NULL, destroy, owner);
 }
 
 /* Puts the C sensor in its service slot, where any language reaches it. */
@@ -54,7 +54,7 @@ polyglue_status set_inline_sensor(void) {
     }
 
     if (status == POLYGLUE_OK) {
-        status = polyglue_service_set(polyglue_async_example_interface_sensor_service_key(), owner);
+        status = polyglue_service_set(async_example_sensor_service_key(), owner);
         polyglue_provider_clear(&owner);
     }
 

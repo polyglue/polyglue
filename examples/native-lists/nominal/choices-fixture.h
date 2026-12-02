@@ -1,7 +1,7 @@
 #ifndef POLYGLUE_NOMINAL_CHOICES_FIXTURE_H
 #define POLYGLUE_NOMINAL_CHOICES_FIXTURE_H
 
-#include "polyglue-native.h"
+#include "nominal-lists.h"
 
 #ifdef __cplusplus
 extern "C" {

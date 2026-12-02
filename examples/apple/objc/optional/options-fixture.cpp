@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "objc-options.hpp"
 
 namespace objc_options::fixture {
 

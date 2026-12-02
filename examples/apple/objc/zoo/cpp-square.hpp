@@ -1,7 +1,7 @@
 #ifndef OBJC_ZOO_CPP_SQUARE_HPP
 #define OBJC_ZOO_CPP_SQUARE_HPP
 
-#include <polyglue-native.hpp>
+#include <objc-zoo.hpp>
 
 namespace fixture {
 

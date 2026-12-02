@@ -1,7 +1,7 @@
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:polyglue_generated_playback/polyglue_generated_playback.dart';
+import 'package:playback/playback.dart';
 
 typedef _SetNative = Uint32 Function();
 typedef _SetDart = int Function();

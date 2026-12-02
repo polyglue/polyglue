@@ -1,7 +1,7 @@
 #ifndef POLYGLUE_CALCULATOR_FIXTURE_H
 #define POLYGLUE_CALCULATOR_FIXTURE_H
 
-#include "polyglue-native.h"
+#include "calculator.h"
 
 #ifdef __cplusplus
 extern "C" {

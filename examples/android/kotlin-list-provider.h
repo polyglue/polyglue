@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "arrays.hpp"
 
 class KotlinListProvider final : public arrays::ListStore::Provider {
    public:

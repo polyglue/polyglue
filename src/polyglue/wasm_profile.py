@@ -10,7 +10,7 @@ from polyglue.native_contract import contract_words
 from polyglue.native_defaults import WASM_ARRAY_TYPES, float_from_bits, wasm_default
 from polyglue.native_interface import NativeInterface
 from polyglue.native_lowering import plan_types
-from polyglue.native_names import camel_from_snake
+from polyglue.native_names import camel_from_snake, module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
@@ -80,10 +80,10 @@ RESERVED_PARAMETERS = frozenset(
 
 
 class WasmProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, imports: "Mapping[tuple[str, ...], WasmProfile] | None" = None, header: str = '"polyglue-native.h"', specifier: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, imports: "Mapping[tuple[str, ...], WasmProfile] | None" = None, header: str | None = None, specifier: str | None = None) -> None:
         self.imports = dict(imports or {})
-        self.header = header
-        self.specifier = specifier or "-".join(plan.module).replace("_", "-")
+        self.header = header or f'"{module_file_stem(plan.module)}.h"'
+        self.specifier = specifier or module_file_stem(plan.module)
         self.glue = WasmProfile.merge(plan, self.imports)
         self.layout = PackedListLayout(self.glue, span, "WASM")
         self.contract = contract_words(plan)
@@ -206,7 +206,9 @@ class WasmProfile:
         environment.filters["wasm_default"] = wasm_default
         script = WasmProfile.script_plan(plan)
         plans = {"cpp": plan, "mjs": script, "d.mts": script}
-        return {f"polyglue-wasm.{extension}": environment.get_template(f"wasm/bindings.{extension}.jinja").render(plan=plans[extension], profile=self).encode("utf-8") for extension in plans}
+        stem = module_file_stem(plan.module)
+        names = {"cpp": f"{stem}-wasm.cpp", "mjs": f"{stem}.mjs", "d.mts": f"{stem}.d.mts"}
+        return {names[extension]: environment.get_template(f"wasm/bindings.{extension}.jinja").render(plan=plans[extension], profile=self).encode("utf-8") for extension in plans}
 
     # JavaScript has no generic records, so the script side names each concrete instance after its C name, and the C++ glue keeps the C++ names.
     @staticmethod

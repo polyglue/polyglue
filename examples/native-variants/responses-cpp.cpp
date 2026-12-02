@@ -6,7 +6,7 @@
 #include <string>
 #include <variant>
 
-#include "polyglue-native.hpp"
+#include "replies.hpp"
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -81,11 +81,11 @@ int main() {
 
     // The C ABI checks each value that reaches it, so C callers get the same validation as the generated proxy.
     polyglue_token owner{};
-    CHECK(polyglue_service_get(polyglue_replies_interface_service_service_key(), &owner) == POLYGLUE_OK);
-    polyglue_replies_variant_flag invalid{};
+    CHECK(polyglue_service_get(replies_service_service_key(), &owner) == POLYGLUE_OK);
+    replies_flag invalid{};
     invalid.tag = 9;
-    polyglue_replies_variant_flag result{};
-    CHECK(polyglue_replies_call_service_toggle(owner, invalid, &result, nullptr) == POLYGLUE_INVALID_ARGUMENT);
+    replies_flag result{};
+    CHECK(replies_service_toggle(owner, invalid, &result, nullptr) == POLYGLUE_INVALID_ARGUMENT);
 
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     polyglue::ServiceRegistry::clear<replies::Service>();

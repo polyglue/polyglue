@@ -8,4 +8,4 @@ targets:
     namespace: app::kitchen
   objc:
     module: KitchenBindings
-    prefix: PolyGlueKitchen
+    prefix: Kitchen

@@ -4,7 +4,7 @@
 
 #include <polyglue/service-registry.hpp>
 
-#include "polyglue-native.hpp"
+#include "messages.hpp"
 #include "values-fixture.h"
 #include "values-interop.h"
 
@@ -16,7 +16,7 @@ int main() {
     value_fixture fixture{};
     REQUIRE(polyglue_runtime_context(&context) == POLYGLUE_OK);
     REQUIRE(bind_c_store(context, &fixture, &cOwner) == POLYGLUE_OK);
-    REQUIRE(polyglue_service_set(polyglue_messages_interface_store_service_key(), cOwner) == POLYGLUE_OK);
+    REQUIRE(polyglue_service_set(messages_store_service_key(), cOwner) == POLYGLUE_OK);
 
     auto consumer = polyglue::ServiceRegistry::get<messages::Store>();
     const std::string text("\xc3\xa9\x00\xf0\x9f\x92\xa1", 7);

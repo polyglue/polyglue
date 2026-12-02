@@ -28,7 +28,7 @@ def generated_inventory(tmp_path):
     (tmp_path / "main.idl").write_text(SOURCE, encoding="utf-8")
     output = tmp_path / "generated"
     Compiler.from_file(config).generate("cpp", output)
-    return json.loads((output / "polyglue-abi.json").read_text(encoding="utf-8")), (output / "polyglue-native.h").read_text(encoding="utf-8")
+    return json.loads((output / "polyglue-abi.json").read_text(encoding="utf-8")), (output / "demo.h").read_text(encoding="utf-8")
 
 
 def test_inventory_records_width_alignment_offset_ownership_and_tags(tmp_path):
@@ -37,19 +37,19 @@ def test_inventory_records_width_alignment_offset_ownership_and_tags(tmp_path):
 
     assert inventory["status"] == "planned"
     assert [profile["name"] for profile in inventory["profiles"]] == ["p64", "p32"]
-    assert types["polyglue_demo_enum_state"]["tags"] == [-2, 1]
-    assert types["polyglue_demo_flags_rights"]["mask"] == [5]
-    assert types["polyglue_demo_value_inner"]["ownership"] == "value"
-    inner = types["polyglue_demo_value_inner"]["layouts"]["p64"]
+    assert types["demo_state"]["tags"] == [-2, 1]
+    assert types["demo_rights"]["mask"] == [5]
+    assert types["demo_inner"]["ownership"] == "value"
+    inner = types["demo_inner"]["layouts"]["p64"]
     assert (inner["size"], inner["alignment"]) == (24, 8)
     assert [(field["name"], field["type"], field["offset"], field["size"], field["alignment"]) for field in inner["fields"]] == [("flag", "uint8_t", 0, 1, 1), ("small", "int8_t", 1, 1, 1), ("wide", "uint64_t", 8, 8, 8), ("ratio", "float", 16, 4, 4)]
-    assert (types["polyglue_demo_value_item"]["ownership"], types["polyglue_owned_polyglue_demo_value_item"]["ownership"]) == ("borrowed", "owned")
-    assert [field["offset"] for field in types["polyglue_demo_array_int16"]["layouts"]["p32"]["fields"]] == [0, 8]
-    assert types["polyglue_demo_optional_value_inner"]["tags"] == [0, 1]
-    assert types["polyglue_demo_interface_store_table"]["layouts"]["p32"]["size"] == 24
+    assert (types["demo_item"]["ownership"], types["demo_item_owned"]["ownership"]) == ("borrowed", "owned")
+    assert [field["offset"] for field in types["demo_array_int16"]["layouts"]["p32"]["fields"]] == [0, 8]
+    assert types["demo_optional_inner"]["tags"] == [0, 1]
+    assert types["demo_store_table"]["layouts"]["p32"]["size"] == 24
     assert {entry["kind"] for entry in inventory["types"]} == {"enum", "flags", "array", "list", "record", "optional", "result", "table"}
     assert "#if UINTPTR_MAX == UINT64_MAX\n" in header
-    assert 'POLYGLUE_DEMO_NATIVE_STATIC_ASSERT(offsetof(polyglue_demo_value_inner, wide) == 8u, "polyglue_demo_value_inner.wide offset");' in header
+    assert 'DEMO_NATIVE_STATIC_ASSERT(offsetof(demo_inner, wide) == 8u, "demo_inner.wide offset");' in header
 
 
 def test_host_ffi_layouts_match_the_inventory(tmp_path):

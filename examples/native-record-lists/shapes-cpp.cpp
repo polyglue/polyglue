@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "polyglue-native.hpp"
+#include "drawing.hpp"
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -86,11 +86,11 @@ int main() {
 
     // The C ABI checks each value that reaches it, so C callers get the same validation as the generated proxy.
     polyglue_token owner{};
-    CHECK(polyglue_service_get(polyglue_drawing_interface_canvas_service_key(), &owner) == POLYGLUE_OK);
-    polyglue_drawing_value_point points[2] = {{1, 1}, {2, 2}};
+    CHECK(polyglue_service_get(drawing_canvas_service_key(), &owner) == POLYGLUE_OK);
+    drawing_point points[2] = {{1, 1}, {2, 2}};
     int64_t total = 0;
-    CHECK(polyglue_drawing_call_canvas_total(owner, polyglue_drawing_list_value_point{points, 2}, &total, nullptr) == POLYGLUE_OK && total == 6);
-    CHECK(polyglue_drawing_call_canvas_total(owner, polyglue_drawing_list_value_point{nullptr, 1}, &total, nullptr) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(drawing_canvas_total(owner, drawing_list_point{points, 2}, &total, nullptr) == POLYGLUE_OK && total == 6);
+    CHECK(drawing_canvas_total(owner, drawing_list_point{nullptr, 1}, &total, nullptr) == POLYGLUE_INVALID_ARGUMENT);
 
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     polyglue::ServiceRegistry::clear<drawing::Canvas>();

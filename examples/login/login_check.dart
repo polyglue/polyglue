@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:polyglue_generated_auth/polyglue_generated_auth.dart';
+import 'package:auth/auth.dart';
 import 'package:polyglue_login_example/login_session.dart';
 
 void check(bool condition, String message) {

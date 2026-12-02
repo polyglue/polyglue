@@ -10,7 +10,7 @@ endif()
 add_subdirectory("${POLYGLUE_DART_BUNDLE}/support" support)
 include("${POLYGLUE_DART_BUNDLE}/support/dart/dart-target.cmake")
 
-add_library(login-dart SHARED login-provider.cpp http-login-worker.cpp "${POLYGLUE_DART_BUNDLE}/polyglue-dart.cpp")
+add_library(login-dart SHARED login-provider.cpp http-login-worker.cpp "${POLYGLUE_DART_BUNDLE}/auth-dart.cpp")
 target_include_directories(login-dart PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_DART_BUNDLE}")
 if(MSVC)
     target_compile_options(login-dart PRIVATE /W4 /WX)

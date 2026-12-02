@@ -8,10 +8,10 @@ PolyGlue generates C# for .NET 11. Your C# code calls C++ objects directly, pass
 
 - `csharp/`: one `.cs` file per record, enum, flags and interface, plus a few internal helper files.
 - `support/csharp/runtime/`: the C# runtime, such as `ServiceRegistry` and `PolyGlueException`.
-- `polyglue-csharp.cpp`: the native glue that C# calls with P/Invoke.
+- `ledger-csharp.cpp`: the native glue that C# calls with P/Invoke.
 - `support/`: the native runtime sources.
 
-C# does not load C++ code by itself. You build one native library that contains your C++ code, the C++ static operations file from the `cpp` target and `polyglue-csharp.cpp`. The generated C# loads that library by name.
+C# does not load C++ code by itself. You build one native library that contains your C++ code, the C++ static operations file from the `cpp` target and `ledger-csharp.cpp`. The generated C# loads that library by name.
 
 ## Configure
 
@@ -42,7 +42,7 @@ cmake -S examples/csharp/cpp -B build/csharp-ledger/native -DPOLYGLUE_CPP_BUNDLE
 cmake --build build/csharp-ledger/native --config Release
 ```
 
-The [example CMake file](../../examples/csharp/cpp/CMakeLists.txt) shows the library: your C++ sources, `polyglue-native.cpp` from the `cpp` bundle and `polyglue-csharp.cpp` from the `csharp` bundle, linked with `polyglue::csharp`. Its output name is the library name above.
+The [example CMake file](../../examples/csharp/cpp/CMakeLists.txt) shows the library: your C++ sources, `ledger.cpp` from the `cpp` bundle and `ledger-csharp.cpp` from the `csharp` bundle, linked with `polyglue::csharp`. Its output name is the library name above.
 
 Add the generated sources to your project and copy the native library next to the program. The project needs unsafe code, because the generated code passes pointers to native code:
 

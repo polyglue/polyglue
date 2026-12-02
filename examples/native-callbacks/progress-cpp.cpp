@@ -9,7 +9,7 @@
 #include <thread>
 #include <utility>
 
-#include "polyglue-native.hpp"
+#include "transfers.hpp"
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -145,20 +145,20 @@ class CallbackChecks {
         polyglue_token progress{};
         CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
         CHECK(polyglue_context_attach(context, &caller, &callerAttachment) == POLYGLUE_OK);
-        CHECK(polyglue_service_get(polyglue_transfers_interface_downloader_service_key(), &downloader) == POLYGLUE_OK);
-        static const polyglue_transfers_callback_progress_table table = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_transfers_callback_progress_table)}, cProgress};
-        CHECK(polyglue_transfers_callback_progress_bind(callerAttachment, &table, nullptr, cDestroy, &progress) == POLYGLUE_OK);
+        CHECK(polyglue_service_get(transfers_downloader_service_key(), &downloader) == POLYGLUE_OK);
+        static const transfers_progress_table table = {{POLYGLUE_ABI_VERSION, sizeof(transfers_progress_table)}, cProgress};
+        CHECK(transfers_progress_bind(callerAttachment, &table, nullptr, cDestroy, &progress) == POLYGLUE_OK);
 
         int64_t done = 0;
-        CHECK(polyglue_transfers_call_downloader_run(downloader, 3, progress, &done, nullptr) == POLYGLUE_OK && done == 3 && cProgressCalls == 3);
+        CHECK(transfers_downloader_run(downloader, 3, progress, &done, nullptr) == POLYGLUE_OK && done == 3 && cProgressCalls == 3);
 
         int32_t status = POLYGLUE_OK;
-        CHECK(polyglue_transfers_call_downloader_elsewhere(downloader, progress, &status, nullptr) == POLYGLUE_OK && status == POLYGLUE_WRONG_EXECUTOR && cProgressCalls == 3);
+        CHECK(transfers_downloader_elsewhere(downloader, progress, &status, nullptr) == POLYGLUE_OK && status == POLYGLUE_WRONG_EXECUTOR && cProgressCalls == 3);
 
         std::thread([downloader] {
             int64_t remote = 0;
             polyglue_token empty{};
-            CHECK(polyglue_transfers_call_downloader_run(downloader, 1, empty, &remote, nullptr) == POLYGLUE_INVALID_ARGUMENT);
+            CHECK(transfers_downloader_run(downloader, 1, empty, &remote, nullptr) == POLYGLUE_INVALID_ARGUMENT);
         }).join();
 
         CHECK(polyglue_provider_release(progress) == POLYGLUE_OK);

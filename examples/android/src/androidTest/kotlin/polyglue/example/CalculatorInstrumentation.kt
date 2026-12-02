@@ -3,11 +3,11 @@ package polyglue.example
 import android.app.Activity
 import android.app.Instrumentation
 import android.os.Bundle
-import polyglue.generated.calculator.Calculator
-import polyglue.generated.calculator.clear
-import polyglue.generated.calculator.get
-import polyglue.generated.calculator.set
-import polyglue.generated.calculator.Operands
+import calculator.Calculator
+import calculator.clear
+import calculator.get
+import calculator.set
+import calculator.Operands
 import polyglue.example.modes_bindings.Access
 import polyglue.example.modes_bindings.Configuration
 import polyglue.example.modes_bindings.Envelope

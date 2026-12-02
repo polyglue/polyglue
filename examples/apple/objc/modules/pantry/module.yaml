@@ -7,5 +7,5 @@ targets:
     include_prefix: app/pantry
   objc:
     module: PantryBindings
-    prefix: PolyGluePantry
+    prefix: Pantry
     include_prefix: app/pantry

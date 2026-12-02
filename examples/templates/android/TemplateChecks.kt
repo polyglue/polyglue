@@ -1,7 +1,7 @@
 package polyglue.example
 
-import polyglue.generated.stamps.Point
-import polyglue.generated.stamps.PointTemplate
+import stamps.Point
+import stamps.PointTemplate
 
 internal object TemplateChecks {
     fun verify() {

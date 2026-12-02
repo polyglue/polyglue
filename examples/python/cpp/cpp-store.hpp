@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
-#include <polyglue-native.hpp>
+#include <atelier.hpp>
 #include <string>
 
 namespace atelier {

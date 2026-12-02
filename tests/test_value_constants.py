@@ -28,15 +28,15 @@ def project(root: Path, source: str) -> Path:
 def test_optional_and_bytes_constants_keep_exact_values_in_c_and_cpp(tmp_path):
     compiler = Compiler.from_file(project(tmp_path / "input", SOURCE))
     compiler.generate("cpp", tmp_path / "out")
-    header = (tmp_path / "out" / "polyglue-native.h").read_text(encoding="utf-8")
-    cpp = (tmp_path / "out" / "polyglue-native.hpp").read_text(encoding="utf-8")
+    header = (tmp_path / "out" / "demo.h").read_text(encoding="utf-8")
+    cpp = (tmp_path / "out" / "demo.hpp").read_text(encoding="utf-8")
 
-    assert 'static const polyglue_bytes_view POLYGLUE_DEMO_BLOB = { (const uint8_t *)"a\\000\\377", UINT64_C(3) };' in header
-    assert "static const polyglue_demo_optional_int32 POLYGLUE_DEMO_NOTHING = POLYGLUE_DEMO_NATIVE_ZERO;" in header
-    assert "static const polyglue_demo_optional_float64 POLYGLUE_DEMO_RATE = { 1, (-0x0.0p+0) };" in header
-    assert "static const polyglue_demo_optional_int64 POLYGLUE_DEMO_LOW = { 1, INT64_MIN };" in header
-    assert 'static const polyglue_demo_optional_bytes POLYGLUE_DEMO_PACKET = { 1, { (const uint8_t *)"\\001\\002", UINT64_C(2) } };' in header
-    assert header.index("typedef struct polyglue_demo_optional_int32 {") < header.index("POLYGLUE_DEMO_NOTHING =")
+    assert 'static const polyglue_bytes_view DEMO_BLOB = { (const uint8_t *)"a\\000\\377", UINT64_C(3) };' in header
+    assert "static const demo_optional_int32 DEMO_NOTHING = DEMO_NATIVE_ZERO;" in header
+    assert "static const demo_optional_float64 DEMO_RATE = { 1, (-0x0.0p+0) };" in header
+    assert "static const demo_optional_int64 DEMO_LOW = { 1, INT64_MIN };" in header
+    assert 'static const demo_optional_bytes DEMO_PACKET = { 1, { (const uint8_t *)"\\001\\002", UINT64_C(2) } };' in header
+    assert header.index("typedef struct demo_optional_int32 {") < header.index("DEMO_NOTHING =")
     assert "inline const ::std::vector<::std::uint8_t> BLOB = ::std::vector<::std::uint8_t>{UINT8_C(97), UINT8_C(0), UINT8_C(255)};" in cpp
     assert "inline const ::std::vector<::std::uint8_t> EMPTY = ::std::vector<::std::uint8_t>{};" in cpp
     assert "inline constexpr ::std::optional<int32_t> NOTHING{};" in cpp and "inline constexpr ::std::optional<int32_t> SOME{ INT32_C(5) };" in cpp
