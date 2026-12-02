@@ -11,6 +11,10 @@ std::int32_t app::shelter::Shelter::alive() {
     return CppShelter::alive();
 }
 
+std::int32_t app::shelter::Shelter::walking() {
+    return CppShelter::walking();
+}
+
 std::shared_ptr<app::shelter::Clinic> app::shelter::Clinic::create() {
     return Clinic::wrap(std::make_shared<CppClinic>());
 }

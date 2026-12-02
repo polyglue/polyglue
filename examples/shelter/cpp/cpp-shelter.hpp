@@ -80,6 +80,11 @@ class CppShelter final : public Shelter {
         return storedAlive.load();
     }
 
+    // The walk producers still running, so a check can prove that a stream Kotlin dropped without collecting it released its source and stopped its producer.
+    static std::int32_t walking() noexcept {
+        return storedWalking.load();
+    }
+
     std::string describe(std::shared_ptr<Animal> animal) override {
         return animal->name() + " has " + std::to_string(animal->legs()) + " legs";
     }
@@ -119,14 +124,18 @@ class CppShelter final : public Shelter {
     Walks walks(int32_t count) override {
         auto [producer, source] = Walks::create(2);
 
+        ++storedWalking;
+
         workers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
                 if (producer.send(Visit{"walk " + std::to_string(index), index}) != polyglue::Status::Ok) {
+                    --storedWalking;
                     return;
                 }
             }
 
             (void)producer.end();
+            --storedWalking;
         });
 
         return std::move(source);
@@ -141,6 +150,7 @@ class CppShelter final : public Shelter {
    private:
     std::vector<std::thread> workers;
     static inline std::atomic<std::int32_t> storedAlive{0};
+    static inline std::atomic<std::int32_t> storedWalking{0};
 };
 
 // Checks declared tokens: a cancelled token never reaches checkup, treat keeps one start pending until its token cancels, and ask lends its token to a Kotlin watch.

@@ -6,7 +6,7 @@
 
 namespace polyglue_jni = polyglue::jni;
 
-// Kotlin subscribes to a stream source it owns, and the source ticket is released whether or not the subscription succeeds.
+// Kotlin subscribes to a stream source it hands over, and the source ticket is released whether or not the subscription succeeds. A source that is never subscribed is released through nativeRelease when the collector frees its flow.
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeSubscribe(JNIEnv* env, jclass, jlongArray source, jlongArray output) {
     polyglue_token ticket{};
 

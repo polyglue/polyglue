@@ -552,7 +552,7 @@ A token passed to C++ grants no cancel authority. A call with a token that is al
 
 ### Streams
 
-A synchronous operation that returns `Stream<T>` returns a `Flow<T>`. Collect it once: each item is requested only after the previous one reached the collector, a collector that stops early, such as with `take(2)`, cancels the producer, and an end with a failure throws its status.
+A synchronous operation that returns `Stream<T>` returns a `Flow<T>`. Collect it once: each item is requested only after the previous one reached the collector, a collector that stops early, such as with `take(2)`, cancels the producer, and an end with a failure throws its status. A flow you never collect releases its stream when the garbage collector frees it, and the producer then stops.
 
 ```kotlin
 val walks = shelter.walks(5).toList()

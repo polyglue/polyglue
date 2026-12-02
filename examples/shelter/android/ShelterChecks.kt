@@ -164,6 +164,22 @@ internal object ShelterChecks {
             val failure = runCatching { shelter.refusals().toList() }.exceptionOrNull() as? PolyGlueRuntimeError
             check(failure?.status == PolyGlueStatus.ProviderFailed)
         }
+
+        verifyDroppedStream(shelter)
+    }
+
+    // A flow dropped without a collector still owns its source, so the collector releases it and the C++ producer that waits for demand stops.
+    private fun verifyDroppedStream(shelter: Shelter) {
+        awaitCollected("Earlier walks end before the dropped flow is counted") { Shelter.walking() == 0 }
+
+        dropWalks(shelter)
+        check(Shelter.walking() == 1)
+        awaitCollected("Collecting a dropped flow releases its C++ stream source") { Shelter.walking() == 0 }
+    }
+
+    // The flow lives only in this function, so nothing refers to it once the function returns.
+    private fun dropWalks(shelter: Shelter) {
+        shelter.walks(1_000)
     }
 
     // A declared token reaches C++ without cancel authority, a later cancellation ends the pending start, and a cancelled token never enters the provider.

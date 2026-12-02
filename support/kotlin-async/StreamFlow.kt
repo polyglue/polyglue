@@ -9,9 +9,15 @@ internal object StreamFlow {
     private const val ITEM = 1
     private const val END = 2
 
-    internal fun <T> flow(source: LongArray, take: (LongArray) -> StreamEvent<T>): Flow<T> = flow {
+    // The flow owns the source until a collector subscribes, so the garbage collector releases the source of a flow that is dropped without being collected. Subscribing consumes the source, so a flow is collected once and a second collection fails with a stale handle.
+    internal fun <T> flow(source: LongArray, take: (LongArray) -> StreamEvent<T>): Flow<T> {
+        val owner = PolyGlueHandle(source, ::nativeRelease)
+        return collect(owner, take)
+    }
+
+    private fun <T> collect(owner: PolyGlueHandle, take: (LongArray) -> StreamEvent<T>): Flow<T> = flow {
         val subscription = LongArray(4)
-        PolyGlueRuntimeError.check(nativeSubscribe(source, subscription))
+        PolyGlueRuntimeError.check(nativeSubscribe(owner.transfer(), subscription))
         val events = Channel<Unit>(Channel.CONFLATED)
         val wake = StreamWake(events)
         var ended = false
