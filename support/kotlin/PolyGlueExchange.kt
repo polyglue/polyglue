@@ -5,8 +5,8 @@ internal class PolyGlueExchange private constructor(internal val implementation:
     // The providers bound for the call, which the exchange releases once the call has returned.
     internal val lent = ArrayList<PolyGlueProvider>()
 
-    // The references a caller lends from its arguments. Holding them keeps their owner words reachable until the call returns, so the collector cannot release them during the call.
-    internal val held = ArrayList<PolyGlueProvider>()
+    // The references, data, tokens and values holding them that a caller passes. Holding them keeps their owner words reachable until the call returns, so the collector cannot release them during the call.
+    internal val held = ArrayList<Any>()
 
     internal fun release() {
         lent.forEach { it.release() }

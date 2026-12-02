@@ -17,6 +17,7 @@ object CameraChecks {
         verifyFixture(processor, FrameLayout(2, 2, 12, PixelFormat.Rgba8))
         verifyFixture(processor, FrameLayout(3, 3, 13, PixelFormat.Bgra8))
         verifyInvalid(processor)
+        verifyRelease(processor)
 
         println("Kotlin camera passed")
     }
@@ -25,31 +26,21 @@ object CameraChecks {
         val pixels = fixture(layout)
         val expected = reference(layout, pixels)
 
-        PolyGlueData.copyOf(pixels).use { owner ->
-            val before = copies()
-            processor.processInPlace(layout, owner)
-            check(copies() == before && owner.toByteArray().contentEquals(expected)) { "in place without a copy" }
-        }
+        val inPlace = PolyGlueData.copyOf(pixels)
+        val before = copies()
+        processor.processInPlace(layout, inPlace)
+        check(copies() == before && inPlace.toByteArray().contentEquals(expected)) { "in place without a copy" }
 
-        PolyGlueData.copyOf(pixels).use { owner ->
-            val before = copies()
+        val source = PolyGlueData.copyOf(pixels)
+        val viewed = copies()
+        val converted = processor.process(layout, source)
+        check(copies() == viewed + 1 && converted.toByteArray().contentEquals(expected)) { "one copy from a view" }
+        check(source.toByteArray().contentEquals(pixels)) { "a read view leaves the source unchanged" }
 
-            processor.process(layout, owner).use { converted ->
-                check(copies() == before + 1 && converted.toByteArray().contentEquals(expected)) { "one copy from a view" }
-            }
-
-            check(owner.toByteArray().contentEquals(pixels)) { "a read view leaves the source unchanged" }
-        }
-
-        PolyGlueData.copyOf(pixels).use { owner ->
-            val frame = CameraFrame(layout, java.time.Instant.ofEpochSecond(1_700_000_000), owner)
-            val before = copies()
-            val converted = processor.grayscale(frame)
-
-            converted.data.use { result ->
-                check(copies() == before + 1 && result.toByteArray().contentEquals(expected) && converted.capturedAt == frame.capturedAt) { "one copy for a frame" }
-            }
-        }
+        val frame = CameraFrame(layout, java.time.Instant.ofEpochSecond(1_700_000_000), PolyGlueData.copyOf(pixels))
+        val framed = copies()
+        val gray = processor.grayscale(frame)
+        check(copies() == framed + 1 && gray.data.toByteArray().contentEquals(expected) && gray.capturedAt == frame.capturedAt) { "one copy for a frame" }
     }
 
     // A frame that does not fit its layout is rejected before C++ writes a single byte.
@@ -57,12 +48,48 @@ object CameraChecks {
         val layouts = listOf(FrameLayout(2, 2, 5, PixelFormat.Rgb8), FrameLayout(2, 2, 8, PixelFormat.Rgba8), FrameLayout(0, 1, 3, PixelFormat.Rgb8))
 
         for (layout in layouts) {
-            PolyGlueData.allocate(12).use { owner ->
-                val failure = runCatching { processor.processInPlace(layout, owner) }.exceptionOrNull()
-                check(failure is PolyGlueRuntimeError && failure.status == PolyGlueStatus.InvalidArgument) { "an invalid frame is rejected" }
-                check(owner.toByteArray().all { byte -> byte == 0.toByte() }) { "an invalid frame is never written" }
-            }
+            val owner = PolyGlueData.allocate(12)
+            check(status { processor.processInPlace(layout, owner) } == PolyGlueStatus.InvalidArgument) { "an invalid frame is rejected" }
+            check(owner.toByteArray().all { byte -> byte == 0.toByte() }) { "an invalid frame is never written" }
         }
+    }
+
+    // Storage accepts a write only while one reference owns it. A slice the check drops keeps the storage shared until the collector releases the slice, and release() ends the sharing at once.
+    private fun verifyRelease(processor: ImageProcessor) {
+        val layout = FrameLayout(4, 3, 12, PixelFormat.Rgb8)
+        val owner = PolyGlueData.copyOf(fixture(layout))
+        dropSlice(owner)
+        awaitCollected("Collecting a dropped slice releases its storage reference") { status { processor.processInPlace(layout, owner) } == null }
+
+        val slice = owner.slice(0, 4)
+        check(status { processor.processInPlace(layout, owner) } == PolyGlueStatus.InvalidState) { "a live slice shares the storage" }
+        slice.release()
+        slice.release()
+        check(status { processor.processInPlace(layout, owner) } == null) { "release() ends the sharing at once" }
+        check(status { slice.toByteArray() } == PolyGlueStatus.StaleHandle) { "a released reference is stale" }
+    }
+
+    // The slice is made in its own frame, so nothing on the caller's stack keeps it reachable.
+    private fun dropSlice(owner: PolyGlueData) {
+        check(owner.slice(0, 4).size == 4L)
+    }
+
+    // The collector runs when the runtime decides, so the check asks for it until the condition holds or the time runs out.
+    private fun awaitCollected(message: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + 10_000_000_000L
+
+        while (!condition()) {
+            check(System.nanoTime() < deadline) { message }
+            Runtime.getRuntime().gc()
+            Thread.sleep(10)
+        }
+    }
+
+    private fun status(action: () -> Unit): PolyGlueStatus? = try {
+        action()
+        null
+    } catch (error: PolyGlueRuntimeError) {
+        error.status
     }
 
     private fun copies(): Long = PolyGlueData.copyCount()[0]

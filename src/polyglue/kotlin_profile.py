@@ -340,6 +340,11 @@ class KotlinProfile:
     def operations(interface: NativeInterface) -> tuple[NativeOperation, ...]:
         return interface.operations + tuple(operation for ancestor in interface.ancestors for operation in ancestor.operations)
 
+    # A caller passes only the words of a cancellation token or DataRef, so its exchange holds each argument that owns one, or a record holding one, until the call returns and the collector cannot release it during the call.
+    @staticmethod
+    def held(operation: NativeOperation) -> list[NativeField]:
+        return [argument for argument in operation.arguments if argument.type.cancellation or argument.type.buffer or argument.type.captures_buffers]
+
     # Kotlin collects a stream an operation returns synchronously, item by item. An async start keeps its own result and a Kotlin implementation would have to produce the stream, so both need another language.
     @staticmethod
     def check_streams(plan: NativePlan, span: SourceSpan) -> None:
@@ -615,7 +620,7 @@ class KotlinProfile:
         if native_type.interface:
             return f"{self.binding(native_type)}.write({value}, {exchange}).copyInto({words}, {offset})"
 
-        # A Kotlin caller lends its token for the call, and the runtime retains it when the operation keeps observing. A DataRef or view is lent the same way, and native code retains a DataRef it keeps.
+        # A Kotlin caller lends its token for the call, and the runtime retains it when the operation keeps observing. A DataRef or view is lent the same way, and native code retains a DataRef it keeps. The call's exchange holds the owner of these words until the call returns.
         if native_type.cancellation or native_type.buffer:
             return f"{value}.borrow().copyInto({words}, {offset})"
 

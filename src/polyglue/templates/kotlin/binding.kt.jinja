@@ -1,8 +1,12 @@
 {% include "kotlin/package.kt.jinja" %}
 {% macro call_body(operation, invoke) %}
 {% set lends = operation.arguments | selectattr("type.captures_providers") | list %}
-{% set exchanges = lends or operation.result.captures_providers %}
+{% set held = profile.held(operation) %}
+{% set exchanges = lends or held or operation.result.captures_providers %}
 {% set core %}
+{% for arg in held %}
+polyglueExchange.held.add(`{{ arg.cpp_name }}`)
+{% endfor %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "polyglueInput", offset, "polyglueInputBytes", "1") }}
 {% endfor %}
@@ -23,9 +27,9 @@ try {
 } finally {
     polyglueExchange.release()
 }
-{% else %}
+{%- else %}
 {{ core | trim }}
-{% endif %}
+{%- endif %}
 {%- endmacro %}
 
 {% if interface.has_async %}
@@ -216,6 +220,9 @@ internal object {{ profile.binding(interface) }} {
             val polyglueInput = kotlin.LongArray({{ profile.layout.field_width(operation.arguments) }})
             val polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
 {% set async_core %}
+{% for arg in profile.held(operation) %}
+polyglueExchange.held.add(`{{ arg.cpp_name }}`)
+{% endfor %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "polyglueInput", offset, "polyglueInputBytes", "1") }}
 {% endfor %}
@@ -224,8 +231,8 @@ return polyglue.support.AsyncConsumer.await(context, {% if declared %}`{{ declar
     nativeStart(context.token, owner.borrow(), token, {{ loop.index0 }}, polyglueInput, polyglueInputBytes, consumer)
 }
 {% endset %}
-{% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list %}
-            // The runtime retains lent references when the operation starts, and the exchange releases the providers lent for it once the result arrives.
+{% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list or profile.held(operation) %}
+            // The runtime retains lent references and tokens when the operation starts, and the exchange holds the arguments and releases the providers lent for it once the result arrives.
             val polyglueExchange = polyglue.support.PolyGlueExchange.caller()
 
             try {

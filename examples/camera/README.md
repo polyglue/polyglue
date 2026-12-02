@@ -27,7 +27,7 @@ The same fixtures and copy counts run from three managed languages:
 
 - [swift/CameraCheck.swift](swift/CameraCheck.swift) passes `Data` and `inout Data` views and a `PolyGlueData` frame. The `Buffers` step of `swift.yml` builds it.
 - [../apple/objc/camera/camera-check.m](../apple/objc/camera/camera-check.m) passes `NSData`, `NSMutableData` and a `PolyGlueObjcData` frame. The `Buffers` step of `objective-c.yml` builds it.
-- [kotlin/CameraChecks.kt](kotlin/CameraChecks.kt) passes `PolyGlueData` owners that the JNI glue lends to C++ under a scoped lease. The desktop JVM job of `kotlin.yml` runs it with CheckJNI through [examples/jvm](../jvm).
+- [kotlin/CameraChecks.kt](kotlin/CameraChecks.kt) passes `PolyGlueData` owners that the JNI glue lends to C++ under a scoped lease, and checks that the collector and `release()` free a slice that shares the storage. The desktop JVM job of `kotlin.yml` runs it with CheckJNI through [examples/jvm](../jvm).
 
 ## What is not covered
 

@@ -1440,7 +1440,8 @@ let value = try worker.slow(token: source.token)
 🤖 **Kotlin**
 
 ```kotlin
-CancellationSource().use { source -> worker.slow(source.token()) }
+val source = CancellationSource()
+val value = worker.slow(source.token())
 ```
 
 🟨 **JavaScript / TypeScript**

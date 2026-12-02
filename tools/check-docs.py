@@ -11,7 +11,7 @@ from pathlib import Path
 
 from polyglue.cli import command_parser
 
-IGNORED_PARTS = {".git", ".venv", "build", "dist", "node_modules", ".dart_tool", ".gradle", ".cxx"}
+IGNORED_PARTS = {".git", ".venv", "build", "dist", "tmp", "node_modules", ".dart_tool", ".gradle", ".cxx"}
 SHELL_LABELS = {"bash", "sh", "shell", "console"}
 LINK = re.compile(r"(?<!\\)!?\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")

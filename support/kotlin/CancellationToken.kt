@@ -3,9 +3,9 @@ package polyglue.support
 /**
  * Observes cooperative cancellation without the right to cancel.
  *
- * A token Kotlin receives in an implementation is lent for that call. Call [retain] to keep observing after the call returns.
+ * The collector releases a token Kotlin owns once nothing refers to it, and [release] releases it at once. A token Kotlin receives in an implementation is lent for that call. Call [retain] to keep observing after the call returns.
  */
-public class CancellationToken internal constructor(private var handle: LongArray?, private val owning: Boolean) : AutoCloseable {
+public class CancellationToken private constructor(private val handle: PolyGlueHandle) {
     /** Whether the source requested cancellation. */
     public val isCancelled: Boolean
         get() {
@@ -14,32 +14,24 @@ public class CancellationToken internal constructor(private var handle: LongArra
             return requested[0] != 0
         }
 
-    /** A token that keeps observing the same source until it is closed. */
+    /** A token that keeps observing the same source until it is released. */
     public fun retain(): CancellationToken {
-        val retained = LongArray(4)
-        PolyGlueRuntimeError.check(nativeRetain(borrow(), retained))
-        return CancellationToken(retained, owning = true)
+        val borrowed = borrow()
+        return owning { retained -> nativeRetain(borrowed, retained) }
     }
 
-    override fun close() {
-        val released = synchronized(this) {
-            val previous = handle
-            handle = null
-            previous
-        }
-
-        if (released != null && owning) {
-            PolyGlueRuntimeError.check(nativeRelease(released))
-        }
+    /** Releases this token at once. It never cancels. A second call does nothing, and a later use fails with a stale handle. Releasing a lent token only ends its use in Kotlin. */
+    public fun release() {
+        handle.release()
     }
 
-    internal fun borrow(): LongArray = synchronized(this) {
-        handle ?: throw PolyGlueRuntimeError(PolyGlueStatus.StaleHandle)
-    }
+    internal fun borrow(): LongArray = handle.borrow()
 
     internal companion object {
-        // Borrows a token that native code lends for one call. The caller keeps ownership, so closing the lease releases nothing.
-        internal fun lease(words: LongArray, offset: Int): CancellationToken = CancellationToken(words.copyOfRange(offset, offset + 4), owning = false)
+        internal fun owning(create: (LongArray) -> Int): CancellationToken = CancellationToken(PolyGlueHandle.acquire(::nativeRelease, create))
+
+        // Borrows a token that native code lends for one call. The caller keeps ownership, so the lease is never registered and releasing it releases nothing.
+        internal fun lease(words: LongArray, offset: Int): CancellationToken = CancellationToken(PolyGlueHandle(words.copyOfRange(offset, offset + 4), null))
 
         @JvmStatic
         private external fun nativeRequested(token: LongArray, output: IntArray): Int

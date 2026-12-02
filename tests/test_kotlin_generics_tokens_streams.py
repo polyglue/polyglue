@@ -32,6 +32,7 @@ def test_kotlin_lends_declared_tokens_and_leases_them_to_implementations(tmp_pat
 
     assert "suspend fun `treat`(`name`: kotlin.String, `cancellation`: polyglue.support.CancellationToken): kotlin.String" in (directory / "Clinic.kt").read_text(encoding="utf-8")
     assert "`cancellation`.borrow().copyInto(polyglueInput, 1)" in clinic
+    assert clinic.count("polyglueExchange.held.add(`cancellation`)") == 3
     assert "provider.`stopped`(polyglue.support.CancellationToken.lease(input, 0))" in watch
 
 

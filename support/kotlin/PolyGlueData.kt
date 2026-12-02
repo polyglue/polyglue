@@ -4,8 +4,10 @@ package polyglue.support
  * Owns one reference to shared native bytes (section 12).
  *
  * Passing it to a DataRef, DataView or MutableDataView parameter never copies the bytes: native code reads or writes them in place under a scoped lease for the call. A JVM ByteArray lives on a movable heap, so it enters and leaves only through an explicit copy.
+ *
+ * The collector releases the reference once nothing refers to it, and [release] releases it at once.
  */
-public class PolyGlueData internal constructor(private var handle: LongArray?) : AutoCloseable {
+public class PolyGlueData private constructor(private val handle: PolyGlueHandle) {
     /** The number of bytes. */
     public val size: Long
         get() {
@@ -16,9 +18,8 @@ public class PolyGlueData internal constructor(private var handle: LongArray?) :
 
     /** A reference to a range of the same storage, so the bytes are not copied. */
     public fun slice(offset: Long, length: Long): PolyGlueData {
-        val slice = LongArray(4)
-        PolyGlueRuntimeError.check(nativeSlice(borrow(), offset, length, slice))
-        return PolyGlueData(slice)
+        val borrowed = borrow()
+        return owning { slice -> nativeSlice(borrowed, offset, length, slice) }
     }
 
     /** An explicit copy of the bytes into an independent ByteArray. */
@@ -28,38 +29,21 @@ public class PolyGlueData internal constructor(private var handle: LongArray?) :
         return output[0] ?: throw PolyGlueRuntimeError(PolyGlueStatus.InternalError)
     }
 
-    override fun close() {
-        val released = synchronized(this) {
-            val previous = handle
-            handle = null
-            previous
-        }
-
-        if (released != null) {
-            PolyGlueRuntimeError.check(nativeRelease(released))
-        }
+    /** Releases this reference at once. A second call does nothing, and a later use fails with a stale handle. The storage lives on while a slice or native code still refers to it. */
+    public fun release() {
+        handle.release()
     }
 
-    internal fun borrow(): LongArray = synchronized(this) {
-        handle ?: throw PolyGlueRuntimeError(PolyGlueStatus.StaleHandle)
-    }
+    internal fun borrow(): LongArray = handle.borrow()
 
     public companion object {
         /** New zero-filled storage of the given size, owned by the process runtime. */
         @JvmStatic
-        public fun allocate(size: Long): PolyGlueData {
-            val owner = LongArray(4)
-            PolyGlueRuntimeError.check(nativeAllocate(ServiceRegistry.context.token, size, owner))
-            return PolyGlueData(owner)
-        }
+        public fun allocate(size: Long): PolyGlueData = owning { owner -> nativeAllocate(ServiceRegistry.context.token, size, owner) }
 
         /** An explicit snapshot of the bytes. The runtime counts it as one copy. */
         @JvmStatic
-        public fun copyOf(bytes: ByteArray): PolyGlueData {
-            val owner = LongArray(4)
-            PolyGlueRuntimeError.check(nativeCopy(ServiceRegistry.context.token, bytes, owner))
-            return PolyGlueData(owner)
-        }
+        public fun copyOf(bytes: ByteArray): PolyGlueData = owning { owner -> nativeCopy(ServiceRegistry.context.token, bytes, owner) }
 
         /** The copies the runtime has made since the process started, and their total size in bytes, in that order. */
         @JvmStatic
@@ -70,7 +54,9 @@ public class PolyGlueData internal constructor(private var handle: LongArray?) :
         }
 
         // Adopts an owner token that native code transferred, such as a DataRef result.
-        internal fun adopt(words: LongArray, offset: Int): PolyGlueData = PolyGlueData(words.copyOfRange(offset, offset + 4))
+        internal fun adopt(words: LongArray, offset: Int): PolyGlueData = PolyGlueData(PolyGlueHandle(words.copyOfRange(offset, offset + 4), ::nativeRelease))
+
+        private fun owning(create: (LongArray) -> Int): PolyGlueData = PolyGlueData(PolyGlueHandle.acquire(::nativeRelease, create))
 
         @JvmStatic
         private external fun nativeAllocate(context: LongArray, size: Long, output: LongArray): Int

@@ -1,5 +1,6 @@
 package polyglue.example
 
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.take
@@ -121,34 +122,57 @@ internal object ShelterChecks {
     // A declared token reaches C++ without cancel authority, a later cancellation ends the pending start, and a cancelled token never enters the provider.
     private fun verifyCancellation(clinic: Clinic) = runBlocking {
         withTimeout(15_000) {
-            CancellationSource().use { source ->
-                source.token().use { token ->
-                    check(clinic.checkup("rex", token) == "checked rex")
-                    check(clinic.treat("rex", token) == "treated rex")
+            val source = CancellationSource()
+            val token = source.token()
+            check(clinic.checkup("rex", token) == "checked rex")
+            check(clinic.treat("rex", token) == "treated rex")
 
-                    val watch = KotlinWatch()
-                    check(!clinic.ask(watch, token))
+            val watch = KotlinWatch()
+            check(!clinic.ask(watch, token))
 
-                    val pending = async { runCatching { clinic.treat("slow", token) } }
+            val pending = async { runCatching { clinic.treat("slow", token) } }
 
-                    while (!clinic.waiting()) {
-                        delay(1)
-                    }
-
-                    source.cancel()
-                    val failure = pending.await().exceptionOrNull() as? PolyGlueRuntimeError
-                    check(failure?.status == PolyGlueStatus.Cancelled && token.isCancelled)
-                    clinic.drop()
-
-                    val kept = checkNotNull(watch.kept)
-                    check(kept.isCancelled)
-                    kept.close()
-
-                    check(status { clinic.checkup("rex", token) } == PolyGlueStatus.Cancelled)
-                    check(runCatching { clinic.treat("rex", token) }.exceptionOrNull().let { it is PolyGlueRuntimeError && it.status == PolyGlueStatus.Cancelled })
-                }
+            while (!clinic.waiting()) {
+                delay(1)
             }
+
+            source.cancel()
+            val failure = pending.await().exceptionOrNull() as? PolyGlueRuntimeError
+            check(failure?.status == PolyGlueStatus.Cancelled && token.isCancelled)
+            clinic.drop()
+
+            val kept = checkNotNull(watch.kept)
+            check(kept.isCancelled)
+            kept.release()
+
+            check(status { clinic.checkup("rex", token) } == PolyGlueStatus.Cancelled)
+            check(runCatching { clinic.treat("rex", token) }.exceptionOrNull().let { it is PolyGlueRuntimeError && it.status == PolyGlueStatus.Cancelled })
         }
+
+        verifyTokenRelease(clinic)
+    }
+
+    // Releasing a source never cancels its tokens, a released token is stale, and the collector can free a dropped source and token.
+    private fun verifyTokenRelease(clinic: Clinic) {
+        val source = CancellationSource()
+        val token = source.token()
+        source.release()
+        source.release()
+        check(!token.isCancelled && clinic.checkup("rex", token) == "checked rex") { "releasing a source never cancels" }
+        check(status { source.cancel() } == PolyGlueStatus.StaleHandle) { "a released source is stale" }
+        token.release()
+        check(status { clinic.checkup("rex", token) } == PolyGlueStatus.StaleHandle) { "a released token is stale" }
+
+        val dropped = droppedTokens()
+        awaitCollected("Collecting a dropped source and token frees them") { dropped.all { reference -> reference.get() == null } }
+    }
+
+    // The source and token are made in their own frame, so nothing on the caller's stack keeps them reachable.
+    private fun droppedTokens(): List<WeakReference<Any>> {
+        val source = CancellationSource()
+        val token = source.token()
+        check(!token.isCancelled)
+        return listOf(WeakReference(source), WeakReference(token))
     }
 
     private fun status(action: () -> Unit): PolyGlueStatus? = try {

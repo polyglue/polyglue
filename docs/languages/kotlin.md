@@ -493,16 +493,16 @@ Each concrete instance of a generic record is its own Kotlin class, named after 
 
 ### Cancellation tokens
 
-A `CancellationToken` parameter takes a `polyglue.support.CancellationToken`. A `CancellationSource` owns the right to cancel: create a token with `token()`, cancel once with `cancel()` and close both when done. Closing a source does not cancel.
+A `CancellationToken` parameter takes a `polyglue.support.CancellationToken`. A `CancellationSource` owns the right to cancel: create a token with `token()` and cancel once with `cancel()`.
 
 ```kotlin
-CancellationSource().use { source ->
-    source.token().use { token ->
-        clinic.checkup("rex", token)
-        source.cancel()
-    }
-}
+val source = CancellationSource()
+val token = source.token()
+clinic.checkup("rex", token)
+source.cancel()
 ```
+
+The garbage collector frees a source and a token when nothing refers to them. A call that uses a token keeps it until the call returns. `release()` frees one at once, a second call does nothing and a later use throws `PolyGlueStatus.StaleHandle`. Releasing a source never cancels, and its tokens keep observing it.
 
 A token passed to C++ grants no cancel authority. A call with a token that is already cancelled never enters the implementation and throws `PolyGlueStatus.Cancelled`, and cancelling while an async call waits ends it the same way. A Kotlin implementation receives the token lent for its call and checks `isCancelled`, and `retain()` keeps observing after the call. A Kotlin implementation of an async operation observes coroutine cancellation instead, so Kotlin cannot implement an async operation that declares a token.
 
@@ -528,13 +528,14 @@ Your types can reuse the names of PolyGlue support types, such as `ServiceRegist
 A `DataRef` is a `polyglue.support.PolyGlueData`, which owns shared native bytes. A `DataView` or `MutableDataView` parameter also takes a `PolyGlueData`. The JNI glue lends its storage to native code under a scoped lease for the call, so native code reads or writes the bytes in place and nothing is copied. A `ByteArray` lives on the movable JVM heap, so it enters only through `PolyGlueData.copyOf(bytes)` and leaves only through `toByteArray()`, and the runtime counts each copy.
 
 ```kotlin
-PolyGlueData.copyOf(pixels).use { owner ->
-    processor.processInPlace(layout, owner)
-    val gray = owner.toByteArray()
-}
+val owner = PolyGlueData.copyOf(pixels)
+processor.processInPlace(layout, owner)
+val gray = owner.toByteArray()
 ```
 
-A mutable view needs the only reference to its storage, so a slice or a second reference makes the call fail with `InvalidState`. `PolyGlueData.copyCount()` reports the copies the runtime made, which [examples/camera](../../examples/camera) checks exactly on the desktop JVM with CheckJNI.
+The garbage collector frees a `PolyGlueData` when nothing refers to it, and a call that uses it keeps it until the call returns. `release()` frees it at once, which is worth it for large storage you are done with. A second call does nothing, and a later use throws `PolyGlueStatus.StaleHandle`. Storage lives while any reference, slice or native owner still refers to it.
+
+A mutable view needs the only reference to its storage, so a slice or a second reference makes the call fail with `InvalidState` until the collector or `release()` frees it. `PolyGlueData.copyCount()` reports the copies the runtime made, which [examples/camera](../../examples/camera) checks exactly on the desktop JVM with CheckJNI.
 
 ## Not available yet
 
