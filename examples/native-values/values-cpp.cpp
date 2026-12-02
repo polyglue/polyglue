@@ -21,11 +21,11 @@ int main() {
     auto consumer = polyglue::ServiceRegistry::get<messages::Store>();
     const std::string text("\xc3\xa9\x00\xf0\x9f\x92\xa1", 7);
     const std::vector<std::uint8_t> bytes{0xff, 0, 0x80};
-    const messages::Packet packet{bytes, {text, true}};
-    const auto answer = consumer->echo(packet);
+    const messages::Letter letter{bytes, {text, true}};
+    const auto answer = consumer->echo(letter);
     REQUIRE(answer.payload == bytes);
-    REQUIRE(answer.header.text == text);
-    REQUIRE(answer.header.active);
+    REQUIRE(answer.envelope.text == text);
+    REQUIRE(answer.envelope.active);
     REQUIRE(consumer->text(text) == text);
     REQUIRE(consumer->text({}).empty());
     REQUIRE(consumer->binary({}).empty());

@@ -1,7 +1,7 @@
 import Collections
 import Synchronization
 
-final class SwiftListener: Listener, Sendable {
+final class SwiftViewer: Viewer, Sendable {
     let shapes = Mutex<[String]>([])
 
     func heard(shape: Shape) throws -> Int32 {
@@ -12,14 +12,14 @@ final class SwiftListener: Listener, Sendable {
 
 @main
 struct CollectionsCheck {
-    // Constants, lists of enums and flags, lists of records, nested lists and lists of listeners cross between Swift and C++ in both directions.
+    // Constants, lists of enums and flags, lists of records, nested lists and lists of viewers cross between Swift and C++ in both directions.
     static func main() async throws {
         try checkConstants()
 
         let canvas = try Canvas.create()
         try checkNominalLists(canvas)
         try checkRecordLists(canvas)
-        try checkListeners(canvas)
+        try checkViewers(canvas)
 
         let later = try await Archive.shared().later(count: 2)
         precondition(later.map(\.name) == ["shape0", "shape1"] && later[1].grants == [[.read, .remote], .write])
@@ -76,20 +76,20 @@ struct CollectionsCheck {
         precondition(grid.map { $0.map(\.x) } == [[1, 2], [], [3], [4]] && grid[3][0].y == 2)
     }
 
-    static func checkListeners(_ canvas: Canvas) throws {
-        let swiftListener = SwiftListener()
-        let cppListeners = try canvas.listeners(count: 2)
-        precondition(cppListeners.count == 2)
+    static func checkViewers(_ canvas: Canvas) throws {
+        let swiftViewer = SwiftViewer()
+        let cppViewers = try canvas.viewers(count: 2)
+        precondition(cppViewers.count == 2)
 
         let shape = Shape(name: "heard", points: [Point(x: 1, y: 1), Point(x: 2, y: 2)], tags: [Tag(label: "t", weight: 1)], modes: [])
-        let answer = try cppListeners[1].heard(shape: shape)
+        let answer = try cppViewers[1].heard(shape: shape)
         precondition(answer == 2002)
 
-        // C++ calls the Swift listener and the C++ listeners it received in one list.
-        let total = try canvas.notify(listeners: [swiftListener, cppListeners[0], swiftListener], shape: shape)
+        // C++ calls the Swift viewer and the C++ viewers it received in one list.
+        let total = try canvas.notify(viewers: [swiftViewer, cppViewers[0], swiftViewer], shape: shape)
         precondition(total == 21 + 1002 + 21)
-        precondition(swiftListener.shapes.withLock { $0 } == ["heard", "heard"])
-        let nobody = try canvas.notify(listeners: [], shape: shape)
+        precondition(swiftViewer.shapes.withLock { $0 } == ["heard", "heard"])
+        let nobody = try canvas.notify(viewers: [], shape: shape)
         precondition(nobody == 0)
     }
 

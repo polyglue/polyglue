@@ -40,17 +40,17 @@ Future<void> main() async {
     final store = ServiceRegistry.get<Store>();
     const text = '﻿﻿é\u0000\u{1F4A1}';
     final bytes = Uint8List.fromList([0xff, 0, 0x80]);
-    final header = Header(text, true);
-    final packet = Packet(bytes, header);
+    final envelope = Envelope(text, true);
+    final letter = Letter(bytes, envelope);
     bytes[0] = 0;
-    packet.payload[0] = 0;
-    final result = store.echo(packet);
-    check(result == packet && result.hashCode == packet.hashCode && result.payload[0] == 0xff, 'Records use independent byte values');
-    check(result.header.text == text && store.text(text) == text && store.length(text) == BigInt.from(14), 'Text preserves BOM, supplementary characters, combining marks, and embedded NUL');
+    letter.payload[0] = 0;
+    final result = store.echo(letter);
+    check(result == letter && result.hashCode == letter.hashCode && result.payload[0] == 0xff, 'Records use independent byte values');
+    check(result.envelope.text == text && store.text(text) == text && store.length(text) == BigInt.from(14), 'Text preserves BOM, supplementary characters, combining marks, and embedded NUL');
     check(store.text('').isEmpty && store.binary(Uint8List(0)).isEmpty, 'Empty text and bytes round trip');
-    final direct = store.binary(packet.payload);
+    final direct = store.binary(letter.payload);
     direct[0] = 0;
-    check(packet.payload[0] == 0xff, 'Binary results are independent');
+    check(letter.payload[0] == 0xff, 'Binary results are independent');
     rejects(PolyGlueStatus.invalidArgument, () => store.text(String.fromCharCode(0xd800)));
     rejects(PolyGlueStatus.invalidDescriptor, () => store.text('bad result'));
 

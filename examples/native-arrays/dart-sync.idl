@@ -3,7 +3,7 @@ record ArrayDefaults {
     unsigned_values: optional<array<uint64>> = [18446744073709551615];
 }
 
-record ListPacket {
+record ListRecording {
     names: list<string> = ["first", "", "first"];
     blobs: optional<list<bytes>>;
     selected: list<bool> = [true, false, true];
@@ -20,16 +20,16 @@ record ListPacket {
 }
 
 interface SyncStore {
-    echo(input: Packet): Packet;
+    echo(input: Recording): Recording;
     wide(input: array<uint64>): array<uint64>;
     inspect(input: optional<array<float32>>): Result<array<float32>, array<bool>>;
     defaults(input: ArrayDefaults): ArrayDefaults;
-    lists(input: ListPacket): ListPacket;
+    lists(input: ListRecording): ListRecording;
     numbers(input: list<uint8>): list<uint8>;
 }
 
 interface ListStore {
-    lists(input: ListPacket): ListPacket;
+    lists(input: ListRecording): ListRecording;
     numbers(input: list<uint8>): list<uint8>;
-    async transfer(label: string, input: optional<ListPacket>): Result<ListPacket, list<bytes>>;
+    async transfer(label: string, input: optional<ListRecording>): Result<ListRecording, list<bytes>>;
 }

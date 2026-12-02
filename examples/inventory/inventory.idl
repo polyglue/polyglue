@@ -28,8 +28,8 @@ record InventoryBinding {
     label: string;
 }
 
-/// A visitor is implemented in Kotlin, and C++ hands it nested maps and sets.
-interface Visitor +cpp +kotlin {
+/// An auditor is implemented in Kotlin, and C++ hands it nested maps and sets.
+interface Auditor +cpp +kotlin {
     visit(groups: map<string, set<uint64>>): set<string>;
 }
 
@@ -43,7 +43,7 @@ interface Inventory +cpp {
     shelf(value: Shelf): Shelf;
     groups(values: map<string, set<uint64>>): map<string, set<uint64>>;
     maybe(values: optional<set<string>>): optional<set<string>>;
-    visit(visitor: Visitor): set<string>;
+    visit(auditor: Auditor): set<string>;
     find(id: int32): string;
     find(name: string): string;
     find(kind: Kind, limit: optional<int32>): string;

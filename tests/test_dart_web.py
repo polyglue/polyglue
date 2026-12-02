@@ -22,7 +22,7 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     barrel = (lib / "journal.dart").read_text(encoding="utf-8")
     record = (lib / "src/web/journal_entry.dart").read_text(encoding="utf-8")
     journal = (lib / "src/web/journal_journal.dart").read_text(encoding="utf-8")
-    listener = (lib / "src/web/journal_listener.dart").read_text(encoding="utf-8")
+    reader = (lib / "src/web/journal_reader.dart").read_text(encoding="utf-8")
     bindings = (lib / "src/web/service_registry.dart").read_text(encoding="utf-8")
 
     assert "export 'src/service_registry.dart' if (dart.library.js_interop) 'src/web/service_registry.dart' show ServiceRegistry;" in barrel
@@ -31,14 +31,14 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     assert "export 'src/journal_entry.dart' if (dart.library.js_interop) 'src/web/journal_entry.dart' show Entry;" in barrel
     assert "export 'src/journal_tone.dart';" in barrel
     assert "result.dart" not in barrel
-    assert "dart:ffi" not in record + journal + listener + bindings
+    assert "dart:ffi" not in record + journal + reader + bindings
     assert "import '../journal_tone.dart';" in record
     assert "bridge.construct('Entry', [value.title.toJS, bridge.bigint(value.count), bridge.bigint(value.total), value.ratio.toJS, value.data.toJS, value.tone.rawValue.toJS, value.marks.bits.toJS, bridge.options({ 'note': switch (value.note) { final present? => present.toJS, null => null } })]);" in record
     assert "note: bridge.field(value, 'note') == null ? null : (bridge.field(value, 'note') as JSString).toDart" in record
     assert "static Journal create(String owner) => polyglueWebStaticJournalCreate(owner);" in journal
     assert "return result == null ? null : polyglueWebReadEntry(bridge, result as JSObject);" in journal
-    assert "'heard': ((JSAny? entry) {" in listener
-    assert "bridge.fail(error);" in listener
+    assert "'heard': ((JSAny? entry) {" in reader
+    assert "bridge.fail(error);" in reader
     assert "WebBridge get polyglueModuleBridge => PolyGlue.bridge('journal');" in bindings
     assert "bridge.setService('Clock', polyglueWebLendClock(bridge, implementation as Clock));" in bindings
     assert "if (T == Archive) {\n            return polyglueWebAdoptArchive(bridge, reference);" in bindings

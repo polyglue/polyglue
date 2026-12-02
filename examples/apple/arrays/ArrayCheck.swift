@@ -13,8 +13,8 @@ enum ArrayCheck {
         try ArraysFixture.setService()
         let store = try ServiceRegistry.get(Store.self)
 
-        let received = try store.echo(input: Packet(label: "x"))
-        let empty = try store.echo(input: Packet(label: "x", enabled: [], samples: []))
+        let received = try store.echo(input: Recording(label: "x"))
+        let empty = try store.echo(input: Recording(label: "x", enabled: [], samples: []))
         var input: ContiguousArray<UInt64> = [UInt64.max, 9_007_199_254_740_993]
         let wide = try store.wide(input: input)
         input[0] = 0

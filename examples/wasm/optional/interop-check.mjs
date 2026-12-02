@@ -35,9 +35,9 @@ export async function verifyInterop(api, wasm) {
         check(defaults.switches instanceof Uint8Array && defaults.switches[0] === 1 && defaults.switches[1] === 0, "Boolean defaults use checked bytes");
         check(defaults.samples === null && defaults.maxima instanceof BigUint64Array && defaults.maxima[0] === 18446744073709551615n, "Array defaults preserve absence and uint64 precision");
         const samples = new Float32Array([-0, Infinity, NaN]);
-        const packet = new api.Selection("", { samples });
+        const recording = new api.Selection("", { samples });
         samples.fill(2);
-        const received = native.select(packet);
+        const received = native.select(recording);
         received.samples.fill(3);
         check(Object.is(received.samples[0], -0) && received.samples[1] === Infinity && Number.isNaN(received.samples[2]), "Array fields snapshot input and access");
         check(native.select(new api.Selection("", { samples: new Float32Array() })).samples.length === 0, "An empty array stays present");

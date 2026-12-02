@@ -16,8 +16,8 @@ record Shelf {
     nested: map<string, set<int32>>;
 }
 
-// Swift implements the echo, and C++ calls it with sets and maps it builds itself.
-interface Echo +cpp +swift {
+// Swift implements the stocker, and C++ calls it with sets and maps it builds itself.
+interface Stocker +cpp +swift {
     shelf(input: Shelf): Shelf;
     describe(value: int32): string;
     describe(value: string): string;
@@ -34,7 +34,7 @@ interface Pantry +cpp {
     maybe(input: optional<set<int16>>): optional<set<int16>>;
     tagged(input: map<Shade, optional<Tag>>): map<Shade, optional<Tag>>;
     accents(): map<string, int32>;
-    relay(echo: Echo, input: Shelf): Shelf;
+    relay(stocker: Stocker, input: Shelf): Shelf;
     rejectsDuplicates(): bool;
     find(id: int32): string;
     find(name: string): int32;

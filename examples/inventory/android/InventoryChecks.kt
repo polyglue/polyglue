@@ -7,15 +7,15 @@ import polyglue.example.inventory.Item
 import polyglue.example.inventory.Kind
 import polyglue.example.inventory.PolyGlueValue
 import polyglue.example.inventory.Shelf
-import polyglue.example.inventory.Visitor
+import polyglue.example.inventory.Auditor
 import polyglue.example.inventory.polyglueRead_inventory_set_int32
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-// The visitor names each group with its size and marks a group that holds the largest key.
-internal class KotlinVisitor : Visitor {
+// The auditor names each group with its size and marks a group that holds the largest key.
+internal class KotlinAuditor : Auditor {
     override fun visit(groups: Map<String, Set<ULong>>): Set<String> {
         val names = groups.map { (name, members) -> "$name:${members.size}" }.toMutableSet()
 
@@ -47,7 +47,7 @@ internal object InventoryChecks {
         val accents = setOf("é", "é")
         check(accents.size == 2 && inventory.maybe(accents) == accents)
 
-        check(inventory.visit(KotlinVisitor()) == setOf("north:2", "south:0", "west:1", "max"))
+        check(inventory.visit(KotlinAuditor()) == setOf("north:2", "south:0", "west:1", "max"))
         check(inventory.find(7) == "id 7" && inventory.find("box") == "name box")
         check(inventory.find(Kind.Tool, null) == "tool limit none" && inventory.find(Kind.Part, 3) == "part limit 3")
         check(inventory.names(FieldValue(1), PolyGlueValue(2), polyglue.example.inventory.ServiceRegistry(3), InventoryBinding("binding")) == "6 binding")

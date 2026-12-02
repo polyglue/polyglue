@@ -1,7 +1,7 @@
 #import "objc-store.h"
 
 @implementation ObjcStore
-- (MessagesPacket *)echo:(MessagesPacket *)input error:(NSError **)error {
+- (MessagesLetter *)echo:(MessagesLetter *)input error:(NSError **)error {
     (void)error;
     return input;
 }

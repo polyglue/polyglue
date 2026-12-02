@@ -37,7 +37,7 @@ record Event {
     access: Access = Access.Write;
 }
 
-interface Listener +cpp +swift {
+interface Attendee +cpp +swift {
     heard(reply: Reply, day: date): int32;
 }
 
@@ -51,10 +51,10 @@ interface Timeline +cpp {
     newest(ids: set<uuid>, id: uuid): uuid;
     history(): list<Reply>;
     first(replies: list<Reply>): optional<Reply>;
-    notify(listener: Listener, reply: Reply): int32;
+    notify(attendee: Attendee, reply: Reply): int32;
 }
 
-interface Scheduler +cpp {
-    static shared(): Scheduler;
+interface Planner +cpp {
+    static shared(): Planner;
     async later(day: date, by: duration): Reply;
 }

@@ -1,7 +1,7 @@
 import Arrays
 
 final class SwiftArrayStore: Store {
-    func echo(input: Packet) throws -> Packet {
+    func echo(input: Recording) throws -> Recording {
         input
     }
 

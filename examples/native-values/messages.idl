@@ -1,15 +1,15 @@
-record Header {
+record Envelope {
     text: string;
     active: bool;
 }
 
-record Packet {
+record Letter {
     payload: bytes;
-    header: Header;
+    envelope: Envelope;
 }
 
 interface Store {
-    echo(input: Packet): Packet;
+    echo(input: Letter): Letter;
     text(input: string): string;
     binary(input: bytes): bytes;
     length(input: string): uint64;

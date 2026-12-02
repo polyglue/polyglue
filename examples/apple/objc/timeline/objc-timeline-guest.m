@@ -1,6 +1,6 @@
-#import "objc-timeline-visitor.h"
+#import "objc-timeline-guest.h"
 
-@implementation ObjcTimelineVisitor
+@implementation ObjcTimelineGuest
 
 - (nullable TimelineEntry *)visit:(TimelineEvent *)event entry:(TimelineEntry *)entry day:(PolyGlueDate *)day error:(NSError *_Nullable *_Nullable)error {
     (void)error;

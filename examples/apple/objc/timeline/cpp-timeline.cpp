@@ -88,10 +88,10 @@ Event CppTimeline::describe(Event event) {
     return Event{nextDay(event.day), event.at + std::chrono::microseconds{1}, event.took * 2, echo(std::move(event.entry)), later};
 }
 
-Entry CppTimeline::visit(std::shared_ptr<Visitor> visitor, Event event) {
+Entry CppTimeline::visit(std::shared_ptr<Guest> guest, Event event) {
     auto entry = event.entry;
     const auto day = event.day;
-    return visitor->visit(std::move(event), std::move(entry), day);
+    return guest->visit(std::move(event), std::move(entry), day);
 }
 
 }  // namespace objc_timeline::fixture

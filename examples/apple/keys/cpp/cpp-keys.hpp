@@ -90,10 +90,10 @@ class CppPantry final : public Pantry {
         return {{"\xC3\xA9", 1}, {"e\xCC\x81", 2}};
     }
 
-    Shelf relay(std::shared_ptr<Echo> echo, Shelf input) override {
-        auto echoed = echo->shelf(std::move(input));
-        echoed.labels.insert(echo->describe(7) + echo->describe(std::string("x")));
-        return echoed;
+    Shelf relay(std::shared_ptr<Stocker> stocker, Shelf input) override {
+        auto stocked = stocker->shelf(std::move(input));
+        stocked.labels.insert(stocker->describe(7) + stocker->describe(std::string("x")));
+        return stocked;
     }
 
     // Every call checks its sets and maps at the C boundary, which rejects two equal keys before any language sees them.

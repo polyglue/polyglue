@@ -1,7 +1,7 @@
 package polyglue.example
 
-import messages.Header
-import messages.Packet
+import messages.Envelope
+import messages.Letter
 import messages.Store
 import messages.clear
 import messages.get
@@ -24,13 +24,13 @@ internal object ValueChecks {
         val text = "\uFEFFe\u0301\u0000\uD83D\uDCA1"
         val bytes = byteArrayOf(-1, 0, -128)
         val original = bytes.copyOf()
-        val header = Header(text, true)
-        val packet = Packet(original, header)
+        val envelope = Envelope(text, true)
+        val letter = Letter(original, envelope)
         original[0] = 0
-        packet.payload[0] = 0
-        check(packet.payload.contentEquals(bytes))
-        val output = store.echo(packet)
-        check(output == packet && output.hashCode() == packet.hashCode())
+        letter.payload[0] = 0
+        check(letter.payload.contentEquals(bytes))
+        val output = store.echo(letter)
+        check(output == letter && output.hashCode() == letter.hashCode())
         output.payload[0] = 0
         check(output.payload.contentEquals(bytes))
         check(store.text(text) == text && store.length(text) == 11uL)

@@ -48,14 +48,14 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "# A profile that carries every value kind the Python bindings support." in bindings
 
     # An interface Python may implement is an ABC with a proxy, and one only C++ implements is a call-only class with its static factories.
-    assert "class Listener(abc.ABC):" in bindings
-    assert "class ListenerProxy(Listener, polyglue_reference.NativeReference):" in bindings
+    assert "class Guest(abc.ABC):" in bindings
+    assert "class GuestProxy(Guest, polyglue_reference.NativeReference):" in bindings
     assert "class Studio(polyglue_reference.NativeReference):" in bindings
     assert '    @staticmethod\n    def create(prefix: str) -> "Studio":' in bindings
     assert 'raise TypeError("Studio is not implemented in Python, so Python cannot set its service")' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
-    assert "from .bindings import Access, Engraver, Listener, Mood, Point, Printer, Profile, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Store, Studio" in api
-    assert "ListenerProxy" not in api
+    assert "from .bindings import Access, Engraver, Guest, Mood, Point, Printer, Profile, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Store, Studio" in api
+    assert "GuestProxy" not in api
 
     # The extension decodes on the interpreter lock, runs native code without it and binds Python providers through one dispatcher.
     assert 'const bool Registration::added = polyglue_python::Modules::add("atelier", &Module::definition);' in extension and "PyMODINIT_FUNC" not in extension
@@ -64,7 +64,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert 'PyMODINIT_FUNC PyInit_atelier_native() {\n    return ::polyglue::python::Modules::create("atelier_native");' in (bundle / "support/python/polyglue-binary.cpp").read_text(encoding="utf-8")
     assert 'polyglue_attach_binary(${target} atelier_native "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/support/python/polyglue-binary.cpp")' in integration
     assert "auto* saved = PyEval_SaveThread();" in extension
-    assert "polyglue_python::Provider::bind(dispatcher, WordBridge::atelier_listener_python_table, atelier_listener_bind, &owner)" in extension
+    assert "polyglue_python::Provider::bind(dispatcher, WordBridge::atelier_guest_python_table, atelier_guest_bind, &owner)" in extension
     assert '{"invoke_atelier_studio_create", Module::invokeAtelierStudioCreate, METH_VARARGS, nullptr},' in extension
     assert "service_set_atelier_studio" not in extension
 

@@ -16,10 +16,10 @@ struct ValuesCheck {
         let text = "\u{FEFF}e\u{0301}\u{0000}\u{1F4A1}"
         let bytes = Data([0xff, 0, 0x80])
         var original = bytes
-        let response = try api.echo(input: Packet(payload: original, header: Messages.Header(text: text, active: true)))
+        let response = try api.echo(input: Letter(payload: original, envelope: Messages.Envelope(text: text, active: true)))
         original[0] = 0
-        precondition(response.payload == bytes && response.header.active)
-        precondition(response.header.text.utf8.elementsEqual(text.utf8))
+        precondition(response.payload == bytes && response.envelope.active)
+        precondition(response.envelope.text.utf8.elementsEqual(text.utf8))
 
         let roundTripText = try api.text(input: text)
         let roundTripBytes = try api.binary(input: bytes)

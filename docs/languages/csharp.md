@@ -158,18 +158,18 @@ using (var ledger = Ledger.Create("Ana"))
 
 An interface that names C# (`+csharp`), or names no language, is a C# interface you implement:
 
-📄 **IDL · Describe the Listener Interface**
+📄 **IDL · Describe the Accountant Interface**
 
 ```idl
-interface Listener +cpp +csharp {
+interface Accountant +cpp +csharp {
     onEntry(entry: Entry): void;
 }
 ```
 
-🟪 **C# · Implement the Listener in C#**
+🟪 **C# · Implement the Accountant in C#**
 
 ```csharp
-public sealed class RecordingListener : Listener
+public sealed class RecordingAccountant : Accountant
 {
     public List<string> Titles { get; } = new();
 
@@ -182,10 +182,10 @@ public sealed class RecordingListener : Listener
 
 Pass it to C++ as an argument, and C++ calls it during the call:
 
-🟪 **C# · Watch the Ledger With a Listener**
+🟪 **C# · Watch the Ledger With an Accountant**
 
 ```csharp
-ledger.Watch(new RecordingListener(), "rent");
+ledger.Watch(new RecordingAccountant(), "rent");
 ```
 
 C++ may call it from any thread. An exception you throw reaches the caller as `PolyGlueStatus.ProviderFailed`, and a `PolyGlueException` keeps its status.

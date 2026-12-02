@@ -42,9 +42,9 @@ interface Timeline +cpp {
     span(from: timestamp, to: timestamp): duration;
     newest(ids: set<uuid>, latest: uuid): uuid;
     describe(event: Event): Event;
-    visit(visitor: Visitor, event: Event): Entry;
+    visit(guest: Guest, event: Event): Entry;
 }
 
-interface Visitor +cpp +objc {
+interface Guest +cpp +objc {
     visit(event: Event, entry: Entry, day: date): Entry;
 }

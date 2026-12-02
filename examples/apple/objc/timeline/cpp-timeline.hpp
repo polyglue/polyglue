@@ -17,7 +17,7 @@ class CppTimeline final : public Timeline {
     std::chrono::nanoseconds span(::polyglue::Timestamp from, ::polyglue::Timestamp to) override;
     ::polyglue::Uuid newest(std::set<::polyglue::Uuid> ids, ::polyglue::Uuid latest) override;
     Event describe(Event event) override;
-    Entry visit(std::shared_ptr<Visitor> visitor, Event event) override;
+    Entry visit(std::shared_ptr<Guest> guest, Event event) override;
 };
 
 }  // namespace objc_timeline::fixture

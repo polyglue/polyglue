@@ -10,8 +10,8 @@ struct ImportedValuesCheck {
 
             let text = "\u{FEFF}e\u{0301}\u{0000}\u{1F4A1}"
             let bytes = Data([0xff, 0, 0x80])
-            let result = try api.echo(Packet(payload: bytes, header: Messages.Header(text: text, active: true)))
-            precondition(result.payload == bytes && result.header.active && result.header.text.utf8.elementsEqual(text.utf8))
+            let result = try api.echo(Letter(payload: bytes, envelope: Messages.Envelope(text: text, active: true)))
+            precondition(result.payload == bytes && result.envelope.active && result.envelope.text.utf8.elementsEqual(text.utf8))
             let returnedText = try api.text(text)
             let returnedBytes = try api.binary(bytes)
             precondition(returnedText.utf8.elementsEqual(text.utf8) && returnedBytes == bytes)

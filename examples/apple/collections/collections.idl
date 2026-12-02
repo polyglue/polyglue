@@ -45,8 +45,8 @@ record Shape {
     grants: optional<list<Access>>;
 }
 
-/// A listener is implemented in C++ and Swift. C++ calls every listener of a list.
-interface Listener +cpp +swift {
+/// A viewer is implemented in C++ and Swift. C++ calls every viewer of a list.
+interface Viewer +cpp +swift {
     heard(shape: Shape): int32;
 }
 
@@ -61,8 +61,8 @@ interface Canvas +cpp {
     grants(input: list<Access>): list<Access>;
     invalidModes(): list<Mode>;
     grid(rounds: list<list<int32>>, names: list<optional<string>>): list<list<Point>>;
-    notify(listeners: list<Listener>, shape: Shape): int32;
-    listeners(count: int32): list<Listener>;
+    notify(viewers: list<Viewer>, shape: Shape): int32;
+    viewers(count: int32): list<Viewer>;
 }
 
 /// The archive is implemented in C++, and Swift reaches the one shared archive with shared().

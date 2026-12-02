@@ -9,12 +9,12 @@
 
 class ListProvider final : public arrays::ListStore::Provider {
    public:
-    arrays::ListPacket lists(arrays::ListPacket input) override { return input; }
+    arrays::ListRecording lists(arrays::ListRecording input) override { return input; }
 
     std::vector<std::uint8_t> numbers(std::vector<std::uint8_t> input) override { return input; }
 
-    void transfer(std::string label, std::optional<arrays::ListPacket> input, polyglue::Completion<polyglue::Result<arrays::ListPacket, std::vector<std::vector<std::uint8_t>>>> completion) override {
-        using Outcome = polyglue::Result<arrays::ListPacket, std::vector<std::vector<std::uint8_t>>>;
+    void transfer(std::string label, std::optional<arrays::ListRecording> input, polyglue::Completion<polyglue::Result<arrays::ListRecording, std::vector<std::vector<std::uint8_t>>>> completion) override {
+        using Outcome = polyglue::Result<arrays::ListRecording, std::vector<std::vector<std::uint8_t>>>;
 
         if (label != "x") {
             completion.fail(polyglue::Status::InvalidArgument);

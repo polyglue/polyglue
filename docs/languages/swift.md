@@ -442,7 +442,7 @@ record Point {
     y: int32;
 }
 
-interface Listener +cpp +swift {
+interface Viewer +cpp +swift {
     heard(shape: Shape): int32;
 }
 
@@ -451,7 +451,7 @@ interface Canvas +cpp {
     total(points: list<Point>): int64;
     modes(input: list<Mode>): list<Mode>;
     grid(rounds: list<list<int32>>, names: list<optional<string>>): list<list<Point>>;
-    notify(listeners: list<Listener>, shape: Shape): int32;
+    notify(viewers: list<Viewer>, shape: Shape): int32;
 }
 ```
 
@@ -462,7 +462,7 @@ let canvas = try Canvas.create()
 let sum = try canvas.total(points: [Point(x: 1, y: 2), Point(x: 3, y: 4)])
 let reversed = try canvas.modes(input: [.pending, .active])
 let grid = try canvas.grid(rounds: [[1, 2], [3]], names: ["a", nil])
-let heard = try canvas.notify(listeners: [SwiftListener(), SwiftListener()], shape: shape)
+let heard = try canvas.notify(viewers: [SwiftViewer(), SwiftViewer()], shape: shape)
 ```
 
 An enum element that the IDL does not declare, or a flags element with an unknown bit, fails the call. Swift reports `.invalidArgument` when it sends such an element and `.invalidDescriptor` when it receives one. When one element of a list cannot be converted, the whole call fails and nothing of the list is kept.

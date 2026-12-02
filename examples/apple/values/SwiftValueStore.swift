@@ -2,7 +2,7 @@ import Foundation
 import Messages
 
 final class SwiftValueStore: Store, Sendable {
-    func echo(input: Packet) throws -> Packet {
+    func echo(input: Letter) throws -> Letter {
         input
     }
 

@@ -111,20 +111,20 @@ finally:
 
 ## Implement an interface in Python
 
-An interface Python may implement, such as `interface Listener +cpp +python`, becomes an abstract base class. Subclass it and pass your object to C++ as an ordinary argument:
+An interface Python may implement, such as `interface Guest +cpp +python`, becomes an abstract base class. Subclass it and pass your object to C++ as an ordinary argument:
 
-🐍 **Python · Implement the Listener in Python**
+🐍 **Python · Implement the Guest in Python**
 
 ```python
-from atelier.api import Listener, Profile
+from atelier.api import Guest, Profile
 
 
-class PythonListener(Listener):
+class PythonGuest(Guest):
     def heard(self, profile: Profile) -> int:
         return profile.age
 
 
-studio.announce(PythonListener(), profile)
+studio.announce(PythonGuest(), profile)
 ```
 
 C++ calls `heard` on the thread it runs on. PolyGlue takes the interpreter lock for the call and releases it while native code runs, so a C++ call that calls back into Python never deadlocks. When C++ keeps the object, it stays alive until C++ releases it.

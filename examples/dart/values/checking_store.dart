@@ -5,7 +5,7 @@ import 'package:messages/messages.dart';
 
 final class CheckingStore implements Store {
   @override
-  Packet echo(Packet input) => input;
+  Letter echo(Letter input) => input;
 
   @override
   String text(String input) => switch (input) {

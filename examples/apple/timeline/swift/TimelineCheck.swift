@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 import Timeline
 
-final class SwiftListener: Listener, Sendable {
+final class SwiftAttendee: Attendee, Sendable {
     let heardDays = Mutex<[PolyGlueDate]>([])
 
     func heard(reply: Reply, day: PolyGlueDate) throws -> Int32 {
@@ -25,11 +25,11 @@ struct TimelineCheck {
         let timeline = try Timeline.create()
         try checkVariants(timeline)
         try checkTemporal(timeline)
-        try checkListener(timeline)
+        try checkAttendee(timeline)
 
-        let scheduler = try Scheduler.shared()
+        let planner = try Planner.shared()
         let day = try PolyGlueDate(year: 1970, month: 1, day: 1)
-        let later = try await scheduler.later(day: day, by: try PolyGlueDuration(.seconds(3 * 86_400)))
+        let later = try await planner.later(day: day, by: try PolyGlueDuration(.seconds(3 * 86_400)))
         precondition(isCount(later, 3))
         print("Swift timeline passed")
     }
@@ -112,13 +112,13 @@ struct TimelineCheck {
         }
     }
 
-    static func checkListener(_ timeline: Timeline) throws {
-        let listener = SwiftListener()
-        let age = try timeline.notify(listener: listener, reply: .found(Person(name: "Caio", age: 42)))
-        let nobody = try timeline.notify(listener: listener, reply: .nothing)
+    static func checkAttendee(_ timeline: Timeline) throws {
+        let attendee = SwiftAttendee()
+        let age = try timeline.notify(attendee: attendee, reply: .found(Person(name: "Caio", age: 42)))
+        let nobody = try timeline.notify(attendee: attendee, reply: .nothing)
         let leapDay = try PolyGlueDate(year: 2024, month: 2, day: 29)
         precondition(age == 42 && nobody == -1)
-        precondition(listener.heardDays.withLock { $0 } == [leapDay, leapDay])
+        precondition(attendee.heardDays.withLock { $0 } == [leapDay, leapDay])
     }
 
     static func isCount(_ reply: Reply, _ expected: Int32) -> Bool {

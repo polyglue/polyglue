@@ -6,7 +6,7 @@ using PolyGlue;
 
 namespace LedgerChecks;
 
-// Calls the C++ ledger from C#, hands C++ a C# listener and clock, and awaits the C++ bank.
+// Calls the C++ ledger from C#, hands C++ a C# accountant and clock, and awaits the C++ bank.
 public static class Program
 {
     public static async Task<int> Main()
@@ -38,8 +38,8 @@ public static class Program
         Expect.True(ledger.Find("missing") is null, "An absent optional record reaches C# as null");
         Expect.True(ledger.Total() == new Amount(500_000 - long.MaxValue / 2, "BRL"), "A record result reaches C#");
 
-        var listener = new RecordingListener();
-        Expect.True(ledger.Watch(listener, "rent") == 1 && listener.Titles.Count == 1 && listener.Titles[0] == "rent", "C++ calls a C# listener passed as an argument");
+        var accountant = new RecordingAccountant();
+        Expect.True(ledger.Watch(accountant, "rent") == 1 && accountant.Titles.Count == 1 && accountant.Titles[0] == "rent", "C++ calls a C# accountant passed as an argument");
 
         var failure = Expect.Throws<PolyGlueException>(() => ledger.Add(new Entry("", new Amount(1, "BRL"), Kind.Income, Marks.Starred, null, null, 0, 0)));
         Expect.True(failure.Status == PolyGlueStatus.InvalidArgument, "A C++ failure reaches C# with its status");

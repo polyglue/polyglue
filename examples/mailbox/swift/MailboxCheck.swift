@@ -1,7 +1,7 @@
 import Mailbox
 import Synchronization
 
-final class SwiftListener: Listener, Sendable {
+final class SwiftRecipient: Recipient, Sendable {
     let texts = Mutex<[String]>([])
 
     func heard(text: String) throws {
@@ -11,15 +11,15 @@ final class SwiftListener: Listener, Sendable {
 
 @main
 struct MailboxCheck {
-    // Swift reaches the one shared C++ post office, calls it asynchronously with its own listener, and reaches the static clock of an interface it can implement through ClockStatics.
+    // Swift reaches the one shared C++ post office, calls it asynchronously with its own recipient, and reaches the static clock of an interface it can implement through ClockStatics.
     static func main() async throws {
         let office = try PostOffice.shared()
-        let listener = SwiftListener()
-        let first = try await office.send(listener: listener, text: "Ana")
-        let second = try await office.send(listener: listener, text: "Bia")
+        let recipient = SwiftRecipient()
+        let first = try await office.send(recipient: recipient, text: "Ana")
+        let second = try await office.send(recipient: recipient, text: "Bia")
         let numbers = (try first.number(), try second.number())
         precondition(numbers == (1, 2))
-        precondition(listener.texts.withLock { $0 } == ["Ana", "Bia"])
+        precondition(recipient.texts.withLock { $0 } == ["Ana", "Bia"])
 
         let clock = try ClockStatics.system()
         let ticks = (try clock.ticks(), try clock.ticks())

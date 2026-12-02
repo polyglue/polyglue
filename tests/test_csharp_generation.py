@@ -21,20 +21,20 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     files = Compiler.from_file(EXAMPLES / "csharp/module.yaml").generate("csharp", tmp_path / "out")
     tmp_path = tmp_path / "out"
     ledger = (tmp_path / "csharp/Ledger.cs").read_text(encoding="utf-8")
-    listener = (tmp_path / "csharp/Listener.cs").read_text(encoding="utf-8")
+    accountant = (tmp_path / "csharp/Accountant.cs").read_text(encoding="utf-8")
     binding = (tmp_path / "csharp/LedgerBinding.cs").read_text(encoding="utf-8")
     bank = (tmp_path / "csharp/Bank.cs").read_text(encoding="utf-8")
     glue = (tmp_path / "ledger-csharp.cpp").read_text(encoding="utf-8")
     constants = (tmp_path / "csharp/LedgerConstants.cs").read_text(encoding="utf-8")
 
-    assert {"ledger-csharp.cpp", "csharp/Entry.cs", "csharp/Kind.cs", "csharp/ListenerProxy.cs", "csharp/ListenerDispatcher.cs", "csharp/ClockService.cs", "csharp/PolyGlueServices.cs"} <= set(files)
+    assert {"ledger-csharp.cpp", "csharp/Entry.cs", "csharp/Kind.cs", "csharp/AccountantProxy.cs", "csharp/AccountantDispatcher.cs", "csharp/ClockService.cs", "csharp/PolyGlueServices.cs"} <= set(files)
     assert "csharp/LedgerProxy.cs" not in files
     assert (tmp_path / "support/csharp/runtime/ServiceRegistry.cs").is_file() and (tmp_path / "support/csharp/csharp-bridge.cpp").is_file()
     assert not (tmp_path / "support/dart").exists()
     assert "namespace Books;" in ledger and "public sealed class Ledger : global::System.IDisposable" in ledger
     assert "public static Ledger Create(string owner) => LedgerBinding.Create(owner);" in ledger
-    assert "public interface Listener : global::PolyGlue.PolyGlueImplementable" in listener and "void OnEntry(Entry entry);" in listener
-    assert "ListenerBinding.Lend(listener, call, call.Input, 0);" in binding and "PolyGlueException.Check(status, details);" in binding
+    assert "public interface Accountant : global::PolyGlue.PolyGlueImplementable" in accountant and "void OnEntry(Entry entry);" in accountant
+    assert "AccountantBinding.Lend(accountant, call, call.Input, 0);" in binding and "PolyGlueException.Check(status, details);" in binding
     assert "Task<Amount> SettleAsync(int delay, global::System.Threading.CancellationToken cancellationToken = default)" in bank
     assert "public global::System.Threading.Tasks.Task CloseAsync(" in bank
     assert 'extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_take_ledger_bank_settle(' in glue

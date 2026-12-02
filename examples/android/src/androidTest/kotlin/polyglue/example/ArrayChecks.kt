@@ -7,7 +7,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import arrays.ListStore
-import arrays.Packet
+import arrays.Recording
 import arrays.Series
 import arrays.Store
 import arrays.clear
@@ -29,18 +29,18 @@ internal object ArrayChecks {
             check(rejection { nativePacked(0, LongArray(4), invalidBoolean, LongArray(4), arrayOfNulls(4)) } == PolyGlueStatus.InvalidArgument.code)
 
             val store = ServiceRegistry.get(Store::class)
-            val defaults = store.echo(Packet("x"))
+            val defaults = store.echo(Recording("x"))
             check(defaults.enabled.contentEquals(booleanArrayOf(true, false)) && defaults.samples == null)
             val samples = floatArrayOf(-0.0f, Float.POSITIVE_INFINITY, Float.NaN)
-            val packet = Packet("x", samples = samples)
+            val recording = Recording("x", samples = samples)
             samples.fill(2.0f)
-            val echoed = store.echo(packet)
+            val echoed = store.echo(recording)
             echoed.samples?.fill(3.0f)
             val recovered = checkNotNull(echoed.samples)
             check(recovered[0].toRawBits() == Int.MIN_VALUE && recovered[1] == Float.POSITIVE_INFINITY && recovered[2].isNaN())
-            check(echoed == packet && echoed.hashCode() == packet.hashCode())
-            check(echoed != Packet("x", samples = floatArrayOf(0.0f, Float.POSITIVE_INFINITY, Float.NaN)))
-            check(store.echo(Packet("x", samples = floatArrayOf())).samples?.isEmpty() == true)
+            check(echoed == recording && echoed.hashCode() == recording.hashCode())
+            check(echoed != Recording("x", samples = floatArrayOf(0.0f, Float.POSITIVE_INFINITY, Float.NaN)))
+            check(store.echo(Recording("x", samples = floatArrayOf())).samples?.isEmpty() == true)
 
             val exact = ulongArrayOf(ULong.MAX_VALUE, 9_007_199_254_740_993uL)
             val wide = store.wide(exact)

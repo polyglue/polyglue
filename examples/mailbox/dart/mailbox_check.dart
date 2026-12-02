@@ -8,7 +8,7 @@ void check(bool condition, String message) {
   }
 }
 
-final class DartListener implements Listener {
+final class DartRecipient implements Recipient {
   final List<String> texts = <String>[];
 
   @override
@@ -19,16 +19,16 @@ final class DartListener implements Listener {
 
 Future<void> main() async {
   try {
-    // Dart reaches the one shared C++ post office and calls it asynchronously with its own listener.
+    // Dart reaches the one shared C++ post office and calls it asynchronously with its own recipient.
     final office = PostOffice.shared();
-    final listener = DartListener();
+    final recipient = DartRecipient();
 
-    final first = await office.send(listener, 'Ana');
-    final second = await office.send(listener, 'Bia');
+    final first = await office.send(recipient, 'Ana');
+    final second = await office.send(recipient, 'Bia');
 
     check(first.number() == 1 && second.number() == 2, 'C++ completes every letter with a new ticket');
 
-    check(listener.texts.join('|') == 'Ana|Bia', 'C++ calls the Dart listener during the async operation');
+    check(recipient.texts.join('|') == 'Ana|Bia', 'C++ calls the Dart recipient during the async operation');
 
     // Dart calls the static clock of an interface that C++ and Swift implement.
     final clock = Clock.system();

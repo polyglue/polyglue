@@ -23,17 +23,17 @@ export async function verifyInterop(api, wasm) {
     const bytes = new Uint8Array([0xff, 0, 0x80]);
 
     try {
-        const packet = new api.Packet(bytes, new api.Header(text, true));
+        const letter = new api.Letter(bytes, new api.Envelope(text, true));
         bytes[0] = 0;
-        packet.payload[0] = 0;
-        const returned = native.echo(packet);
-        check(returned.header.text === text && returned.header.active, "Nested UTF-8 text round trips exactly");
+        letter.payload[0] = 0;
+        const returned = native.echo(letter);
+        check(returned.envelope.text === text && returned.envelope.active, "Nested UTF-8 text round trips exactly");
         check(returned.payload.join(",") === "255,0,128", "Records snapshotted caller-owned bytes");
         check(native.text(text) === text && native.length(text) === 14n, "UTF-8 byte length preserves BOM, NUL and supplementary characters");
         check(native.text("") === "" && native.binary(new Uint8Array()).length === 0, "Empty values remain present");
-        const direct = native.binary(packet.payload);
+        const direct = native.binary(letter.payload);
         direct[0] = 0;
-        check(packet.payload[0] === 255 && returned.payload[0] === 255, "Binary results are independent");
+        check(letter.payload[0] === 255 && returned.payload[0] === 255, "Binary results are independent");
 
         rejects("invalidArgument", () => native.text("\ud800"));
         rejects("invalidArgument", () => native.binary(new Int8Array(1)));
@@ -82,7 +82,7 @@ export async function verifyInterop(api, wasm) {
                 check(reserve !== 0, "The fixture forced a memory growth");
                 wasm._free(reserve);
                 grew = wasm.HEAPU8.buffer !== before;
-                return new api.Packet(input.payload, new api.Header(input.header.text, input.header.active));
+                return new api.Letter(input.payload, new api.Envelope(input.envelope.text, input.envelope.active));
             },
             text(input) {
                 if (input === "provider error") {

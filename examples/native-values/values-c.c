@@ -12,43 +12,43 @@ int main(void) {
     const uint8_t expected[] = {0xff, 0, 0x80};
     const uint8_t invalid[] = {0xc0, 0x80};
     const polyglue_bytes_view empty = {NULL, 0};
-    messages_packet packet = {{bytes, sizeof(bytes)}, {empty, 1}};
-    messages_packet_owned result = {0};
+    messages_letter letter = {{bytes, sizeof(bytes)}, {empty, 1}};
+    messages_letter_owned result = {0};
 
     fixture.original = bytes;
-    REQUIRE(messages_store_echo(owner, packet, &result, NULL) == POLYGLUE_OK);
+    REQUIRE(messages_store_echo(owner, letter, &result, NULL) == POLYGLUE_OK);
     REQUIRE(bytes[0] == 0);
     check_bytes(result.payload, POLYGLUE_VALUE_BYTES, (polyglue_bytes_view){expected, sizeof(expected)});
-    messages_packet_owned_clear(&result);
+    messages_letter_owned_clear(&result);
     fixture.original = NULL;
 
     const unsigned calls = fixture.calls;
-    packet.header.text = (polyglue_bytes_view){invalid, sizeof(invalid)};
-    REQUIRE(messages_store_echo(owner, packet, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
-    packet.header.text = empty;
-    packet.header.active = 2;
-    REQUIRE(messages_store_echo(owner, packet, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
-    packet.header.active = 1;
-    packet.payload.size = POLYGLUE_DEFAULT_MAX_VALUE_BYTES + 1;
-    REQUIRE(messages_store_echo(owner, packet, &result, NULL) == POLYGLUE_RESOURCE_EXHAUSTED);
-    packet.payload.size = sizeof(bytes);
+    letter.envelope.text = (polyglue_bytes_view){invalid, sizeof(invalid)};
+    REQUIRE(messages_store_echo(owner, letter, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    letter.envelope.text = empty;
+    letter.envelope.active = 2;
+    REQUIRE(messages_store_echo(owner, letter, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    letter.envelope.active = 1;
+    letter.payload.size = POLYGLUE_DEFAULT_MAX_VALUE_BYTES + 1;
+    REQUIRE(messages_store_echo(owner, letter, &result, NULL) == POLYGLUE_RESOURCE_EXHAUSTED);
+    letter.payload.size = sizeof(bytes);
     REQUIRE(fixture.calls == calls);
 
     for (int mode = 1; mode <= 4; ++mode) {
         fixture.mode = mode;
         const polyglue_status status = mode == 4 ? POLYGLUE_PROVIDER_FAILED : POLYGLUE_INVALID_DESCRIPTOR;
-        REQUIRE(messages_store_echo(owner, packet, &result, NULL) == status);
+        REQUIRE(messages_store_echo(owner, letter, &result, NULL) == status);
         REQUIRE(polyglue_value_is_empty(result.payload));
-        REQUIRE(polyglue_value_is_empty(result.header.text));
+        REQUIRE(polyglue_value_is_empty(result.envelope.text));
     }
 
     fixture.mode = 0;
-    REQUIRE(messages_store_echo(owner, packet, &result, NULL) == POLYGLUE_OK);
+    REQUIRE(messages_store_echo(owner, letter, &result, NULL) == POLYGLUE_OK);
     REQUIRE(polyglue_provider_release(owner) == POLYGLUE_OK);
     REQUIRE(fixture.destructions == 1);
     REQUIRE(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
     REQUIRE(polyglue_context_release(context) == POLYGLUE_DRAIN_PENDING);
-    check_bytes(result.header.text, POLYGLUE_VALUE_UTF8, empty);
-    messages_packet_owned_clear(&result);
+    check_bytes(result.envelope.text, POLYGLUE_VALUE_UTF8, empty);
+    messages_letter_owned_clear(&result);
     REQUIRE(polyglue_context_release(context) == POLYGLUE_OK);
 }

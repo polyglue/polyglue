@@ -1,4 +1,4 @@
-#import "objc-timeline-visitor.h"
+#import "objc-timeline-guest.h"
 #import "timeline-tags.h"
 
 #include <stdint.h>
@@ -105,7 +105,7 @@ static void checkRecords(TimelineTimeline *timeline) {
     CHECK([described.entry.note isEqualToString:@"x!"] && [described.later isEqual:date(1969, 12, 31)]);
     CHECK([timeline describe:described error:&error].later == nil);
 
-    TimelineEntry *visited = [timeline visit:[ObjcTimelineVisitor new] event:event error:&error];
+    TimelineEntry *visited = [timeline visit:[ObjcTimelineGuest new] event:event error:&error];
     CHECK(error == nil && [visited.note isEqualToString:@"1969-12-31 3 -4"]);
 }
 

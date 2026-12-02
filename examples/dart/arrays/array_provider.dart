@@ -4,7 +4,7 @@ import 'package:arrays/arrays.dart';
 
 final class ArrayProvider implements SyncStore {
   @override
-  Packet echo(Packet input) => input;
+  Recording echo(Recording input) => input;
 
   @override
   List<BigInt> wide(List<BigInt> input) => input;
@@ -16,7 +16,7 @@ final class ArrayProvider implements SyncStore {
   ArrayDefaults defaults(ArrayDefaults input) => input;
 
   @override
-  ListPacket lists(ListPacket input) => input;
+  ListRecording lists(ListRecording input) => input;
 
   @override
   List<int> numbers(List<int> input) => input.length == 1 && input.single == 7 ? [256] : input;

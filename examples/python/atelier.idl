@@ -35,7 +35,7 @@ variant Shape {
     Empty;
 }
 
-interface Listener +cpp +python {
+interface Guest +cpp +python {
     heard(profile: Profile): int32;
 }
 
@@ -67,7 +67,7 @@ interface Studio +cpp {
     echo(profile: Profile): Profile;
     describe(shape: Shape): string;
     mirror(shape: Shape): Shape;
-    announce(listener: Listener, profile: Profile): int32;
-    remember(listener: Listener): Listener;
+    announce(guest: Guest, profile: Profile): int32;
+    remember(guest: Guest): Guest;
     fail(code: int32): int32;
 }

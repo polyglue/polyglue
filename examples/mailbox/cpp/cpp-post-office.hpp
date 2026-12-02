@@ -10,11 +10,11 @@
 
 namespace app::mailbox {
 
-// The post office calls the listener it receives and completes with a new C++ ticket.
+// The post office calls the recipient it receives and completes with a new C++ ticket.
 class CppPostOffice final : public PostOffice::Provider {
    public:
-    void send(std::shared_ptr<Listener> listener, std::string text, polyglue::Completion<std::shared_ptr<Ticket>> completion) override {
-        listener->heard(text);
+    void send(std::shared_ptr<Recipient> recipient, std::string text, polyglue::Completion<std::shared_ptr<Ticket>> completion) override {
+        recipient->heard(text);
         std::shared_ptr<Ticket> ticket = std::make_shared<CppTicket>(++storedCount);
         (void)completion.complete(std::move(ticket));
     }

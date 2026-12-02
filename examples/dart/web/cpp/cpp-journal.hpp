@@ -12,7 +12,7 @@
 
 namespace app::journal {
 
-// The journal keeps the entries it receives and tells a listener about a new entry whose 64-bit values sit at the edges of their range.
+// The journal keeps the entries it receives and tells a reader about a new entry whose 64-bit values sit at the edges of their range.
 class CppJournal final : public Journal {
    public:
     explicit CppJournal(std::string owner) : storedOwner(std::move(owner)) {}
@@ -34,9 +34,9 @@ class CppJournal final : public Journal {
         return storedEntries.back();
     }
 
-    int32_t tell(std::shared_ptr<Listener> listener, std::string title) override {
+    int32_t tell(std::shared_ptr<Reader> reader, std::string title) override {
         const std::vector<std::uint8_t> data{0, 127, 255};
-        listener->heard(Entry{std::move(title), std::numeric_limits<int64_t>::min(), std::numeric_limits<uint64_t>::max(), -0.0, data, std::nullopt, Tone::Loud, Marks::Starred | Marks::Shared});
+        reader->heard(Entry{std::move(title), std::numeric_limits<int64_t>::min(), std::numeric_limits<uint64_t>::max(), -0.0, data, std::nullopt, Tone::Loud, Marks::Starred | Marks::Shared});
         return 1;
     }
 

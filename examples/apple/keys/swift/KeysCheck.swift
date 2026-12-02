@@ -1,6 +1,6 @@
 import Keys
 
-final class SwiftEcho: Echo, Sendable {
+final class SwiftStocker: Stocker, Sendable {
     func shelf(input: Shelf) throws -> Shelf {
         Shelf(labels: input.labels.union(["swift"]), counts: input.counts.merging(["swift": 1]) { first, _ in first }, shades: input.shades, tags: input.tags, nested: input.nested)
     }
@@ -63,8 +63,8 @@ struct KeysCheck {
         let shelves = try pantry.shelves(input: [input, Shelf(labels: [], counts: [:], shades: [], tags: [:], nested: [:])])
         precondition(shelves.count == 2 && shelves[1].labels == ["shelf"] && shelves[1].nested == ["sizes": [0, Int32.max]])
 
-        // C++ calls the Swift echo, which adds its own keys, and then asks it to describe two values through overloads.
-        let relayed = try pantry.relay(echo: SwiftEcho(), input: input)
+        // C++ calls the Swift stocker, which adds its own keys, and then asks it to describe two values through overloads.
+        let relayed = try pantry.relay(stocker: SwiftStocker(), input: input)
         precondition(relayed.labels == ["a", "swift", "int7textx"] && relayed.counts == ["a": 5, "swift": 1])
     }
 

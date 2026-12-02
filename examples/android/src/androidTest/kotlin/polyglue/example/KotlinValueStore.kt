@@ -1,12 +1,12 @@
 package polyglue.example
 
-import messages.Packet
+import messages.Letter
 import messages.Store
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 
 internal class KotlinValueStore : Store {
-    override fun echo(input: Packet): Packet = input
+    override fun echo(input: Letter): Letter = input
 
     override fun text(input: String): String = when (input) {
         "provider error" -> throw PolyGlueRuntimeError(PolyGlueStatus.ProviderFailed)

@@ -3,12 +3,12 @@
 package polyglue.example
 
 import kotlinx.coroutines.yield
-import arrays.Packet
+import arrays.Recording
 import arrays.Store
 import polyglue.support.PolyGlueResult
 
 internal class KotlinArrayStore : Store {
-    override fun echo(input: Packet): Packet = input
+    override fun echo(input: Recording): Recording = input
 
     override fun wide(input: ULongArray): ULongArray = input
 

@@ -13,7 +13,7 @@
 
 namespace atelier {
 
-// The C++ studio that Python creates through the static factory. It calls Python listeners back and keeps one alive.
+// The C++ studio that Python creates through the static factory. It calls Python guests back and keeps one alive.
 class CppStudio final : public Studio {
    public:
     explicit CppStudio(std::string prefix) : storedPrefix(std::move(prefix)) {
@@ -64,14 +64,14 @@ class CppStudio final : public Studio {
         return Shape{Shape::Empty{}};
     }
 
-    int32_t announce(std::shared_ptr<Listener> listener, Profile profile) override {
-        return listener->heard(std::move(profile)) + 1;
+    int32_t announce(std::shared_ptr<Guest> guest, Profile profile) override {
+        return guest->heard(std::move(profile)) + 1;
     }
 
-    // The studio keeps the listener after the call, so its Python implementation stays alive while C++ holds it.
-    std::shared_ptr<Listener> remember(std::shared_ptr<Listener> listener) override {
-        storedListener = std::move(listener);
-        return storedListener;
+    // The studio keeps the guest after the call, so its Python implementation stays alive while C++ holds it.
+    std::shared_ptr<Guest> remember(std::shared_ptr<Guest> guest) override {
+        storedGuest = std::move(guest);
+        return storedGuest;
     }
 
     int32_t fail(int32_t code) override {
@@ -81,7 +81,7 @@ class CppStudio final : public Studio {
    private:
     static inline std::atomic<int32_t> storedAlive{0};
     std::string storedPrefix;
-    std::shared_ptr<Listener> storedListener;
+    std::shared_ptr<Guest> storedGuest;
 };
 
 }  // namespace atelier

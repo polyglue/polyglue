@@ -1,7 +1,7 @@
 #ifndef COLLECTIONS_CPP_CANVAS_HPP
 #define COLLECTIONS_CPP_CANVAS_HPP
 
-#include "cpp-listener.hpp"
+#include "cpp-viewer.hpp"
 #include "shape-factory.hpp"
 
 #include <algorithm>
@@ -13,7 +13,7 @@
 
 namespace app::collections {
 
-// The canvas receives and returns lists of records, enums, flags, nested lists and listeners.
+// The canvas receives and returns lists of records, enums, flags, nested lists and viewers.
 class CppCanvas final : public Canvas {
    public:
     int64_t total(std::vector<Point> points) override {
@@ -80,21 +80,21 @@ class CppCanvas final : public Canvas {
         return result;
     }
 
-    int32_t notify(std::vector<std::shared_ptr<Listener>> listeners, Shape shape) override {
+    int32_t notify(std::vector<std::shared_ptr<Viewer>> viewers, Shape shape) override {
         int32_t sum = 0;
 
-        for (const auto& listener : listeners) {
-            sum += listener->heard(shape);
+        for (const auto& viewer : viewers) {
+            sum += viewer->heard(shape);
         }
 
         return sum;
     }
 
-    std::vector<std::shared_ptr<Listener>> listeners(int32_t count) override {
-        std::vector<std::shared_ptr<Listener>> result;
+    std::vector<std::shared_ptr<Viewer>> viewers(int32_t count) override {
+        std::vector<std::shared_ptr<Viewer>> result;
 
         for (int32_t index = 0; index < count; ++index) {
-            result.push_back(std::make_shared<CppListener>(1000 * (index + 1)));
+            result.push_back(std::make_shared<CppViewer>(1000 * (index + 1)));
         }
 
         return result;

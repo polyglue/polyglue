@@ -17,7 +17,7 @@ namespace messages::interop {
 
 class StoreProvider final : public messages::Store {
    public:
-    messages::Packet echo(messages::Packet input) override {
+    messages::Letter echo(messages::Letter input) override {
         return input;
     }
 
@@ -60,7 +60,7 @@ class StoreService {
         const std::vector<std::uint8_t> bytes{0xff, 0, 0x80};
         const auto response = consumer->echo({bytes, {text, true}});
 
-        if (response.payload != bytes || response.header.text != text || !response.header.active || consumer->text(text) != text || consumer->binary(bytes) != bytes || consumer->length(text) != text.size()) {
+        if (response.payload != bytes || response.envelope.text != text || !response.envelope.active || consumer->text(text) != text || consumer->binary(bytes) != bytes || consumer->length(text) != text.size()) {
             return polyglue::Status::InvalidDescriptor;
         }
 

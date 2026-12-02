@@ -9,7 +9,7 @@ void check(bool condition, String message) {
 }
 
 /// Keeps the entries C++ hands to Dart.
-final class DartListener implements Listener {
+final class DartReader implements Reader {
   final entries = <Entry>[];
 
   @override
@@ -40,10 +40,10 @@ Future<void> verifyJournal() async {
   check(journal.last() == entry, 'Every field round-trips exactly, including the 64-bit extremes');
   check(journal.stamp() == BigInt.parse('9223372036854775801'), 'An int64 result stays exact above 2^53');
 
-  final listener = DartListener();
-  check(journal.tell(listener, 'told') == 1, 'C++ calls the Dart listener it receives');
-  final told = listener.entries.single;
-  check(told.title == 'told' && told.count == BigInt.parse('-9223372036854775808') && told.total == BigInt.parse('18446744073709551615'), 'The listener receives exact 64-bit values');
+  final reader = DartReader();
+  check(journal.tell(reader, 'told') == 1, 'C++ calls the Dart reader it receives');
+  final told = reader.entries.single;
+  check(told.title == 'told' && told.count == BigInt.parse('-9223372036854775808') && told.total == BigInt.parse('18446744073709551615'), 'The reader receives exact 64-bit values');
   check(told.ratio == 0 && told.ratio.isNegative && told.note == null && told.marks == (Marks.Starred | Marks.Shared), 'Negative zero, a missing optional and combined flags cross');
 
   final total = await Archive.shared().total();

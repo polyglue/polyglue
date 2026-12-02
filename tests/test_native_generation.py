@@ -612,14 +612,14 @@ def test_dart_lists_use_native_types_in_records_calls_and_results(tmp_path):
 
     assert (output / "arrays.h").read_bytes() == (tmp_path / "cpp/arrays.h").read_bytes()
     sources = output / "dart/lib/src"
-    model = (sources / "arrays_list_packet.dart").read_text(encoding="utf-8")
+    model = (sources / "arrays_list_recording.dart").read_text(encoding="utf-8")
     assert 'static final List<String> _polyglueDefaultNames = ["first", "", "first"];' in model
     assert "final List<Uint8List>? blobs;" in model
     assert "_polyglueArray.uint64List.snapshot(_polyglueValue)" in model
     assert "_polyglueList.byteList.snapshot(blobs)" in model
     api = (sources / "arrays_list_store.dart").read_text(encoding="utf-8")
     assert "List<int> numbers(List<int> input);" in api
-    assert "Future<Result<ListPacket, List<Uint8List>>> transfer(String label, ListPacket? input);" in api
+    assert "Future<Result<ListRecording, List<Uint8List>>> transfer(String label, ListRecording? input);" in api
     source = (output / "arrays-dart.cpp").read_text(encoding="utf-8")
     assert "polyglue::detail::ListViews lists(inputValues);" in source
     assert "references->packList(offset + 1, POLYGLUE_LIST_BYTES, " in source

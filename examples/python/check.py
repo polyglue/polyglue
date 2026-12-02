@@ -2,7 +2,7 @@ import gc
 import math
 import sys
 
-from atelier.api import Access, Listener, Mood, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Store, Studio
+from atelier.api import Access, Guest, Mood, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Store, Studio
 from atelier_app import PythonPrinter
 from framing.api import Frame
 from polyglue_support.error import PolyGlueError
@@ -36,8 +36,8 @@ class Check:
         raise AssertionError(f"{message}: no TypeError")
 
 
-# A Python listener that C++ calls back. It counts calls and can raise to report a failure.
-class PythonListener(Listener):
+# A Python guest that C++ calls back. It counts calls and can raise to report a failure.
+class PythonGuest(Guest):
     def __init__(self, failure: Exception | None = None) -> None:
         self.calls = 0
         self.failure = failure
@@ -96,18 +96,18 @@ class AtelierChecks:
         Check.fails(PolyGlueStatus.INVALID_STATE, lambda: studio.fail(int(PolyGlueStatus.INVALID_STATE)), "A C++ failure keeps its status")
 
     @staticmethod
-    def listeners(studio: Studio) -> None:
-        listener = PythonListener()
-        Check.require(studio.announce(listener, AtelierChecks.profile("x")) == 256, "C++ calls a Python listener and adds one")
-        Check.require(listener.calls == 1, "The Python listener ran once")
+    def guests(studio: Studio) -> None:
+        guest = PythonGuest()
+        Check.require(studio.announce(guest, AtelierChecks.profile("x")) == 256, "C++ calls a Python guest and adds one")
+        Check.require(guest.calls == 1, "The Python guest ran once")
 
-        kept = studio.remember(listener)
-        Check.require(kept.heard(AtelierChecks.profile(None)) == 255, "A listener C++ returns still reaches Python")
-        Check.require(listener.calls == 2, "The returned listener is the Python implementation")
+        kept = studio.remember(guest)
+        Check.require(kept.heard(AtelierChecks.profile(None)) == 255, "A guest C++ returns still reaches Python")
+        Check.require(guest.calls == 2, "The returned guest is the Python implementation")
 
-        failing = PythonListener(PolyGlueError(PolyGlueStatus.NOT_READY))
+        failing = PythonGuest(PolyGlueError(PolyGlueStatus.NOT_READY))
         Check.fails(PolyGlueStatus.NOT_READY, lambda: studio.announce(failing, AtelierChecks.profile(None)), "A Python failure keeps its status through C++")
-        broken = PythonListener(ValueError("broken"))
+        broken = PythonGuest(ValueError("broken"))
         Check.fails(PolyGlueStatus.PROVIDER_FAILED, lambda: studio.announce(broken, AtelierChecks.profile(None)), "Any other Python exception is a provider failure")
 
     @staticmethod
@@ -176,7 +176,7 @@ class AtelierChecks:
         studio = Studio.create("Hello")
         AtelierChecks.values(studio)
         AtelierChecks.rejections(studio)
-        AtelierChecks.listeners(studio)
+        AtelierChecks.guests(studio)
         AtelierChecks.lifetimes()
         AtelierChecks.services()
         AtelierChecks.created()

@@ -23,7 +23,7 @@ record Entry {
 }
 
 /// Hears about entries, implemented in Dart, JavaScript or C++.
-interface Listener +cpp +dart +js {
+interface Reader +cpp +dart +js {
     heard(entry: Entry): void;
 }
 
@@ -38,7 +38,7 @@ interface Journal +cpp {
     owner(): string;
     add(entry: Entry): int32;
     last(): optional<Entry>;
-    tell(listener: Listener, title: string): int32;
+    tell(reader: Reader, title: string): int32;
     stamp(): int64;
 }
 

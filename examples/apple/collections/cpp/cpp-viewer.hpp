@@ -1,5 +1,5 @@
-#ifndef COLLECTIONS_CPP_LISTENER_HPP
-#define COLLECTIONS_CPP_LISTENER_HPP
+#ifndef COLLECTIONS_CPP_VIEWER_HPP
+#define COLLECTIONS_CPP_VIEWER_HPP
 
 #include <collections.hpp>
 
@@ -7,10 +7,10 @@
 
 namespace app::collections {
 
-// A C++ listener answers with its base plus the number of points it heard.
-class CppListener final : public Listener {
+// A C++ viewer answers with its base plus the number of points it heard.
+class CppViewer final : public Viewer {
    public:
-    explicit CppListener(int32_t base) : storedBase(base) {}
+    explicit CppViewer(int32_t base) : storedBase(base) {}
 
     int32_t heard(Shape shape) override {
         return storedBase + static_cast<int32_t>(shape.points.size());

@@ -27,13 +27,13 @@ class Exports {
     static polyglue::Status fixtureVerifyArrays(dart::Attachment* attachment) {
         const dart::Entry entry(attachment);
         const auto store = polyglue::ServiceRegistry::get<arrays::SyncStore>();
-        const auto packet = store->echo(arrays::Packet{"x"});
+        const auto recording = store->echo(arrays::Recording{"x"});
         const std::vector<std::uint64_t> values{std::numeric_limits<std::uint64_t>::max(), UINT64_C(9007199254740993)};
         const auto success = store->inspect(std::vector<float>{1.5f});
         const auto failure = store->inspect(std::nullopt);
         const auto defaults = store->defaults(arrays::ArrayDefaults{});
         const std::vector<std::vector<std::uint8_t>> blobs{{0, 255}, {}, {0, 255}};
-        auto input = arrays::ListPacket{};
+        auto input = arrays::ListRecording{};
         input.blobs = blobs;
         const auto lists = store->lists(input);
 
@@ -50,7 +50,7 @@ class Exports {
             }
         }
 
-        const bool matches = packet.label == "x" && packet.enabled == polyglue::BoolArray{true, false} && !packet.samples && store->wide(values) == values &&
+        const bool matches = recording.label == "x" && recording.enabled == polyglue::BoolArray{true, false} && !recording.samples && store->wide(values) == values &&
                              success.isSuccess() && success.value() == std::vector<float>{1.5f} && !failure.isSuccess() && failure.error() == polyglue::BoolArray{true, false} &&
                              defaults.signedValues == std::vector<std::int64_t>{INT64_MIN, INT64_MAX} && defaults.unsignedValues == std::vector<std::uint64_t>{UINT64_MAX};
         return matches ? polyglue::Status::Ok : polyglue::Status::InvalidDescriptor;

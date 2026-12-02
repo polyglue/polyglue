@@ -18,7 +18,7 @@ typedef struct array_work {
     arrays_array_float64 readings;
 } array_work;
 
-static polyglue_status POLYGLUE_CALL echo(void* cookie, arrays_packet input, arrays_store_echo_submit submit, void* result, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL echo(void* cookie, arrays_recording input, arrays_store_echo_submit submit, void* result, polyglue_error_details** details) {
     (void)details;
 
     (void)cookie;
@@ -102,11 +102,11 @@ int polyglue_fixture_array_check(polyglue_token context, polyglue_token owner) {
     const uint8_t boolean[] = {1, 0, 2};
     const uint8_t label[] = {'x'};
     const float sample = 1.5f;
-    arrays_packet input = {{label, 1}, {boolean, 2}, arrays_optional_array_float32_some((arrays_array_float32){&sample, 1})};
-    arrays_packet_owned result = {0};
+    arrays_recording input = {{label, 1}, {boolean, 2}, arrays_optional_array_float32_some((arrays_array_float32){&sample, 1})};
+    arrays_recording_owned result = {0};
     CHECK(arrays_store_echo(owner, input, &result, NULL) == POLYGLUE_OK);
     CHECK(polyglue_array_read(result.enabled, POLYGLUE_SCALAR_BOOL, compare_bool, NULL) == POLYGLUE_OK && result.samples.present == 1);
-    arrays_packet_owned_clear(&result);
+    arrays_recording_owned_clear(&result);
 
     input.enabled.count = 3;
     CHECK(arrays_store_echo(owner, input, &result, NULL) == POLYGLUE_INVALID_ARGUMENT && polyglue_value_is_empty(result.enabled));

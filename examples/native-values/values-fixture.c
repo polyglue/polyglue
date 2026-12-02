@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-static polyglue_status POLYGLUE_CALL echo(void* cookie, messages_packet input, messages_store_echo_submit submit, void* resultCookie, polyglue_error_details** details) {
+static polyglue_status POLYGLUE_CALL echo(void* cookie, messages_letter input, messages_store_echo_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)details;
 
     value_fixture* fixture = cookie;
@@ -15,7 +15,7 @@ static polyglue_status POLYGLUE_CALL echo(void* cookie, messages_packet input, m
 
     if (fixture->mode == 1) {
         const uint8_t invalid[] = {0xed, 0xa0, 0x80};
-        input.header.text = (polyglue_bytes_view){invalid, sizeof(invalid)};
+        input.envelope.text = (polyglue_bytes_view){invalid, sizeof(invalid)};
         REQUIRE(submit(resultCookie, input) == POLYGLUE_INVALID_DESCRIPTOR);
         return POLYGLUE_OK;
     }
@@ -92,20 +92,20 @@ void check_c_values(polyglue_token owner) {
     const uint8_t binary[] = {0xff, 0, 0x80};
     const polyglue_bytes_view textView = {utf8, sizeof(utf8)};
     const polyglue_bytes_view binaryView = {binary, sizeof(binary)};
-    const messages_packet packet = {binaryView, {textView, 1}};
+    const messages_letter letter = {binaryView, {textView, 1}};
     const polyglue_bytes_view empty = {NULL, 0};
-    messages_packet_owned result = {0};
+    messages_letter_owned result = {0};
     polyglue_token text = POLYGLUE_TOKEN_INIT;
     polyglue_token bytes = POLYGLUE_TOKEN_INIT;
     uint64_t length = 0;
 
-    REQUIRE(messages_store_echo(owner, packet, &result, NULL) == POLYGLUE_OK);
-    REQUIRE(result.header.active == 1);
+    REQUIRE(messages_store_echo(owner, letter, &result, NULL) == POLYGLUE_OK);
+    REQUIRE(result.envelope.active == 1);
     check_bytes(result.payload, POLYGLUE_VALUE_BYTES, binaryView);
-    check_bytes(result.header.text, POLYGLUE_VALUE_UTF8, textView);
-    REQUIRE(messages_store_echo(owner, packet, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
-    messages_packet_owned_clear(&result);
-    messages_packet_owned_clear(&result);
+    check_bytes(result.envelope.text, POLYGLUE_VALUE_UTF8, textView);
+    REQUIRE(messages_store_echo(owner, letter, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    messages_letter_owned_clear(&result);
+    messages_letter_owned_clear(&result);
 
     REQUIRE(messages_store_text(owner, textView, &text, NULL) == POLYGLUE_OK);
     check_bytes(text, POLYGLUE_VALUE_UTF8, textView);

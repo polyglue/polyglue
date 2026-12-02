@@ -1,5 +1,5 @@
-/// A listener is implemented in Swift and Dart and called back from C++.
-interface Listener +cpp +swift +dart {
+/// A recipient is implemented in Swift and Dart and called back from C++.
+interface Recipient +cpp +swift +dart {
     heard(text: string): void;
 }
 
@@ -11,7 +11,7 @@ interface Ticket +cpp {
 /// The post office is implemented in C++. Swift and Dart reach the one shared post office with shared() and call it asynchronously.
 interface PostOffice +cpp {
     static shared(): PostOffice;
-    async send(listener: Listener, text: string): Ticket;
+    async send(recipient: Recipient, text: string): Ticket;
 }
 
 /// A clock is implemented in C++ and in Swift, so Swift reaches its static operations through ClockStatics.

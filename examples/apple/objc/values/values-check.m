@@ -17,20 +17,20 @@ static void verifyCppProvider(void) {
     const unichar characters[] = {0xfeff, 'e', 0x0301, 0, 0xd83d, 0xdca1};
     NSString *text = [NSString stringWithCharacters:characters length:6];
     NSMutableString *mutableText = [text mutableCopy];
-    MessagesHeader *header = [[MessagesHeader alloc] initWithText:mutableText active:YES];
+    MessagesEnvelope *envelope = [[MessagesEnvelope alloc] initWithText:mutableText active:YES];
     [mutableText setString:@"changed"];
-    REQUIRE([header.text isEqualToString:text]);
+    REQUIRE([envelope.text isEqualToString:text]);
 
     uint8_t buffer[32] = {0xff, 0, 0x80};
     NSData *expected = [NSData dataWithBytes:buffer length:sizeof(buffer)];
     NSData *input = [NSData dataWithBytesNoCopy:buffer length:sizeof(buffer) freeWhenDone:NO];
-    MessagesPacket *packet = [[MessagesPacket alloc] initWithPayload:input header:header];
+    MessagesLetter *letter = [[MessagesLetter alloc] initWithPayload:input envelope:envelope];
     buffer[0] = 0;
-    REQUIRE([packet.payload isEqualToData:expected]);
+    REQUIRE([letter.payload isEqualToData:expected]);
 
-    MessagesPacket *value = [api echo:packet error:&error];
-    REQUIRE([value isEqual:packet] && value.hash == packet.hash);
-    REQUIRE([value.header.text isEqualToString:text] && [value.payload isEqualToData:expected]);
+    MessagesLetter *value = [api echo:letter error:&error];
+    REQUIRE([value isEqual:letter] && value.hash == letter.hash);
+    REQUIRE([value.envelope.text isEqualToString:text] && [value.payload isEqualToData:expected]);
     REQUIRE([[api text:text error:&error] isEqualToString:text]);
     REQUIRE([[api binary:expected error:&error] isEqualToData:expected]);
     REQUIRE([[api text:@"" error:&error] isEqualToString:@""]);
@@ -43,8 +43,8 @@ static void verifyCppProvider(void) {
     NSString *invalid = [NSString stringWithCharacters:&surrogate length:1];
     REQUIRE([api text:invalid error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
 
-    MessagesHeader *composed = [[MessagesHeader alloc] initWithText:@"é" active:YES];
-    MessagesHeader *decomposed = [[MessagesHeader alloc] initWithText:@"é" active:YES];
+    MessagesEnvelope *composed = [[MessagesEnvelope alloc] initWithText:@"é" active:YES];
+    MessagesEnvelope *decomposed = [[MessagesEnvelope alloc] initWithText:@"é" active:YES];
     REQUIRE(![composed isEqual:decomposed]);
 }
 

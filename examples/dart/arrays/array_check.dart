@@ -35,15 +35,15 @@ Future<void> main() async {
 }
 
 Future<void> checkStore(Store store) async {
-  final defaults = store.echo(Packet('x'));
+  final defaults = store.echo(Recording('x'));
   check(defaults.enabled.join(',') == 'true,false' && defaults.samples == null, 'Record default or null changed');
   final raw = Float32List.fromList([-0.0, double.infinity, double.nan]);
-  final packet = Packet('x', samples: raw);
+  final recording = Recording('x', samples: raw);
   raw[0] = 42;
-  final received = store.echo(packet);
+  final received = store.echo(recording);
   final values = received.samples!;
-  check(received == packet && received.hashCode == packet.hashCode, 'Record structural comparison changed');
-  check(received != Packet('x', samples: Float32List.fromList([0.0, double.infinity, double.nan])), 'Signed zero must remain distinct');
+  check(received == recording && received.hashCode == recording.hashCode, 'Record structural comparison changed');
+  check(received != Recording('x', samples: Float32List.fromList([0.0, double.infinity, double.nan])), 'Signed zero must remain distinct');
   check(values[0].isNegative && values[1].isInfinite && values[2].isNaN, 'Floating-point values or the record snapshot changed');
   try {
     values.buffer.asFloat32List()[0] = 5;
@@ -51,7 +51,7 @@ Future<void> checkStore(Store store) async {
   } on UnsupportedError {
     check(values[0].isNegative, 'The record snapshot changed');
   }
-  check(store.echo(Packet('x', samples: Float32List(0))).samples?.isEmpty == true, 'An empty array became absent');
+  check(store.echo(Recording('x', samples: Float32List(0))).samples?.isEmpty == true, 'An empty array became absent');
 
   final exact = [BigInt.parse('18446744073709551615'), BigInt.parse('9007199254740993')];
   check(store.wide(exact).join(',') == exact.join(','), 'Unsigned 64-bit precision changed');
@@ -76,7 +76,7 @@ Future<void> checkLists(ListStore store) async {
   final blobs = [original, Uint8List(0), original];
   final names = ['\uFEFFe\u0301\u0000💡', '', '\uFEFFe\u0301\u0000💡'];
   final readings = [-0.0, double.infinity, double.nan, 0.1];
-  final input = ListPacket(names: FieldValue(names), blobs: blobs, readings: readings);
+  final input = ListRecording(names: FieldValue(names), blobs: blobs, readings: readings);
   original.fillRange(0, original.length, 7);
   blobs.clear();
   names.clear();
@@ -100,9 +100,9 @@ Future<void> checkLists(ListStore store) async {
     check(echoed.blobs!.first[0] == 0 && echoed.blobs!.last[0] == 0, 'Protected byte elements changed');
   }
 
-  final defaults = store.lists(ListPacket());
+  final defaults = store.lists(ListRecording());
   check(defaults.names.join(',') == 'first,,first' && defaults.blobs == null && defaults.selected.join(',') == 'true,false,true', 'List defaults changed');
-  check(store.lists(ListPacket(blobs: [])).blobs?.isEmpty == true, 'An empty list became absent');
+  check(store.lists(ListRecording(blobs: [])).blobs?.isEmpty == true, 'An empty list became absent');
   check(store.numbers([255, 0, 255]).join(',') == '255,0,255', 'A numeric list lost its order or duplicates');
 
   try {
@@ -113,18 +113,18 @@ Future<void> checkLists(ListStore store) async {
   }
 
   try {
-    ListPacket(names: FieldValue([String.fromCharCode(0xd800)]));
+    ListRecording(names: FieldValue([String.fromCharCode(0xd800)]));
     throw StateError('Expected an invalid UTF-16 list element');
   } on PolyGlueError catch (error) {
     check(error.status == PolyGlueStatus.invalidArgument, 'An unpaired surrogate must fail with invalid argument');
   }
 
   final success = await store.transfer('x', input);
-  check(success == Result<ListPacket, List<Uint8List>>.success(input), 'Async list arguments or results changed');
+  check(success == Result<ListRecording, List<Uint8List>>.success(input), 'Async list arguments or results changed');
   final rejection = await store.transfer('x', null);
   final source = Uint8List.fromList([0, 255]);
-  final expected = Result<ListPacket, List<Uint8List>>.failure([source, Uint8List(0)]);
+  final expected = Result<ListRecording, List<Uint8List>>.failure([source, Uint8List(0)]);
   source[1] = 7;
   check(rejection == expected && rejection.hashCode == expected.hashCode, 'Result byte elements must be independent and compare structurally');
-  check(Result<ListPacket, List<Uint8List>>.failure(const <Never>[]).error.isEmpty, 'An empty list must keep its result type');
+  check(Result<ListRecording, List<Uint8List>>.failure(const <Never>[]).error.isEmpty, 'An empty list must keep its result type');
 }

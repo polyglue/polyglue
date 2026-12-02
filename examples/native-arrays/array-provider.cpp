@@ -17,7 +17,7 @@ namespace arrays::fixture {
 
 class ArrayProvider final : public arrays::Store::Provider {
    public:
-    arrays::Packet echo(arrays::Packet input) override { return input; }
+    arrays::Recording echo(arrays::Recording input) override { return input; }
 
     std::vector<std::uint64_t> wide(std::vector<std::uint64_t> input) override { return input; }
 
@@ -42,7 +42,7 @@ namespace arrays::fixture {
 class StoreChecks {
    public:
     static bool verify(arrays::Store& client) {
-        const auto response = client.echo(arrays::Packet{"x"});
+        const auto response = client.echo(arrays::Recording{"x"});
         const std::vector<std::uint64_t> wide{UINT64_MAX, UINT64_C(9007199254740993)};
         const std::vector<double> readings{0.5, -8.0};
         const auto outcome = client.inspect(std::vector<float>{1.5f});

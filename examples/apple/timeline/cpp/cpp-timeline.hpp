@@ -69,9 +69,9 @@ class CppTimeline final : public Timeline {
         return replies.front();
     }
 
-    int32_t notify(std::shared_ptr<Listener> listener, Reply reply) override {
+    int32_t notify(std::shared_ptr<Attendee> attendee, Reply reply) override {
         const auto day = std::chrono::year_month_day{std::chrono::year{2024}, std::chrono::February, std::chrono::day{29}};
-        return listener->heard(std::move(reply), day);
+        return attendee->heard(std::move(reply), day);
     }
 };
 

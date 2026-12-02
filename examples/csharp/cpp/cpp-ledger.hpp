@@ -57,12 +57,12 @@ class CppLedger final : public Ledger {
         return std::nullopt;
     }
 
-    // Calls the C# listener once for every entry with the title, outside the lock.
-    int32_t watch(std::shared_ptr<Listener> listener, std::string title) override {
+    // Calls the C# accountant once for every entry with the title, outside the lock.
+    int32_t watch(std::shared_ptr<Accountant> accountant, std::string title) override {
         const auto matches = matching(title);
 
         for (const auto& entry : matches) {
-            listener->onEntry(entry);
+            accountant->onEntry(entry);
         }
 
         return static_cast<int32_t>(matches.size());

@@ -3,8 +3,8 @@ using Books;
 
 namespace LedgerChecks;
 
-// A C# listener that records the entries C++ hands it.
-public sealed class RecordingListener : Listener
+// A C# accountant that records the entries C++ hands it.
+public sealed class RecordingAccountant : Accountant
 {
     public List<string> Titles { get; } = new();
 

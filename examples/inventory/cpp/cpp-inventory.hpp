@@ -83,10 +83,10 @@ class CppInventory final : public Inventory {
         return values;
     }
 
-    // The visitor in another language receives nested maps and sets and answers with a set of names.
-    std::set<std::string> visit(std::shared_ptr<Visitor> visitor) override {
+    // The auditor in another language receives nested maps and sets and answers with a set of names.
+    std::set<std::string> visit(std::shared_ptr<Auditor> auditor) override {
         std::map<std::string, std::set<uint64_t>> groups{{"north", {1, 2}}, {"south", {}}, {"west", {UINT64_MAX}}};
-        return visitor->visit(std::move(groups));
+        return auditor->visit(std::move(groups));
     }
 
     std::string find(int32_t id) override {
