@@ -106,7 +106,7 @@ def test_javascript_and_dart_bindings_create_the_named_class_on_first_use(tmp_pa
     registry = (tmp_path / "dart/out/dart/lib/src/service_registry.dart").read_text(encoding="utf-8")
     assert "import 'package:shop_app/services.dart' as polyglue_implementations;" in registry
     assert "    bridge.offerService<Clock>('polyglue_dart_service_offer_shop_clock', 'shop.Clock', 'DartClock', polyglue_implementations.DartClock.new, dispatchClock, startClock);" in registry
-    assert "  shop_app:\n    path: ../../app\n" in text(tmp_path / "dart/out", "pubspec.yaml")
+    assert "  shop_app:\n    path: ../../app\n" in (tmp_path / "dart/out/dart/pubspec.yaml").read_text(encoding="utf-8")
     glue = text(tmp_path / "dart/out", "shop-dart.cpp")
     assert 'const polyglue_dart::Creators::Declaration shopClockCreator{shop_clock_service_key(), "DartClock"};' in glue and "polyglue_dart::Creators::offer(attachment, key," in glue
 
