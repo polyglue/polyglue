@@ -3,8 +3,8 @@
 #include "list-fixture.h"
 
 int main(void) {
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
 
     if (polyglue_context_open(NULL, &context) != POLYGLUE_OK || bind_c_list_store(context, &owner) != POLYGLUE_OK) {
         return EXIT_FAILURE;

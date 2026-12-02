@@ -11,9 +11,9 @@
     } while (0)
 
 int main(int argc, char** argv) {
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
-    polyglue_token copy = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_token copy = POLYGLUE_TOKEN_INIT;
 
     CHECK(argc == 2);
     CHECK(first_open(&context, &owner) == POLYGLUE_OK);

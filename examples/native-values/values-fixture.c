@@ -95,8 +95,8 @@ void check_c_values(polyglue_token owner) {
     const messages_packet packet = {binaryView, {textView, 1}};
     const polyglue_bytes_view empty = {NULL, 0};
     messages_packet_owned result = {0};
-    polyglue_token text = {0};
-    polyglue_token bytes = {0};
+    polyglue_token text = POLYGLUE_TOKEN_INIT;
+    polyglue_token bytes = POLYGLUE_TOKEN_INIT;
     uint64_t length = 0;
 
     REQUIRE(messages_store_echo(owner, packet, &result, NULL) == POLYGLUE_OK);

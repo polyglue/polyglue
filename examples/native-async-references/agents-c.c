@@ -13,7 +13,7 @@
         }                                                                           \
     } while (0)
 
-static polyglue_token agent = {{0, 0}, 0, 0};
+static polyglue_token agent = POLYGLUE_TOKEN_INIT;
 static int agentsDestroyed = 0;
 
 static polyglue_status POLYGLUE_CALL name(void* cookie, agents_agent_name_submit submit, void* resultCookie, polyglue_error_details** details) {
@@ -39,7 +39,7 @@ static polyglue_status POLYGLUE_CALL hire(void* cookie, polyglue_token completio
 
 /* The argument is retained by the async start, so the provider can call it even after the caller released its owner. */
 static polyglue_status POLYGLUE_CALL introduce(void* cookie, polyglue_token completion, polyglue_token execution, polyglue_token introduced, polyglue_bytes_view greeting) {
-    polyglue_token text = {{0, 0}, 0, 0};
+    polyglue_token text = POLYGLUE_TOKEN_INIT;
     (void)cookie;
     (void)greeting;
     CHECK(agents_agent_name(introduced, &text, NULL) == POLYGLUE_OK);
@@ -61,10 +61,10 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 int main(void) {
     static const agents_agent_table agentTable = {{POLYGLUE_ABI_VERSION, sizeof(agents_agent_table)}, name};
     static const agents_broker_table brokerTable = {{POLYGLUE_ABI_VERSION, sizeof(agents_broker_table)}, hire, introduce};
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token broker = {{0, 0}, 0, 0};
-    polyglue_token operation = {{0, 0}, 0, 0};
-    polyglue_token hired = {{0, 0}, 0, 0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token broker = POLYGLUE_TOKEN_INIT;
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
+    polyglue_token hired = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(agents_agent_bind(context, &agentTable, NULL, destroy_agent, &agent) == POLYGLUE_OK);
     CHECK(agents_broker_bind(context, &brokerTable, NULL, destroy, &broker) == POLYGLUE_OK);
@@ -74,10 +74,10 @@ int main(void) {
     CHECK(agents_broker_hire_take(operation, &hired) == POLYGLUE_OK && !polyglue_provider_is_empty(hired));
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     polyglue_provider_clear(&hired);
-    const polyglue_token empty = {{0, 0}, 0, 0};
+    const polyglue_token empty = POLYGLUE_TOKEN_INIT;
     operation = empty;
 
-    polyglue_token greeting = {{0, 0}, 0, 0};
+    polyglue_token greeting = POLYGLUE_TOKEN_INIT;
     const polyglue_bytes_view hello = {(const uint8_t*)"Hello", 5};
     CHECK(agents_broker_introduce(context, broker, agent, hello, &operation) == POLYGLUE_OK);
     CHECK(agents_broker_introduce_take(operation, &greeting) == POLYGLUE_OK);

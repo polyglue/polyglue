@@ -59,8 +59,8 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 /* Duplicate set elements and map keys fail at the boundary in both directions, before or after the provider runs. */
 int main(void) {
     static const inventory_inventory_table table = {{POLYGLUE_ABI_VERSION, sizeof(inventory_inventory_table)}, echo, codes, group, lookup};
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token owner = {{0, 0}, 0, 0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(inventory_inventory_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 

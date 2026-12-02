@@ -133,6 +133,59 @@ interface Cart +cpp {
 }
 ```
 
+## ⚙️ C Basics: Status, Error Details and Tokens
+
+C has no classes, no exceptions and no garbage collector, so C code works with three small types that the other languages hide. Every C example on this page uses them.
+
+- 🚦 **`polyglue_status` says whether a call worked.** C cannot throw an exception, so every PolyGlue function returns a status instead. `POLYGLUE_OK` means success. Any other value names what failed, such as `POLYGLUE_MISSING_SERVICE` or `POLYGLUE_STALE_HANDLE`, and `polyglue_status_name(status)` turns it into readable text for a log.
+- 📝 **`polyglue_error_details` says why a call failed.** The status is only a code. Every generated call takes a last `polyglue_error_details**` output that, after a failure, holds the failing operation, the phase and a message, such as the text of the exception a Kotlin implementation threw. Pass `NULL` when the status is enough. When you pass an address, it stays `NULL` unless the failing side published details, so check it before you read it, and release it with `polyglue_error_details_destroy`, which also accepts `NULL`.
+- 🎫 **`polyglue_token` holds an object for you.** A cart lives in C++, and C cannot hold a C++ object. PolyGlue gives C a token instead, a small value that stands for the object, and every call takes the token. Start each token empty with `POLYGLUE_TOKEN_INIT`, let a call fill it in, and call `polyglue_provider_release` when you are done, because C has no collector to do it for you.
+
+⚙️ **C · Use a Status, Error Details and a Token**
+
+```c
+#include <stdio.h>
+
+#include "shop.h"
+
+static void print_failure(polyglue_status status, const polyglue_error_details* details) {
+    if (details == NULL) {
+        printf("%s\n", polyglue_status_name(status));
+        return;
+    }
+
+    const polyglue_bytes_view message = polyglue_error_details_message(details);
+    printf("%s: %.*s\n", polyglue_status_name(status), (int)message.size, (const char*)message.data);
+}
+
+static void count_items(void) {
+    polyglue_token cart = POLYGLUE_TOKEN_INIT;
+    polyglue_error_details* details = NULL;
+
+    polyglue_status status = shop_cart_shared(&cart, &details);
+
+    if (status != POLYGLUE_OK) {
+        print_failure(status, details);
+        polyglue_error_details_destroy(details);
+        return;
+    }
+
+    int32_t count = 0;
+    status = shop_cart_count(cart, &count, &details);
+
+    if (status != POLYGLUE_OK) {
+        print_failure(status, details);
+    } else {
+        printf("%d items\n", (int)count);
+    }
+
+    polyglue_error_details_destroy(details);
+    polyglue_provider_release(cart);
+}
+```
+
+A failed call leaves the token empty, so the code releases the cart only after the call that filled it succeeded.
+
 ## 🏭 Create and Shared
 
 `Cart` is implemented in C++. C++ defines both static operations: `create` builds a new cart, and `shared` returns the same cart every time.
@@ -214,7 +267,7 @@ Compile the generated `shop.cpp` together with this file. It connects the static
 
 static int add_coffee(void) {
     const char* owner = "Ana";
-    polyglue_token cart = {{0, 0}, 0, 0};
+    polyglue_token cart = POLYGLUE_TOKEN_INIT;
     polyglue_error_details* details = NULL;
 
     if (shop_cart_create((polyglue_bytes_view){(const uint8_t*)owner, strlen(owner)}, &cart, &details) != POLYGLUE_OK) {
@@ -469,8 +522,8 @@ static polyglue_status POLYGLUE_CALL on_added(void* cookie, shop_product product
 static const shop_cart_listener_table listener_table = {{POLYGLUE_ABI_VERSION, sizeof(shop_cart_listener_table)}, on_added};
 
 static void watch_cart(polyglue_token cart) {
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token listener = {{0, 0}, 0, 0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token listener = POLYGLUE_TOKEN_INIT;
     polyglue_runtime_context(&context);
     shop_cart_listener_bind(context, &listener_table, NULL, NULL, &listener);
     shop_cart_watch(cart, listener, NULL);
@@ -672,8 +725,8 @@ Only a language that may implement an interface can set its slot. `Cart` is mark
 C binds the listener table from [Interfaces You Implement](#-interfaces-you-implement) and puts the result in the slot.
 
 ```c
-polyglue_token context = {{0, 0}, 0, 0};
-polyglue_token listener = {{0, 0}, 0, 0};
+polyglue_token context = POLYGLUE_TOKEN_INIT;
+polyglue_token listener = POLYGLUE_TOKEN_INIT;
 polyglue_runtime_context(&context);
 shop_cart_listener_bind(context, &listener_table, NULL, NULL, &listener);
 polyglue_service_set(shop_cart_listener_service_key(), listener);
@@ -761,7 +814,7 @@ Any language gets the object in a slot and calls it, whoever set it. Here every 
 ⚙️ **C · Get the Cart**
 
 ```c
-polyglue_token cart = {{0, 0}, 0, 0};
+polyglue_token cart = POLYGLUE_TOKEN_INIT;
 int32_t count = 0;
 polyglue_service_get(shop_cart_service_key(), &cart);
 shop_cart_count(cart, &count, NULL);
@@ -1368,8 +1421,8 @@ static void POLYGLUE_CALL on_fetched(void* user, polyglue_status status, shop_ht
 
 static void fetch_page(void) {
     const char* url = "https://example.com";
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token client = {{0, 0}, 0, 0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token client = POLYGLUE_TOKEN_INIT;
     shop_http_client_shared(&client, NULL);
     polyglue_runtime_context(&context);
     shop_http_client_fetch_start_completion(context, client, (polyglue_bytes_view){(const uint8_t*)url, strlen(url)}, on_fetched, NULL);
@@ -1747,7 +1800,7 @@ static polyglue_status POLYGLUE_CALL print_names(void* cookie, const polyglue_li
 }
 
 static void list_names(polyglue_token catalog) {
-    polyglue_token names = {{0, 0}, 0, 0};
+    polyglue_token names = POLYGLUE_TOKEN_INIT;
 
     if (shop_catalog_names(catalog, &names, NULL) == POLYGLUE_OK) {
         polyglue_list_read(names, POLYGLUE_LIST_UTF8, print_names, NULL);
@@ -1920,7 +1973,7 @@ static void describe_discount(polyglue_token checkout) {
     shop_discount discount = {0};
     discount.tag = SHOP_DISCOUNT_PERCENT;
     discount.payload.percent = 15.0;
-    polyglue_token text = {{0, 0}, 0, 0};
+    polyglue_token text = POLYGLUE_TOKEN_INIT;
     shop_checkout_describe(checkout, discount, &text, NULL);
     polyglue_value_clear(&text);
 }

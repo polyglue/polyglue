@@ -71,8 +71,8 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 int main(void) {
     const ledger_ledger_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, echo, entry, maybe, keys};
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(ledger_ledger_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 

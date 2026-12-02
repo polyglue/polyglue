@@ -82,15 +82,15 @@ static polyglue_status POLYGLUE_CALL check_text(void* cookie, polyglue_bytes_vie
 int main(void) {
     const auth_login_service_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, login, logout, validate};
     int errors = 0;
-    polyglue_token context = {0};
-    polyglue_token provider = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token provider = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(auth_login_service_bind(context, &table, &errors, destroy, &provider) == POLYGLUE_OK);
     polyglue_bytes_view email = view("user@example.org", 16);
     const polyglue_bytes_view password = view("test", 4);
     const polyglue_bytes_view empty = {0};
 
-    polyglue_token operation = {0};
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
     auth_result_7_session_login_error_owned result = {0};
     CHECK(auth_login_service_login(context, provider, email, password, &operation) == POLYGLUE_OK);
     CHECK(auth_login_service_login_take(operation, &result) == POLYGLUE_OK);

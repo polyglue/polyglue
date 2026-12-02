@@ -35,7 +35,7 @@ static inline int polyglue_value_is_empty(polyglue_token owner) {
 
 static inline void polyglue_value_clear(polyglue_token* owner) {
     if (!polyglue_value_is_empty(*owner)) {
-        const polyglue_token empty = {{0, 0}, 0, 0};
+        const polyglue_token empty = POLYGLUE_TOKEN_INIT;
         (void)polyglue_value_release(*owner);
         *owner = empty;
     }

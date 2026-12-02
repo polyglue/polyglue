@@ -60,10 +60,10 @@ static void verify_validation(void) {
 }
 
 static void verify_ownership(void) {
-    polyglue_token context = {0};
-    polyglue_token foreign = {0};
-    polyglue_token value = {0};
-    polyglue_token empty = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token foreign = POLYGLUE_TOKEN_INIT;
+    polyglue_token value = POLYGLUE_TOKEN_INIT;
+    polyglue_token empty = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(polyglue_context_open(NULL, &foreign) == POLYGLUE_OK);
 
@@ -102,9 +102,9 @@ static void verify_ownership(void) {
 }
 
 static void verify_admitted_conversion(void) {
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
-    polyglue_token value = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_token value = POLYGLUE_TOKEN_INIT;
     polyglue_provider_call call = {0};
     const polyglue_abi_header table = {POLYGLUE_ABI_VERSION, sizeof(table)};
     const polyglue_contract_id contract = {{8}};

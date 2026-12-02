@@ -23,11 +23,11 @@ static polyglue_status create(polyglue_token scope, polyglue_token* owner) {
 }
 
 int main(void) {
-    polyglue_token control = {0};
-    polyglue_token reference = {0};
-    polyglue_token peer = {0};
-    polyglue_token owner = {0};
-    polyglue_token late = {0};
+    polyglue_token control = POLYGLUE_TOKEN_INIT;
+    polyglue_token reference = POLYGLUE_TOKEN_INIT;
+    polyglue_token peer = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_token late = POLYGLUE_TOKEN_INIT;
 
     CHECK(polyglue_context_open(NULL, &control) == POLYGLUE_OK);
     CHECK(polyglue_context_reference(control, &reference) == POLYGLUE_OK);

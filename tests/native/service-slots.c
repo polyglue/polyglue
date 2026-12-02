@@ -60,7 +60,7 @@ static polyglue_service_key key_named(const char* identity, uint8_t contract) {
 }
 
 static polyglue_token empty_token(void) {
-    const polyglue_token token = {{0, 0}, 0, 0};
+    const polyglue_token token = POLYGLUE_TOKEN_INIT;
     return token;
 }
 
@@ -90,7 +90,7 @@ static polyglue_token get(polyglue_service_key key) {
 }
 
 static polyglue_status call(polyglue_token reference, int32_t* name) {
-    polyglue_provider_call entered = {{{0, 0}, 0, 0}, NULL, NULL};
+    polyglue_provider_call entered = {POLYGLUE_TOKEN_INIT, NULL, NULL};
     const polyglue_status status = polyglue_provider_enter(reference, (polyglue_contract_id){{1}}, sizeof(device_table), &entered, NULL);
 
     if (status != POLYGLUE_OK) {
@@ -178,7 +178,7 @@ static void test_replace_during_call(void) {
     set(key, context, &first);
 
     const polyglue_token reference = get(key);
-    polyglue_provider_call entered = {{{0, 0}, 0, 0}, NULL, NULL};
+    polyglue_provider_call entered = {POLYGLUE_TOKEN_INIT, NULL, NULL};
     CHECK(polyglue_provider_enter(reference, (polyglue_contract_id){{1}}, sizeof(device_table), &entered, NULL) == POLYGLUE_OK);
 
     set(key, context, &second);

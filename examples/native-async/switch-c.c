@@ -69,8 +69,8 @@ static polyglue_status POLYGLUE_CALL widen(void* cookie, polyglue_token completi
 int main(void) {
     const async_example_toggle_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, accepts, inspect, apply, widen};
     Fixture fixture = {0};
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(async_example_toggle_bind(context, &table, &fixture, destroy, &owner) == POLYGLUE_OK);
 
@@ -84,7 +84,7 @@ int main(void) {
     CHECK(async_example_toggle_inspect(owner, valid, &reading, NULL) == POLYGLUE_OK && reading.state.enabled == 1 && reading.state.level == 255);
     CHECK(async_example_toggle_inspect(owner, invalid, &reading, NULL) == POLYGLUE_INVALID_ARGUMENT && fixture.calls == 3);
 
-    polyglue_token operation = {0};
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
     CHECK(async_example_toggle_apply(context, owner, 255, &operation) == POLYGLUE_INVALID_ARGUMENT && operation.ticket == 0 && fixture.calls == 3);
     CHECK(async_example_toggle_apply(context, owner, 1, &operation) == POLYGLUE_OK);
     CHECK(async_example_toggle_apply_take(operation, &value) == POLYGLUE_INVALID_DESCRIPTOR);

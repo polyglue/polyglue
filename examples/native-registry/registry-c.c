@@ -52,10 +52,10 @@ static const devices_device_service_table device_table = {{POLYGLUE_ABI_VERSION,
 
 int main(void) {
     const polyglue_service_key key = devices_device_service_service_key();
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token owner = {{0, 0}, 0, 0};
-    polyglue_token device = {{0, 0}, 0, 0};
-    polyglue_token observation = {{0, 0}, 0, 0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_token device = POLYGLUE_TOKEN_INIT;
+    polyglue_token observation = POLYGLUE_TOKEN_INIT;
     battery_device battery = {90, 0};
     battery_watcher watcher = {0, 0};
     polyglue_notification notification = {&watcher, battery_changed, watcher_released};

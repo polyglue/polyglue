@@ -105,7 +105,7 @@ static void verify_lookup(polyglue_token context, polyglue_token owner, lookup_w
     uint8_t original[] = {0xc3, 0xa9, 0};
     const polyglue_bytes_view input = {text, sizeof(text)};
     polyglue_bytes_view expected = {original, sizeof(original)};
-    polyglue_token operation = {0};
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
     preferences_optional_string_owned result = {0};
     CHECK(preferences_preferences_lookup(context, owner, preferences_optional_string_some(input), &operation) == POLYGLUE_OK);
     CHECK(preferences_preferences_lookup_take(operation, &result) == POLYGLUE_NOT_READY);
@@ -136,8 +136,8 @@ static void verify_lookup(polyglue_token context, polyglue_token owner, lookup_w
 int main(void) {
     const preferences_preferences_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, select_filter, lookup, probe};
     lookup_work work = {0};
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(preferences_preferences_bind(context, &table, &work, destroy, &owner) == POLYGLUE_OK);
     verify_selection(owner, &work);

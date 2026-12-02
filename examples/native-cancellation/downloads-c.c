@@ -42,12 +42,12 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 /* A C provider borrows the declared token, and the generated call rejects a cancelled or invalid token before entry. */
 int main(void) {
     static const downloads_downloader_table table = {{POLYGLUE_ABI_VERSION, sizeof(downloads_downloader_table)}, probe, download};
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token owner = {{0, 0}, 0, 0};
-    polyglue_token source = {{0, 0}, 0, 0};
-    polyglue_token token = {{0, 0}, 0, 0};
-    polyglue_token operation = {{0, 0}, 0, 0};
-    const polyglue_token invalid = {{0, 0}, 0, 0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_token source = POLYGLUE_TOKEN_INIT;
+    polyglue_token token = POLYGLUE_TOKEN_INIT;
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
+    const polyglue_token invalid = POLYGLUE_TOKEN_INIT;
     int32_t result = 0;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(downloads_downloader_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
@@ -61,7 +61,7 @@ int main(void) {
 
     CHECK(polyglue_cancel_source_request(source) == POLYGLUE_OK);
     CHECK(downloads_downloader_probe(owner, 4, token, &result, NULL) == POLYGLUE_CANCELLED);
-    polyglue_token rejected = {{0, 0}, 0, 0};
+    polyglue_token rejected = POLYGLUE_TOKEN_INIT;
     CHECK(downloads_downloader_download(context, owner, 6, token, &rejected) == POLYGLUE_CANCELLED && entries == 2);
 
     CHECK(polyglue_cancel_token_release(token) == POLYGLUE_OK && polyglue_cancel_source_release(source) == POLYGLUE_OK);

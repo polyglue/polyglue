@@ -83,8 +83,8 @@ int main(void) {
     Sensor sensor = {0};
     Outcome delayed = {0};
     Outcome failed = {0};
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(async_example_sensor_bind(context, &table, &sensor, destroy_sensor, &owner) == POLYGLUE_OK);
 

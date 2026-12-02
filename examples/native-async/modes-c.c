@@ -47,8 +47,8 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 int main(void) {
     const async_example_mode_selector_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, choose, update};
     unsigned calls = 0;
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(async_example_mode_selector_bind(context, &table, &calls, destroy, &owner) == POLYGLUE_OK);
     const async_example_selection input = {{ASYNC_EXAMPLE_MODE_DEFAULT, ASYNC_EXAMPLE_ACCESS_COMBINED}};
@@ -61,7 +61,7 @@ int main(void) {
     CHECK(async_example_mode_selector_choose(owner, 2, invalid, &result, NULL) == POLYGLUE_INVALID_ARGUMENT && calls == 1);
     CHECK(async_example_mode_selector_choose(owner, -1, input, &result, NULL) == POLYGLUE_INVALID_DESCRIPTOR && calls == 2);
 
-    polyglue_token operation = {0};
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
     CHECK(async_example_mode_selector_update(context, owner, 99, 0, &operation) == POLYGLUE_INVALID_ARGUMENT && !operation.ticket && calls == 2);
     CHECK(async_example_mode_selector_update(context, owner, ASYNC_EXAMPLE_MODE_CURRENT, 0, &operation) == POLYGLUE_OK);
     async_example_access access = ASYNC_EXAMPLE_ACCESS_REMOTE;

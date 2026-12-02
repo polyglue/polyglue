@@ -130,10 +130,10 @@ static const player_media_player_table player_table = {{POLYGLUE_ABI_VERSION, si
 int main(void) {
     const polyglue_service_key key = player_media_player_service_key();
     static const char url[] = "file:///music/song.mp3";
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token owner = {{0, 0}, 0, 0};
-    polyglue_token player = {{0, 0}, 0, 0};
-    polyglue_token observation = {{0, 0}, 0, 0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_token player = POLYGLUE_TOKEN_INIT;
+    polyglue_token observation = POLYGLUE_TOKEN_INIT;
     player_player_status_owned status = {0};
     int signals = 0;
     polyglue_notification notification = {&signals, count_signal, keep_counter};

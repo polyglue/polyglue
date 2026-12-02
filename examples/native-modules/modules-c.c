@@ -44,14 +44,14 @@ static polyglue_status POLYGLUE_CALL clock(void* cookie, repository_users_clock_
     return submit(resultCookie, *(const polyglue_token*)cookie);
 }
 
-static polyglue_token streamScope = {0};
+static polyglue_token streamScope = POLYGLUE_TOKEN_INIT;
 
 // A stream of the domain module's records ends at once, so the caller receives a source whose stream is complete.
 static polyglue_status POLYGLUE_CALL updates(void* cookie, repository_users_updates_submit submit, void* resultCookie, polyglue_error_details** details) {
     (void)details;
 
-    polyglue_token producer = {0};
-    polyglue_token source = {0};
+    polyglue_token producer = POLYGLUE_TOKEN_INIT;
+    polyglue_token source = POLYGLUE_TOKEN_INIT;
     (void)cookie;
     CHECK(polyglue_stream_create(streamScope, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source) == POLYGLUE_OK);
     CHECK(polyglue_stream_end(producer, POLYGLUE_OK) == POLYGLUE_OK && polyglue_stream_release(producer) == POLYGLUE_OK);
@@ -66,9 +66,9 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 int main(void) {
     static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates};
     static const dom_clock_table clockTable = {{POLYGLUE_ABI_VERSION, sizeof(dom_clock_table)}, clock_now};
-    polyglue_token context = {0};
-    polyglue_token clockOwner = {0};
-    polyglue_token users = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token clockOwner = POLYGLUE_TOKEN_INIT;
+    polyglue_token users = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     streamScope = context;
     CHECK(dom_clock_bind(context, &clockTable, NULL, destroy, &clockOwner) == POLYGLUE_OK);
@@ -82,14 +82,14 @@ int main(void) {
     dom_role role = 0;
     CHECK(repository_users_save(users, account, &role, NULL) == POLYGLUE_OK && role == DOM_ROLE_MEMBER);
 
-    polyglue_token returned = {0};
+    polyglue_token returned = POLYGLUE_TOKEN_INIT;
     int64_t now = 0;
     CHECK(repository_users_clock(users, &returned, NULL) == POLYGLUE_OK);
     CHECK(dom_clock_now(returned, &now, NULL) == POLYGLUE_OK && now == 1700000000);
     polyglue_provider_clear(&returned);
 
-    polyglue_token stream = {0};
-    polyglue_token subscription = {0};
+    polyglue_token stream = POLYGLUE_TOKEN_INIT;
+    polyglue_token subscription = POLYGLUE_TOKEN_INIT;
     repository_stream_dom_user_event event;
     CHECK(repository_users_updates(users, &stream, NULL) == POLYGLUE_OK && polyglue_stream_subscribe(stream, &subscription) == POLYGLUE_OK);
     CHECK(repository_stream_dom_user_take(subscription, &event) == POLYGLUE_OK && event.kind == POLYGLUE_STREAM_END && event.status == POLYGLUE_OK);

@@ -61,8 +61,8 @@ static polyglue_status POLYGLUE_CALL compare(void* cookie, polyglue_bytes_view v
 /* Each concrete instance of a generic record is its own C struct, and a specialization alias is a typedef of it. */
 int main(void) {
     static const directory_directory_table table = {{POLYGLUE_ABI_VERSION, sizeof(directory_directory_table)}, users, labels, pair, report};
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token owner = {{0, 0}, 0, 0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(directory_directory_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
@@ -73,7 +73,7 @@ int main(void) {
     directory_page_user_owned_clear(&page);
 
     const directory_pair_user_status input = {{7, {(const uint8_t*)bob, 3}}, DIRECTORY_STATUS_BLOCKED};
-    directory_pair_status_user_owned swapped = {DIRECTORY_STATUS_ACTIVE, {0, {{0, 0}, 0, 0}}};
+    directory_pair_status_user_owned swapped = {DIRECTORY_STATUS_ACTIVE, {0, POLYGLUE_TOKEN_INIT}};
     CHECK(directory_directory_pair(owner, input, &swapped, NULL) == POLYGLUE_OK);
     CHECK(swapped.first == DIRECTORY_STATUS_BLOCKED && swapped.second.id == 7);
     directory_pair_status_user_owned_clear(&swapped);
@@ -81,7 +81,7 @@ int main(void) {
     const directory_pair_user_status invalid = {{7, {(const uint8_t*)bob, 3}}, (directory_status)9};
     CHECK(directory_directory_pair(owner, invalid, &swapped, NULL) == POLYGLUE_INVALID_ARGUMENT);
 
-    directory_page_string_owned strings = {{{0, 0}, 0, 0}, 0, 0};
+    directory_page_string_owned strings = {POLYGLUE_TOKEN_INIT, 0, 0};
     CHECK(directory_directory_labels(owner, &strings, NULL) == POLYGLUE_PROVIDER_FAILED);
 
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);

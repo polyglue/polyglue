@@ -119,7 +119,7 @@ static polyglue_status fetch(const Client* client, const char* path, const char*
         return http_http_client_request_start_completion(client->context, client->owner, request, finished, outcome);
     }
 
-    polyglue_token data = {0};
+    polyglue_token data = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_data_copy(client->context, view_of(body), &data) == POLYGLUE_OK);
     const polyglue_status status = http_http_client_send_start_completion(client->context, client->owner, request, data, finished, outcome);
     CHECK(polyglue_data_release(data) == POLYGLUE_OK);
@@ -134,7 +134,7 @@ static int32_t status_of(polyglue_token exchange) {
 
 static Text body_of(polyglue_token exchange) {
     Text text = {{0}, 0};
-    polyglue_token body = {0};
+    polyglue_token body = POLYGLUE_TOKEN_INIT;
     CHECK(http_http_exchange_body(exchange, &body, NULL) == POLYGLUE_OK);
     CHECK(polyglue_data_read(body, append_text, &text) == POLYGLUE_OK);
     CHECK(polyglue_data_release(body) == POLYGLUE_OK);
@@ -197,7 +197,7 @@ static polyglue_status expect_failure(const Client* client, const char* path) {
 }
 
 static Client client_of(polyglue_token context, const char* port, polyglue_duration deadline) {
-    Client client = {context, {{0, 0}, 0, 0}, {0}};
+    Client client = {context, POLYGLUE_TOKEN_INIT, {0}};
     snprintf(client.base, sizeof(client.base), "http://127.0.0.1:%s", port);
     CHECK(http_http_client_create(deadline, &client.owner, NULL) == POLYGLUE_OK);
     return client;
@@ -274,7 +274,7 @@ static void check_failures(const Client* client, polyglue_token context, const c
     CHECK(polyglue_provider_release(hurried.owner) == POLYGLUE_OK);
 
     Outcome cancelled;
-    polyglue_token operation = {0};
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
     url_of(client, "/stall", url, sizeof(url));
     outcome_init(&cancelled);
     CHECK(http_http_client_request_start_completion_tracked(client->context, client->owner, request_of(url, "GET", NULL, 0), finished, &cancelled, &operation) == POLYGLUE_OK);
@@ -290,7 +290,7 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    polyglue_token context = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
     Client client = client_of(context, argv[1], 5000 * MILLISECONDS);
     CHECK(http_http_client_create(0, &(polyglue_token){0}, NULL) == POLYGLUE_INVALID_ARGUMENT);

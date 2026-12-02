@@ -183,8 +183,8 @@ static polyglue_status POLYGLUE_CALL print_text(void* cookie, polyglue_bytes_vie
 
 const polyglue_bytes_view hi = {(const uint8_t*)"Hi", 2};
 const polyglue_bytes_view ana = {(const uint8_t*)"Ana", 3};
-polyglue_token greeter = {{0, 0}, 0, 0};
-polyglue_token text = {{0, 0}, 0, 0};
+polyglue_token greeter = POLYGLUE_TOKEN_INIT;
+polyglue_token text = POLYGLUE_TOKEN_INIT;
 
 network_greeter_create(hi, &greeter, NULL);
 network_greeter_greet(greeter, ana, &text, NULL);
@@ -374,8 +374,8 @@ static void POLYGLUE_CALL fetched(void* user, polyglue_status status, network_ht
 }
 
 const polyglue_bytes_view url = {(const uint8_t*)"https://example.com", 19};
-polyglue_token context = {{0, 0}, 0, 0};
-polyglue_token client = {{0, 0}, 0, 0};
+polyglue_token context = POLYGLUE_TOKEN_INIT;
+polyglue_token client = POLYGLUE_TOKEN_INIT;
 
 network_http_client_shared(&client, NULL);
 polyglue_runtime_context(&context);
@@ -529,8 +529,8 @@ static void POLYGLUE_CALL keep_logger(void* cookie) {
 
 static const network_logger_table logger_table = {{POLYGLUE_ABI_VERSION, sizeof(network_logger_table)}, c_log};
 
-polyglue_token context = {{0, 0}, 0, 0};
-polyglue_token logger = {{0, 0}, 0, 0};
+polyglue_token context = POLYGLUE_TOKEN_INIT;
+polyglue_token logger = POLYGLUE_TOKEN_INIT;
 
 polyglue_runtime_context(&context);
 network_logger_bind(context, &logger_table, NULL, keep_logger, &logger);
@@ -763,7 +763,7 @@ static void POLYGLUE_CALL keep_counter(void* data) {
 /* context comes from polyglue_runtime_context, as in the async example. */
 int signals = 0;
 polyglue_notification notification = {&signals, count_signal, keep_counter};
-polyglue_token observation = {{0, 0}, 0, 0};
+polyglue_token observation = POLYGLUE_TOKEN_INIT;
 polyglue_service_observe(context, network_logger_service_key(), &notification, &observation);
 ```
 

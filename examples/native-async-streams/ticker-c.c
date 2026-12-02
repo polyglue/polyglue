@@ -11,12 +11,12 @@
         }                                                                           \
     } while (0)
 
-static polyglue_token context = {{0, 0}, 0, 0};
+static polyglue_token context = POLYGLUE_TOKEN_INIT;
 
 /* The provider ends each stream at once and moves its source into the completion. */
 static polyglue_status POLYGLUE_CALL quotes(void *cookie, polyglue_token completion, polyglue_token execution, int32_t count) {
-    polyglue_token producer = {{0, 0}, 0, 0};
-    polyglue_token source = {{0, 0}, 0, 0};
+    polyglue_token producer = POLYGLUE_TOKEN_INIT;
+    polyglue_token source = POLYGLUE_TOKEN_INIT;
     (void)cookie;
     (void)count;
     CHECK(polyglue_stream_create(context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source) == POLYGLUE_OK);
@@ -33,11 +33,11 @@ static void POLYGLUE_CALL destroy(void *cookie) {
 
 int main(void) {
     static const ticker_ticker_table table = {{POLYGLUE_ABI_VERSION, sizeof(ticker_ticker_table)}, quotes};
-    polyglue_token owner = {{0, 0}, 0, 0};
-    polyglue_token operation = {{0, 0}, 0, 0};
-    polyglue_token source = {{0, 0}, 0, 0};
-    polyglue_token subscription = {{0, 0}, 0, 0};
-    const polyglue_token empty = {{0, 0}, 0, 0};
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
+    polyglue_token source = POLYGLUE_TOKEN_INIT;
+    polyglue_token subscription = POLYGLUE_TOKEN_INIT;
+    const polyglue_token empty = POLYGLUE_TOKEN_INIT;
     ticker_stream_quote_event event;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(ticker_ticker_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);

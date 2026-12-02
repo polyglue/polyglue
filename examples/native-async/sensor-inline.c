@@ -45,8 +45,8 @@ polyglue_status bind_inline_sensor(polyglue_token context, polyglue_token* owner
 
 /* Puts the C sensor in its service slot, where any language reaches it. */
 polyglue_status set_inline_sensor(void) {
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     polyglue_status status = polyglue_runtime_context(&context);
 
     if (status == POLYGLUE_OK) {

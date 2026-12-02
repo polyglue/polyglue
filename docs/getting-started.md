@@ -380,6 +380,14 @@ No language knows that the shop is written in C++. Each one calls an ordinary cl
 
 Every language gets the shared cart, adds three apples and reads the totals. Then it creates a second, empty cart.
 
+C has no classes, exceptions or garbage collector, so the C code uses three small types:
+
+- 🚦 `polyglue_status` is what every call returns. `POLYGLUE_OK` means it worked, and any other value says what failed.
+- 📝 `polyglue_error_details` is an optional last argument that receives the reason for a failure. Pass `NULL` when the status is enough.
+- 🎫 `polyglue_token` stands for an object that lives in C++, such as the cart. Start it empty with `POLYGLUE_TOKEN_INIT`, let a call fill it in, and release it with `polyglue_provider_release` when you are done.
+
+The [IDL feature guide](idl-feature-guide.md#-c-basics-status-error-details-and-tokens) explains all three with an example.
+
 ⚙️ **C · Use the Shared Cart**
 
 ```c
@@ -389,7 +397,7 @@ Every language gets the shared cart, adds three apples and reads the totals. The
 #include <stdio.h>
 
 int main(void) {
-    polyglue_token cart = {0};
+    polyglue_token cart = POLYGLUE_TOKEN_INIT;
     if (shop_cart_shared(&cart, NULL) != POLYGLUE_OK) {
         return 1;
     }
@@ -579,8 +587,8 @@ static void POLYGLUE_CALL fetched(void *user, polyglue_status status, catalog_pr
 }
 
 int main(void) {
-    polyglue_token context = {0};
-    polyglue_token productCatalog = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token productCatalog = POLYGLUE_TOKEN_INIT;
     polyglue_runtime_context(&context);
     catalog_product_catalog_shared(&productCatalog, NULL);
 

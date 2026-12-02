@@ -85,9 +85,9 @@ static void finish_calibration(const Sensor* sensor, polyglue_status expected) {
 int main(void) {
     const async_example_sensor_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, begin_calibration, reset, count};
     Sensor sensor = {0};
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
-    polyglue_token operation = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
     async_example_reading result = {0};
     async_example_reading reading = {UINT64_MAX - 2, 781};
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
@@ -136,8 +136,8 @@ int main(void) {
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
-    polyglue_token source = {0};
-    polyglue_token token = {0};
+    polyglue_token source = POLYGLUE_TOKEN_INIT;
+    polyglue_token token = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK);
     CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
     CHECK(async_example_sensor_calibrate_observing(context, owner, token, reading, 0, &operation) == POLYGLUE_OK);
@@ -149,7 +149,7 @@ int main(void) {
     uint8_t cancelled = 0;
     CHECK(polyglue_async_execution_cancelled(sensor.execution, &cancelled) == POLYGLUE_OK && cancelled);
     CHECK(async_example_sensor_calibrate_take(operation, &result) == POLYGLUE_CANCELLED);
-    polyglue_token rejected = {0};
+    polyglue_token rejected = POLYGLUE_TOKEN_INIT;
     CHECK(async_example_sensor_reset_observing(context, owner, token, &rejected) == POLYGLUE_CANCELLED && rejected.ticket == 0);
     uint32_t started = 0;
     CHECK(async_example_sensor_count(owner, &started, NULL) == POLYGLUE_OK && started == 5);

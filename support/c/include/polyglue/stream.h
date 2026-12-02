@@ -38,7 +38,7 @@ static inline polyglue_status polyglue_stream_adopt(polyglue_token source, polyg
 
 static inline void polyglue_stream_clear(polyglue_token* ticket) {
     if (!polyglue_provider_is_empty(*ticket)) {
-        const polyglue_token empty = {{0, 0}, 0, 0};
+        const polyglue_token empty = POLYGLUE_TOKEN_INIT;
         (void)polyglue_stream_release(*ticket);
         *ticket = empty;
     }

@@ -72,6 +72,9 @@ typedef struct polyglue_token {
     uint64_t ticket;
 } polyglue_token;
 
+/* An empty token. Initialize every token a call fills in with it, such as polyglue_token cart = POLYGLUE_TOKEN_INIT. */
+#define POLYGLUE_TOKEN_INIT {{0, 0}, 0, 0}
+
 typedef struct polyglue_contract_id {
     uint8_t digest[32];
 } polyglue_contract_id;
@@ -164,7 +167,7 @@ static inline polyglue_status polyglue_provider_check(polyglue_token owner) {
 
 static inline void polyglue_provider_clear(polyglue_token* owner) {
     if (!polyglue_provider_is_empty(*owner)) {
-        const polyglue_token empty = {{0, 0}, 0, 0};
+        const polyglue_token empty = POLYGLUE_TOKEN_INIT;
         (void)polyglue_provider_release(*owner);
         *owner = empty;
     }
@@ -172,7 +175,7 @@ static inline void polyglue_provider_clear(polyglue_token* owner) {
 
 static inline void polyglue_weak_clear(polyglue_token* weak) {
     if (!polyglue_provider_is_empty(*weak)) {
-        const polyglue_token empty = {{0, 0}, 0, 0};
+        const polyglue_token empty = POLYGLUE_TOKEN_INIT;
         (void)polyglue_weak_release(*weak);
         *weak = empty;
     }

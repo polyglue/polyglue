@@ -80,7 +80,9 @@ Everything in PolyGlue happens inside a context. A context owns the providers an
 
 A provider is your implementation of an interface. You write one C function per operation, put the functions in the generated table, and bind the table. Binding gives you an owner handle of type `polyglue_token`. You pass that handle to the generated call functions. When you release the last owner handle, PolyGlue calls your `destroy` function with your cookie.
 
-Every function returns a `polyglue_status`. `POLYGLUE_OK` means success. `polyglue_status_name` turns any status into a readable name.
+A `polyglue_token` is a small value that stands for an object PolyGlue owns, such as a context or a provider. C cannot hold a C++ object, so it holds the token and passes it to every call. Start each token empty with `POLYGLUE_TOKEN_INIT`, let a call fill it in, and release it when you are done, because C has no collector to do it for you.
+
+Every function returns a `polyglue_status`, because C has no exceptions. `POLYGLUE_OK` means success. Any other value names what failed, and `polyglue_status_name` turns it into a readable name. Generated calls also take a last `polyglue_error_details**` output that receives the reason for a failure, as [Error details](#error-details) explains.
 
 `polyglue_context_open` takes the context options first. Pass `NULL` for a context without limits. To bound how many objects of a kind the context may hold at once, fill `polyglue_context_options` and set the limits you need. A limit counts only when `isSet` is 1, and a set limit must be at least 1. An unset limit leaves that kind unbounded. Creating one more object than a limit allows fails with `POLYGLUE_RESOURCE_EXHAUSTED` and creates nothing, and releasing an object frees its place again.
 
@@ -89,7 +91,7 @@ polyglue_context_options options = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_conte
 options.providers = (polyglue_limit){1, 0, 16};
 options.operations = (polyglue_limit){1, 0, 64};
 
-polyglue_token context = {0};
+polyglue_token context = POLYGLUE_TOKEN_INIT;
 polyglue_status status = polyglue_context_open(&options, &context);
 ```
 
@@ -131,8 +133,8 @@ int main(void) {
         sum,
         reset,
     };
-    polyglue_token context = {0};
-    polyglue_token calculator = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token calculator = POLYGLUE_TOKEN_INIT;
 
     if (polyglue_context_open(NULL, &context) != POLYGLUE_OK) {
         return 1;
@@ -183,8 +185,8 @@ The slots live in the process runtime. `polyglue_runtime_context` returns it, an
 #include <polyglue/service.h>
 
 const polyglue_service_key key = calculator_calculator_service_key();
-polyglue_token context = {0};
-polyglue_token provider = {0};
+polyglue_token context = POLYGLUE_TOKEN_INIT;
+polyglue_token provider = POLYGLUE_TOKEN_INIT;
 
 polyglue_runtime_context(&context);
 calculator_calculator_bind(context, &table, NULL, destroy, &provider);
@@ -195,7 +197,7 @@ polyglue_provider_release(provider);
 `polyglue_service_get` returns a handle that reaches the current implementation on every call. You can get it before anything is set. A call fails with `POLYGLUE_MISSING_SERVICE` while the slot is empty. Release the handle with `polyglue_provider_release` when you are done.
 
 ```c
-polyglue_token calculator = {0};
+polyglue_token calculator = POLYGLUE_TOKEN_INIT;
 calculator_answer answer = {0};
 const calculator_operands input = {40, 2};
 
@@ -226,7 +228,7 @@ static void POLYGLUE_CALL observer_released(void *data) {
 
 static int changes = 0;
 polyglue_notification notification = {&changes, calculator_changed, observer_released};
-polyglue_token observation = {0};
+polyglue_token observation = POLYGLUE_TOKEN_INIT;
 
 polyglue_service_observe(context, key, &notification, &observation);
 polyglue_service_notify(key);
@@ -329,7 +331,7 @@ static polyglue_status POLYGLUE_CALL print_text(void *cookie, polyglue_bytes_vie
 }
 
 const polyglue_bytes_view hello = {(const uint8_t *)"hello", 5};
-polyglue_token reply = {0};
+polyglue_token reply = POLYGLUE_TOKEN_INIT;
 
 if (demo_store_echo(store, hello, &reply) == POLYGLUE_OK) {
     polyglue_value_read(reply, POLYGLUE_VALUE_UTF8, print_text, NULL);
@@ -426,7 +428,7 @@ static polyglue_status POLYGLUE_CALL print_numbers(void *cookie, polyglue_array_
 
 const int32_t numbers[] = {1, 2, 3};
 const demo_array_int32 input = {numbers, 3};
-polyglue_token output = {0};
+polyglue_token output = POLYGLUE_TOKEN_INIT;
 
 if (demo_store_sum(store, input, &output) == POLYGLUE_OK) {
     polyglue_array_read(output, POLYGLUE_SCALAR_I32, print_numbers, NULL);
@@ -462,7 +464,7 @@ static polyglue_status POLYGLUE_CALL print_names(void *cookie, const polyglue_li
 
 const polyglue_bytes_view names[] = {{(const uint8_t *)"ana", 3}, {(const uint8_t *)"bob", 3}};
 const demo_list_string input = {names, 2};
-polyglue_token output = {0};
+polyglue_token output = POLYGLUE_TOKEN_INIT;
 
 if (demo_store_echo(store, input, &output) == POLYGLUE_OK) {
     polyglue_list_read(output, POLYGLUE_LIST_UTF8, print_names, NULL);
@@ -680,8 +682,8 @@ static polyglue_status POLYGLUE_CALL load(void *cookie, polyglue_token completio
 The caller starts the operation with the context and the provider, then takes the result. `_take` returns `POLYGLUE_NOT_READY` until the provider has completed.
 
 ```c
-polyglue_token operation = {0};
-polyglue_token text = {0};
+polyglue_token operation = POLYGLUE_TOKEN_INIT;
+polyglue_token text = POLYGLUE_TOKEN_INIT;
 
 if (demo_store_load(context, store, 7, &operation) == POLYGLUE_OK) {
     if (demo_store_load_take(operation, &text) == POLYGLUE_OK) {
@@ -721,9 +723,9 @@ interface Store {
 ```
 
 ```c
-polyglue_token source = {0};
-polyglue_token token = {0};
-polyglue_token operation = {0};
+polyglue_token source = POLYGLUE_TOKEN_INIT;
+polyglue_token token = POLYGLUE_TOKEN_INIT;
+polyglue_token operation = POLYGLUE_TOKEN_INIT;
 polyglue_cancel_source_create(context, &source);
 polyglue_cancel_source_token(source, &token);
 
@@ -795,8 +797,8 @@ interface Store {
 ```
 
 ```c
-polyglue_token item = {0};
-polyglue_token text = {0};
+polyglue_token item = POLYGLUE_TOKEN_INIT;
+polyglue_token text = POLYGLUE_TOKEN_INIT;
 
 if (demo_store_find(store, 1, &item) == POLYGLUE_OK) {
     demo_item_name(item, &text);
@@ -828,8 +830,8 @@ static const demo_dog_table table = {
     {{POLYGLUE_ABI_VERSION, sizeof(demo_animal_table)}, dog_name},
     bark,
 };
-polyglue_token dog = {0};
-polyglue_token text = {0};
+polyglue_token dog = POLYGLUE_TOKEN_INIT;
+polyglue_token text = POLYGLUE_TOKEN_INIT;
 demo_dog_bind(context, &table, NULL, destroy, &dog);
 
 demo_animal_name(dog, &text);
@@ -913,7 +915,7 @@ static polyglue_status POLYGLUE_CALL on_progress(void *cookie, int32_t done) {
 }
 
 static const demo_progress_table table = {{POLYGLUE_ABI_VERSION, sizeof(demo_progress_table)}, on_progress};
-polyglue_token progress = {0};
+polyglue_token progress = POLYGLUE_TOKEN_INIT;
 
 if (demo_progress_bind(context, &table, NULL, destroy, &progress) == POLYGLUE_OK) {
     demo_store_download(store, progress);
@@ -952,11 +954,11 @@ interface Store {
 ```
 
 ```c
-static polyglue_token producer = {{0, 0}, 0, 0};
+static polyglue_token producer = POLYGLUE_TOKEN_INIT;
 
 static polyglue_status POLYGLUE_CALL watch(void *cookie, demo_store_watch_submit submit, void *resultCookie) {
     const polyglue_token *context = cookie;
-    polyglue_token source = {0};
+    polyglue_token source = POLYGLUE_TOKEN_INIT;
     const polyglue_status status = polyglue_stream_create(*context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source);
 
     if (status != POLYGLUE_OK) {
@@ -970,8 +972,8 @@ static polyglue_status POLYGLUE_CALL watch(void *cookie, demo_store_watch_submit
 The consumer subscribes and asks for a number of items. The producer offers items and ends the stream.
 
 ```c
-polyglue_token source = {0};
-polyglue_token subscription = {0};
+polyglue_token source = POLYGLUE_TOKEN_INIT;
+polyglue_token subscription = POLYGLUE_TOKEN_INIT;
 demo_store_watch(store, &source);
 polyglue_stream_subscribe(source, &subscription);
 polyglue_stream_request(subscription, 2);
@@ -1030,10 +1032,10 @@ interface Store {
 ```c
 const uint8_t bytes[] = {1, 2, 3};
 const polyglue_bytes_view view = {bytes, sizeof(bytes)};
-polyglue_token stored = {0};
+polyglue_token stored = POLYGLUE_TOKEN_INIT;
 polyglue_data_copy(context, view, &stored);
 
-polyglue_token data = {0};
+polyglue_token data = POLYGLUE_TOKEN_INIT;
 uint64_t size = 0;
 
 if (demo_store_load(store, &data) == POLYGLUE_OK) {
@@ -1103,8 +1105,8 @@ return POLYGLUE_PROVIDER_FAILED;
 A `WeakRef<T>` parameter, result or record field is a `polyglue_token` weak ticket. It never keeps the implementation alive.
 
 ```c
-polyglue_token weak = {0};
-polyglue_token owner = {0};
+polyglue_token weak = POLYGLUE_TOKEN_INIT;
+polyglue_token owner = POLYGLUE_TOKEN_INIT;
 uint32_t present = 0;
 
 polyglue_provider_weaken(listener, &weak);

@@ -71,10 +71,10 @@ int main(void) {
         bark,
     };
     static const zoo_animal_table catTable = {{POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, {{POLYGLUE_ABI_VERSION, sizeof(zoo_named_table)}, cat_name}, four_legs};
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token dog = {{0, 0}, 0, 0};
-    polyglue_token cat = {{0, 0}, 0, 0};
-    polyglue_token value = {{0, 0}, 0, 0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token dog = POLYGLUE_TOKEN_INIT;
+    polyglue_token cat = POLYGLUE_TOKEN_INIT;
+    polyglue_token value = POLYGLUE_TOKEN_INIT;
     int destroyed = 0;
     int32_t legs = 0;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);

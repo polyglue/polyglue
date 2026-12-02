@@ -79,9 +79,9 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 /* Each overload has its own C symbol derived from its argument types, unless an explicit C name chooses one. */
 int main(void) {
     static const overloads_directory_table table = {{POLYGLUE_ABI_VERSION, sizeof(overloads_directory_table)}, find_id, find_name, find_first, count_active, count_limited, tag_small, tag_large};
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token owner = {{0, 0}, 0, 0};
-    overloads_user_owned user = {0, {{0, 0}, 0, 0}};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    overloads_user_owned user = {0, POLYGLUE_TOKEN_INIT};
     int32_t count = 0;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(overloads_directory_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);

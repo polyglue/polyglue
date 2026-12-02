@@ -77,8 +77,8 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 int main(void) {
     const garden_garden_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, count, echo, plant};
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(garden_garden_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 

@@ -106,7 +106,7 @@ static polyglue_status POLYGLUE_CALL check_items(void* cookie, const polyglue_li
 void check_c_list_consumer(polyglue_token owner) {
     uint8_t data[] = {'a', 0, 'b'};
     polyglue_bytes_view items[] = {{data, 3}, {NULL, 0}};
-    polyglue_token result = {0};
+    polyglue_token result = POLYGLUE_TOKEN_INIT;
     CHECK(lists_store_names(owner, (lists_list_string){items, 2}, &result, NULL) == POLYGLUE_OK);
     data[0] = 0xff;
     CHECK(polyglue_list_read(result, POLYGLUE_LIST_UTF8, check_items, NULL) == POLYGLUE_OK);
@@ -119,13 +119,13 @@ void check_c_list_capture(polyglue_token context, polyglue_token owner) {
     uint8_t label = 'x';
     uint8_t text[] = {'a', 0, 'b'};
     polyglue_bytes_view items[] = {{text, 3}, {NULL, 0}};
-    polyglue_token operation = {0};
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
     CHECK(lists_store_later(context, owner, (polyglue_bytes_view){&label, 1}, (lists_list_string){items, 2}, &operation) == POLYGLUE_OK);
     label = 0;
     text[0] = 'q';
     items[0] = (polyglue_bytes_view){0};
     complete_c_list_call();
-    polyglue_token result = {0};
+    polyglue_token result = POLYGLUE_TOKEN_INIT;
     CHECK(lists_store_later_take(operation, &result) == POLYGLUE_OK);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     CHECK(polyglue_list_read(result, POLYGLUE_LIST_UTF8, check_items, NULL) == POLYGLUE_OK);
@@ -141,10 +141,10 @@ static polyglue_status POLYGLUE_CALL check_bits(void* cookie, polyglue_array_vie
 
 void check_c_scalar_lists(polyglue_token context, polyglue_token owner) {
     uint8_t values[] = {1, 0, 1};
-    polyglue_token operation = {0};
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
     CHECK(lists_store_bits(context, owner, (lists_list_bool){values, 3}, &operation) == POLYGLUE_OK);
     values[0] = 2;
-    polyglue_token output = {0};
+    polyglue_token output = POLYGLUE_TOKEN_INIT;
     CHECK(lists_store_bits_take(operation, &output) == POLYGLUE_OK);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     CHECK(polyglue_array_read(output, POLYGLUE_LIST_BOOL, check_bits, NULL) == POLYGLUE_OK);

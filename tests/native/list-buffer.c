@@ -84,7 +84,7 @@ static void check_invalid_inputs(polyglue_token context) {
     CHECK(polyglue_list_payload_limit(UINT64_MAX, &limit) == POLYGLUE_RESOURCE_EXHAUSTED && limit == polyglue_value_default_limit() - 2 * sizeof(uint64_t));
     CHECK(polyglue_list_payload_limit(0, NULL) == POLYGLUE_INVALID_ARGUMENT);
 
-    polyglue_token owner = {0};
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     const uint8_t invalid[] = {0xff};
     const polyglue_bytes_view item = {invalid, sizeof(invalid)};
     const polyglue_list_view view = {&item, 1};

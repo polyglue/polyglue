@@ -116,7 +116,7 @@ static void check_fixture(polyglue_token processor, polyglue_token context, cons
     CHECK(memcmp(mutablePixels, expected, fixture->size) == 0);
     CHECK(after.count == before.count && after.bytes == before.bytes);
 
-    polyglue_token processed = {0};
+    polyglue_token processed = POLYGLUE_TOKEN_INIT;
     before = copies_now();
     CHECK(camera_image_processor_process(processor, fixture->layout, input, &processed, NULL) == POLYGLUE_OK);
     after = copies_now();
@@ -126,7 +126,7 @@ static void check_fixture(polyglue_token processor, polyglue_token context, cons
     CHECK(memcmp(fixture->pixels, original, fixture->size) == 0);
     CHECK(polyglue_data_release(processed) == POLYGLUE_OK);
 
-    polyglue_token source = {0};
+    polyglue_token source = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_data_copy(context, input, &source) == POLYGLUE_OK);
     const camera_camera_frame captured = {fixture->layout, 1764547200123456, source};
     camera_camera_frame_owned gray = {0};
@@ -174,8 +174,8 @@ static void check_invalid(polyglue_token processor) {
 }
 
 int main(void) {
-    polyglue_token context = {0};
-    polyglue_token processor = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token processor = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
     CHECK(camera_image_processor_create(&processor, NULL) == POLYGLUE_OK);
 

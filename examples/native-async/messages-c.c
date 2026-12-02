@@ -50,7 +50,7 @@ static polyglue_status POLYGLUE_CALL compare_bytes(void* cookie, polyglue_bytes_
 
 static polyglue_status POLYGLUE_CALL cancel_during_delivery(void* cookie, polyglue_token scope, async_example_message value) {
     const polyglue_token operation = *(const polyglue_token*)cookie;
-    polyglue_token copy = {0};
+    polyglue_token copy = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_value_copy(scope, POLYGLUE_VALUE_BYTES, value.data, &copy) == POLYGLUE_OK);
     CHECK(polyglue_async_cancel(operation) == POLYGLUE_OK);
     CHECK(polyglue_value_release(copy) == POLYGLUE_OK);
@@ -60,8 +60,8 @@ static polyglue_status POLYGLUE_CALL cancel_during_delivery(void* cookie, polygl
 int main(void) {
     const async_example_messages_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, echo, text};
     message_work work = {0};
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(async_example_messages_bind(context, &table, &work, destroy, &owner) == POLYGLUE_OK);
 
@@ -69,7 +69,7 @@ int main(void) {
     uint8_t inputBytes[] = {0xff, 0, 0x80};
     uint8_t resultBytes[] = {1, 2, 3};
     const async_example_message input = {{{inputText, sizeof(inputText)}}, {inputBytes, sizeof(inputBytes)}};
-    polyglue_token operation = {0};
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
     CHECK(async_example_messages_echo(context, owner, input, &operation) == POLYGLUE_OK);
     async_example_message_owned result = {0};
     CHECK(async_example_messages_echo_take(operation, &result) == POLYGLUE_NOT_READY);
@@ -113,7 +113,7 @@ int main(void) {
 
     operation = (polyglue_token){0};
     CHECK(async_example_messages_text(context, owner, (polyglue_bytes_view){0}, &operation) == POLYGLUE_OK);
-    polyglue_token empty = {0};
+    polyglue_token empty = POLYGLUE_TOKEN_INIT;
     CHECK(async_example_messages_text_take(operation, &empty) == POLYGLUE_OK);
     expected = (polyglue_bytes_view){0};
     CHECK(polyglue_value_read(empty, POLYGLUE_VALUE_UTF8, compare_bytes, &expected) == POLYGLUE_OK);

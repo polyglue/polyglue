@@ -45,8 +45,8 @@ static polyglue_status create(polyglue_token context, const polyglue_provider_vi
 
 /* A derived provider is entered through its own table or an advertised base view, and only an advertised view passes the support check. */
 int main(void) {
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     int destroyed = 0;
     int32_t value = 0;
     const derived_table table = {{POLYGLUE_ABI_VERSION, sizeof(derived_table)}, {{POLYGLUE_ABI_VERSION, sizeof(base_table)}, read_name}, read_age};
@@ -61,7 +61,7 @@ int main(void) {
         views[0].table = NULL;
     }
 
-    polyglue_provider_call call = {{{0, 0}, 0, 0}, NULL, NULL};
+    polyglue_provider_call call = {POLYGLUE_TOKEN_INIT, NULL, NULL};
     CHECK(polyglue_provider_enter(owner, base, sizeof(base_table), &call, NULL) == POLYGLUE_OK);
     CHECK(call.table == &table.base.header && call.cookie == &destroyed);
     CHECK(((const base_table*)call.table)->name(call.cookie, &value) == POLYGLUE_OK && value == 7);

@@ -1,8 +1,8 @@
 #include "values-fixture.h"
 
 int main(void) {
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     value_fixture fixture = {0};
     REQUIRE(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     REQUIRE(bind_c_store(context, &fixture, &owner) == POLYGLUE_OK);

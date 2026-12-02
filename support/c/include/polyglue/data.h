@@ -31,7 +31,7 @@ POLYGLUE_API void POLYGLUE_CALL polyglue_data_copy_count(uint64_t* copies, uint6
 
 static inline void polyglue_data_clear(polyglue_token* owner) {
     if (!polyglue_provider_is_empty(*owner)) {
-        const polyglue_token empty = {{0, 0}, 0, 0};
+        const polyglue_token empty = POLYGLUE_TOKEN_INIT;
         (void)polyglue_data_release(*owner);
         *owner = empty;
     }

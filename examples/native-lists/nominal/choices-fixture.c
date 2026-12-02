@@ -116,7 +116,7 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
     CHECK(polyglue_array_read(outcome.payload.failure, POLYGLUE_LIST_U32, check_grants, NULL) == POLYGLUE_OK);
     nominal_lists_result_9_list_mode_list_access_owned_clear(&outcome);
 
-    polyglue_token operation = {0};
+    polyglue_token operation = POLYGLUE_TOKEN_INIT;
     CHECK(nominal_lists_choices_confirm(context, owner, modeView, &operation) == POLYGLUE_OK);
     modes[0] = 0;
 
@@ -124,7 +124,7 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
         finish();
     }
 
-    polyglue_token result = {0};
+    polyglue_token result = POLYGLUE_TOKEN_INIT;
     CHECK(nominal_lists_choices_confirm_take(operation, &result) == POLYGLUE_OK);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     CHECK(polyglue_array_read(result, POLYGLUE_LIST_I32, check_modes, NULL) == POLYGLUE_OK);

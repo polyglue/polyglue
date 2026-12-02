@@ -29,11 +29,11 @@ static polyglue_status enter_and_leave(polyglue_token ticket) {
 }
 
 int main(void) {
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
-    polyglue_token scoped = {0};
-    polyglue_token once = {0};
-    polyglue_token copy = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_token scoped = POLYGLUE_TOKEN_INIT;
+    polyglue_token once = POLYGLUE_TOKEN_INIT;
+    polyglue_token copy = POLYGLUE_TOKEN_INIT;
     const polyglue_provider_descriptor descriptor = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table, NULL, destroy_provider};
 
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);

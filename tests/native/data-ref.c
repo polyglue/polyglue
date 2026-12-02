@@ -32,7 +32,7 @@ static void POLYGLUE_CALL delete_buffer(void* cookie, uint8_t* data, uint64_t si
 
 static polyglue_status POLYGLUE_CALL fill(void* cookie, polyglue_mutable_bytes_view view) {
     Access* access = cookie;
-    polyglue_token blocked = {0};
+    polyglue_token blocked = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_data_retain(access->owner, &blocked) == POLYGLUE_INVALID_STATE);
     CHECK(polyglue_data_release(access->owner) == POLYGLUE_INVALID_STATE);
 
@@ -57,13 +57,13 @@ static polyglue_status POLYGLUE_CALL inspect(void* cookie, polyglue_bytes_view v
 }
 
 int main(void) {
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
-    polyglue_token retained = {0};
-    polyglue_token slice = {0};
-    polyglue_token adopted = {0};
-    polyglue_token copied = {0};
-    polyglue_token invalid = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_token retained = POLYGLUE_TOKEN_INIT;
+    polyglue_token slice = POLYGLUE_TOKEN_INIT;
+    polyglue_token adopted = POLYGLUE_TOKEN_INIT;
+    polyglue_token copied = POLYGLUE_TOKEN_INIT;
+    polyglue_token invalid = POLYGLUE_TOKEN_INIT;
     uint64_t size = 0;
     uint64_t copies = 0;
     uint64_t bytes = 0;

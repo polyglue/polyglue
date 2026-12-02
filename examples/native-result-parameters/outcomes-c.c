@@ -32,8 +32,8 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 int main(void) {
     const outcomes_judge_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, score};
-    polyglue_token context = {0};
-    polyglue_token owner = {0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(outcomes_judge_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 

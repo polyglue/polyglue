@@ -36,9 +36,9 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 /* An explicit C name replaces the derived stem of a type, field, enum value, operation or constant. */
 int main(void) {
     static const names_store_table table = {{POLYGLUE_ABI_VERSION, sizeof(names_store_table)}, fetch, mode};
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token owner = {{0, 0}, 0, 0};
-    names_account_owned account = {0, {{0, 0}, 0, 0}};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    names_account_owned account = {0, POLYGLUE_TOKEN_INIT};
     names_mode current = NAMES_MODE_PAUSED;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(names_store_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);

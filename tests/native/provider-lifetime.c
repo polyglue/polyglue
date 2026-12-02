@@ -46,8 +46,8 @@ static void POLYGLUE_CALL destroy_provider(void* cookie) {
 
 int main(void) {
     provider_state state = {0};
-    polyglue_token owner = {0};
-    polyglue_token second = {0};
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_token second = POLYGLUE_TOKEN_INIT;
     const number_provider table = {{POLYGLUE_ABI_VERSION, sizeof(number_provider)}, read_number};
     const polyglue_contract_id contract = {{42}};
     const polyglue_contract_id wrongContract = {{9}};
@@ -74,7 +74,7 @@ int main(void) {
     wrongOrigin.origin[0] ^= UINT64_C(1);
     CHECK(polyglue_provider_release(wrongOrigin) == POLYGLUE_INVALID_ORIGIN);
 
-    polyglue_token otherContext = {0};
+    polyglue_token otherContext = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &otherContext) == POLYGLUE_OK);
     polyglue_token wrongContext = owner;
     wrongContext.context = otherContext.context;

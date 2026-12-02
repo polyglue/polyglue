@@ -13,7 +13,7 @@
         }                                                                           \
     } while (0)
 
-static polyglue_token greeter = {{0, 0}, 0, 0};
+static polyglue_token greeter = POLYGLUE_TOKEN_INIT;
 static int greetersDestroyed = 0;
 
 static polyglue_status POLYGLUE_CALL greet(void* cookie, polyglue_bytes_view name, registry_greeter_greet_submit submit, void* resultCookie, polyglue_error_details** details) {
@@ -89,24 +89,24 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 int main(void) {
     static const registry_greeter_table greeterTable = {{POLYGLUE_ABI_VERSION, sizeof(registry_greeter_table)}, greet};
     static const registry_registry_table table = {{POLYGLUE_ABI_VERSION, sizeof(registry_registry_table)}, find, load, keep, echo, all, count, wrap};
-    polyglue_token context = {{0, 0}, 0, 0};
-    polyglue_token owner = {{0, 0}, 0, 0};
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
     const polyglue_bytes_view hello = {(const uint8_t*)"hello", 5};
     const polyglue_bytes_view other = {(const uint8_t*)"x", 1};
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     CHECK(registry_greeter_bind(context, &greeterTable, NULL, destroy_greeter, &greeter) == POLYGLUE_OK);
     CHECK(registry_registry_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
-    registry_optional_greeter_owned found = {0, 0, {{0, 0}, 0, 0}};
+    registry_optional_greeter_owned found = {0, 0, POLYGLUE_TOKEN_INIT};
     CHECK(registry_registry_find(owner, hello, &found, NULL) == POLYGLUE_OK && found.present == 1);
-    polyglue_token text = {{0, 0}, 0, 0};
+    polyglue_token text = POLYGLUE_TOKEN_INIT;
     CHECK(registry_greeter_greet(found.value, hello, &text, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&text);
     registry_optional_greeter_owned_clear(&found);
     CHECK(registry_registry_find(owner, other, &found, NULL) == POLYGLUE_OK && found.present == 0);
     registry_optional_greeter_owned_clear(&found);
 
-    registry_result_7_greeter_failure_owned loaded = {0, 0, {{{0, 0}, 0, 0}}};
+    registry_result_7_greeter_failure_owned loaded = {0, 0, {POLYGLUE_TOKEN_INIT}};
     CHECK(registry_registry_load(owner, other, &loaded, NULL) == POLYGLUE_OK && loaded.tag == 1 && loaded.payload.failure == REGISTRY_FAILURE_MISSING);
     registry_result_7_greeter_failure_owned_clear(&loaded);
     CHECK(registry_registry_load(owner, hello, &loaded, NULL) == POLYGLUE_OK && loaded.tag == 0);
@@ -114,7 +114,7 @@ int main(void) {
 
     uint8_t kept = 0;
     CHECK(registry_registry_keep(owner, registry_optional_greeter_some(greeter), &kept, NULL) == POLYGLUE_OK && kept == 1);
-    const polyglue_token invalid[1] = {{{0, 0}, 0, 0}};
+    const polyglue_token invalid[1] = {POLYGLUE_TOKEN_INIT};
     int32_t total = 0;
     const registry_list_greeter rejected = {invalid, 1};
     CHECK(registry_registry_count(owner, rejected, &total, NULL) == POLYGLUE_INVALID_ARGUMENT);
