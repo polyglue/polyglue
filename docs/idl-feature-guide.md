@@ -30,7 +30,7 @@ When a language does not generate a feature yet, a 🚫 line says so in its plac
 | [Interfaces you implement](#-interfaces-you-implement) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Records, enums, flags, optionals](#-records-enums-flags-and-optionals) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Service slots](#-service-slots) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Implementations created on first use](#-create-a-service-on-first-use) | 🚫 | 🚫 | 🚫 | 🚫 | ✅ | ✅ | 🚫 | 🚫 | 🚫 | 🚫 |
+| [Implementations created on first use](#-create-a-service-on-first-use) | 🚫 | 🚫 | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | ✅ | ✅ |
 | [Async calls](#-async-an-http-request) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | [Async implementations](#-implementing-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
@@ -629,7 +629,7 @@ var library = ServiceRegistry.Get<Library>();
 
 ### 🪄 Create a Service on First Use
 
-An interface can name the Kotlin, Java, Swift or Objective-C class that implements it. PolyGlue creates that class the first time any language calls through the empty slot, so no layer has to set it first.
+An interface can name the Kotlin, Java, Swift, Objective-C, Python or C# class that implements it. PolyGlue creates that class the first time any language calls through the empty slot, so no layer has to set it first.
 
 📄 **IDL · Name the Kotlin Implementation**
 
@@ -684,13 +684,38 @@ final class SwiftTokenStore: TokenStore, Sendable {
 @end
 ```
 
-🟦 **C++ · Call It Before Kotlin, Java, Swift or Objective-C Runs**
+🐍 **Python · Implement the Token Store** (with `+python` and `@python.implementation("shop_app.services.PythonTokenStore")`)
+
+```python
+from shop.api import TokenStore
+
+
+class PythonTokenStore(TokenStore):
+    def token(self) -> str:
+        return "token"
+```
+
+🟪 **C# · Implement the Token Store** (with `+csharp` and `@csharp.implementation("Example.App.DesktopTokenStore")`)
+
+```csharp
+namespace Example.App;
+
+public sealed class DesktopTokenStore : TokenStore
+{
+    public string Token()
+    {
+        return "token";
+    }
+}
+```
+
+🟦 **C++ · Call It Before Any Other Language Runs**
 
 ```cpp
 auto token = polyglue::ServiceRegistry::get<shop::TokenStore>()->token();
 ```
 
-Dart, JavaScript, Python and C# cannot name an implementation yet. [Create an implementation on first use](cross-layer-calls.md#-create-an-implementation-on-first-use) has the rules.
+Python and C# name implementations of interfaces without async operations. Dart and JavaScript cannot name an implementation yet. [Create an implementation on first use](cross-layer-calls.md#-create-an-implementation-on-first-use) has the rules.
 
 ## ⏳ Async: an HTTP request
 

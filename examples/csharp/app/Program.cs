@@ -14,6 +14,7 @@ public static class Program
         Setup.Install();
         VerifyLedger();
         VerifyServices();
+        VerifyCreated();
         await VerifyBankAsync();
         await VerifyFactoriesAsync();
         VerifyConstants();
@@ -49,6 +50,17 @@ public static class Program
 
         var lone = Expect.Throws<PolyGlueException>(() => ledger.Find("\ud800"));
         Expect.True(lone.Status == PolyGlueStatus.InvalidArgument, "Text with an unpaired surrogate is rejected before it crosses");
+    }
+
+    // The IDL names the C# teller, so the first call from C++ creates it once, before C# ever uses its service.
+    private static void VerifyCreated()
+    {
+        Expect.True(CSharpTeller.Created == 0, "Nothing creates the teller before its first call");
+        Expect.True(Ledger.Greeting("Ana") == "Olá, Ana" && Ledger.Greeting("Bia") == "Olá, Bia", "C++ calls the C# teller it created on first use");
+        Expect.True(CSharpTeller.Created == 1 && ServiceRegistry.Contains<Teller>(), "The teller is created once and fills its slot");
+
+        var message = Ledger.VaultFailure();
+        Expect.True(message == "Creating LedgerChecks.ClosedVault for ledger.Vault failed: The vault is sealed", $"A failed creation reports the constructor's message: {message}");
     }
 
     private static void VerifyServices()

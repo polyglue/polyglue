@@ -59,6 +59,22 @@ def test_swift_and_objc_bindings_create_the_named_class_on_first_use(tmp_path):
     assert 'ObjcCreators::declare(shop_clock_service_key(), "APPClock", create);' in glue and "const ShopClockCreator declaredShopClock;" in glue
 
 
+def test_csharp_and_python_bindings_create_the_named_class_on_first_use(tmp_path):
+    csharp = generate(tmp_path / "csharp", '@csharp.implementation("App.ShopClock")\ninterface Clock { now(): int64; }\n', "csharp")
+    services = text(csharp, "PolyGlueServices.cs")
+    assert "#pragma warning disable CA2255" in services and "[global::System.Runtime.CompilerServices.ModuleInitializer]" in services
+    assert 'PolyGlueCreators.Declare("shop.Clock", "App.ShopClock", static () => ServiceRegistry.Set<global::Shop.Clock>(new global::App.ShopClock()));' in services
+    assert 'const polyglue_csharp::Declaration shopClockCreator{shop_clock_service_key(), "App.ShopClock"};' in text(csharp, "shop-csharp.cpp")
+
+    plain = generate(tmp_path / "plain", "interface Clock { now(): int64; }\n", "csharp")
+    assert "ModuleInitializer" not in text(plain, "PolyGlueServices.cs") and "Declaration" not in text(plain, "shop-csharp.cpp")
+
+    python = generate(tmp_path / "python", '@python.implementation("app.services.ShopClock")\ninterface Clock { now(): int64; }\n', "python")
+    glue = text(python, "shop-python.cpp")
+    assert 'return polyglue_python::Creators::create("shop.Clock", "app.services.ShopClock", "shop.bindings", "Clock", details);' in glue
+    assert 'polyglue_python::Creators::declare(shop_clock_service_key(), "app.services.ShopClock", Creation::createShopClock);' in glue and "const bool Creation::declared = Creation::declare();" in glue
+
+
 def test_a_target_that_cannot_create_its_named_implementation_rejects_it(tmp_path):
     with pytest.raises(SemanticError, match="Creating the implementation named by @dart.implementation is not implemented yet for the dart target") as raised:
         generate(tmp_path, '@dart.implementation("ShopClock")\ninterface Clock { now(): int64; }\n', "dart")

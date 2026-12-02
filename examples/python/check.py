@@ -2,7 +2,8 @@ import gc
 import math
 import sys
 
-from atelier.api import Access, Listener, Mood, Point, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Store, Studio
+from atelier.api import Access, Listener, Mood, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Store, Studio
+from atelier_app import PythonPrinter
 from framing.api import Frame
 from polyglue_support.error import PolyGlueError
 from polyglue_support.services import ServiceRegistry
@@ -133,6 +134,16 @@ class AtelierChecks:
         ServiceRegistry.clear(Store)
         Check.require(not ServiceRegistry.contains(Store), "Clearing empties the slot")
 
+    # The IDL names the Python printer, so the first call from C++ creates it once, before any Python code touched its service.
+    @staticmethod
+    def created() -> None:
+        Check.require(PythonPrinter.created == 0, "Nothing creates the printer before its first call")
+        Check.require(Studio.printed("tea") == "[tea]", "C++ calls the Python printer it created on first use")
+        Check.require(Studio.printed("cake") == "[cake]" and PythonPrinter.created == 1, "The printer is created once")
+        Check.require(isinstance(ServiceRegistry.get(Printer), Printer) and ServiceRegistry.contains(Printer), "Python reaches the created printer through its slot")
+        message = Studio.engraving()
+        Check.require(message.startswith("Creating atelier_app.MissingEngraver for atelier.Engraver failed: AttributeError") and "MissingEngraver" in message, f"A failed creation names the missing class: {message}")
+
     # Python releases a C++ studio when it collects the last reference. release frees it at once, and a with block releases it when the block ends.
     @staticmethod
     def lifetimes() -> None:
@@ -167,6 +178,7 @@ class AtelierChecks:
         AtelierChecks.listeners(studio)
         AtelierChecks.lifetimes()
         AtelierChecks.services()
+        AtelierChecks.created()
         AtelierChecks.modules()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 

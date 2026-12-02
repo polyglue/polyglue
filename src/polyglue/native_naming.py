@@ -12,7 +12,14 @@ from polyglue.syntax_metadata import SyntaxMetadata
 NAME_NAMESPACES = {"cpp": ("cpp",), "swift": ("swift",), "objc": ("objc",), "java": ("java",), "kotlin": ("kotlin",), "dart": ("dart",), "wasm": ("javascript", "typescript"), "python": ("python",)}
 
 # The annotations each target renders beyond its names. Every target generates the C header, so @c.name always applies.
-TARGET_ANNOTATIONS = {"swift": frozenset({("swift", "label"), ("platform", "apple"), ("swift", "implementation")}), "objc": frozenset({("objc", "selector"), ("platform", "apple"), ("objc", "implementation")}), "kotlin": frozenset({("kotlin", "implementation")}), "java": frozenset({("java", "implementation")})}
+TARGET_ANNOTATIONS = {
+    "swift": frozenset({("swift", "label"), ("platform", "apple"), ("swift", "implementation")}),
+    "objc": frozenset({("objc", "selector"), ("platform", "apple"), ("objc", "implementation")}),
+    "kotlin": frozenset({("kotlin", "implementation")}),
+    "java": frozenset({("java", "implementation")}),
+    "csharp": frozenset({("csharp", "implementation")}),
+    "python": frozenset({("python", "implementation")}),
+}
 
 # A target name outside C and C++ is a plain identifier. Each target escapes or rejects its own keywords.
 IDENTIFIER = re.compile(r"[A-Za-z][A-Za-z0-9_]*")

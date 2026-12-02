@@ -54,7 +54,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert '    @staticmethod\n    def create(prefix: str) -> "Studio":' in bindings
     assert 'raise TypeError("Studio is not implemented in Python, so Python cannot set its service")' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
-    assert "from .bindings import Access, Listener, Mood, Point, Profile, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Store, Studio" in api
+    assert "from .bindings import Access, Engraver, Listener, Mood, Point, Printer, Profile, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Store, Studio" in api
     assert "ListenerProxy" not in api
 
     # The extension decodes on the interpreter lock, runs native code without it and binds Python providers through one dispatcher.

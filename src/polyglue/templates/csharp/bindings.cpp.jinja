@@ -50,6 +50,18 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_csharp_t
 }  // namespace {{ plan.namespace }}::detail
 
 using ::{{ plan.namespace }}::detail::WordBridge;
+{% set created = plan.interfaces | selectattr("implementation") | list %}
+{% if created %}
+
+namespace {{ plan.namespace }}::detail {
+
+// The implementations the IDL names in C#, declared while the app binary loads. C# binds its creator on its first PolyGlue call.
+{% for interface in created %}
+const polyglue_csharp::Declaration {{ (interface.c_name ~ "_creator") | camel }}{ {{- interface.c_name }}_service_key(), "{{ interface.implementation }}"};
+{% endfor %}
+
+}  // namespace {{ plan.namespace }}::detail
+{% endif %}
 
 {% for interface in plan.interfaces %}
 {% if profile.provided(interface) %}

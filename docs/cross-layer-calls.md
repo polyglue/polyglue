@@ -942,7 +942,7 @@ The answer of `contains` can change right after you read it, because another lay
 
 ## 🪄 Create an implementation on first use
 
-Sometimes C++ needs a Kotlin, Java, Swift or Objective-C service before any code in that language runs. Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nobody has to set it.
+Sometimes C++ needs a Kotlin, Java, Swift, Objective-C, Python or C# service before any code in that language runs. Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nobody has to set it.
 
 📄 **IDL · Name the Kotlin Implementation**
 
@@ -1052,6 +1052,35 @@ The Swift class needs an `init()` without arguments and is `Sendable`. Add the g
 
 PolyGlue finds the Objective-C class by name and creates it with `[[ShopTokenStoreImpl alloc] init]`. A missing class fails with `MissingService`, a class that does not conform with `IncompatibleContract`, and both messages name the class. The [Objective-C guide](languages/objective-c.md#create-a-service-on-first-use) explains the linker flag.
 
+🐍 **Python · Implement the Token Store** (with `+python` and `@python.implementation("shop_app.services.PythonTokenStore")`)
+
+```python
+from shop.api import TokenStore
+
+
+class PythonTokenStore(TokenStore):
+    def token(self) -> str:
+        return "token"
+```
+
+PolyGlue imports the module, creates the class without arguments and checks that it is a `TokenStore`, all while it holds the interpreter lock. Python must be running, which it is whenever your app imported the app binary. An import error or an exception in the constructor fails with `ProviderFailed` and its text.
+
+🟪 **C# · Implement the Token Store** (with `+csharp` and `@csharp.implementation("Example.App.DesktopTokenStore")`)
+
+```csharp
+namespace Example.App;
+
+public sealed class DesktopTokenStore : TokenStore
+{
+    public string Token()
+    {
+        return "token";
+    }
+}
+```
+
+The C# class has a public constructor without arguments. The generated code lists it before any code of your assembly runs, and C# lets native code create it after its first PolyGlue call. If C++ asks first, the call fails with `NotReady` and says so.
+
 🟦 **C++ · Call the Token Store First**
 
 ```cpp
@@ -1065,7 +1094,8 @@ The first call creates the named class on the calling thread, once for the whole
 - 👀 **Looking does not create.** `get`, `contains` and `observe` never create it. Only a call does.
 - 🧹 **Clear is final.** After `clear`, the class is not created again. Set the service yourself if you need it back.
 - 💥 **A failed creation is not retried.** If the constructor throws, the call that started it fails with `ProviderFailed`, and later calls fail with `MissingService`. The error details of both name the class and repeat the constructor's message, so you see exactly what went wrong.
-- 🧭 **Dart, JavaScript, Python and C#** cannot create a named implementation yet, and PolyGlue rejects their annotation. Set those services yourself for now.
+- 🧭 **Python and C# only for sync interfaces.** They do not implement async operations yet, so they cannot name an implementation of an interface that has them.
+- 🧭 **Dart and JavaScript** cannot create a named implementation yet, and PolyGlue rejects their annotation. Set those services yourself for now.
 
 ## 📏 Rules worth knowing
 

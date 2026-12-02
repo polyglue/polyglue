@@ -253,7 +253,7 @@ class ServiceCreation {
 
     void waitsForABoundCreator() {
         declare(unbound, POLYGLUE_SERVICE_LANGUAGE_CSHARP);
-        expect(unbound, POLYGLUE_NOT_READY, "Nothing in this process can create the C# class app.Implementation named for creation.Unbound yet. C# cannot create named implementations yet, so set the service in its slot");
+        expect(unbound, POLYGLUE_NOT_READY, "Nothing in this process can create the C# class app.Implementation named for creation.Unbound yet. C# binds the creator on its first PolyGlue call, so make a PolyGlue call from C# before native code uses this service, or set the service in its slot");
         static constexpr auto jvm = "creation.Jvm";
         declare(jvm, POLYGLUE_SERVICE_LANGUAGE_JAVA);
         expect(jvm, POLYGLUE_NOT_READY, "load it from the JVM with System.loadLibrary before the first call");

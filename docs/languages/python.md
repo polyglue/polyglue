@@ -134,6 +134,32 @@ store.put("tea", 2)
 
 `get` returns a reference that reaches whatever the slot holds at each call. A call made while the slot is empty raises `PolyGlueError` with `MISSING_SERVICE`. `set` exists only for interfaces Python may implement, `clear` empties the slot and `contains` tells you whether it holds an implementation.
 
+## Create a service on first use
+
+Name your Python class in the IDL with its module path, and PolyGlue creates it the first time any language calls the service. You never call `set` for it.
+
+📄 **IDL · Name the Python Printer**
+
+```text
+@python.implementation("atelier_app.PythonPrinter")
+interface Printer +python {
+    label(text: string): string;
+}
+```
+
+🐍 **Python · Implement the Printer**
+
+```python
+from atelier.api import Printer
+
+
+class PythonPrinter(Printer):
+    def label(self, text: str) -> str:
+        return f"[{text}]"
+```
+
+PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is a `Printer`, holding the interpreter lock on the calling thread. The module must be importable from `sys.path`. An import error or an exception in the constructor fails the call with `PROVIDER_FAILED` and the exception's text, and the class is not created again. Interfaces with async operations cannot name a Python class yet.
+
 ## Types
 
 | IDL | Python |

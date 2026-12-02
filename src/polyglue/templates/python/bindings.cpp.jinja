@@ -15,6 +15,7 @@
 #include <memory>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/python-call.hpp>
+#include <polyglue/python-creators.hpp>
 #include <polyglue/python-modules.hpp>
 #include <polyglue/python-provider.hpp>
 #include <polyglue/python-ref.hpp>
@@ -222,5 +223,29 @@ class Registration {
 };
 
 const bool Registration::added = polyglue_python::Modules::add("{{ profile.glue_module }}", &Module::definition);
+{% set created = plan.interfaces | selectattr("implementation") | list %}
+{% if created %}
+
+// The implementations the IDL names in Python, declared while the app binary loads. The first call through an empty service slot imports and creates one under the interpreter lock.
+class Creation {
+   public:
+{% for interface in created %}
+    static polyglue_status POLYGLUE_CALL {{ ("create_" ~ interface.c_name) | camel }}(polyglue_error_details** details) noexcept {
+        return polyglue_python::Creators::create("{{ interface.identity }}", "{{ interface.implementation }}", "{{ profile.package }}.bindings", "{{ interface.cpp_name }}", details);
+    }
+
+{% endfor %}
+    static bool declare() noexcept {
+{% for interface in created %}
+        polyglue_python::Creators::declare({{ interface.c_name }}_service_key(), "{{ interface.implementation }}", Creation::{{ ("create_" ~ interface.c_name) | camel }});
+{% endfor %}
+        return true;
+    }
+
+    static const bool declared;
+};
+
+const bool Creation::declared = Creation::declare();
+{% endif %}
 
 }  // namespace {{ plan.namespace }}::detail

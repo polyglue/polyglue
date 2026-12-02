@@ -37,7 +37,7 @@ internal static unsafe class PolyGlueHost
             return (uint)PolyGlueStatus.IncompatibleAbi;
         }
 
-        return PolyGlueBridge.Attach(&Dispatch, &Release, &Ready);
+        return PolyGlueBridge.Attach(&Dispatch, &Release, &Ready, &Create);
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -64,6 +64,28 @@ internal static unsafe class PolyGlueHost
     private static void Release(nint key)
     {
         GCHandle.FromIntPtr(key).Free();
+    }
+
+    // Native code found the service slot of a C# implementation empty. The creation runs on that thread, and its failure reaches the caller as owned details.
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static uint Create(byte* identity, nuint identitySize, nint details)
+    {
+        var service = System.Text.Encoding.UTF8.GetString(identity, checked((int)identitySize));
+        var (status, message) = PolyGlueCreators.Create(service);
+
+        if (status == PolyGlueStatus.Ok)
+        {
+            return (uint)status;
+        }
+
+        var text = System.Text.Encoding.UTF8.GetBytes(message);
+
+        fixed (byte* bytes = text)
+        {
+            PolyGlueBridge.ErrorCreate((uint)status, identity, identitySize, bytes, (nuint)text.Length, details);
+        }
+
+        return (uint)status;
     }
 
     // A watched operation settled. Its result is taken on the thread pool, never inside the native notification.

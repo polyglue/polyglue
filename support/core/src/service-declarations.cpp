@@ -182,6 +182,10 @@ std::string ServiceDeclarations::unboundAdvice(std::uint32_t language) {
         return "The JVM binds the creator when it loads the app binary, so load it from the JVM with System.loadLibrary before the first call, or set the service in its slot";
     }
 
+    if (language == POLYGLUE_SERVICE_LANGUAGE_CSHARP) {
+        return "C# binds the creator on its first PolyGlue call, so make a PolyGlue call from C# before native code uses this service, or set the service in its slot";
+    }
+
     return languageName(language) + " cannot create named implementations yet, so set the service in its slot";
 }
 

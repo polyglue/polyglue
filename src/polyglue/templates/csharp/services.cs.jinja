@@ -16,4 +16,18 @@ internal static class PolyGlueServices
 {% endfor %}
         return null;
     }
+{% set created = plan.interfaces | selectattr("implementation") | list %}
+{% if created %}
+
+    // Declares the C# implementations the IDL names before any code of the assembly runs, so native code can create one on its first call.
+#pragma warning disable CA2255 // A generated module initializer is the only place that runs before the first call from any language.
+    [global::System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void DeclareImplementations()
+    {
+{% for interface in created %}
+        PolyGlueCreators.Declare("{{ interface.identity }}", "{{ interface.implementation }}", static () => ServiceRegistry.Set<global::{{ profile.namespace }}.{{ interface.cpp_name }}>(new global::{{ interface.implementation }}()));
+{% endfor %}
+    }
+#pragma warning restore CA2255
+{% endif %}
 }

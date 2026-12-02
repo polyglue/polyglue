@@ -33,11 +33,11 @@ class AsyncWatch {
 namespace csharp = polyglue::csharp;
 
 extern "C" POLYGLUE_CSHARP_EXPORT std::uint32_t POLYGLUE_CALL polyglue_csharp_abi() {
-    return 1;
+    return 2;
 }
 
-extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Release release, csharp::Ready ready) {
-    return csharp::Host::attach(dispatch, release, ready);
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Release release, csharp::Ready ready, csharp::Create create) {
+    return csharp::Host::attach(dispatch, release, ready, create);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT void* POLYGLUE_CALL polyglue_csharp_allocate(std::size_t bytes) {
@@ -117,6 +117,12 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
     *message = polyglue_error_details_message(details);
     return POLYGLUE_OK;
+}
+
+// A C# creation that fails publishes its message for the caller that found the service slot empty.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_error_create(polyglue_status status, const std::uint8_t* operation, std::size_t operationSize, const std::uint8_t* message, std::size_t messageSize, polyglue_error_details** details) {
+    const polyglue_bytes_view phase{reinterpret_cast<const std::uint8_t*>("create"), 6};
+    return polyglue_error_details_create(status, {operation, operationSize}, phase, {message, messageSize}, details);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT void POLYGLUE_CALL polyglue_csharp_error_release(polyglue_error_details* details) {

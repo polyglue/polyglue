@@ -54,7 +54,7 @@ CANCELLATION_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
 STREAM_TARGETS = {"c", "cpp", "kotlin", "swift", "wasm"}
 INHERITANCE_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
-CREATOR_TARGETS = {"kotlin", "java", "objc", "swift"}
+CREATOR_TARGETS = {"kotlin", "java", "objc", "swift", "csharp", "python"}
 VOID = NativeType(("void",), "void", "void")
 CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
 KEY_INTEGERS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t"}

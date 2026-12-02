@@ -44,9 +44,23 @@ interface Store {
     find(key: string): optional<int64>;
 }
 
+/// A label printer implemented in Python. The generated code creates it the first time any language uses its service.
+@python.implementation("atelier_app.PythonPrinter")
+interface Printer +python {
+    label(text: string): string;
+}
+
+/// An engraver whose Python class does not exist, so its creation fails with a message that names the class.
+@python.implementation("atelier_app.MissingEngraver")
+interface Engraver +python {
+    engrave(text: string): string;
+}
+
 interface Studio +cpp {
     static create(prefix: string): Studio;
     static install(): void;
+    static printed(text: string): string;
+    static engraving(): string;
     static total(key: string): int64;
     static alive(): int32;
     greet(name: string): string;

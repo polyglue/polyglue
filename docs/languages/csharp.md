@@ -165,6 +165,35 @@ ServiceRegistry.Clear<Clock>();
 
 `Set` only accepts interfaces C# implements. The last set wins, and a call made while the slot is empty fails with `PolyGlueStatus.MissingService`.
 
+## Create a service on first use
+
+Name your C# class in the IDL, and PolyGlue creates it the first time any language calls the service. You never call `Set` for it.
+
+📄 **IDL · Name the C# Teller**
+
+```text
+@csharp.implementation("LedgerChecks.CSharpTeller")
+interface Teller +csharp {
+    greet(name: string): string;
+}
+```
+
+🟪 **C# · Implement the Teller**
+
+```csharp
+namespace LedgerChecks;
+
+public sealed class CSharpTeller : Teller
+{
+    public string Greet(string name)
+    {
+        return $"Olá, {name}";
+    }
+}
+```
+
+The class needs a public constructor without arguments, and the compiler checks that it implements the interface. C# lets native code create it after its first PolyGlue call, which most apps make at startup. If C++ calls the service before that, the call fails with `NotReady` and a message that says so. A constructor that throws fails the call with `ProviderFailed` and the exception's message, and the class is not created again. Interfaces with async operations cannot name a C# class yet.
+
 ## Async operations
 
 An async operation of an interface implemented in another language returns a `Task`, and its name ends with `Async`. Only genuinely async operations get the suffix:
