@@ -76,7 +76,7 @@ jobs:
   apple:
     name: ${{ matrix.platform }}
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
