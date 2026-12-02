@@ -1,25 +1,42 @@
-# Getting started
+# 🚀 Getting Started
 
-This guide takes you from an empty folder to a C++ greeter that Swift and Kotlin create and call. It takes about fifteen minutes.
+This guide builds a small shop. C++ implements a cart and a product catalog. C, C++, Swift, Objective-C, Kotlin, Java, Dart, JavaScript, TypeScript, Python and C# create the cart, share it and fetch products from the catalog.
 
 You will:
 
-1. Install the `polyglue` command.
-2. Describe the greeter in an IDL file.
-3. Configure the project in `module.yaml`.
-4. Generate C++, Swift and Kotlin code.
-5. Implement the greeter in C++.
-6. Create it and call it from Swift and Kotlin, and let C++ call back into them.
+1. 📥 Install the `polyglue` command.
+2. 📄 Describe the shop in IDL.
+3. ⚙️ Configure the modules in YAML.
+4. ✨ Generate the code.
+5. 🟦 Implement the shop in C++.
+6. 🔨 Build the app binary.
+7. 📞 Call the shop from every language.
 
-## What PolyGlue does
+## 🗺️ Contents
 
-PolyGlue reads a description of your types and interfaces and writes the code that lets languages call each other inside one app. You write the description once. PolyGlue writes C++ classes, Swift protocols, Kotlin interfaces and the bridge between them.
+- [🧩 What PolyGlue Does](#-what-polyglue-does)
+- [📥 Step 1: Install PolyGlue](#-step-1-install-polyglue)
+- [📄 Step 2: Describe the Shop](#-step-2-describe-the-shop)
+- [⚙️ Step 3: Configure the Modules](#-step-3-configure-the-modules)
+- [✨ Step 4: Generate the Code](#-step-4-generate-the-code)
+- [🟦 Step 5: Implement the Shop in C++](#-step-5-implement-the-shop-in-c)
+- [🔨 Step 6: Build the App Binary](#-step-6-build-the-app-binary)
+- [📞 Step 7: Call the Shop From Every Language](#-step-7-call-the-shop-from-every-language)
+- [🧹 Release Native Objects](#-release-native-objects)
+- [🪄 Implement an Interface in Another Language](#-implement-an-interface-in-another-language)
+- [📚 Next Steps](#-next-steps)
 
-PolyGlue only writes source code. You compile it with your normal tools: CMake, Xcode, Gradle and so on.
+## 🧩 What PolyGlue Does
 
-## Step 1: install
+You describe your types and interfaces once, in IDL files. PolyGlue writes the code that lets every language call them inside one app. A Swift or Kotlin developer sees an ordinary class. They never see the bridge.
+
+PolyGlue only writes source code. You compile it with your usual tools, such as CMake, Xcode, Gradle, pub, npm or dotnet.
+
+## 📥 Step 1: Install PolyGlue
 
 PolyGlue needs Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). Install the command from a clone of the repository.
+
+💻 **Shell · Install the Command**
 
 ```bash
 git clone https://github.com/polyglue/polyglue.git
@@ -28,152 +45,741 @@ uv tool install .
 polyglue --version
 ```
 
-## Step 2: describe the greeter
+## 📄 Step 2: Describe the Shop
 
-Create a folder named `greetings` with a file `greetings.idl`.
+Create a folder for your app. It holds two modules: `shop` with the cart, and `catalog` with the product catalog.
+
+📁 **Files · The Shop App**
+
+```text
+shop-app/
+  polyglue.yaml
+  shop/
+    shop.idl
+    module.yaml
+  catalog/
+    catalog.idl
+    module.yaml
+  native/
+    cart.cpp
+    product-catalog.cpp
+    CMakeLists.txt
+```
+
+A `record` is a plain value that is copied between languages. An `interface` is an object that lives in one language and is called from the others. `+cpp` says that C++ implements it. A `static` operation is a function on the type, not on an object. Here `create()` makes a new cart, and `shared()` returns the one cart the whole app shares.
+
+📄 **IDL · Describe the Cart** (`shop/shop.idl`)
 
 ```idl
-record Greeting {
-    text: string;
-    count: int32;
+/// A product the shop sells.
+record Product {
+    id: string;
+    name: string;
+    priceCents: int64;
 }
 
-interface Greeter +cpp {
-    static create(prefix: string): Greeter;
-    greet(name: string): Greeting;
-    announce(listener: GreetingListener, name: string): int32;
-}
-
-interface GreetingListener +cpp +kotlin +swift {
-    onGreeting(greeting: Greeting): void;
+/// A shopping cart, implemented in C++ and used from every language.
+interface Cart +cpp {
+    static create(): Cart;
+    static shared(): Cart;
+    add(product: Product, quantity: int32): void;
+    count(): int32;
+    totalCents(): int64;
 }
 ```
 
-A `record` is a plain value with fields. An `interface` is a set of operations. The markers after its name, such as `+cpp`, say which languages implement it, as in Djinni. `Greeter` is implemented in C++, so Swift and Kotlin only call it. `GreetingListener` can be implemented in C++, Kotlin or Swift.
+An `async` operation returns at once and delivers its result later, so a slow call, such as an HTTP request, never blocks the caller.
 
-A `static` operation belongs to the interface itself. `create` is a factory: every language calls `Greeter.create(...)` and gets a new greeter. Static operations are allowed on interfaces implemented in C++. The [IDL feature guide](idl-feature-guide.md) lists everything you can write.
+📄 **IDL · Describe the Product Catalog** (`catalog/catalog.idl`)
 
-## Step 3: configure the project
+```idl
+/// The details of a product, as a web service returns them.
+record ProductDetails {
+    id: string;
+    name: string;
+    priceCents: int64;
+}
 
-Create `greetings/module.yaml`.
+/// Fetches products from the shop's web service, implemented in C++.
+interface ProductCatalog +cpp {
+    static shared(): ProductCatalog;
+    async fetch(id: string): ProductDetails;
+}
+```
+
+The [IDL feature guide](idl-feature-guide.md) explains every type and keyword.
+
+## ⚙️ Step 3: Configure the Modules
+
+Each module has a `module.yaml`. It names the module, lists its IDL files and lists the languages to generate. Every setting has a default, so most targets need no settings.
+
+📄 **YAML · Configure the Shop Module** (`shop/module.yaml`)
 
 ```yaml
 module:
-  name: greetings
-sources: [greetings.idl]
+  name: shop
+sources: [shop.idl]
 targets:
+  c: {}
   cpp:
-    namespace: app::greetings
+    namespace: shop
   swift: {}
+  objc: {}
   kotlin:
-    package: com.example.greetings
+    package: com.example.shop
+  java:
+    package: com.example.shop
+  dart: {}
+  wasm: {}
+  python: {}
+  csharp: {}
 ```
 
-`module.yaml` is the only configuration file. It says:
+Python does not run `async` operations yet, so the catalog module leaves out the `python` target.
 
-- `module.name`: the name of this group of IDL files. Other modules use it to import your types, and it is the default name of the generated code in every language.
-- `sources`: which IDL files belong to it.
-- `targets`: which languages to generate. Each target can change its own names, such as the C++ namespace or the Kotlin package.
+📄 **YAML · Configure the Catalog Module** (`catalog/module.yaml`)
 
-Most projects have exactly one `module.yaml`. You only need more than one when separate libraries share types. See [Configuration](configuration.md).
+```yaml
+module:
+  name: catalog
+sources: [catalog.idl]
+targets:
+  c: {}
+  cpp:
+    namespace: catalog
+  swift: {}
+  objc: {}
+  kotlin:
+    package: com.example.catalog
+  java:
+    package: com.example.catalog
+  dart: {}
+  wasm: {}
+  csharp: {}
+```
 
-## Step 4: generate
+The project file lists both modules and names the app. The app name gives the app binary its name, `shop_native`.
+
+📄 **YAML · List the Modules** (`polyglue.yaml`)
+
+```yaml
+project:
+  name: shop
+modules:
+  - shop/module.yaml
+  - catalog/module.yaml
+```
+
+This guide lists every language. Your app keeps only the targets it needs. For example, an Android app picks `kotlin` or `java`. [Configuration](configuration.md) lists every setting.
+
+## ✨ Step 4: Generate the Code
+
+Run the command in the `shop-app` folder. Without `--config`, it reads `polyglue.yaml`.
+
+💻 **Shell · Generate Every Module**
 
 ```bash
-polyglue generate --config greetings/module.yaml
+polyglue generate
 ```
 
-PolyGlue writes one folder per target, by default `greetings/generated/cpp`, `greetings/generated/swift` and `greetings/generated/kotlin`. Each folder contains the generated code and a `support` folder with the PolyGlue runtime sources that the generated code uses. Generate again whenever you change the IDL.
+Each module gets a `generated` folder with one folder per target, such as `shop/generated/cpp` and `shop/generated/kotlin`. Never edit these files. Change the IDL and generate again.
 
-## Step 5: implement the greeter in C++
+| Folder | What You Use |
+| --- | --- |
+| `generated/c` | `shop.h`, the C functions |
+| `generated/cpp` | `shop.hpp`, the C++ classes, and `shop.cpp`, the code that connects them to every language |
+| `generated/swift` | The `Shop` Swift module |
+| `generated/objc` | `shop-objc.h`, the Objective-C classes |
+| `generated/kotlin` | The Kotlin sources and `polyglue-integration.gradle` |
+| `generated/java` | The Java sources |
+| `generated/dart` | The `shop` Dart package |
+| `generated/wasm` | `shop.mjs` and its TypeScript declarations `shop.d.mts` |
+| `generated/python` | The `shop` Python package |
+| `generated/csharp` | The C# sources |
 
-The generated C++ interface is an abstract class. Implement it like any other C++ class.
+Every target folder also has a `polyglue-integration.cmake` file. It adds the generated glue and the PolyGlue support to your CMake target.
+
+## 🟦 Step 5: Implement the Shop in C++
+
+Write a class that extends the generated `shop::Cart`. Then define the two static operations. `create()` returns a new cart. `shared()` keeps one cart in a function-local static, which C++ creates once and safely, even when several threads call it at the same time. The cart itself guards its totals with a mutex, because any language may call it from any thread.
+
+🟦 **C++ · Implement the Cart** (`native/cart.cpp`)
 
 ```cpp
-#include "greetings.hpp"
+#include "shop.hpp"
 
-namespace app::greetings {
+#include <mutex>
 
-class CppGreeter final : public Greeter {
+namespace shop {
+
+class CppCart final : public Cart {
    public:
-    explicit CppGreeter(std::string prefix) : storedPrefix(std::move(prefix)) {}
-
-    Greeting greet(std::string name) override {
-        ++storedCount;
-        return {storedPrefix + ", " + name, storedCount};
+    void add(Product product, int32_t quantity) override {
+        const std::lock_guard lock(mutex);
+        storedCount += quantity;
+        storedTotalCents += product.priceCents * quantity;
     }
 
-    int32_t announce(std::shared_ptr<GreetingListener> listener, std::string name) override {
-        listener->onGreeting(greet(std::move(name)));
+    int32_t count() override {
+        const std::lock_guard lock(mutex);
         return storedCount;
     }
 
+    int64_t totalCents() override {
+        const std::lock_guard lock(mutex);
+        return storedTotalCents;
+    }
+
    private:
-    std::string storedPrefix;
+    std::mutex mutex;
     int32_t storedCount = 0;
+    int64_t storedTotalCents = 0;
 };
 
-}  // namespace app::greetings
+std::shared_ptr<Cart> Cart::create() {
+    return std::make_shared<CppCart>();
+}
+
+std::shared_ptr<Cart> Cart::shared() {
+    static const auto instance = std::make_shared<CppCart>();
+    return instance;
+}
+
+}  // namespace shop
 ```
 
-Then define the static operation that the generated class declares. Every language reaches your implementation through it.
+An async operation gets a `polyglue::Completion`. Complete it once, now or later, from any thread. PolyGlue never creates a thread for you, so your HTTP library does the waiting. `wrap` turns the provider into a `ProductCatalog` that every language can call.
+
+🟦 **C++ · Implement the Product Catalog** (`native/product-catalog.cpp`)
 
 ```cpp
-std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::string prefix) {
-    return std::make_shared<CppGreeter>(std::move(prefix));
+#include "catalog.hpp"
+
+#include <utility>
+
+namespace catalog {
+
+class CppProductCatalog final : public ProductCatalog::Provider {
+   public:
+    void fetch(std::string id, polyglue::Completion<ProductDetails> completion) override {
+        // A real app sends an HTTP request here and completes when the response arrives.
+        (void)completion.complete(ProductDetails{std::move(id), "Apple", 120});
+    }
+};
+
+std::shared_ptr<ProductCatalog> ProductCatalog::shared() {
+    static const auto instance = ProductCatalog::wrap(std::make_shared<CppProductCatalog>());
+    return instance;
 }
+
+}  // namespace catalog
 ```
 
-Build it with CMake. The generated `support` folder has its own `CMakeLists.txt`, and the generated `greetings.cpp` connects the static operations to the other languages, so compile it with your code.
+To report a failure instead, call `completion.fail(polyglue::Status::ProviderFailed)`.
+
+## 🔨 Step 6: Build the App Binary
+
+Every module of your app compiles into one native library, the app binary. It holds your C++ code, the generated `shop.cpp` and `catalog.cpp` and the glue of one language. Its name comes from the project: `shop_native`.
+
+| Platform | App Binary |
+| --- | --- |
+| Android and Linux | `libshop_native.so` |
+| macOS | `libshop_native.dylib` |
+| Windows | `shop_native.dll` |
+| Dart on iOS and macOS | `shop_native.framework` |
+| Python | The `shop_native` extension module |
+| Web | `shop_native.wasm` and its loader `shop_native.mjs` |
+
+Kotlin, Java, Dart, Python and C# open the app binary on the first call. You write no loading code. When the file is missing, that call fails with `MissingBinary`, and the message names the file. See [The App Binary](configuration.md#the-app-binary).
+
+This CMake file builds the app binary for Kotlin, Java, Dart and C#. Pass the language with `-DPOLYGLUE_TARGET`, such as `-DPOLYGLUE_TARGET=java`.
+
+🔨 **CMake · Build the App Binary** (`native/CMakeLists.txt`)
 
 ```cmake
-add_subdirectory(greetings/generated/cpp/support polyglue-support)
-add_library(greetings-core STATIC greeter.cpp greetings/generated/cpp/greetings.cpp)
-target_include_directories(greetings-core PUBLIC greetings/generated/cpp)
-target_link_libraries(greetings-core PUBLIC polyglue::cpp)
+cmake_minimum_required(VERSION 3.26)
+project(shop LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(POLYGLUE_TARGET "kotlin" CACHE STRING "The generated target this app binary serves")
+
+include(../shop/generated/${POLYGLUE_TARGET}/polyglue-integration.cmake)
+include(../catalog/generated/${POLYGLUE_TARGET}/polyglue-integration.cmake)
+
+add_library(shop_native SHARED cart.cpp product-catalog.cpp ../shop/generated/cpp/shop.cpp ../catalog/generated/cpp/catalog.cpp)
+target_include_directories(shop_native PRIVATE ../shop/generated/cpp ../catalog/generated/cpp)
+polyglue_attach_shop(shop_native)
+polyglue_attach_catalog(shop_native)
+
+if(APPLE AND POLYGLUE_TARGET STREQUAL "dart")
+    set_target_properties(shop_native PROPERTIES FRAMEWORK TRUE MACOSX_FRAMEWORK_IDENTIFIER com.example.shop)
+endif()
 ```
 
-## Step 6: call it from Swift and Kotlin
+💻 **Shell · Build the Java App Binary**
 
-Swift creates the greeter on its type and calls it. A Swift listener goes to C++ as an ordinary argument, and C++ calls it back.
+```bash
+cmake -S native -B build/java -DPOLYGLUE_TARGET=java -DCMAKE_BUILD_TYPE=Release
+cmake --build build/java --parallel
+```
+
+Python builds its app binary as an extension module. Only the `shop` module has a Python target, so it links only the cart.
+
+🔨 **CMake · Build the Python App Binary**
+
+```cmake
+find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
+include(../shop/generated/python/polyglue-integration.cmake)
+
+Python3_add_library(shop_native MODULE WITH_SOABI cart.cpp ../shop/generated/cpp/shop.cpp)
+target_include_directories(shop_native PRIVATE ../shop/generated/cpp)
+polyglue_attach_shop(shop_native)
+```
+
+The web builds one WebAssembly module with [Emscripten](https://emscripten.org). Configure it with `emcmake cmake`.
+
+🔨 **CMake · Build the Web App Binary**
+
+```cmake
+include(../shop/generated/wasm/polyglue-integration.cmake)
+include(../catalog/generated/wasm/polyglue-integration.cmake)
+
+add_executable(shop_native cart.cpp product-catalog.cpp ../shop/generated/cpp/shop.cpp ../catalog/generated/cpp/catalog.cpp)
+target_include_directories(shop_native PRIVATE ../shop/generated/cpp ../catalog/generated/cpp)
+polyglue_attach_shop(shop_native)
+polyglue_attach_catalog(shop_native)
+target_link_options(shop_native PRIVATE --no-entry -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8)
+set_target_properties(shop_native PROPERTIES SUFFIX ".mjs")
+```
+
+C, C++, Swift and Objective-C link the C++ code straight into the app. Build it as a static library with the `cpp` integration files, and link it with your app.
+
+🔨 **CMake · Link the Shop Into a C or C++ App**
+
+```cmake
+include(../shop/generated/cpp/polyglue-integration.cmake)
+include(../catalog/generated/cpp/polyglue-integration.cmake)
+
+add_library(shop-core STATIC cart.cpp product-catalog.cpp)
+polyglue_attach_shop(shop-core)
+polyglue_attach_catalog(shop-core)
+
+add_executable(shop-app main.cpp)
+target_include_directories(shop-app PRIVATE ../shop/generated/cpp ../catalog/generated/cpp)
+target_link_libraries(shop-app PRIVATE shop-core polyglue::cpp)
+```
+
+Each language guide shows how to add the generated sources to its own build: [Swift](languages/swift.md) with Swift Package Manager or Xcode, [Objective-C](languages/objective-c.md), [Kotlin](languages/kotlin.md) and [Java](languages/java.md) with Gradle, [Dart](languages/dart.md) with pub, [JavaScript and TypeScript](languages/javascript.md), [Python](languages/python.md) and [C#](languages/csharp.md) with dotnet.
+
+## 📞 Step 7: Call the Shop From Every Language
+
+No language knows that the shop is written in C++. Each one calls an ordinary class with its own types and naming style. A failed call reports a PolyGlue error in that language's usual way: an exception, a thrown Swift error, an `NSError` or a status code in C.
+
+### 🛒 Create and Share a Cart
+
+Every language gets the shared cart, adds three apples and reads the totals. Then it creates a second, empty cart.
+
+⚙️ **C · Use the Shared Cart**
+
+```c
+#include "shop.h"
+
+#include <inttypes.h>
+#include <stdio.h>
+
+int main(void) {
+    polyglue_token cart = {0};
+    if (shop_cart_shared(&cart, NULL) != POLYGLUE_OK) {
+        return 1;
+    }
+
+    const shop_product apple = {{(const uint8_t *)"apple", 5}, {(const uint8_t *)"Apple", 5}, 120};
+    shop_cart_add(cart, apple, 3, NULL);
+
+    int32_t count = 0;
+    int64_t totalCents = 0;
+    shop_cart_count(cart, &count, NULL);
+    shop_cart_total_cents(cart, &totalCents, NULL);
+    printf("%" PRId32 " items, %" PRId64 " cents\n", count, totalCents);
+
+    polyglue_provider_release(cart);
+    return 0;
+}
+```
+
+🟦 **C++ · Use the Shared Cart**
+
+```cpp
+const auto cart = shop::Cart::shared();
+cart->add({"apple", "Apple", 120}, 3);
+std::cout << cart->count() << " items, " << cart->totalCents() << " cents\n";
+
+const auto other = shop::Cart::create();
+std::cout << other->count() << " items in a new cart\n";
+```
+
+🍎 **Swift · Use the Shared Cart**
 
 ```swift
-final class SwiftGreetingListener: GreetingListener, Sendable {
-    func onGreeting(greeting: Greeting) throws {
-        print(greeting.text)
-    }
-}
+import Shop
 
-let greeter = try Greeter.create(prefix: "Hello")
-print(try greeter.greet(name: "Ana").text)
-_ = try greeter.announce(listener: SwiftGreetingListener(), name: "Bia")
+let cart = try Cart.shared()
+try cart.add(product: Product(id: "apple", name: "Apple", priceCents: 120), quantity: 3)
+print("\(try cart.count()) items, \(try cart.totalCents()) cents")
+
+let other = try Cart.create()
+print("\(try other.count()) items in a new cart")
 ```
 
-Kotlin does the same. You never release the greeter yourself: when nothing refers to it anymore, the garbage collector frees it and PolyGlue releases the C++ object behind it.
+🅾️ **Objective-C · Use the Shared Cart**
+
+```objc
+#import "shop-objc.h"
+
+NSError *error = nil;
+ShopCart *cart = [ShopCart sharedWithError:&error];
+ShopProduct *apple = [[ShopProduct alloc] initWithId:@"apple" name:@"Apple" priceCents:120];
+[cart add:apple quantity:3 error:&error];
+
+int32_t count = 0;
+int64_t totalCents = 0;
+[cart countWithResult:&count error:&error];
+[cart totalCentsWithResult:&totalCents error:&error];
+NSLog(@"%d items, %lld cents", count, totalCents);
+```
+
+🤖 **Kotlin · Use the Shared Cart**
 
 ```kotlin
-import com.example.greetings.Greeter
-import com.example.greetings.Greeting
-import com.example.greetings.GreetingListener
+import com.example.shop.Cart
+import com.example.shop.Product
 
-class KotlinGreetingListener : GreetingListener {
-    override fun onGreeting(greeting: Greeting) {
-        println(greeting.text)
+val cart = Cart.shared()
+cart.add(Product("apple", "Apple", 120), 3)
+println("${cart.count()} items, ${cart.totalCents()} cents")
+
+val other = Cart.create()
+println("${other.count()} items in a new cart")
+```
+
+☕ **Java · Use the Shared Cart**
+
+```java
+import com.example.shop.Cart;
+import com.example.shop.Product;
+
+Cart cart = Cart.shared();
+cart.add(new Product("apple", "Apple", 120), 3);
+System.out.println(cart.count() + " items, " + cart.totalCents() + " cents");
+
+Cart other = Cart.create();
+System.out.println(other.count() + " items in a new cart");
+```
+
+🎯 **Dart · Use the Shared Cart**
+
+```dart
+import 'package:shop/shop.dart';
+
+final cart = Cart.shared();
+cart.add(Product('apple', 'Apple', BigInt.from(120)), 3);
+print('${cart.count()} items, ${cart.totalCents()} cents');
+
+final other = Cart.create();
+print('${other.count()} items in a new cart');
+```
+
+When an isolate is done with PolyGlue, call `await PolyGlue.close()`. On Dart Web, call `await PolyGlue.load()` once when the app starts, before the first call.
+
+The app uses both generated packages. Each one carries a copy of the same `polyglue_support` package, so the app picks one copy with `dependency_overrides`.
+
+🎯 **YAML · Add the Packages** (`pubspec.yaml`)
+
+```yaml
+dependencies:
+  shop:
+    path: ../shop/generated/dart/dart
+  catalog:
+    path: ../catalog/generated/dart/dart
+dependency_overrides:
+  polyglue_support:
+    path: ../shop/generated/dart/dart-support
+```
+
+🟨 **JavaScript / TypeScript · Use the Shared Cart**
+
+On the web, call `await PolyGlue.load()` once when the app starts. It loads `shop_native.wasm` from next to the generated JavaScript. You can pass another location, show progress while it loads and handle a failure. A call before the load fails with `NotReady`.
+
+```ts
+import { Cart, PolyGlue, Product } from "./shop/generated/wasm/shop.mjs";
+
+await PolyGlue.load();
+
+const cart = Cart.shared();
+cart.add(new Product("apple", "Apple", 120n), 3);
+console.log(`${cart.count()} items, ${cart.totalCents()} cents`);
+
+const other = Cart.create();
+console.log(`${other.count()} items in a new cart`);
+```
+
+🐍 **Python · Use the Shared Cart**
+
+```python
+from shop.api import Cart, Product
+
+cart = Cart.shared()
+cart.add(Product(id="apple", name="Apple", price_cents=120), 3)
+print(f"{cart.count()} items, {cart.total_cents()} cents")
+
+other = Cart.create()
+print(f"{other.count()} items in a new cart")
+```
+
+🟪 **C# · Use the Shared Cart**
+
+```csharp
+using Shop;
+
+var cart = Cart.Shared();
+cart.Add(new Product("apple", "Apple", 120), 3);
+Console.WriteLine($"{cart.Count()} items, {cart.TotalCents()} cents");
+
+var other = Cart.Create();
+Console.WriteLine($"{other.Count()} items in a new cart");
+```
+
+Every language prints the same lines:
+
+📄 **Output · The Cart Totals**
+
+```text
+3 items, 360 cents
+0 items in a new cart
+```
+
+### 🌐 Fetch a Product
+
+Every language fetches a product from the catalog without blocking its own thread. Each one uses its own async style.
+
+⚙️ **C · Fetch a Product**
+
+C starts the call with the process runtime and passes a function that runs once when the result arrives. The function owns the result and clears it.
+
+```c
+#include "catalog.h"
+
+#include <inttypes.h>
+#include <stdio.h>
+
+static void POLYGLUE_CALL fetched(void *user, polyglue_status status, catalog_product_details_owned *details) {
+    (void)user;
+    if (status == POLYGLUE_OK) {
+        printf("Fetched for %" PRId64 " cents\n", details->priceCents);
+        catalog_product_details_owned_clear(details);
     }
 }
 
-val greeter = Greeter.create("Hello")
-println(greeter.greet("Ana").text)
-greeter.announce(KotlinGreetingListener(), "Bia")
+int main(void) {
+    polyglue_token context = {0};
+    polyglue_token productCatalog = {0};
+    polyglue_runtime_context(&context);
+    catalog_product_catalog_shared(&productCatalog, NULL);
+
+    const polyglue_bytes_view id = {(const uint8_t *)"apple", 5};
+    catalog_product_catalog_fetch_start_completion(context, productCatalog, id, fetched, NULL);
+
+    polyglue_provider_release(productCatalog);
+    return 0;
+}
 ```
 
-Swift and Kotlin do not know the greeter is written in C++. They call an ordinary class or interface, and errors arrive as `PolyGlueRuntimeError`. An object that holds something heavy, such as a camera, a file or a connection, can be freed at once with `release()` in Kotlin, Java, Dart, JavaScript and Python, or `Dispose()` in C#. Swift and C++ free it as soon as the last reference goes away. Because `Greeter` is marked `+cpp`, Swift sees a final class and Kotlin a sealed interface: they can call it but not implement it.
+🟦 **C++ · Fetch a Product**
 
-How to add the generated Swift and Kotlin sources to an Xcode or Gradle project is described in the [Swift](languages/swift.md) and [Kotlin](languages/kotlin.md) guides. The complete program is in [examples/greetings](../examples/greetings).
+C++ gets a `polyglue::Future`. Call `get()` to wait, or `co_await` it in a coroutine.
 
-## What next
+```cpp
+const auto details = catalog::ProductCatalog::shared()->fetch("apple").get();
+std::cout << details.name << " costs " << details.priceCents << " cents\n";
+```
 
-- PolyGlue has two ways to reach an implementation. `static` factories, as in this guide, create objects implemented in C++. [Service slots](cross-layer-calls.md) hold one shared instance that every platform reaches, whichever language implements it. Use a service slot when several layers must share the same object.
-- [IDL feature guide](idl-feature-guide.md) shows every IDL feature with C++, Swift and Kotlin examples.
-- [Configuration](configuration.md) lists every `module.yaml` setting.
-- Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Kotlin](languages/kotlin.md), [Objective-C](languages/objective-c.md), [Dart](languages/dart.md), [JavaScript](languages/javascript.md) and [Python](languages/python.md).
+🍎 **Swift · Fetch a Product**
+
+```swift
+import Catalog
+
+let details = try await ProductCatalog.shared().fetch(id: "apple")
+print("\(details.name) costs \(details.priceCents) cents")
+```
+
+🅾️ **Objective-C · Fetch a Product**
+
+```objc
+#import "catalog-objc.h"
+
+NSError *error = nil;
+CatalogProductCatalog *productCatalog = [CatalogProductCatalog sharedWithError:&error];
+[productCatalog fetch:@"apple" completion:^(CatalogProductDetails *details, NSError *fetchError) {
+    if (details != nil) {
+        NSLog(@"%@ costs %lld cents", details.name, details.priceCents);
+    } else {
+        NSLog(@"The fetch failed: %@", fetchError);
+    }
+}];
+```
+
+🤖 **Kotlin · Fetch a Product**
+
+An async operation is a `suspend` function. Call it from a coroutine, such as `viewModelScope.launch` on Android.
+
+```kotlin
+import com.example.catalog.ProductCatalog
+
+suspend fun showApple() {
+    val details = ProductCatalog.shared().fetch("apple")
+    println("${details.name} costs ${details.priceCents} cents")
+}
+```
+
+☕ **Java · Fetch a Product**
+
+```java
+import com.example.catalog.ProductCatalog;
+
+ProductCatalog.shared().fetch("apple").thenAccept(details -> System.out.println(details.name() + " costs " + details.priceCents() + " cents"));
+```
+
+🎯 **Dart · Fetch a Product**
+
+```dart
+import 'package:catalog/catalog.dart';
+
+final details = await ProductCatalog.shared().fetch('apple');
+print('${details.name} costs ${details.priceCents} cents');
+```
+
+🟨 **JavaScript / TypeScript · Fetch a Product**
+
+One `PolyGlue.load()` serves every module, because all of them share the app binary.
+
+```ts
+import { ProductCatalog } from "./catalog/generated/wasm/catalog.mjs";
+
+const details = await ProductCatalog.shared().fetch("apple");
+console.log(`${details.name} costs ${details.priceCents} cents`);
+```
+
+🐍 **Python · Fetch a Product**
+
+Not available yet: Python cannot generate a module with `async` operations.
+
+🟪 **C# · Fetch a Product**
+
+Only async operations get the `Async` suffix. Each one takes an optional `CancellationToken`.
+
+```csharp
+using Catalog;
+
+var details = await ProductCatalog.Shared().FetchAsync("apple");
+Console.WriteLine($"{details.Name} costs {details.PriceCents} cents");
+```
+
+## 🧹 Release Native Objects
+
+A cart lives in C++, and your language holds a reference to it. You do not need to free that reference. When your code stops using the cart, the garbage collector frees the reference, and PolyGlue releases the C++ object behind it. Swift and Objective-C release it when the last reference goes away, and C++ does the same with `std::shared_ptr`.
+
+Sometimes an object holds something heavy, such as a camera, a file or a network connection. Then you may want to free it right now, not at some later moment. That is what `release()` does. It frees the native reference at once. Calling it again does nothing. A call through a released reference fails with a stale handle error. Call it only when timing matters. Most code never needs it.
+
+⚙️ **C · Release a Cart**
+
+C has no collector. Release every reference you get.
+
+```c
+polyglue_provider_release(cart);
+```
+
+🤖 **Kotlin · Release a Cart**
+
+```kotlin
+val cart = Cart.create()
+cart.release()
+```
+
+☕ **Java · Release a Cart**
+
+```java
+Cart cart = Cart.create();
+cart.release();
+```
+
+🎯 **Dart · Release a Cart**
+
+```dart
+final cart = Cart.create();
+cart.release();
+```
+
+🟨 **JavaScript / TypeScript · Release a Cart**
+
+```ts
+const cart = Cart.create();
+cart.release();
+```
+
+🐍 **Python · Release a Cart**
+
+```python
+cart = Cart.create()
+cart.release()
+```
+
+A `with` block calls `release()` for you when the block ends.
+
+🐍 **Python · Release a Cart With a Block**
+
+```python
+with Cart.create() as cart:
+    print(cart.count())
+```
+
+🟪 **C# · Release a Cart**
+
+In C#, `Dispose()` plays the role of `release()`.
+
+```csharp
+var cart = Cart.Create();
+cart.Dispose();
+```
+
+A `using` declaration calls `Dispose()` for you at the end of the scope.
+
+🟪 **C# · Release a Cart With a Using Declaration**
+
+```csharp
+using var cart = Cart.Create();
+Console.WriteLine(cart.Count());
+```
+
+## 🪄 Implement an Interface in Another Language
+
+In this guide, C++ implements everything. Any language can implement an interface too, and C++ or any other language calls it. Mark the interface with the implementing language and name the class. PolyGlue creates it on first use, so no setup code is needed.
+
+📄 **IDL · Name the Kotlin Implementation**
+
+```idl
+/// Shows a message to the shopper. Kotlin implements it on Android.
+@kotlin.implementation("com.example.app.AndroidNotifier")
+interface Notifier +kotlin {
+    show(message: string): void;
+}
+```
+
+[Call Code Across Languages](cross-layer-calls.md#-create-an-implementation-on-first-use) shows the implementation and the call in every language.
+
+## 📚 Next Steps
+
+- 🔌 [Call Code Across Languages](cross-layer-calls.md): direct calls, async, service slots and implementations in every language.
+- 📖 [IDL Feature Guide](idl-feature-guide.md): every type, keyword and annotation.
+- ⚙️ [Configuration](configuration.md): every `module.yaml` and `polyglue.yaml` setting and the CLI.
+- 🌍 Language guides: [C](languages/c.md), [C++](languages/cpp.md), [Swift](languages/swift.md), [Objective-C](languages/objective-c.md), [Kotlin](languages/kotlin.md), [Java](languages/java.md), [Dart](languages/dart.md), [JavaScript and TypeScript](languages/javascript.md), [Python](languages/python.md) and [C#](languages/csharp.md).
