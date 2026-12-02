@@ -915,116 +915,387 @@ ServiceRegistry.Clear<CartListener>();
 
 ## 🪄 Create a Service on First Use
 
-An interface can name the class that implements it in Kotlin, Java, Swift, Objective-C, Dart, JavaScript, Python or C#. PolyGlue creates that class the first time any language calls through the empty slot, so nobody has to put it there first. An object put in the slot earlier wins, and a failed creation returns an error that names the class.
+This section explains `@<language>.implementation`. It lets PolyGlue create a platform class for you the first time something needs it, so your app never has to register that class at startup.
 
-📄 **IDL · Name the Kotlin Token Store**
+### 🤔 The Problem It Solves
+
+Your shared C++ code sometimes needs something only the platform can do. A common case is the sign-in token. C++ needs the token to call your server, but the safe place to keep it belongs to each platform: the Android Keystore in Kotlin, the Keychain in Swift, protected storage in C# on Windows.
+
+So you describe that need as an interface, and each platform implements it in its own language:
+
+📄 **IDL · Describe the Token Store**
+
+```idl
+/// Keeps the sign-in token in the platform's secure storage.
+interface TokenStore +kotlin +swift +dart +js +python +csharp {
+    token(): string;
+    save(token: string): void;
+}
+```
+
+C++ then calls `TokenStore` through its [service slot](#-service-slots), and the call reaches the Kotlin, Swift or other class that is in the slot.
+
+### 🐢 Without the Annotation
+
+Someone has to create the platform class and put it in the slot before C++ calls it. On Android that is code in your `Application` class:
+
+🤖 **Kotlin · Register the Token Store by Hand**
+
+```kotlin
+class ShopApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        ServiceRegistry.set(TokenStore::class, AndroidTokenStore())
+    }
+}
+```
+
+This works, but it has three weak points:
+
+- 😬 **It is easy to forget.** Every app, test and sample that uses the module must repeat this code.
+- ⏱️ **The order matters.** If C++ calls the token store before that line runs, for example from a background sync that starts at launch, the call fails with `MissingService`.
+- 🔁 **Each platform repeats it.** iOS needs the same line in its app delegate, desktop in its `Main`, and so on.
+
+### ✨ With the Annotation
+
+Instead, you write the class name in the IDL, one line per platform:
+
+📄 **IDL · Name the Class of Each Platform**
+
+```idl
+/// Keeps the sign-in token in the platform's secure storage.
+@kotlin.implementation("com.example.app.AndroidTokenStore")
+@swift.implementation("AppleTokenStore")
+@dart.implementation("DartTokenStore")
+@javascript.implementation("WebTokenStore")
+@python.implementation("shop_app.tokens.PythonTokenStore")
+@csharp.implementation("Example.App.DesktopTokenStore")
+interface TokenStore +kotlin +swift +dart +js +python +csharp {
+    token(): string;
+    save(token: string): void;
+}
+```
+
+Now you write the classes and nothing else. No `Application`, app delegate or `Main` registers anything. The first time any language calls the token store, PolyGlue creates the class of the platform the app runs on, and the call goes to it.
+
+### ⚙️ How It Works, Step by Step
+
+1. 🏗️ **Generation.** PolyGlue reads the class names from the IDL and writes code that knows how to create each class in its own language.
+2. 💤 **App start.** The slot is empty, and nothing is created yet. An app that never uses the token store never pays for it.
+3. 📞 **First call.** C++, or any other language, calls `token()`. PolyGlue sees the empty slot, creates the named class once with its constructor without arguments, puts it in the slot and then runs `token()` on it.
+4. ♻️ **Every later call.** The slot holds the object, so every call from every language reaches the same object. It is never created twice, even when several threads make the first call at the same moment.
+
+A few rules make the behavior predictable:
+
+- ✋ **A set comes first.** If code calls `set` before the first call, for example a test that wants a fake token store, PolyGlue uses that object and never creates the named class.
+- 👀 **Looking does not create.** `get`, `contains` and `observe` never create the class. Only a call through the slot does.
+- 🧹 **Clear is final.** After `clear`, the class is not created again. Call `set` if you need a token store back.
+- 💥 **A failure is reported, not retried.** If the class is missing or its constructor throws, that call fails with an error whose details name the class and repeat the constructor's message. Later calls fail with `MissingService`.
+
+### 🗺️ One Class per Platform
+
+Each annotation names the class for one language. An app runs one platform, so one interface can name a class for each platform at the same time. Two languages that run in the same place cannot both name one, because PolyGlue would not know which to create:
+
+| Platform | Name one of these |
+| --- | --- |
+| 🤖 Android and the JVM | `@kotlin.implementation` or `@java.implementation` |
+| 🍎 iOS and macOS | `@swift.implementation` or `@objc.implementation` |
+| 🎯 Flutter on mobile and desktop | `@dart.implementation` |
+| 🌐 The web | `@javascript.implementation`, or `@dart.implementation` when the module has `targets.dart.web` |
+| 🐍 Python | `@python.implementation` |
+| 🟪 .NET | `@csharp.implementation` |
+
+The interface must also carry the marker of each language it names, such as `+kotlin` for `@kotlin.implementation`. Python and C# can name a class only for an interface without async operations. C and C++ do not use this annotation, because their objects come from [`static create()` and `static shared()`](#-create-and-shared).
+
+### 🟦 C++ · Call the Token Store
+
+This is the same code with or without the annotation. With it, the first call creates the platform class.
+
+```cpp
+auto tokens = polyglue::ServiceRegistry::get<shop::TokenStore>();
+tokens->save("abc123");
+auto token = tokens->token();
+```
+
+### 🧑‍💻 Write the Class in Each Language
+
+Every class needs a constructor without arguments, because PolyGlue creates it for you. The examples keep the token in memory so they stay short. A real app would read and write the platform's secure storage in the same two methods.
+
+#### 🤖 Kotlin
+
+📄 **IDL · Name the Kotlin Class**
 
 ```idl
 @kotlin.implementation("com.example.app.AndroidTokenStore")
-interface TokenStore +kotlin {
-    token(): string;
-}
 ```
 
-Each language uses its own marker and annotation. Dart and JavaScript also name the file that exports their classes in the module YAML, with `targets.dart.implementations` and `targets.wasm.implementations`.
+Write the full package and class name. The class lives in your app's own code.
 
-🤖 **Kotlin · Implement the Token Store** (with `@kotlin.implementation("com.example.app.AndroidTokenStore")`)
+🤖 **Kotlin · Implement the Token Store**
 
 ```kotlin
+package com.example.app
+
+import com.example.shop.TokenStore
+
 class AndroidTokenStore : TokenStore {
-    override fun token(): String = "token"
+    @Volatile private var current = ""
+
+    override fun token(): String = current
+
+    override fun save(token: String) {
+        current = token
+    }
 }
 ```
 
-☕ **Java · Implement the Token Store** (with `+java` and `@java.implementation("com.example.app.JavaTokenStore")`)
+Nothing in Kotlin has to run first, so C++ can call the token store right at startup. An interface with async operations needs a class that is also a `CoroutineScope`, and its async operations run there.
+
+#### ☕ Java
+
+📄 **IDL · Name the Java Class**
+
+```idl
+@java.implementation("com.example.app.JavaTokenStore")
+```
+
+Use it instead of the Kotlin line, with the `+java` marker.
+
+☕ **Java · Implement the Token Store**
 
 ```java
+package com.example.app;
+
+import com.example.shop.java.TokenStore;
+
 public final class JavaTokenStore implements TokenStore {
+    private volatile String current = "";
+
+    public JavaTokenStore() {}
+
     @Override
     public String token() {
-        return "token";
+        return current;
+    }
+
+    @Override
+    public void save(String token) {
+        current = token;
     }
 }
 ```
 
-🍎 **Swift · Implement the Token Store** (with `+swift` and `@swift.implementation("SwiftTokenStore")`)
+The class and its constructor are public. Nothing in Java has to run first.
+
+#### 🍎 Swift
+
+📄 **IDL · Name the Swift Class**
+
+```idl
+@swift.implementation("AppleTokenStore")
+```
+
+🍎 **Swift · Implement the Token Store**
 
 ```swift
-final class SwiftTokenStore: TokenStore, Sendable {
+import Shop
+import Synchronization
+
+final class AppleTokenStore: TokenStore, Sendable {
+    private let current = Mutex("")
+
     func token() throws -> String {
-        "token"
+        current.withLock { $0 }
+    }
+
+    func save(token: String) throws {
+        current.withLock { $0 = token }
     }
 }
 ```
 
-🅾️ **Objective-C · Implement the Token Store** (with `+objc` and `@objc.implementation("ShopTokenStoreImpl")`)
+The class has an `init()` without arguments and is `Sendable`, because C++ may call it from any thread. Generation also writes `implementations/shop-implementations.swift`. Add that file to your app target: it creates your class, so the compiler checks that the class exists and conforms. If you forget it, the app does not link and the linker names the missing piece. The [Swift guide](languages/swift.md#create-a-service-on-first-use) explains the build.
+
+#### 🅾️ Objective-C
+
+📄 **IDL · Name the Objective-C Class**
+
+```idl
+@objc.implementation("ShopTokenStoreImpl")
+```
+
+Use it instead of the Swift line, with the `+objc` marker.
+
+🅾️ **Objective-C · Implement the Token Store**
 
 ```objc
 @interface ShopTokenStoreImpl : NSObject <ShopTokenStore>
 @end
 
-@implementation ShopTokenStoreImpl
+@implementation ShopTokenStoreImpl {
+    NSString *current;
+}
 
 - (nullable NSString *)tokenWithError:(NSError **)error {
-    return @"token";
+    @synchronized(self) {
+        return current ?: @"";
+    }
+}
+
+- (BOOL)save:(NSString *)token error:(NSError **)error {
+    @synchronized(self) {
+        current = [token copy];
+    }
+    return YES;
 }
 
 @end
 ```
 
-🎯 **Dart · Implement the Token Store** (with `+dart`, `@dart.implementation("DartTokenStore")` and `targets.dart.implementations: lib/token_store.dart`)
+PolyGlue finds the class by its name and creates it with `[[ShopTokenStoreImpl alloc] init]`. A missing class fails with `MissingService`, and a class that does not adopt the protocol fails with `IncompatibleContract`. Both messages name the class.
+
+#### 🎯 Dart
+
+📄 **IDL · Name the Dart Class**
+
+```idl
+@dart.implementation("DartTokenStore")
+```
+
+Dart also needs to know which file of your app defines the class, so name it in the module YAML:
+
+📄 **YAML · Name the Dart Library**
+
+```yaml
+targets:
+  dart:
+    package: shop
+    implementations: lib/token_store.dart
+```
+
+🎯 **Dart · Implement the Token Store**
 
 ```dart
 import 'package:shop/shop.dart';
 
 final class DartTokenStore implements TokenStore {
+  String current = '';
+
   @override
-  String token() => 'token';
+  String token() => current;
+
+  @override
+  void save(String token) => current = token;
 }
 ```
 
-🟨 **JavaScript · Implement the Token Store** (with `+js`, `@javascript.implementation("JsTokenStore")` and `targets.wasm.implementations: ./token-store.mjs`)
+The file sits in the `lib` folder of your app package. Dart code runs on its isolate, so the class is created there the first time native code calls it after your app first used the module. If C++ calls before any Dart code used the module, the call fails with `NotReady` and says so. The [Dart guide](languages/dart.md#named-implementations) has the details.
+
+#### 🟨 JavaScript and TypeScript
+
+📄 **IDL · Name the JavaScript Class**
+
+```idl
+@javascript.implementation("WebTokenStore")
+```
+
+JavaScript also needs to know which file exports the class, so name it in the module YAML. A relative path starts from the generated file.
+
+📄 **YAML · Name the JavaScript Module**
+
+```yaml
+targets:
+  wasm:
+    implementations: ./token-store.mjs
+```
+
+🟨 **JavaScript · Implement the Token Store**
 
 ```js
-export class JsTokenStore {
+export class WebTokenStore {
+    #current = "";
+
     token() {
-        return "token";
+        return this.#current;
+    }
+
+    save(token) {
+        this.#current = token;
     }
 }
 ```
 
-🐍 **Python · Implement the Token Store** (with `+python` and `@python.implementation("shop_app.services.PythonTokenStore")`)
+The class is created the first time native code calls it after your app imported the generated module and called `await PolyGlue.load()`. A call before that fails with `NotReady`, and a module that does not export the class fails with `MissingService` and names it. The [JavaScript guide](languages/javascript.md#named-implementations) has the details.
+
+#### 🐍 Python
+
+📄 **IDL · Name the Python Class**
+
+```idl
+@python.implementation("shop_app.tokens.PythonTokenStore")
+```
+
+Write the module path and the class name. The module must be importable, which means it is on `sys.path`.
+
+🐍 **Python · Implement the Token Store**
 
 ```python
 from shop.api import TokenStore
 
 
 class PythonTokenStore(TokenStore):
+    def __init__(self) -> None:
+        self.current = ""
+
     def token(self) -> str:
-        return "token"
+        return self.current
+
+    def save(self, token: str) -> None:
+        self.current = token
 ```
 
-🟪 **C# · Implement the Token Store** (with `+csharp` and `@csharp.implementation("Example.App.DesktopTokenStore")`)
+PolyGlue imports `shop_app.tokens`, creates `PythonTokenStore()` and checks that it is a `TokenStore`. An import error or an exception in `__init__` fails the call with `PROVIDER_FAILED` and the exception's text.
+
+#### 🟪 C#
+
+📄 **IDL · Name the C# Class**
+
+```idl
+@csharp.implementation("Example.App.DesktopTokenStore")
+```
+
+Write the namespace and the class name.
+
+🟪 **C# · Implement the Token Store**
 
 ```csharp
 namespace Example.App;
 
 public sealed class DesktopTokenStore : TokenStore
 {
-    public string Token()
-    {
-        return "token";
-    }
+    private volatile string current = "";
+
+    public string Token() => current;
+
+    public void Save(string token) => current = token;
 }
 ```
 
-🟦 **C++ · Use the Token Store Before Any Other Language Runs**
+The class and its constructor are public. C# lets native code create it after your app's first PolyGlue call, which most apps make at startup. If C++ calls before that, the call fails with `NotReady` and says so.
 
-```cpp
-auto token = polyglue::ServiceRegistry::get<shop::TokenStore>()->token();
+### 📞 Use It From Any Language
+
+Other languages use the token store with the usual [`get`](#-get-a-service), whoever created it. A Kotlin screen and the C++ core both reach the same `AndroidTokenStore`:
+
+🤖 **Kotlin · Read the Token**
+
+```kotlin
+import com.example.shop.get
+
+val token = ServiceRegistry.get(TokenStore::class).token()
 ```
 
-Python and C# name implementations of interfaces without async operations. C and C++ implementations are reached through `static create()` and `static shared()` instead. [Create an Implementation on First Use](cross-layer-calls.md#-create-an-implementation-on-first-use) has every rule.
+[Create an Implementation on First Use](cross-layer-calls.md#-create-an-implementation-on-first-use) has every rule in one place.
 
 ## ⏳ Async: An HTTP Request
 
