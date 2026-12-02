@@ -19,11 +19,11 @@ def project(path: Path, source: str) -> Path:
 def test_dart_async_providers_queue_native_operations_for_the_isolate_event_loop(tmp_path):
     Compiler.from_file(EXAMPLES / "courier/module.yaml").generate("dart", tmp_path / "dart")
     src = tmp_path / "dart/dart/lib/src"
-    adapter = (src / "courier_fetcher_adapter.dart").read_text(encoding="utf-8")
+    adapter = (src / "courier_warehouse_adapter.dart").read_text(encoding="utf-8")
     library = (src / "service_registry.dart").read_text(encoding="utf-8")
     bridge = (tmp_path / "dart/courier-dart.cpp").read_text(encoding="utf-8")
-    dispatch = adapter[adapter.index("DartDispatch dispatchFetcher") : adapter.index("DartStart startFetcher")]
-    start = adapter[adapter.index("DartStart startFetcher") : adapter.index("Fetcher makeFetcherProxy")]
+    dispatch = adapter[adapter.index("DartDispatch dispatchWarehouse") : adapter.index("DartStart startWarehouse")]
+    start = adapter[adapter.index("DartStart startWarehouse") : adapter.index("Warehouse makeWarehouseProxy")]
 
     assert "case 3:\n                final value = provider.count();" in dispatch
     assert "case 0:" not in dispatch
@@ -31,14 +31,14 @@ def test_dart_async_providers_queue_native_operations_for_the_isolate_event_loop
     assert "case 0:\n                final value = await provider.fetch(inputValues.readText(0));\n                writeParcel(value, output, 0, outputValues, PolyGlueStatus.invalidDescriptor);" in start
     assert "case 2:\n                await provider.rest();\n                return;" in start
     assert "case 3:" not in start
-    assert "polyglueModuleBridge.setService('polyglue_dart_service_set_courier_fetcher', dispatchFetcher(provider), startFetcher(provider));" in library
-    assert "auto job = polyglue_dart::Job::create(0, completion, execution, 1, true, 2, true, finishCourierFetcherFetch);" in bridge
+    assert "polyglueModuleBridge.setService('polyglue_dart_service_set_courier_warehouse', dispatchWarehouse(provider), startWarehouse(provider));" in library
+    assert "auto job = polyglue_dart::Job::create(0, completion, execution, 1, true, 2, true, finishCourierWarehouseFetch);" in bridge
     assert "return static_cast<const polyglue_dart::Provider*>(cookie)->enqueue(std::move(job));" in bridge
-    assert "return courier_fetcher_fetch_fail(job.completion(), polyglue_dart::Job::terminal(status));" in bridge
-    assert "const auto completed = courier_fetcher_fetch_complete(job.completion(), value);" in bridge
-    assert "return courier_fetcher_rest_complete(job.completion());" in bridge
-    assert "polyglue_dart_service_set_courier_fetcher" in bridge
-    assert "polyglue_dart_bind_courier_fetcher" not in bridge
+    assert "return courier_warehouse_fetch_fail(job.completion(), polyglue_dart::Job::terminal(status));" in bridge
+    assert "const auto completed = courier_warehouse_fetch_complete(job.completion(), value);" in bridge
+    assert "return courier_warehouse_rest_complete(job.completion());" in bridge
+    assert "polyglue_dart_service_set_courier_warehouse" in bridge
+    assert "polyglue_dart_bind_courier_warehouse" not in bridge
 
 
 def test_dart_async_providers_release_transferred_results_and_mark_tagged_results(tmp_path):

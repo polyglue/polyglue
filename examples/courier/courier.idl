@@ -4,15 +4,15 @@ record Parcel {
     weight: int32;
 }
 
-/// A fetcher is implemented in Dart. C++ starts its async operations from any thread, and the isolate runs them on its event loop.
-interface Fetcher +dart {
+/// A warehouse is implemented in Dart. C++ starts its async operations from any thread, and the isolate runs them on its event loop.
+interface Warehouse +dart {
     async fetch(name: string): Parcel;
     async weigh(parcel: Parcel): int32;
     async rest(): void;
     count(): int32;
 }
 
-/// The courier is implemented in C++. Its async operations wait for the Dart fetcher and then complete. Dart creates one with create() or reaches the one shared courier with shared().
+/// The courier is implemented in C++. Its async operations wait for the Dart warehouse and then complete. Dart creates one with create() or reaches the one shared courier with shared().
 interface Courier +cpp {
     static create(): Courier;
     static shared(): Courier;

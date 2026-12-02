@@ -1,4 +1,4 @@
-#include "cpp-library.hpp"
+#include "cpp-bookshelf.hpp"
 
 #include <cstdint>
 #include <limits>
@@ -9,10 +9,10 @@
 
 namespace app::checks {
 
-// C++ checks a library implemented in another language: lists of records, optional and nested elements, sets, maps and renamed overloads cross in both directions.
-class LibraryVerification {
+// C++ checks a bookshelf implemented in another language: lists of records, optional and nested elements, sets, maps and renamed overloads cross in both directions.
+class BookshelfVerification {
    public:
-    static int32_t run(const std::shared_ptr<Library>& other) {
+    static int32_t run(const std::shared_ptr<Bookshelf>& other) {
         const Book first{"Dune", {"classic", "sf"}, {{"ana", 5}, {"bob", 3}}, std::string("worn")};
         const Book second{"Emma", {}, {}, std::nullopt};
         const auto arranged = other->arrange(Shelf{"top", {first, second}, {1, std::nullopt, 3}, {{1, 2}, {3}}});
@@ -51,10 +51,10 @@ class LibraryVerification {
 
 }  // namespace app::checks
 
-std::shared_ptr<app::checks::Library> app::checks::Library::create() {
-    return std::make_shared<CppLibrary>();
+std::shared_ptr<app::checks::Bookshelf> app::checks::Bookshelf::create() {
+    return std::make_shared<CppBookshelf>();
 }
 
-int32_t app::checks::Library::verify(std::shared_ptr<Library> other) {
-    return LibraryVerification::run(other);
+int32_t app::checks::Bookshelf::verify(std::shared_ptr<Bookshelf> other) {
+    return BookshelfVerification::run(other);
 }

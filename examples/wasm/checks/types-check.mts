@@ -1,13 +1,13 @@
-import { Access, Book, Checker, Denial, Event, Failure, Holder, Library, MODES, Mode, NAMES, Planner, PolyGlue, PolyGlueDate, PolyGlueTimestamp, SMALLEST, ServiceRegistry, Shape, Shelf } from "./bundle/checks.mjs";
+import { Access, Book, Account, Denial, Event, Failure, Holder, Bookshelf, MODES, Mode, NAMES, Planner, PolyGlue, PolyGlueDate, PolyGlueTimestamp, SMALLEST, ServiceRegistry, Shape, Shelf } from "./bundle/checks.mjs";
 
 // A result is a discriminated union, so TypeScript reaches the value or the error only after checking ok.
 export async function check(): Promise<number> {
     await PolyGlue.load();
-    const checker: Checker = Checker.create();
-    const modes: ReadonlyArray<Mode> = checker.modes([Mode.On, Mode.Auto]);
-    const access: ReadonlyArray<Access> = checker.access([Access.Read, Access.combine(Access.Write, Access.Remote)]);
-    const login = checker.login("ana");
-    const reset = checker.reset("");
+    const account: Account = Account.create();
+    const modes: ReadonlyArray<Mode> = account.modes([Mode.On, Mode.Auto]);
+    const access: ReadonlyArray<Access> = account.access([Access.Read, Access.combine(Access.Write, Access.Remote)]);
+    const login = account.login("ana");
+    const reset = account.reset("");
     let total = modes.length + access.length;
 
     if (login.ok) {
@@ -22,23 +22,23 @@ export async function check(): Promise<number> {
         total += failure.code;
     }
 
-    const implementation: Checker = {
+    const implementation: Account = {
         modes: (input) => input,
         access: (input) => input,
         login: () => ({ ok: false, error: Denial.Expired }),
         reset: () => ({ ok: true }),
     };
-    total += Checker.verify(implementation);
+    total += Account.verify(implementation);
 
-    const failed: ReturnType<Checker["login"]> = { ok: false, error: Denial.Locked };
+    const failed: ReturnType<Account["login"]> = { ok: false, error: Denial.Locked };
     // @ts-expect-error A failure result has no value.
     const missing: number = failed.value;
     // @ts-expect-error A result needs its ok tag.
-    const untagged: ReturnType<Checker["reset"]> = {};
+    const untagged: ReturnType<Account["reset"]> = {};
     // @ts-expect-error A constant list is read-only.
     NAMES.push("c");
     // @ts-expect-error A list of enums does not accept a plain number.
-    checker.modes([5]);
+    account.modes([5]);
     const smallest: bigint = SMALLEST;
     const first: Mode | undefined = MODES[0];
     return total + Number(smallest > 0n) + (first ?? 0) + missing + Number(untagged.ok) + (await planShapes()) + shelve();
@@ -83,24 +83,24 @@ async function planShapes(): Promise<number> {
 
 // A list of records is a read-only array, a set and a map are read-only collections, and overloads keep their JavaScript names.
 function shelve(): number {
-    const library: Library = Library.create();
+    const bookshelf: Bookshelf = Bookshelf.create();
     const book = new Book("Dune", new Set(["sf"]), new Map([["ana", 5]]), { note: null });
-    const shelf: Shelf = library.arrange(new Shelf("top", [book], [1, null], [[1]]));
+    const shelf: Shelf = bookshelf.arrange(new Shelf("top", [book], [1, null], [[1]]));
     const books: ReadonlyArray<Book> = shelf.books;
     const tags: ReadonlySet<string> = books[0]?.tags ?? new Set();
     const ratings: ReadonlyMap<string, number> = books[0]?.ratings ?? new Map();
-    const merged: ReadonlySet<bigint> = library.merge(new Set([1n]), new Set([2n]));
-    const counted: ReadonlyMap<Mode, number> = library.count(new Set([Mode.On]));
-    const indexed: ReadonlyMap<string, Book> = library.index(books);
-    const newest: string = library.newest(new Set(["00000000-0000-4000-8000-0000000000ff"]), "ff000000-0000-4000-8000-000000000001");
+    const merged: ReadonlySet<bigint> = bookshelf.merge(new Set([1n]), new Set([2n]));
+    const counted: ReadonlyMap<Mode, number> = bookshelf.count(new Set([Mode.On]));
+    const indexed: ReadonlyMap<string, Book> = bookshelf.index(books);
+    const newest: string = bookshelf.newest(new Set(["00000000-0000-4000-8000-0000000000ff"]), "ff000000-0000-4000-8000-000000000001");
     // @ts-expect-error A set of int64 holds bigint keys.
-    library.merge(new Set([1]), new Set());
+    bookshelf.merge(new Set([1]), new Set());
     // @ts-expect-error A set is not an array.
-    library.merge([1n], new Set());
+    bookshelf.merge([1n], new Set());
     // @ts-expect-error A read-only list cannot grow.
     shelf.books.push(book);
     // @ts-expect-error Overloads keep their JavaScript names, not the IDL name.
-    library.find(1);
-    const total = tags.size + ratings.size + merged.size + counted.size + indexed.size + library.findByCode(1).length + library.findByTitle("x") + (shelf.slots[1] ?? 0) + (shelf.grid[0]?.[0] ?? 0) + newest.length;
+    bookshelf.find(1);
+    const total = tags.size + ratings.size + merged.size + counted.size + indexed.size + bookshelf.findByCode(1).length + bookshelf.findByTitle("x") + (shelf.slots[1] ?? 0) + (shelf.grid[0]?.[0] ?? 0) + newest.length;
     return total;
 }

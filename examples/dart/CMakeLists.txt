@@ -18,7 +18,7 @@ option(POLYGLUE_KEYED_SAMPLE "Test sets, maps and named overloads in both call d
 if(POLYGLUE_KEYED_SAMPLE)
     set(fixture keyed-dart)
     set(fixture_module keyed)
-    set(fixture_sources keyed/keeper.cpp "${POLYGLUE_CPP_BUNDLE}/${fixture_module}.cpp")
+    set(fixture_sources keyed/pantry.cpp "${POLYGLUE_CPP_BUNDLE}/${fixture_module}.cpp")
     set(fixture_include keyed)
 elseif(POLYGLUE_STUDIO_SAMPLE)
     set(fixture studio-dart)

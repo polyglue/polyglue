@@ -265,7 +265,7 @@ const std::vector<std::uint8_t>& signature = settings::SIGNATURE;
 ### Async operations
 
 ```idl
-interface Loader {
+interface PhotoLoader {
     async load(id: int32): string;
 }
 ```
@@ -273,17 +273,17 @@ interface Loader {
 Callers receive a `polyglue::Future<T>`. Call `get()` to wait, or `co_await` it in a coroutine.
 
 ```cpp
-std::string text = loader->load(7).get();
+std::string photo = photos->load(7).get();
 ```
 
 An async implementation derives from the nested `Provider` class. It receives a `Completion` and completes it once, from any thread.
 
 ```cpp
-class DiskLoader final : public app::demo::Loader::Provider {
+class DiskPhotoLoader final : public app::demo::PhotoLoader::Provider {
    public:
     void load(int32_t id, polyglue::Completion<std::string> completion) override {
         workers.submit([id, completion = std::move(completion)]() mutable {
-            completion.complete("item " + std::to_string(id));
+            completion.complete("photo-" + std::to_string(id) + ".jpg");
         });
     }
 };
@@ -312,20 +312,20 @@ The implementation checks `cancel.requested()` while it works.
 ```idl
 enum LoginError { InvalidCredentials = 1 }
 
-interface Auth {
+interface SignIn {
     login(user: string, password: string): Result<string, LoginError>;
 }
 ```
 
 ```cpp
-auto outcome = auth->login("ana", "secret");
+auto outcome = signIn->login("ana", "secret");
 
 if (!outcome.isSuccess() && outcome.error() == app::demo::LoginError::InvalidCredentials) {
     return;
 }
 ```
 
-An implementation returns `polyglue::Result<std::string, LoginError>::success("token")` or `::failure(LoginError::InvalidCredentials)`.
+An implementation returns `polyglue::Result<std::string, LoginError>::success("Ana")` or `::failure(LoginError::InvalidCredentials)`.
 
 A `Result` can also be a parameter of a synchronous operation, such as `score(points: Result<int32, Fault>): int32`. The C++ method takes a `polyglue::Result<std::int32_t, Fault>`. Results in record fields, lists and optionals are not generated yet.
 
@@ -345,28 +345,28 @@ The value is a reference to the same implementation. Your own C++ objects come b
 An interface with async operations is always reached through a proxy, because your implementation completes through `Completion` while callers get futures. Wrap your implementation once with `wrap` to get a reference that crosses as it:
 
 ```idl
-interface Worker { async run(n: int32): int32; }
-interface Boss { pass(worker: Worker): Worker; }
+interface Courier { async deliver(parcels: int32): int32; }
+interface Dispatcher { assign(courier: Courier): Courier; }
 ```
 
 ```cpp
-std::shared_ptr<app::demo::Worker> worker = app::demo::Worker::wrap(std::make_shared<CppWorker>());
-int32_t doubled = boss->pass(worker)->run(3).get();
+std::shared_ptr<app::demo::Courier> courier = app::demo::Courier::wrap(std::make_shared<CppCourier>());
+int32_t delivered = dispatcher->assign(courier)->deliver(3).get();
 ```
 
-`CppWorker` derives from `Worker::Provider`. The same implementation comes back as a proxy over it, so it is never registered twice.
+`CppCourier` derives from `Courier::Provider`. The same implementation comes back as a proxy over it, so it is never registered twice.
 
 ### Weak references
 
 `WeakRef<T>` names an implementation without keeping it alive. It becomes `polyglue::WeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or no value after the last owner has gone.
 
 ```idl
-interface Hub { keep(listener: WeakRef<Listener>): void; }
+interface NewsFeed { follow(listener: WeakRef<Listener>): void; }
 ```
 
 ```cpp
 polyglue::WeakRef<app::demo::Listener> weak(listener);
-hub->keep(weak);
+feed->follow(weak);
 
 if (auto alive = weak.lock()) {
     alive->hear("ping").get();

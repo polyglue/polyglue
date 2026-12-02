@@ -37,12 +37,12 @@ def test_dart_sets_and_maps_cross_as_packed_keys_and_entries_and_reject_repeated
 
 def test_dart_overloads_need_a_distinct_dart_name_on_each_operation(tmp_path):
     Compiler.from_file(EXAMPLES / "dart/keyed/module.yaml").generate("dart", tmp_path / "dart")
-    adapter = (tmp_path / "dart/dart/lib/src/keyed_keeper_adapter.dart").read_text(encoding="utf-8")
+    adapter = (tmp_path / "dart/dart/lib/src/keyed_pantry_adapter.dart").read_text(encoding="utf-8")
 
     assert "String findById(int _arg1) {" in adapter
-    assert "'polyglue_dart_invoke_keyed_keeper_find_int32'" in adapter
+    assert "'polyglue_dart_invoke_keyed_pantry_find_int32'" in adapter
     assert "int findByName(String _arg1) {" in adapter
-    assert "'polyglue_dart_invoke_keyed_keeper_find_string'" in adapter
+    assert "'polyglue_dart_invoke_keyed_pantry_find_string'" in adapter
 
     unnamed = "interface Store { find(id: int32): int32; find(name: string): int32; }"
     with pytest.raises(SemanticError, match="Overloaded operation find needs @dart.name on every overload"):

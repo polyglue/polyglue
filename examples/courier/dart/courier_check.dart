@@ -15,8 +15,8 @@ Future<PolyGlueStatus?> failure(Future<Object?> Function() call) async {
   }
 }
 
-// A Dart fetcher whose async methods finish later on the event loop, so C++ waits for them after its own call has returned.
-final class DartFetcher implements Fetcher {
+// A Dart warehouse whose async methods finish later on the event loop, so C++ waits for them after its own call has returned.
+final class DartWarehouse implements Warehouse {
   int calls = 0;
 
   @override
@@ -29,7 +29,7 @@ final class DartFetcher implements Fetcher {
     }
 
     if (name == 'broken') {
-      throw StateError('The fetcher is broken');
+      throw StateError('The warehouse is broken');
     }
 
     return Parcel(name, name.length);
@@ -91,11 +91,11 @@ Future<void> checkFactories() async {
 
 Future<void> main() async {
   try {
-    ServiceRegistry.set<Fetcher>(DartFetcher());
+    ServiceRegistry.set<Warehouse>(DartWarehouse());
     final courier = Courier.shared();
 
     final parcel = await courier.deliver('box');
-    check(parcel.label == 'box' && parcel.weight == 6, 'C++ completes with the parcel the Dart fetcher returned later');
+    check(parcel.label == 'box' && parcel.weight == 6, 'C++ completes with the parcel the Dart warehouse returned later');
     check(await courier.measure('ab', 5) == 7, 'C++ passes a record to a Dart async method and receives its result');
     check(await courier.pause() == 1, 'C++ calls a synchronous Dart method during the call and then waits for an async one');
     check(await failure(() => courier.deliver('lost')) == PolyGlueStatus.invalidArgument, 'A status a Dart async method reports reaches the caller');

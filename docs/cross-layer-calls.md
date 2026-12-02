@@ -36,7 +36,7 @@ This page shows the two ways to reach an implementation, with the implementation
 
 One small module covers every example: a `Greeter` and an async `HttpClient` that C++ implements and every language reaches with `create()` and `shared()`, and a `Logger` that any language can implement.
 
-📄 **IDL** (`network.idl`)
+📄 **IDL · Describe the Network Module** (`network.idl`)
 
 ```idl
 /// The answer to an HTTP request.
@@ -76,7 +76,7 @@ interface Logger {
 - `static` operations exist only on interfaces C or C++ implements. The other languages call them directly.
 - When you add annotations, put each one on its own line above the declaration. Here each language gets its own name for one method:
 
-📄 **IDL**
+📄 **IDL · Name One Method per Language**
 
 ```idl
 interface Greeter +cpp {
@@ -89,7 +89,7 @@ interface Greeter +cpp {
 
 Swift then calls `greet(person:)`, Kotlin calls `greetPerson`, Objective-C calls `greetPerson:error:`, and every other language keeps `greet`.
 
-🛠️ **module.yaml**
+📄 **YAML · Declare the Network Module**
 
 ```yaml
 module:
@@ -115,7 +115,7 @@ targets:
     namespace: Example.Network
 ```
 
-💻 **Shell**
+💻 **Shell · Generate Every Language**
 
 ```bash
 polyglue generate --config module.yaml
@@ -132,7 +132,7 @@ The generated C++ class `Greeter` declares `create` and `shared`. You write the 
 - `create` returns a new object every time.
 - `shared` returns one object for the whole app. C++ builds a function-local `static` once, even when many threads call `shared()` at the same time, so this is a thread-safe singleton with no extra code.
 
-🟦 **C++**
+🟦 **C++ · Implement the Greeter**
 
 ```cpp
 #include <memory>
@@ -172,7 +172,7 @@ Compile this file and the generated `network.cpp` into your C++ core. Every lang
 
 ### 📞 Call it from every language
 
-⚙️ **C**
+⚙️ **C · Greet With Create and Shared**
 
 ```c
 static polyglue_status POLYGLUE_CALL print_text(void* cookie, polyglue_bytes_view text) {
@@ -198,7 +198,7 @@ polyglue_provider_release(greeter);
 
 Every C call returns a status. Check it in real code.
 
-🟦 **C++**
+🟦 **C++ · Greet With Create and Shared**
 
 ```cpp
 const auto greeter = app::network::Greeter::create("Hi");
@@ -208,7 +208,7 @@ const auto shared = app::network::Greeter::shared();
 const bool same = shared == app::network::Greeter::shared();
 ```
 
-🍎 **Swift**
+🍎 **Swift · Greet With Create and Shared**
 
 ```swift
 import AppNetwork
@@ -220,7 +220,7 @@ let shared = try Greeter.shared()
 print(try shared.greet(name: "Bia"))
 ```
 
-🅾️ **Objective-C**
+🅾️ **Objective-C · Greet With Create and Shared**
 
 ```objc
 #import "NetworkKit.h"
@@ -233,7 +233,7 @@ NKGreeter *shared = [NKGreeter sharedWithError:&error];
 NSLog(@"%@", [shared greet:@"Bia" error:&error]);
 ```
 
-🤖 **Kotlin**
+🤖 **Kotlin · Greet With Create and Shared**
 
 ```kotlin
 import com.example.network.Greeter
@@ -247,7 +247,7 @@ println(shared.greet("Bia"))
 
 The garbage collector releases your reference when nothing refers to it anymore. `shared` still returns the same C++ object on the next call.
 
-☕ **Java**
+☕ **Java · Greet With Create and Shared**
 
 ```java
 import com.example.network.java.Greeter;
@@ -259,7 +259,7 @@ Greeter shared = Greeter.shared();
 System.out.println(shared.greet("Bia"));
 ```
 
-🎯 **Dart**
+🎯 **Dart · Greet With Create and Shared**
 
 ```dart
 import 'package:network/network.dart';
@@ -271,7 +271,7 @@ final shared = Greeter.shared();
 print(shared.greet('Bia'));
 ```
 
-🟨 **JavaScript / TypeScript**
+🟨 **JavaScript / TypeScript · Greet With Create and Shared**
 
 ```ts
 import { Greeter, PolyGlue } from "./network/network.mjs";
@@ -287,7 +287,7 @@ console.log(shared.greet("Bia"));
 
 Dart opens the app binary on its first call. On the web, JavaScript and Dart call `await PolyGlue.load()` once when the app starts, before any other call.
 
-🐍 **Python**
+🐍 **Python · Greet With Create and Shared**
 
 ```python
 from network.api import Greeter
@@ -299,7 +299,7 @@ shared = Greeter.shared()
 print(shared.greet("Bia"))
 ```
 
-🟪 **C#**
+🟪 **C# · Greet With Create and Shared**
 
 ```csharp
 using Example.Network;
@@ -358,9 +358,9 @@ To report a failure instead, call `done.fail(polyglue::Status::ProviderFailed)`.
 
 ### 📞 Call it from every language
 
-⚙️ **C · Fetch a Page**
-
 C starts the operation and gets one call when it finishes, on the thread that completed it. The result is yours to clear.
+
+⚙️ **C · Fetch a Page**
 
 ```c
 static void POLYGLUE_CALL fetched(void* user, polyglue_status status, network_http_response_owned* response) {
@@ -383,9 +383,9 @@ network_http_client_fetch_start_completion(context, client, url, fetched, NULL);
 polyglue_provider_release(client);
 ```
 
-🟦 **C++ · Fetch a Page**
-
 C++ callers get a `polyglue::Future`. Call `get()` to wait, or `co_await` it in a coroutine.
+
+🟦 **C++ · Fetch a Page**
 
 ```cpp
 const auto client = app::network::HttpClient::shared();
@@ -401,9 +401,9 @@ let response = try await client.fetch(url: "https://example.com")
 print(response.status, response.body)
 ```
 
-🅾️ **Objective-C · Fetch a Page**
-
 The completion block runs once, with the response or an error.
+
+🅾️ **Objective-C · Fetch a Page**
 
 ```objc
 NKHttpClient *client = [NKHttpClient sharedWithError:&error];
@@ -416,9 +416,9 @@ NKHttpClient *client = [NKHttpClient sharedWithError:&error];
 
 Swift sees this method as `try await client.fetch("https://example.com")`.
 
-🤖 **Kotlin · Fetch a Page**
-
 `fetch` is a `suspend` function, so call it from a coroutine.
+
+🤖 **Kotlin · Fetch a Page**
 
 ```kotlin
 import com.example.network.HttpClient
@@ -465,9 +465,9 @@ console.log(response.status, response.body);
 
 Not available yet: Python cannot generate a module with `async` operations.
 
-🟪 **C# · Fetch a Page**
-
 Only genuinely async operations get the `Async` suffix. Each one takes an optional `CancellationToken`.
+
+🟪 **C# · Fetch a Page**
 
 ```csharp
 using Example.Network;
@@ -497,7 +497,7 @@ Console.WriteLine($"{response.Status} {response.Body}");
 
 `report` belongs to the same `NetworkCore` class that starts the core.
 
-🟦 **C++**
+🟦 **C++ · Call the Logger**
 
 ```cpp
 class NetworkCore {
@@ -511,9 +511,9 @@ class NetworkCore {
 
 ### 🛠️ Implement and set it in every language
 
-⚙️ **C**
-
 C fills the generated function table with its own function, binds it in the app's runtime and sets it.
+
+⚙️ **C · Implement and Set the Logger**
 
 ```c
 static polyglue_status POLYGLUE_CALL c_log(void* cookie, polyglue_bytes_view message, polyglue_error_details** details) {
@@ -538,7 +538,7 @@ polyglue_service_set(network_logger_service_key(), logger);
 polyglue_provider_release(logger);
 ```
 
-🟦 **C++**
+🟦 **C++ · Implement and Set the Logger**
 
 ```cpp
 class ConsoleLogger final : public app::network::Logger {
@@ -551,9 +551,9 @@ class ConsoleLogger final : public app::network::Logger {
 polyglue::ServiceRegistry::set<app::network::Logger>(std::make_shared<ConsoleLogger>());
 ```
 
-🍎 **Swift**
-
 The implementation must be `Sendable`, because other languages call it from their threads.
+
+🍎 **Swift · Implement and Set the Logger**
 
 ```swift
 final class SwiftLogger: Logger, Sendable {
@@ -565,7 +565,7 @@ final class SwiftLogger: Logger, Sendable {
 try ServiceRegistry.set(Logger.self, SwiftLogger())
 ```
 
-🅾️ **Objective-C**
+🅾️ **Objective-C · Implement and Set the Logger**
 
 ```objc
 @interface ObjcLogger : NSObject <NKLogger>
@@ -584,9 +584,9 @@ try ServiceRegistry.set(Logger.self, SwiftLogger())
 [NKLoggerService set:[[ObjcLogger alloc] init] error:&error];
 ```
 
-🤖 **Kotlin**
-
 The service functions are generated as extension functions in your package. Import them from there.
+
+🤖 **Kotlin · Implement and Set the Logger**
 
 ```kotlin
 import com.example.network.Logger
@@ -602,7 +602,7 @@ class KotlinLogger : Logger {
 ServiceRegistry.set(Logger::class, KotlinLogger())
 ```
 
-☕ **Java**
+☕ **Java · Implement and Set the Logger**
 
 ```java
 import com.example.network.java.Logger;
@@ -618,7 +618,7 @@ final class JavaLogger implements Logger {
 ServiceRegistry.set(Logger.class, new JavaLogger());
 ```
 
-🎯 **Dart**
+🎯 **Dart · Implement and Set the Logger**
 
 ```dart
 final class DartLogger implements Logger {
@@ -633,9 +633,9 @@ ServiceRegistry.set<Logger>(DartLogger());
 
 Dart runs its implementations only on its own isolate. Another language reaches a Dart logger only while Dart is calling into native code through PolyGlue. When C++ must call the logger from its own threads, implement it in Swift, Kotlin, Java or C++ instead.
 
-🟨 **JavaScript / TypeScript**
-
 Every interface has a runtime export with the same name. It names the interface's slot.
+
+🟨 **JavaScript / TypeScript · Implement and Set the Logger**
 
 ```ts
 import { Logger } from "./generated/network.mjs";
@@ -649,7 +649,7 @@ class ConsoleLogger implements Logger {
 ServiceRegistry.set(Logger, new ConsoleLogger());
 ```
 
-🐍 **Python**
+🐍 **Python · Implement and Set the Logger**
 
 ```python
 from network.api import Logger
@@ -664,7 +664,7 @@ class PythonLogger(Logger):
 ServiceRegistry.set(Logger, PythonLogger())
 ```
 
-🟪 **C#**
+🟪 **C# · Implement and Set the Logger**
 
 ```csharp
 using Example.Network;
@@ -682,7 +682,7 @@ ServiceRegistry.Set<Logger>(new ConsoleLogger());
 
 Any language can also get the logger back and call it, whoever set it.
 
-⚙️ **C**
+⚙️ **C · Get and Call the Logger**
 
 ```c
 const polyglue_bytes_view message = {(const uint8_t*)"Started", 7};
@@ -691,55 +691,55 @@ network_logger_log(logger, message, NULL);
 polyglue_provider_release(logger);
 ```
 
-🟦 **C++**
+🟦 **C++ · Get and Call the Logger**
 
 ```cpp
 polyglue::ServiceRegistry::get<app::network::Logger>()->log("Started");
 ```
 
-🍎 **Swift**
+🍎 **Swift · Get and Call the Logger**
 
 ```swift
 try ServiceRegistry.get(Logger.self).log(message: "Started")
 ```
 
-🅾️ **Objective-C**
+🅾️ **Objective-C · Get and Call the Logger**
 
 ```objc
 [[NKLoggerService getWithError:&error] log:@"Started" error:&error];
 ```
 
-🤖 **Kotlin**
+🤖 **Kotlin · Get and Call the Logger**
 
 ```kotlin
 ServiceRegistry.get(Logger::class).log("Started")
 ```
 
-☕ **Java**
+☕ **Java · Get and Call the Logger**
 
 ```java
 ServiceRegistry.get(Logger.class).log("Started");
 ```
 
-🎯 **Dart**
+🎯 **Dart · Get and Call the Logger**
 
 ```dart
 ServiceRegistry.get<Logger>().log('Started');
 ```
 
-🟨 **JavaScript / TypeScript**
+🟨 **JavaScript / TypeScript · Get and Call the Logger**
 
 ```ts
 ServiceRegistry.get(Logger).log("Started");
 ```
 
-🐍 **Python**
+🐍 **Python · Get and Call the Logger**
 
 ```python
 ServiceRegistry.get(Logger).log("Started")
 ```
 
-🟪 **C#**
+🟪 **C# · Get and Call the Logger**
 
 ```csharp
 ServiceRegistry.Get<Logger>().Log("Started");
@@ -749,7 +749,7 @@ ServiceRegistry.Get<Logger>().Log("Started");
 
 `observe` tells you every time a layer sets, clears or notifies a service. Read the new state through the service's own methods.
 
-⚙️ **C**
+⚙️ **C · Observe the Logger**
 
 ```c
 static void POLYGLUE_CALL count_signal(void* data) {
@@ -769,9 +769,9 @@ polyglue_service_observe(context, network_logger_service_key(), &notification, &
 
 Close it with `polyglue_service_observation_close(observation)`.
 
-🟦 **C++**
-
 The handler runs on the thread that made the change and never twice at the same time. Keep the observation alive while you want signals.
+
+🟦 **C++ · Observe the Logger**
 
 ```cpp
 auto observation = polyglue::ServiceRegistry::observe<app::network::Logger>([] {
@@ -779,9 +779,9 @@ auto observation = polyglue::ServiceRegistry::observe<app::network::Logger>([] {
 });
 ```
 
-🍎 **Swift**
-
 `observe` returns an `AsyncStream`. It yields once at the start and again after every change.
+
+🍎 **Swift · Observe the Logger**
 
 ```swift
 for await _ in try ServiceRegistry.observe(Logger.self) {
@@ -789,7 +789,7 @@ for await _ in try ServiceRegistry.observe(Logger.self) {
 }
 ```
 
-🅾️ **Objective-C**
+🅾️ **Objective-C · Observe the Logger**
 
 ```objc
 PolyGlueObjcServiceObservation *observation = [NKLoggerService observeOnQueue:dispatch_get_main_queue() handler:^{
@@ -797,7 +797,7 @@ PolyGlueObjcServiceObservation *observation = [NKLoggerService observeOnQueue:di
 } error:&error];
 ```
 
-🤖 **Kotlin**
+🤖 **Kotlin · Observe the Logger**
 
 ```kotlin
 import com.example.network.observe
@@ -813,7 +813,7 @@ scope.launch {
 
 Not available yet: Java has no `observe`.
 
-🎯 **Dart**
+🎯 **Dart · Observe the Logger**
 
 ```dart
 final subscription = ServiceRegistry.observe<Logger>().listen((_) {
@@ -821,7 +821,7 @@ final subscription = ServiceRegistry.observe<Logger>().listen((_) {
 });
 ```
 
-🟨 **JavaScript / TypeScript**
+🟨 **JavaScript / TypeScript · Observe the Logger**
 
 ```ts
 const observation = ServiceRegistry.observe(Logger, () => {
@@ -841,7 +841,7 @@ Not available yet: C# has no `observe`.
 
 `contains` tells you whether the slot holds an implementation right now. `clear` empties it. A call made while the slot is empty fails with the missing service status.
 
-⚙️ **C**
+⚙️ **C · Check and Clear the Logger**
 
 ```c
 uint8_t present = 0;
@@ -849,63 +849,63 @@ polyglue_service_contains(network_logger_service_key(), &present);
 polyglue_service_clear(network_logger_service_key());
 ```
 
-🟦 **C++**
+🟦 **C++ · Check and Clear the Logger**
 
 ```cpp
 const bool present = polyglue::ServiceRegistry::contains<app::network::Logger>();
 polyglue::ServiceRegistry::clear<app::network::Logger>();
 ```
 
-🍎 **Swift**
+🍎 **Swift · Check and Clear the Logger**
 
 ```swift
 let present = try ServiceRegistry.contains(Logger.self)
 try ServiceRegistry.clear(Logger.self)
 ```
 
-🅾️ **Objective-C**
+🅾️ **Objective-C · Check and Clear the Logger**
 
 ```objc
 BOOL present = [NKLoggerService containsWithError:&error];
 [NKLoggerService clearWithError:&error];
 ```
 
-🤖 **Kotlin**
+🤖 **Kotlin · Check and Clear the Logger**
 
 ```kotlin
 val present = ServiceRegistry.contains(Logger::class)
 ServiceRegistry.clear(Logger::class)
 ```
 
-☕ **Java**
+☕ **Java · Check and Clear the Logger**
 
 ```java
 boolean present = ServiceRegistry.contains(Logger.class);
 ServiceRegistry.clear(Logger.class);
 ```
 
-🎯 **Dart**
+🎯 **Dart · Check and Clear the Logger**
 
 ```dart
 final present = ServiceRegistry.contains<Logger>();
 ServiceRegistry.clear<Logger>();
 ```
 
-🟨 **JavaScript / TypeScript**
+🟨 **JavaScript / TypeScript · Check and Clear the Logger**
 
 ```ts
 const present = ServiceRegistry.contains(Logger);
 ServiceRegistry.clear(Logger);
 ```
 
-🐍 **Python**
+🐍 **Python · Check and Clear the Logger**
 
 ```python
 present = ServiceRegistry.contains(Logger)
 ServiceRegistry.clear(Logger)
 ```
 
-🟪 **C#**
+🟪 **C# · Check and Clear the Logger**
 
 ```csharp
 var present = ServiceRegistry.Contains<Logger>();

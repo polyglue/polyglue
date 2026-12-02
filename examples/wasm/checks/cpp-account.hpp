@@ -1,5 +1,5 @@
-#ifndef CHECKS_CPP_CHECKER_HPP
-#define CHECKS_CPP_CHECKER_HPP
+#ifndef CHECKS_CPP_ACCOUNT_HPP
+#define CHECKS_CPP_ACCOUNT_HPP
 
 #include <checks.hpp>
 
@@ -9,7 +9,7 @@
 
 namespace app::checks {
 
-class CppChecker final : public Checker {
+class CppAccount final : public Account {
    public:
     std::vector<Mode> modes(std::vector<Mode> input) override {
         std::reverse(input.begin(), input.end());

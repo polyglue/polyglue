@@ -1,4 +1,4 @@
-#include "cpp-checker.hpp"
+#include "cpp-account.hpp"
 
 #include <memory>
 #include <stdexcept>
@@ -6,10 +6,10 @@
 
 namespace app::checks {
 
-// C++ checks a checker implemented in another language: lists of enums and flags and business results cross in both directions.
-class CheckerVerification {
+// C++ checks a account implemented in another language: lists of enums and flags and business results cross in both directions.
+class AccountVerification {
    public:
-    static int32_t run(const std::shared_ptr<Checker>& other) {
+    static int32_t run(const std::shared_ptr<Account>& other) {
         const auto modes = other->modes({Mode::On, Mode::Auto});
         const auto access = other->access({Access::Read, Access::Remote});
         const auto accepted = other->login("ana");
@@ -35,10 +35,10 @@ class CheckerVerification {
 
 }  // namespace app::checks
 
-std::shared_ptr<app::checks::Checker> app::checks::Checker::create() {
-    return std::make_shared<CppChecker>();
+std::shared_ptr<app::checks::Account> app::checks::Account::create() {
+    return std::make_shared<CppAccount>();
 }
 
-int32_t app::checks::Checker::verify(std::shared_ptr<Checker> other) {
-    return CheckerVerification::run(other);
+int32_t app::checks::Account::verify(std::shared_ptr<Account> other) {
+    return AccountVerification::run(other);
 }

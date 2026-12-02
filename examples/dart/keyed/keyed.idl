@@ -25,8 +25,8 @@ interface Counter +dart {
     keep(colors: set<Color>): set<Color>;
 }
 
-interface Keeper +cpp {
-    static create(): Keeper;
+interface Pantry +cpp {
+    static create(): Pantry;
     echo(shelf: Shelf): Shelf;
     merge(left: set<int32>, right: set<int32>): set<int32>;
     invert(counts: map<string, int32>): map<int32, set<string>>;

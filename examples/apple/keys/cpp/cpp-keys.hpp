@@ -14,8 +14,8 @@
 
 namespace app::keys {
 
-// The keys service changes every set and map it receives in a way the Swift check can predict, so a value that crossed unchanged is visible.
-class CppKeys final : public Keys {
+// The pantry changes every set and map it receives in a way the Swift check can predict, so a value that crossed unchanged is visible.
+class CppPantry final : public Pantry {
    public:
     std::set<std::string> words(std::set<std::string> input) override {
         input.insert("cpp");

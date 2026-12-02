@@ -412,17 +412,17 @@ record Shelf {
     tags: map<int32, Tag>;
 }
 
-interface Keys +cpp {
-    static create(): Keys;
+interface Pantry +cpp {
+    static create(): Pantry;
     words(input: set<string>): set<string>;
     totals(input: map<string, int64>): map<string, int64>;
 }
 ```
 
 ```swift
-let keys = try Keys.create()
-let words = try keys.words(input: ["a", "ç"])
-let totals = try keys.totals(input: ["one": 1])
+let pantry = try Pantry.create()
+let words = try pantry.words(input: ["a", "ç"])
+let totals = try pantry.totals(input: ["one": 1])
 ```
 
 Swift compares strings by their meaning, so `"\u{E9}"` and `"e\u{301}"` are equal `String` values. PolyGlue compares keys by their exact characters, like every other language, so a `string` element or key is a `PolyGlueTextKey`. You can write it as a string literal, and its `text` property gives the `String` back. Two keys that only look alike stay two keys.
@@ -439,15 +439,15 @@ A set or map with two equal keys fails the call with `.invalidArgument`, and not
 Operations with the same name are allowed when their argument labels or types differ. Swift calls the right one from the labels and types.
 
 ```idl
-interface Keys +cpp {
+interface Pantry +cpp {
     find(id: int32): string;
     find(name: string): int32;
 }
 ```
 
 ```swift
-let text = try keys.find(id: 42)
-let length = try keys.find(name: "four")
+let text = try pantry.find(id: 42)
+let length = try pantry.find(name: "four")
 ```
 
 The labels are the IDL parameter names, and two overloads always differ in their parameter types, so Swift can always tell them apart.
@@ -495,21 +495,21 @@ A Swift implementation receives callbacks from C++ the same way. A scoped or one
 ### Async operations
 
 ```idl
-interface Loader {
+interface PhotoLoader {
     async load(id: int32): string;
 }
 ```
 
 ```swift
-let text = try await loader.load(id: 7)
+let photo = try await photos.load(id: 7)
 ```
 
 An async protocol is `Sendable`. To implement it, write an `async throws` method:
 
 ```swift
-final class DiskLoader: Loader {
+final class DiskPhotoLoader: PhotoLoader {
     func load(id: Int32) async throws -> String {
-        "item \(id)"
+        "photo-\(id).jpg"
     }
 }
 ```
@@ -521,15 +521,15 @@ Cancelling the Swift task asks the other side to stop and throws `CancellationEr
 ```idl
 enum LoginError { InvalidCredentials = 1 }
 
-interface Auth {
+interface SignIn {
     login(user: string, password: string): Result<string, LoginError>;
 }
 ```
 
 ```swift
-switch try auth.login(user: "ana", password: "secret") {
-case .success(let token):
-    print(token)
+switch try signIn.login(user: "ana", password: "secret") {
+case .success(let name):
+    print(name)
 case .failure(.invalidCredentials):
     print("wrong password")
 }

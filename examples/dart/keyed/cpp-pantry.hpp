@@ -1,5 +1,5 @@
-#ifndef POLYGLUE_EXAMPLE_CPP_KEEPER_HPP
-#define POLYGLUE_EXAMPLE_CPP_KEEPER_HPP
+#ifndef POLYGLUE_EXAMPLE_CPP_PANTRY_HPP
+#define POLYGLUE_EXAMPLE_CPP_PANTRY_HPP
 
 #include <cstdint>
 #include <map>
@@ -14,7 +14,7 @@
 namespace app::keyed {
 
 // Answers the Dart keyed check: it echoes and builds sets and maps, calls a Dart counter with them and resolves the two find overloads.
-class CppKeeper final : public Keeper {
+class CppPantry final : public Pantry {
    public:
     Shelf echo(Shelf shelf) override {
         return shelf;

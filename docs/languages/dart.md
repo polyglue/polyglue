@@ -586,15 +586,15 @@ final text = switch (shape) {
 `set<K>` becomes a read-only `Set<K>` and `map<K, V>` a read-only `Map<K, V>`. Keys are booleans, integers, strings and enums, so Dart equality never merges or splits two keys. A set or map that native code sends with a repeated key fails with `PolyGlueStatus.invalidDescriptor`.
 
 ```idl
-interface Keeper +cpp {
-    static create(): Keeper;
+interface Pantry +cpp {
+    static create(): Pantry;
     invert(counts: map<string, int32>): map<int32, set<string>>;
 }
 ```
 
 ```dart
-final keeper = Keeper.create();
-final words = keeper.invert({'a': 1, 'b': 2, 'c': 1});
+final pantry = Pantry.create();
+final words = pantry.invert({'a': 1, 'b': 2, 'c': 1});
 print(words[1]); // {a, c}
 ```
 
@@ -795,14 +795,14 @@ final response = await HttpClient.shared().fetch('https://example.com');
 Dart can also implement async operations. A Dart implementation returns a `Future`, and the result reaches the caller when the `Future` completes.
 
 ```idl
-interface Fetcher +dart {
+interface Warehouse +dart {
     async fetch(name: string): Parcel;
     count(): int32;
 }
 ```
 
 ```dart
-final class DartFetcher implements Fetcher {
+final class DartWarehouse implements Warehouse {
   @override
   Future<Parcel> fetch(String name) async => Parcel(name, name.length);
 
@@ -810,7 +810,7 @@ final class DartFetcher implements Fetcher {
   int count() => 0;
 }
 
-ServiceRegistry.set<Fetcher>(DartFetcher());
+ServiceRegistry.set<Warehouse>(DartWarehouse());
 ```
 
 - Another language may start an async operation from any thread. Native code queues it, and the isolate runs the Dart method on its event loop, so the isolate must keep running its event loop until the operation completes.
@@ -870,7 +870,7 @@ A Dart provider returns `Result.success(value)` or `Result.failure(error)`. A ru
 Dart has no overloads, so every overload of an operation needs its own `@dart.name`. Generation fails when one is missing or when two operations get the same Dart name.
 
 ```idl
-interface Keeper +cpp {
+interface Pantry +cpp {
     @dart.name("findById")
     find(id: int32): string;
     @dart.name("findByName")
@@ -879,8 +879,8 @@ interface Keeper +cpp {
 ```
 
 ```dart
-final label = keeper.findById(42);
-final length = keeper.findByName('four');
+final label = pantry.findById(42);
+final length = pantry.findByName('four');
 ```
 
 ### Names

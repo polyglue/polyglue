@@ -19,9 +19,9 @@ const NAMES: list<string> = ["a", "b"];
 const SAMPLES: array<int32> = [1, -2, 3];
 const MODES: list<Mode> = [Mode.On, Mode.Off];
 
-interface Checker +cpp +js {
-    static create(): Checker;
-    static verify(other: Checker): int32;
+interface Account +cpp +js {
+    static create(): Account;
+    static verify(other: Account): int32;
     modes(input: list<Mode>): list<Mode>;
     access(input: list<Access>): list<Access>;
     login(user: string): Result<int32, Denial>;
@@ -72,9 +72,9 @@ record Shelf {
     grid: list<list<int32>>;
 }
 
-interface Library +cpp +js {
-    static create(): Library;
-    static verify(other: Library): int32;
+interface Bookshelf +cpp +js {
+    static create(): Bookshelf;
+    static verify(other: Bookshelf): int32;
     arrange(shelf: Shelf): Shelf;
     merge(left: set<int64>, right: set<int64>): set<int64>;
     newest(ids: set<uuid>, latest: uuid): uuid;

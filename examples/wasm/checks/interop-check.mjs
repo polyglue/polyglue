@@ -30,42 +30,42 @@ function verifyConstants(api) {
     throws((error) => error instanceof TypeError, () => api.NAMES.push("c"), "a constant list must not change");
 }
 
-// JavaScript calls the C++ checker, so enum and flags lists and business results cross from C++.
-function verifyNativeChecker(api, checker) {
+// JavaScript calls the C++ account, so enum and flags lists and business results cross from C++.
+function verifyNativeAccount(api, account) {
     const { Access, Denial, Failure, Mode, PolyGlueError, PolyGlueStatus } = api;
-    check(sameItems(checker.modes([Mode.On, Mode.Auto]), [Mode.Auto, Mode.On]), "enum list differs");
-    check(sameItems(checker.access([Access.Read, Access.Remote]), [Access.Read, Access.Remote]), "flags list differs");
-    throws((error) => error instanceof PolyGlueError && error.status === PolyGlueStatus.InvalidArgument, () => checker.modes([Mode.On, 5]), "an undeclared enum element must be rejected");
-    throws((error) => error instanceof PolyGlueError && error.status === PolyGlueStatus.InvalidArgument, () => checker.access([4]), "an undeclared flags bit must be rejected");
+    check(sameItems(account.modes([Mode.On, Mode.Auto]), [Mode.Auto, Mode.On]), "enum list differs");
+    check(sameItems(account.access([Access.Read, Access.Remote]), [Access.Read, Access.Remote]), "flags list differs");
+    throws((error) => error instanceof PolyGlueError && error.status === PolyGlueStatus.InvalidArgument, () => account.modes([Mode.On, 5]), "an undeclared enum element must be rejected");
+    throws((error) => error instanceof PolyGlueError && error.status === PolyGlueStatus.InvalidArgument, () => account.access([4]), "an undeclared flags bit must be rejected");
 
-    const accepted = checker.login("ana");
-    const denied = checker.login("bob");
+    const accepted = account.login("ana");
+    const denied = account.login("bob");
     check(accepted.ok === true && accepted.value === 42 && Object.isFrozen(accepted), "a success result differs");
     check(denied.ok === false && denied.error === Denial.Locked, "a business error must arrive as a failure result, not an exception");
 
-    const empty = checker.reset("");
-    const reset = checker.reset("ana");
+    const empty = account.reset("");
+    const reset = account.reset("ana");
     check(empty.ok === false && empty.error instanceof Failure && empty.error.code === 7 && empty.error.detail === "empty user", "a record error differs");
     check(reset.ok === true && !("value" in reset), "a void success differs");
 }
 
-// C++ calls a JavaScript checker, so the same values cross from JavaScript, and a malformed result is a runtime error, never a business error.
-function verifyJavaScriptChecker(api) {
+// C++ calls a JavaScript account, so the same values cross from JavaScript, and a malformed result is a runtime error, never a business error.
+function verifyJavaScriptAccount(api) {
     const { Denial, Failure, PolyGlueError, PolyGlueStatus } = api;
-    const { Checker } = api;
-    const checker = {
+    const { Account } = api;
+    const account = {
         modes: (input) => input.slice().reverse(),
         access: (input) => input,
         login: (user) => (user === "ana" ? { ok: true, value: 42 } : { ok: false, error: Denial.Expired }),
         reset: (user) => (user === "" ? { ok: false, error: new Failure(9, "no user") } : { ok: true }),
     };
-    check(Checker.verify(checker) === 6, "C++ must accept the JavaScript checker");
+    check(Account.verify(account) === 6, "C++ must accept the JavaScript account");
 
-    const malformed = { ...checker, login: () => ({ ok: "yes" }) };
-    throws((error) => error instanceof PolyGlueError && error.status !== PolyGlueStatus.Ok, () => Checker.verify(malformed), "a malformed result must fail as a runtime error");
+    const malformed = { ...account, login: () => ({ ok: "yes" }) };
+    throws((error) => error instanceof PolyGlueError && error.status !== PolyGlueStatus.Ok, () => Account.verify(malformed), "a malformed result must fail as a runtime error");
 
-    const unknown = { ...checker, modes: () => [5] };
-    throws((error) => error instanceof PolyGlueError, () => Checker.verify(unknown), "an undeclared enum element from JavaScript must fail");
+    const unknown = { ...account, modes: () => [5] };
+    throws((error) => error instanceof PolyGlueError, () => Account.verify(unknown), "an undeclared enum element from JavaScript must fail");
 }
 
 function floorDivide(dividend, divisor) {
@@ -147,10 +147,10 @@ function sampleShelf(api) {
     return new Shelf("top", [first, second], [1, null, 3], [[1, 2], [3]]);
 }
 
-// JavaScript calls the C++ library, so lists of records with sets, maps and optional fields, optional and nested elements and renamed overloads cross from C++.
-function verifyNativeLibrary(api, library) {
+// JavaScript calls the C++ bookshelf, so lists of records with sets, maps and optional fields, optional and nested elements and renamed overloads cross from C++.
+function verifyNativeBookshelf(api, bookshelf) {
     const { Book, Mode, PolyGlueError, PolyGlueStatus } = api;
-    const arranged = library.arrange(sampleShelf(api));
+    const arranged = bookshelf.arrange(sampleShelf(api));
     const [emma, dune] = arranged.books;
     check(arranged.label === "top!" && arranged.books.length === 2 && emma instanceof Book && emma.title === "Emma" && emma.note === null, "a list of records differs");
     check(sameSet(dune.tags, ["classic", "sf"]) && dune.ratings.get("ana") === 5 && dune.ratings.size === 2 && dune.note === "worn", "a set, map or optional field inside a list differs");
@@ -161,29 +161,29 @@ function verifyNativeLibrary(api, library) {
     check(!dune.tags.has("changed") && arranged.books.length === 2, "a record must hand out copies of its collections");
 
     const smallest = -(2n ** 63n);
-    check(sameSet(library.merge(new Set([smallest, 1n]), new Set([1n, 2n])), [smallest, 1n, 2n]), "a set of int64 differs");
+    check(sameSet(bookshelf.merge(new Set([smallest, 1n]), new Set([1n, 2n])), [smallest, 1n, 2n]), "a set of int64 differs");
 
-    const indexed = library.index([dune, emma]);
+    const indexed = bookshelf.index([dune, emma]);
     check(indexed instanceof Map && indexed.size === 2 && indexed.get("Dune").ratings.get("bob") === 3 && indexed.get("Emma").tags.size === 0, "a map of records differs");
 
-    const counted = library.count(new Set([Mode.On, Mode.Auto]));
+    const counted = bookshelf.count(new Set([Mode.On, Mode.Auto]));
     check(counted.size === 2 && counted.get(Mode.On) === 1 && counted.get(Mode.Auto) === -7, "a map with enum keys differs");
-    check(library.findByCode(7) === "code-7" && library.findByTitle("Emma") === 4, "renamed overloads differ");
+    check(bookshelf.findByCode(7) === "code-7" && bookshelf.findByTitle("Emma") === 4, "renamed overloads differ");
 
     const low = "00000000-0000-4000-8000-0000000000ff";
     const high = "ff000000-0000-4000-8000-000000000001";
-    check(library.newest(new Set([low, high]), low) === high, "a uuid must keep its 16 network-order bytes");
-    throws((error) => error instanceof TypeError, () => library.newest(new Set(), "FF000000-0000-4000-8000-000000000001"), "a uuid must be canonical lowercase text");
+    check(bookshelf.newest(new Set([low, high]), low) === high, "a uuid must keep its 16 network-order bytes");
+    throws((error) => error instanceof TypeError, () => bookshelf.newest(new Set(), "FF000000-0000-4000-8000-000000000001"), "a uuid must be canonical lowercase text");
 
-    throws((error) => error instanceof TypeError, () => library.merge([1n], new Set()), "an array is not a set");
-    throws((error) => error instanceof TypeError, () => library.merge(new Set([1]), new Set()), "an int64 key must be a bigint");
-    throws((error) => error instanceof RangeError, () => library.count(new Set([5])), "an undeclared enum key must be rejected");
-    throws((error) => error instanceof TypeError, () => library.index([dune, "Emma"]), "every list element must be a record");
-    throws((error) => error instanceof PolyGlueError && error.status === PolyGlueStatus.InvalidArgument, () => library.findByTitle("\ud800"), "an unpaired surrogate must be rejected");
+    throws((error) => error instanceof TypeError, () => bookshelf.merge([1n], new Set()), "an array is not a set");
+    throws((error) => error instanceof TypeError, () => bookshelf.merge(new Set([1]), new Set()), "an int64 key must be a bigint");
+    throws((error) => error instanceof RangeError, () => bookshelf.count(new Set([5])), "an undeclared enum key must be rejected");
+    throws((error) => error instanceof TypeError, () => bookshelf.index([dune, "Emma"]), "every list element must be a record");
+    throws((error) => error instanceof PolyGlueError && error.status === PolyGlueStatus.InvalidArgument, () => bookshelf.findByTitle("\ud800"), "an unpaired surrogate must be rejected");
 }
 
-// A JavaScript library answers with the same collections, so C++ checks them crossing from JavaScript, and a JavaScript list with a wrong element fails the call.
-function javaScriptLibrary(api) {
+// A JavaScript bookshelf answers with the same collections, so C++ checks them crossing from JavaScript, and a JavaScript list with a wrong element fails the call.
+function javaScriptBookshelf(api) {
     const { Shelf } = api;
     return {
         arrange: (shelf) => new Shelf(`${shelf.label}!`, shelf.books.slice().reverse(), shelf.slots.slice().reverse(), shelf.grid.map((row) => row.slice().reverse()).reverse()),
@@ -196,25 +196,25 @@ function javaScriptLibrary(api) {
     };
 }
 
-function verifyJavaScriptLibrary(api) {
+function verifyJavaScriptBookshelf(api) {
     const { PolyGlueError } = api;
-    const library = javaScriptLibrary(api);
-    check(api.Library.verify(library) === 7, "C++ must accept the JavaScript library");
-    throws((error) => error instanceof PolyGlueError, () => api.Library.verify({ ...library, index: () => new Map([["Dune", "not a book"]]) }), "a wrong map value from JavaScript must fail");
-    throws((error) => error instanceof PolyGlueError, () => api.Library.verify({ ...library, merge: () => [1n] }), "a JavaScript array is not a set result");
+    const bookshelf = javaScriptBookshelf(api);
+    check(api.Bookshelf.verify(bookshelf) === 7, "C++ must accept the JavaScript bookshelf");
+    throws((error) => error instanceof PolyGlueError, () => api.Bookshelf.verify({ ...bookshelf, index: () => new Map([["Dune", "not a book"]]) }), "a wrong map value from JavaScript must fail");
+    throws((error) => error instanceof PolyGlueError, () => api.Bookshelf.verify({ ...bookshelf, merge: () => [1n] }), "a JavaScript array is not a set result");
 }
 
 export async function verifyInterop(api) {
     verifyConstants(api);
 
-    verifyNativeChecker(api, api.Checker.create());
-    verifyJavaScriptChecker(api);
+    verifyNativeAccount(api, api.Account.create());
+    verifyJavaScriptAccount(api);
     const planner = api.Planner.create();
     verifyNativePlanner(api, planner);
     verifyJavaScriptPlanner(api);
     await verifyCollection(api, planner);
-    verifyNativeLibrary(api, api.Library.create());
-    verifyJavaScriptLibrary(api);
+    verifyNativeBookshelf(api, api.Bookshelf.create());
+    verifyJavaScriptBookshelf(api);
 }
 
 // Hands a JavaScript planner to C++, which returns it inside a variant, and drops the proxy without releasing it.

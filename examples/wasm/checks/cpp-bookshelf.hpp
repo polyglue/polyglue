@@ -1,5 +1,5 @@
-#ifndef CHECKS_CPP_LIBRARY_HPP
-#define CHECKS_CPP_LIBRARY_HPP
+#ifndef CHECKS_CPP_BOOKSHELF_HPP
+#define CHECKS_CPP_BOOKSHELF_HPP
 
 #include <checks.hpp>
 
@@ -11,7 +11,7 @@
 
 namespace app::checks {
 
-class CppLibrary final : public Library {
+class CppBookshelf final : public Bookshelf {
    public:
     // The arranged shelf has a marked label, its books, slots and rows in reverse order and every row reversed.
     Shelf arrange(Shelf shelf) override {

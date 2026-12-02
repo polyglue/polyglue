@@ -23,8 +23,8 @@ interface Echo +cpp +swift {
     describe(value: string): string;
 }
 
-interface Keys +cpp {
-    static create(): Keys;
+interface Pantry +cpp {
+    static create(): Pantry;
     words(input: set<string>): set<string>;
     totals(input: map<string, int64>): map<string, int64>;
     switches(input: set<bool>): set<bool>;

@@ -141,7 +141,7 @@ An interface with async operations also needs a `CoroutineScope`. PolyGlue runs 
 
 ```kotlin
 val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-ServiceRegistry.set(Loader::class, DiskLoader(), scope)
+ServiceRegistry.set(PhotoLoader::class, DiskPhotoLoader(), scope)
 ```
 
 ## Create a service on first use
@@ -149,14 +149,14 @@ ServiceRegistry.set(Loader::class, DiskLoader(), scope)
 Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nothing in Kotlin has to run first, so C++ can call it at startup.
 
 ```idl
-@kotlin.implementation("com.example.app.DiskLoader")
-interface Loader +kotlin {
+@kotlin.implementation("com.example.app.DiskPhotoLoader")
+interface PhotoLoader +kotlin {
     async load(path: string): bytes;
 }
 ```
 
 ```kotlin
-class DiskLoader : Loader, CoroutineScope {
+class DiskPhotoLoader : PhotoLoader, CoroutineScope {
     override val coroutineContext = SupervisorJob() + Dispatchers.IO
 
     override suspend fun load(path: String): ByteArray = java.io.File(path).readBytes()
@@ -380,20 +380,20 @@ Constants are top-level `val`s named in `SCREAMING_SNAKE_CASE`. Java code reads 
 ### Async operations
 
 ```idl
-interface Loader {
+interface PhotoLoader {
     async load(id: int32): string;
 }
 ```
 
 ```kotlin
-val text = loader.load(7)
+val photo = photos.load(7)
 ```
 
 Async operations are `suspend` functions. Cancelling the coroutine asks the other side to stop. An implementation writes a `suspend` function and runs in the scope given to `set`.
 
 ```kotlin
-class DiskLoader : Loader {
-    override suspend fun load(id: Int): String = "item $id"
+class DiskPhotoLoader : PhotoLoader {
+    override suspend fun load(id: Int): String = "photo-$id.jpg"
 }
 ```
 
@@ -422,19 +422,19 @@ val response = HttpClient.shared().fetch("https://example.com")
 ```idl
 enum LoginError { InvalidCredentials = 1 }
 
-interface Auth {
+interface SignIn {
     login(user: string, password: string): Result<string, LoginError>;
 }
 ```
 
 ```kotlin
-when (val outcome = auth.login("ana", "secret")) {
+when (val outcome = signIn.login("ana", "secret")) {
     is PolyGlueResult.Success -> println(outcome.value)
     is PolyGlueResult.Failure -> println(outcome.error)
 }
 ```
 
-An implementation returns `PolyGlueResult.Success(token)` or `PolyGlueResult.Failure(LoginError.InvalidCredentials)`.
+An implementation returns `PolyGlueResult.Success("Ana")` or `PolyGlueResult.Failure(LoginError.InvalidCredentials)`.
 
 ### Variants
 

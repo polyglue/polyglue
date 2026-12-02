@@ -2,6 +2,6 @@
 
 #include <memory>
 
-std::shared_ptr<app::keys::Keys> app::keys::Keys::create() {
-    return std::make_shared<CppKeys>();
+std::shared_ptr<app::keys::Pantry> app::keys::Pantry::create() {
+    return std::make_shared<CppPantry>();
 }
