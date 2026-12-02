@@ -1,4 +1,4 @@
-import ArrayBindings
+import Arrays
 
 final class SwiftArrayStore: Store {
     func echo(input: Packet) throws -> Packet {

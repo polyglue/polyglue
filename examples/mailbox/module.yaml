@@ -5,5 +5,5 @@ targets:
   cpp:
     namespace: app::mailbox
   swift:
-    module: MailboxBindings
+    module: Mailbox
   dart: {}

@@ -7,5 +7,5 @@ targets:
   cpp:
     namespace: app::kitchen
   objc:
-    module: KitchenBindings
+    module: Kitchen
     prefix: Kitchen

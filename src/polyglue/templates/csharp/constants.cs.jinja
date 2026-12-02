@@ -3,7 +3,7 @@
 namespace {{ profile.namespace }};
 
 // The public constants of this module, with exact values.
-public static class PolyGlueConstants
+public static class {{ profile.constants }}
 {
 {% for constant in plan.constants %}
 {% set kind, value = profile.constant(constant) %}

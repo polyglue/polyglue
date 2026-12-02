@@ -41,7 +41,7 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
 @pytest.mark.parametrize(
     ("body", "code"),
     [
-        ("record PolyGlueConstants { value: int64; }", "KOTLIN_NAME_COLLISION"),
+        ("record DemoConstants { value: int64; }\nconst Limit: int32 = 1;", "KOTLIN_NAME_COLLISION"),
         ("interface Store { getClass(): int32; }", "KOTLIN_NAME_COLLISION"),
         ("interface Store { close(): void; }", "KOTLIN_NAME_COLLISION"),
         ("record StoreRegistry { value: int64; } interface Store { reset(): void; }", "KOTLIN_NAME_COLLISION"),

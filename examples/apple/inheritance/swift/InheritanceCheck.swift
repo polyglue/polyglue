@@ -1,4 +1,4 @@
-import ZooBindings
+import Zoo
 
 // A Swift animal that C++ reads through the base interface.
 final class SwiftCat: Animal, Sendable {

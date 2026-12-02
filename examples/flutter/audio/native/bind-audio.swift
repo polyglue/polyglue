@@ -1,4 +1,4 @@
-import PlaybackBindings
+import Playback
 
 // Dart calls this C entry point once, so the Swift host sets its player in the shared slot. It returns the C ABI status code.
 @_cdecl("flutter_audio_set")

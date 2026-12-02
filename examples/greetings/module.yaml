@@ -5,7 +5,7 @@ targets:
   cpp:
     namespace: app::greetings
   swift:
-    module: GreetingsBindings
+    module: Greetings
   objc: {}
   kotlin:
     package: polyglue.example.greetings

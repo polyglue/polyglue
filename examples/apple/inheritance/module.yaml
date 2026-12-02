@@ -5,4 +5,4 @@ targets:
   cpp:
     namespace: app::zoo
   swift:
-    module: ZooBindings
+    module: Zoo

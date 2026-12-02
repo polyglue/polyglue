@@ -1,4 +1,4 @@
-import ModeBindings
+import Modes
 
 final class SwiftConfiguration: Configuration, Sendable {
     func configure(input: Envelope) -> Envelope { input }

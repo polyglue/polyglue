@@ -1,4 +1,4 @@
-import CallbacksBindings
+import Callbacks
 import Synchronization
 
 // Keeps a retained C++ callback after the call that delivered it.

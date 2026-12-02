@@ -1,4 +1,4 @@
-import StampsBindings
+import Stamps
 
 @main
 struct StampsCheck {

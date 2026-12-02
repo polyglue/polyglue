@@ -1,4 +1,4 @@
-import ListBindings
+import ScalarLists
 
 final class SwiftListStore: Store {
     func echo(input: Sample) throws -> Sample {

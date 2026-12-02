@@ -747,7 +747,7 @@ A module can use the records, enums, flags and interfaces of a module it depends
 ```yaml
 targets:
   objc:
-    module: PantryBindings
+    module: Pantry
     prefix: Pantry
     include_prefix: app/pantry
 ```

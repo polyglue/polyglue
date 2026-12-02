@@ -423,7 +423,7 @@ PURE_STATIC = "interface CalculatorFixture +cpp { static install(): void; static
     ("target", "path", "expected", "absent"),
     [
         ("c", "fix.h", ("fix_calculator_fixture_install(polyglue_error_details **details)",), ("fix_calculator_fixture_service_key", "fix_calculator_fixture_bind", "fix_calculator_fixture_table")),
-        ("cpp", "fix.hpp", ("CalculatorFixture() = delete;", "static int32_t verify();"), ("CalculatorFixtureProxy", "ServiceTraits<::app::CalculatorFixture>", "fix_calculator_fixture_holder")),
+        ("cpp", "fix.hpp", ("CalculatorFixture() = delete;", "static int32_t verify();"), ("CalculatorFixtureProxy", "ServiceTraits<::app::CalculatorFixture>", "polyglue_holder_fix_calculator_fixture")),
         ("swift", "fix.swift", ("public enum CalculatorFixture {", "public static func verify() throws -> Swift.Int32 {"), ("extension ServiceRegistry", "polyglueLend")),
         ("objc", "objc/fix-calculator-fixture.h", ("+ (BOOL)installWithError:",), ("CalculatorFixtureService", "initWithPolyglueOwner")),
         ("objc", "objc/fix-calculator-fixture.mm", ("@implementation FixCalculatorFixture\n",), ("ObjcInterface<", "service_key")),

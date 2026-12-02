@@ -3,5 +3,5 @@ module:
 sources: [zoo.idl]
 targets:
   objc:
-    module: ZooBindings
+    module: Zoo
     prefix: Zoo

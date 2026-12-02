@@ -2,6 +2,5 @@ module:
   name: preferences
 sources: [preferences.idl, apple/*.idl]
 targets:
-  swift:
-    module: OptionalBindings
+  swift: {}
   cpp: {}

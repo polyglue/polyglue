@@ -1,5 +1,5 @@
 import Foundation
-import ValueListBindings
+import Lists
 
 final class SwiftValueListStore: Store {
     func echo(input: Envelope) throws -> Envelope {

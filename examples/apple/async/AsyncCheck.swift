@@ -1,4 +1,4 @@
-import AsyncBindings
+import AsyncExample
 import Dispatch
 import Foundation
 

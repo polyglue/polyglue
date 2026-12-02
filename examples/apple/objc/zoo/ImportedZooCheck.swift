@@ -1,5 +1,5 @@
 import Foundation
-import ZooBindings
+import Zoo
 
 // A Swift dog conforms to the imported Dog protocol, which inherits Animal and Named.
 final class SwiftDog: NSObject, Dog {

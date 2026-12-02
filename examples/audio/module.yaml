@@ -4,4 +4,4 @@ sources:
   - playback.idl
 targets:
   swift:
-    module: PlaybackBindings
+    module: Playback

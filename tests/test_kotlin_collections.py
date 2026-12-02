@@ -31,10 +31,10 @@ def test_kotlin_constants_are_immutable_and_exact(tmp_path):
     source = 'enum Mode { Ready = 7, Busy = -3 } public const Tiny: int8 = -128; public const Small: int16 = -32768; public const Least: int32 = -2147483648; public const Smallest: int64 = -9223372036854775808; public const Largest: int64 = 9223372036854775807; public const Huge: uint64 = 18446744073709551615; public const NegativeZero: float64 = -0.0; public const Ratio: float32 = 1.5; public const Greeting: string = "Olá $name"; public const Fallback: Mode = Mode.Busy; public const Names: list<string> = ["a", "b"]; public const Bytes: array<int8> = [-128, 127]; interface Service { run(): void; }'
     output = tmp_path / "bundle"
     paths = module(tmp_path, source).generate("kotlin", output)
-    constants = (output / "kotlin/demo/polyglue-constants.kt").read_text(encoding="utf-8")
+    constants = (output / "kotlin/demo/demo-constants.kt").read_text(encoding="utf-8")
 
-    assert "kotlin/demo/polyglue-constants.kt" in paths
-    assert body(constants).startswith('@file:kotlin.jvm.JvmName("PolyGlueConstants")\n')
+    assert "kotlin/demo/demo-constants.kt" in paths
+    assert body(constants).startswith('@file:kotlin.jvm.JvmName("DemoConstants")\n')
     assert "public val TINY: kotlin.Byte = kotlin.Byte.MIN_VALUE" in constants
     assert "public val SMALL: kotlin.Short = kotlin.Short.MIN_VALUE" in constants
     assert "public val LEAST: kotlin.Int = kotlin.Int.MIN_VALUE" in constants

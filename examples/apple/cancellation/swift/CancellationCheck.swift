@@ -1,4 +1,4 @@
-import DownloadsBindings
+import Downloads
 
 // Observes the C++ caller's token, which it can read but never cancel.
 final class SwiftFetcher: Fetcher, Sendable {

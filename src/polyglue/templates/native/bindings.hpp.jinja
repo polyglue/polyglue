@@ -12,7 +12,7 @@
 {% macro bridge(interface, operation, name, owner=none) %}
 extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ name }}(void*{% if not owner %} cookie{% endif %}{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void* resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }}* result{% endif %}, polyglue_error_details** details) noexcept {
 {% if not owner %}
-    auto& holder = *static_cast<{{ interface.c_name }}_holder*>(cookie);
+    auto& holder = *static_cast<polyglue_holder_{{ interface.c_name }}*>(cookie);
     auto& provider = *holder.provider;
 
 {% endif %}
@@ -323,8 +323,8 @@ struct {{ stream.stream_codec }};
 namespace detail {
 
 {% for interface in plan.interfaces if not interface.callback and not interface.pure_static %}
-struct {{ interface.c_name }}_holder {
-    {{ interface.c_name }}_holder(polyglue_token scope, ::std::shared_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}> value) : context(scope), provider(::std::move(value)) {}
+struct polyglue_holder_{{ interface.c_name }} {
+    polyglue_holder_{{ interface.c_name }}(polyglue_token scope, ::std::shared_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}> value) : context(scope), provider(::std::move(value)) {}
 
     ::polyglue::detail::ContextReference context;
     ::std::shared_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}> provider;
@@ -339,8 +339,8 @@ struct Bridge<{{ interface.c_name }}_table> {
 
 {% endfor %}
 {% for callback in plan.interfaces if callback.callback %}
-struct {{ callback.c_name }}_holder {
-    explicit {{ callback.c_name }}_holder(::{{ plan.namespace }}::{{ callback.cpp_name }} value) : function(::std::move(value)) {}
+struct polyglue_holder_{{ callback.c_name }} {
+    explicit polyglue_holder_{{ callback.c_name }}(::{{ plan.namespace }}::{{ callback.cpp_name }} value) : function(::std::move(value)) {}
 
     ::{{ plan.namespace }}::{{ callback.cpp_name }} function;
 };
@@ -432,8 +432,8 @@ struct {{ stream.stream_codec }} {
 {{ bridge(interface, operation, "polyglue_bridge_" ~ interface.c_name ~ "_" ~ operation.function) }}
 {% endfor %}
 {% endfor %}
-extern "C" inline void POLYGLUE_CALL {{ interface.c_name }}_destroy(void* cookie) noexcept {
-    const ::std::unique_ptr<{{ interface.c_name }}_holder> owner(static_cast<{{ interface.c_name }}_holder*>(cookie));
+extern "C" inline void POLYGLUE_CALL polyglue_destroy_{{ interface.c_name }}(void* cookie) noexcept {
+    const ::std::unique_ptr<polyglue_holder_{{ interface.c_name }}> owner(static_cast<polyglue_holder_{{ interface.c_name }}*>(cookie));
 }
 
 class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ interface.cpp_name }}, public ::polyglue::detail::ProviderProxy {
@@ -510,14 +510,14 @@ inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> Bridg
     ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> local;
 
     if (call.table == &table().header) {
-        local = static_cast<const {{ interface.c_name }}_holder*>(call.cookie)->provider;
+        local = static_cast<const polyglue_holder_{{ interface.c_name }}*>(call.cookie)->provider;
     }
 {% for derived in plan.interfaces %}
 {% for ancestor in derived.ancestors %}
 {% if ancestor.c_name == interface.c_name %}
 
     if (call.table == &Bridge<{{ derived.c_name }}_table>::table().{{ "base." * loop.index }}header) {
-        local = static_cast<const {{ derived.c_name }}_holder*>(call.cookie)->provider;
+        local = static_cast<const polyglue_holder_{{ derived.c_name }}*>(call.cookie)->provider;
     }
 {% endif %}
 {% endfor %}
@@ -552,9 +552,9 @@ inline polyglue_token Bridge<{{ interface.c_name }}_table>::toOwner(::polyglue::
     }
 {% endfor %}
 
-    auto holder = ::std::make_unique<{{ interface.c_name }}_holder>(providers.reference(), value);
+    auto holder = ::std::make_unique<polyglue_holder_{{ interface.c_name }}>(providers.reference(), value);
     polyglue_token owner{};
-    const auto status = {{ interface.c_name }}_bind(providers.reference(), &table(), holder.get(), {{ interface.c_name }}_destroy, &owner);
+    const auto status = {{ interface.c_name }}_bind(providers.reference(), &table(), holder.get(), polyglue_destroy_{{ interface.c_name }}, &owner);
 
     if (status != POLYGLUE_OK) {
         throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(status));
@@ -578,9 +578,9 @@ inline ::std::shared_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::wra
     }
 
     const auto context = ::polyglue::detail::Runtime::context();
-    auto holder = ::std::make_unique<detail::{{ interface.c_name }}_holder>(context, ::std::move(provider));
+    auto holder = ::std::make_unique<detail::polyglue_holder_{{ interface.c_name }}>(context, ::std::move(provider));
     polyglue_token owner{};
-    const auto status = {{ interface.c_name }}_bind(context, &detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), detail::{{ interface.c_name }}_destroy, &owner);
+    const auto status = {{ interface.c_name }}_bind(context, &detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), detail::polyglue_destroy_{{ interface.c_name }}, &owner);
 
     if (status != POLYGLUE_OK) {
         throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(status));
@@ -677,8 +677,8 @@ struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
         }
 {% endif %}
 
-        auto holder = ::std::make_unique<::{{ plan.namespace }}::detail::{{ interface.c_name }}_holder>(scope, implementation);
-        const auto status = {{ interface.c_name }}_bind(scope, &::{{ plan.namespace }}::detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), ::{{ plan.namespace }}::detail::{{ interface.c_name }}_destroy, &owner);
+        auto holder = ::std::make_unique<::{{ plan.namespace }}::detail::polyglue_holder_{{ interface.c_name }}>(scope, implementation);
+        const auto status = {{ interface.c_name }}_bind(scope, &::{{ plan.namespace }}::detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), ::{{ plan.namespace }}::detail::polyglue_destroy_{{ interface.c_name }}, &owner);
 
         if (status != POLYGLUE_OK) {
             throw RuntimeError(::polyglue::StatusCode::from(status));

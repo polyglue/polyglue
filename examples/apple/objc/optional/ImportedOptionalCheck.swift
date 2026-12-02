@@ -1,5 +1,5 @@
 import Foundation
-import OptionsBindings
+import Options
 
 @main
 struct ImportedOptionalCheck {

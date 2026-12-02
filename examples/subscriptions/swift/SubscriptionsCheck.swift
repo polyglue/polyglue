@@ -1,4 +1,4 @@
-import SubscriptionsBindings
+import Subscriptions
 import Synchronization
 
 final class SwiftListener: Listener, Sendable {

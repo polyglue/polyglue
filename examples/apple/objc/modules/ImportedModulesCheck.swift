@@ -1,6 +1,6 @@
 import Foundation
-import KitchenBindings
-import PantryBindings
+import Kitchen
+import Pantry
 
 // Swift imports the kitchen module, whose declarations use the records, enums and flags of the pantry module.
 @main

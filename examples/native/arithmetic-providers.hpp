@@ -1,7 +1,7 @@
 #ifndef POLYGLUE_ARITHMETIC_PROVIDERS_HPP
 #define POLYGLUE_ARITHMETIC_PROVIDERS_HPP
 
-#include "calculator.h"
+#include "arithmetic.h"
 
 namespace arithmetic {
 

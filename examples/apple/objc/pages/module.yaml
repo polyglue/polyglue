@@ -3,5 +3,5 @@ module:
 sources: [pages.idl]
 targets:
   objc:
-    module: PagesBindings
+    module: Pages
     prefix: Pages

@@ -2,7 +2,6 @@ module:
   name: modes
 sources: [modes.idl, apple/*.idl]
 targets:
-  swift:
-    module: ModeBindings
+  swift: {}
   cpp: {}
   objc: {}

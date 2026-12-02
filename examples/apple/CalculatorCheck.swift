@@ -1,4 +1,4 @@
-import CalculatorBindings
+import Calculator
 
 @main
 struct CalculatorCheck {

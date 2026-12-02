@@ -10,7 +10,7 @@
 namespace polyglue::fuzz {
 
 // Validates async bindings built from fuzzed tokens, contracts and table sizes against one real provider, so forged or mismatched descriptors fail with a typed status and only the exact binding passes.
-class AsyncBindings {
+class Async {
    public:
     static void check(const std::uint8_t* data, std::size_t size) {
         FuzzInput input(data, size);
@@ -70,6 +70,6 @@ class AsyncBindings {
 }  // namespace polyglue::fuzz
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
-    polyglue::fuzz::AsyncBindings::check(data, size);
+    polyglue::fuzz::Async::check(data, size);
     return 0;
 }

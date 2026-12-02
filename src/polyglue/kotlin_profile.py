@@ -5,6 +5,7 @@ from jinja2 import Environment
 
 from polyglue.instance_naming import InstanceNaming
 from polyglue.kotlin_word_layout import KotlinWordLayout
+from polyglue.name_words import NAME_WORDS
 from polyglue.native_defaults import KOTLIN_ARRAY_ELEMENTS, kotlin_default
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
@@ -18,8 +19,8 @@ from polyglue.source_span import SourceSpan
 
 SCALAR_TYPES = {f"{prefix}int{width}_t": f"kotlin.{unsigned}{name}" for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))} | {"float": "kotlin.Float", "double": "kotlin.Double"}
 SIGNED_TYPES = {"int8_t", "int16_t", "int32_t", "int64_t"}
-# Generated files refer to support types by their qualified names, so a user type may reuse a support name. The constants facade is a JVM class of the generated package, and the list file still imports the error type.
-RESERVED_TYPES = {"PolyGlueConstants", "PolyGlueRuntimeError"}
+# Generated files refer to support types by their qualified names, so a user type may reuse a support name. The list file still imports the error type.
+RESERVED_TYPES = {"PolyGlueRuntimeError"}
 OBJECT_MEMBERS = {"clone", "close", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait"}
 MAX_JVM_PARAMETER_SLOTS = 240
 JAVA_TIME_SDK = 26
@@ -38,10 +39,11 @@ class KotlinProfile:
         self.module = plan.module
         self.imports = dict(imports or {})
         self.header = header or module_file_stem(plan.module)
+        self.constants = "".join(NAME_WORDS.resolve(part, "PascalCase") for part in plan.module) + "Constants"
         self.merged = self.merge(plan, self.imports)
         self.callback_arities = {interface.c_name: len(interface.operations[0].arguments) for interface in plan.interfaces if interface.callback}
         self.unsigned_arrays = any(array.identity[0] == "array" and array.identity[1].startswith("uint") for array in self.merged.arrays)
-        names = RESERVED_TYPES.copy()
+        names = RESERVED_TYPES | ({self.constants} if plan.constants else set())
 
         for definition in plan.enums:
             self.reserve(definition.type.cpp_name, names, span)
@@ -160,7 +162,7 @@ class KotlinProfile:
 
         if plan.constants:
             template = environment.get_template("kotlin/constants.kt.jinja")
-            files[f"{directory}/polyglue-constants.kt"] = template.render(plan=plan, profile=self, members=members).encode("utf-8")
+            files[f"{directory}/{module_file_stem(plan.module)}-constants.kt"] = template.render(plan=plan, profile=self, members=members).encode("utf-8")
 
         if composites.results:
             template = environment.get_template("kotlin/results.kt.jinja")

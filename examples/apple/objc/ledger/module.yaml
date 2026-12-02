@@ -3,5 +3,5 @@ module:
 sources: [ledger.idl]
 targets:
   objc:
-    module: LedgerBindings
+    module: Ledger
     prefix: Ledger

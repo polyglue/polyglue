@@ -99,7 +99,7 @@ def test_modules_that_share_a_header_namespace_reject_the_same_c_name(tmp_path):
     assert [span.line for span in raised.value.related] == [1]
 
 
-@pytest.mark.parametrize(("module", "target", "settings", "header"), [("limits", "cpp", "", "limits"), ("time", "swift", "", "native-abi/Time"), ("math", "c", "targets: {c: {include_prefix: app/math}}\n", None)])
+@pytest.mark.parametrize(("module", "target", "settings", "header"), [("limits", "cpp", "", "limits"), ("time", "swift", "", None), ("math", "c", "targets: {c: {include_prefix: app/math}}\n", None)])
 def test_a_bundle_header_never_hides_a_standard_header(tmp_path, module, target, settings, header):
     config = tmp_path / "module.yaml"
     config.write_text(f"module: {{name: {module}}}\nsources: [main.idl]\n{settings}", encoding="utf-8")
@@ -113,3 +113,13 @@ def test_a_bundle_header_never_hides_a_standard_header(tmp_path, module, target,
         Compiler.from_file(config).validate(target)
 
     assert raised.value.code == "NATIVE_NAME"
+
+
+def test_operations_named_like_the_cpp_glue_helpers_keep_their_own_names(tmp_path):
+    source = "callback Tick(step: int32): void;\n\ninterface Store +cpp {\n    holder(): string;\n    destroy(): void;\n    watch(tick: Tick): void;\n}\n"
+    Compiler.from_file(project(tmp_path, source)).generate("cpp", tmp_path / "out")
+    header = (tmp_path / "out/demo.hpp").read_text(encoding="utf-8")
+
+    assert "struct polyglue_holder_demo_store {" in header and "polyglue_destroy_demo_store(void* cookie)" in header
+    assert "struct polyglue_holder_demo_tick {" in header and "polyglue_destroy_demo_tick(void* cookie)" in header
+    assert "demo_store_holder(storedReference.token()" in header and "demo_store_destroy(storedReference.token()" in header

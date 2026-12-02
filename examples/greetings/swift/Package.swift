@@ -18,7 +18,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "GreetingsCheck",
-            dependencies: [.product(name: "GreetingsBindings", package: URL(fileURLWithPath: bundle).lastPathComponent)],
+            dependencies: [.product(name: "Greetings", package: URL(fileURLWithPath: bundle).lastPathComponent)],
             path: ".",
             sources: ["GreetingsCheck.swift"],
             linkerSettings: [.unsafeFlags(["-L\(native)", "-lgreetings-core", "-lc++"])]

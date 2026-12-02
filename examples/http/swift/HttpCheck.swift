@@ -1,5 +1,5 @@
 import Foundation
-import HttpBindings
+import Http
 
 @main
 struct HttpCheck {

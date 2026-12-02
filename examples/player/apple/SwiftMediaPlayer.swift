@@ -1,6 +1,6 @@
 import AVFAudio
 import Foundation
-import PlayerBindings
+import Player
 import Synchronization
 
 /// Plays audio with AVAudioPlayer. Other languages call it from their own threads, so a mutex guards the player, and a ticker announces progress while it plays.

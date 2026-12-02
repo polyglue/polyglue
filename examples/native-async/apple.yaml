@@ -2,7 +2,6 @@ module:
   name: async_example
 sources: [operations.idl, apple/*.idl]
 targets:
-  swift:
-    module: AsyncBindings
+  swift: {}
   cpp:
     namespace: app::async_example

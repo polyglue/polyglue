@@ -1,4 +1,4 @@
-import CollectionsBindings
+import Collections
 import Synchronization
 
 final class SwiftListener: Listener, Sendable {

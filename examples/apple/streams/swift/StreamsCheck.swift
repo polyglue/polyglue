@@ -1,4 +1,4 @@
-import TelemetryBindings
+import Telemetry
 
 // Returns Swift sequences that C++ reads as streams.
 final class SwiftFeed: Feed, Sendable {

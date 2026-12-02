@@ -3,5 +3,5 @@ module:
 sources: [timeline.idl]
 targets:
   objc:
-    module: TimelineBindings
+    module: Timeline
     prefix: Timeline

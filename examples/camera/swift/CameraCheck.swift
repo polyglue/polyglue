@@ -1,4 +1,4 @@
-import CameraBindings
+import Camera
 import Foundation
 
 struct Fixture {

@@ -1,4 +1,4 @@
-import ModeBindings
+import Modes
 
 @main
 struct NominalCheck {

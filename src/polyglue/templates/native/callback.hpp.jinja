@@ -1,6 +1,6 @@
 {% set invoke = callback.operations[0] %}
 extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.function }}(void* cookie{% for arg in invoke.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if invoke.result.owned_name %}, {{ invoke.function }}_submit submit, void* resultCookie{% elif invoke.result.c_name != "void" %}, {{ invoke.result.c_name }}* result{% endif %}, polyglue_error_details** details) noexcept {
-    const auto& function = static_cast<{{ callback.c_name }}_holder*>(cookie)->function;
+    const auto& function = static_cast<polyglue_holder_{{ callback.c_name }}*>(cookie)->function;
 
     try {
 {% if invoke.result.captures_list %}
@@ -23,8 +23,8 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.functi
     }
 }
 
-extern "C" inline void POLYGLUE_CALL {{ callback.c_name }}_destroy(void* cookie) noexcept {
-    const ::std::unique_ptr<{{ callback.c_name }}_holder> owner(static_cast<{{ callback.c_name }}_holder*>(cookie));
+extern "C" inline void POLYGLUE_CALL polyglue_destroy_{{ callback.c_name }}(void* cookie) noexcept {
+    const ::std::unique_ptr<polyglue_holder_{{ callback.c_name }}> owner(static_cast<polyglue_holder_{{ callback.c_name }}*>(cookie));
 }
 
 inline const {{ callback.c_name }}_table& Bridge<{{ callback.c_name }}_table>::table() noexcept {
@@ -76,9 +76,9 @@ inline polyglue_token Bridge<{{ callback.c_name }}_table>::toOwner(::polyglue::d
         throw ::polyglue::RuntimeError(::polyglue::Status::InvalidArgument);
     }
 
-    auto holder = ::std::make_unique<{{ callback.c_name }}_holder>(value);
+    auto holder = ::std::make_unique<polyglue_holder_{{ callback.c_name }}>(value);
     polyglue_token owner{};
-    const auto status = {{ callback.c_name }}_bind(providers.reference(), &table(), holder.get(), {{ callback.c_name }}_destroy, &owner);
+    const auto status = {{ callback.c_name }}_bind(providers.reference(), &table(), holder.get(), polyglue_destroy_{{ callback.c_name }}, &owner);
 
     if (status != POLYGLUE_OK) {
         throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(status));

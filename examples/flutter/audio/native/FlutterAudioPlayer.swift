@@ -1,6 +1,6 @@
 import AVFAudio
 import Foundation
-import PlaybackBindings
+import Playback
 
 @MainActor
 final class FlutterAudioPlayer: AudioPlayer {

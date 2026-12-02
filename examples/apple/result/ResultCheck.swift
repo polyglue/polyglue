@@ -1,5 +1,5 @@
 import Dispatch
-import ResultBindings
+import Auth
 
 @main
 enum ResultCheck {

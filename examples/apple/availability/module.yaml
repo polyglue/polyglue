@@ -5,4 +5,4 @@ targets:
   cpp:
     namespace: app::availability
   swift:
-    module: AvailabilityBindings
+    module: Availability

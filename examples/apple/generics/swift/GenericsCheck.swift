@@ -1,4 +1,4 @@
-import CatalogBindings
+import Catalog
 
 // Reads a generic instance that C++ builds.
 final class SwiftReader: Reader, Sendable {

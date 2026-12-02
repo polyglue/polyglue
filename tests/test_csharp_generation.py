@@ -25,7 +25,7 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     binding = (tmp_path / "csharp/LedgerBinding.cs").read_text(encoding="utf-8")
     bank = (tmp_path / "csharp/Bank.cs").read_text(encoding="utf-8")
     glue = (tmp_path / "ledger-csharp.cpp").read_text(encoding="utf-8")
-    constants = (tmp_path / "csharp/PolyGlueConstants.cs").read_text(encoding="utf-8")
+    constants = (tmp_path / "csharp/LedgerConstants.cs").read_text(encoding="utf-8")
 
     assert {"ledger-csharp.cpp", "csharp/Entry.cs", "csharp/Kind.cs", "csharp/ListenerProxy.cs", "csharp/ListenerDispatcher.cs", "csharp/ClockService.cs", "csharp/PolyGlueServices.cs"} <= set(files)
     assert "csharp/SetupService.cs" not in files and "csharp/LedgerProxy.cs" not in files
@@ -121,7 +121,7 @@ const Offset: int64 = -7;
 const Ratio: float64 = -0.0;
 """
     Compiler.from_file(project(tmp_path / "constants", source)).generate("csharp", tmp_path / "out")
-    constants = (tmp_path / "out/csharp/PolyGlueConstants.cs").read_text(encoding="utf-8")
+    constants = (tmp_path / "out/csharp/DemoConstants.cs").read_text(encoding="utf-8")
 
     assert "public const bool Enabled = true;" in constants and "public const bool Disabled = false;" in constants
     assert "public const sbyte Smallest = sbyte.MinValue;" in constants and "public const short Few = (short)(-5);" in constants

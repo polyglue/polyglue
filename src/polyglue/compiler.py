@@ -122,9 +122,7 @@ class Compiler:
         header = self.native_header(manifest, target)
 
         if hides_standard_header(header):
-            raise SemanticError(
-                "NATIVE_NAME", f"Module {'.'.join(manifest.name)} writes the C header {header}.h, which hides the standard header of the same name wherever its folder is an include path. Rename the module, set targets.{target}.include_prefix where the target accepts it, or set targets.swift.module for Swift.", span
-            )
+            raise SemanticError("NATIVE_NAME", f"Module {'.'.join(manifest.name)} writes the C header {header}.h, which hides the standard header of the same name wherever its folder is an include path. Rename the module or set targets.{target}.include_prefix.", span)
 
         c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
         naming = {name: dependency.naming[target] for name, dependency in manifests.items()} if target != "c" else None
@@ -145,13 +143,13 @@ class Compiler:
 
             dependency_plan = lower_native(analysis, span, target, name, c_prefixes, naming)
 
-            # A Swift module publishes its C header under its own Swift module name, which is also where an importing module finds its types.
+            # A Swift module publishes its C header under the name of its ABI module, so no Swift module name hides a system header, and an importing module finds its types through the Swift module.
             if target == "swift":
                 swift_module = swift_module_name(manifests[name])
                 nested = tuple(dependency(item.module) for item in dependency_plan.imports)
                 inventory = AbiInventory(dependency_plan, (item.inventory for item in nested))
                 checked = dependency_plan.checked_types(frozenset().union(*(item.checked_types for item in nested)))
-                cache[name] = NativeDependency(dependency_plan, swift_module, swift_module, inventory, checked)
+                cache[name] = NativeDependency(dependency_plan, f"{swift_module}NativeABI", swift_module, inventory, checked)
                 return cache[name]
 
             prefix = manifests[name].include_prefixes.get(target)
@@ -310,7 +308,7 @@ class Compiler:
         include_prefix = manifest.include_prefixes.get(target)
 
         if target == "swift":
-            return f"native-abi/{swift_module_name(manifest)}"
+            return f"native-abi/{swift_module_name(manifest)}NativeABI"
 
         if include_prefix is None:
             return module_file_stem(manifest.name)

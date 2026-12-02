@@ -5,4 +5,4 @@ targets:
   cpp:
     namespace: app::catalog
   swift:
-    module: CatalogBindings
+    module: Catalog

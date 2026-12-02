@@ -1,6 +1,6 @@
 import AVFAudio
 import Foundation
-import ServicesBindings
+import Services
 
 /// Plays audio with AVAudioPlayer. The player lives on the main actor, as AVFoundation expects.
 @MainActor

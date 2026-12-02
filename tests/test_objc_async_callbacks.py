@@ -23,7 +23,7 @@ def modules(tmp_path: Path, pantry_module: str, include_prefix: bool = True) -> 
     prefix = "    include_prefix: app/pantry\n" if include_prefix else ""
     (pantry / "module.yaml").write_text(f"module:\n  name: pantry\nsources: [pantry.idl]\ntargets:\n  objc:\n    module: {pantry_module}\n    prefix: Pantry\n{prefix}", encoding="utf-8")
     (kitchen / "kitchen.idl").write_text("import pantry.{Item, Measure, Scale};\nrecord Portion { item: Item; measure: Measure = Measure.Gram; extras: list<Item>; }\ninterface Kitchen +cpp { static create(): Kitchen; weigh(scale: Scale, portion: Portion): Item; }", encoding="utf-8")
-    (kitchen / "module.yaml").write_text("module:\n  name: kitchen\nsources: [kitchen.idl]\ndependencies:\n  pantry: {path: ../pantry/module.yaml}\ntargets:\n  objc:\n    module: KitchenBindings\n    prefix: Kitchen\n", encoding="utf-8")
+    (kitchen / "module.yaml").write_text("module:\n  name: kitchen\nsources: [kitchen.idl]\ndependencies:\n  pantry: {path: ../pantry/module.yaml}\ntargets:\n  objc:\n    module: KitchenKit\n    prefix: Kitchen\n", encoding="utf-8")
     output = tmp_path / "out"
     Compiler.from_file(kitchen / "module.yaml").generate("objc", output)
     return output / "objc"
@@ -87,33 +87,33 @@ def test_retained_callbacks_keep_their_own_owner(tmp_path):
 
 
 def test_an_importing_module_reaches_its_dependency_through_its_objective_c_module(tmp_path):
-    objc = modules(tmp_path, "PantryBindings")
+    objc = modules(tmp_path, "PantryKit")
     portion = (objc / "kitchen-portion.h").read_text(encoding="utf-8")
     kitchen = (objc / "kitchen-kitchen.h").read_text(encoding="utf-8")
     private = (objc / "records-private.h").read_text(encoding="utf-8")
     record = (objc / "kitchen-portion.mm").read_text(encoding="utf-8")
     modulemap = (objc / "module.modulemap").read_text(encoding="utf-8")
 
-    assert '#import "PantryBindings.h"' in portion and '#import "PantryBindings.h"' in kitchen
+    assert '#import "PantryKit.h"' in portion and '#import "PantryKit.h"' in kitchen
     assert "PantryItem *item;" in portion
     assert "NSArray<PantryItem *> *" in portion
     assert "id<PantryScale>" in kitchen
-    assert '#import "pantry-bindings-private.h"' in private
+    assert '#import "pantry-kit-private.h"' in private
     assert "[PantryItem class]" in private
     assert "options.measure = static_cast<PantryMeasure>(1);" in record
-    assert 'header "KitchenBindings.h"' in modulemap and 'exclude header "kitchen-bindings-private.h"' in modulemap
-    assert (objc / "KitchenBindings.h").read_text(encoding="utf-8").endswith('#import "kitchen-objc.h"\n')
+    assert 'header "KitchenKit.h"' in modulemap and 'exclude header "kitchen-kit-private.h"' in modulemap
+    assert (objc / "KitchenKit.h").read_text(encoding="utf-8").endswith('#import "kitchen-objc.h"\n')
     assert '#import "polyglue-pantry' not in portion
 
 
 def test_renaming_the_dependency_module_renames_the_generated_imports(tmp_path):
-    objc = modules(tmp_path, "StoreBindings")
+    objc = modules(tmp_path, "StoreKit")
     portion = (objc / "kitchen-portion.h").read_text(encoding="utf-8")
 
-    assert '#import "StoreBindings.h"' in portion and "PantryBindings" not in portion
-    assert '#import "store-bindings-private.h"' in (objc / "records-private.h").read_text(encoding="utf-8")
+    assert '#import "StoreKit.h"' in portion and "PantryKit" not in portion
+    assert '#import "store-kit-private.h"' in (objc / "records-private.h").read_text(encoding="utf-8")
 
 
 def test_a_dependency_needs_an_objective_c_include_prefix(tmp_path):
     with pytest.raises(SemanticError, match="Set targets.objc.include_prefix in module pantry"):
-        modules(tmp_path, "PantryBindings", include_prefix=False)
+        modules(tmp_path, "PantryKit", include_prefix=False)

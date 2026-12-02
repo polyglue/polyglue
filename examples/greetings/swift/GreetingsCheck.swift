@@ -1,4 +1,4 @@
-import GreetingsBindings
+import Greetings
 import Synchronization
 
 final class SwiftGreetingListener: GreetingListener, Sendable {

@@ -1,6 +1,6 @@
 import Dispatch
 import Foundation
-import ValueListBindings
+import Lists
 
 @main
 enum ValueListCheck {

@@ -1,4 +1,4 @@
-import KeysBindings
+import Keys
 
 final class SwiftEcho: Echo, Sendable {
     func shelf(input: Shelf) throws -> Shelf {

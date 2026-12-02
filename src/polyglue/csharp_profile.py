@@ -23,7 +23,6 @@ SUPPORT_TYPES = {
     "PolyGlueBytesView",
     "PolyGlueCall",
     "PolyGlueCodecs",
-    "PolyGlueConstants",
     "PolyGlueDecoder",
     "PolyGlueDispatcher",
     "PolyGlueException",
@@ -136,6 +135,7 @@ class CsharpProfile:
         self.namespace = namespace or ".".join(CsharpProfile.pascal(part) for part in plan.module)
         self.library = library or module_file_stem(plan.module)
         self.contract = contract_words(plan)
+        self.constants = "".join(CsharpProfile.pascal(part) for part in plan.module) + "Constants"
         self.contract_entry = f"polyglue_csharp_check_contract_{'_'.join(plan.module)}"
         self.glue = plan
         self.validate(plan)
@@ -220,7 +220,7 @@ class CsharpProfile:
 
     def check_names(self, plan: NativePlan) -> None:
         types = [record.type.cpp_name for record in plan.records] + [definition.type.cpp_name for definition in plan.enums] + [interface.cpp_name for interface in plan.interfaces]
-        helpers = [f"{interface.cpp_name}{suffix}" for interface in plan.interfaces for suffix in ("Binding", "Dispatcher", "Proxy", "Service")]
+        helpers = [f"{interface.cpp_name}{suffix}" for interface in plan.interfaces for suffix in ("Binding", "Dispatcher", "Proxy", "Service")] + ([self.constants] if plan.constants else [])
 
         segments = set(self.namespace.split("."))
 
@@ -266,7 +266,7 @@ class CsharpProfile:
                 files[f"csharp/{interface.cpp_name}Service.cs"] = render("service.cs.jinja", interface=interface)
 
         if plan.constants:
-            files["csharp/PolyGlueConstants.cs"] = render("constants.cs.jinja")
+            files[f"csharp/{self.constants}.cs"] = render("constants.cs.jinja")
 
         files["csharp/PolyGlueCodecs.cs"] = render("codecs.cs.jinja")
         files["csharp/PolyGlueNative.cs"] = render("native.cs.jinja")

@@ -1,4 +1,4 @@
-import CatalogBindings
+import Catalog
 import Foundation
 
 @main

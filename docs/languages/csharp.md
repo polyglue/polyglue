@@ -169,7 +169,7 @@ A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, su
 
 ## Constants
 
-Constants are members of the generated `PolyGlueConstants` class with their exact values, including the `long.MinValue` extreme and the bits of every float.
+Constants are members of a generated class named after the module, such as `ShopConstants` for the module `shop`, with their exact values, including the `long.MinValue` extreme and the bits of every float.
 
 ## Not available yet
 

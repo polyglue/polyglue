@@ -3,5 +3,5 @@ module:
 sources: [tasks.idl]
 targets:
   objc:
-    module: TasksBindings
+    module: Tasks
     prefix: Tasks

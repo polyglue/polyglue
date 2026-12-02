@@ -3,5 +3,5 @@ module:
 sources: [options.idl]
 targets:
   objc:
-    module: OptionsBindings
+    module: Options
     prefix: Options

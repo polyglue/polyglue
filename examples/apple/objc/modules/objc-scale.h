@@ -1,4 +1,4 @@
-@import PantryBindings;
+@import Pantry;
 
 NS_ASSUME_NONNULL_BEGIN
 

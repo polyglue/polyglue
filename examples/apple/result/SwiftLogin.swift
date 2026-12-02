@@ -1,4 +1,4 @@
-import ResultBindings
+import Auth
 
 final class SwiftLogin: LoginService {
     func login(email: String, password: String) async throws -> Result<Session, LoginError> {

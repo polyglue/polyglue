@@ -1,4 +1,4 @@
-import MailboxBindings
+import Mailbox
 import Synchronization
 
 final class SwiftListener: Listener, Sendable {

@@ -3,5 +3,5 @@ module:
 sources: [catalog.idl]
 targets:
   objc:
-    module: CatalogBindings
+    module: Catalog
     prefix: Catalog

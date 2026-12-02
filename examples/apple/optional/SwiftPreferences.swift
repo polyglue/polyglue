@@ -1,4 +1,4 @@
-import OptionalBindings
+import Preferences
 
 final class SwiftPreferences: Preferences {
     func select(input: Search) throws -> Selection? {

@@ -1,5 +1,5 @@
 import Foundation
-import MessagesBindings
+import Messages
 
 final class SwiftValueStore: Store, Sendable {
     func echo(input: Packet) throws -> Packet {

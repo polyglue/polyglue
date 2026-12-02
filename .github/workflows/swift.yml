@@ -44,17 +44,17 @@ jobs:
           cmake -S examples/apple -B "$work/native" -DPOLYGLUE_SWIFT_BUNDLE="$work/swift" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_NOMINAL_CPP_BUNDLE="$work/nominal-cpp" -DPOLYGLUE_VALUES_CPP_BUNDLE="$work/values-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           sh examples/apple/swift-module.sh "$work/swift" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/swift/native-abi" -I "$work/modules" -I examples/apple -Xcc "-I$work/swift/support/c/include" examples/apple/*.swift "$work/modules/libCalculatorBindings.a" "$work/modules/libPolyGlue.a" "$work/native/libapple-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/calculator"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/swift/native-abi" -I "$work/modules" -I examples/apple -Xcc "-I$work/swift/support/c/include" examples/apple/*.swift "$work/modules/libCalculator.a" "$work/modules/libPolyGlue.a" "$work/native/libapple-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/calculator"
           "$work/calculator"
           sh examples/apple/swift-module.sh "$work/nominal-swift" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/nominal-swift/native-abi" -I "$work/modules" -I examples/apple/nominal -Xcc "-I$work/nominal-swift/support/c/include" examples/apple/nominal/*.swift "$work/modules/libModeBindings.a" "$work/modules/libPolyGlue.a" "$work/native/libapple-nominal-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/nominal"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$work/nominal-swift/native-abi" -I "$work/modules" -I examples/apple/nominal -Xcc "-I$work/nominal-swift/support/c/include" examples/apple/nominal/*.swift "$work/modules/libModes.a" "$work/modules/libPolyGlue.a" "$work/native/libapple-nominal-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/nominal"
           "$work/nominal"
       - name: Values
         run: |
           work="$PWD/build/apple"
           bundle="$work/values-swift"
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/values -Xcc "-I$bundle/support/c/include" examples/apple/values/*.swift "$work/modules/libMessagesBindings.a" "$work/modules/libPolyGlue.a" "$work/native/libapple-values-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/values"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/values -Xcc "-I$bundle/support/c/include" examples/apple/values/*.swift "$work/modules/libMessages.a" "$work/modules/libPolyGlue.a" "$work/native/libapple-values-fixture.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/values"
           "$work/values"
       - name: Defaults
         run: |
@@ -62,7 +62,7 @@ jobs:
           bundle="$work/defaults-swift"
           uv run --locked polyglue generate --target swift --config examples/native-optional/record-defaults.yaml --output "$bundle"
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/defaults/RecordDefaultsCheck.swift "$work/modules/libDefaultsBindings.a" "$work/modules/libPolyGlue.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/defaults"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/defaults/RecordDefaultsCheck.swift "$work/modules/libDefaults.a" "$work/modules/libPolyGlue.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/defaults"
           "$work/defaults"
       - name: Audio
         run: |
@@ -73,7 +73,7 @@ jobs:
           cmake -S examples/apple/audio -B "$work/audio-native" -DPOLYGLUE_CPP_BUNDLE="$work/audio-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/audio-native" --parallel
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/audio -Xcc "-I$bundle/support/c/include" examples/apple/audio/*.swift "$work/modules/libPlaybackBindings.a" "$work/modules/libPolyGlue.a" "$work/audio-native/libapple-audio-fixture.a" "$work/audio-native/support/libpolyglue-runtime.a" -lc++ -o "$work/audio"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/audio -Xcc "-I$bundle/support/c/include" examples/apple/audio/*.swift "$work/modules/libPlayback.a" "$work/modules/libPolyGlue.a" "$work/audio-native/libapple-audio-fixture.a" "$work/audio-native/support/libpolyglue-runtime.a" -lc++ -o "$work/audio"
           "$work/audio"
       - name: Service registry
         run: |
@@ -84,7 +84,7 @@ jobs:
           cmake -S examples/registry/native -B "$work/registry-native" -DPOLYGLUE_CPP_BUNDLE="$work/registry-cpp" -DPOLYGLUE_APPLE_FIXTURE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/registry-native" --parallel
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/registry -Xcc "-I$bundle/support/c/include" examples/apple/registry/*.swift "$work/modules/libServicesBindings.a" "$work/modules/libPolyGlue.a" "$work/registry-native/libservices-native.a" "$work/registry-native/support/libpolyglue-runtime.a" -lc++ -o "$work/registry"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/apple/registry -Xcc "-I$bundle/support/c/include" examples/apple/registry/*.swift "$work/modules/libServices.a" "$work/modules/libPolyGlue.a" "$work/registry-native/libservices-native.a" "$work/registry-native/support/libpolyglue-runtime.a" -lc++ -o "$work/registry"
           "$work/registry"
       - name: Media player service
         run: |
@@ -96,7 +96,7 @@ jobs:
           cmake -S examples/player/native -B "$work/native" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_APPLE_FIXTURE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel --target player-core
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/player/apple -Xcc "-I$bundle/support/c/include" examples/player/apple/*.swift "$work/modules/libPlayerBindings.a" "$work/modules/libPolyGlue.a" "$work/native/libplayer-core.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/player"
+          swiftc -swift-version 6 -warnings-as-errors -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/player/apple -Xcc "-I$bundle/support/c/include" examples/player/apple/*.swift "$work/modules/libPlayer.a" "$work/modules/libPolyGlue.a" "$work/native/libplayer-core.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/player"
           "$work/player"
       - name: Async
         run: sh examples/apple/async/check.sh
@@ -112,17 +112,17 @@ jobs:
           cmake -S examples/apple/audio -B "$work/ios-native" -DPOLYGLUE_CPP_BUNDLE="$work/audio-cpp" -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/ios-native" --parallel
           sh examples/apple/swift-module.sh "$bundle" "$work/ios-modules" -sdk "$sdk" -target "$target"
-          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$bundle/native-abi" -I "$work/ios-modules" -I examples/apple/audio -Xcc "-I$bundle/support/c/include" examples/apple/audio/*.swift "$work/ios-modules/libPlaybackBindings.a" "$work/ios-modules/libPolyGlue.a" "$work/ios-native/libapple-audio-fixture.a" "$work/ios-native/support/libpolyglue-runtime.a" -lc++ -o "$work/ios-audio"
+          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$bundle/native-abi" -I "$work/ios-modules" -I examples/apple/audio -Xcc "-I$bundle/support/c/include" examples/apple/audio/*.swift "$work/ios-modules/libPlayback.a" "$work/ios-modules/libPolyGlue.a" "$work/ios-native/libapple-audio-fixture.a" "$work/ios-native/support/libpolyglue-runtime.a" -lc++ -o "$work/ios-audio"
           registry="$work/registry-swift"
           cmake -S examples/registry/native -B "$work/ios-registry-native" -DPOLYGLUE_CPP_BUNDLE="$work/registry-cpp" -DPOLYGLUE_APPLE_FIXTURE=ON -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/ios-registry-native" --parallel
           sh examples/apple/swift-module.sh "$registry" "$work/ios-modules" -sdk "$sdk" -target "$target"
-          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$registry/native-abi" -I "$work/ios-modules" -I examples/apple/registry -Xcc "-I$registry/support/c/include" examples/apple/registry/*.swift "$work/ios-modules/libServicesBindings.a" "$work/ios-modules/libPolyGlue.a" "$work/ios-registry-native/libservices-native.a" "$work/ios-registry-native/support/libpolyglue-runtime.a" -lc++ -o "$work/ios-registry"
+          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$registry/native-abi" -I "$work/ios-modules" -I examples/apple/registry -Xcc "-I$registry/support/c/include" examples/apple/registry/*.swift "$work/ios-modules/libServices.a" "$work/ios-modules/libPolyGlue.a" "$work/ios-registry-native/libservices-native.a" "$work/ios-registry-native/support/libpolyglue-runtime.a" -lc++ -o "$work/ios-registry"
           player="$PWD/build/apple-player"
           cmake -S examples/player/native -B "$work/ios-player-native" -DPOLYGLUE_CPP_BUNDLE="$player/cpp" -DPOLYGLUE_APPLE_FIXTURE=ON -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/ios-player-native" --parallel --target player-core
           sh examples/apple/swift-module.sh "$player/swift" "$work/ios-modules" -sdk "$sdk" -target "$target"
-          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$player/swift/native-abi" -I "$work/ios-modules" -I examples/player/apple -Xcc "-I$player/swift/support/c/include" examples/player/apple/*.swift "$work/ios-modules/libPlayerBindings.a" "$work/ios-modules/libPolyGlue.a" "$work/ios-player-native/libplayer-core.a" "$work/ios-player-native/support/libpolyglue-runtime.a" -lc++ -o "$work/ios-player"
+          swiftc -sdk "$sdk" -target "$target" -swift-version 6 -warnings-as-errors -module-cache-path "$work/ios-cache" -I "$player/swift/native-abi" -I "$work/ios-modules" -I examples/player/apple -Xcc "-I$player/swift/support/c/include" examples/player/apple/*.swift "$work/ios-modules/libPlayer.a" "$work/ios-modules/libPolyGlue.a" "$work/ios-player-native/libplayer-core.a" "$work/ios-player-native/support/libpolyglue-runtime.a" -lc++ -o "$work/ios-player"
           device=$(xcrun simctl list devices available -j | jq -er 'first(.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.isAvailable and (.name | startswith("iPhone"))) | .udid)')
           xcrun simctl boot "$device"
           trap 'xcrun simctl shutdown "$device"' EXIT
@@ -148,7 +148,7 @@ jobs:
           cmake -S examples/subscriptions/cpp -B "$work/subscriptions-native" -DPOLYGLUE_GENERATED_DIR="$work/subscriptions-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/subscriptions-native" --parallel --target subscriptions-core
           sh examples/apple/swift-module.sh "$subscriptions" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$subscriptions/native-abi" -I "$work/modules" -Xcc "-I$subscriptions/support/c/include" examples/subscriptions/swift/SubscriptionsCheck.swift "$work/modules/libSubscriptionsBindings.a" "$work/modules/libPolyGlue.a" "$work/subscriptions-native/libsubscriptions-core.a" "$work/subscriptions-native/support/libpolyglue-runtime.a" -lc++ -o "$work/subscriptions"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$subscriptions/native-abi" -I "$work/modules" -Xcc "-I$subscriptions/support/c/include" examples/subscriptions/swift/SubscriptionsCheck.swift "$work/modules/libSubscriptions.a" "$work/modules/libPolyGlue.a" "$work/subscriptions-native/libsubscriptions-core.a" "$work/subscriptions-native/support/libpolyglue-runtime.a" -lc++ -o "$work/subscriptions"
           "$work/subscriptions" | grep -Fq "Swift nested references passed"
           mailbox="$work/mailbox-swift"
           uv run --locked polyglue generate --target swift --config examples/mailbox/module.yaml --output "$mailbox"
@@ -156,7 +156,7 @@ jobs:
           cmake -S examples/mailbox/cpp -B "$work/mailbox-native" -DPOLYGLUE_GENERATED_DIR="$work/mailbox-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/mailbox-native" --parallel --target mailbox-core
           sh examples/apple/swift-module.sh "$mailbox" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$mailbox/native-abi" -I "$work/modules" -Xcc "-I$mailbox/support/c/include" examples/mailbox/swift/MailboxCheck.swift "$work/modules/libMailboxBindings.a" "$work/modules/libPolyGlue.a" "$work/mailbox-native/libmailbox-core.a" "$work/mailbox-native/support/libpolyglue-runtime.a" -lc++ -o "$work/mailbox"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$mailbox/native-abi" -I "$work/modules" -Xcc "-I$mailbox/support/c/include" examples/mailbox/swift/MailboxCheck.swift "$work/modules/libMailbox.a" "$work/modules/libPolyGlue.a" "$work/mailbox-native/libmailbox-core.a" "$work/mailbox-native/support/libpolyglue-runtime.a" -lc++ -o "$work/mailbox"
           "$work/mailbox" | grep -Fq "Swift mailbox passed"
 
       - name: Callbacks and modules
@@ -168,7 +168,7 @@ jobs:
           cmake -S examples/apple/callbacks/cpp -B "$work/callbacks-native" -DPOLYGLUE_GENERATED_DIR="$work/callbacks-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/callbacks-native" --parallel --target callbacks-core
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/callbacks/swift/CallbacksCheck.swift "$work/modules/libCallbacksBindings.a" "$work/modules/libPolyGlue.a" "$work/callbacks-native/libcallbacks-core.a" "$work/callbacks-native/support/libpolyglue-runtime.a" -lc++ -o "$work/callbacks"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/callbacks/swift/CallbacksCheck.swift "$work/modules/libCallbacks.a" "$work/modules/libPolyGlue.a" "$work/callbacks-native/libcallbacks-core.a" "$work/callbacks-native/support/libpolyglue-runtime.a" -lc++ -o "$work/callbacks"
           "$work/callbacks" | grep -Fq "Swift callbacks passed"
           for module in domain repository; do
             uv run --locked polyglue generate --target swift --config "examples/apple/modules/$module/module.yaml" --output "$work/$module-swift"
@@ -184,7 +184,7 @@ jobs:
       - name: Inheritance, generics, cancellation and streams
         run: |
           work="$PWD/build/apple"
-          for sample in inheritance:zoo:ZooBindings:InheritanceCheck:inheritance generics:catalog:CatalogBindings:GenericsCheck:generics cancellation:downloads:DownloadsBindings:CancellationCheck:cancellation streams:telemetry:TelemetryBindings:StreamsCheck:streams; do
+          for sample in inheritance:zoo:Zoo:InheritanceCheck:inheritance generics:catalog:Catalog:GenericsCheck:generics cancellation:downloads:Downloads:CancellationCheck:cancellation streams:telemetry:Telemetry:StreamsCheck:streams; do
             IFS=: read -r folder name module check label <<< "$sample"
             bundle="$work/$name-swift"
             uv run --locked polyglue generate --target swift --config "examples/apple/$folder/module.yaml" --output "$bundle"
@@ -205,7 +205,7 @@ jobs:
           cmake -S examples/apple/collections/cpp -B "$work/collections-native" -DPOLYGLUE_GENERATED_DIR="$work/collections-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/collections-native" --parallel --target collections-core
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/collections/swift/CollectionsCheck.swift "$work/modules/libCollectionsBindings.a" "$work/modules/libPolyGlue.a" "$work/collections-native/libcollections-core.a" "$work/collections-native/support/libpolyglue-runtime.a" -lc++ -o "$work/collections"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/collections/swift/CollectionsCheck.swift "$work/modules/libCollections.a" "$work/modules/libPolyGlue.a" "$work/collections-native/libcollections-core.a" "$work/collections-native/support/libpolyglue-runtime.a" -lc++ -o "$work/collections"
           "$work/collections" | grep -Fq "Swift collections passed"
 
       - name: Sets, maps and overloads
@@ -217,7 +217,7 @@ jobs:
           cmake -S examples/apple/keys/cpp -B "$work/keys-native" -DPOLYGLUE_GENERATED_DIR="$work/keys-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/keys-native" --parallel --target keys-core
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/keys/swift/KeysCheck.swift "$work/modules/libKeysBindings.a" "$work/modules/libPolyGlue.a" "$work/keys-native/libkeys-core.a" "$work/keys-native/support/libpolyglue-runtime.a" -lc++ -o "$work/keys"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/keys/swift/KeysCheck.swift "$work/modules/libKeys.a" "$work/modules/libPolyGlue.a" "$work/keys-native/libkeys-core.a" "$work/keys-native/support/libpolyglue-runtime.a" -lc++ -o "$work/keys"
           "$work/keys" | grep -Fq "Swift keys passed"
 
       - name: Buffers
@@ -228,14 +228,14 @@ jobs:
           cmake -S examples/camera -B "$work/camera-native" -DPOLYGLUE_GENERATED_DIR="$work/camera-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/camera-native" --parallel --target camera-core
           sh examples/apple/swift-module.sh "$work/camera-swift" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/camera-swift/native-abi" -I "$work/modules" -Xcc "-I$work/camera-swift/support/c/include" examples/camera/swift/CameraCheck.swift "$work/modules/libCameraBindings.a" "$work/modules/libPolyGlue.a" "$work/camera-native/libcamera-core.a" "$work/camera-native/support/libpolyglue-runtime.a" -lc++ -o "$work/camera"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/camera-swift/native-abi" -I "$work/modules" -Xcc "-I$work/camera-swift/support/c/include" examples/camera/swift/CameraCheck.swift "$work/modules/libCamera.a" "$work/modules/libPolyGlue.a" "$work/camera-native/libcamera-core.a" "$work/camera-native/support/libpolyglue-runtime.a" -lc++ -o "$work/camera"
           "$work/camera" | grep -Fq "Swift camera passed"
           uv run --locked polyglue generate --target swift --config examples/http/module.yaml --output "$work/http-swift"
           uv run --locked polyglue generate --target cpp --config examples/http/module.yaml --output "$work/http-cpp"
           cmake -S examples/http -B "$work/http-native" -DPOLYGLUE_GENERATED_DIR="$work/http-cpp" -DPython3_EXECUTABLE="$(uv run --locked python -c 'import sys; print(sys.executable)')" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/http-native" --parallel --target http-core
           sh examples/apple/swift-module.sh "$work/http-swift" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/http-swift/native-abi" -I "$work/modules" -Xcc "-I$work/http-swift/support/c/include" examples/http/swift/HttpCheck.swift "$work/modules/libHttpBindings.a" "$work/modules/libPolyGlue.a" "$work/http-native/libhttp-core.a" "$work/http-native/support/libpolyglue-runtime.a" -lc++ -o "$work/http"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/http-swift/native-abi" -I "$work/modules" -Xcc "-I$work/http-swift/support/c/include" examples/http/swift/HttpCheck.swift "$work/modules/libHttp.a" "$work/modules/libPolyGlue.a" "$work/http-native/libhttp-core.a" "$work/http-native/support/libpolyglue-runtime.a" -lc++ -o "$work/http"
           uv run --locked python examples/http/run-check.py "$work/http" | grep -Fq "Swift HTTP client passed"
 
       - name: Variants and time
@@ -247,7 +247,7 @@ jobs:
           cmake -S examples/apple/timeline/cpp -B "$work/timeline-native" -DPOLYGLUE_GENERATED_DIR="$work/timeline-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/timeline-native" --parallel --target timeline-core
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/timeline/swift/TimelineCheck.swift "$work/modules/libTimelineBindings.a" "$work/modules/libPolyGlue.a" "$work/timeline-native/libtimeline-core.a" "$work/timeline-native/support/libpolyglue-runtime.a" -lc++ -o "$work/timeline"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/timeline/swift/TimelineCheck.swift "$work/modules/libTimeline.a" "$work/modules/libPolyGlue.a" "$work/timeline-native/libtimeline-core.a" "$work/timeline-native/support/libpolyglue-runtime.a" -lc++ -o "$work/timeline"
           "$work/timeline" | grep -Fq "Swift timeline passed"
           TZ=America/Sao_Paulo "$work/timeline" | grep -Fq "Swift timeline passed"
 
@@ -258,7 +258,7 @@ jobs:
           uv run --locked polyglue generate --target swift --config examples/templates/module.yaml --output "$bundle"
           grep -q "templates/swift-bindings.jinja" "$bundle/polyglue-manifest.json"
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/templates/swift/StampsCheck.swift "$work/modules/libStampsBindings.a" "$work/modules/libPolyGlue.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/templates"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/templates/swift/StampsCheck.swift "$work/modules/libStamps.a" "$work/modules/libPolyGlue.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/templates"
           "$work/templates"
 
       - name: Strict concurrency rejects a seeded race
@@ -273,7 +273,7 @@ jobs:
           cmake -S examples/apple/availability/cpp -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel --target availability-core
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/availability/swift/AvailabilityCheck.swift "$work/modules/libAvailabilityBindings.a" "$work/modules/libPolyGlue.a" "$work/native/libavailability-core.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/availability"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/availability/swift/AvailabilityCheck.swift "$work/modules/libAvailability.a" "$work/modules/libPolyGlue.a" "$work/native/libavailability-core.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/availability"
           "$work/availability" | grep -Fq "Swift availability passed"
       - name: Record evidence
         if: ${{ !cancelled() }}

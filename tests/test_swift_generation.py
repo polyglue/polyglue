@@ -15,10 +15,10 @@ def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
     swift = tmp_path / "swift"
     native = tmp_path / "native"
 
-    assert compiler.generate("swift", swift) == ("native-abi/Widgets.h", "polyglue-abi.json", "widgets.swift", "native-abi/module.modulemap", "Package.swift")
+    assert compiler.generate("swift", swift) == ("native-abi/WidgetsNativeABI.h", "polyglue-abi.json", "widgets.swift", "native-abi/module.modulemap", "Package.swift")
     compiler.generate("c", native)
 
-    assert (swift / "native-abi/Widgets.h").read_bytes() == (native / "widgets.h").read_bytes()
+    assert (swift / "native-abi/WidgetsNativeABI.h").read_bytes() == (native / "widgets.h").read_bytes()
     source = (swift / "widgets.swift").read_text(encoding="utf-8")
     assert "public protocol Store: Swift.AnyObject" in source
     assert "func load(input: Widget, count: Swift.Int32) throws -> Widget" in source
@@ -27,7 +27,7 @@ def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
     assert "public let id: Swift.UInt64" in source
     assert "provider: any Store & Swift.Sendable" in source
     assert "struct Part" in source and source.index("struct Part") < source.index("struct Widget")
-    assert body((swift / "native-abi/module.modulemap").read_text(encoding="utf-8")) == 'module WidgetsNativeABI {\n    header "Widgets.h"\n    export *\n}\n'
+    assert body((swift / "native-abi/module.modulemap").read_text(encoding="utf-8")) == 'module WidgetsNativeABI {\n    header "WidgetsNativeABI.h"\n    export *\n}\n'
     assert "import polyglue\nimport PolyGlue\nimport WidgetsNativeABI\n" in source
     assert "public typealias ServiceRegistry = PolyGlue.ServiceRegistry" in source
 
@@ -60,7 +60,7 @@ def test_swift_lowers_nominal_values_in_nested_records(tmp_path):
     compiler.generate("swift", output)
     compiler.generate("cpp", tmp_path / "cpp")
 
-    assert (output / "native-abi/Modes.h").read_bytes() == (tmp_path / "cpp" / "modes.h").read_bytes()
+    assert (output / "native-abi/ModesNativeABI.h").read_bytes() == (tmp_path / "cpp" / "modes.h").read_bytes()
     source = (output / "modes.swift").read_text(encoding="utf-8")
     assert "public enum Mode: Swift.Int32, Swift.Sendable" in source
     assert "case `default` = -2147483648" in source and "case current = 7" in source
@@ -82,7 +82,7 @@ def test_swift_values_use_scoped_inputs_and_own_the_public_result(tmp_path):
     compiler.generate("swift", swift)
     compiler.generate("c", native)
 
-    assert (swift / "native-abi/Texts.h").read_bytes() == (native / "texts.h").read_bytes()
+    assert (swift / "native-abi/TextsNativeABI.h").read_bytes() == (native / "texts.h").read_bytes()
     assert (swift / "support/swift/PolyGlueValue.swift").is_file()
     rendered = (swift / "texts.swift").read_text(encoding="utf-8")
     assert "func combine(text: Swift.String, payload: Foundation.Data, model: Model) throws -> Model" in rendered
@@ -101,7 +101,7 @@ def test_swift_async_provider_uses_sendable_inputs_and_the_shared_native_abi(tmp
     compiler.generate("swift", swift)
     compiler.generate("c", native)
 
-    assert (swift / "native-abi/Demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert (swift / "native-abi/DemoNativeABI.h").read_bytes() == (native / "demo.h").read_bytes()
     output = (swift / "demo.swift").read_text(encoding="utf-8")
     assert "public struct Track: Swift.Sendable" in output
     assert "func play(url: Swift.String) async throws" in output
@@ -130,7 +130,7 @@ def test_swift_results_share_the_c_abi_and_preserve_business_tags(tmp_path):
     compiler.generate("swift", swift)
     compiler.generate("c", native)
 
-    assert (swift / "native-abi/Auth.h").read_bytes() == (native / "auth.h").read_bytes()
+    assert (swift / "native-abi/AuthNativeABI.h").read_bytes() == (native / "auth.h").read_bytes()
     output = (swift / "auth.swift").read_text(encoding="utf-8")
     assert "public enum Fault: Swift.Int32, Swift.Sendable, Swift.Error" in output
     assert "func signIn() async throws -> Swift.Result<Session, Fault>" in output

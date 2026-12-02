@@ -5,4 +5,4 @@ targets:
   cpp:
     namespace: app::downloads
   swift:
-    module: DownloadsBindings
+    module: Downloads

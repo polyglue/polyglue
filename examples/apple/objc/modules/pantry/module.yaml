@@ -6,6 +6,6 @@ targets:
     namespace: app::pantry
     include_prefix: app/pantry
   objc:
-    module: PantryBindings
+    module: Pantry
     prefix: Pantry
     include_prefix: app/pantry

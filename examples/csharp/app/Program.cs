@@ -83,6 +83,6 @@ public static class Program
 
     private static void VerifyConstants()
     {
-        Expect.True(PolyGlueConstants.MaxEntries == 100 && PolyGlueConstants.Greeting == "Olá" && PolyGlueConstants.Lowest == long.MinValue && PolyGlueConstants.Half == 0.5f, "Constants keep their exact values");
+        Expect.True(LedgerConstants.MaxEntries == 100 && LedgerConstants.Greeting == "Olá" && LedgerConstants.Lowest == long.MinValue && LedgerConstants.Half == 0.5f, "Constants keep their exact values");
     }
 }

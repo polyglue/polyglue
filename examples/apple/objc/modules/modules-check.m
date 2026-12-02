@@ -1,5 +1,5 @@
-@import KitchenBindings;
-@import PantryBindings;
+@import Kitchen;
+@import Pantry;
 
 #import "objc-scale.h"
 

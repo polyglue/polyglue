@@ -1,6 +1,6 @@
 import Dispatch
 import Foundation
-import PlaybackBindings
+import Playback
 
 @main
 enum AudioCheck {

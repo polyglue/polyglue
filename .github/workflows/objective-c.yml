@@ -133,7 +133,7 @@ jobs:
             uv run --locked polyglue generate --target objc --config "examples/apple/objc/modules/$module/module.yaml" --output "$work/$module-objc"
             uv run --locked polyglue generate --target cpp --config "examples/apple/objc/modules/$module/module.yaml" --output "$work/$module-cpp"
           done
-          grep -q '#import "PantryBindings.h"' "$work/kitchen-objc/objc/kitchen-portion.h"
+          grep -q '#import "Pantry.h"' "$work/kitchen-objc/objc/kitchen-portion.h"
           cmake -S examples/apple/objc/modules -B "$work/native" -DPOLYGLUE_PANTRY_OBJC_BUNDLE="$work/pantry-objc" -DPOLYGLUE_KITCHEN_OBJC_BUNDLE="$work/kitchen-objc" -DPOLYGLUE_PANTRY_CPP_BUNDLE="$work/pantry-cpp" -DPOLYGLUE_KITCHEN_CPP_BUNDLE="$work/kitchen-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml

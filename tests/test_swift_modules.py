@@ -21,15 +21,15 @@ def modules(root: Path, domain_swift: str = "{module: AppDomain}") -> Path:
 def test_a_swift_module_imports_its_dependency_and_names_its_types_through_it(tmp_path):
     files = Compiler.from_file(modules(tmp_path)).generate("swift", tmp_path / "out")
     source = (tmp_path / "out/repository.swift").read_text(encoding="utf-8")
-    header = (tmp_path / "out/native-abi/Repository.h").read_text(encoding="utf-8")
+    header = (tmp_path / "out/native-abi/RepositoryNativeABI.h").read_text(encoding="utf-8")
 
-    assert "native-abi/Repository.h" in files
+    assert "native-abi/RepositoryNativeABI.h" in files
     assert "import RepositoryNativeABI\nimport AppDomain\n" in source
     assert "public let owner: AppDomain.User" in source
     assert "public let role: AppDomain.Role" in source
     assert "public static func create(clock polyglueArg1: any AppDomain.Clock & Swift.Sendable) throws -> Users {" in source
     assert "public func clock() throws -> any AppDomain.Clock & Swift.Sendable {" in source
-    assert "#include <AppDomain.h>" in header
+    assert "#include <AppDomainNativeABI.h>" in header
 
 
 def test_renaming_the_dependency_swift_module_updates_the_import(tmp_path):
@@ -38,7 +38,7 @@ def test_renaming_the_dependency_swift_module_updates_the_import(tmp_path):
     source = (tmp_path / "out/repository.swift").read_text(encoding="utf-8")
 
     assert "import Domain\n" in source and "public let owner: Domain.User" in source
-    assert "#include <Domain.h>" in (tmp_path / "out/native-abi/Repository.h").read_text(encoding="utf-8")
+    assert "#include <DomainNativeABI.h>" in (tmp_path / "out/native-abi/RepositoryNativeABI.h").read_text(encoding="utf-8")
 
 
 def test_a_swift_module_name_must_be_an_identifier(tmp_path):

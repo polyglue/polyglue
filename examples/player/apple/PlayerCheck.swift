@@ -1,5 +1,5 @@
 import Foundation
-import PlayerBindings
+import Player
 
 /// The C++ core starts with its silent player, then Swift sets a real one. Swift and C++ control the same service, and Swift watches it change.
 @main

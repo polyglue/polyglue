@@ -1,6 +1,6 @@
 import Dispatch
 import Foundation
-import ServicesBindings
+import Services
 
 /// C++ sets a translator that Swift uses, and Swift sets a media player that C++ and Swift use and observe.
 @main

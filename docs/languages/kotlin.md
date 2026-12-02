@@ -343,7 +343,7 @@ import com.example.greetings.MAX_RETRIES
 val limit = MAX_RETRIES
 ```
 
-Constants are top-level `val`s named in `SCREAMING_SNAKE_CASE`. Java code reads them from the `PolyGlueConstants` class. A list constant is read-only, and an array constant returns a new copy each time you read it.
+Constants are top-level `val`s named in `SCREAMING_SNAKE_CASE`. Java code reads them from the class named after the module, such as `ShopConstants` for the module `shop`. A list constant is read-only, and an array constant returns a new copy each time you read it.
 
 ### Async operations
 
@@ -516,7 +516,7 @@ Async operations that return streams, streams of interface references and Kotlin
 
 `@c.name` changes the shared C symbol and has no visible effect in Kotlin. `targets.kotlin.package` chooses the package.
 
-Your types can reuse the names of PolyGlue support types, such as `ServiceRegistry` or `PolyGlueProvider`, because generated code names those by their full package. Only `PolyGlueConstants` and `PolyGlueRuntimeError` are taken in your package. When a type of yours already has the name of an internal helper, such as `StoreBinding`, the helper takes another name.
+Your types can reuse the names of PolyGlue support types, such as `ServiceRegistry` or `PolyGlueProvider`, because generated code names those by their full package. Only `PolyGlueRuntimeError` and, when the module has constants, the constants class such as `ShopConstants` are taken in your package. When a type of yours already has the name of an internal helper, such as `StoreBinding`, the helper takes another name.
 
 ## Buffers
 

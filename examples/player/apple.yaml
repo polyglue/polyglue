@@ -3,7 +3,7 @@ module:
 sources: [player.idl, apple/*.idl]
 targets:
   swift:
-    module: PlayerBindings
+    module: Player
   cpp:
     namespace: player
   objc:

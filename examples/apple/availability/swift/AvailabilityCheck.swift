@@ -1,4 +1,4 @@
-import AvailabilityBindings
+import Availability
 import Synchronization
 
 // Counts every call that reaches Swift, so the check can prove the unavailable method never ran.

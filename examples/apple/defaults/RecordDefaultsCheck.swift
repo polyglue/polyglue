@@ -1,4 +1,4 @@
-import DefaultsBindings
+import Defaults
 
 @main
 enum RecordDefaultsCheck {

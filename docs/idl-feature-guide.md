@@ -72,7 +72,7 @@ targets:
   cpp:
     namespace: shop
   swift:
-    module: ShopBindings
+    module: Shop
   objc: {}
   kotlin:
     package: com.example.shop
@@ -246,7 +246,7 @@ auto everyone = shop::Library::shared();
 🍎 **Swift**
 
 ```swift
-import ShopBindings
+import Shop
 
 let library = try Library.create(name: "Downtown")
 let count = try library.add(book: Book(title: "Dune", pages: 412, genre: .novel, badges: .signed))
@@ -1285,14 +1285,14 @@ const Greeting: string = "hello";
 
 | Language | Name |
 | --- | --- |
-| ⚙️ C | `POLYGLUE_CONSTS_MAX_ITEMS` |
+| ⚙️ C | `CONSTS_MAX_ITEMS` |
 | 🟦 C++ | `consts::MAX_ITEMS` |
 | 🍎 Swift | `maxItems` |
-| 🅾️ Objective-C | `PolyGlueConstsMaxItems` |
+| 🅾️ Objective-C | `ConstsMaxItems` |
 | 🤖 Kotlin | `MAX_ITEMS` |
 | 🎯 Dart | `maxItems` |
 | 🟨 JS/TS | `MAX_ITEMS` |
-| 🟪 C# | `PolyGlueConstants.MaxItems` |
+| 🟪 C# | `ConstsConstants.MaxItems` |
 
 🚫 Not generated yet for ☕ Java and 🐍 Python.
 
@@ -1421,7 +1421,7 @@ record Page<T> {
 specialize Page<int32> as Numbers;
 ```
 
-Each instance becomes its own type named from its arguments: `Page<int32_t>` in 🟦 C++, `PageInt32` in 🍎 Swift, 🤖 Kotlin, 🎯 Dart and 🟨 JS/TS, and `PolyGlueGenericsPageInt32` in 🅾️ Objective-C. `specialize` adds the alias `Numbers`.
+Each instance becomes its own type named from its arguments: `Page<int32_t>` in 🟦 C++, `PageInt32` in 🍎 Swift, 🤖 Kotlin, 🎯 Dart and 🟨 JS/TS, and `GenericsPageInt32` in 🅾️ Objective-C. `specialize` adds the alias `Numbers`.
 
 🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
 

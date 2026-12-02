@@ -3,5 +3,5 @@ module:
 sources: [downloads.idl]
 targets:
   objc:
-    module: DownloadsBindings
+    module: Downloads
     prefix: Downloads

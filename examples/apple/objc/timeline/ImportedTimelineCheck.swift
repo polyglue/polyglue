@@ -1,5 +1,5 @@
 import Foundation
-import TimelineBindings
+import Timeline
 
 @main
 struct ImportedTimelineCheck {

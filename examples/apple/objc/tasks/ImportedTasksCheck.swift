@@ -1,5 +1,5 @@
 import Foundation
-import TasksBindings
+import Tasks
 
 // Swift imports the completion-handler methods as async functions.
 @main

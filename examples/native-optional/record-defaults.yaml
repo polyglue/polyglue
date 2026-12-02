@@ -3,4 +3,4 @@ module:
 sources: [preferences.idl, record-defaults.idl]
 targets:
   swift:
-    module: DefaultsBindings
+    module: Defaults

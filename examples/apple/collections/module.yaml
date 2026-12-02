@@ -5,4 +5,4 @@ targets:
   cpp:
     namespace: app::collections
   swift:
-    module: CollectionsBindings
+    module: Collections

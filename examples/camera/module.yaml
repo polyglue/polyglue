@@ -6,7 +6,7 @@ targets:
   cpp:
     namespace: sample::camera
   swift:
-    module: CameraBindings
+    module: Camera
   objc:
     module: CameraObjc
     prefix: Cam

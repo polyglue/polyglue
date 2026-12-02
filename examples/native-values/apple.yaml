@@ -3,6 +3,6 @@ module:
 sources: [messages.idl, apple/*.idl]
 targets:
   swift:
-    module: MessagesBindings
+    module: Messages
   cpp: {}
   objc: {}

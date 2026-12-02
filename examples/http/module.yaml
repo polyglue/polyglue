@@ -6,4 +6,4 @@ targets:
   cpp:
     namespace: sample::http
   swift:
-    module: HttpBindings
+    module: Http

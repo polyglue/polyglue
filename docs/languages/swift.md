@@ -15,7 +15,7 @@ The Swift folder contains:
 
 - `Package.swift`: a Swift package with one library product, named after the Swift module.
 - `demo.swift`: the generated Swift API.
-- `native-abi/`: the module's C header and a Clang module map. The header and the module are named after the Swift module, such as `Demo.h` and `DemoNativeABI`.
+- `native-abi/`: the module's C header and a Clang module map. Both are named after the Swift module's ABI module, such as `DemoNativeABI.h` and `DemoNativeABI`, so no Swift module name hides a system header.
 - `support/swift/`: the PolyGlue Swift support, such as `ServiceRegistry` and `PolyGlueRuntimeError`. It is compiled as a module named `PolyGlue`.
 - `support/c/include/`: the C headers. They hold their own Clang module, `polyglue`, so every generated module shares the same C types.
 - `support/core/`: the PolyGlue runtime, which the package compiles.

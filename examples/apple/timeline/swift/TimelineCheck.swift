@@ -1,6 +1,6 @@
 import Foundation
 import Synchronization
-import TimelineBindings
+import Timeline
 
 final class SwiftListener: Listener, Sendable {
     let heardDays = Mutex<[PolyGlueDate]>([])

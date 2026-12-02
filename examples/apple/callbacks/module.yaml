@@ -5,4 +5,4 @@ targets:
   cpp:
     namespace: app::callbacks
   swift:
-    module: CallbacksBindings
+    module: Callbacks

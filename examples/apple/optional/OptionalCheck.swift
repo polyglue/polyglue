@@ -1,6 +1,6 @@
 import Dispatch
 import Foundation
-import OptionalBindings
+import Preferences
 
 @main
 enum OptionalCheck {
