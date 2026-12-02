@@ -15,12 +15,8 @@ function rejects(expected, action) {
     throw new Error(`Expected status ${expected}`);
 }
 
-export async function verifyInterop(createModule, api) {
-    let wasm;
-    const { services } = await api.loadBindings(async (options) => {
-        wasm = await createModule(options);
-        return wasm;
-    });
+export async function verifyInterop(api, wasm) {
+    const services = api.ServiceRegistry;
     check(wasm._polyglue_fixture_set_service() === 0, "C++ sets its store");
     const native = services.get(api.Store);
     const text = "\uFEFF\uFEFFe\u0301\0\u{1f4a1}";

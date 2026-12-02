@@ -93,9 +93,8 @@ def test_wasm_modules_import_the_helpers_of_their_dependencies(tmp_path):
     assert "export { polyglueReadBadge, polyglueReadClock, polyglueReadUser, polyglueRequireBadge, polyglueRequireRole, polyglueUserInstances, polyglueWriteBadge, polyglueWriteClock, polyglueWriteUser };" in domain_js
     assert "    bridge.checkContract(polyglueDependencyContract1);" in js
     assert 'entry: "_polyglue_wasm_check_contract_accounts"' in js
-    assert "export function attachBindings(bindings) {" in js
+    assert 'const bridge = polyglueRuntime("accounts");' in js
     assert 'import type { Badge, Clock, Role, User } from "domain";' in types
-    assert "export function attachBindings(bindings: object): Bindings;" in types
 
     # The importing glue includes its own published header and carries the codecs of the dependency's values.
     assert "#include <app/accounts/accounts.h>" in cpp

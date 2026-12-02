@@ -22,7 +22,7 @@ from polyglue.source_span import SourceSpan
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
 TIME_HELPERS = {"PolyGlueDate", "PolyGlueTimestamp"}
 # The bundle exports these names itself, so a user type with one of them is a genuine public collision. Generated code reaches JavaScript globals through globalThis, so a user type may shadow them.
-PUBLIC_NAMES = {"Bindings", "ImplementableServiceType", "PolyGlueError", "PolyGlueErrorDetails", "PolyGlueStatus", "ServiceObservation", "ServiceType", "Services"}
+PUBLIC_NAMES = {"ImplementableServiceType", "PolyGlue", "PolyGlueError", "PolyGlueErrorDetails", "PolyGlueStatus", "ServiceObservation", "ServiceRegistry", "ServiceType"}
 RESERVED_TYPES = PUBLIC_NAMES | TIME_HELPERS
 # TypeScript declarations name parameters after the IDL, so a parameter cannot use a word that strict JavaScript reserves.
 RESERVED_PARAMETERS = frozenset(
@@ -103,9 +103,11 @@ class WasmProfile:
                 if operation.cpp_name in {"release", "then"}:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript method name: {operation.cpp_name}", span)
 
-            # The static operations live on the object that also names the service slot, so they cannot use its name property.
+            # The static operations live on the exported object that also names the service slot and casts a reference down, so they cannot use its properties.
+            reserved_statics = {"name", "then", "cast"} if interface.ancestors else {"name", "then"}
+
             for operation in interface.statics:
-                if operation.cpp_name in {"name", "then"}:
+                if operation.cpp_name in reserved_statics:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript static name: {operation.cpp_name}", span)
 
         parameters = [argument.cpp_name for interface in plan.interfaces for operation in (*interface.operations, *interface.statics) for argument in operation.arguments] + [field.cpp_name for record in plan.records for field in record.fields if not field.omittable]

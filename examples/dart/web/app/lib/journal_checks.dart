@@ -25,9 +25,9 @@ final class DartClock implements Clock {
 }
 
 /// The checks use only the public API, so the same library compiles for native and Web. JavaScript set the clock before Dart starts.
-Future<void> verifyJournal(NativeBindings bindings) async {
+Future<void> verifyJournal() async {
   final above = BigInt.two.pow(62) + BigInt.from(7);
-  check(bindings.services.get<Clock>().now() == above, 'Dart reads the JavaScript clock with an exact 64-bit value');
+  check(ServiceRegistry.get<Clock>().now() == above, 'Dart reads the JavaScript clock with an exact 64-bit value');
 
   final journal = Journal.create('Ana');
 
@@ -47,7 +47,7 @@ Future<void> verifyJournal(NativeBindings bindings) async {
   check(told.ratio == 0 && told.ratio.isNegative && told.note == null && told.marks == (Marks.Starred | Marks.Shared), 'Negative zero, a missing optional and combined flags cross');
 
   Setup.install();
-  final total = await bindings.services.get<Archive>().total();
+  final total = await ServiceRegistry.get<Archive>().total();
   check(total == BigInt.parse('18446744073709551557'), 'An async uint64 result stays exact');
 
   // create() opens a new C++ archive each time, and shared() always returns the one shared archive, whose async operations Dart awaits.
@@ -59,5 +59,5 @@ Future<void> verifyJournal(NativeBindings bindings) async {
   check(Archive.opened() == opened + 1, 'create() opens a new archive');
   check(await created.total() == total && await shared.total() == total, 'A created archive and the first shared reference both answer');
 
-  bindings.services.set<Clock>(DartClock());
+  ServiceRegistry.set<Clock>(DartClock());
 }

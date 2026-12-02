@@ -16,8 +16,8 @@ function throws(expected, action, description) {
 }
 
 // JavaScript calls the C++ factory directly, calls the object it returns and passes its own listener, which C++ calls back during the call.
-export async function verifyInterop(createModule, api) {
-    const { Greeter, services } = await api.loadBindings(createModule);
+export async function verifyInterop(api) {
+    const { Greeter, ServiceRegistry: services } = api;
     const greeter = Greeter.create("Hello");
     const heard = [];
     const listener = {

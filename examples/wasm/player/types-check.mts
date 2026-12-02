@@ -1,7 +1,6 @@
-import { MediaPlayer, PlayerStatus } from "./bundle/player.mjs";
-import type { Bindings } from "./bundle/player.mjs";
+import { MediaPlayer, PlayerStatus, ServiceRegistry } from "./bundle/player.mjs";
 
-export function checkTypes(bindings: Bindings) {
+export function checkTypes() {
     const implementation: MediaPlayer = {
         load() {},
         play() {},
@@ -12,10 +11,10 @@ export function checkTypes(bindings: Bindings) {
             return new PlayerStatus(false, 0, 0, 1, { url: null });
         },
     };
-    bindings.services.set(MediaPlayer, implementation);
-    const player = bindings.services.get(MediaPlayer);
+    ServiceRegistry.set(MediaPlayer, implementation);
+    const player = ServiceRegistry.get(MediaPlayer);
     const position: number = player.status().position;
-    const observation = bindings.services.observe(MediaPlayer, () => {});
+    const observation = ServiceRegistry.observe(MediaPlayer, () => {});
     // @ts-expect-error The status is a record, not a number.
     const wrong: number = player.status();
     observation.close();

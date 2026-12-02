@@ -35,16 +35,11 @@ typedef _NotifyNative = Void Function(Uint32);
 typedef DartDispatch = void Function(int, Pointer<Uint64>, DartByteValues, Pointer<Uint64>, DartByteValues);
 
 final class DartBridge {
-  // Every module checks its own contract entry, and an importing module also checks each module it imports, so the glue of several modules can share one library.
-  DartBridge(DynamicLibrary library, Map<String, List<int>> contracts) : _library = library {
+  // The isolate attaches once to the app binary, and every module of the app checks its contracts through the same attachment.
+  DartBridge(DynamicLibrary library) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
     if (abi() != 5) {
       throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
-    }
-
-    for (final MapEntry(key: entry, value: contract) in contracts.entries) {
-      final verify = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>(entry);
-      PolyGlueError.check(verify(contract[0], contract[1], contract[2], contract[3]));
     }
 
     final tokenSize = library.lookupFunction<Size Function(), int Function()>('polyglue_dart_token_size');
@@ -83,7 +78,6 @@ final class DartBridge {
         _attachment = attachment;
         _invoke = invoke;
         _notify = notify;
-        _current = this;
       } catch (_) {
         notify.close();
         rethrow;
@@ -100,10 +94,8 @@ final class DartBridge {
   // A native finalizer runs only while it is reachable itself, so the isolate keeps one per library for as long as it lives, even after every bridge and reference is gone.
   static final _finalizers = <int, NativeFinalizer>{};
 
-  // Static operations belong to the type, so they use the bridge that this isolate attached last.
-  static DartBridge? _current;
-
   final DynamicLibrary _library;
+  final _verified = <String>{};
   final _roots = <int, _CallbackRoot>{};
   final _operations = <int, void Function()>{};
   final _observers = <int, StreamController<void>>{};
@@ -136,21 +128,35 @@ final class DartBridge {
   int _jobs = 0;
   bool _closed = false;
 
+  /// The app binary this bridge attached to.
+  DynamicLibrary get library => _library;
+
   /// The attachment of this isolate. Native code that calls a Dart service receives it and marks the call with `polyglue::dart::Entry`.
   Pointer<DartAttachment> get attachment {
     _ensureOpen();
     return _attachment;
   }
 
-  /// The bridge of the module that this isolate attached last. Static operations call native code through it.
-  static DartBridge get current {
-    final bridge = _current;
-    if (bridge == null) {
-      throw const PolyGlueError(PolyGlueStatus.notReady);
-    }
+  /// Checks that the app binary was compiled from the same IDL as a module's glue. Every module checks its own contract entry, and an importing module also checks each module it imports.
+  void require(Map<String, List<int>> contracts) {
+    _ensureOpen();
 
-    bridge._ensureOpen();
-    return bridge;
+    for (final MapEntry(key: entry, value: contract) in contracts.entries) {
+      if (_verified.contains(entry)) {
+        continue;
+      }
+
+      final int Function(int, int, int, int) verify;
+
+      try {
+        verify = _library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>(entry);
+      } on ArgumentError {
+        throw PolyGlueError(PolyGlueStatus.incompatibleContract, PolyGlueErrorDetails(entry, 'load', 'The app binary was not compiled with the glue of this module'));
+      }
+
+      PolyGlueError.check(verify(contract[0], contract[1], contract[2], contract[3]));
+      _verified.add(entry);
+    }
   }
 
   R invoke<R>(ProviderOwner owner, String symbol, int inputWidth, bool hasInputValues, int resultWidth, bool hasResultValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
@@ -443,9 +449,6 @@ final class DartBridge {
 
     PolyGlueError.check(_detach(_attachment));
     _closed = true;
-    if (identical(_current, this)) {
-      _current = null;
-    }
 
     _invoke.close();
     _notify.close();
@@ -468,10 +471,13 @@ final class DartBridge {
     }
   }
 
+  // A reference can outlive the attachment of its isolate, and a call through it must never reach native code with a detached attachment.
   void _checkOwner(ProviderOwner owner) {
     if (!identical(this, owner._bridge)) {
       throw const PolyGlueError(PolyGlueStatus.invalidOrigin);
     }
+
+    _ensureOpen();
   }
 
   Pointer<Void> _allocateBytes(int bytes) {

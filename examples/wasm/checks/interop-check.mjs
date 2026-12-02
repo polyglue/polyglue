@@ -50,9 +50,9 @@ function verifyNativeChecker(api, checker) {
 }
 
 // C++ calls a JavaScript checker, so the same values cross from JavaScript, and a malformed result is a runtime error, never a business error.
-function verifyJavaScriptChecker(api, bindings) {
+function verifyJavaScriptChecker(api) {
     const { Denial, Failure, PolyGlueError, PolyGlueStatus } = api;
-    const { Checker } = bindings;
+    const { Checker } = api;
     const checker = {
         modes: (input) => input.slice().reverse(),
         access: (input) => input,
@@ -132,8 +132,8 @@ function javaScriptPlanner(api) {
 }
 
 // C++ calls a JavaScript planner, so the same values cross from JavaScript.
-function verifyJavaScriptPlanner(api, bindings) {
-    check(bindings.Planner.verify(javaScriptPlanner(api)) === 5, "C++ must accept the JavaScript planner");
+function verifyJavaScriptPlanner(api) {
+    check(api.Planner.verify(javaScriptPlanner(api)) === 5, "C++ must accept the JavaScript planner");
 }
 
 function sameSet(set, items) {
@@ -196,26 +196,25 @@ function javaScriptLibrary(api) {
     };
 }
 
-function verifyJavaScriptLibrary(api, bindings) {
+function verifyJavaScriptLibrary(api) {
     const { PolyGlueError } = api;
     const library = javaScriptLibrary(api);
-    check(bindings.Library.verify(library) === 7, "C++ must accept the JavaScript library");
-    throws((error) => error instanceof PolyGlueError, () => bindings.Library.verify({ ...library, index: () => new Map([["Dune", "not a book"]]) }), "a wrong map value from JavaScript must fail");
-    throws((error) => error instanceof PolyGlueError, () => bindings.Library.verify({ ...library, merge: () => [1n] }), "a JavaScript array is not a set result");
+    check(api.Library.verify(library) === 7, "C++ must accept the JavaScript library");
+    throws((error) => error instanceof PolyGlueError, () => api.Library.verify({ ...library, index: () => new Map([["Dune", "not a book"]]) }), "a wrong map value from JavaScript must fail");
+    throws((error) => error instanceof PolyGlueError, () => api.Library.verify({ ...library, merge: () => [1n] }), "a JavaScript array is not a set result");
 }
 
-export async function verifyInterop(createModule, api) {
+export async function verifyInterop(api) {
     verifyConstants(api);
 
-    const bindings = await api.loadBindings(createModule);
-    verifyNativeChecker(api, bindings.Checker.create());
-    verifyJavaScriptChecker(api, bindings);
-    const planner = bindings.Planner.create();
+    verifyNativeChecker(api, api.Checker.create());
+    verifyJavaScriptChecker(api);
+    const planner = api.Planner.create();
     verifyNativePlanner(api, planner);
-    verifyJavaScriptPlanner(api, bindings);
+    verifyJavaScriptPlanner(api);
     await verifyCollection(api, planner);
-    verifyNativeLibrary(api, bindings.Library.create());
-    verifyJavaScriptLibrary(api, bindings);
+    verifyNativeLibrary(api, api.Library.create());
+    verifyJavaScriptLibrary(api);
 }
 
 // Hands a JavaScript planner to C++, which returns it inside a variant, and drops the proxy without releasing it.

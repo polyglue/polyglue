@@ -1,5 +1,4 @@
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:isolate';
 
 import 'package:arithmetic/arithmetic.dart';
@@ -28,21 +27,20 @@ void rejects(PolyGlueStatus status, void Function() operation) {
   throw StateError('Expected the call to fail with status $status');
 }
 
-Future<BigInt> verifyWorker(String path) async {
-  final library = DynamicLibrary.open(path);
-  final setNative = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_set_native');
-  final bindings = NativeBindings.attach(library);
+// A new isolate attaches to the app binary on its own first call. The main isolate closed, which cleared the slot it set.
+Future<BigInt> verifyWorker() async {
+  final setNative = PolyGlue.library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_set_native');
+  check(!ServiceRegistry.contains<Probe>(), 'Closing PolyGlue clears the slots Dart set');
   check(setNative() == 0, 'C++ sets the probe for the worker isolate');
 
   try {
-    return bindings.services.get<Probe>().select((BigInt.one << 64) - BigInt.one);
+    return ServiceRegistry.get<Probe>().select((BigInt.one << 64) - BigInt.one);
   } finally {
-    await bindings.services.close();
-    bindings.close();
+    await PolyGlue.close();
   }
 }
 
-Future<BigInt> runWorker(String path) => Isolate.run(() => verifyWorker(path));
+Future<BigInt> runWorker() => Isolate.run(verifyWorker);
 
 Future<void> waitFor(bool Function() condition, String message) async {
   final deadline = DateTime.now().add(const Duration(seconds: 10));
@@ -83,9 +81,9 @@ void verifyNativeProbe(Probe proxy, BigInt signedMin, BigInt signedMax, BigInt u
 }
 
 // Dart and C++ take turns setting the probe service. Every caller reaches the latest one, and observers hear each change.
-Future<void> main(List<String> args) async {
-  final path = File(args.single).resolveSymbolicLinksSync();
-  final library = DynamicLibrary.open(path);
+Future<void> main() async {
+  await PolyGlue.load();
+  final library = PolyGlue.library;
   final setNative = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_set_native');
   final verifyFromNative = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_service_verify');
   final foreignCall = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_foreign_call');
@@ -97,51 +95,42 @@ Future<void> main(List<String> args) async {
   final signedMax = highBit - BigInt.one;
   final unsignedMax = (BigInt.one << 64) - BigInt.one;
   final provider = CheckingProvider(signedMin, signedMax, unsignedMax, highBit);
-  final bindings = NativeBindings.attach(library);
-  final services = bindings.services;
   var signals = 0;
-  final subscription = services.observe<Probe>().listen((_) => signals++);
+  final subscription = ServiceRegistry.observe<Probe>().listen((_) => signals++);
   await waitFor(() => signals == 1, 'Observing must emit once at the start');
 
-  check(!services.contains<Probe>(), 'The probe slot starts empty');
-  final probe = services.get<Probe>();
+  check(!ServiceRegistry.contains<Probe>(), 'The probe slot starts empty');
+  final probe = ServiceRegistry.get<Probe>();
   rejects(PolyGlueStatus.missingService, probe.reset);
 
   check(setNative() == 0, 'C++ sets the service');
   await waitFor(() => signals == 2, 'The C++ set must signal observers');
   verifyNativeProbe(probe, signedMin, signedMax, unsignedMax);
 
-  services.set<Probe>(provider);
+  ServiceRegistry.set<Probe>(provider);
   await waitFor(() => signals == 3, 'Setting the service must signal observers');
-  check(services.contains<Probe>(), 'The Dart probe fills the slot');
+  check(ServiceRegistry.contains<Probe>(), 'The Dart probe fills the slot');
   probe.reset();
   check(provider.resets == 1, 'Dart reaches its own service through the slot');
-  check(verifyFromNative(bindings.attachment) == 0, 'C++ reaches the Dart service while Dart calls into native code');
+  check(verifyFromNative(PolyGlue.attachment) == 0, 'C++ reaches the Dart service while Dart calls into native code');
   check(provider.resets == 2, 'The C++ call must reach the Dart service');
   check(foreignCall() != 0 && provider.resets == 2, 'A foreign thread must never enter the Dart service');
 
-  services.notify<Probe>();
+  ServiceRegistry.notify<Probe>();
   await waitFor(() => signals == 4, 'Notify must signal observers');
 
   check(setNative() == 0, 'C++ replaces the service');
   await waitFor(() => signals == 5, 'The second C++ set must signal observers');
   check(probe.select(unsignedMax) == signedMax, 'Every caller reaches the latest implementation');
 
-  services.set<Probe>(provider);
+  ServiceRegistry.set<Probe>(provider);
   await waitFor(() => signals == 6, 'The second Dart set must signal observers');
   await subscription.cancel();
-  rejects(PolyGlueStatus.drainPending, bindings.close);
-  await services.close();
-  rejects(PolyGlueStatus.staleHandle, probe.reset);
-  await bindings.drainCallbacks().timeout(const Duration(seconds: 10));
-  bindings.close();
+  await PolyGlue.close().timeout(const Duration(seconds: 10));
+  rejects(PolyGlueStatus.closedContext, probe.reset);
+  rejects(PolyGlueStatus.closedContext, () => ServiceRegistry.contains<Probe>());
 
-  final observer = NativeBindings.attach(library);
-  check(!observer.services.contains<Probe>(), 'Closing the Dart services clears the slots Dart set');
-  await observer.services.close();
-  observer.close();
-
-  final workerValue = await runWorker(path);
+  final workerValue = await runWorker();
   check(workerValue == signedMax, 'An independent Dart isolate must preserve exact 64-bit values');
   print('Dart native interop passed');
   print('Dart service slots passed');

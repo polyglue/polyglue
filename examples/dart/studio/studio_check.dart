@@ -1,4 +1,3 @@
-import 'dart:ffi';
 import 'dart:io';
 
 import 'package:studio/studio.dart';
@@ -92,10 +91,7 @@ Future<void> checkCollection() async {
   check(garbage.isNotEmpty, 'The check allocated garbage');
 }
 
-Future<void> main(List<String> args) async {
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
-  final bindings = NativeBindings.attach(library);
-
+Future<void> main() async {
   try {
     checkTime();
     checkRelease();
@@ -144,10 +140,8 @@ Future<void> main(List<String> args) async {
     check(sorted.map((tag) => tag.label).join(',') == 'light,middle,heavy', 'C++ passes a list of records to a Dart implementation and receives its list');
     check(studio.flipWith(DartSorter(), ShapeLabel('abc')) == ShapeCircle(Tag('abc', 3)), 'C++ passes a variant and a date to Dart and receives a variant');
     check(studio.flipWith(DartSorter(), const ShapeEmpty()) == const ShapeEmpty(), 'A case without payload crosses both ways');
-
-    await bindings.drainCallbacks();
   } finally {
-    bindings.close();
+    await PolyGlue.close();
   }
 
   stdout.writeln('Dart variants, dates and lists of records passed');

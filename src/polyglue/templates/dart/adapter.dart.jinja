@@ -28,7 +28,12 @@ import '{{ profile.source(referenced.c_name) }}';
 {% endif %}
 import '{{ profile.source(referenced.c_name, "_adapter") }}';
 {% endfor %}
+{% if interface.statics or (not call_only and profile.exchanges_any(interface)) %}
+import 'service_registry.dart';
+{% endif %}
+{% if not interface.pure_static %}
 import 'package:polyglue_support/dart_bridge.dart';
+{% endif %}
 {% if profile.uses_exchange(interface) %}
 import 'package:polyglue_support/polyglue_exchange.dart';
 {% endif %}
@@ -80,7 +85,7 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
 {% for operation in interface.operations if not operation.async_contract %}
             case {{ interface.operations.index(operation) }}:
 {% if profile.exchanges(operation) %}
-                final polyglueExchange = PolyGlueExchange.implementation(DartBridge.current);
+                final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);
 {% endif %}
 {% set call %}provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %}){% endset %}
 {% if profile.receives_callbacks(operation) %}
@@ -112,7 +117,7 @@ DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
 {% for operation in interface.operations if operation.async_contract %}
             case {{ interface.operations.index(operation) }}:
 {% if profile.exchanges(operation) %}
-                final polyglueExchange = PolyGlueExchange.implementation(DartBridge.current);
+                final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);
 {% endif %}
 {% if operation.result.c_name != "void" %}
                 final value = await provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
@@ -136,7 +141,7 @@ DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
 {% for operation in interface.statics %}
 
 {{ profile.type(operation.result) }} {{ profile.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
-    final bridge = DartBridge.current;
+    final bridge = polyglueModuleBridge;
 {{ body(operation, "bridge.invokeStatic('polyglue_dart_invoke_" ~ operation.function ~ "', ", "bridge") | trim | indent(4, first=true) }}
 }
 {% endfor %}

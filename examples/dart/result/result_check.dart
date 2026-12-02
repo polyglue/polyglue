@@ -1,5 +1,4 @@
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:auth/auth.dart';
@@ -17,16 +16,14 @@ void check(bool condition, String message) {
   }
 }
 
-Future<void> main(List<String> args) async {
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
+Future<void> main() async {
+  final library = PolyGlue.library;
   final setLogin = library.lookupFunction<_SetNative, _SetDart>('polyglue_fixture_set_login');
   final verify = library.lookupFunction<_VerifyNative, _VerifyDart>('polyglue_fixture_verify_proof');
-  final bindings = NativeBindings.attach(library);
-  final services = bindings.services;
 
   try {
     PolyGlueError.check(setLogin());
-    final login = services.get<LoginService>();
+    final login = ServiceRegistry.get<LoginService>();
     const email = 'u\u0000sé💡@example.org';
     final accepted = await login.login(email, 'test').timeout(const Duration(seconds: 10));
     final rejected = await login.login(email, '').timeout(const Duration(seconds: 10));
@@ -46,10 +43,10 @@ Future<void> main(List<String> args) async {
       check(error.status == PolyGlueStatus.providerFailed, 'Unexpected invocation status');
     }
 
-    services.set<LoginProof>(ProofProvider());
-    PolyGlueError.check(verify(bindings.attachment));
+    ServiceRegistry.set<LoginProof>(ProofProvider());
+    PolyGlueError.check(verify(PolyGlue.attachment));
 
-    final client = services.get<LoginProof>();
+    final client = ServiceRegistry.get<LoginProof>();
     final original = Uint8List.fromList([255, 0, 128]);
     final first = client.verify(original);
     final second = client.verify(original);
@@ -57,8 +54,6 @@ Future<void> main(List<String> args) async {
     check(first.isSuccess && first.value[0] == 255, 'Expected independent binary payload');
     check(first == second && first.hashCode == second.hashCode, 'Expected structural binary equality');
   } finally {
-    await services.close();
-    await bindings.drainCallbacks();
-    bindings.close();
+    await PolyGlue.close();
   }
 }

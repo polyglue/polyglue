@@ -49,12 +49,7 @@ function nativePlay(wasm, url) {
 }
 
 // The C++ core starts with its silent player, and JavaScript controls and watches it. In a browser, JavaScript then sets a real player that C++ also controls.
-export async function verifyInterop(createModule, { MediaPlayer, PlayerStatus, loadBindings }) {
-    let wasm;
-    const { services } = await loadBindings(async (options) => {
-        wasm = await createModule(options);
-        return wasm;
-    });
+export async function verifyInterop({ MediaPlayer, PlayerStatus, ServiceRegistry: services }, wasm) {
     check(wasm._player_fixture_start() === 0, "The C++ core starts");
 
     let signals = 0;

@@ -27,7 +27,7 @@ def test_wasm_derived_interfaces_call_inherited_operations_and_cast_down_through
     # A derived provider table embeds its base tables, and its own entries dispatch from the root interface's operations to its own.
     assert "{ {POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, { {POLYGLUE_ABI_VERSION, sizeof(zoo_named_table)}, provideZooDogZooNamedName }, provideZooDogZooAnimalLegs }," in cpp
     assert "return polyglue_provider_supports(token, zoo_dog_contract(), sizeof(zoo_dog_table));" in cpp
-    assert 'export const Dog = globalThis.Object.freeze({ name: "Dog", cast: (value) => polyglueCastDog(value) });' in js
+    assert 'export const Dog = globalThis.Object.freeze({\n    name: "Dog",\n    cast: (value) => polyglueCastDog(value),\n    [polyglueServiceKey]: globalThis.Object.freeze({ name: "Dog", suffix: "zoo_dog", dispatch: polyglueDispatchDog, proxy: polyglueProxyDog, bridge: polyglueModuleBridge }),\n});' in js
     assert 'return owner.bridge.supports("_polyglue_wasm_supports_zoo_dog", owner.retained) ? polyglueProxyDog(owner.bridge, owner.retained) : null;' in js
     assert 'return typeof value.name === "function" && typeof value.legs === "function" && typeof value.bark === "function" ? value : null;' in js
     assert '"_polyglue_wasm_invoke_zoo_named_name"' in js.split("function polyglueProxyDog(")[1].split("function polyglueAdoptDog(")[0]

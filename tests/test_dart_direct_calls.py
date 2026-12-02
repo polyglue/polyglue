@@ -42,7 +42,7 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
     greeter_adapter = (src / "greetings_greeter_adapter.dart").read_text(encoding="utf-8")
     listener = (src / "greetings_listener.dart").read_text(encoding="utf-8")
     listener_adapter = (src / "greetings_listener_adapter.dart").read_text(encoding="utf-8")
-    bindings = (src / "native_bindings.dart").read_text(encoding="utf-8")
+    bindings = (src / "service_registry.dart").read_text(encoding="utf-8")
     glue = (tmp_path / "dart/greetings-dart.cpp").read_text(encoding="utf-8")
 
     assert body(greeter) == "export 'greetings_greeter_adapter.dart' show Greeter;\n"
@@ -61,7 +61,7 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
     assert "import 'greetings_listener_adapter.dart';" in listener
     assert "owner = exchange.bridge.bindProvider('polyglue_dart_bind_greetings_listener', dispatchListener(value));" in listener_adapter
     assert "polyglueReadListener" not in listener_adapter
-    assert "if (T == Listener) {" in bindings and "if (T == Greeter) {\n            _bridge.setService" not in bindings
+    assert "if (T == Listener) {" in bindings and "if (T == Greeter) {\n            polyglueModuleBridge.setService" not in bindings
     assert "import 'greetings_greeter.dart';" not in bindings
     assert "polyglue_dart_invoke_greetings_greeter_create(polyglue_dart::Attachment* attachment, const std::uint64_t* arguments" in glue
     assert "greetings_greeter_version(&value, details);" in glue

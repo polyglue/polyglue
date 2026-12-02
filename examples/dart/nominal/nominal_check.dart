@@ -1,5 +1,4 @@
 import 'dart:ffi';
-import 'dart:io';
 
 import 'package:modes/modes.dart';
 
@@ -27,13 +26,11 @@ void rejects(PolyGlueStatus status, void Function() operation) {
   throw StateError('Expected the call to fail with status $status');
 }
 
-Future<void> main(List<String> args) async {
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
+Future<void> main() async {
+  final library = PolyGlue.library;
   final setNative = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_set_native');
   final nativeVerify = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_verify');
   final nativeRejectWords = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_reject_words');
-  final bindings = NativeBindings.attach(library);
-  final services = bindings.services;
 
   try {
     final access = Access.Read | Access.Remote;
@@ -45,20 +42,18 @@ Future<void> main(List<String> args) async {
     rejects(PolyGlueStatus.invalidArgument, () => Mode.fromRawValue(42));
 
     check(setNative() == 0, 'C++ sets the configuration service');
-    final configuration = services.get<Configuration>();
+    final configuration = ServiceRegistry.get<Configuration>();
     final input = Envelope(Settings(Mode.Default, access));
     final returned = configuration.configure(input);
     check(returned == input && returned.hashCode == input.hashCode, 'Nested enums and flags survive a native round trip');
     check(configuration.select(Mode.Default, Access.None) == Mode.Current, 'Empty flags survive a direct call');
     rejects(PolyGlueStatus.invalidDescriptor, configuration.invalidResult);
-    check(nativeRejectWords(bindings.attachment) == 0, 'FFI rejects oversized nominal words before narrowing');
+    check(nativeRejectWords(PolyGlue.attachment) == 0, 'FFI rejects oversized nominal words before narrowing');
 
-    services.set<Configuration>(CheckingConfiguration());
-    check(nativeVerify(bindings.attachment) == 0, 'C++ calls the Dart provider with direct and nested nominal values');
+    ServiceRegistry.set<Configuration>(CheckingConfiguration());
+    check(nativeVerify(PolyGlue.attachment) == 0, 'C++ calls the Dart provider with direct and nested nominal values');
   } finally {
-    await services.close();
-    await bindings.drainCallbacks();
-    bindings.close();
+    await PolyGlue.close();
   }
 
   print('Dart enum and flags interop passed');

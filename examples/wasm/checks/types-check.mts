@@ -1,10 +1,9 @@
-import { Access, Book, Denial, Event, Failure, Holder, MODES, Mode, NAMES, PolyGlueDate, PolyGlueTimestamp, SMALLEST, Shape, Shelf, loadBindings } from "./bundle/checks.mjs";
-import type { Bindings, Checker, Library, Planner } from "./bundle/checks.mjs";
+import { Access, Book, Checker, Denial, Event, Failure, Holder, Library, MODES, Mode, NAMES, Planner, PolyGlue, PolyGlueDate, PolyGlueTimestamp, SMALLEST, ServiceRegistry, Shape, Shelf } from "./bundle/checks.mjs";
 
 // A result is a discriminated union, so TypeScript reaches the value or the error only after checking ok.
-export async function check(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<number> {
-    const bindings: Bindings = await loadBindings(createModule);
-    const checker: Checker = bindings.Checker.create();
+export async function check(): Promise<number> {
+    await PolyGlue.load();
+    const checker: Checker = Checker.create();
     const modes: ReadonlyArray<Mode> = checker.modes([Mode.On, Mode.Auto]);
     const access: ReadonlyArray<Access> = checker.access([Access.Read, Access.combine(Access.Write, Access.Remote)]);
     const login = checker.login("ana");
@@ -29,7 +28,7 @@ export async function check(createModule: (options: Record<string, unknown>) => 
         login: () => ({ ok: false, error: Denial.Expired }),
         reset: () => ({ ok: true }),
     };
-    total += bindings.Checker.verify(implementation);
+    total += Checker.verify(implementation);
 
     const failed: ReturnType<Checker["login"]> = { ok: false, error: Denial.Locked };
     // @ts-expect-error A failure result has no value.
@@ -42,12 +41,12 @@ export async function check(createModule: (options: Record<string, unknown>) => 
     checker.modes([5]);
     const smallest: bigint = SMALLEST;
     const first: Mode | undefined = MODES[0];
-    return total + Number(smallest > 0n) + (first ?? 0) + missing + Number(untagged.ok) + (await planShapes(bindings)) + shelve(bindings);
+    return total + Number(smallest > 0n) + (first ?? 0) + missing + Number(untagged.ok) + (await planShapes()) + shelve();
 }
 
 // A variant is a discriminated union on its tag, a date is a calendar wrapper and a timestamp and a duration are bigint.
-async function planShapes(bindings: Bindings): Promise<number> {
-    const planner: Planner = bindings.Planner.create();
+async function planShapes(): Promise<number> {
+    const planner: Planner = Planner.create();
     const event = new Event("launch", new PolyGlueDate(2000, 2, 29), PolyGlueTimestamp.fromDate(new Date(0)), 5n, Shape.Circle(1.5), { previous: Shape.Point() });
     const next: Event = planner.next(event);
     const shape: Shape = planner.grow(Shape.Badge(new Failure(1, "x")));
@@ -83,8 +82,8 @@ async function planShapes(bindings: Bindings): Promise<number> {
 }
 
 // A list of records is a read-only array, a set and a map are read-only collections, and overloads keep their JavaScript names.
-function shelve(bindings: Bindings): number {
-    const library: Library = bindings.Library.create();
+function shelve(): number {
+    const library: Library = Library.create();
     const book = new Book("Dune", new Set(["sf"]), new Map([["ana", 5]]), { note: null });
     const shelf: Shelf = library.arrange(new Shelf("top", [book], [1, null], [[1]]));
     const books: ReadonlyArray<Book> = shelf.books;

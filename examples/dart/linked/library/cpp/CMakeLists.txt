@@ -16,7 +16,10 @@ set_source_files_properties(desk.cpp "${POLYGLUE_LIBRARY_CPP_BUNDLE}/library.cpp
 set_source_files_properties("${POLYGLUE_SHELF_DART_BUNDLE}/shelf-dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_SHELF_DART_BUNDLE}/include")
 set_source_files_properties("${POLYGLUE_LIBRARY_DART_BUNDLE}/library-dart.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_LIBRARY_DART_BUNDLE};${POLYGLUE_SHELF_DART_BUNDLE}/include")
 target_link_libraries(linked-dart PRIVATE polyglue::cpp polyglue::dart)
-set_target_properties(linked-dart PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+set_target_properties(linked-dart PROPERTIES OUTPUT_NAME linked_native CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+if(APPLE)
+    set_target_properties(linked-dart PROPERTIES FRAMEWORK TRUE MACOSX_FRAMEWORK_IDENTIFIER dev.polyglue.linked-dart)
+endif()
 
 if(MSVC)
     target_compile_options(linked-dart PRIVATE /W4 /WX)

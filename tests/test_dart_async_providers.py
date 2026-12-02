@@ -20,7 +20,7 @@ def test_dart_async_providers_queue_native_operations_for_the_isolate_event_loop
     Compiler.from_file(EXAMPLES / "courier/module.yaml").generate("dart", tmp_path / "dart")
     src = tmp_path / "dart/dart/lib/src"
     adapter = (src / "courier_fetcher_adapter.dart").read_text(encoding="utf-8")
-    library = (src / "native_bindings.dart").read_text(encoding="utf-8")
+    library = (src / "service_registry.dart").read_text(encoding="utf-8")
     bridge = (tmp_path / "dart/courier-dart.cpp").read_text(encoding="utf-8")
     dispatch = adapter[adapter.index("DartDispatch dispatchFetcher") : adapter.index("DartStart startFetcher")]
     start = adapter[adapter.index("DartStart startFetcher") : adapter.index("Fetcher makeFetcherProxy")]
@@ -31,7 +31,7 @@ def test_dart_async_providers_queue_native_operations_for_the_isolate_event_loop
     assert "case 0:\n                final value = await provider.fetch(inputValues.readText(0));\n                writeParcel(value, output, 0, outputValues, PolyGlueStatus.invalidDescriptor);" in start
     assert "case 2:\n                await provider.rest();\n                return;" in start
     assert "case 3:" not in start
-    assert "_bridge.setService('polyglue_dart_service_set_courier_fetcher', dispatchFetcher(provider), startFetcher(provider));" in library
+    assert "polyglueModuleBridge.setService('polyglue_dart_service_set_courier_fetcher', dispatchFetcher(provider), startFetcher(provider));" in library
     assert "auto job = polyglue_dart::Job::create(0, completion, execution, 1, true, 2, true, finishCourierFetcherFetch);" in bridge
     assert "return static_cast<const polyglue_dart::Provider*>(cookie)->enqueue(std::move(job));" in bridge
     assert "return courier_fetcher_fetch_fail(job.completion(), polyglue_dart::Job::terminal(status));" in bridge
@@ -47,7 +47,7 @@ def test_dart_async_providers_release_transferred_results_and_mark_tagged_result
     adapter = (tmp_path / "dart/dart/lib/src/demo_office_adapter.dart").read_text(encoding="utf-8")
     bridge = (tmp_path / "dart/demo-dart.cpp").read_text(encoding="utf-8")
 
-    assert "final polyglueExchange = PolyGlueExchange.implementation(DartBridge.current);\n                final value = await provider.open();\n                polyglueWriteTicket(polyglueExchange, value, output, 0);" in adapter
+    assert "final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);\n                final value = await provider.open();\n                polyglueWriteTicket(polyglueExchange, value, output, 0);" in adapter
     assert "const auto released = polyglue_provider_release(value);\n        return completed != POLYGLUE_OK ? completed : released;" in bridge
     assert bridge.count("job->output()[0] = 2;") == 2
 
@@ -58,7 +58,7 @@ def test_dart_callbacks_are_functions_lent_to_native_code_and_closed_after_a_dar
     declaration = (src / "courier_progress.dart").read_text(encoding="utf-8")
     callback = (src / "courier_progress_adapter.dart").read_text(encoding="utf-8")
     sorter = (src / "courier_sorter_adapter.dart").read_text(encoding="utf-8")
-    library = (src / "native_bindings.dart").read_text(encoding="utf-8")
+    library = (src / "service_registry.dart").read_text(encoding="utf-8")
     bridge = (tmp_path / "dart/courier-dart.cpp").read_text(encoding="utf-8")
 
     assert "typedef Progress = bool Function(int done, int total);" in declaration
@@ -77,3 +77,12 @@ def test_dart_implementations_receive_only_scoped_callbacks(tmp_path):
 
     with pytest.raises(SemanticError, match="A Dart implementation receives only scoped callbacks"):
         Compiler.from_file(project(tmp_path / "project", source)).generate("dart", tmp_path / "dart")
+
+
+# A call-only interface with async operations still crosses as a reference, so its reader and writer take the per-call exchange and its adapter imports it.
+def test_dart_call_only_async_adapters_import_the_exchange(tmp_path):
+    Compiler.from_file(EXAMPLES / "wasm/tasks/module.yaml").generate("dart", tmp_path / "dart")
+    adapter = (tmp_path / "dart/dart/lib/src/tasks_worker_adapter.dart").read_text(encoding="utf-8")
+
+    assert "import 'package:polyglue_support/polyglue_exchange.dart';" in adapter
+    assert "void polyglueWriteWorker(PolyGlueExchange exchange, Worker value, Pointer<Uint64> words, int offset) {" in adapter

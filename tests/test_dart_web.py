@@ -24,9 +24,10 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     journal = (lib / "src/web/journal_journal.dart").read_text(encoding="utf-8")
     listener = (lib / "src/web/journal_listener.dart").read_text(encoding="utf-8")
     setup = (lib / "src/web/journal_setup.dart").read_text(encoding="utf-8")
-    bindings = (lib / "src/web/native_bindings.dart").read_text(encoding="utf-8")
+    bindings = (lib / "src/web/service_registry.dart").read_text(encoding="utf-8")
 
-    assert "export 'src/native_bindings.dart' if (dart.library.js_interop) 'src/web/native_bindings.dart';" in barrel
+    assert "export 'src/service_registry.dart' if (dart.library.js_interop) 'src/web/service_registry.dart' show ServiceRegistry;" in barrel
+    assert "export 'package:polyglue_support/polyglue.dart' if (dart.library.js_interop) 'package:polyglue_support/web_polyglue.dart';" in barrel
     assert "export 'package:polyglue_support/dart_attachment.dart' if (dart.library.js_interop) 'package:polyglue_support/web_platform.dart';" in barrel
     assert "export 'src/journal_entry.dart' if (dart.library.js_interop) 'src/web/journal_entry.dart' show Entry;" in barrel
     assert "export 'src/journal_tone.dart';" in barrel
@@ -40,8 +41,10 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     assert "'heard': ((JSAny? entry) {" in listener
     assert "bridge.fail(error);" in listener
     assert "import 'dart:js_interop';" not in setup
-    assert "_bridge.call(_bridge.services, 'set', [_bridge.token('Clock'), polyglueWebLendClock(_bridge, implementation as Clock)]);" in bindings
-    assert "if (T == Archive) {\n            return polyglueWebAdoptArchive(_bridge, reference);" in bindings
+    assert "WebBridge get polyglueModuleBridge => PolyGlue.bridge('journal');" in bindings
+    assert "bridge.setService('Clock', polyglueWebLendClock(bridge, implementation as Clock));" in bindings
+    assert "if (T == Archive) {\n            return polyglueWebAdoptArchive(bridge, reference);" in bindings
+    assert "final bridge = polyglueModuleBridge;\n    final result = bridge.call(bridge.token('Journal'), 'create', [owner.toJS]);" in journal
 
 
 def test_a_native_only_package_exports_only_its_native_files(tmp_path):

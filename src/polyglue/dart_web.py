@@ -106,7 +106,7 @@ class DartWebProfile:
         record_template = environment.get_template("dart/record.dart.jinja")
         interface_template = environment.get_template("dart/web/interface.dart.jinja")
         members = plan.enum_member_names
-        files = {"dart/lib/src/web/native_bindings.dart": environment.get_template("dart/web/bindings.dart.jinja").render(web=self, plan=plan).encode("utf-8")}
+        files = {"dart/lib/src/web/service_registry.dart": environment.get_template("dart/web/bindings.dart.jinja").render(web=self, plan=plan).encode("utf-8")}
 
         for record in plan.records:
             add_output_file(files, f"dart/lib/src/web/{record.type.c_name}.dart", record_template.render(record=record, profile=self.profile, web=self, members=members), self.profile.span)

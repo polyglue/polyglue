@@ -1,5 +1,4 @@
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:async_example/async_example.dart';
@@ -20,18 +19,16 @@ Future<void> rejects(PolyGlueStatus status, Future<void> Function() operation) a
   throw StateError('Expected PolyGlue status $status');
 }
 
-Future<void> main(List<String> args) async {
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
+Future<void> main() async {
+  final library = PolyGlue.library;
   final setMessages = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_fixture_set_messages');
   final setSensor = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_fixture_set_sensor');
   final finish = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_fixture_finish');
-  final bindings = NativeBindings.attach(library);
-  final services = bindings.services;
   const text = 'é\u0000💡';
 
   try {
     PolyGlueError.check(setSensor());
-    final sensor = services.get<Sensor>();
+    final sensor = ServiceRegistry.get<Sensor>();
     check(sensor.count() == 1, 'Synchronous method in mixed interface changed');
     final id = BigInt.parse('18446744073709551615');
     final calibrated = await sensor.calibrate(Reading(id, 1), 2);
@@ -39,10 +36,9 @@ Future<void> main(List<String> args) async {
     await sensor.reset();
 
     PolyGlueError.check(setMessages());
-    await checkMessages(services.get<Messages>(), finish, text).timeout(const Duration(seconds: 10));
+    await checkMessages(ServiceRegistry.get<Messages>(), finish, text).timeout(const Duration(seconds: 10));
   } finally {
-    await services.close();
-    bindings.close();
+    await PolyGlue.close();
   }
 }
 

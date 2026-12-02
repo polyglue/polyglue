@@ -10,4 +10,4 @@ target_include_directories(accounts-wasm PRIVATE "${POLYGLUE_DOMAIN_WASM}/includ
 target_link_libraries(accounts-wasm PRIVATE polyglue::wasm)
 target_compile_options(accounts-wasm PRIVATE -Wall -Wextra -Werror)
 target_link_options(accounts-wasm PRIVATE --no-entry -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8)
-set_target_properties(accounts-wasm PROPERTIES SUFFIX ".mjs" CXX_EXTENSIONS OFF)
+set_target_properties(accounts-wasm PROPERTIES OUTPUT_NAME accounts_native SUFFIX ".mjs" CXX_EXTENSIONS OFF)

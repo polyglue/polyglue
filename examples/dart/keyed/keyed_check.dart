@@ -1,4 +1,3 @@
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -49,10 +48,7 @@ void checkDuplicates() {
   check(distinctSet(['a', 'b']).length == 2 && throws<UnsupportedError>(() => distinctSet(['a']).add('b')), 'Distinct keys build a set that cannot change');
 }
 
-Future<void> main(List<String> args) async {
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
-  final bindings = NativeBindings.attach(library);
-
+Future<void> main() async {
   try {
     checkDuplicates();
     final keeper = Keeper.create();
@@ -82,10 +78,8 @@ Future<void> main(List<String> args) async {
     check(kept.length == 2 && kept.contains(Color.Red) && kept.contains(Color.Green), 'C++ passes a set to a Dart implementation and receives its set');
 
     check(keeper.findById(42) == 'id 42' && keeper.findByName('four') == 4, 'Each overload has its own Dart name');
-
-    await bindings.drainCallbacks();
   } finally {
-    bindings.close();
+    await PolyGlue.close();
   }
 
   stdout.writeln('Dart sets, maps and overloads passed');

@@ -88,7 +88,7 @@ def test_enum_only_artifact_digest_tracks_assignments_but_not_declaration_order(
     assert contract_words(compiler.validate("dart")) != original
 
 
-@pytest.mark.parametrize("source", ["record NativeBindings { id: int64; }", "record Value { hashCode: int32; }", "interface Probe { toString(): int32; }", "enum NativeBindings { Default = 0 }", "record FieldValue { id: uint64 = 1; }"])
+@pytest.mark.parametrize("source", ["record PolyGlue { id: int64; }", "record Value { hashCode: int32; }", "interface Probe { toString(): int32; }", "enum PolyGlue { Default = 0 }", "record FieldValue { id: uint64 = 1; }"])
 def test_dart_rejects_generated_name_collisions_before_publication(tmp_path, source):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
@@ -141,12 +141,13 @@ def test_dart_async_consumers_use_the_shared_native_contract(tmp_path):
     assert (dart / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
     bindings = dart / "dart/lib/src"
     interface = (bindings / "demo_probe.dart").read_text(encoding="utf-8")
-    library = (bindings / "native_bindings.dart").read_text(encoding="utf-8")
+    library = (bindings / "service_registry.dart").read_text(encoding="utf-8")
     adapter = (bindings / "demo_probe_adapter.dart").read_text(encoding="utf-8")
     bridge = (dart / "demo-dart.cpp").read_text(encoding="utf-8")
     assert "Future<Payload> send(Payload payload);" in interface
     assert "Future<void> reset();" in interface
-    assert "return makeProbeProxy(_bridge, owner);" in library
+    assert "return makeProbeProxy(polyglueModuleBridge, owner);" in library
+    assert "final DartBridge polyglueModuleBridge = PolyGlue.require(const { 'polyglue_dart_check_contract_demo': [" in library
     assert "connectProbe" not in library and "openContext" not in library
     assert "return _bridge.invokeAsync" in adapter
     assert "polyglue_dart_start_demo_probe_send" in bridge

@@ -18,12 +18,7 @@ function rejects(operation, matches) {
     throw new Error("The call was expected to fail");
 }
 
-export async function verifyInterop(createModule, { Access, Configuration, Envelope, Mode, PolyGlueError, PolyGlueStatus, Settings, loadBindings }) {
-    let wasm;
-    const { services } = await loadBindings(async (options) => {
-        wasm = await createModule(options);
-        return wasm;
-    });
+export async function verifyInterop({ Access, Configuration, Envelope, Mode, PolyGlueError, PolyGlueStatus, Settings, ServiceRegistry: services }, wasm) {
     check(wasm._polyglue_fixture_set_service() === 0, "C++ sets its configuration");
     const api = services.get(Configuration);
     const isRangeError = (error) => error instanceof RangeError;

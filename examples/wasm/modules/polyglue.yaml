@@ -1,0 +1,7 @@
+# The accounts app: the domain and accounts modules compile into one app binary, accounts_native.wasm, which PolyGlue loads once.
+project:
+  name: accounts
+  binary: accounts_native
+modules:
+  - domain/module.yaml
+  - accounts/module.yaml

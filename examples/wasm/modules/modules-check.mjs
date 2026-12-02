@@ -7,14 +7,23 @@ function check(result, description) {
     }
 }
 
-// The accounts module imports the domain module's types, and both modules reach one WebAssembly instance.
-const [accountsPath, domainPath, compiledPath] = process.argv.slice(2);
+// The accounts module imports the domain module's types, and both modules reach the one app binary that PolyGlue loads.
+const [accountsPath, domainPath, wasmPath] = process.argv.slice(2);
 const accounts = await import(pathToFileURL(resolve(accountsPath)));
 const domain = await import(pathToFileURL(resolve(domainPath)));
-const { default: createModule } = await import(pathToFileURL(resolve(compiledPath)));
-const bindings = await accounts.loadBindings(createModule);
-const domainBindings = domain.attachBindings(bindings);
-const service = bindings.Accounts.create();
+let early = null;
+
+try {
+    domain.ServiceRegistry.contains(domain.Clock);
+} catch (error) {
+    early = error;
+}
+
+check(early instanceof domain.PolyGlueError && early.status === domain.PolyGlueStatus.NotReady && early.message.includes("module domain"), "A call before PolyGlue.load names its module");
+await accounts.PolyGlue.load(pathToFileURL(resolve(wasmPath)));
+check(accounts.PolyGlue.load(pathToFileURL(resolve(wasmPath))) === accounts.PolyGlue.load(pathToFileURL(resolve(wasmPath))), "Loading again returns the same promise");
+await domain.PolyGlue.load(pathToFileURL(resolve(wasmPath)));
+const service = accounts.Accounts.create();
 const clock = service.clock();
 
 const user = service.find(7n);
@@ -24,19 +33,9 @@ check(service.save(new accounts.Account(new domain.User(2n, "annabel"), domain.R
 check(clock.now() === 1001n && service.stamp(clock) === 10020n, "A C++ domain clock returned by the accounts module goes back to C++");
 check(service.stamp({ now: () => 5n }) === 50n, "A JavaScript domain clock reaches C++ through the accounts module");
 
-domainBindings.services.set(domain.Clock, { now: () => 9n });
-const shared = domainBindings.services.get(domain.Clock);
-check(shared.now() === 9n && service.stamp(shared) === 90n, "The attached domain bindings use the same instance");
-domainBindings.services.clear(domain.Clock);
-
-let rejected = false;
-
-try {
-    domain.attachBindings({});
-} catch (error) {
-    rejected = error instanceof TypeError;
-}
-
-check(rejected, "Only the bindings of a PolyGlue module can be attached");
+domain.ServiceRegistry.set(domain.Clock, { now: () => 9n });
+const shared = accounts.ServiceRegistry.get(domain.Clock);
+check(shared.now() === 9n && service.stamp(shared) === 90n, "Both modules reach the same instance and the same service slots");
+domain.ServiceRegistry.clear(domain.Clock);
 
 console.log("WASM32 modules interop passed");

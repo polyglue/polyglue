@@ -1,6 +1,3 @@
-import 'dart:ffi';
-import 'dart:io';
-
 import 'package:app_library/app_library.dart';
 import 'package:app_shelf/app_shelf.dart' as shelf;
 
@@ -17,10 +14,7 @@ final class DartReader implements shelf.Reader {
 }
 
 // The library module passes the records, enums, flags and interfaces of the shelf module, and one native library holds the glue of both.
-Future<void> main(List<String> args) async {
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
-  final bindings = NativeBindings.attach(library);
-
+Future<void> main() async {
   try {
     final desk = Desk.create();
 
@@ -37,8 +31,7 @@ Future<void> main(List<String> args) async {
     final counts = [TallyInt32(3, 1), TallyInt32(4, 2)];
     check(desk.tally(counts) == TallyInt32(7, 3), 'Each generic instance is its own class named from its arguments');
   } finally {
-    await bindings.drainCallbacks();
-    bindings.close();
+    await PolyGlue.close();
   }
 
   print('Dart linked modules passed');

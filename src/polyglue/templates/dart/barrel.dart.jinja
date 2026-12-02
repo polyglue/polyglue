@@ -1,8 +1,10 @@
 {% if profile.web %}
-export 'src/native_bindings.dart' if (dart.library.js_interop) 'src/web/native_bindings.dart';
+export 'src/service_registry.dart' if (dart.library.js_interop) 'src/web/service_registry.dart' show ServiceRegistry;
+export 'package:polyglue_support/polyglue.dart' if (dart.library.js_interop) 'package:polyglue_support/web_polyglue.dart';
 export 'package:polyglue_support/dart_attachment.dart' if (dart.library.js_interop) 'package:polyglue_support/web_platform.dart';
 {% else %}
-export 'src/native_bindings.dart';
+export 'src/service_registry.dart' show ServiceRegistry;
+export 'package:polyglue_support/polyglue.dart';
 export 'package:polyglue_support/dart_attachment.dart';
 {% endif %}
 {% if profile.uses_field_value %}

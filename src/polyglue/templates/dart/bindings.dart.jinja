@@ -2,7 +2,8 @@
 // Generated code uses the declarations it marks deprecated.
 // ignore_for_file: deprecated_member_use_from_same_package
 
-{% endif %}import 'dart:ffi';
+{% endif %}import 'package:polyglue_support/dart_bridge.dart';
+import 'package:polyglue_support/polyglue.dart';
 
 {% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
 {% if not profile.call_only(interface) %}
@@ -10,44 +11,21 @@ import '{{ interface.c_name }}.dart';
 {% endif %}
 import '{{ interface.c_name }}_adapter.dart';
 {% endfor %}
-import 'package:polyglue_support/dart_attachment.dart';
-import 'package:polyglue_support/dart_bridge.dart';
 
-final class NativeBindings {
-    NativeBindings.attach(DynamicLibrary library) : _bridge = DartBridge(library, const { {% for entry, contract in profile.contracts.items() %}'{{ entry }}': [{% for word in contract %}{{ "0x%016x" | format(word) }}{% if not loop.last %}, {% endif %}{% endfor %}]{% if not loop.last %}, {% endif %}{% endfor %} });
-
-    /// Opens the native library named [name] and attaches to it. The Web implementation takes the same name for the host the page published, so code that opens the bindings by name compiles for both.
-    NativeBindings.open(String name) : this.attach(DynamicLibrary.open(name));
-
-    final DartBridge _bridge;
-
-    /// The service slots of this module, reached from this isolate.
-    late final ServiceRegistry services = ServiceRegistry._(_bridge);
-
-    /// The attachment of this isolate. Native code that calls a Dart service receives it and marks the call with `polyglue::dart::Entry`.
-    Pointer<DartAttachment> get attachment => _bridge.attachment;
-
-    Future<void> drainCallbacks() => _bridge.drainCallbacks();
-    void close() => _bridge.close();
-}
+/// The app binary this module calls through. PolyGlue opens it for this isolate on first use, and this module checks once that the binary was compiled from the same IDL.
+final DartBridge polyglueModuleBridge = PolyGlue.require(const { {% for entry, contract in profile.contracts.items() %}'{{ entry }}': [{% for word in contract %}{{ "0x%016x" | format(word) }}{% if not loop.last %}, {% endif %}{% endfor %}]{% if not loop.last %}, {% endif %}{% endfor %} });
 
 /// Every interface has one service slot in the process runtime. Any layer can set it, the last implementation set wins and every caller reaches it.
-final class ServiceRegistry {
-    ServiceRegistry._(this._bridge);
-
-    final DartBridge _bridge;
-    final _references = <Type, Object>{};
-    final _owners = <ProviderOwner>[];
-
+abstract final class ServiceRegistry {
     /// Sets the implementation every layer reaches, replacing the previous one. Other languages call its synchronous methods only while this isolate is calling into native code. They may start its async methods from any thread, and the isolate runs them on its event loop.
-    void set<T extends Object>(T implementation) {
+    static void set<T extends Object>(T implementation) {
 {% for interface in plan.interfaces if not profile.call_only(interface) and not interface.callback %}
         if (T == {{ interface.cpp_name }}) {
 {% if interface.has_async %}
             final provider = implementation as {{ interface.cpp_name }};
-            _bridge.setService('polyglue_dart_service_set_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(provider), start{{ interface.cpp_name }}(provider));
+            polyglueModuleBridge.setService('polyglue_dart_service_set_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(provider), start{{ interface.cpp_name }}(provider));
 {% else %}
-            _bridge.setService('polyglue_dart_service_set_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(implementation as {{ interface.cpp_name }}));
+            polyglueModuleBridge.setService('polyglue_dart_service_set_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(implementation as {{ interface.cpp_name }}));
 {% endif %}
             return;
         }
@@ -57,53 +35,29 @@ final class ServiceRegistry {
     }
 
     /// The service reaches the current implementation at every call, so it can be obtained before any layer sets it.
-    T get<T extends Object>() {
-        final cached = _references[T];
+    static T get<T extends Object>() => _proxy<T>(polyglueModuleBridge.getService(_symbol<T>('get'))) as T;
 
-        if (cached != null) {
-            return cached as T;
-        }
+    static void clear<T extends Object>() => polyglueModuleBridge.changeService(_symbol<T>('clear'));
 
-        final owner = _bridge.getService(_symbol<T>('get'));
-        _owners.add(owner);
-        final reference = _proxy<T>(owner);
-        _references[T] = reference;
-        return reference as T;
-    }
-
-    void clear<T extends Object>() => _bridge.changeService(_symbol<T>('clear'));
-
-    bool contains<T extends Object>() => _bridge.containsService(_symbol<T>('contains'));
+    static bool contains<T extends Object>() => polyglueModuleBridge.containsService(_symbol<T>('contains'));
 
     /// Tells every observer that the service's data changed. Observers read the new values through its methods.
-    void notify<T extends Object>() => _bridge.changeService(_symbol<T>('notify'));
+    static void notify<T extends Object>() => polyglueModuleBridge.changeService(_symbol<T>('notify'));
 
     /// Emits once when listening starts and after every set, clear and notify. Cancel the subscription to close the observation.
-    Stream<void> observe<T extends Object>() => _bridge.observeService(_symbol<T>('observe'));
+    static Stream<void> observe<T extends Object>() => polyglueModuleBridge.observeService(_symbol<T>('observe'));
 
-    /// Clears the services this isolate set, closes its observations and releases its service references.
-    Future<void> close() async {
-        _references.clear();
-
-        for (final owner in _owners) {
-            owner.release();
-        }
-
-        _owners.clear();
-        await _bridge.closeServices();
-    }
-
-    Object _proxy<T>(ProviderOwner owner) {
+    static Object _proxy<T>(ProviderOwner owner) {
 {% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
         if (T == {{ interface.cpp_name }}) {
-            return make{{ interface.cpp_name }}Proxy(_bridge, owner);
+            return make{{ interface.cpp_name }}Proxy(polyglueModuleBridge, owner);
         }
 
 {% endfor %}
         throw ArgumentError.value(T, 'T', 'Not a service of this module');
     }
 
-    String _symbol<T>(String action) {
+    static String _symbol<T>(String action) {
 {% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
         if (T == {{ interface.cpp_name }}) {
             return 'polyglue_dart_service_${action}_{{ interface.c_name }}';

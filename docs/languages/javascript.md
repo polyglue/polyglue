@@ -76,7 +76,8 @@ add_executable(messages-wasm store.cpp "${bundle}/messages-wasm.cpp")
 target_include_directories(messages-wasm PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/generated/cpp" "${bundle}")
 target_link_libraries(messages-wasm PRIVATE polyglue::wasm)
 target_link_options(messages-wasm PRIVATE --no-entry -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8)
-set_target_properties(messages-wasm PROPERTIES SUFFIX ".mjs")
+# The app binary is named once in the module YAML, by default the module name with _native.
+set_target_properties(messages-wasm PROPERTIES OUTPUT_NAME messages_native SUFFIX ".mjs" RUNTIME_OUTPUT_DIRECTORY "${bundle}")
 ```
 
 Keep the link options as shown. The generated module needs the factory function, `HEAPU8`, `_malloc` and `_free`. Then build.
@@ -87,24 +88,24 @@ emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ```
 
-The build writes `build/messages-wasm.mjs` and `build/messages-wasm.wasm`.
+The build writes the app binary, `messages_native.wasm`, and its Emscripten loader, `messages_native.mjs`, next to the generated module in `generated/wasm`.
 
 ## Load the module
 
-Import the generated module and the Emscripten factory. Pass the factory to `loadBindings`. It starts the WebAssembly module and checks that the compiled adapter matches the generated JavaScript. A mismatch throws a `PolyGlueError`.
+Every module of an app compiles into one app binary. Call `await PolyGlue.load()` once when the app starts, before any other PolyGlue call. It imports the Emscripten loader next to the binary, starts the WebAssembly module and checks the bridge version. Each module checks on its first call that the binary was compiled from the same IDL, and a mismatch throws a `PolyGlueError`.
 
 ```js
-import { Header, Packet, Store, loadBindings } from "./generated/wasm/messages.mjs";
-import createModule from "./build/messages-wasm.mjs";
+import { PolyGlue, ServiceRegistry, Store } from "./generated/wasm/messages.mjs";
 
-let wasm;
-const { services } = await loadBindings(async (options) => {
-    wasm = await createModule(options);
-    return wasm;
-});
+await PolyGlue.load();
+const store = ServiceRegistry.get(Store);
 ```
 
-The small wrapper keeps the module instance in `wasm`, so you can reach your own C++ exports later. `services` holds the service slots of this module instance.
+- The default location is the binary next to the generated module. Pass another one as a string or `URL`, such as `await PolyGlue.load(new URL("./app/messages_native.wasm", import.meta.url))`. A relative location resolves against the folder of the generated module.
+- The second argument passes Emscripten module settings such as `print`. The `polyglue` settings belong to the bridge and are rejected.
+- Await the promise to show progress and handle a failure before the app starts. A missing binary rejects with `PolyGlueStatus.MissingBinary` and names the file, and a failed load can be retried.
+- Loading the same binary again returns the same promise. Another location rejects with `PolyGlueStatus.InvalidState`, and support code of another PolyGlue version rejects with `PolyGlueStatus.IncompatibleAbi`.
+- A call before the load throws `PolyGlueStatus.NotReady`: "PolyGlue is not loaded. Call await PolyGlue.load() before using module messages".
 
 Save this code as `messages/main.mjs`. In Node, run it with `node main.mjs` from the `messages` folder.
 
@@ -112,19 +113,18 @@ In a browser, serve these files from the same origin and run the same code from 
 
 - `generated/wasm/messages.mjs`
 - every `.mjs` file in `generated/wasm/support/wasm/`
-- `build/messages-wasm.mjs`
-- `build/messages-wasm.wasm`, with the content type `application/wasm`
+- `generated/wasm/messages_native.mjs`
+- `generated/wasm/messages_native.wasm`, with the content type `application/wasm`
 
-The generated module imports its helpers from `./support/wasm/`, so keep that folder next to it. The Emscripten module loads its `.wasm` file from its own folder.
+The generated module imports its helpers from `./support/wasm/`, so keep that folder next to it.
 
-TypeScript reads the types from `messages.d.mts` when you import `messages.mjs`. CI checks them with `tsc --strict --target ES2022 --module NodeNext`. Emscripten does not write declarations for its factory, so the examples load the module in a `.mjs` file and pass the typed `Bindings` object to TypeScript code.
+TypeScript reads the types from `messages.d.mts` when you import `messages.mjs`. CI checks them with `tsc --strict --target ES2022 --module NodeNext`.
 
 ```ts
-import type { Bindings } from "./generated/wasm/messages.mjs";
+import { PolyGlue, ServiceRegistry, Store } from "./generated/wasm/messages.mjs";
 
-export function run(bindings: Bindings) {
-    // Set and get services here.
-}
+await PolyGlue.load();
+const reply: string = ServiceRegistry.get(Store).text("hello");
 ```
 
 ## Implement and call an interface
@@ -186,7 +186,7 @@ In JavaScript, call that export, then get the service and call it.
 
 ```js
 wasm._set_cpp_store();
-const store = services.get(Store);
+const store = ServiceRegistry.get(Store);
 
 const packet = store.echo(new Packet(new Uint8Array([1, 2]), new Header("Ada", true)));
 console.log(packet.header.text);
@@ -200,7 +200,7 @@ The last line prints `3n`. A `uint64` result is a `bigint`.
 Implement the interface as a plain JavaScript object and set it as the service.
 
 ```js
-services.set(Store, {
+ServiceRegistry.set(Store, {
     echo: (input) => input,
     text: (input) => input.toUpperCase(),
     binary: (input) => input,
@@ -229,7 +229,7 @@ console.log(wasm._use_javascript_store() === 0);
 
 ### Release native references
 
-An object that a PolyGlue call gives you, such as a C++ object from a factory or the object `services.get` returns, holds a reference to native code. You do not need to free it. When your code no longer uses the object, the garbage collector collects it and PolyGlue releases the native reference.
+An object that a PolyGlue call gives you, such as a C++ object from a factory or the object `ServiceRegistry.get` returns, holds a reference to native code. You do not need to free it. When your code no longer uses the object, the garbage collector collects it and PolyGlue releases the native reference.
 
 Call `release()` only when the object holds something heavy, such as a camera, an open file or a network connection, and you want it freed now instead of whenever the garbage collector runs. This uses the C++ `Greeter` from [Static factories and interface values](#static-factories-and-interface-values).
 
@@ -239,33 +239,32 @@ greeter.greet("Ana");
 greeter.release();
 ```
 
-After `release()`, a call through that object throws `PolyGlueError` whose `status` is `PolyGlueStatus.StaleHandle`. Calling `release()` again does nothing. `services.clear(Store)` empties the slot and releases the JavaScript provider.
+After `release()`, a call through that object throws `PolyGlueError` whose `status` is `PolyGlueStatus.StaleHandle`. Calling `release()` again does nothing. `ServiceRegistry.clear(Store)` empties the slot and releases the JavaScript provider.
 
 The full code that CI runs in Node and Chromium is in [examples/wasm/values](../../examples/wasm/values) and [examples/native-values](../../examples/native-values).
 
 ## Set and use services
 
-Every interface has one service slot for the whole app. Each interface also has a runtime export with the same name, such as `Store`. It is the token for the service. Import it next to `loadBindings`. `bindings.services` reaches the slots.
+Every interface has one service slot for the whole app. Each interface also has a runtime export with the same name, such as `Store`. It is the token for the service. `ServiceRegistry` reaches the slots, and every module of the app shares them.
 
 ```js
-const { services } = bindings;
-services.set(Store, {
+ServiceRegistry.set(Store, {
     echo: (input) => input,
     text: (input) => input.toUpperCase(),
     binary: (input) => input,
     length: (input) => BigInt(new TextEncoder().encode(input).length),
 });
 
-const service = services.get(Store);
+const service = ServiceRegistry.get(Store);
 const reply = service.text("hello");
 ```
 
 `get` returns an object that reaches the implementation in the slot at the time of each call, in whatever language it lives. A call made while the slot is empty throws `PolyGlueError` whose `status` is `PolyGlueStatus.MissingService`. Every failed call's `PolyGlueError` also has `details`, the failing operation, phase and safe message the other side published, or `null`, and its `message` is that safe message. When a JavaScript implementation throws, the caller receives the error's `message`. The last set wins, `clear` empties the slot and never brings back an earlier implementation, and `contains` tells you whether the slot holds an implementation right now.
 
-After the data of your implementation changes, call `services.notify(Store)`. `observe` calls your listener in a microtask after every set, clear and notify, never inside the call that made the change.
+After the data of your implementation changes, call `ServiceRegistry.notify(Store)`. `observe` calls your listener in a microtask after every set, clear and notify, never inside the call that made the change.
 
 ```js
-const observation = services.observe(Store, () => console.log(services.contains(Store)));
+const observation = ServiceRegistry.observe(Store, () => console.log(ServiceRegistry.contains(Store)));
 observation.close();
 ```
 
@@ -570,8 +569,8 @@ interface Store {
 
 ```ts
 const provider: Store = { reset() {} };
-services.set(Store, provider);
-const store = services.get(Store);
+ServiceRegistry.set(Store, provider);
+const store = ServiceRegistry.get(Store);
 store.reset();
 ```
 
@@ -579,7 +578,7 @@ Provider methods must return synchronously. If a JavaScript provider throws or r
 
 ### Static factories and interface values
 
-Mark an interface with the languages that implement it. A `+cpp` interface with a `static` factory is implemented in C++, and JavaScript calls it directly through the object that `loadBindings` returns. A listener marked `+js` can be implemented in JavaScript and passed to C++ as an argument.
+Mark an interface with the languages that implement it. A `+cpp` interface with a `static` factory is implemented in C++, and JavaScript calls it directly through the export of the same name. A listener marked `+js` can be implemented in JavaScript and passed to C++ as an argument.
 
 ```idl
 interface Greeter +cpp {
@@ -594,7 +593,8 @@ interface GreetingListener +cpp +js {
 ```
 
 ```js
-const { Greeter } = await loadBindings(createModule);
+import { Greeter } from "./generated/wasm/greetings.mjs";
+
 const greeter = Greeter.create("Hello");
 const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.text) }, "Ana");
 ```
@@ -605,8 +605,8 @@ const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.
 - A JavaScript implementation can take and return interfaces. It receives a C++ object as a proxy that it may keep. Returning a proxy hands its reference to the caller, so do not use or release it afterwards.
 - A call-only interface such as `Greeter` declares `release()` in TypeScript, because every value of it comes from a PolyGlue call.
 - An interface can also sit inside a record or an optional. The implementations in a record you pass stay bound until the call returns, and a record a call returns holds proxies that the garbage collector releases like any other.
-- An interface with only static operations is an object of functions on the bindings, with no instances and no service slot.
-- The object that `loadBindings` returns, such as `Greeter`, also names the service slot. `services.set` accepts only an interface JavaScript may implement, so TypeScript rejects `services.set(Greeter, ...)` for a `+cpp` interface.
+- An interface with only static operations is an exported object of functions, with no instances and no service slot.
+- The export, such as `Greeter`, also names the service slot. `ServiceRegistry.set` accepts only an interface JavaScript may implement, so TypeScript rejects `ServiceRegistry.set(Greeter, ...)` for a `+cpp` interface.
 
 The full example is [greetings/interop-check.mjs](../../examples/wasm/greetings/interop-check.mjs).
 
@@ -628,7 +628,7 @@ interface Worker +js +cpp {
 ```ts
 const doubled: bigint = await scheduler.twice(21n);
 
-services.set(Worker, {
+ServiceRegistry.set(Worker, {
     async run(job) {
         return `${job.name} x${job.size}`;
     },
@@ -655,7 +655,7 @@ interface HttpClient +cpp {
 🟨 **TypeScript · Fetch With the Shared Client**
 
 ```ts
-const response = await bindings.HttpClient.shared().fetch("https://example.com");
+const response = await HttpClient.shared().fetch("https://example.com");
 ```
 
 The scheduler checks in [tasks/interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs) cover `create()` and `shared()`.
@@ -740,15 +740,15 @@ targets:
   wasm: {include_prefix: app/domain, module: ../domain/domain.mjs}
 ```
 
-`targets.wasm.module` is the specifier the importing module writes in its `import` statement: a package name, or a path relative to the importing bundle. `loadBindings` of the importing module checks the native glue of every module it imports. Reach the other module's own services and static operations with `attachBindings`:
+`targets.wasm.module` is the specifier the importing module writes in its `import` statement: a package name, or a path relative to the importing bundle. Both modules compile into one app binary, named once in the project YAML, and one `PolyGlue.load` serves every module. The importing module also checks the native glue of every module it imports on its first call.
 
 ```ts
-import { Account, loadBindings } from "./accounts/accounts.mjs";
-import { Role, User, attachBindings } from "./domain/domain.mjs";
+import { Account, Accounts, PolyGlue } from "./accounts/accounts.mjs";
+import { Clock, Role, ServiceRegistry, User } from "./domain/domain.mjs";
 
-const bindings = await loadBindings(createModule);
-const domain = attachBindings(bindings);
-const role = bindings.Accounts.create().save(new Account(new User(1n, "ann"), Role.Member));
+await PolyGlue.load();
+const role = Accounts.create().save(new Account(new User(1n, "ann"), Role.Member));
+ServiceRegistry.set(Clock, { now: () => 1n });
 ```
 
 The full example is [modules/modules-check.mjs](../../examples/wasm/modules/modules-check.mjs).
@@ -765,8 +765,8 @@ interface Store {
 ```
 
 ```ts
-services.set(Store, { reset() {} });
-const store = services.get(Store);
+ServiceRegistry.set(Store, { reset() {} });
+const store = ServiceRegistry.get(Store);
 ```
 
 The C functions now use `acme_store` instead of `store`, for example `demo_acme_store_bind` in the module `demo`. `@cpp.name` renames only the C++ class, and the JavaScript names still come from the IDL names.
@@ -785,7 +785,7 @@ const label: string = library.findByCode(7);
 const length: number = library.findByTitle("Emma");
 ```
 
-Your types may use the names of JavaScript globals, such as `Object`, `Map` or `Error`, because the generated code reaches the globals through `globalThis`. Only the names the module exports itself are taken: `Bindings`, `Services`, `ServiceType`, `ImplementableServiceType`, `ServiceObservation`, `PolyGlueError`, `PolyGlueStatus`, `PolyGlueDate` and `PolyGlueTimestamp`.
+Your types may use the names of JavaScript globals, such as `Object`, `Map` or `Error`, because the generated code reaches the globals through `globalThis`. Only the names the module exports itself are taken: `PolyGlue`, `ServiceRegistry`, `ServiceType`, `ImplementableServiceType`, `ServiceObservation`, `PolyGlueError`, `PolyGlueStatus`, `PolyGlueDate` and `PolyGlueTimestamp`.
 
 ## Not available yet
 

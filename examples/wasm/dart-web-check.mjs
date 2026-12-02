@@ -3,21 +3,21 @@ import { basename, dirname, resolve } from "node:path";
 
 import { chromium } from "playwright";
 
-// Runs a Dart Web program compiled to JavaScript in Chromium against the same WASM instance that JavaScript loaded, then checks from JavaScript the service Dart set.
-const [generatedPath, compiledPath, dartPath] = process.argv.slice(2).map((path) => resolve(path));
+// Runs a Dart Web program compiled to JavaScript in Chromium against the same WASM instance that JavaScript loaded, then checks from JavaScript the service Dart set. The page, the generated JavaScript module and the app binary share one folder, as an app deploys them.
+const [generatedPath, wasmPath, dartPath] = process.argv.slice(2).map((path) => resolve(path));
 const support = resolve(dirname(generatedPath), "support/wasm");
-const compiledFile = basename(compiledPath);
-const wasmFile = compiledFile.replace(/\.mjs$/, ".wasm");
-const compiledRoute = `/compiled/${compiledFile}`;
+const generatedFile = basename(generatedPath);
+const wasmFile = basename(wasmPath);
+const loaderFile = wasmFile.replace(/\.wasm$/, ".mjs");
 const routes = new Map([
-    ["/generated/bindings.mjs", generatedPath],
-    [compiledRoute, compiledPath],
-    [`/compiled/${wasmFile}`, resolve(dirname(compiledPath), wasmFile)],
-    ["/main.dart.js", dartPath],
+    [`/app/${generatedFile}`, generatedPath],
+    [`/app/${wasmFile}`, wasmPath],
+    [`/app/${loaderFile}`, resolve(dirname(wasmPath), loaderFile)],
+    ["/app/main.dart.js", dartPath],
 ]);
 
 for (const file of readdirSync(support).filter((name) => name.endsWith(".mjs"))) {
-    routes.set(`/generated/support/wasm/${file}`, resolve(support, file));
+    routes.set(`/app/support/wasm/${file}`, resolve(support, file));
 }
 
 const origin = "http://polyglue.test";
@@ -29,7 +29,7 @@ try {
         const url = new URL(route.request().url());
         const path = url.origin === origin ? routes.get(url.pathname) : undefined;
 
-        if (url.origin === origin && url.pathname === "/") {
+        if (url.origin === origin && url.pathname === "/app/") {
             await route.fulfill({ contentType: "text/html", body: "<title>PolyGlue Dart Web check</title><body></body>" });
             return;
         }
@@ -59,26 +59,21 @@ try {
         setTimeout(() => rejectFinished(new Error("The Dart Web program did not finish")), 60_000);
     });
 
-    await page.goto(origin);
-    await page.evaluate(async (compiledRoute) => {
-        const module = await import("/generated/bindings.mjs");
-        const { default: createModule } = await import(compiledRoute);
-        const { dartWebHost } = await import("/generated/support/wasm/dart-web.mjs");
-        const bindings = await module.loadBindings(createModule);
-        bindings.services.set(module.Clock, { now: () => 2n ** 62n + 7n });
-        globalThis.polyglueJournalModule = module;
-        globalThis.polyglueJournalBindings = bindings;
-        globalThis.polyglueJournal = dartWebHost(module, bindings);
+    await page.goto(`${origin}/app/`);
+    await page.evaluate(async (generatedFile) => {
+        const module = await import(`/app/${generatedFile}`);
+        await module.PolyGlue.load();
+        module.ServiceRegistry.set(module.Clock, { now: () => 2n ** 62n + 7n });
         const script = document.createElement("script");
-        script.src = "/main.dart.js";
+        script.src = "/app/main.dart.js";
         document.body.append(script);
-    }, compiledRoute);
+    }, generatedFile);
     await finished;
 
-    const now = await page.evaluate(() => {
-        const clock = globalThis.polyglueJournalBindings.services.get(globalThis.polyglueJournalModule.Clock);
-        return clock.now().toString();
-    });
+    const now = await page.evaluate(async (generatedFile) => {
+        const module = await import(`/app/${generatedFile}`);
+        return module.ServiceRegistry.get(module.Clock).now().toString();
+    }, generatedFile);
 
     if (now !== "-9223372036854775807") {
         throw new Error(`JavaScript read ${now} from the clock Dart set`);

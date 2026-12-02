@@ -43,9 +43,11 @@ INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotli
 # The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
 BINARY_FILES = {
     "csharp": {"support/csharp/runtime/PolyGlueBinary.cs": "csharp-binary.cs.jinja"},
+    "dart": {"dart-support/lib/polyglue_binary.dart": "dart-binary.dart.jinja"},
     "java": {"support/java/polyglue/support/PolyGlueBinary.java": "java-binary.java.jinja"},
     "kotlin": {"support/kotlin/PolyGlueBinary.kt": "kotlin-binary.kt.jinja"},
     "python": {"python/polyglue_support/binary.py": "python-binary.py.jinja", "support/python/polyglue-binary.cpp": "python-binary.cpp.jinja"},
+    "wasm": {"support/wasm/polyglue-binary.mjs": "wasm-binary.mjs.jinja"},
 }
 
 
@@ -64,7 +66,7 @@ class Compiler:
     # Validation plans the complete output inventory without loading or rendering templates, so unportable paths fail before anything is written.
     def validate(self, target: str, module: tuple[str, ...] | None = None) -> NativePlan:
         plan, span, profile, manifest, dependencies, _ = self.prepare(target, module)
-        planned = tuple(self.render(target, plan, profile, manifest, dependencies, PlanningEnvironment())) + tuple(Compiler.support(target, span, profile, manifest.binary))
+        planned = tuple(self.render(target, plan, profile, manifest, dependencies, PlanningEnvironment())) + tuple(Compiler.support(target, span, profile, manifest.binary, module_file_stem(manifest.name)))
         problem = OutputInventory.problem(planned)
 
         if problem is not None:
@@ -110,14 +112,14 @@ class Compiler:
 
     # A Dart module that imports another uses the support package of its dependencies, so its bundle carries no copy of its own. The files that name the app binary belong to the support, so their templates are not part of the template catalog and no override reaches them.
     @staticmethod
-    def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, binary: str) -> dict[str, bytes]:
+    def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, binary: str, module: str) -> dict[str, bytes]:
         files = load_native_support(span, target=target)
 
         if isinstance(profile, DartProfile) and not profile.owns_support:
             return {name: contents for name, contents in files.items() if not name.startswith("dart-support/")}
 
         environment = Environment(loader=PackageLoader("polyglue", "support_templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
-        named = {name: environment.get_template(template).render(binary=binary).encode("utf-8") for name, template in BINARY_FILES.get(target, {}).items()}
+        named = {name: environment.get_template(template).render(binary=binary, module=module).encode("utf-8") for name, template in BINARY_FILES.get(target, {}).items()}
         return files | named
 
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
@@ -247,7 +249,7 @@ class Compiler:
 
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False, cleanup_retired: bool = False) -> tuple[str, ...]:
         plan, span, profile, manifest, dependencies, analysis = self.prepare(target, module, output)
-        support = Compiler.support(target, span, profile, manifest.binary)
+        support = Compiler.support(target, span, profile, manifest.binary, module_file_stem(manifest.name))
         formatter = manifest.formatters.get(target)
         inputs = GenerationInputs.collect(manifest, target, version("polyglue"), support, dependencies, formatter.identity(span) if formatter is not None else None)
         identity = {"format": 1, "module": list(plan.module), "target": target}

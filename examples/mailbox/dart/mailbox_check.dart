@@ -1,4 +1,3 @@
-import 'dart:ffi';
 import 'dart:io';
 
 import 'package:mailbox/mailbox.dart';
@@ -18,14 +17,11 @@ final class DartListener implements Listener {
   }
 }
 
-Future<void> main(List<String> args) async {
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
-  final bindings = NativeBindings.attach(library);
-
+Future<void> main() async {
   try {
     // The static setup sets the C++ post office, and Dart calls it asynchronously with its own listener.
     Setup.install();
-    final office = bindings.services.get<PostOffice>();
+    final office = ServiceRegistry.get<PostOffice>();
     final listener = DartListener();
 
     final first = await office.send(listener, 'Ana');
@@ -39,10 +35,8 @@ Future<void> main(List<String> args) async {
     final clock = Clock.system();
 
     check(clock.ticks() == 1 && clock.ticks() == 2, 'The C++ clock counts its ticks');
-
-    await bindings.drainCallbacks();
   } finally {
-    bindings.close();
+    await PolyGlue.close();
   }
 
   stdout.writeln('Dart mailbox passed');

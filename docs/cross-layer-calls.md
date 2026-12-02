@@ -260,8 +260,6 @@ System.out.println(shared.greet("Bia"));
 ```dart
 import 'package:network/network.dart';
 
-final bindings = NativeBindings.attach(DynamicLibrary.open(path));
-
 final greeter = Greeter.create('Hi');
 print(greeter.greet('Ana'));
 
@@ -272,7 +270,9 @@ print(shared.greet('Bia'));
 🟨 **JavaScript / TypeScript**
 
 ```ts
-const { services, Greeter } = await loadBindings(createModule);
+import { Greeter, PolyGlue } from "./network/network.mjs";
+
+await PolyGlue.load();
 
 const greeter = Greeter.create("Hi");
 console.log(greeter.greet("Ana"));
@@ -281,7 +281,7 @@ const shared = Greeter.shared();
 console.log(shared.greet("Bia"));
 ```
 
-In JavaScript the static functions live on the object `loadBindings` returns.
+Dart opens the app binary on its first call. On the web, JavaScript and Dart call `await PolyGlue.load()` once when the app starts, before any other call.
 
 🐍 **Python**
 
@@ -483,7 +483,7 @@ System.out.println(response.status() + " " + response.body());
 🎯 **Dart**
 
 ```dart
-final client = bindings.services.get<HttpClient>();
+final client = ServiceRegistry.get<HttpClient>();
 final response = await client.fetch('https://example.com');
 print('${response.status} ${response.body}');
 ```
@@ -493,7 +493,7 @@ print('${response.status} ${response.body}');
 ```ts
 import { HttpClient } from "./generated/network.mjs";
 
-const client = services.get(HttpClient);
+const client = ServiceRegistry.get(HttpClient);
 const response = await client.fetch("https://example.com");
 console.log(response.status, response.body);
 ```
@@ -653,7 +653,7 @@ final class DartLogger implements Logger {
   }
 }
 
-bindings.services.set<Logger>(DartLogger());
+ServiceRegistry.set<Logger>(DartLogger());
 ```
 
 Dart runs its implementations only on its own isolate. Another language reaches a Dart logger only while Dart is calling into native code through PolyGlue. When C++ must call the logger from its own threads, implement it in Swift, Kotlin, Java or C++ instead.
@@ -671,7 +671,7 @@ class ConsoleLogger implements Logger {
     }
 }
 
-services.set(Logger, new ConsoleLogger());
+ServiceRegistry.set(Logger, new ConsoleLogger());
 ```
 
 🐍 **Python**
@@ -749,13 +749,13 @@ ServiceRegistry.get(Logger.class).log("Started");
 🎯 **Dart**
 
 ```dart
-bindings.services.get<Logger>().log('Started');
+ServiceRegistry.get<Logger>().log('Started');
 ```
 
 🟨 **JavaScript / TypeScript**
 
 ```ts
-services.get(Logger).log("Started");
+ServiceRegistry.get(Logger).log("Started");
 ```
 
 🐍 **Python**
@@ -841,7 +841,7 @@ Not available yet: Java has no `observe`.
 🎯 **Dart**
 
 ```dart
-final subscription = bindings.services.observe<HttpClient>().listen((_) {
+final subscription = ServiceRegistry.observe<HttpClient>().listen((_) {
   print('HttpClient changed');
 });
 ```
@@ -849,7 +849,7 @@ final subscription = bindings.services.observe<HttpClient>().listen((_) {
 🟨 **JavaScript / TypeScript**
 
 ```ts
-const observation = services.observe(HttpClient, () => {
+const observation = ServiceRegistry.observe(HttpClient, () => {
     console.log("HttpClient changed");
 });
 ```
@@ -912,15 +912,15 @@ ServiceRegistry.clear(Logger.class);
 🎯 **Dart**
 
 ```dart
-final present = bindings.services.contains<Logger>();
-bindings.services.clear<Logger>();
+final present = ServiceRegistry.contains<Logger>();
+ServiceRegistry.clear<Logger>();
 ```
 
 🟨 **JavaScript / TypeScript**
 
 ```ts
-const present = services.contains(Logger);
-services.clear(Logger);
+const present = ServiceRegistry.contains(Logger);
+ServiceRegistry.clear(Logger);
 ```
 
 🐍 **Python**
@@ -944,7 +944,7 @@ The answer of `contains` can change right after you read it, because another lay
 - 🏆 **The last set wins.** Every reference obtained earlier with `get` reaches the new implementation from its next call on, in every language. A call that already started finishes on the implementation it started on.
 - 🧹 **Clear never restores.** After `clear`, the slot stays empty until a layer sets it again.
 - 🔒 **Protect your own data.** Other languages call your implementation from their own threads. Guard its state with your language's lock: `std::mutex` in C++, a pthread mutex in C, `Mutex` in Swift, `@synchronized` in Objective-C, `synchronized` in Kotlin and Java, `lock` in C# and `threading.Lock` in Python. Dart and JavaScript need no lock, because their implementations always run on one thread.
-- 🚪 **Leaving layers clean up.** When a layer leaves before the app ends, such as a Dart isolate that calls `await bindings.services.close()`, PolyGlue clears the slots that layer set.
+- 🚪 **Leaving layers clean up.** When a layer leaves before the app ends, such as a Dart isolate that calls `await PolyGlue.close()`, PolyGlue clears the slots that layer set.
 - 🎬 **A bigger example.** [examples/player](../examples/player) builds a media player with the same pattern: C++ sets a silent player, then Swift, Objective-C, Kotlin, Dart or JavaScript replaces it with a real one, and C++ controls whichever player is set.
 
 ## 🚨 Errors

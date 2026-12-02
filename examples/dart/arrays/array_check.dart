@@ -1,5 +1,4 @@
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:arrays/arrays.dart';
@@ -10,31 +9,27 @@ void check(bool condition, String message) {
   if (!condition) throw StateError(message);
 }
 
-Future<void> main(List<String> args) async {
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
+Future<void> main() async {
+  final library = PolyGlue.library;
   final setArrays = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_fixture_set_arrays');
   final setLists = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_fixture_set_lists');
   final verify = library.lookupFunction<Uint32 Function(Pointer<DartAttachment>), int Function(Pointer<DartAttachment>)>('polyglue_fixture_verify_arrays');
-  final bindings = NativeBindings.attach(library);
-  final services = bindings.services;
 
   try {
     PolyGlueError.check(setArrays());
-    await checkStore(services.get<Store>()).timeout(const Duration(seconds: 10));
+    await checkStore(ServiceRegistry.get<Store>()).timeout(const Duration(seconds: 10));
 
-    services.set<SyncStore>(ArrayProvider());
-    PolyGlueError.check(verify(bindings.attachment));
+    ServiceRegistry.set<SyncStore>(ArrayProvider());
+    PolyGlueError.check(verify(PolyGlue.attachment));
     final defaults = ArrayDefaults();
     check(defaults.signedValues.join(',') == '-9223372036854775808,9223372036854775807', 'Signed 64-bit array defaults changed');
     check(defaults.unsignedValues?.single == BigInt.parse('18446744073709551615'), 'Unsigned 64-bit array default changed');
     check(ArrayDefaults(unsignedValues: const FieldValue<List<BigInt>?>(null)).unsignedValues == null, 'Explicit absence must override the default');
 
     PolyGlueError.check(setLists());
-    await checkLists(services.get<ListStore>()).timeout(const Duration(seconds: 10));
+    await checkLists(ServiceRegistry.get<ListStore>()).timeout(const Duration(seconds: 10));
   } finally {
-    await services.close();
-    await bindings.drainCallbacks();
-    bindings.close();
+    await PolyGlue.close();
   }
   print('Dart scalar arrays and primitive lists passed');
 }

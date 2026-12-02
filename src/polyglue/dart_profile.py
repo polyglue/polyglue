@@ -33,10 +33,10 @@ RESERVED_TYPES = {
     "Map",
     "MapEntry",
     "Native",
-    "NativeBindings",
     "Object",
     "Pointer",
     "RecordListCodec",
+    "PolyGlue",
     "PolyGlueDate",
     "PolyGlueDuration",
     "PolyGlueError",
@@ -236,7 +236,7 @@ class DartProfile:
         plan = InstanceNaming.plan(plan)
         environment.filters["dart_default"] = self.default
         members = plan.enum_member_names
-        paths = {"bindings.cpp": f"{module_file_stem(plan.module)}-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": f"dart/lib/{self.package}.dart", "bindings.dart": "dart/lib/src/native_bindings.dart"}
+        paths = {"bindings.cpp": f"{module_file_stem(plan.module)}-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": f"dart/lib/{self.package}.dart", "bindings.dart": "dart/lib/src/service_registry.dart"}
         files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan).encode("utf-8") for template, path in paths.items()}
 
         # A module without Dart dependencies publishes the support package, and the modules that import it use that same package.
@@ -451,9 +451,15 @@ class DartProfile:
         return any(argument.type.captures_providers for argument in operation.arguments)
 
     # The adapter declares the reference helpers of a synchronous interface and passes references through an exchange.
+    # A Dart implementation whose operations exchange references reaches the module bridge to adopt them.
+    @staticmethod
+    def exchanges_any(interface: NativeInterface) -> bool:
+        return any(DartProfile.exchanges(operation) for operation in interface.operations)
+
     @staticmethod
     def uses_exchange(interface: NativeInterface) -> bool:
-        return (not interface.has_async and not interface.pure_static) or any(DartProfile.exchanges(operation) for operation in (*interface.operations, *interface.statics))
+        # The reference writer and reader of an interface without async operations, or of one Dart only calls, take the exchange.
+        return (not interface.pure_static and (not interface.has_async or DartProfile.call_only(interface))) or any(DartProfile.exchanges(operation) for operation in (*interface.operations, *interface.statics))
 
     @staticmethod
     def result_imports(interface: NativeInterface) -> list[str]:

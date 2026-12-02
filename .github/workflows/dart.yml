@@ -25,13 +25,10 @@ jobs:
         include:
           - os: ubuntu-latest
             platform: Linux
-            library: libarithmetic-dart.so
           - os: macos-latest
             platform: macOS
-            library: libarithmetic-dart.dylib
           - os: windows-latest
             platform: Windows
-            library: Release/arithmetic-dart.dll
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,8 +45,6 @@ jobs:
           sdk: "3.14.1"
       - name: Generate and execute Dart Native interop
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           uv sync --locked
           work="$PWD/build/dart"
@@ -65,14 +60,20 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          dart run bin/interop_check.dart "../native/$NATIVE_LIBRARY"
-          dart run bin/abi_mismatch_check.dart "../native/${NATIVE_LIBRARY/arithmetic-dart/abi-version-mismatch}" "../native/${NATIVE_LIBRARY/arithmetic-dart/abi-token-mismatch}"
+          dart run bin/binary_check.dart missingBinary
+          # An app binary of the same name built for another ABI, found first on the search path, fails every call.
+          for mismatch in version token; do
+            (export LD_LIBRARY_PATH="$work/native/abi-$mismatch" DYLD_FRAMEWORK_PATH="$work/native/abi-$mismatch" PATH="$work/native/abi-$mismatch:$PATH" && dart run bin/binary_check.dart incompatibleAbi)
+          done
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/interop_check.dart
           dart compile exe bin/interop_check.dart -o interop-check.exe
-          ./interop-check.exe "../native/$NATIVE_LIBRARY"
+          ./interop-check.exe
       - name: Media player service
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-player"
           mkdir -p "$work/app/bin"
@@ -87,14 +88,15 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/player}"
-          dart run bin/player_check.dart "$library"
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/player_check.dart
           dart compile exe bin/player_check.dart -o player-check.exe
-          ./player-check.exe "$library"
+          ./player-check.exe
       - name: Enum and flags interop
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-nominal"
           mkdir -p "$work/app/bin"
@@ -109,14 +111,15 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/modes}"
-          dart run bin/nominal_check.dart "$library"
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/nominal_check.dart
           dart compile exe bin/nominal_check.dart -o nominal-check.exe
-          ./nominal-check.exe "$library"
+          ./nominal-check.exe
       - name: Values
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-values"
           mkdir -p "$work/app/bin"
@@ -131,14 +134,15 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/messages}"
-          dart run bin/values_check.dart "$library"
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/values_check.dart
           dart compile exe bin/values_check.dart -o values-check.exe
-          ./values-check.exe "$library"
+          ./values-check.exe
       - name: Async calls
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-async"
           mkdir -p "$work/app/bin"
@@ -153,14 +157,15 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/async}"
-          dart run bin/async_check.dart "$library"
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/async_check.dart
           dart compile exe bin/async_check.dart -o async-check.exe
-          ./async-check.exe "$library"
+          ./async-check.exe
       - name: Results
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-result"
           mkdir -p "$work/app/bin"
@@ -175,14 +180,15 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/result}"
-          dart run bin/result_check.dart "$library"
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/result_check.dart
           dart compile exe bin/result_check.dart -o result-check.exe
-          ./result-check.exe "$library"
+          ./result-check.exe
       - name: Optionals
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-optional"
           mkdir -p "$work/app/bin"
@@ -197,14 +203,15 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/optional}"
-          dart run bin/optional_check.dart "$library"
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/optional_check.dart
           dart compile exe bin/optional_check.dart -o optional-check.exe
-          ./optional-check.exe "$library"
+          ./optional-check.exe
       - name: Sequences
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-arrays"
           mkdir -p "$work/app/bin"
@@ -219,10 +226,13 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/arrays}"
-          dart run bin/array_check.dart "$library"
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/array_check.dart
           dart compile exe bin/array_check.dart -o array-check.exe
-          ./array-check.exe "$library"
+          ./array-check.exe
       - name: Install libcurl
         if: runner.os == 'Linux'
         run: |
@@ -231,8 +241,6 @@ jobs:
       - name: HTTP login
         if: runner.os != 'Windows'
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-login"
           mkdir -p "$work/app/bin" "$work/app/lib"
@@ -246,10 +254,13 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/login}"
-          dart run bin/login_check.dart "$library"
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/login_check.dart
           dart compile exe bin/login_check.dart -o login-check
-          ./login-check "$library"
+          ./login-check
 
       - name: Custom templates
         shell: bash
@@ -268,8 +279,6 @@ jobs:
           dart run bin/stamps_check.dart
       - name: Enum and flags lists
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-lists"
           mkdir -p "$work/app/bin"
@@ -284,13 +293,14 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/catalog}"
-          dart run bin/lists_check.dart "$library" | tee lists.log
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/lists_check.dart | tee lists.log
           grep -q "Dart enum and flags lists passed" lists.log
       - name: Variants, dates and lists of records
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-studio"
           mkdir -p "$work/app/bin"
@@ -305,13 +315,14 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/studio}"
-          dart run bin/studio_check.dart "$library" | tee studio.log
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/studio_check.dart | tee studio.log
           grep -q "Dart variants, dates and lists of records passed" studio.log
       - name: Sets, maps and overloads
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-keyed"
           mkdir -p "$work/app/bin"
@@ -326,8 +337,11 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/keyed}"
-          dart run bin/keyed_check.dart "$library" | tee keyed.log
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/keyed_check.dart | tee keyed.log
           grep -q "Dart sets, maps and overloads passed" keyed.log
       - name: Constants
         shell: bash
@@ -346,8 +360,6 @@ jobs:
           grep -q "Dart constants passed" constants.log
       - name: Direct calls
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-greetings"
           mkdir -p "$work/app/bin"
@@ -362,13 +374,14 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/greetings}"
-          dart run bin/greetings_check.dart "$library" | tee greetings.log
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/greetings_check.dart | tee greetings.log
           grep -q "Dart direct calls passed" greetings.log
       - name: Async references and static setup
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-mailbox"
           mkdir -p "$work/app/bin"
@@ -383,13 +396,14 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/mailbox}"
-          dart run bin/mailbox_check.dart "$library" | tee mailbox.log
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/mailbox_check.dart | tee mailbox.log
           grep -q "Dart mailbox passed" mailbox.log
       - name: Linked modules
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-linked"
           linked="$PWD/examples/dart/linked"
@@ -402,13 +416,14 @@ jobs:
           cd "$linked/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="$work/native/${NATIVE_LIBRARY/arithmetic/linked}"
-          dart run bin/linked_check.dart "$library" | tee "$work/linked.log"
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/linked_check.dart | tee "$work/linked.log"
           grep -q "Dart linked modules passed" "$work/linked.log"
       - name: Async providers and callbacks
         shell: bash
-        env:
-          NATIVE_LIBRARY: ${{ matrix.library }}
         run: |
           work="$PWD/build/dart-courier"
           mkdir -p "$work/app/bin"
@@ -423,8 +438,11 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          library="../native/${NATIVE_LIBRARY/arithmetic/courier}"
-          dart run bin/courier_check.dart "$library" | tee courier.log
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/courier_check.dart | tee courier.log
           grep -q "Dart async providers and callbacks passed" courier.log
 
       - name: Record evidence

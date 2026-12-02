@@ -75,9 +75,11 @@ Every language reaches the shared C core, so the core's checks protect every hos
 | A caller built from another contract | `POLYGLUE_INCOMPATIBLE_CONTRACT` | `tests/native/provider-lifetime.c`, `tests/native/provider-views.c`, `tests/native/service-slots.c` |
 | A caller expecting a wider method table | `POLYGLUE_INCOMPATIBLE_ABI` | `tests/native/provider-lifetime.c`, `tests/native/provider-views.c`, `tests/native/service-slots.c` |
 | A stale or foreign handle | `POLYGLUE_STALE_HANDLE`, `POLYGLUE_INVALID_ORIGIN` or `POLYGLUE_WRONG_HANDLE_KIND` | `tests/native/context-reference.c`, `tests/native/provider-lifetime.c`, `tests/native/attachment-lifecycle.cpp` |
-| A WASM module from another bridge version, without the JavaScript host or without linear memory | `PolyGlueStatus.IncompatibleAbi` from `loadBindings` | `examples/wasm/bridge-rejections.mjs` in the WASM workflow |
+| A WASM module from another bridge version, without the JavaScript host or without linear memory | `PolyGlueStatus.IncompatibleAbi` from `PolyGlue.load` | `examples/wasm/bridge-rejections.mjs` in the WASM workflow |
+| A missing app binary, a second load from another location or a call before the load | `MissingBinary` naming the file, `InvalidState` and `NotReady` from JavaScript and Dart Web, and `missingBinary` recorded once per isolate in Dart | `examples/wasm/bridge-rejections.mjs`, `examples/wasm/modules/modules-check.mjs`, `examples/dart/web/app/web/main.dart`, `examples/dart/binary_check.dart` |
 | A WASM module compiled from another contract | `PolyGlueStatus.IncompatibleContract` | `examples/wasm/bridge-rejections.mjs` |
 | A WASM module attached twice | `PolyGlueStatus.InvalidOrigin` | `examples/wasm/bridge-rejections.mjs` |
+| A Dart app binary of the same name built for another ABI | `PolyGlueStatus.incompatibleAbi` on every call | `examples/dart/binary_check.dart` in the Dart workflow |
 | The JavaScript and C++ halves of the WASM bridge disagree on their version | The check fails before it runs | `examples/wasm/bridge-rejections.mjs` |
 
 C++, Swift, Objective-C and Kotlin compile against the C header shipped in the same bundle, so their ABI version is fixed at build time, and the contract and table checks above apply to every call they make.

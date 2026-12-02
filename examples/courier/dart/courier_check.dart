@@ -1,5 +1,3 @@
-import 'dart:ffi';
-
 import 'package:courier/courier.dart';
 
 void check(bool condition, String message) {
@@ -91,14 +89,11 @@ Future<void> checkFactories() async {
   check(await shared.measure('a', 2) == 3, 'The first shared reference still works');
 }
 
-Future<void> main(List<String> arguments) async {
-  final bindings = NativeBindings.attach(DynamicLibrary.open(arguments.single));
-  final services = bindings.services;
-
+Future<void> main() async {
   try {
     Setup.install();
-    services.set<Fetcher>(DartFetcher());
-    final courier = services.get<Courier>();
+    ServiceRegistry.set<Fetcher>(DartFetcher());
+    final courier = ServiceRegistry.get<Courier>();
 
     final parcel = await courier.deliver('box');
     check(parcel.label == 'box' && parcel.weight == 6, 'C++ completes with the parcel the Dart fetcher returned later');
@@ -116,8 +111,6 @@ Future<void> main(List<String> arguments) async {
     checkCallbacks();
     print('Dart async providers and callbacks passed');
   } finally {
-    await services.close();
-    await bindings.drainCallbacks();
-    bindings.close();
+    await PolyGlue.close();
   }
 }

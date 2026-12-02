@@ -45,7 +45,7 @@ def test_an_importing_dart_package_uses_its_dependency_package_and_the_shared_su
     assert "import 'package:app_shelf/src/shelf_genre.dart';" in loan
     adapter = read(library / "dart/lib/src/library_desk_adapter.dart")
     assert "import 'package:app_shelf/src/shelf_reader_adapter.dart';" in adapter
-    bindings = read(library / "dart/lib/src/native_bindings.dart")
+    bindings = read(library / "dart/lib/src/service_registry.dart")
     assert "'polyglue_dart_check_contract_shelf': [" in bindings and "'polyglue_dart_check_contract_library': [" in bindings
 
     glue = read(library / "library-dart.cpp")
@@ -70,7 +70,7 @@ def test_a_chain_of_dart_modules_reaches_the_support_package_of_its_root(tmp_pat
     assert "polyglue_support:\n    path: ../../../shelf/generated/dart/dart-support\n" in pubspec
     assert "branch" in pubspec and "app_library:\n    path: ../../../library/generated/dart/dart\n" in pubspec
     assert "app_shelf" not in pubspec
-    assert "'polyglue_dart_check_contract_shelf'" in read(output / "dart/lib/src/native_bindings.dart")
+    assert "'polyglue_dart_check_contract_shelf'" in read(output / "dart/lib/src/service_registry.dart")
     assert compiler.validate("dart").module == ("branch",)
 
 

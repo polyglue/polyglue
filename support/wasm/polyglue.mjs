@@ -1,0 +1,141 @@
+import { binary } from "./polyglue-binary.mjs";
+import { PolyGlueError } from "./polyglue-error.mjs";
+import { PolyGlueStatus } from "./polyglue-status.mjs";
+import { WasmBridge, abiVersion } from "./wasm-bridge.mjs";
+
+// Every module of an app reaches one WebAssembly instance. The record lives on the global object, so the support copy of each module finds the same instance.
+const runtimeKey = globalThis.Symbol.for("polyglue.runtime");
+const serviceKey = globalThis.Symbol.for("polyglue.service");
+
+function failure(status, message) {
+    return new PolyGlueError(status, { operation: "", phase: "load", message });
+}
+
+// Loads the app binary once when the app starts. A relative location resolves against the folder of the generated JavaScript, and the default is the binary next to it. The options are Emscripten module settings such as print, and the polyglue settings belong to the bridge.
+function load(wasm, options = {}) {
+    try {
+        return begin(wasm, options);
+    } catch (error) {
+        return globalThis.Promise.reject(error);
+    }
+}
+
+// Loading the same binary again returns the promise of the first load, so every caller waits for one instance.
+function begin(wasm, options) {
+    if (globalThis.Object.keys(options).some((key) => key.startsWith("polyglue"))) {
+        throw new globalThis.TypeError("The polyglue module settings belong to the PolyGlue bridge");
+    }
+
+    const location = new globalThis.URL(wasm ?? `../../${binary}.wasm`, import.meta.url);
+    const current = globalThis[runtimeKey];
+
+    if (current !== undefined) {
+        if (current.abi !== abiVersion) {
+            throw failure(PolyGlueStatus.IncompatibleAbi, `PolyGlue was loaded by support code of another version, so module code generated for ABI ${abiVersion} cannot use it`);
+        }
+
+        if (current.location !== location.href) {
+            throw failure(PolyGlueStatus.InvalidState, `PolyGlue is already loaded from ${current.location}`);
+        }
+
+        return current.loading;
+    }
+
+    const record = { abi: abiVersion, location: location.href, bridge: null, loading: null };
+    record.loading = open(location, options, record);
+    globalThis[runtimeKey] = record;
+    return record.loading;
+}
+
+// A failed load leaves nothing behind, so the app can show the failure and call load again.
+async function open(location, options, record) {
+    const loader = new globalThis.URL(`${binary}.mjs`, location);
+    let factory;
+
+    try {
+        ({ default: factory } = await import(loader.href));
+    } catch (error) {
+        delete globalThis[runtimeKey];
+        throw failure(PolyGlueStatus.MissingBinary, `PolyGlue could not load the app binary ${loader.href}: ${error?.message ?? error}`);
+    }
+
+    try {
+        record.bridge = await WasmBridge.load(factory, { ...options, locateFile: (path) => (path.endsWith(".wasm") ? location.href : new globalThis.URL(path, location).href) });
+    } catch (error) {
+        delete globalThis[runtimeKey];
+
+        if (error instanceof PolyGlueError) {
+            throw error;
+        }
+
+        throw failure(PolyGlueStatus.MissingBinary, `PolyGlue could not load the app binary ${location.href}: ${error?.message ?? error}`);
+    }
+}
+
+/** Loads the app binary. Await it once when the app starts, before any other PolyGlue call. */
+export const PolyGlue = globalThis.Object.freeze({ load });
+
+// The instance a module calls through. A call before load finishes names the module whose call came too early.
+export function polyglueRuntime(module) {
+    const record = globalThis[runtimeKey];
+
+    if (record === undefined || record.bridge === null) {
+        throw new PolyGlueError(PolyGlueStatus.NotReady, { operation: "", phase: "call", message: `PolyGlue is not loaded. Call await PolyGlue.load() before using module ${module}` });
+    }
+
+    if (record.abi !== abiVersion) {
+        throw new PolyGlueError(PolyGlueStatus.IncompatibleAbi, { operation: "", phase: "call", message: `Module ${module} was generated for ABI ${abiVersion}, and PolyGlue was loaded for ABI ${record.abi}` });
+    }
+
+    return record.bridge;
+}
+
+function entry(type) {
+    const found = type?.[serviceKey];
+
+    if (found === undefined) {
+        throw new globalThis.TypeError("Expected the service type of a PolyGlue interface");
+    }
+
+    return found;
+}
+
+function implementation(type) {
+    const found = entry(type);
+
+    if (found.dispatch === null) {
+        throw new globalThis.TypeError(`${found.name} is implemented in another language, so JavaScript cannot set it`);
+    }
+
+    return found;
+}
+
+/** Every interface has one service slot in the process runtime. A layer that implements the interface can set it, the last implementation set wins and every caller reaches it. */
+export const ServiceRegistry = globalThis.Object.freeze({
+    set(type, provider) {
+        const found = implementation(type);
+        const bridge = found.bridge();
+        bridge.setService(`_polyglue_wasm_service_set_${found.suffix}`, found.dispatch(bridge, provider));
+    },
+    get(type) {
+        const found = entry(type);
+        const bridge = found.bridge();
+        return found.proxy(bridge, bridge.getService(`_polyglue_wasm_service_get_${found.suffix}`));
+    },
+    clear(type) {
+        const found = entry(type);
+        found.bridge().changeService(`_polyglue_wasm_service_clear_${found.suffix}`);
+    },
+    contains(type) {
+        const found = entry(type);
+        return found.bridge().containsService(`_polyglue_wasm_service_contains_${found.suffix}`);
+    },
+    notify(type) {
+        const found = entry(type);
+        found.bridge().changeService(`_polyglue_wasm_service_notify_${found.suffix}`);
+    },
+    observe(type, listener) {
+        const found = entry(type);
+        return found.bridge().observeService(`_polyglue_wasm_service_observe_${found.suffix}`, listener);
+    },
+});

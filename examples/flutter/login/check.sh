@@ -19,21 +19,26 @@ uv run --locked polyglue generate --target dart --config examples/login/module.y
 uv run --locked polyglue generate --target cpp --config examples/login/module.yaml --output "$work/cpp"
 native="$work/native"
 built="$native"
-library=liblogin-dart.dylib
+# On Apple platforms CMake builds the app binary as a framework, and the build hook hands its library to Flutter, which bundles it as auth_native.framework again.
+library=auth_native.framework/auth_native
+staged=libauth_native.dylib
 assets="$work/app/native"
 case "$platform" in
     android)
         native="$work/native-$architecture"
         built="$native"
-        library=liblogin-dart.so
+        library=libauth_native.so
+        staged=$library
         assets="$assets/$architecture"
         ;;
     linux)
-        library=liblogin-dart.so
+        library=libauth_native.so
+        staged=$library
         ;;
     windows)
         built="$native/Release"
-        library=login-dart.dll
+        library=auth_native.dll
+        staged=$library
         ;;
 esac
 
@@ -53,7 +58,7 @@ cp "$example/pubspec.yaml" "$example/pubspec.lock" "$work/app/"
 cp "$example/lib/"*.dart "$repo/examples/login/login_session.dart" "$work/app/lib/"
 cp "$example/hook/build.dart" "$work/app/hook/"
 cp "$example/integration_test/login_test.dart" "$work/app/integration_test/"
-cp "$built/$library" "$assets/"
+cp "$built/$library" "$assets/$staged"
 
 if [ "$platform" = macos ]; then
     cp "$example/macos/DebugProfile.entitlements" "$work/app/macos/Runner/"

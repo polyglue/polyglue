@@ -185,14 +185,14 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert 'throw new globalThis.TypeError("Expected a Greeter returned by a PolyGlue call, because it is implemented in another language");' in script
     assert "function polyglueDispatchGreeter" not in script
     assert 'suffix: "greetings_greeter", dispatch: null' in script
-    assert "return globalThis.Object.freeze({ services, Greeter: polyglueGreeterStatics, [polyglueBridgeKey]: bridge });" in script
-    assert "export declare const Greeter: ServiceType<Greeter>;" in types
+    assert 'export const Greeter = globalThis.Object.freeze({\n    name: "Greeter",\n    create(polyglueArg1) {\n        const bridge = polyglueModuleBridge();' in script
+    assert "export declare const Greeter: GreeterStatics;" in types
+    assert "export interface GreeterStatics extends ServiceType<Greeter> {" in types
     assert "export declare const Listener: ImplementableServiceType<Listener>;" in types
     assert "    create(prefix: string): Greeter & { release(): void };" in types
     assert "        release: () => retained.release()," in script
     assert "    release(): void;" in types
     assert "    announce(listener: Listener, name: string): number;" in types
-    assert "    readonly Greeter: GreeterStatics;" in types
     assert "polyglue_wasm_static_greetings_greeter_create(std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle, polyglue_error_details** details) {" in glue
     assert "const auto status = greetings_greeter_create(argument1, &value, details);" in glue
     assert "polyglue_wasm::Services::lend(key, WordBridge::greetings_listener_wasm_table, greetings_listener_bind, output);" in glue
@@ -334,7 +334,7 @@ interface Hub +cpp {
             ("writeDelivery(_arg1, input, 0, inputValues, PolyGlueStatus.invalidArgument, polyglueExchange);", "polyglueWriteListener(polyglueExchange, _polygluePayload, input, 5 + 1);", "1 => polyglueReadWatch(polyglueExchange, output, 0 + 1)", "import 'greetings_watch_adapter.dart';"),
             (),
         ),
-        ("dart", "dart/lib/src/greetings_echo_adapter.dart", ("final polyglueExchange = PolyGlueExchange.implementation(DartBridge.current);", "writeSubscription(value, output, 0, outputValues, PolyGlueStatus.invalidDescriptor, polyglueExchange);"), ()),
+        ("dart", "dart/lib/src/greetings_echo_adapter.dart", ("final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);", "writeSubscription(value, output, 0, outputValues, PolyGlueStatus.invalidDescriptor, polyglueExchange);"), ()),
         ("dart", "greetings-dart.cpp", ("WordBridge::releaseGreetingsSubscription(output.data(), 0);",), ()),
         (
             "wasm",
@@ -433,10 +433,10 @@ PURE_STATIC = "interface CalculatorFixture +cpp { static install(): void; static
         ("kotlin", "kotlin/app/fix/CalculatorFixtureBinding.kt", ("private external fun nativeStatic(",), ("nativeGet", "Proxy", "ServiceRegistry")),
         ("kotlin", "fix-kotlin.cpp", ("CalculatorFixtureBinding_nativeStatic",), ("CalculatorFixtureBinding_nativeGet", "service_key")),
         ("dart", "dart/lib/src/fix_calculator_fixture_adapter.dart", ("static int verify() => polyglueStaticCalculatorFixtureVerify();",), ("_Proxy", "void release();", "import 'dart:ffi';", "polyglue_exchange.dart")),
-        ("dart", "dart/lib/src/native_bindings.dart", (), ("CalculatorFixture",)),
+        ("dart", "dart/lib/src/service_registry.dart", (), ("CalculatorFixture",)),
         ("dart", "fix-dart.cpp", ("polyglue_dart_invoke_fix_calculator_fixture_verify",), ("polyglue_dart_service_get_fix_calculator_fixture",)),
-        ("wasm", "fix.mjs", ("const polyglueCalculatorFixtureStatics = polyglueStaticsCalculatorFixture(bridge);",), ("export const CalculatorFixture", "polyglueProxyCalculatorFixture", "serviceEntries.set(polyglueCalculatorFixtureStatics")),
-        ("wasm", "fix.d.mts", ("export interface CalculatorFixtureStatics {",), ("export declare const CalculatorFixture", "ServiceType<CalculatorFixture>")),
+        ("wasm", "fix.mjs", ("export const CalculatorFixture = globalThis.Object.freeze({", "_polyglue_wasm_static_fix_calculator_fixture_verify"), ("polyglueProxyCalculatorFixture", "polyglueServiceKey]")),
+        ("wasm", "fix.d.mts", ("export interface CalculatorFixtureStatics {", "export declare const CalculatorFixture: CalculatorFixtureStatics;"), ("ServiceType<CalculatorFixture>",)),
         ("wasm", "fix-wasm.cpp", ("polyglue_wasm_static_fix_calculator_fixture_verify",), ("polyglue_wasm_service_get_fix_calculator_fixture",)),
     ],
 )

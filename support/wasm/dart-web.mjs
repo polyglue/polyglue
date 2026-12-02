@@ -1,9 +1,9 @@
 import { PolyGlueError } from "./polyglue-error.mjs";
 
-// Dart Web reaches the generated bindings only through these calls. Each settles a failure into a plain result, so Dart never has to catch a JavaScript exception, whose shape differs between the Dart compilers.
-export function dartWebHost(module, bindings) {
+// Dart Web reaches the generated JavaScript module only through these calls. Each settles a failure into a plain result, so Dart never has to catch a JavaScript exception, whose shape differs between the Dart compilers.
+export function dartWebHost(module) {
     const calls = Object.freeze({ call, callAsync, construct, bigint, text, fail });
-    return Object.freeze({ module, bindings, calls });
+    return Object.freeze({ module, calls });
 }
 
 function call(target, method, args) {

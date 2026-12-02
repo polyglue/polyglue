@@ -43,7 +43,7 @@ def test_wasm_variants_carry_interface_references_through_the_call_exchange(tmp_
 def test_wasm_dates_are_calendar_wrappers_and_instants_and_durations_are_bigint(tmp_path):
     js, types, _ = generate(tmp_path)
 
-    assert "export { PolyGlueDate, PolyGlueError, PolyGlueStatus, PolyGlueTimestamp };" in js
+    assert "export { PolyGlue, PolyGlueDate, PolyGlueError, PolyGlueStatus, PolyGlueTimestamp, ServiceRegistry };" in js
     assert "    this.day = PolyGlueDate.require(polyglueField2);" in js
     assert "    this.at = requireInteger(polyglueField3, 64, true);" in js
     assert "words[offset + 1] = globalThis.BigInt.asUintN(64, globalThis.BigInt(PolyGlueDate.require(value.day).epochDays));" in js

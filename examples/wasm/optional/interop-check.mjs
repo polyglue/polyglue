@@ -15,12 +15,8 @@ function rejects(action, predicate) {
     throw new Error("Expected a rejected value");
 }
 
-export async function verifyInterop(createModule, api) {
-    let wasm;
-    const { services } = await api.loadBindings(async (options) => {
-        wasm = await createModule(options);
-        return wasm;
-    });
+export async function verifyInterop(api, wasm) {
+    const services = api.ServiceRegistry;
     check(wasm._polyglue_fixture_set_service() === 0, "C++ sets its preferences");
     const native = services.get(api.Preferences);
 

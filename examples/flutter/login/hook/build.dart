@@ -10,10 +10,10 @@ Future<void> main(List<String> args) async {
     }
 
     final path = switch (input.config.code.targetOS) {
-      OS.android => 'native/${input.config.code.targetArchitecture}/liblogin-dart.so',
-      OS.iOS || OS.macOS => 'native/liblogin-dart.dylib',
-      OS.linux => 'native/liblogin-dart.so',
-      OS.windows => 'native/login-dart.dll',
+      OS.android => 'native/${input.config.code.targetArchitecture}/libauth_native.so',
+      OS.iOS || OS.macOS => 'native/libauth_native.dylib',
+      OS.linux => 'native/libauth_native.so',
+      OS.windows => 'native/auth_native.dll',
       final os => throw UnsupportedError('The login example cannot build for $os'),
     };
 

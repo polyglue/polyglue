@@ -14,16 +14,15 @@ final class DartPlaybackOwner implements PlaybackOwner {
 
 /// Reaches the C entry points that set the C++ layer and the platform layer in the playback owner slot.
 final class OwnerLayers {
-  OwnerLayers._(this.library, this._setCpp, this._setPlatform);
+  OwnerLayers._(this._setCpp, this._setPlatform);
 
   factory OwnerLayers.open() {
-    final library = DynamicLibrary.open(Platform.isAndroid ? 'libplayback.so' : '@rpath/playback.framework/playback');
+    final library = PolyGlue.library;
     final setCpp = library.lookupFunction<_SetNative, _SetDart>('flutter_owner_set_cpp');
     final setPlatform = library.lookupFunction<_SetNative, _SetDart>('flutter_owner_set_platform');
-    return OwnerLayers._(library, setCpp, setPlatform);
+    return OwnerLayers._(setCpp, setPlatform);
   }
 
-  final DynamicLibrary library;
   final _SetDart _setCpp;
   final _SetDart _setPlatform;
 

@@ -1,3 +1,6 @@
+# The linked app: the shelf and library modules compile into one app binary, linked_native.
+project:
+  name: linked
 modules:
   - shelf/module.yaml
   - library/module.yaml

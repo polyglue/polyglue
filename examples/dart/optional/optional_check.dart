@@ -1,5 +1,4 @@
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:preferences/preferences.dart';
@@ -18,24 +17,20 @@ void check(bool condition, String message) {
   }
 }
 
-Future<void> main(List<String> args) async {
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
+Future<void> main() async {
+  final library = PolyGlue.library;
   final setPreferences = library.lookupFunction<_SetNative, _SetDart>('polyglue_fixture_set_preferences');
   final verify = library.lookupFunction<_VerifyNative, _VerifyDart>('polyglue_fixture_verify_selection');
-  final bindings = NativeBindings.attach(library);
-  final services = bindings.services;
 
   try {
     PolyGlueError.check(setPreferences());
-    await verifyPreferences(services.get<Preferences>()).timeout(const Duration(seconds: 10));
+    await verifyPreferences(ServiceRegistry.get<Preferences>()).timeout(const Duration(seconds: 10));
 
-    services.set<OptionalSelection>(SelectionProvider());
-    PolyGlueError.check(verify(bindings.attachment));
-    verifySettings(library, bindings);
+    ServiceRegistry.set<OptionalSelection>(SelectionProvider());
+    PolyGlueError.check(verify(PolyGlue.attachment));
+    verifySettings(library);
   } finally {
-    await services.close();
-    await bindings.drainCallbacks();
-    bindings.close();
+    await PolyGlue.close();
   }
 
   print('Dart optional values passed');
@@ -71,12 +66,12 @@ Future<void> verifyPreferences(Preferences preferences) async {
   }
 }
 
-void verifySettings(DynamicLibrary library, NativeBindings bindings) {
+void verifySettings(DynamicLibrary library) {
   final setSettings = library.lookupFunction<_SetNative, _SetDart>('polyglue_fixture_set_settings');
   final verify = library.lookupFunction<_VerifyNative, _VerifyDart>('polyglue_fixture_verify_settings');
   PolyGlueError.check(setSettings());
 
-  final settings = bindings.services.get<ProfileSettingsStore>();
+  final settings = ServiceRegistry.get<ProfileSettingsStore>();
   final defaults = ProfileSettings(BigInt.from(7));
   check(defaults.biography == 'New user\u0000💡' && defaults.mode == ProfileMode.Ready, 'Text and enum defaults changed');
   check(!defaults.disabled && defaults.scale.isNegative && defaults.attachment == null, 'Scalar and null defaults changed');
@@ -87,6 +82,6 @@ void verifySettings(DynamicLibrary library, NativeBindings bindings) {
   final cleared = settings.echo(ProfileSettings(BigInt.from(8), biography: null, maximum: FieldValue(BigInt.zero), revision: const FieldValue(null)));
   check(cleared.biography == null && cleared.maximum == BigInt.zero && cleared.revision == null, 'Explicit null and zero must survive decoding');
 
-  bindings.services.set<ProfileSettingsStore>(ProfileSettingsProvider());
-  PolyGlueError.check(verify(bindings.attachment));
+  ServiceRegistry.set<ProfileSettingsStore>(ProfileSettingsProvider());
+  PolyGlueError.check(verify(PolyGlue.attachment));
 }

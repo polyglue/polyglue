@@ -21,17 +21,12 @@ function rejects(operation, matches) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // JavaScript and C++ take turns setting the probe service. Every caller reaches the latest one, and observers hear each change.
-async function verifyServices(createModule, { Probe, Integers, Sample, PolyGlueError, PolyGlueStatus, loadBindings }) {
+async function verifyServices(wasm, { Probe, Integers, Sample, PolyGlueError, PolyGlueStatus, ServiceRegistry: services }) {
     const hasStatus = (status) => (error) => error instanceof PolyGlueError && error.status === status;
     const unsignedMax = (1n << 64n) - 1n;
     const signedMin = -(1n << 63n);
     const signedMax = (1n << 63n) - 1n;
     const highBit = 1n << 63n;
-    let wasm;
-    const { services } = await loadBindings(async (options) => {
-        wasm = await createModule(options);
-        return wasm;
-    });
     let signals = 0;
     let resets = 0;
     const observation = services.observe(Probe, () => {
@@ -83,32 +78,23 @@ async function verifyServices(createModule, { Probe, Integers, Sample, PolyGlueE
     rejects(() => services.get(Integers), (error) => error instanceof TypeError);
 }
 
-export async function verifyInterop(createModule, generated) {
-    await verifyServices(createModule, generated);
-    const { Probe, Integers, Sample, PolyGlueError, PolyGlueStatus, loadBindings } = generated;
+export async function verifyInterop(generated, wasm, createModule) {
+    await verifyServices(wasm, generated);
+    const { Probe, Integers, Sample, PolyGlueError, PolyGlueStatus, ServiceRegistry: services } = generated;
     const hasStatus = (status) => (error) => error instanceof PolyGlueError && error.status === status;
     const unsignedMax = (1n << 64n) - 1n;
     const signedMin = -(1n << 63n);
     const signedMax = (1n << 63n) - 1n;
     const highBit = 1n << 63n;
-    let wasm;
     let destroyed = 0;
 
-    const { services } = await loadBindings(async (options) => {
-        wasm = await createModule({
-            ...options,
-            polyglueDrop(key) {
-                options.polyglueDrop(key);
-                destroyed += 1;
-            },
-        });
-        return wasm;
-    });
-    let other;
-    await loadBindings(async (options) => {
-        other = await createModule(options);
-        return other;
-    });
+    // The bridge reads its host functions from the module at each call, so the check counts the providers native code destroys.
+    const drop = wasm.polyglueDrop;
+    wasm.polyglueDrop = (key) => {
+        drop(key);
+        destroyed += 1;
+    };
+    const other = await createModule({});
 
     check(wasm[generated.polyglueContract.entry](0n, 0n, 0n, 0n) === 6, "The compiled adapter must reject a foreign descriptor");
     check(wasm._polyglue_wasm_service_get_arithmetic_probe(0) === 1, "A null offset must fail");

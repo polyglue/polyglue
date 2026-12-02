@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 
 import 'package:auth/auth.dart';
@@ -12,7 +11,7 @@ void check(bool condition, String message) {
   }
 }
 
-Future<void> main(List<String> args) async {
+Future<void> main() async {
   const email = 'u+sé💡@example.org';
   const password = 'test&=🔑';
   const userId = 'session-é💡';
@@ -40,7 +39,7 @@ Future<void> main(List<String> args) async {
     await request.response.close();
   });
 
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
+  final library = PolyGlue.library;
   final timeout = const Duration(seconds: 12);
   LoginSession? session;
   try {
@@ -89,5 +88,6 @@ Future<void> main(List<String> args) async {
 
     await server.close(force: true);
     await session?.close();
+    await PolyGlue.close();
   }
 }

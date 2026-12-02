@@ -45,6 +45,10 @@ include("${POLYGLUE_DART_BUNDLE}/support/dart/dart-target.cmake")
 add_library(messages-dart SHARED store-provider.cpp "${POLYGLUE_DART_BUNDLE}/messages-dart.cpp")
 target_include_directories(messages-dart PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_DART_BUNDLE}")
 target_link_libraries(messages-dart PRIVATE polyglue::dart)
+set_target_properties(messages-dart PROPERTIES OUTPUT_NAME messages_native)
+if(APPLE)
+    set_target_properties(messages-dart PROPERTIES FRAMEWORK TRUE MACOSX_FRAMEWORK_IDENTIFIER com.example.messages)
+endif()
 ```
 
 Pass the two bundle folders when you configure. You need CMake and a C++20 compiler.
@@ -54,7 +58,7 @@ cmake -S my-native -B build/messages/native -DPOLYGLUE_DART_BUNDLE="$PWD/build/m
 cmake --build build/messages/native --config Release --parallel
 ```
 
-The result is `libmessages-dart.dylib` on macOS, `libmessages-dart.so` on Linux and `messages-dart.dll` on Windows.
+The result is the app binary: `messages_native.framework` on macOS, `libmessages_native.so` on Linux and `messages_native.dll` on Windows.
 
 ### 3. Add the package and load the library
 
@@ -66,19 +70,29 @@ dependencies:
     path: ../bundle/dart
 ```
 
-Open the library and attach the bindings. `NativeBindings.attach` checks that the library was built from the same bundle. A library from another bundle fails with a `PolyGlueError`. `NativeBindings.open(path)` does both steps in one call.
+The app needs no setup code. Every module of the app compiles into one app binary, named once in the module or project YAML (`binary`, by default the module name with `_native`). The support package opens it on the first PolyGlue call of each isolate, by its file name from the library search path:
+
+| Platform | File |
+| --- | --- |
+| Android and Linux | `lib<binary>.so` |
+| Windows | `<binary>.dll` |
+| iOS and macOS | `<binary>.framework/<binary>`, the framework Flutter makes of a plugin's native code |
+
+Each module checks on its first call that the binary was compiled from the same IDL. A binary for another ABI or another IDL fails with a `PolyGlueError`. A missing binary fails with `PolyGlueStatus.missingBinary`, and the message names the file. PolyGlue records that failure and never tries again, so every later call fails the same way.
 
 ```dart
-import 'dart:ffi';
-
 import 'package:messages/messages.dart';
 
-final library = DynamicLibrary.open(path);
-final bindings = NativeBindings.attach(library);
-final services = bindings.services;
+final store = ServiceRegistry.get<Store>();
 ```
 
-Close the bindings in reverse order when you are done. Call `await services.close()`, then `await bindings.drainCallbacks()` if Dart set an implementation, and then `bindings.close()`. The objects you get from calls need no closing, because the garbage collector frees them.
+To fail early instead of at the first call, open the binary when the app starts:
+
+```dart
+await PolyGlue.load();
+```
+
+When an isolate is done, `await PolyGlue.close()` clears the services it set, waits for native code to release the Dart callbacks it holds and detaches the isolate. A later call on that isolate fails with `PolyGlueStatus.closedContext`. The objects you get from calls need no closing, because the garbage collector frees them.
 
 The full commands that CI runs, including `dart pub get` and an AOT build with `dart compile exe`, are in the Values step of [.github/workflows/dart.yml](../../.github/workflows/dart.yml).
 
@@ -143,7 +157,7 @@ In Dart, call that function and get the service. This comes from [values_check.d
 final setNative = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_fixture_set_native');
 PolyGlueError.check(setNative());
 
-final store = services.get<Store>();
+final store = ServiceRegistry.get<Store>();
 print(store.text('Olá'));
 print(store.length('Olá'));
 ```
@@ -168,15 +182,15 @@ final class CheckingStore implements Store {
 }
 ```
 
-Set it as the service. Then call a native function and pass it `bindings.attachment`, the attachment of this isolate.
+Set it as the service. Then call a native function of your own in the app binary and pass it `PolyGlue.attachment`, the attachment of this isolate. `PolyGlue.library` is the app binary itself, opened by the same rule, so your own exports need no second loading rule.
 
 ```dart
 typedef _AttachedNative = Uint32 Function(Pointer<DartAttachment>);
 typedef _AttachedCall = int Function(Pointer<DartAttachment>);
 
-final verify = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_verify');
-services.set<Store>(CheckingStore());
-final status = verify(bindings.attachment);
+final verify = PolyGlue.library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_verify');
+ServiceRegistry.set<Store>(CheckingStore());
+final status = verify(PolyGlue.attachment);
 ```
 
 The native function opens a `polyglue::dart::Entry` with the attachment and then uses the service through the normal C++ API. This comes from [values-fixture.cpp](../../examples/dart/values/values-fixture.cpp) and [values-interop.cpp](../../examples/native-values/values-interop.cpp).
@@ -208,21 +222,20 @@ If the Dart implementation throws, C++ receives a `polyglue::RuntimeError`. A th
 
 PolyGlue respects Dart isolates. These rules come from [interop_check.dart](../../examples/dart/interop_check.dart).
 
-- Each isolate opens the library and calls `NativeBindings.attach` itself. The services it gets belong to its own attachment.
+- Each isolate attaches to the app binary on its own first call. The services it sets belong to its own attachment.
 - A Dart provider runs only on its own isolate thread, during an FFI call that the isolate started. The native code marks that call with `polyglue::dart::Entry`. A call from any other native thread fails with `PolyGlueStatus.invalidState` and never enters Dart.
 - Synchronous calls into Dart run inline. PolyGlue never uses `NativeCallable.listener` for them.
 - Async results come back on the isolate that made the call.
-- A worker isolate can use PolyGlue too. Attach, use the services and close everything inside that isolate, for example inside `Isolate.run`.
+- A worker isolate can use PolyGlue too. Use the services and call `await PolyGlue.close()` inside that isolate, for example inside `Isolate.run`.
 
 ## Set and use services
 
-Every interface has one service slot for the whole app. `bindings.services` reaches the slots from this isolate. Set your implementation so other layers can use it, and get services that other layers set.
+Every interface has one service slot for the whole app. Each module has a `ServiceRegistry` with static methods that reach its slots. Set your implementation so other layers can use it, and get services that other layers set.
 
 ```dart
-final services = bindings.services;
-services.set<Store>(CheckingStore());
+ServiceRegistry.set<Store>(CheckingStore());
 
-final store = services.get<Store>();
+final store = ServiceRegistry.get<Store>();
 final reply = store.text('hello');
 ```
 
@@ -231,12 +244,12 @@ final reply = store.text('hello');
 After the data of your implementation changes, call `notify<T>()`. `observe<T>()` returns a `Stream<void>`. It emits once when you start listening and again after every set, clear and notify.
 
 ```dart
-final subscription = services.observe<Store>().listen((_) {
-  print(services.contains<Store>());
+final subscription = ServiceRegistry.observe<Store>().listen((_) {
+  print(ServiceRegistry.contains<Store>());
 });
 ```
 
-Other languages call a Dart implementation only while Dart is calling into native code through PolyGlue, because Dart runs it on its isolate. A call from another thread fails without entering Dart. Before the isolate ends, cancel your subscriptions and call `await services.close()`. It clears the slots Dart set, closes Dart's observations and releases Dart's service references. The full example is [interop_check.dart](../../examples/dart/interop_check.dart). [Call code across languages](../cross-layer-calls.md#-service-slots) implements and uses a media player.
+Other languages call a Dart implementation only while Dart is calling into native code through PolyGlue, because Dart runs it on its isolate. A call from another thread fails without entering Dart. Before the isolate ends, cancel your subscriptions and call `await PolyGlue.close()`. It clears the slots Dart set, closes Dart's observations and detaches the isolate. The full example is [interop_check.dart](../../examples/dart/interop_check.dart). [Call code across languages](../cross-layer-calls.md#-service-slots) implements and uses a media player.
 
 ## Flutter
 
@@ -245,11 +258,7 @@ Two Flutter apps run in CI on macOS, on an iOS simulator and on an Android emula
 - [examples/flutter/login](../../examples/flutter/login/README.md) shows a sign-in form. It calls the generated `LoginService`, and a C++ provider sends the request to an HTTP API.
 - [examples/flutter/audio](../../examples/flutter/audio/README.md) shows a player. Dart calls the generated `AudioPlayer`. Kotlin provides it with `MediaPlayer` on Android, and Swift provides it with `AVAudioPlayer` on Apple platforms.
 
-The app loads the bundled library by its platform name, as in [main.dart](../../examples/flutter/login/lib/main.dart).
-
-```dart
-final library = DynamicLibrary.open(Platform.isAndroid ? 'liblogin-dart.so' : '@rpath/login-dart.framework/login-dart');
-```
+The plugin's native library is the app binary, so the build names it after the `binary` setting, such as `libauth_native.so` on Android, and Flutter bundles it as `auth_native.framework` on iOS and macOS. The app reaches its own exports through `PolyGlue.library`, as in [main.dart](../../examples/flutter/login/lib/main.dart).
 
 Run an example from the repository root with `sh examples/flutter/login/check.sh`. Each README lists the Flutter version and the iOS and Android options.
 
@@ -264,21 +273,12 @@ targets:
   dart: {package: journal, web: true}
 ```
 
-Generate the `wasm` and `cpp` bundles too and build the WASM module as the [JavaScript guide](javascript.md) shows. The page loads the module, then publishes the host that `dartWebHost` builds from the generated module and its bindings, and only then starts the compiled Dart program.
+Generate the `wasm` and `cpp` bundles too and build the WASM module as the [JavaScript guide](javascript.md) shows. Serve the generated JavaScript folder with the app binary, such as `journal_native.wasm` and its loader `journal_native.mjs`, in the same folder.
 
-```js
-import * as module from "./wasm/journal.mjs";
-import createModule from "./journal-wasm.mjs";
-import { dartWebHost } from "./wasm/support/wasm/dart-web.mjs";
-
-const bindings = await module.loadBindings(createModule);
-globalThis.polyglueJournal = dartWebHost(module, bindings);
-```
-
-On the Web, `NativeBindings.open` takes the name of that global instead of a library path. It fails with `notReady` when the page has not published the host yet. Everything else is the same API as Dart Native, so `dart analyze` checks Web code against the same signatures.
+On the Web, call `await PolyGlue.load()` once when the app starts. It imports the generated JavaScript module next to the binary and calls the JavaScript `PolyGlue.load`, so Dart Web and JavaScript share one instance. A relative `wasm` location resolves against the page, and the default is the binary next to the page. Loading the same binary again, from Dart or JavaScript, returns the same instance, and another location fails with `invalidState`. A call before the load fails with `notReady` and names the module. Everything else is the same API as Dart Native, so `dart analyze` checks Web code against the same signatures.
 
 ```dart
-final bindings = NativeBindings.open('polyglueJournal');
+await PolyGlue.load(wasm: Uri.parse('journal_native.wasm'));
 final journal = Journal.create('Ana');
 ```
 
@@ -595,13 +595,12 @@ targets:
 
 Generate both modules, for example from a `polyglue.yaml` project file. The importing package depends on the imported package with a path dependency. All packages share the one `polyglue_support` package of the module that imports nothing. The paths come from each module's configured Dart output, so generate the imported module there.
 
-Build one native library with the support runtime once and the `<module>-dart.cpp` file of every module. Attach the bindings of the importing module. It also checks the contract of every module it imports. Both packages export a `NativeBindings` class, so import one of them with a prefix.
+Build one app binary with the support runtime once and the `<module>-dart.cpp` file of every module. Each module checks its contract on its first call, and the importing module also checks every module it imports. Both packages export a `ServiceRegistry` class, so import one of them with a prefix.
 
 ```dart
 import 'package:app_library/app_library.dart';
 import 'package:app_shelf/app_shelf.dart' as shelf;
 
-final bindings = NativeBindings.attach(library);
 final desk = Desk.create();
 final loan = desk.lend(Loan(shelf.Book('Dune', 412), shelf.Genre.Novel, shelf.Mark.Signed, []));
 ```
@@ -610,7 +609,7 @@ The complete example is [examples/dart/linked](../../examples/dart/linked).
 
 ### Interfaces
 
-An interface that Dart may implement becomes an `abstract interface class`. Implement it in Dart and set it with `services.set`, or get the current implementation with `services.get`.
+An interface that Dart may implement becomes an `abstract interface class`. Implement it in Dart and set it with `ServiceRegistry.set`, or get the current implementation with `ServiceRegistry.get`.
 
 ```idl
 interface Store {
@@ -624,11 +623,11 @@ final class LocalStore implements Store {
   void reset() {}
 }
 
-services.set<Store>(LocalStore());
-services.get<Store>().reset();
+ServiceRegistry.set<Store>(LocalStore());
+ServiceRegistry.get<Store>().reset();
 ```
 
-Call `await services.close()` and await `drainCallbacks()` before you close the bindings.
+Call `await PolyGlue.close()` when the isolate is done.
 
 ### Factories and listeners
 
@@ -647,17 +646,16 @@ interface GreetingListener +cpp +dart {
 ```
 
 ```dart
-final bindings = NativeBindings.attach(library);
 final greeter = Greeter.create('Hello');
 print(greeter.greet('Ana').text);
 greeter.announce(DartGreetingListener(), 'Bia');
 ```
 
-- A static operation is a static method on the type. It calls native code through the bindings that this isolate attached last, and it fails with `PolyGlueStatus.notReady` before `NativeBindings.attach`.
+- A static operation is a static method on the type. It calls native code through the app binary, which PolyGlue opens on the first call.
 - An interface that Dart does not implement is an `abstract final class`, so only the generated proxy extends it. You do not need to release it. See [Release a native object now](#release-a-native-object-now).
 - Pass a Dart implementation of a `+dart` interface as an ordinary argument. It stays bound for that call, and C++ can call it back during the call.
 - A Dart implementation can take and return interfaces. It receives a C++ object as its own reference, which the collector frees when the implementation drops it. Returning an object hands that reference to the caller, so do not use or release it afterwards. Dart receives only interfaces it calls, never one it may implement.
-- `services.set` exists only for an interface that Dart may implement: one that names `+dart` or has no markers.
+- `ServiceRegistry.set` exists only for an interface that Dart may implement: one that names `+dart` or has no markers.
 - An interface can also sit inside a record or an optional. Dart keeps the implementations in a record it passes bound until the call returns, and a record a call returns holds references that the collector frees. Dart reads only records whose interfaces are ones it calls.
 - An async operation takes and returns interfaces directly. The implementations Dart passes stay bound until the `Future` completes. This comes from [mailbox_check.dart](../../examples/mailbox/dart/mailbox_check.dart).
 - An interface with only static operations, such as `interface Setup +cpp { static install(): void; }`, is a class with static methods and no instances or service slot: `Setup.install()`.
@@ -708,7 +706,7 @@ interface Store {
 ```
 
 ```dart
-final text = await services.get<Store>().load(7);
+final text = await ServiceRegistry.get<Store>().load(7);
 ```
 
 A static operation can return an interface with async operations that Dart only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
@@ -749,7 +747,7 @@ final class DartFetcher implements Fetcher {
   int count() => 0;
 }
 
-services.set<Fetcher>(DartFetcher());
+ServiceRegistry.set<Fetcher>(DartFetcher());
 ```
 
 - Another language may start an async operation from any thread. Native code queues it, and the isolate runs the Dart method on its event loop, so the isolate must keep running its event loop until the operation completes.
@@ -834,8 +832,8 @@ interface Store {
 ```
 
 ```dart
-services.set<Store>(LocalStore());
-services.get<Store>().reset();
+ServiceRegistry.set<Store>(LocalStore());
+ServiceRegistry.get<Store>().reset();
 ```
 
 In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@cpp.name` changes only the C++ names.

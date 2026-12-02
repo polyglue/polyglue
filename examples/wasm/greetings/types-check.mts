@@ -1,9 +1,9 @@
-import { Badge, Greeting, GreetingListener, Note, PolyGlueError, loadBindings } from "./bundle/greetings.mjs";
-import type { Bindings, Greeter, GreeterRelay, PolyGlueErrorDetails } from "./bundle/greetings.mjs";
+import { Badge, Greeter, Greeting, GreetingListener, Note, PolyGlue, PolyGlueError, ServiceRegistry } from "./bundle/greetings.mjs";
+import type { GreeterRelay, PolyGlueErrorDetails } from "./bundle/greetings.mjs";
 
-export async function greet(createModule: (options: Record<string, unknown>) => Promise<object>): Promise<number> {
-    const bindings: Bindings = await loadBindings(createModule);
-    const greeter: Greeter = bindings.Greeter.create("Hello");
+export async function greet(): Promise<number> {
+    await PolyGlue.load();
+    const greeter: Greeter = Greeter.create("Hello");
     const listener: GreetingListener = {
         onGreeting(greeting: Greeting): void {
             console.log(greeting.text);
@@ -23,11 +23,11 @@ export async function greet(createModule: (options: Record<string, unknown>) => 
     const fromBadge: Greeting = badge.greeter.greet("Eva");
     const posted: number = greeter.post(new Note(fromBadge.text, listener), null);
     console.log(posted);
-    bindings.services.set(GreetingListener, listener);
+    ServiceRegistry.set(GreetingListener, listener);
     // @ts-expect-error Greeter is implemented in C++, so JavaScript cannot set its service.
-    bindings.services.set(bindings.Greeter, greeter);
+    ServiceRegistry.set(Greeter, greeter);
     // @ts-expect-error A static factory takes the declared prefix argument.
-    bindings.Greeter.create();
+    Greeter.create();
     // Releasing is optional: it frees the C++ greeter now instead of when the garbage collector collects it.
     greeter.release();
     return count;

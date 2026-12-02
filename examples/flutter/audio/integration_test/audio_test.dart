@@ -54,43 +54,30 @@ void main() {
 
   testWidgets('C++, the platform and Dart take turns as the playback owner', (tester) async {
     final layers = OwnerLayers.open();
-    final bindings = NativeBindings.attach(layers.library);
-    final other = NativeBindings.attach(layers.library);
 
     try {
-      final owner = bindings.services.get<PlaybackOwner>();
+      final owner = ServiceRegistry.get<PlaybackOwner>();
       expect(owner.owner, _fails(PolyGlueStatus.missingService), reason: 'The slot starts empty');
 
       layers.setCpp();
       expect(owner.owner(), 'cpp', reason: 'A reference taken before the first set reaches the C++ layer');
       layers.setPlatform();
       expect(owner.owner(), layers.platform, reason: 'The platform layer replaces the C++ layer for every caller');
-      bindings.services.set<PlaybackOwner>(DartPlaybackOwner());
+      ServiceRegistry.set<PlaybackOwner>(DartPlaybackOwner());
       expect(owner.owner(), 'dart', reason: 'The Dart layer replaces the platform layer');
 
-      bindings.services.clear<PlaybackOwner>();
+      ServiceRegistry.clear<PlaybackOwner>();
       expect(owner.owner, _fails(PolyGlueStatus.missingService), reason: 'Clearing the Dart layer never brings back the hidden platform layer');
       layers.setPlatform();
       expect(owner.owner(), layers.platform, reason: 'Only an explicit set restores a layer');
 
-      expect(other.services.get<PlaybackOwner>().owner(), layers.platform, reason: 'Another attachment reaches the same slot');
-      bindings.services.set<PlaybackOwner>(DartPlaybackOwner());
+      expect(ServiceRegistry.get<PlaybackOwner>().owner(), layers.platform, reason: 'A new reference reaches the same slot');
+      ServiceRegistry.set<PlaybackOwner>(DartPlaybackOwner());
       expect(owner.owner(), 'dart', reason: 'Setting the Dart layer again replaces the restored platform layer');
-    } finally {
-      await bindings.services.close();
-      await bindings.drainCallbacks();
-      bindings.close();
-    }
-
-    try {
-      final owner = other.services.get<PlaybackOwner>();
-      expect(owner.owner, _fails(PolyGlueStatus.missingService), reason: 'Closing the attachment that set the Dart layer clears its slot');
       layers.setCpp();
-      expect(owner.owner(), 'cpp', reason: 'The other attachment keeps working after the first one closes');
-      other.services.clear<PlaybackOwner>();
+      expect(owner.owner(), 'cpp', reason: 'C++ replaces the Dart layer for every caller');
     } finally {
-      await other.services.close();
-      other.close();
+      ServiceRegistry.clear<PlaybackOwner>();
     }
   });
 }

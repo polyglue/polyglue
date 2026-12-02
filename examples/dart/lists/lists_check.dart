@@ -1,4 +1,3 @@
-import 'dart:ffi';
 import 'dart:io';
 
 import 'package:catalog/catalog.dart';
@@ -27,10 +26,7 @@ final class DartModeSource implements ModeSource {
   }
 }
 
-Future<void> main(List<String> args) async {
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
-  final bindings = NativeBindings.attach(library);
-
+Future<void> main() async {
   try {
     final catalog = Catalog.create();
 
@@ -54,10 +50,8 @@ Future<void> main(List<String> args) async {
 
     check(catalog.forward(DartModeSource()) == 3, 'C++ passes an enum list to a Dart implementation');
     check(catalog.reject(DartModeSource()) == -PolyGlueStatus.invalidArgument.code, 'C++ cannot pass an undeclared enum value to Dart');
-
-    await bindings.drainCallbacks();
   } finally {
-    bindings.close();
+    await PolyGlue.close();
   }
 
   stdout.writeln('Dart enum and flags lists passed');

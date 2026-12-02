@@ -23,15 +23,16 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
     js = (bundle / "demo.mjs").read_text(encoding="utf-8")
     assert "requireInteger(polyglueField1, 64, false)" in js
     assert "decodeInteger(words[offset + 1], 16, true)" in js
-    assert "export async function loadBindings" in js
+    assert 'import { PolyGlue, ServiceRegistry, polyglueRuntime } from "./support/wasm/polyglue.mjs";' in js
     assert "globalThis.BigInt.asUintN(64, globalThis.BigInt(requireInteger(polyglueArg1, 64, true)))" in js
     types = (bundle / "demo.d.mts").read_text(encoding="utf-8")
     assert "readonly id: bigint;" in types
     assert "readonly delta: number;" in types
     assert "echo(input: Sample): Sample;" in types
     assert "reset(): void;" in types
-    assert "export interface Bindings {\n    readonly services: Services;\n}" in types
-    assert "return globalThis.Object.freeze({ services, [polyglueBridgeKey]: bridge });" in js
+    assert "export declare const PolyGlue: { load(wasm?: string | globalThis.URL, options?: globalThis.Record<string, unknown>): globalThis.Promise<void> };" in types
+    assert "export declare const ServiceRegistry: ServiceRegistry;" in types
+    assert 'const bridge = polyglueRuntime("demo");\n        bridge.checkContract(polyglueContract);' in js
     wasm = (bundle / "demo-wasm.cpp").read_text(encoding="utf-8")
     assert "polyglue_wasm_invoke_demo_probe_echo" in wasm
     assert "polyglue_wasm_bind_" not in wasm
@@ -70,7 +71,7 @@ def test_wasm_generates_checked_nominal_values_and_type_brands(tmp_path):
     assert "static_cast<std::uint64_t>(input.data()[1]) > 4294967295ULL" in bridge
 
 
-@pytest.mark.parametrize("source", ["record Services { id: uint64; }", "interface Probe { release(): void; }", "interface Probe { then(): void; }", "flags Bindings { Read = 1 }"])
+@pytest.mark.parametrize("source", ["record ServiceRegistry { id: uint64; }", "interface Probe { release(): void; }", "interface Probe { then(): void; }", "flags PolyGlue { Read = 1 }"])
 def test_wasm_rejects_names_that_conflict_with_the_runtime(tmp_path, source):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
@@ -95,7 +96,7 @@ def test_wasm_user_types_may_shadow_javascript_globals_and_private_support_names
     types = (tmp_path / "wasm/demo.d.mts").read_text(encoding="utf-8")
 
     assert "export class Object {" in js and "export class Map {" in js and "export class WasmBridge {" in js
-    assert "import { WasmBridge as polyglueWasmBridge }" in js and "new globalThis.WeakSet()" in js and "new globalThis.Uint8Array(this.#data)" in js
+    assert "new globalThis.WeakSet()" in js and "new globalThis.Uint8Array(this.#data)" in js
     assert "export class PolyGlueError extends globalThis.Error {" in types and "readonly data: globalThis.Uint8Array;" in types and "readonly items: globalThis.ReadonlyArray<Object>;" in types
 
 

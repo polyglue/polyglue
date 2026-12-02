@@ -4,24 +4,21 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 
-const [generatedPath, compiledPath, fixturePath] = process.argv.slice(2).map((path) => resolve(path));
+// The page serves the generated module with its support and the app binary in one folder, so PolyGlue.load finds the binary next to the generated JavaScript.
+const [generatedPath, wasmPath, fixturePath] = process.argv.slice(2).map((path) => resolve(path));
 const support = resolve(dirname(generatedPath), "support/wasm");
-const compiledFile = basename(compiledPath);
-const wasmFile = compiledFile.replace(/\.mjs$/, ".wasm");
-const compiledRoute = `/compiled/${compiledFile}`;
+const wasmFile = basename(wasmPath);
+const loaderFile = wasmFile.replace(/\.wasm$/, ".mjs");
 const routes = new Map([
     ["/generated/bindings.mjs", generatedPath],
-    ["/generated/support/wasm/byte-values.mjs", resolve(support, "byte-values.mjs")],
-    ["/generated/support/wasm/polyglue-date.mjs", resolve(support, "polyglue-date.mjs")],
-    ["/generated/support/wasm/polyglue-error.mjs", resolve(support, "polyglue-error.mjs")],
-    ["/generated/support/wasm/polyglue-status.mjs", resolve(support, "polyglue-status.mjs")],
-    ["/generated/support/wasm/polyglue-timestamp.mjs", resolve(support, "polyglue-timestamp.mjs")],
-    ["/generated/support/wasm/wasm-bridge.mjs", resolve(support, "wasm-bridge.mjs")],
-    ["/generated/support/wasm/word-values.mjs", resolve(support, "word-values.mjs")],
-    [compiledRoute, compiledPath],
-    [`/compiled/${wasmFile}`, resolve(dirname(compiledPath), wasmFile)],
+    [`/generated/${wasmFile}`, wasmPath],
+    [`/generated/${loaderFile}`, resolve(dirname(wasmPath), loaderFile)],
     ["/interop-check.mjs", fixturePath ?? fileURLToPath(new URL("./interop-check.mjs", import.meta.url))],
 ]);
+
+for (const file of readdirSync(support).filter((name) => name.endsWith(".mjs"))) {
+    routes.set(`/generated/support/wasm/${file}`, resolve(support, file));
+}
 
 // A fixture may import modules next to it, so every module in its folder is served beside it.
 if (fixturePath !== undefined) {
@@ -60,12 +57,14 @@ try {
     });
 
     await page.goto(origin);
-    await page.evaluate(async (compiledRoute) => {
-        const bindings = await import("/generated/bindings.mjs");
-        const { default: createModule } = await import(compiledRoute);
+    await page.evaluate(async (loaderFile) => {
+        const api = await import("/generated/bindings.mjs");
         const { verifyInterop } = await import("/interop-check.mjs");
-        await verifyInterop(createModule, bindings);
-    }, compiledRoute);
+        let wasm;
+        await api.PolyGlue.load(undefined, { preRun: [(module) => (wasm = module)] });
+        const { default: createModule } = await import(`/generated/${loaderFile}`);
+        await verifyInterop(api, wasm, createModule);
+    }, loaderFile);
     console.log(`WASM32 and JavaScript interop passed in Chromium ${browser.version()}`);
 } finally {
     await browser.close();

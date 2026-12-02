@@ -214,7 +214,6 @@ const bridge = await WasmBridge.load(
         return Promise.resolve(module);
     },
     {},
-    { entry: "_check", words: [0n, 0n, 0n, 0n] },
 );
 const decode = (output) => output[0];
 const encode = (value, words) => {

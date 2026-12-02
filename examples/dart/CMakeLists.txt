@@ -76,14 +76,18 @@ else()
     set(fixture_sources arithmetic-fixture.cpp ../native/arithmetic-providers.cpp)
     set(fixture_include ../native)
 
-    # The bridge must reject a library built for another ABI: one reports an older version and the other a different token size.
+    # The bridge must reject an app binary built for another ABI: one reports an older version and the other a different token size. Each has the app binary's name in its own folder, so the check finds it exactly as an app finds the real one.
     foreach(mismatch IN ITEMS "version;4;32" "token;5;24")
         list(GET mismatch 0 mismatch_name)
         list(GET mismatch 1 mismatch_abi)
         list(GET mismatch 2 mismatch_token_size)
+        set(mismatch_folder "$<1:${CMAKE_BINARY_DIR}/abi-${mismatch_name}>")
         add_library(abi-${mismatch_name}-mismatch SHARED abi/mismatch-library.c)
         target_compile_definitions(abi-${mismatch_name}-mismatch PRIVATE REPORTED_ABI=${mismatch_abi} REPORTED_TOKEN_SIZE=${mismatch_token_size})
-        set_target_properties(abi-${mismatch_name}-mismatch PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF C_VISIBILITY_PRESET hidden)
+        set_target_properties(abi-${mismatch_name}-mismatch PROPERTIES OUTPUT_NAME arithmetic_native LIBRARY_OUTPUT_DIRECTORY "${mismatch_folder}" RUNTIME_OUTPUT_DIRECTORY "${mismatch_folder}" C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF C_VISIBILITY_PRESET hidden)
+        if(APPLE)
+            set_target_properties(abi-${mismatch_name}-mismatch PROPERTIES FRAMEWORK TRUE MACOSX_FRAMEWORK_IDENTIFIER dev.polyglue.abi-${mismatch_name})
+        endif()
     endforeach()
 endif()
 
@@ -95,4 +99,11 @@ if(MSVC)
 else()
     target_compile_options(${fixture} PRIVATE -Wall -Wextra -Werror)
 endif()
-set_target_properties(${fixture} PROPERTIES CXX_EXTENSIONS OFF)
+# The app binary is named once in the module YAML, and the Dart support opens it by that name from the library search path.
+string(REPLACE "-" "_" fixture_binary "${fixture_module}_native")
+set_target_properties(${fixture} PROPERTIES OUTPUT_NAME ${fixture_binary} CXX_EXTENSIONS OFF)
+
+# On iOS and macOS the Dart support opens the app binary as a framework, the shape Flutter gives a plugin's native code.
+if(APPLE)
+    set_target_properties(${fixture} PROPERTIES FRAMEWORK TRUE MACOSX_FRAMEWORK_IDENTIFIER dev.polyglue.${fixture})
+endif()

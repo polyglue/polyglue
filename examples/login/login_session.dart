@@ -12,7 +12,7 @@ typedef _ControlNative = Void Function(Pointer<_Worker>);
 typedef _ControlDart = void Function(Pointer<_Worker>);
 
 final class LoginSession implements LoginService {
-  LoginSession._(this._bindings, this._service, this._worker, this._drain, this._release);
+  LoginSession._(this._service, this._worker, this._drain, this._release);
 
   factory LoginSession.open(DynamicLibrary library, int port) {
     RangeError.checkValueInInterval(port, 1, 65535, 'port');
@@ -30,20 +30,12 @@ final class LoginSession implements LoginService {
     try {
       PolyGlueError.check(start(port, slot));
       final worker = slot.value;
-      final NativeBindings bindings;
-      try {
-        bindings = NativeBindings.attach(library);
-      } catch (_) {
-        release(worker);
-        rethrow;
-      }
 
       try {
         PolyGlueError.check(set(worker));
-        return LoginSession._(bindings, bindings.services.get<LoginService>(), worker, drain, release);
+        return LoginSession._(ServiceRegistry.get<LoginService>(), worker, drain, release);
       } catch (_) {
-        bindings.services.clear<LoginService>();
-        bindings.close();
+        ServiceRegistry.clear<LoginService>();
         release(worker);
         rethrow;
       }
@@ -52,7 +44,6 @@ final class LoginSession implements LoginService {
     }
   }
 
-  final NativeBindings _bindings;
   final LoginService _service;
   final Pointer<_Worker> _worker;
   final _ControlDart _drain;
@@ -79,9 +70,7 @@ final class LoginSession implements LoginService {
     }
 
     _drain(_worker);
-    _bindings.services.clear<LoginService>();
-    await _bindings.services.close();
-    _bindings.close();
+    ServiceRegistry.clear<LoginService>();
     _release(_worker);
   }
 }

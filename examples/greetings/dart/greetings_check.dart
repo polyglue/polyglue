@@ -1,4 +1,3 @@
-import 'dart:ffi';
 import 'dart:io';
 
 import 'package:greetings/greetings.dart';
@@ -51,10 +50,7 @@ PolyGlueError failure(void Function() call) {
   throw StateError('The call must fail');
 }
 
-Future<void> main(List<String> args) async {
-  final library = DynamicLibrary.open(File(args.single).resolveSymbolicLinksSync());
-  final bindings = NativeBindings.attach(library);
-
+Future<void> main() async {
   try {
     // Dart calls the C++ factory on the type itself and passes its own listener as an ordinary argument.
     final greeter = Greeter.create('Hello');
@@ -85,10 +81,8 @@ Future<void> main(List<String> args) async {
     // A Dart listener's failure crosses into C++ and comes back with the listener's operation and message.
     final refused = failure(() => greeter.announce(DartRefusingListener(), 'Gil'));
     check(refused.status == PolyGlueStatus.providerFailed && refused.details?.operation == 'greetings.GreetingListener.onGreeting' && refused.details?.message == 'The listener refused', 'A Dart failure carries its details through C++');
-
-    await bindings.drainCallbacks();
   } finally {
-    bindings.close();
+    await PolyGlue.close();
   }
 
   stdout.writeln('Dart direct calls passed');

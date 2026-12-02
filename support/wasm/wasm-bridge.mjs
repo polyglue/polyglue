@@ -2,7 +2,7 @@ import { ByteValues } from "./byte-values.mjs";
 import { PolyGlueError } from "./polyglue-error.mjs";
 import { PolyGlueStatus, codeOf, statusOf } from "./polyglue-status.mjs";
 
-const abiVersion = 4;
+export const abiVersion = 4;
 const tokenWidth = 4;
 const wordBytes = 8;
 const providerFailed = codeOf(PolyGlueStatus.ProviderFailed);
@@ -45,7 +45,8 @@ export class WasmBridge {
     #owners = new FinalizationRegistry((entry) => this.#module._polyglue_wasm_provider_release(...entry.words));
     #nextKey = 1;
 
-    static async load(factory, options, contract) {
+    // Instantiates the app binary once. Each module checks its own contract on its first call, so the modules of one app share this instance.
+    static async load(factory, options) {
         const bridge = new WasmBridge();
         const module = await factory({
             ...options,
@@ -64,7 +65,6 @@ export class WasmBridge {
         }
 
         bridge.#module = module;
-        bridge.checkContract(contract);
         attachments.add(module);
         return bridge;
     }

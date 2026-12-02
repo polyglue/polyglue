@@ -43,10 +43,10 @@ function verifyGenerics(api, keeper) {
 }
 
 // A declared CancellationToken is an AbortSignal: an aborted signal stops the call before C++ runs, and aborting later cancels a pending call.
-async function verifyCancellation(api, bindings) {
+async function verifyCancellation(api) {
     const hasStatus = (status) => (error) => error instanceof api.PolyGlueError && error.status === status;
-    bindings.Keeper.installTimer();
-    const timer = bindings.services.get(api.Timer);
+    api.Keeper.installTimer();
+    const timer = api.ServiceRegistry.get(api.Timer);
     check(timer.probe(5, new AbortController().signal) === 5, "An open signal reaches C++ as an open token");
     await rejects(hasStatus(api.PolyGlueStatus.Cancelled), () => timer.probe(5, AbortSignal.abort()), "An aborted signal stops a synchronous call before C++ runs");
     check((await timer.wait(7, new AbortController().signal)) === 7, "An async call with an open signal completes");
@@ -115,11 +115,10 @@ async function verifyStreams(api, keeper) {
     check(keeper.check(feed) === 1 && entries === 1, "A JavaScript feed sees an open token as an open signal, and a cancelled token stops the call before it reaches JavaScript");
 }
 
-export async function verifyInterop(createModule, api) {
-    const bindings = await api.loadBindings(createModule);
-    const keeper = bindings.Keeper.create();
+export async function verifyInterop(api) {
+    const keeper = api.Keeper.create();
     verifyInheritance(api, keeper);
     verifyGenerics(api, keeper);
-    await verifyCancellation(api, bindings);
+    await verifyCancellation(api);
     await verifyStreams(api, keeper);
 }

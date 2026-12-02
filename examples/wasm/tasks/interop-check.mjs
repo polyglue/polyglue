@@ -140,29 +140,28 @@ function verifyCallbacks(api, scheduler) {
 }
 
 // create() opens a new C++ scheduler each time, and shared() always returns the one shared scheduler, whose async operations JavaScript awaits.
-async function verifyFactories(bindings) {
-    const shared = bindings.Scheduler.shared();
-    const opened = bindings.Scheduler.opened();
-    check((await bindings.Scheduler.shared().twice(4n)) === 8n, "The shared scheduler answers an async call");
-    check(bindings.Scheduler.opened() === opened, "shared() returns the scheduler it already opened");
+async function verifyFactories(api) {
+    const shared = api.Scheduler.shared();
+    const opened = api.Scheduler.opened();
+    check((await api.Scheduler.shared().twice(4n)) === 8n, "The shared scheduler answers an async call");
+    check(api.Scheduler.opened() === opened, "shared() returns the scheduler it already opened");
 
-    const created = bindings.Scheduler.create();
-    check(bindings.Scheduler.opened() === opened + 1, "create() opens a new scheduler");
+    const created = api.Scheduler.create();
+    check(api.Scheduler.opened() === opened + 1, "create() opens a new scheduler");
     check((await created.twice(5n)) === 10n, "A created scheduler answers an async call");
     check((await shared.twice(6n)) === 12n, "The first shared reference still works");
 }
 
-export async function verifyInterop(createModule, api) {
-    const bindings = await api.loadBindings(createModule);
-    bindings.Setup.install();
-    const scheduler = bindings.services.get(api.Scheduler);
+export async function verifyInterop(api) {
+    api.Setup.install();
+    const scheduler = api.ServiceRegistry.get(api.Scheduler);
 
     try {
         await verifyAsync(api, scheduler);
-        await verifyWorker(api, bindings.services, scheduler);
+        await verifyWorker(api, api.ServiceRegistry, scheduler);
         verifyCallbacks(api, scheduler);
-        await verifyFactories(bindings);
+        await verifyFactories(api);
     } finally {
-        bindings.services.clear(api.Scheduler);
+        api.ServiceRegistry.clear(api.Scheduler);
     }
 }

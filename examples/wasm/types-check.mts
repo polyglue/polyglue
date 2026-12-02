@@ -1,8 +1,7 @@
-import { Integers, PolyGlueError, PolyGlueStatus, Sample } from "./bundle/arithmetic.mjs";
-import { Probe } from "./bundle/arithmetic.mjs";
-import type { Bindings } from "./bundle/arithmetic.mjs";
+import { Integers, PolyGlue, PolyGlueError, PolyGlueStatus, Probe, Sample, ServiceRegistry } from "./bundle/arithmetic.mjs";
 
-export function checkTypes(bindings: Bindings) {
+export async function checkTypes(): Promise<bigint> {
+    await PolyGlue.load(new URL("./arithmetic_native.wasm", import.meta.url));
     const provider: Probe = {
         echo(input) {
             return new Sample(new Integers(input.values.signedValue, input.values.unsignedValue), input.index, input.enabled, input.ratio, input.precision);
@@ -13,8 +12,8 @@ export function checkTypes(bindings: Bindings) {
         reset() {},
     };
 
-    bindings.services.set(Probe, provider);
-    const service: Probe = bindings.services.get(Probe);
+    ServiceRegistry.set(Probe, provider);
+    const service: Probe = ServiceRegistry.get(Probe);
     const result: bigint = service.select(1n);
     // @ts-expect-error A 64-bit value uses bigint.
     service.select(1);
@@ -22,12 +21,14 @@ export function checkTypes(bindings: Bindings) {
     new Sample(new Integers(0n, 1n), 2, 1, 0, 0);
     // @ts-expect-error A returned record is immutable.
     service.echo(new Sample(new Integers(0n, 1n), 2, false, -0, Infinity)).index = 10;
-    // @ts-expect-error Bindings expose only the service slots.
-    bindings.openContext();
-    const present: boolean = bindings.services.contains(Probe);
-    const observation = bindings.services.observe(Probe, () => {});
+    // @ts-expect-error PolyGlue only loads the app binary.
+    PolyGlue.openContext();
+    // @ts-expect-error The location is a string or a URL.
+    void PolyGlue.load(7);
+    const present: boolean = ServiceRegistry.contains(Probe);
+    const observation = ServiceRegistry.observe(Probe, () => {});
     // @ts-expect-error A service implementation must match its interface.
-    bindings.services.set(Probe, { reset() {} });
+    ServiceRegistry.set(Probe, { reset() {} });
     observation.close();
     return present ? result : 0n;
 }

@@ -297,11 +297,8 @@ Library everyone = Library.shared();
 🎯 **Dart**
 
 ```dart
-import 'dart:ffi';
-
 import 'package:shop/shop.dart';
 
-final bindings = NativeBindings.attach(DynamicLibrary.open('libshop.so'));
 final library = Library.create('Downtown');
 final count = library.add(Book('Dune', 412, Genre.Novel, Badges.Signed));
 
@@ -311,10 +308,9 @@ final everyone = Library.shared();
 🟨 **JavaScript / TypeScript**
 
 ```ts
-import { Badges, Book, Genre, loadBindings } from "./shop/shop.mjs";
-import createModule from "./shop-wasm.mjs";
+import { Badges, Book, Genre, Library, PolyGlue } from "./shop/shop.mjs";
 
-const { Library } = await loadBindings(createModule);
+await PolyGlue.load();
 const library = Library.create("Downtown");
 const count = library.add(new Book("Dune", 412, Genre.Novel, Badges.Signed));
 
@@ -446,7 +442,7 @@ final class DartListener implements Listener {
 }
 
 library.watch(DartListener());
-await bindings.drainCallbacks();
+await PolyGlue.drainCallbacks();
 ```
 
 🟨 **JavaScript / TypeScript**
@@ -605,14 +601,13 @@ Library library = ServiceRegistry.get(Library.class);
 🎯 **Dart**
 
 ```dart
-final library = bindings.services.get<Library>();
+final library = ServiceRegistry.get<Library>();
 ```
 
 🟨 **JavaScript / TypeScript**
 
 ```ts
-const { services } = await loadBindings(createModule);
-const library = services.get(Library);
+const library = ServiceRegistry.get(Library);
 ```
 
 🐍 **Python**
@@ -766,16 +761,15 @@ client.fetch("https://example.com").thenAccept(response -> System.out.println(re
 
 ```dart
 HttpSetup.install();
-final client = bindings.services.get<HttpClient>();
+final client = ServiceRegistry.get<HttpClient>();
 final response = await client.fetch('https://example.com');
 ```
 
 🟨 **JavaScript / TypeScript**
 
 ```ts
-const { HttpSetup, services } = await loadBindings(createModule);
 HttpSetup.install();
-const client = services.get(HttpClient);
+const client = ServiceRegistry.get(HttpClient);
 const response = await client.fetch("https://example.com");
 ```
 
@@ -888,13 +882,13 @@ final class DartTokens implements TokenStore {
   Future<String> token() async => 'secret';
 }
 
-bindings.services.set<TokenStore>(DartTokens());
+ServiceRegistry.set<TokenStore>(DartTokens());
 ```
 
 🟨 **JavaScript / TypeScript**
 
 ```ts
-services.set(TokenStore, { token: async () => "secret" });
+ServiceRegistry.set(TokenStore, { token: async () => "secret" });
 ```
 
 🐍 **Python**

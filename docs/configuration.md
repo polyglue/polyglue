@@ -249,9 +249,11 @@ A project file can also set `compiler.limits`, which then applies to every modul
 
 Every module of an app compiles into one native library, the app binary. You name it once: in `project.binary` of the project file, or in `module.binary` of the module YAML you generate when the app has one module. A module that a project lists, or a module another module depends on, cannot name it.
 
-The name is in snake_case, such as `shop_native`. It is the file name on every platform: `libshop_native.so` on Android and Linux, `libshop_native.dylib` on macOS, `shop_native.dll` on Windows and the `shop_native` extension module in Python. Build the library with this name.
+The name is in snake_case, such as `shop_native`. It is the file name on every platform: `libshop_native.so` on Android and Linux, `libshop_native.dylib` on macOS, `shop_native.dll` on Windows, the `shop_native` extension module in Python and `shop_native.wasm` with its Emscripten loader `shop_native.mjs` on the web. Dart opens it on iOS and macOS as the framework `shop_native.framework`, the name Flutter gives a plugin's native code. Build the library with this name.
 
-The support library opens the app binary on the first call that needs it, so your app writes no loading code in Kotlin, Java, C# or Python. When the file is missing, the first call fails with `MissingBinary` and a message that names the file.
+The support library opens the app binary on the first call that needs it, so your app writes no loading code in Kotlin, Java, C#, Python or Dart. When the file is missing, the first call fails with `MissingBinary` and a message that names the file. Dart can open it early with `await PolyGlue.load()`.
+
+On the web, JavaScript and Dart Web call `await PolyGlue.load()` once when the app starts, before any other call. The default location is the binary next to the generated JavaScript, and you can pass another one so the app can show progress and handle a failure. A call before the load fails with `NotReady` and names the module. See the [JavaScript guide](languages/javascript.md#load-the-module) and the [Dart guide](languages/dart.md#dart-web).
 
 To generate one module of a project into a folder of your choice, pass `--module` with `--output`:
 

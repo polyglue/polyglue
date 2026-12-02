@@ -19,10 +19,15 @@ import 'dart:typed_data';
 {% for source in web.interface_imports(interface) %}
 import '{{ source }}';
 {% endfor %}
+{% if interface.statics %}
+import 'service_registry.dart';
+{% endif %}
 {% if not call_only %}
 import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
+{% if not interface.pure_static %}
 import 'package:polyglue_support/web_bridge.dart';
+{% endif %}
 
 {% if call_only %}
 /// Implemented in {{ interface.implementations | join(", ") }}. Dart calls it and cannot implement it.{% if not interface.pure_static %} The collector releases a reference Dart no longer uses, and release frees it at once.{% endif %}
@@ -53,11 +58,11 @@ import 'package:polyglue_support/web_bridge.dart';
 {% for operation in interface.statics %}
 
 {{ returns(operation) }} {{ web.static_function(interface, operation) }}({{ parameters(operation) }}) {
-    final bridge = WebBridge.current;
+    final bridge = polyglueModuleBridge;
 {% if operation.result.c_name == "void" %}
-    bridge.call(bridge.statics('{{ name }}'), '{{ operation.cpp_name }}', [{{ values(operation) }}]);
+    bridge.call(bridge.token('{{ name }}'), '{{ operation.cpp_name }}', [{{ values(operation) }}]);
 {% else %}
-    final result = bridge.call(bridge.statics('{{ name }}'), '{{ operation.cpp_name }}', [{{ values(operation) }}]);
+    final result = bridge.call(bridge.token('{{ name }}'), '{{ operation.cpp_name }}', [{{ values(operation) }}]);
     return {{ web.from_js(operation.result, "result") }};
 {% endif %}
 }

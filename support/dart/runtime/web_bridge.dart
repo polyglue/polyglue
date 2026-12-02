@@ -3,53 +3,33 @@ import 'dart:js_interop_unsafe';
 
 import 'polyglue_error.dart';
 
-/// The generated JavaScript bundle that Dart Web reaches: its module, its loaded bindings and the calls that settle every JavaScript failure into a result.
+/// The generated JavaScript module that Dart Web reaches the app binary through, with the calls that settle every JavaScript failure into a result.
 final class WebBridge {
-  WebBridge(JSObject host) : module = host.getProperty<JSObject>('module'.toJS), bindings = host.getProperty<JSObject>('bindings'.toJS), _calls = host.getProperty<JSObject>('calls'.toJS);
-
-  /// The bridge over the host that the page published as the global [name]. A page that has not published it yet fails with `notReady`.
-  factory WebBridge.published(String name) {
-    final host = globalContext.getProperty<JSObject?>(name.toJS);
-
-    if (host == null) {
-      throw const PolyGlueError(PolyGlueStatus.notReady);
-    }
-
-    return WebBridge(host);
-  }
+  WebBridge(JSObject host) : module = host.getProperty<JSObject>('module'.toJS), _calls = host.getProperty<JSObject>('calls'.toJS);
 
   final JSObject module;
-  final JSObject bindings;
   final JSObject _calls;
+  final _set = <String>{};
 
-  static WebBridge? _current;
+  /// The service registry of the JavaScript module, shared with every JavaScript caller of the same WASM instance.
+  JSObject get services => module.getProperty<JSObject>('ServiceRegistry'.toJS);
 
-  /// The bridge the page attached last, which static operations reach.
-  static WebBridge get current {
-    final bridge = _current;
-
-    if (bridge == null) {
-      throw const PolyGlueError(PolyGlueStatus.notReady);
-    }
-
-    return bridge;
+  /// Sets a Dart implementation in the service slot of the interface [name], so [closeServices] can clear it.
+  void setService(String name, JSObject implementation) {
+    call(services, 'set', [token(name), implementation]);
+    _set.add(name);
   }
 
-  void activate() => _current = this;
-
-  void deactivate() {
-    if (identical(_current, this)) {
-      _current = null;
+  /// Clears the services Dart set, as closing a native isolate does.
+  void closeServices() {
+    for (final name in _set) {
+      call(services, 'clear', [token(name)]);
     }
+
+    _set.clear();
   }
 
-  /// The services object of the bindings, shared with every JavaScript caller of the same WASM instance.
-  JSObject get services => bindings.getProperty<JSObject>('services'.toJS);
-
-  /// The static operations of an interface.
-  JSObject statics(String name) => bindings.getProperty<JSObject>(name.toJS);
-
-  /// The service token of an interface, the same export JavaScript passes to its services.
+  /// The exported object of an interface: its static operations and the service token JavaScript passes to its services.
   JSObject token(String name) => module.getProperty<JSObject>(name.toJS);
 
   /// Reads one property of a JavaScript value the bundle returned.
