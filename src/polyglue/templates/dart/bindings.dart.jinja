@@ -4,6 +4,10 @@
 
 {% endif %}import 'package:polyglue_support/dart_bridge.dart';
 import 'package:polyglue_support/polyglue.dart';
+{% set created = plan.interfaces | selectattr("implementation") | list %}
+{% if created %}
+import '{{ profile.implementations.library }}' as polyglue_implementations;
+{% endif %}
 
 {% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
 {% if not profile.call_only(interface) %}
@@ -13,7 +17,17 @@ import '{{ interface.c_name }}_adapter.dart';
 {% endfor %}
 
 /// The app binary this module calls through. PolyGlue opens it for this isolate on first use, and this module checks once that the binary was compiled from the same IDL.
-final DartBridge polyglueModuleBridge = PolyGlue.require(const { {% for entry, contract in profile.contracts.items() %}'{{ entry }}': [{% for word in contract %}{{ "0x%016x" | format(word) }}{% if not loop.last %}, {% endif %}{% endfor %}]{% if not loop.last %}, {% endif %}{% endfor %} });
+final DartBridge polyglueModuleBridge = {% if created %}_polyglueOffer({% endif %}PolyGlue.require(const { {% for entry, contract in profile.contracts.items() %}'{{ entry }}': [{% for word in contract %}{{ "0x%016x" | format(word) }}{% if not loop.last %}, {% endif %}{% endfor %}]{% if not loop.last %}, {% endif %}{% endfor %} }){% if created %}){% endif %};
+{% if created %}
+
+// Offers the classes the IDL names when this isolate first uses the module. Each one is built at the first call that reaches it.
+DartBridge _polyglueOffer(DartBridge bridge) {
+{% for interface in created %}
+    bridge.offerService<{{ interface.cpp_name }}>('polyglue_dart_service_offer_{{ interface.c_name }}', '{{ interface.identity }}', '{{ interface.implementation }}', polyglue_implementations.{{ interface.implementation }}.new, dispatch{{ interface.cpp_name }}{% if interface.has_async %}, start{{ interface.cpp_name }}{% endif %});
+{% endfor %}
+    return bridge;
+}
+{% endif %}
 
 /// Every interface has one service slot in the process runtime. Any layer can set it, the last implementation set wins and every caller reaches it.
 abstract final class ServiceRegistry {

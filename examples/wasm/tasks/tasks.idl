@@ -41,7 +41,21 @@ interface Scheduler +cpp {
     drive(listener: Listener): int32;
 }
 
-/// The setup only has static operations. It sets the C++ scheduler in its service slot.
+/// A clock that JavaScript implements. The IDL names its class, so the generated code creates it the first time C++ calls its service.
+@javascript.implementation("JsClock")
+interface Clock +js {
+    now(): int64;
+}
+
+/// An alarm whose JavaScript constructor fails, so its creation reports the constructor's message.
+@javascript.implementation("JsAlarm")
+interface Alarm +js {
+    ring(): string;
+}
+
+/// The setup only has static operations. It sets the C++ scheduler in its service slot and reads the services JavaScript creates.
 interface Setup +cpp {
     static install(): void;
+    static readClock(): int64;
+    static alarmFailure(): string;
 }

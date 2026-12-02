@@ -77,7 +77,7 @@ else()
     set(fixture_include ../native)
 
     # The bridge must reject an app binary built for another ABI: one reports an older version and the other a different token size. Each has the app binary's name in its own folder, so the check finds it exactly as an app finds the real one.
-    foreach(mismatch IN ITEMS "version;4;32" "token;5;24")
+    foreach(mismatch IN ITEMS "version;5;32" "token;6;24")
         list(GET mismatch 0 mismatch_name)
         list(GET mismatch 1 mismatch_abi)
         list(GET mismatch 2 mismatch_token_size)

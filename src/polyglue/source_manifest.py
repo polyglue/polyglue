@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from polyglue.config_document import ConfigDocument
+from polyglue.dart_implementations import DartImplementations
 from polyglue.external_formatter import ExternalFormatter
 from polyglue.file_header import FileHeader
 from polyglue.formatting import Formatting
@@ -44,6 +45,9 @@ class SourceManifest:
     formatting: dict[str, Formatting] = field(default_factory=dict)
     formatters: dict[str, ExternalFormatter] = field(default_factory=dict)
     dart_web: bool = False
+    # The libraries the generated JavaScript and Dart import the implementation classes the IDL names from.
+    wasm_implementations: str | None = None
+    dart_implementations: DartImplementations | None = None
     # The app binary the module YAML declares, and once the configuration is loaded, the binary every module of the invocation compiles into.
     declared_binary: str | None = None
     binary: str = ""

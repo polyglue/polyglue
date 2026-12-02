@@ -1,8 +1,9 @@
 import { PolyGlueError } from "./polyglue-error.mjs";
+import { declareCreator } from "./polyglue.mjs";
 
 // Dart Web reaches the generated JavaScript module only through these calls. Each settles a failure into a plain result, so Dart never has to catch a JavaScript exception, whose shape differs between the Dart compilers.
 export function dartWebHost(module) {
-    const calls = Object.freeze({ call, callAsync, construct, bigint, text, fail });
+    const calls = Object.freeze({ call, callAsync, construct, bigint, text, fail, declareCreator: declareDartCreator });
     return Object.freeze({ module, calls });
 }
 
@@ -28,6 +29,17 @@ function construct(module, name, args) {
     } catch (error) {
         return failure(error);
     }
+}
+
+// A Dart creator returns the text of its failure, which the bridge reports as the cause of the failed creation.
+function declareDartCreator(identity, create) {
+    declareCreator(identity, () => {
+        const failure = create();
+
+        if (failure !== null && failure !== undefined) {
+            throw new Error(failure);
+        }
+    });
 }
 
 function bigint(value) {

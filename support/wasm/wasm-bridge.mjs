@@ -2,7 +2,7 @@ import { ByteValues } from "./byte-values.mjs";
 import { PolyGlueError } from "./polyglue-error.mjs";
 import { PolyGlueStatus, codeOf, statusOf } from "./polyglue-status.mjs";
 
-export const abiVersion = 4;
+export const abiVersion = 5;
 const tokenWidth = 4;
 const wordBytes = 8;
 const providerFailed = codeOf(PolyGlueStatus.ProviderFailed);
@@ -16,6 +16,8 @@ const attachments = new WeakSet();
 const detailsEncoder = new TextEncoder();
 const detailsDecoder = new TextDecoder("utf-8");
 const attachmentsByToken = new WeakMap();
+const creatorsKey = Symbol.for("polyglue.creators");
+const dartLanguage = 5;
 
 // The status a failed JavaScript implementation reports: its own PolyGlue status when that is a terminal failure, cancelled for an abort, and provider failed otherwise.
 function failureCode(error) {
@@ -25,6 +27,18 @@ function failureCode(error) {
     }
 
     return error?.name === "AbortError" ? codeOf(PolyGlueStatus.Cancelled) : providerFailed;
+}
+
+// Why no creator exists yet for a class the IDL names. Dart Web declares its creators when an isolate first uses the module, and JavaScript when the app imports the module.
+function unready(language, service, name) {
+    const dot = service.lastIndexOf(".");
+    const module = service.slice(0, dot);
+
+    if (language === dartLanguage) {
+        return `${service.slice(dot + 1)} is implemented in Dart by ${name}, and no Dart code has used module ${module} yet. Use the module from Dart before native code calls this service, or set the service in its slot`;
+    }
+
+    return `${service.slice(dot + 1)} is implemented in JavaScript by ${name}, and the app has not imported the generated module of ${module} yet. Import it before native code calls this service, or set the service in its slot`;
 }
 
 function check(status) {
@@ -54,6 +68,7 @@ export class WasmBridge {
             polyglueDrop: (key) => bridge.#providers.delete(key),
             polyglueSignal: (key) => bridge.#signal(key),
             polyglueSettle: (key) => bridge.#settle(key),
+            polyglueCreate: (language, identity, identitySize, implementation, implementationSize, details) => bridge.#create(language, identity, identitySize, implementation, implementationSize, details),
         });
 
         if (module?._polyglue_wasm_abi?.() !== abiVersion || !(module.HEAPU8 instanceof Uint8Array)) {
@@ -66,6 +81,7 @@ export class WasmBridge {
 
         bridge.#module = module;
         attachments.add(module);
+        check(module._polyglue_wasm_bind_creators());
         return bridge;
     }
 
@@ -828,6 +844,29 @@ export class WasmBridge {
             this.#module._polyglue_wasm_error_details_report(details, status, buffer, phase.length, buffer + phase.length, message.length);
         } finally {
             this.#module._free(buffer);
+        }
+    }
+
+    // Creates the implementation the IDL names for a service, the first time a call reaches its empty slot. The generated module of the interface declares the creator when the app imports it, and the creator sets the service.
+    #create(language, identity, identitySize, implementation, implementationSize, details) {
+        const service = detailsDecoder.decode(this.#module.HEAPU8.subarray(identity, identity + identitySize));
+        const name = detailsDecoder.decode(this.#module.HEAPU8.subarray(implementation, implementation + implementationSize));
+        const creator = globalThis[creatorsKey]?.get(service);
+
+        if (creator === undefined) {
+            const status = codeOf(PolyGlueStatus.NotReady);
+            this.#reportFailure(details, status, new PolyGlueError(PolyGlueStatus.NotReady, { operation: "", phase: "create", message: unready(language, service, name) }));
+            return status;
+        }
+
+        try {
+            creator();
+            return 0;
+        } catch (error) {
+            const status = error instanceof PolyGlueError ? failureCode(error) : providerFailed;
+            const reported = error instanceof PolyGlueError ? error : new Error(`Creating ${name} for ${service} failed: ${error?.message ?? error}`);
+            this.#reportFailure(details, status, reported);
+            return status;
         }
     }
 

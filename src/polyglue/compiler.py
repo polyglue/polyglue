@@ -8,6 +8,7 @@ from jinja2 import Environment, PackageLoader, StrictUndefined, TemplateError, T
 
 from polyglue.abi_inventory import AbiInventory
 from polyglue.csharp_profile import CsharpProfile
+from polyglue.dart_implementations import DartImplementations
 from polyglue.dart_profile import DartProfile
 from polyglue.dart_web import DartWebProfile
 from polyglue.file_header import FileHeader
@@ -122,6 +123,14 @@ class Compiler:
         named = {name: environment.get_template(template).render(binary=binary, module=module).encode("utf-8") for name, template in BINARY_FILES.get(target, {}).items()}
         return files | named
 
+    # The generated JavaScript and Dart import the classes the IDL names from one library the module YAML names, so a named class without that library cannot be created.
+    @staticmethod
+    def check_implementations(plan: NativePlan, span: SourceSpan, target: str, library: str | DartImplementations | None) -> None:
+        named = [interface.cpp_name for interface in plan.interfaces if interface.implementation]
+
+        if named and library is None:
+            raise SemanticError("IMPLEMENTATION_LIBRARY", f"{', '.join(named)} name a {'JavaScript' if target == 'wasm' else 'Dart'} implementation, so set targets.{target}.implementations to the library that defines it", span)
+
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         span = self.config_span()
 
@@ -137,7 +146,7 @@ class Compiler:
 
         c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
         naming = {name: dependency.naming[target] for name, dependency in manifests.items()} if target != "c" else None
-        plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming)
+        plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming, dart_web=manifest.dart_web)
 
         if target == "csharp" and plan.imports:
             raise SemanticError("NATIVE_UNSUPPORTED", "Importing another module is not available in C# yet", span)
@@ -152,7 +161,7 @@ class Compiler:
             if name in cache:
                 return cache[name]
 
-            dependency_plan = lower_native(analysis, span, target, name, c_prefixes, naming)
+            dependency_plan = lower_native(analysis, span, target, name, c_prefixes, naming, dart_web=manifests[name].dart_web)
 
             # A Swift module publishes its C header under the name of its ABI module, so no Swift module name hides a system header, and an importing module finds its types through the Swift module.
             if target == "swift":
@@ -207,7 +216,21 @@ class Compiler:
             folder = (output if output is not None else manifest.path.parent.joinpath(*manifest.output(target).split("/"))).resolve()
             located = {packages[item.module].package: Path(relpath(folders[item.module] / "dart", folder / "dart")).as_posix() for item in plan.imports}
             support = "../dart-support" if not plan.imports else Path(relpath(Compiler.single_support({support_folder(item.module) for item in plan.imports}, span), folder / "dart")).as_posix()
-            profile = DartProfile(plan, span, package=manifest.dart_package, imports=packages, header=self.c_include(manifest, target), dependencies=located, support=support, version=manifest.version, integer_profile=manifest.dart_integer_profile, web=manifest.dart_web)
+            Compiler.check_implementations(plan, span, "dart", manifest.dart_implementations)
+            profile = DartProfile(
+                plan,
+                span,
+                package=manifest.dart_package,
+                imports=packages,
+                header=self.c_include(manifest, target),
+                dependencies=located,
+                support=support,
+                version=manifest.version,
+                integer_profile=manifest.dart_integer_profile,
+                web=manifest.dart_web,
+                implementations=manifest.dart_implementations,
+                implementations_path=Path(relpath(manifest.dart_implementations.root, folder / "dart")).as_posix() if manifest.dart_implementations is not None else "",
+            )
 
         if target == "kotlin":
             imports: dict[tuple[str, ...], KotlinProfile] = {}
@@ -240,7 +263,8 @@ class Compiler:
             for name, item in cache.items():
                 modules[name] = WasmProfile(item.plan, span, imports=dict(modules), header=self.c_include(manifests[name], target), specifier=manifests[name].wasm_module)
 
-            profile = WasmProfile(plan, span, imports=modules, header=self.c_include(manifest, target), specifier=manifest.wasm_module)
+            Compiler.check_implementations(plan, span, "wasm", manifest.wasm_implementations)
+            profile = WasmProfile(plan, span, imports=modules, header=self.c_include(manifest, target), specifier=manifest.wasm_module, implementations=manifest.wasm_implementations)
 
         if target == "python":
             profile = PythonProfile(plan, span, binary=manifest.binary, package=manifest.python_package, header=self.c_include(manifest, target))

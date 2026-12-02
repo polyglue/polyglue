@@ -152,7 +152,17 @@ async function verifyFactories(api) {
     check((await shared.twice(6n)) === 12n, "The first shared reference still works");
 }
 
+// C++ is the first to call the clock, so the generated code creates the JavaScript class the IDL names once, and a failing constructor reports its message.
+function verifyCreation(api) {
+    check(!api.ServiceRegistry.contains(api.Clock), "Nothing creates the clock before its first call");
+    check(api.Setup.readClock() === 1n && api.Setup.readClock() === 1n, "C++ creates the JavaScript clock once");
+    check(api.ServiceRegistry.contains(api.Clock), "The created clock fills its service slot");
+    check(api.Setup.alarmFailure() === "Creating JsAlarm for tasks.Alarm failed: the alarm has no speaker", "A failing constructor reports its message");
+    check(api.Setup.alarmFailure().endsWith("A failed creation is not retried, so set the service in its slot, or fix the implementation and restart the app"), "A failed creation is not retried");
+}
+
 export async function verifyInterop(api) {
+    verifyCreation(api);
     api.Setup.install();
     const scheduler = api.ServiceRegistry.get(api.Scheduler);
 

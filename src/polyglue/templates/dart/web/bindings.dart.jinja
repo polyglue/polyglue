@@ -7,9 +7,31 @@ import '{{ interface.c_name }}.dart';
 {% endfor %}
 import 'package:polyglue_support/web_bridge.dart';
 import 'package:polyglue_support/web_polyglue.dart';
+{% set created = services | selectattr("implementation") | list %}
+{% if created %}
+import '{{ web.profile.implementations.library }}' as polyglue_implementations;
+{% endif %}
 
+{% if created %}
+bool _polyglueCreatorsDeclared = false;
+
+/// The JavaScript module this module calls through, once `PolyGlue.load` loaded the app binary. The first use declares how Dart creates the classes the IDL names.
+WebBridge get polyglueModuleBridge {
+    final bridge = PolyGlue.bridge('{{ plan.module | join(".") }}');
+
+    if (!_polyglueCreatorsDeclared) {
+        _polyglueCreatorsDeclared = true;
+{% for interface in created %}
+        bridge.declareCreator('{{ interface.identity }}', () => ServiceRegistry.set<{{ interface.cpp_name }}>(polyglue_implementations.{{ interface.implementation }}()));
+{% endfor %}
+    }
+
+    return bridge;
+}
+{% else %}
 /// The JavaScript module this module calls through, once `PolyGlue.load` loaded the app binary.
 WebBridge get polyglueModuleBridge => PolyGlue.bridge('{{ plan.module | join(".") }}');
+{% endif %}
 
 /// Every interface has one service slot in the process runtime. Any layer can set it, the last implementation set wins and every caller reaches it.
 abstract final class ServiceRegistry {

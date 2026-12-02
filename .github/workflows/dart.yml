@@ -304,8 +304,10 @@ jobs:
         run: |
           work="$PWD/build/dart-studio"
           mkdir -p "$work/app/bin"
-          uv run --locked polyglue generate --target dart --config examples/dart/studio/module.yaml --output "$work/bundle"
-          uv run --locked polyglue generate --target cpp --config examples/dart/studio/module.yaml --output "$work/cpp"
+          # The app keeps its module YAML and the library of the classes the IDL names, so the generated package depends on the app package where it runs.
+          cp -R examples/dart/studio/lib examples/dart/studio/module.yaml examples/dart/studio/studio.idl "$work/app/"
+          uv run --locked polyglue generate --target dart --config "$work/app/module.yaml" --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config "$work/app/module.yaml" --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_STUDIO_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           dart pub get --offline --directory "$work/bundle/dart"

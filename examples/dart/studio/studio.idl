@@ -25,8 +25,23 @@ interface Sorter +dart {
     flip(shape: Shape, day: date): Shape;
 }
 
+/// A palette that Dart implements. The IDL names its class, so the generated code creates it on the isolate that first used this module, the first time C++ calls its service.
+@dart.implementation("DartPalette")
+interface Palette +dart {
+    /// Counts the palettes this isolate created, so a check proves C++ created exactly one.
+    created(): int32;
+}
+
+/// A frame whose Dart constructor fails, so its creation reports the constructor's message.
+@dart.implementation("DartFrame")
+interface Frame +dart {
+    hang(): string;
+}
+
 interface Studio +cpp {
     static create(): Studio;
+    static paletteCreated(): int32;
+    static frameFailure(): string;
     /// Counts the C++ studios that are still alive.
     static live(): int32;
     reverse(tags: list<Tag>): list<Tag>;

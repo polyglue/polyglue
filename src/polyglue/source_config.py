@@ -7,6 +7,7 @@ from pathlib import Path
 from polyglue.compiler_limits import LIMIT_KEYS, CompilerLimits
 from polyglue.config_document import ConfigDocument, ConfigValue
 from polyglue.config_yaml import config_error, read_config_yaml
+from polyglue.dart_implementations import DartImplementations
 from polyglue.external_formatter import ExternalFormatter
 from polyglue.file_header import KEYS as HEADER_KEYS
 from polyglue.file_header import FileHeader
@@ -46,8 +47,8 @@ TARGET_KEYS = {
     "objc": {"file_header", "include_prefix", "module", "naming", "prefix", "swift_names"},
     "java": {"file_header", "naming", "package"},
     "kotlin": {"file_header", "include_prefix", "min_sdk", "naming", "package"},
-    "dart": {"file_header", "include_prefix", "integer_profile", "naming", "package", "web"},
-    "wasm": {"file_header", "include_prefix", "module", "naming"},
+    "dart": {"file_header", "implementations", "include_prefix", "integer_profile", "naming", "package", "web"},
+    "wasm": {"file_header", "implementations", "include_prefix", "module", "naming"},
     "python": {"file_header", "naming", "package"},
     "csharp": {"file_header", "namespace", "naming"},
 }
@@ -56,6 +57,7 @@ NAMED_TARGETS = ("cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "pyth
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 MAX_MANIFESTS = 256
 AFFIX = re.compile(r"[A-Za-z0-9_]*")
+DART_PUBSPEC_NAME = re.compile(r"^name:[ \t]*([a-z][a-z0-9_]*)[ \t]*$", re.MULTILINE)
 INCLUDE_PREFIX = re.compile(r"[a-z0-9][a-z0-9_-]*(?:/[a-z0-9][a-z0-9_-]*){0,7}")
 
 
@@ -185,6 +187,8 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     dart_integer_profile = setting(document, blocks, "dart", "integer_profile", DART_INTEGER_PROFILES.__contains__) or "portable"
     dart_web = parse_dart_web(document, blocks.get("dart", {}), dart_integer_profile)
     wasm_module = setting(document, blocks, "wasm", "module", valid_esm_specifier)
+    wasm_implementations = setting(document, blocks, "wasm", "implementations", valid_esm_specifier)
+    dart_implementations = parse_dart_implementations(document, blocks.get("dart", {}))
     python_package = setting(document, blocks, "python", "package", valid_python_package)
     csharp_namespace = setting(document, blocks, "csharp", "namespace", valid_csharp_namespace)
     include_prefixes = {target: prefix for target in ("c", "cpp", "kotlin", "wasm", "objc", "dart") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
@@ -231,8 +235,35 @@ def read_module(document: ConfigDocument) -> SourceManifest:
         formatting=formatting,
         formatters={target: parse_formatter(document, block["formatter"], f"targets.{target}.formatter") for target, block in blocks.items() if "formatter" in block},
         dart_web=dart_web,
+        wasm_implementations=wasm_implementations,
+        dart_implementations=dart_implementations,
         declared_binary=parse_binary(document, metadata, "module.binary"),
     )
+
+
+# The generated Dart package imports the library that defines the implementation classes the IDL names, so it depends on the app package that holds the library. The path names the library file inside the lib folder of that package, relative to the module YAML.
+def parse_dart_implementations(document: ConfigDocument, block: dict[str, ConfigValue]) -> DartImplementations | None:
+    label = "targets.dart.implementations"
+
+    if "implementations" not in block:
+        return None
+
+    value = text(document, block["implementations"], label)
+    library = (document.path.parent / value).resolve()
+    parts = library.parts
+    folder = len(parts) - 1 - parts[::-1].index("lib") if "lib" in parts[:-1] else -1
+
+    if not value.endswith(".dart") or folder < 1 or not library.is_file():
+        raise document.error("CONFIG_VALUE", f"{label} must name an existing Dart library inside the lib folder of a package: {value}", label)
+
+    root = Path(*parts[:folder])
+    pubspec = root / "pubspec.yaml"
+    name = DART_PUBSPEC_NAME.search(pubspec.read_text(encoding="utf-8")) if pubspec.is_file() else None
+
+    if name is None or not valid_dart_package(name.group(1)):
+        raise document.error("CONFIG_VALUE", f"{label} must name a library of a package whose pubspec.yaml has a name: {value}", label)
+
+    return DartImplementations(name.group(1), f"package:{name.group(1)}/{Path(*parts[folder + 1 :]).as_posix()}", root)
 
 
 # Dart Web has no 64-bit int, so a package that also runs on the Web keeps the portable BigInt mapping.

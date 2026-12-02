@@ -47,6 +47,7 @@ DIAGNOSTICS = (
     Diagnostic("IDL_SYNTAX", ERROR, "The IDL source does not follow the grammar", "Fix the syntax at the reported location."),
     Diagnostic("IMPLEMENTATION_CONFLICT", ERROR, "An interface names implementations in two languages that share one host", "Keep one of the two `@<language>.implementation` annotations."),
     Diagnostic("IMPLEMENTATION_LANGUAGE", ERROR, "An interface names an implementation in a language its markers exclude", "Add the language's marker to the interface or remove the annotation."),
+    Diagnostic("IMPLEMENTATION_LIBRARY", ERROR, "An interface names a JavaScript or Dart implementation, and the module YAML does not name the library that defines it", "Set `targets.wasm.implementations` or `targets.dart.implementations`."),
     Diagnostic("IMPORT_CONFLICT", ERROR, "An import conflicts with a local declaration or another import", "Use an alias for the import."),
     Diagnostic("INHERITANCE_CYCLE", ERROR, "Interfaces inherit from each other in a cycle", "Remove one of the base declarations."),
     Diagnostic("INHERITED_OPERATION_CONFLICT", ERROR, "A derived interface redeclares an inherited operation differently", "Match the inherited signature or rename the operation."),

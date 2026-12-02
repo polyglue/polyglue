@@ -63,6 +63,9 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_declare_function(pol
 /* A host binds the creator of its language once, so the first call through an empty slot of a declared service creates the implementation. */
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_bind_creator(uint32_t language, void* host, polyglue_service_creator create);
 
+/* A host that leaves the process, such as a Dart isolate that ends, resets each service it created, so the next call through the empty slot creates the implementation again on a host that is still running. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_reset_creation(polyglue_service_key key);
+
 #ifdef __cplusplus
 }
 #endif

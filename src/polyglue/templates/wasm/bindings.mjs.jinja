@@ -5,7 +5,11 @@ import { PolyGlueDate } from "./support/wasm/polyglue-date.mjs";
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
 import { PolyGlueTimestamp } from "./support/wasm/polyglue-timestamp.mjs";
-import { PolyGlue, ServiceRegistry, polyglueRuntime } from "./support/wasm/polyglue.mjs";
+{% set created = plan.interfaces | selectattr("implementation") | list %}
+import { PolyGlue, ServiceRegistry, {% if created %}declareCreator, implementationClass, {% endif %}polyglueRuntime } from "./support/wasm/polyglue.mjs";
+{% if created %}
+import * as polyglueImplementations from "{{ profile.implementations }}";
+{% endif %}
 {% for specifier, names, entry in profile.dependency_imports(plan) %}
 import { {{ names | join(", ") }}, polyglueContract as polyglueDependencyContract{{ loop.index }} } from "{{ specifier }}";
 {% endfor %}
@@ -408,6 +412,13 @@ function polyglueModuleBridge() {
 
     return polyglueBridge;
 }
+{% if created %}
+
+// The classes the IDL names. Native code creates each one the first time it calls the empty service slot, and the module that defines them is read only then, so it may import this module.
+{% for interface in created %}
+declareCreator("{{ interface.identity }}", () => ServiceRegistry.set({{ interface.cpp_name }}, new (implementationClass(polyglueImplementations, "{{ profile.implementations }}", "{{ interface.implementation }}", "{{ interface.identity }}"))()));
+{% endfor %}
+{% endif %}
 {% set helpers = profile.exported_helpers(plan) %}
 {% if helpers %}
 

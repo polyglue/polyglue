@@ -31,6 +31,9 @@ class ServiceDeclarations {
     // The implementation declared for a service, for the message of a creator that returned without setting it.
     std::string implementation(const std::string& identity);
 
+    // Lets the next call through the empty slot create the service again, after the host that created it left. A creation still running is reported as InvalidState.
+    Status reset(const ServiceKey& key);
+
     // A set before the first call through the slot settles the service, so the application's own implementation is never replaced.
     void settle(const std::string& identity);
 

@@ -12,3 +12,7 @@ dependencies:
   {{ package }}:
     path: {{ path }}
 {% endfor %}
+{% if profile.implementations is not none %}
+  {{ profile.implementations.package }}:
+    path: {{ profile.implementations_path }}
+{% endif %}

@@ -7,6 +7,7 @@ const support = resolve(dirname(resolve(generatedPath)), "support/wasm");
 const { WasmBridge } = await import(pathToFileURL(resolve(support, "wasm-bridge.mjs")));
 const { PolyGlueError } = await import(pathToFileURL(resolve(support, "polyglue-error.mjs")));
 const { PolyGlueStatus, codeOf } = await import(pathToFileURL(resolve(support, "polyglue-status.mjs")));
+const { declareCreator, implementationClass } = await import(pathToFileURL(resolve(support, "polyglue.mjs")));
 
 function check(result, description) {
     if (!result) {
@@ -56,6 +57,7 @@ const cancelReleases = [];
 const cancelObservers = new Map();
 const finished = [];
 const providerReleases = [];
+const reports = [];
 
 const module = {
     HEAPU8: heap,
@@ -65,7 +67,8 @@ const module = {
         return address;
     },
     _free: () => {},
-    _polyglue_wasm_abi: () => 4,
+    _polyglue_wasm_abi: () => 5,
+    _polyglue_wasm_bind_creators: () => 0,
     _check: () => 0,
     _polyglue_wasm_values_create: () => 0,
     _polyglue_wasm_execution_cancelled: (execution, output) => {
@@ -206,6 +209,10 @@ const module = {
         providerReleases.push(ticket);
         return 0;
     },
+    _polyglue_wasm_error_details_report: (details, status, phase, phaseSize, message, messageSize) => {
+        const text = new TextDecoder();
+        reports.push({ status, phase: text.decode(heap.subarray(phase, phase + phaseSize)), message: text.decode(heap.subarray(message, message + messageSize)) });
+    },
 };
 
 const bridge = await WasmBridge.load(
@@ -329,6 +336,34 @@ released.release();
 check(providerReleases.join(",") === "11", "A second release changes nothing");
 const stale = await failure(() => bridge.words(released));
 check(stale instanceof PolyGlueError && stale.status === PolyGlueStatus.StaleHandle, "A released owner is stale");
+
+// Native code asks the bridge to create a class the IDL names. A missing creator names the language that has not declared it yet, a failing constructor reports its message and a missing export names the class.
+function create(language, service, name) {
+    const encoder = new TextEncoder();
+    const identity = encoder.encode(service);
+    const implementation = encoder.encode(name);
+    const address = 200000;
+    heap.set(identity, address);
+    heap.set(implementation, address + identity.length);
+    reports.length = 0;
+    return host.polyglueCreate(language, address, identity.length, address + identity.length, implementation.length, 8);
+}
+
+const javascript = 6;
+const dart = 5;
+check(create(javascript, "kennel.Door", "JsDoor") === notReady && reports[0].message.includes("Door is implemented in JavaScript by JsDoor, and the app has not imported the generated module of kennel yet"), "A creator the app has not imported yet is not ready");
+check(create(dart, "kennel.Door", "DartDoor") === notReady && reports[0].message.includes("Door is implemented in Dart by DartDoor, and no Dart code has used module kennel yet"), "A Dart Web creator names Dart");
+let doors = 0;
+declareCreator("kennel.Door", () => {
+    doors += 1;
+});
+check(create(javascript, "kennel.Door", "JsDoor") === 0 && doors === 1, "A declared creator runs");
+declareCreator("kennel.Gate", () => {
+    throw new Error("the gate is stuck");
+});
+check(create(javascript, "kennel.Gate", "JsGate") === codeOf(PolyGlueStatus.ProviderFailed) && reports[0].message === "Creating JsGate for kennel.Gate failed: the gate is stuck", "A failing constructor reports its message");
+declareCreator("kennel.Bowl", () => implementationClass({}, "./kennel-implementations.mjs", "JsBowl", "kennel.Bowl"));
+check(create(javascript, "kennel.Bowl", "JsBowl") === codeOf(PolyGlueStatus.MissingService) && reports[0].message.includes("./kennel-implementations.mjs does not export the class JsBowl"), "A missing export names the class");
 
 // The garbage collector releases an owner nobody released, and never one whose owner went to native code.
 function dropOwners() {

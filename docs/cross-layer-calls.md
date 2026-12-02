@@ -942,7 +942,7 @@ The answer of `contains` can change right after you read it, because another lay
 
 ## 🪄 Create an implementation on first use
 
-Sometimes C++ needs a Kotlin, Java, Swift, Objective-C, Python or C# service before any code in that language runs. Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nobody has to set it.
+Sometimes C++ needs a Kotlin, Java, Swift, Objective-C, Dart, JavaScript, Python or C# service before any code in that language calls it. Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nobody has to set it.
 
 📄 **IDL · Name the Kotlin Implementation**
 
@@ -1052,6 +1052,62 @@ The Swift class needs an `init()` without arguments and is `Sendable`. Add the g
 
 PolyGlue finds the Objective-C class by name and creates it with `[[ShopTokenStoreImpl alloc] init]`. A missing class fails with `MissingService`, a class that does not conform with `IncompatibleContract`, and both messages name the class. The [Objective-C guide](languages/objective-c.md#create-a-service-on-first-use) explains the linker flag.
 
+🎯 **Dart · Implement the Token Store** (with `+dart` and `@dart.implementation("DartTokenStore")`)
+
+```dart
+import 'package:shop/shop.dart';
+
+final class DartTokenStore implements TokenStore {
+  String current = '';
+
+  @override
+  String token() => current;
+
+  @override
+  Future<String> refresh() async {
+    current = 'fresh-token';
+    return current;
+  }
+}
+```
+
+📄 **YAML · Name the Dart Library**
+
+```yaml
+targets:
+  dart:
+    implementations: lib/token_store.dart
+```
+
+The library sits in the `lib` folder of your app package, and the generated package depends on your app package. The class needs a constructor without arguments. When an isolate first uses the module, it offers the class, and PolyGlue builds it on that isolate at the first call that reaches it. Like any Dart implementation, it runs only while that isolate is calling into native code. If C++ calls before any isolate used the module, the call fails with `NotReady` and says so. When the isolate calls `await PolyGlue.close()`, the service it created is cleared, and the next call creates the class again on an isolate that still uses the module. The [Dart guide](languages/dart.md#named-implementations) has the details.
+
+🟨 **JavaScript · Implement the Token Store** (with `+js` and `@javascript.implementation("JsTokenStore")`)
+
+```js
+export class JsTokenStore {
+    #current = "";
+
+    token() {
+        return this.#current;
+    }
+
+    async refresh() {
+        this.#current = "fresh-token";
+        return this.#current;
+    }
+}
+```
+
+📄 **YAML · Name the JavaScript Module**
+
+```yaml
+targets:
+  wasm:
+    implementations: ./token-store.mjs
+```
+
+The generated JavaScript imports the module as it is written, so a relative path starts from the generated file. The class needs a constructor without arguments. If C++ calls before the app imported the generated module, the call fails with `NotReady` and says so. A module that does not export the class fails with `MissingService` and names it. The [JavaScript guide](languages/javascript.md#named-implementations) has the details.
+
 🐍 **Python · Implement the Token Store** (with `+python` and `@python.implementation("shop_app.services.PythonTokenStore")`)
 
 ```python
@@ -1095,7 +1151,7 @@ The first call creates the named class on the calling thread, once for the whole
 - 🧹 **Clear is final.** After `clear`, the class is not created again. Set the service yourself if you need it back.
 - 💥 **A failed creation is not retried.** If the constructor throws, the call that started it fails with `ProviderFailed`, and later calls fail with `MissingService`. The error details of both name the class and repeat the constructor's message, so you see exactly what went wrong.
 - 🧭 **Python and C# only for sync interfaces.** They do not implement async operations yet, so they cannot name an implementation of an interface that has them.
-- 🧭 **Dart and JavaScript** cannot create a named implementation yet, and PolyGlue rejects their annotation. Set those services yourself for now.
+- 🌐 **One web binary.** With `targets.dart.web`, Dart Web and JavaScript share one WebAssembly binary, so an interface can name only one of their classes.
 
 ## 📏 Rules worth knowing
 

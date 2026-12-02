@@ -224,6 +224,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_{{ operation.function 
 {% if plan.has_async %}
 #include <polyglue/wasm-async.hpp>
 {% endif %}
+{% if plan.interfaces | selectattr("implementation") | list or plan.interfaces | selectattr("web_implementation") | list %}
+#include <polyglue/wasm-creation.hpp>
+{% endif %}
 #include <polyglue/wasm-provider.hpp>
 #include <polyglue/wasm-services.hpp>
 #include <polyglue/word-references.hpp>
@@ -279,6 +282,19 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_wasm_tab
 {% endfor %}
 {% endfilter %}
 };
+
+{% set created = plan.interfaces | selectattr("implementation") | list %}
+{% set web_created = plan.interfaces | selectattr("web_implementation") | list %}
+{% if created or web_created %}
+
+// The implementations the IDL names, declared while the app binary loads. The first call through an empty service slot creates one through the creator the generated JavaScript declares.
+{% for interface in created %}
+const polyglue_wasm::Creation::Declaration {{ (interface.c_name ~ "_creator") | camel }}{ {{- interface.c_name }}_service_key(), POLYGLUE_SERVICE_LANGUAGE_JAVASCRIPT, "{{ interface.implementation }}"};
+{% endfor %}
+{% for interface in web_created %}
+const polyglue_wasm::Creation::Declaration {{ (interface.c_name ~ "_dart_creator") | camel }}{ {{- interface.c_name }}_service_key(), POLYGLUE_SERVICE_LANGUAGE_DART, "{{ interface.web_implementation }}"};
+{% endfor %}
+{% endif %}
 
 }  // namespace {{ plan.namespace }}::detail
 

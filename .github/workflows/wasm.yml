@@ -141,6 +141,7 @@ jobs:
           work="$PWD/build/wasm-tasks"
           mkdir -p "$work"
           uv run --locked polyglue generate --target wasm --config examples/wasm/tasks/module.yaml --output "$work/bundle"
+          cp examples/wasm/tasks/tasks-implementations.mjs "$work/bundle/"
           uv run --locked polyglue generate --target cpp --config examples/wasm/tasks/module.yaml --output "$work/cpp"
           emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_TASKS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel

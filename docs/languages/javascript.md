@@ -270,6 +270,47 @@ observation.close();
 
 In TypeScript, `set`, `get` and `observe` are typed by the token. The full example is [interop-check.mjs](../../examples/wasm/interop-check.mjs). [Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements a media player with the browser audio element that C++ controls.
 
+## Named Implementations
+
+Name your JavaScript class in the IDL, and PolyGlue creates it the first time native code calls the service. You never call `set` for it.
+
+📄 **IDL · Name the JavaScript Clock**
+
+```text
+@javascript.implementation("JsClock")
+interface Clock +js {
+    now(): int64;
+}
+```
+
+📄 **YAML · Name the Module That Exports It**
+
+```yaml
+targets:
+  wasm:
+    implementations: ./tasks-implementations.mjs
+```
+
+🟨 **JavaScript · Implement the Clock**
+
+```js
+export class JsClock {
+    now() {
+        return BigInt(Date.now());
+    }
+}
+```
+
+🟦 **C++ · Call the Clock First**
+
+```cpp
+auto now = polyglue::ServiceRegistry::get<app::tasks::Clock>()->now();
+```
+
+The generated JavaScript imports the module as you wrote it, so a relative path starts from the generated file, and a package name works too. The module may import the generated module back. The class needs a constructor without arguments.
+
+The app imports the generated module and awaits `PolyGlue.load()` before native code calls the service. A call before the import fails with `NotReady` and says so. A module that does not export the class fails with `MissingService` and names the class. A constructor that throws fails the call with `ProviderFailed` and its message, and the class is not created again. [interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs) checks all of this.
+
 ## Types
 
 | IDL type | TypeScript type |

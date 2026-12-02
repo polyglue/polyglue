@@ -119,11 +119,11 @@ Status ServiceDeclarations::create(const ServiceKey& key, bool& created, std::st
 
     polyglue_error_details_destroy(details);
 
-    // A failed creator is not retried, so later calls find the slot empty and fail with MissingService and the same explanation.
+    // A failed creator is not retried, so later calls find the slot empty and fail with MissingService and the same explanation. A creator that is not ready yet, such as a JavaScript module the app has not imported, lets a later call try again.
     lock.lock();
-    service.phase = Phase::done;
+    service.phase = reported == Status::NotReady ? Phase::notStarted : Phase::done;
     service.creator = {};
-    service.failure = failure;
+    service.failure = reported == Status::NotReady ? std::string() : failure;
     lock.unlock();
     storedSettled.notify_all();
 
@@ -140,6 +140,23 @@ std::string ServiceDeclarations::implementation(const std::string& identity) {
     const std::lock_guard lock(storedMutex);
     const auto found = services.find(identity);
     return found == services.end() || found->second.declarations.empty() ? std::string() : describe(identity, found->second.declarations.front());
+}
+
+Status ServiceDeclarations::reset(const ServiceKey& key) {
+    const std::lock_guard lock(storedMutex);
+    const auto found = services.find(key.identity);
+
+    if (found == services.end()) {
+        return Status::Ok;
+    }
+
+    if (found->second.phase == Phase::running) {
+        return Status::InvalidState;
+    }
+
+    found->second.phase = Phase::notStarted;
+    found->second.failure.clear();
+    return Status::Ok;
 }
 
 void ServiceDeclarations::settle(const std::string& identity) {
@@ -186,7 +203,11 @@ std::string ServiceDeclarations::unboundAdvice(std::uint32_t language) {
         return "C# binds the creator on its first PolyGlue call, so make a PolyGlue call from C# before native code uses this service, or set the service in its slot";
     }
 
-    return languageName(language) + " cannot create named implementations yet, so set the service in its slot";
+    if (language == POLYGLUE_SERVICE_LANGUAGE_DART) {
+        return "Dart binds the creator when an isolate first uses the module, so use the module from Dart before native code calls this service, or set the service in its slot";
+    }
+
+    return "JavaScript binds the creator when PolyGlue.load() finishes, so await PolyGlue.load() before native code calls this service, or set the service in its slot";
 }
 
 std::string ServiceDeclarations::describe(const std::string& identity, const Declaration& declaration) {

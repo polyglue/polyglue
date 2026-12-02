@@ -11,6 +11,10 @@
 #include <cstdint>
 #include <memory>
 #include <polyglue/byte-values.hpp>
+{% set created = plan.interfaces | selectattr("implementation") | list %}
+{% if created %}
+#include <polyglue/dart-creators.hpp>
+{% endif %}
 #include <polyglue/dart-provider.hpp>
 #include <polyglue/dart-services.hpp>
 #include <polyglue/word-references.hpp>
@@ -67,6 +71,14 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_tab
 {% endfilter %}
 };
 
+{% if created %}
+
+// The implementations the IDL names, declared while the app binary loads. The first call through an empty service slot sets the provider the first Dart isolate that used this module offered.
+{% for interface in created %}
+const polyglue_dart::Creators::Declaration {{ (interface.c_name ~ "_creator") | camel }}{ {{- interface.c_name }}_service_key(), "{{ interface.implementation }}"};
+{% endfor %}
+{% endif %}
+
 }  // namespace {{ plan.namespace }}::detail
 
 using ::{{ plan.namespace }}::detail::WordBridge;
@@ -76,6 +88,13 @@ using ::{{ plan.namespace }}::detail::WordBridge;
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_set_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key) {
     return polyglue_dart::Services::set(attachment, key, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
+{% if interface.implementation %}
+
+// Offers the provider of {{ interface.implementation }} when this isolate first uses the module, so the first call through the empty slot reaches it.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_offer_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key) {
+    return polyglue_dart::Creators::offer(attachment, key, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
+}
+{% endif %}
 
 {% endif %}
 {% if not interface.has_async and interface.implementable_in("dart") %}

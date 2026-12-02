@@ -19,6 +19,8 @@ TARGET_ANNOTATIONS = {
     "java": frozenset({("java", "implementation")}),
     "csharp": frozenset({("csharp", "implementation")}),
     "python": frozenset({("python", "implementation")}),
+    "dart": frozenset({("dart", "implementation")}),
+    "wasm": frozenset({("javascript", "implementation")}),
 }
 
 # A target name outside C and C++ is a plain identifier. Each target escapes or rejects its own keywords.

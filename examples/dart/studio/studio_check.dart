@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:studio/studio.dart';
 
@@ -91,8 +92,27 @@ Future<void> checkCollection() async {
   check(garbage.isNotEmpty, 'The check allocated garbage');
 }
 
+// A worker isolate uses the module first, so C++ creates the palette there. Closing the worker withdraws its offer, so the next call creates the palette again on the main isolate.
+Future<int> createInWorker() => Isolate.run(() async {
+  try {
+    return Studio.paletteCreated() + Studio.paletteCreated();
+  } finally {
+    await PolyGlue.close();
+  }
+});
+
+// C++ calls each service first, so the generated code creates the Dart class the IDL names once, and a failing constructor reports its message.
+Future<void> checkCreation() async {
+  check(await createInWorker() == 2, 'C++ creates the Dart palette once on the worker isolate');
+  check(!ServiceRegistry.contains<Palette>(), 'Closing the worker clears the palette it created');
+  check(Studio.paletteCreated() == 1 && Studio.paletteCreated() == 1, 'C++ creates the palette again on the main isolate after the worker detached');
+  check(Studio.frameFailure() == 'Creating DartFrame for studio.Frame failed: Bad state: the frame has no nail', 'A failing constructor reports its message');
+  check(Studio.frameFailure().endsWith('A failed creation is not retried, so set the service in its slot, or fix the implementation and restart the app'), 'A failed creation is not retried');
+}
+
 Future<void> main() async {
   try {
+    await checkCreation();
     checkTime();
     checkRelease();
     await checkCollection();

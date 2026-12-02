@@ -1,5 +1,7 @@
 #include <memory>
+#include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
+#include <string>
 
 #include "cpp-scheduler.hpp"
 
@@ -18,4 +20,16 @@ int32_t app::tasks::Scheduler::opened() {
 
 void app::tasks::Setup::install() {
     polyglue::ServiceRegistry::set<Scheduler>(std::make_shared<CppScheduler>());
+}
+
+int64_t app::tasks::Setup::readClock() {
+    return polyglue::ServiceRegistry::get<Clock>()->now();
+}
+
+std::string app::tasks::Setup::alarmFailure() {
+    try {
+        return polyglue::ServiceRegistry::get<Alarm>()->ring();
+    } catch (const polyglue::RuntimeError& error) {
+        return error.details().message();
+    }
 }

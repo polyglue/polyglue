@@ -2,18 +2,24 @@
 #include <polyglue/error-details.h>
 #include <polyglue/service.h>
 
+#include <polyglue/wasm-creation.hpp>
 #include <polyglue/wasm-values.hpp>
 
 // clang-format off
 EM_JS(int, polyglue_wasm_has_host, (), {
-    return typeof Module["polyglueDispatch"] === "function" && typeof Module["polyglueDrop"] === "function" && typeof Module["polyglueSignal"] === "function" && typeof Module["polyglueSettle"] === "function";
+    return typeof Module["polyglueDispatch"] === "function" && typeof Module["polyglueDrop"] === "function" && typeof Module["polyglueSignal"] === "function" && typeof Module["polyglueSettle"] === "function" && typeof Module["polyglueCreate"] === "function";
 });
 // clang-format on
 
 namespace wasm = polyglue::wasm;
 
 extern "C" EMSCRIPTEN_KEEPALIVE std::uint32_t polyglue_wasm_abi() {
-    return polyglue_wasm_has_host() ? 4 : 0;
+    return polyglue_wasm_has_host() ? 5 : 0;
+}
+
+// The bridge binds the creator once it attached to the instance, so a call that reaches an empty slot before then names PolyGlue.load in its error.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_bind_creators() {
+    return polyglue::wasm::Creation::bind();
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_provider_release(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {

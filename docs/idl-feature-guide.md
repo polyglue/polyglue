@@ -30,7 +30,7 @@ When a language does not generate a feature yet, a 🚫 line says so in its plac
 | [Interfaces you implement](#-interfaces-you-implement) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Records, enums, flags, optionals](#-records-enums-flags-and-optionals) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Service slots](#-service-slots) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Implementations created on first use](#-create-a-service-on-first-use) | 🚫 | 🚫 | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | ✅ | ✅ |
+| [Implementations created on first use](#-create-a-service-on-first-use) | 🚫 | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Async calls](#-async-an-http-request) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | [Async implementations](#-implementing-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
@@ -629,7 +629,7 @@ var library = ServiceRegistry.Get<Library>();
 
 ### 🪄 Create a Service on First Use
 
-An interface can name the Kotlin, Java, Swift, Objective-C, Python or C# class that implements it. PolyGlue creates that class the first time any language calls through the empty slot, so no layer has to set it first.
+An interface can name the Kotlin, Java, Swift, Objective-C, Dart, JavaScript, Python or C# class that implements it. PolyGlue creates that class the first time any language calls through the empty slot, so no layer has to set it first.
 
 📄 **IDL · Name the Kotlin Implementation**
 
@@ -684,6 +684,27 @@ final class SwiftTokenStore: TokenStore, Sendable {
 @end
 ```
 
+🎯 **Dart · Implement the Token Store** (with `+dart`, `@dart.implementation("DartTokenStore")` and `targets.dart.implementations: lib/token_store.dart`)
+
+```dart
+import 'package:shop/shop.dart';
+
+final class DartTokenStore implements TokenStore {
+  @override
+  String token() => 'token';
+}
+```
+
+🟨 **JavaScript · Implement the Token Store** (with `+js`, `@javascript.implementation("JsTokenStore")` and `targets.wasm.implementations: ./token-store.mjs`)
+
+```js
+export class JsTokenStore {
+    token() {
+        return "token";
+    }
+}
+```
+
 🐍 **Python · Implement the Token Store** (with `+python` and `@python.implementation("shop_app.services.PythonTokenStore")`)
 
 ```python
@@ -715,7 +736,7 @@ public sealed class DesktopTokenStore : TokenStore
 auto token = polyglue::ServiceRegistry::get<shop::TokenStore>()->token();
 ```
 
-Python and C# name implementations of interfaces without async operations. Dart and JavaScript cannot name an implementation yet. [Create an implementation on first use](cross-layer-calls.md#-create-an-implementation-on-first-use) has the rules.
+Python and C# name implementations of interfaces without async operations. Dart and JavaScript import the classes from the library the module YAML names. [Create an implementation on first use](cross-layer-calls.md#-create-an-implementation-on-first-use) has the rules.
 
 ## ⏳ Async: an HTTP request
 

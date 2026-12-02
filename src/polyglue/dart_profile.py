@@ -4,6 +4,7 @@ from importlib.metadata import version as metadata_version
 
 from jinja2 import Environment
 
+from polyglue.dart_implementations import DartImplementations
 from polyglue.instance_naming import InstanceNaming
 from polyglue.native_contract import contract_words
 from polyglue.native_defaults import DART_ARRAY_TYPES, dart_default
@@ -135,6 +136,8 @@ class DartProfile:
         version: str | None = None,
         integer_profile: str = "portable",
         web: bool = False,
+        implementations: DartImplementations | None = None,
+        implementations_path: str = "",
     ) -> None:
         # Dart has no generic records, so each concrete instance is named after its C name, such as BoxInt32 for Box<int32>.
         plan = InstanceNaming.plan(plan)
@@ -148,6 +151,9 @@ class DartProfile:
         # The native profile maps signed int64 to int for a package that never runs on the web, where int has only 53 exact bits.
         self.native_int64 = integer_profile == "native"
         self.web = web
+        # The app library that defines the classes the IDL names, and the folder of its package relative to the generated package.
+        self.implementations = implementations
+        self.implementations_path = implementations_path
         self.owns_support = not plan.imports
         self.contract_entry = f"polyglue_dart_check_contract_{'_'.join(plan.module)}"
         self.glue = DartProfile.merge(plan, self.imports)

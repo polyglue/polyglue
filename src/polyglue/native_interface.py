@@ -19,6 +19,8 @@ class NativeInterface:
     statics_of: str = ""
     # The class the target's generated code creates the first time a call reaches the empty service slot, named in the IDL.
     implementation: str = ""
+    # The Dart class the web glue declares, because Dart Web runs on the WebAssembly instance the web glue serves.
+    web_implementation: str = ""
 
     # A pure static interface only hosts static operations, so it has no instances, provider, proxy or service slot.
     @property

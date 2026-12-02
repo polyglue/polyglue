@@ -80,8 +80,9 @@ RESERVED_PARAMETERS = frozenset(
 
 
 class WasmProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, imports: "Mapping[tuple[str, ...], WasmProfile] | None" = None, header: str | None = None, specifier: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, imports: "Mapping[tuple[str, ...], WasmProfile] | None" = None, header: str | None = None, specifier: str | None = None, implementations: str | None = None) -> None:
         self.imports = dict(imports or {})
+        self.implementations = implementations
         self.header = header or f'"{module_file_stem(plan.module)}.h"'
         self.specifier = specifier or module_file_stem(plan.module)
         self.glue = WasmProfile.merge(plan, self.imports)

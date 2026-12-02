@@ -1,3 +1,7 @@
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
+#include <string>
+
 #include "cpp-studio.hpp"
 
 std::shared_ptr<app::studio::Studio> app::studio::Studio::create() {
@@ -6,4 +10,16 @@ std::shared_ptr<app::studio::Studio> app::studio::Studio::create() {
 
 int32_t app::studio::Studio::live() {
     return CppStudio::live();
+}
+
+int32_t app::studio::Studio::paletteCreated() {
+    return polyglue::ServiceRegistry::get<Palette>()->created();
+}
+
+std::string app::studio::Studio::frameFailure() {
+    try {
+        return polyglue::ServiceRegistry::get<Frame>()->hang();
+    } catch (const polyglue::RuntimeError& error) {
+        return error.details().message();
+    }
 }

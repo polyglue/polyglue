@@ -138,3 +138,18 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_bind_creator(uint32_t 
         return POLYGLUE_INTERNAL_ERROR;
     }
 }
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_service_reset_creation(polyglue_service_key key) {
+    polyglue::ServiceKey service;
+    const auto status = polyglue::ServiceKeyReader::read(key, service);
+
+    if (status != polyglue::Status::Ok) {
+        return polyglue::StatusCode::code(status);
+    }
+
+    try {
+        return polyglue::StatusCode::code(polyglue::ServiceDeclarations::instance().reset(service));
+    } catch (...) {
+        return POLYGLUE_INTERNAL_ERROR;
+    }
+}

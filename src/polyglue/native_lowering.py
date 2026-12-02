@@ -54,7 +54,8 @@ CANCELLATION_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
 STREAM_TARGETS = {"c", "cpp", "kotlin", "swift", "wasm"}
 INHERITANCE_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
-CREATOR_TARGETS = {"kotlin", "java", "objc", "swift", "csharp", "python"}
+# Each target that creates an implementation the IDL names, with the annotation namespace of its language.
+CREATOR_TARGETS = {"kotlin": "kotlin", "java": "java", "objc": "objc", "swift": "swift", "csharp": "csharp", "python": "python", "dart": "dart", "wasm": "javascript"}
 VOID = NativeType(("void",), "void", "void")
 CANCELLATION = NativeType(("CancellationToken",), "polyglue_token", "::polyglue::CancellationToken", cancellation=True)
 KEY_INTEGERS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t"}
@@ -78,7 +79,7 @@ BUFFER_TYPES = {
 NOMINAL_KINDS = {DeclarationKind.ENUM, DeclarationKind.FLAGS}
 
 
-def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], c_prefixes: Mapping[tuple[str, ...], str | None], naming: Mapping[tuple[str, ...], NamingPolicy] | None = None) -> NativePlan:
+def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], c_prefixes: Mapping[tuple[str, ...], str | None], naming: Mapping[tuple[str, ...], NamingPolicy] | None = None, *, dart_web: bool = False) -> NativePlan:
     graph = {scope.header.name: scope.reachable for scope in analysis.scopes}
 
     if module not in graph:
@@ -95,9 +96,9 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     declared = NativeSymbols()
 
     for name in dependencies:
-        lower_module(analysis, source_span, target, name, prefixes[name], types, graph, module_policy(naming, name), declared)
+        lower_module(analysis, source_span, target, name, prefixes[name], types, graph, module_policy(naming, name), declared, dart_web)
 
-    plan = lower_module(analysis, source_span, target, module, prefixes[module], types, graph, module_policy(naming, module), declared)
+    plan = lower_module(analysis, source_span, target, module, prefixes[module], types, graph, module_policy(naming, module), declared, dart_web)
     imported: dict[tuple[str, ...], dict[tuple[str, ...], NativeType]] = {}
 
     for native_type in plan_types(plan):
@@ -148,7 +149,7 @@ def plan_types(plan: NativePlan) -> Iterator[NativeType]:
         roots.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.stream_element) if item is not None)
 
 
-def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy, declared: NativeSymbols) -> NativePlan:
+def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy, declared: NativeSymbols, dart_web: bool) -> NativePlan:
     namespace = "::".join(module_c_parts(module, source_span))
     naming = NativeNaming(policy, target)
     entries = {}
@@ -331,7 +332,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             # A redeclared inherited operation keeps its declaring interface, so only the interface's own operations are lowered here.
             own = {operation.span for operation in analysis.operations[identity] if operation.declaring == identity}
             body = replace(declaration.body, methods=tuple(method for method in declaration.body.methods if method.metadata.span in own))
-            lowered = lower_interface(declaration, body, identity, scope, types, prefix, graph, results, naming)
+            lowered = lower_interface(declaration, body, identity, scope, types, prefix, graph, results, naming, dart_web=dart_web)
             lowered_interfaces.append((identity, declaration, lowered))
 
             if lowered.statics:
@@ -712,7 +713,7 @@ def lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: 
     return NativeEnum(native_type, tuple(members), flags, known_mask)
 
 
-def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], naming: NativeNaming, *, callback: bool = False) -> NativeInterface:
+def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], naming: NativeNaming, *, callback: bool = False, dart_web: bool = False) -> NativeInterface:
     target = naming.target
     base = None
 
@@ -829,10 +830,11 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
     asynchronous = any(operation.async_prefix for operation in operations)
     implementations = tuple(marker.language for marker in body.implementations)
-    implementation = annotation_value(declaration.metadata, (target, "implementation")) if target in CREATOR_TARGETS else None
+    implementation = annotation_value(declaration.metadata, (CREATOR_TARGETS[target], "implementation")) if target in CREATOR_TARGETS else None
+    web_implementation = web_creation(declaration, target, dart_web)
 
     graph.add(interface_node(identity, c_interface, cpp_name, operations, "callback" if callback else "interface", base))
-    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base, statics=tuple(statics), implementations=implementations, implementation=implementation or "")
+    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base, statics=tuple(statics), implementations=implementations, implementation=implementation or "", web_implementation=web_implementation)
 
 
 # The static operations of an interface form a hidden statics contract, so a static call reuses the ordinary call path through one statics provider.
@@ -1257,6 +1259,19 @@ def version_key(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in version.split("."))
 
 
+# Dart Web runs on the WebAssembly instance, so the web glue also declares a Dart implementation, and one web binary cannot hold a JavaScript and a Dart implementation of the same interface.
+def web_creation(declaration: Declaration, target: str, dart_web: bool) -> str:
+    annotations = {annotation.name[0]: annotation for annotation in declaration.metadata.annotations if annotation.name in {("dart", "implementation"), ("javascript", "implementation")}}
+
+    if not dart_web or target not in {"dart", "wasm"}:
+        return ""
+
+    if len(annotations) == 2:
+        raise SemanticError("IMPLEMENTATION_CONFLICT", f"{declaration.name} names implementations in Dart and JavaScript, which share one web binary because targets.dart.web is true. Keep one of them", annotations["javascript"].span, (annotations["dart"].span,))
+
+    return annotation_string(annotations["dart"]) if target == "wasm" and "dart" in annotations else ""
+
+
 def annotation_value(metadata: SyntaxMetadata, name: tuple[str, ...]) -> str | None:
     return next((annotation_string(annotation) for annotation in metadata.annotations if annotation.name == name), None)
 
@@ -1269,9 +1284,6 @@ def check_metadata(metadata: SyntaxMetadata, target: str, extra: frozenset[tuple
 
         if (rule.targets and target not in rule.targets) or annotation.name in handled:
             continue
-
-        if annotation.name[1:] == ("implementation",):
-            raise unsupported(f"Creating the implementation named by @{'.'.join(annotation.name)} is not implemented yet for the {target} target. Set the implementation in its service slot until it is", annotation.span)
 
         raise unsupported(f"@{'.'.join(annotation.name)} is not implemented here for the {target} target", annotation.span)
 

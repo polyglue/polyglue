@@ -7,6 +7,10 @@ import { WasmBridge, abiVersion } from "./wasm-bridge.mjs";
 const runtimeKey = globalThis.Symbol.for("polyglue.runtime");
 const serviceKey = globalThis.Symbol.for("polyglue.service");
 
+// The creators of the implementations the IDL names, by service identity. The generated module of each interface declares its creators when the app imports it, and the global record lets the support copy of each module reach the same creators.
+const creatorsKey = globalThis.Symbol.for("polyglue.creators");
+globalThis[creatorsKey] ??= new globalThis.Map();
+
 function failure(status, message) {
     return new PolyGlueError(status, { operation: "", phase: "load", message });
 }
@@ -88,6 +92,22 @@ export function polyglueRuntime(module) {
     }
 
     return record.bridge;
+}
+
+// Declares how JavaScript creates the implementation of a service the first time native code calls it through the empty slot. A module that is imported again declares the same creator again.
+export function declareCreator(identity, create) {
+    globalThis[creatorsKey].set(identity, create);
+}
+
+// The class an implementations module exports under the name the IDL gives. A missing export fails the creation with a message that names it.
+export function implementationClass(implementations, specifier, name, identity) {
+    const found = implementations[name];
+
+    if (typeof found !== "function") {
+        throw new PolyGlueError(PolyGlueStatus.MissingService, { operation: "", phase: "create", message: `${specifier} does not export the class ${name} that the IDL names for ${identity}. Export it from that module` });
+    }
+
+    return found;
 }
 
 function entry(type) {

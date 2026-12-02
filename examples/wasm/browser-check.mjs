@@ -20,6 +20,11 @@ for (const file of readdirSync(support).filter((name) => name.endsWith(".mjs")))
     routes.set(`/generated/support/wasm/${file}`, resolve(support, file));
 }
 
+// The generated module imports the classes the IDL names from a module the app keeps next to it.
+for (const file of readdirSync(dirname(generatedPath)).filter((name) => name.endsWith(".mjs") && name !== basename(generatedPath))) {
+    routes.set(`/generated/${file}`, resolve(dirname(generatedPath), file));
+}
+
 // A fixture may import modules next to it, so every module in its folder is served beside it.
 if (fixturePath !== undefined) {
     for (const file of readdirSync(dirname(fixturePath)).filter((name) => name.endsWith(".mjs") && name !== basename(fixturePath))) {

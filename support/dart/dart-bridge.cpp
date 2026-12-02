@@ -6,12 +6,13 @@
 #include <new>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/dart-attachment.hpp>
+#include <polyglue/dart-creators.hpp>
 #include <polyglue/dart-job.hpp>
 
 namespace dart = polyglue::dart;
 
 extern "C" POLYGLUE_DART_EXPORT std::uint32_t POLYGLUE_CALL polyglue_dart_abi() {
-    return 5;
+    return 6;
 }
 
 // Each isolate attaches to the process runtime, so closing the attachment clears the services it set.
@@ -45,7 +46,12 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_clos
     }
 
     const auto status = polyglue_attachment_close(attachment->scope());
-    return status == POLYGLUE_DRAIN_PENDING ? POLYGLUE_OK : status;
+
+    if (status != POLYGLUE_OK && status != POLYGLUE_DRAIN_PENDING) {
+        return status;
+    }
+
+    return dart::Creators::withdraw(attachment);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_detach(dart::Attachment* attachment) {
@@ -62,6 +68,12 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_deta
 
     if (closed != POLYGLUE_OK) {
         return closed;
+    }
+
+    const auto withdrawn = dart::Creators::withdraw(attachment);
+
+    if (withdrawn != POLYGLUE_OK) {
+        return withdrawn;
     }
 
     const auto released = polyglue_attachment_release(scope);

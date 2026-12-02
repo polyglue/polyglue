@@ -75,11 +75,91 @@ def test_csharp_and_python_bindings_create_the_named_class_on_first_use(tmp_path
     assert 'polyglue_python::Creators::declare(shop_clock_service_key(), "app.services.ShopClock", Creation::createShopClock);' in glue and "const bool Creation::declared = Creation::declare();" in glue
 
 
-def test_a_target_that_cannot_create_its_named_implementation_rejects_it(tmp_path):
-    with pytest.raises(SemanticError, match="Creating the implementation named by @dart.implementation is not implemented yet for the dart target") as raised:
-        generate(tmp_path, '@dart.implementation("ShopClock")\ninterface Clock { now(): int64; }\n', "dart")
+def app_package(tmp_path) -> None:
+    library = tmp_path / "app/lib/services.dart"
+    library.parent.mkdir(parents=True)
+    library.write_text("", encoding="utf-8")
+    (tmp_path / "app/pubspec.yaml").write_text("name: shop_app\n", encoding="utf-8")
 
-    assert raised.value.code == "NATIVE_UNSUPPORTED"
+
+def web_module(tmp_path, source: str, targets: str):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    app_package(tmp_path)
+    config = tmp_path / "module.yaml"
+    config.write_text(f"module: {{name: shop}}\nsources: [shop.idl]\ntargets:\n{targets}", encoding="utf-8")
+    (tmp_path / "shop.idl").write_text(source, encoding="utf-8")
+    return Compiler.from_file(config)
+
+
+def test_javascript_and_dart_bindings_create_the_named_class_on_first_use(tmp_path):
+    source = '@javascript.implementation("JsClock")\ninterface Clock { now(): int64; }\n'
+    javascript = web_module(tmp_path / "javascript", source, "  wasm: {implementations: ./shop-services.mjs}\n")
+    javascript.generate("wasm", tmp_path / "javascript/wasm")
+    module = text(tmp_path / "javascript/wasm", "shop.mjs")
+    assert 'import * as polyglueImplementations from "./shop-services.mjs";' in module
+    assert 'declareCreator("shop.Clock", () => ServiceRegistry.set(Clock, new (implementationClass(polyglueImplementations, "./shop-services.mjs", "JsClock", "shop.Clock"))()));' in module
+    assert 'const polyglue_wasm::Creation::Declaration shopClockCreator{shop_clock_service_key(), POLYGLUE_SERVICE_LANGUAGE_JAVASCRIPT, "JsClock"};' in text(tmp_path / "javascript/wasm", "shop-wasm.cpp")
+
+    source = '@dart.implementation("DartClock")\ninterface Clock { now(): int64; async later(by: int64): int64; }\n'
+    dart = web_module(tmp_path / "dart", source, "  dart: {implementations: app/lib/services.dart}\n")
+    dart.generate("dart", tmp_path / "dart/out")
+    registry = (tmp_path / "dart/out/dart/lib/src/service_registry.dart").read_text(encoding="utf-8")
+    assert "import 'package:shop_app/services.dart' as polyglue_implementations;" in registry
+    assert "    bridge.offerService<Clock>('polyglue_dart_service_offer_shop_clock', 'shop.Clock', 'DartClock', polyglue_implementations.DartClock.new, dispatchClock, startClock);" in registry
+    assert "  shop_app:\n    path: ../../app\n" in text(tmp_path / "dart/out", "pubspec.yaml")
+    glue = text(tmp_path / "dart/out", "shop-dart.cpp")
+    assert 'const polyglue_dart::Creators::Declaration shopClockCreator{shop_clock_service_key(), "DartClock"};' in glue and "polyglue_dart::Creators::offer(attachment, key," in glue
+
+    # Dart Web runs on the WebAssembly instance, so the web glue declares the Dart class and the web module declares how Dart creates it.
+    web = web_module(tmp_path / "web", source.replace(" async later(by: int64): int64;", ""), "  dart: {implementations: app/lib/services.dart, web: true}\n  wasm: {}\n")
+    web.generate("dart", tmp_path / "web/dart")
+    registry = (tmp_path / "web/dart/dart/lib/src/web/service_registry.dart").read_text(encoding="utf-8")
+    assert "        bridge.declareCreator('shop.Clock', () => ServiceRegistry.set<Clock>(polyglue_implementations.DartClock()));" in registry
+    web.generate("wasm", tmp_path / "web/wasm")
+    assert 'POLYGLUE_SERVICE_LANGUAGE_DART, "DartClock"};' in text(tmp_path / "web/wasm", "shop-wasm.cpp")
+
+
+def test_javascript_and_dart_implementations_need_their_library(tmp_path):
+    source = '@javascript.implementation("JsClock")\n@dart.implementation("DartClock")\ninterface Clock { now(): int64; }\n'
+    compiler = web_module(tmp_path / "missing", source, "  wasm: {}\n  dart: {}\n")
+
+    for target, message in (("wasm", "Clock name a JavaScript implementation, so set targets.wasm.implementations"), ("dart", "Clock name a Dart implementation, so set targets.dart.implementations")):
+        with pytest.raises(SemanticError, match=message) as raised:
+            compiler.generate(target, tmp_path / f"missing/{target}")
+
+        assert raised.value.code == "IMPLEMENTATION_LIBRARY"
+
+    shared = web_module(tmp_path / "shared", source, "  wasm: {implementations: ./services.mjs}\n  dart: {implementations: app/lib/services.dart, web: true}\n")
+
+    for target in ("wasm", "dart"):
+        with pytest.raises(SemanticError, match="Clock names implementations in Dart and JavaScript, which share one web binary because targets.dart.web is true") as raised:
+            shared.generate(target, tmp_path / f"shared/{target}")
+
+        assert raised.value.code == "IMPLEMENTATION_CONFLICT"
+
+
+@pytest.mark.parametrize(
+    ("library", "pubspec", "message"),
+    [
+        ("app/lib/services.txt", "name: shop_app\n", "must name an existing Dart library inside the lib folder of a package"),
+        ("app/services.dart", "name: shop_app\n", "must name an existing Dart library inside the lib folder of a package"),
+        ("app/lib/absent.dart", "name: shop_app\n", "must name an existing Dart library inside the lib folder of a package"),
+        ("app/lib/services.dart", "description: no name\n", "must name a library of a package whose pubspec.yaml has a name"),
+    ],
+)
+def test_the_dart_implementations_library_must_belong_to_a_package(tmp_path, library, pubspec, message):
+    for path in ("app/lib/services.dart", "app/lib/services.txt", "app/services.dart"):
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text("", encoding="utf-8")
+
+    (tmp_path / "app/pubspec.yaml").write_text(pubspec, encoding="utf-8")
+    (tmp_path / "module.yaml").write_text(f"module: {{name: shop}}\nsources: [shop.idl]\ntargets:\n  dart: {{implementations: {library}}}\n", encoding="utf-8")
+    (tmp_path / "shop.idl").write_text("interface Clock { now(): int64; }\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match=message) as raised:
+        Compiler.from_file(tmp_path / "module.yaml").generate("dart", tmp_path / "out")
+
+    assert raised.value.code == "CONFIG_VALUE"
 
 
 @pytest.mark.parametrize(

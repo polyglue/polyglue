@@ -36,7 +36,7 @@ async function rejects(description, operation, status) {
 }
 
 const heap = new Uint8Array(64);
-const matching = () => ({ HEAPU8: heap, _polyglue_wasm_abi: () => abiVersion, [polyglueContract.entry]: () => 0 });
+const matching = () => ({ HEAPU8: heap, _polyglue_wasm_abi: () => abiVersion, _polyglue_wasm_bind_creators: () => 0, [polyglueContract.entry]: () => 0 });
 const contract = async (module) => (await WasmBridge.load(async () => module, {})).checkContract(polyglueContract);
 
 await rejects("A module without the ABI export", () => WasmBridge.load(async () => ({ HEAPU8: heap }), {}), PolyGlueStatus.IncompatibleAbi);
@@ -69,7 +69,7 @@ try {
     }
 
     // A stand-in loader with the matching ABI proves the load rules without a compiler.
-    await writeFile(join(folder, `${binary}.mjs`), `export default async (options) => ({ ...options, HEAPU8: new Uint8Array(64), _polyglue_wasm_abi: () => ${abiVersion}, "${polyglueContract.entry}": () => 0 });\n`);
+    await writeFile(join(folder, `${binary}.mjs`), `export default async (options) => ({ ...options, HEAPU8: new Uint8Array(64), _polyglue_wasm_abi: () => ${abiVersion}, _polyglue_wasm_bind_creators: () => 0, "${polyglueContract.entry}": () => 0 });\n`);
     const location = pathToFileURL(join(folder, `${binary}.wasm`));
 
     const bridgeSetting = await PolyGlue.load(location, { polyglueDrop() {} }).then(() => null, (error) => error);

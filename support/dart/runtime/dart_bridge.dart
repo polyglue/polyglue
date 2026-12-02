@@ -17,6 +17,7 @@ part 'async_calls.dart';
 part 'async_jobs.dart';
 part 'callback_root.dart';
 part 'dart_byte_values.dart';
+part 'implementation_creation.dart';
 part 'provider_owner.dart';
 
 typedef _InvokeNative = Uint32 Function(Uint32, Uint32, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
@@ -38,7 +39,7 @@ final class DartBridge {
   // The isolate attaches once to the app binary, and every module of the app checks its contracts through the same attachment.
   DartBridge(DynamicLibrary library) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
-    if (abi() != 5) {
+    if (abi() != 6) {
       throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
     }
 
@@ -359,6 +360,15 @@ final class DartBridge {
       _roots.remove(key)?.released.complete();
       throw PolyGlueError(PolyGlueStatus.of(status));
     }
+  }
+
+  /// Offers the class the IDL names for [service] when this isolate first uses its module. The class is built here at the first call that reaches it, and native code sets the offered provider the first time it calls the empty slot.
+  void offerService<T extends Object>(String symbol, String service, String name, T Function() create, DartDispatch Function(T) dispatch, [DartStart Function(T)? start]) {
+    final creation = _ImplementationCreation<T>(service, name, create);
+    DartDispatch? invoke;
+    DartStart? begin;
+    final lazyStart = start == null ? null : (int operation, Pointer<Uint64> input, DartByteValues inputValues, Pointer<Uint64> output, DartByteValues outputValues) => (begin ??= start(creation.instance))(operation, input, inputValues, output, outputValues);
+    setService(symbol, (operation, input, inputValues, output, outputValues) => (invoke ??= dispatch(creation.instance))(operation, input, inputValues, output, outputValues), lazyStart);
   }
 
   ProviderOwner getService(String symbol) {

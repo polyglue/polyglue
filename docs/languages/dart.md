@@ -251,6 +251,60 @@ final subscription = ServiceRegistry.observe<Store>().listen((_) {
 
 Other languages call a Dart implementation only while Dart is calling into native code through PolyGlue, because Dart runs it on its isolate. A call from another thread fails without entering Dart. Before the isolate ends, cancel your subscriptions and call `await PolyGlue.close()`. It clears the slots Dart set, closes Dart's observations and detaches the isolate. The full example is [interop_check.dart](../../examples/dart/interop_check.dart). [Call code across languages](../cross-layer-calls.md#-service-slots) implements and uses a media player.
 
+## Named Implementations
+
+Name your Dart class in the IDL, and PolyGlue creates it the first time native code calls the service. You never call `set` for it.
+
+📄 **IDL · Name the Dart Palette**
+
+```text
+@dart.implementation("DartPalette")
+interface Palette +dart {
+    created(): int32;
+}
+```
+
+📄 **YAML · Name the Library That Defines It**
+
+```yaml
+targets:
+  dart:
+    implementations: lib/studio_implementations.dart
+```
+
+🎯 **Dart · Implement the Palette**
+
+```dart
+import 'package:studio/studio.dart';
+
+final class DartPalette implements Palette {
+  DartPalette() {
+    count++;
+  }
+
+  static int count = 0;
+
+  @override
+  int created() => count;
+}
+```
+
+🟦 **C++ · Call the Palette First**
+
+```cpp
+auto created = polyglue::ServiceRegistry::get<app::studio::Palette>()->created();
+```
+
+The path is relative to the module YAML and names a library in the `lib` folder of your app package. The generated package depends on your app package, and your app depends on the generated package, which Dart allows. The class needs a constructor without arguments.
+
+When an isolate first uses the module, it offers the class. The first native call through the empty slot picks the first isolate that offered it, and PolyGlue builds the class on that isolate at the first call that reaches it. As with every Dart implementation, native code calls it only while that isolate is calling into native code.
+
+- ⏳ **Before any isolate uses the module**, a call fails with `NotReady` and a message that names the class and the module.
+- 💥 **A constructor that throws** fails the call with `ProviderFailed` and its message, and the class is not created again on that isolate.
+- 🔁 **When the isolate closes.** `await PolyGlue.close()` clears the service it created, and the next call creates the class again on an isolate that still uses the module.
+
+On Dart Web, the module offers the class on its first use after `PolyGlue.load()`, through the same WebAssembly instance as JavaScript, so an interface cannot name both a Dart and a JavaScript class there. [studio_check.dart](../../examples/dart/studio/studio_check.dart) checks the creation on a worker isolate, the second creation after the worker closes and a failing constructor.
+
 ## Flutter
 
 Two Flutter apps run in CI on macOS, on an iOS simulator and on an Android emulator. Each one generates the bindings, builds the native library with CMake and bundles it with a Flutter build hook in `hook/build.dart`.

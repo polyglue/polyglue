@@ -66,6 +66,8 @@ SETTINGS = (
     ConfigSetting("targets.objc.swift_names.remove_suffix", "target", "boolean", "true or false", True, "`true`", False, "replace"),
     ConfigSetting("targets.dart.integer_profile", "target", "string", "`portable` or `native`", "portable", "`portable`", False, "replace"),
     ConfigSetting("targets.dart.web", "target", "boolean", "true or false", False, "`false`", False, "replace"),
+    ConfigSetting("targets.dart.implementations", "target", "string", "path of a Dart library inside the lib folder of a package, relative to the module YAML", None, "None", False, "replace"),
+    ConfigSetting("targets.wasm.implementations", "target", "string", "ESM package name or relative path, resolved from the generated JavaScript", None, "None", False, "replace"),
     ConfigSetting("targets.csharp.namespace", "target", "string", "dotted PascalCase C# namespace", None, "The module name in PascalCase", False, "replace"),
     ConfigSetting("targets.python.package", "target", "string", "snake_case Python package name that is not a keyword", None, "The module name in snake_case", False, "replace"),
     ConfigSetting("targets.<target>.templates.directory", "target", "string", "folder inside the module directory", None, "None", True, "replace"),

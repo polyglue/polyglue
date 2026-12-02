@@ -35,6 +35,8 @@ class ServiceCreation {
         waitsForABoundCreator();
         rejectsTwoDeclaringLanguages();
         createsThroughALinkedFunction();
+        createsAgainAfterAReset();
+        retriesACreatorThatWasNotReady();
     }
 
    private:
@@ -48,6 +50,8 @@ class ServiceCreation {
     static constexpr auto conflicting = "creation.Conflicting";
     static constexpr auto silent = "creation.Silent";
     static constexpr auto linked = "creation.Linked";
+    static constexpr auto recreated = "creation.Recreated";
+    static constexpr auto waiting = "creation.Waiting";
 
     static void check(bool condition, std::source_location location = std::source_location::current()) {
         if (!condition) {
@@ -107,6 +111,11 @@ class ServiceCreation {
 
         if (identity == silent) {
             return POLYGLUE_PROVIDER_FAILED;
+        }
+
+        if (identity == waiting && !waitingReady) {
+            check(polyglue_error_details_create(POLYGLUE_NOT_READY, text(waiting), text("create"), text("The module that declares app.Implementation was not imported yet"), details) == POLYGLUE_OK);
+            return POLYGLUE_NOT_READY;
         }
 
         if (identity == empty) {
@@ -278,7 +287,29 @@ class ServiceCreation {
         check(call(linked) == POLYGLUE_OK && call(linked) == POLYGLUE_OK && creations.load() == 1);
     }
 
+    // A host that leaves, such as a Dart isolate that ends, clears what it set and resets the creation, so the next call creates the implementation again on a host that is still running.
+    void createsAgainAfterAReset() {
+        creations.store(0);
+        declare(recreated);
+        check(call(recreated) == POLYGLUE_OK);
+        check(polyglue_service_clear(key(recreated)) == POLYGLUE_OK);
+        check(call(recreated) == POLYGLUE_MISSING_SERVICE);
+        check(polyglue_service_reset_creation(key(recreated)) == POLYGLUE_OK);
+        check(call(recreated) == POLYGLUE_OK && creations.load() == 2);
+        check(polyglue_service_reset_creation(key("creation.Undeclared")) == POLYGLUE_OK);
+    }
+
+    // A creator whose language is not ready yet leaves the creation open, so a later call creates the implementation once the language is ready.
+    void retriesACreatorThatWasNotReady() {
+        creations.store(0);
+        declare(waiting);
+        expect(waiting, POLYGLUE_NOT_READY, "The module that declares app.Implementation was not imported yet");
+        waitingReady = true;
+        check(call(waiting) == POLYGLUE_OK && call(waiting) == POLYGLUE_OK && creations.load() == 2);
+    }
+
     static inline ServiceCreation* active = nullptr;
+    bool waitingReady = false;
     const Table table{{POLYGLUE_ABI_VERSION, sizeof(Table)}};
     std::atomic<int> creations{0};
     polyglue_token context{};

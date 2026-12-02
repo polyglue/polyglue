@@ -14,6 +14,20 @@ final class WebBridge {
   /// The service registry of the JavaScript module, shared with every JavaScript caller of the same WASM instance.
   JSObject get services => module.getProperty<JSObject>('ServiceRegistry'.toJS);
 
+  /// Declares how Dart creates the class the IDL names for [service], the first time native code calls its empty slot. The creator reports a failure as its text, so no Dart exception crosses into JavaScript.
+  void declareCreator(String service, void Function() create) {
+    JSString? run() {
+      try {
+        create();
+        return null;
+      } catch (error) {
+        return '$error'.toJS;
+      }
+    }
+
+    _calls.callMethod<JSAny?>('declareCreator'.toJS, service.toJS, run.toJS);
+  }
+
   /// Sets a Dart implementation in the service slot of the interface [name], so [closeServices] can clear it.
   void setService(String name, JSObject implementation) {
     call(services, 'set', [token(name), implementation]);
