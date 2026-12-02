@@ -16,7 +16,7 @@
   <ItemGroup>
     <Compile Include="$(PolyGlueBundle)/csharp/**/*.cs" />
     <Compile Include="$(PolyGlueBundle)/support/csharp/runtime/*.cs" />
-    <None Include="$(PolyGlueNative)/**/*polyglue-ledger.*" Exclude="$(PolyGlueNative)/**/*.lib;$(PolyGlueNative)/**/*.exp;$(PolyGlueNative)/**/*.pdb" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" />
+    <None Include="$(PolyGlueNative)/**/libledger.so;$(PolyGlueNative)/**/libledger.dylib;$(PolyGlueNative)/**/ledger.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
 
 </Project>

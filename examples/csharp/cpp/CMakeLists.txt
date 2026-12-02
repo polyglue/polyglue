@@ -11,7 +11,7 @@ include("${POLYGLUE_CSHARP_BUNDLE}/support/csharp/csharp-target.cmake")
 add_library(ledger-native SHARED ledger.cpp "${POLYGLUE_CPP_BUNDLE}/ledger.cpp" "${POLYGLUE_CSHARP_BUNDLE}/ledger-csharp.cpp")
 target_include_directories(ledger-native PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_CSHARP_BUNDLE}")
 target_link_libraries(ledger-native PRIVATE polyglue::csharp)
-set_target_properties(ledger-native PROPERTIES OUTPUT_NAME polyglue-ledger CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+set_target_properties(ledger-native PROPERTIES OUTPUT_NAME ledger CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 
 if(MSVC)
     target_compile_options(ledger-native PRIVATE /W4 /WX)

@@ -27,7 +27,7 @@ targets:
 ```
 
 - `targets.csharp.namespace` sets the C# namespace. The default is the module name in PascalCase.
-- `targets.csharp.library` sets the native library name. The default is `polyglue-` plus the module name in kebab-case, here `polyglue-ledger`.
+- `targets.csharp.library` sets the native library name. The default is the module name in kebab-case, here `ledger`.
 
 A type cannot have the same name as a part of its namespace, because C# code that imports the namespace could not reach it. The generator reports `CSHARP_NAME_COLLISION` and you set another namespace.
 
