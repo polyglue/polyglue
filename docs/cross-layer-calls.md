@@ -363,8 +363,9 @@ C starts the operation and gets one call when it finishes, on the thread that co
 ⚙️ **C · Fetch a Page**
 
 ```c
-static void POLYGLUE_CALL fetched(void* user, polyglue_status status, network_http_response_owned* response) {
+static void POLYGLUE_CALL fetched(void* user, polyglue_status status, network_http_response_owned* response, const polyglue_error_details* details) {
     (void)user;
+    (void)details;
 
     if (status == POLYGLUE_OK) {
         printf("%d ", response->status);

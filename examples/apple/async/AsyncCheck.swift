@@ -44,6 +44,7 @@ enum AsyncCheck {
             preconditionFailure("Expected native failure")
         } catch let error as PolyGlueRuntimeError {
             precondition(error.status == .providerFailed)
+            precondition(error.details?.message == "The message was rejected")
         }
 
         let deferred = Task { try await service.echo(input: message) }

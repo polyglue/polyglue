@@ -115,3 +115,11 @@ extern "C" void POLYGLUE_CALL polyglue_error_details_publish(polyglue_error_deta
         *details = nullptr;
     }
 }
+
+extern "C" void POLYGLUE_CALL polyglue_error_details_copy(const polyglue_error_details* source, polyglue_error_details** details) {
+    if (source == nullptr) {
+        return;
+    }
+
+    polyglue_error_details_publish(details, source->code, ErrorText::viewOf(source->operation), ErrorText::viewOf(source->phase), ErrorText::viewOf(source->message));
+}

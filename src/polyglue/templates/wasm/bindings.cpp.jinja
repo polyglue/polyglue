@@ -85,8 +85,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_{{ operation
     return started == POLYGLUE_OK ? polyglue_wasm::AsyncWatch::start(operation, pending, key) : started;
 }
 
-// Writes the terminal result into the words and byte values JavaScript reads. A failed operation returns its status.
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ operation.function }}(std::uint32_t pending, std::uint32_t result, std::uint32_t outputHandle) {
+// Writes the terminal result into the words and byte values JavaScript reads. A failed operation returns its status and the details its provider published.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ operation.function }}(std::uint32_t pending, std::uint32_t result, std::uint32_t outputHandle, polyglue_error_details** details) {
     polyglue_token token{};
     const auto outputLease = polyglue_wasm::ByteValueScope::owning(outputHandle);
     auto* outputValues = outputLease.get();
@@ -110,7 +110,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ operation.
         return POLYGLUE_OK;
     };
 
-    return polyglue_private_{{ operation.async_prefix }}_deliver(token, materialize, &delivery);
+    return polyglue_private_{{ operation.async_prefix }}_deliver(token, materialize, &delivery, details);
 }
 {% endmacro %}
 {% macro provide_async(operation, index, label) %}

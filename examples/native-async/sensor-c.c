@@ -1,5 +1,6 @@
 #include <polyglue/cancellation.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "async-example.h"
 
@@ -96,18 +97,18 @@ int main(void) {
     CHECK(async_example_sensor_calibrate(context, owner, reading, 58, &operation) == POLYGLUE_OK);
     reading.value = 0;
     CHECK(async_example_sensor_calibrate(context, owner, reading, 0, &operation) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(async_example_sensor_reset_take(operation) == POLYGLUE_INCOMPATIBLE_CONTRACT);
-    CHECK(async_example_sensor_calibrate_take(operation, &result) == POLYGLUE_NOT_READY);
+    CHECK(async_example_sensor_reset_take(operation, NULL) == POLYGLUE_INCOMPATIBLE_CONTRACT);
+    CHECK(async_example_sensor_calibrate_take(operation, &result, NULL) == POLYGLUE_NOT_READY);
     Wakeup deferred = {0};
     polyglue_notification notification = {&deferred, signal_ready, destroy_wakeup};
     CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK && notification.data == NULL);
     CHECK(deferred.signals == 0 && deferred.destroys == 0);
     finish_calibration(&sensor, POLYGLUE_OK);
     CHECK(deferred.signals == 1 && deferred.destroys == 1);
-    CHECK(async_example_sensor_calibrate_take(operation, NULL) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(async_example_sensor_calibrate_take(operation, &result) == POLYGLUE_OK);
+    CHECK(async_example_sensor_calibrate_take(operation, NULL, NULL) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(async_example_sensor_calibrate_take(operation, &result, NULL) == POLYGLUE_OK);
     CHECK(result.sensor == UINT64_MAX - 2 && result.value == 723);
-    CHECK(async_example_sensor_calibrate_take(operation, &result) == POLYGLUE_INVALID_STATE);
+    CHECK(async_example_sensor_calibrate_take(operation, &result, NULL) == POLYGLUE_INVALID_STATE);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
@@ -116,7 +117,7 @@ int main(void) {
     notification = (polyglue_notification){&immediate, signal_ready, destroy_wakeup};
     CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK);
     CHECK(immediate.signals == 1 && immediate.destroys == 1);
-    CHECK(async_example_sensor_reset_take(operation) == POLYGLUE_OK);
+    CHECK(async_example_sensor_reset_take(operation, NULL) == POLYGLUE_OK);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
@@ -125,13 +126,33 @@ int main(void) {
     CHECK(polyglue_async_execution_end(sensor.execution) == POLYGLUE_OK);
     CHECK(polyglue_async_execution_release(sensor.execution) == POLYGLUE_OK);
     CHECK(polyglue_async_completion_release(sensor.completion) == POLYGLUE_OK);
-    CHECK(async_example_sensor_calibrate_take(operation, &result) == POLYGLUE_PROVIDER_FAILED);
+    CHECK(async_example_sensor_calibrate_take(operation, &result, NULL) == POLYGLUE_PROVIDER_FAILED);
     CHECK(result.value == 723);
+    CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+
+    /* A provider that fails with error details gives the caller its operation, phase and message. */
+    static const char operationName[] = "async_example.Sensor.calibrate";
+    static const char phaseName[] = "provider";
+    static const char reason[] = "The sensor is not calibrated";
+    polyglue_error_details* published = NULL;
+    polyglue_error_details* received = NULL;
+    operation = (polyglue_token){0};
+    CHECK(async_example_sensor_calibrate(context, owner, reading, 0, &operation) == POLYGLUE_OK);
+    CHECK(polyglue_error_details_create(POLYGLUE_PROVIDER_FAILED, polyglue_error_text(operationName), polyglue_error_text(phaseName), polyglue_error_text(reason), &published) == POLYGLUE_OK);
+    CHECK(async_example_sensor_calibrate_fail_details(sensor.completion, published) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_end(sensor.execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_execution_release(sensor.execution) == POLYGLUE_OK);
+    CHECK(polyglue_async_completion_release(sensor.completion) == POLYGLUE_OK);
+    CHECK(async_example_sensor_calibrate_take(operation, &result, &received) == POLYGLUE_PROVIDER_FAILED);
+    CHECK(received != NULL && polyglue_error_details_code(received) == POLYGLUE_PROVIDER_FAILED);
+    const polyglue_bytes_view message = polyglue_error_details_message(received);
+    CHECK(message.size == sizeof(reason) - 1 && memcmp(message.data, reason, sizeof(reason) - 1) == 0);
+    polyglue_error_details_destroy(received);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     CHECK(async_example_sensor_calibrate(context, owner, reading, -1, &operation) == POLYGLUE_OK);
-    CHECK(async_example_sensor_calibrate_take(operation, &result) == POLYGLUE_SCHEDULER_REJECTED);
+    CHECK(async_example_sensor_calibrate_take(operation, &result, NULL) == POLYGLUE_SCHEDULER_REJECTED);
     CHECK(result.value == 723);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
@@ -148,11 +169,11 @@ int main(void) {
     CHECK(cancelledWakeup.signals == 1 && cancelledWakeup.destroys == 1);
     uint8_t cancelled = 0;
     CHECK(polyglue_async_execution_cancelled(sensor.execution, &cancelled) == POLYGLUE_OK && cancelled);
-    CHECK(async_example_sensor_calibrate_take(operation, &result) == POLYGLUE_CANCELLED);
+    CHECK(async_example_sensor_calibrate_take(operation, &result, NULL) == POLYGLUE_CANCELLED);
     polyglue_token rejected = POLYGLUE_TOKEN_INIT;
     CHECK(async_example_sensor_reset_observing(context, owner, token, &rejected) == POLYGLUE_CANCELLED && rejected.ticket == 0);
     uint32_t started = 0;
-    CHECK(async_example_sensor_count(owner, &started, NULL) == POLYGLUE_OK && started == 5);
+    CHECK(async_example_sensor_count(owner, &started, NULL) == POLYGLUE_OK && started == 6);
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING && sensor.destroys == 0);
     finish_calibration(&sensor, POLYGLUE_CANCELLED);

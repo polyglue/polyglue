@@ -609,10 +609,17 @@ export class WasmBridge {
 
     #takeAsync(pending, takePoint, outputWidth, outputValues, decode) {
         try {
-            const width = Math.max(outputWidth, 1) + (outputValues ? 1 : 0);
+            const width = Math.max(outputWidth, 1) + (outputValues ? 1 : 0) + 1;
             return this.#withWords(width, (resultAt) => this.#withValues(outputValues ? outputWidth : 0, (outputHandle) => {
                 const descriptor = outputValues ? resultAt + outputWidth * wordBytes : 0;
-                check(this.#module[takePoint](pending, resultAt, outputHandle));
+                const detailsAt = resultAt + (width - 1) * wordBytes;
+                this.#write(detailsAt, new BigUint64Array(1));
+                const status = this.#module[takePoint](pending, resultAt, outputHandle, detailsAt);
+
+                if (status !== 0) {
+                    throw new PolyGlueError(statusOf(status), this.#adoptDetails(new Uint32Array(this.#module.HEAPU8.buffer, detailsAt, 1)[0]));
+                }
+
                 return decode(this.#read(resultAt, outputWidth), ByteValues.native(this.#module, outputHandle, descriptor));
             }));
         } finally {

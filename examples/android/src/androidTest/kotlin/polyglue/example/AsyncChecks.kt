@@ -33,6 +33,7 @@ internal object AsyncChecks {
             check(messages.text(text) == text)
             val failure = runCatching { messages.text("reject") }.exceptionOrNull()
             check(failure is PolyGlueRuntimeError && failure.status == PolyGlueStatus.ProviderFailed)
+            check(failure.details?.message == "The message was rejected")
 
             val bytes = byteArrayOf(0, -1, 42)
             val input = Message(MessageText(text), bytes)

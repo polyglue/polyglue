@@ -101,7 +101,9 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     output = tmp_path / "generated"
     compiler.generate("c", output)
     header = (output / "demo.h").read_text(encoding="utf-8")
-    assert "demo_store_load_take(polyglue_token operation, demo_value *result)" in header
+    assert "demo_store_load_take(polyglue_token operation, demo_value *result, polyglue_error_details **details)" in header
+    assert "demo_store_load_fail_details(polyglue_token completion, polyglue_error_details *details)" in header
+    assert "polyglue_error_details_copy((const polyglue_error_details *)delivery.data, details);" in header
     assert "demo_store_load_observing(polyglue_token context, polyglue_token owner, polyglue_token cancellation, demo_value arg1, polyglue_token *operation)" in header
     assert "demo_store_reset_complete(polyglue_token completion)" in header
     assert "demo_store_load_count(polyglue_token owner, int32_t *result, polyglue_error_details **details)" in header
@@ -653,7 +655,7 @@ def test_async_value_generation_captures_arguments_and_materializes_results(tmp_
     header = (tmp_path / "generated" / "demo.h").read_text(encoding="utf-8")
 
     if method.startswith("read"):
-        assert "_take(polyglue_token operation, polyglue_token *result)" in header
+        assert "_take(polyglue_token operation, polyglue_token *result, polyglue_error_details **details)" in header
     else:
         assert "polyglue_private_capture_demo_outer(arg1, &cursor)" in header
 

@@ -67,5 +67,15 @@ extension PolyGlueSupport {
 
             try PolyGlueSupport.Provider.check(status)
         }
+
+        // A failed operation carries the details its provider published.
+        package static func check(_ status: polyglue_status, details: Swift.OpaquePointer?) throws {
+            if status == POLYGLUE_CANCELLED {
+                _ = PolyGlueSupport.ErrorDetails.adopt(details)
+                throw Swift.CancellationError()
+            }
+
+            try PolyGlueSupport.Provider.check(status, details: details)
+        }
     }
 }

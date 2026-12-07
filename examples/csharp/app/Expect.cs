@@ -27,15 +27,15 @@ public static class Expect
         throw new InvalidOperationException($"Expected {typeof(T).Name}");
     }
 
-    public static async Task ThrowsAsync<T>(Func<Task> action) where T : Exception
+    public static async Task<T> ThrowsAsync<T>(Func<Task> action) where T : Exception
     {
         try
         {
             await action();
         }
-        catch (T)
+        catch (T error)
         {
-            return;
+            return error;
         }
 
         throw new InvalidOperationException($"Expected {typeof(T).Name}");

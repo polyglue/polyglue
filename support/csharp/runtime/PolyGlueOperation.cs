@@ -57,7 +57,9 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueSettlement
 
     internal override void Settle()
     {
-        var status = take(Pending, handle);
+        nint details = 0;
+        var status = take(Pending, handle, &details);
+        var failure = PolyGlueException.From(status, details);
 
         lock (gate)
         {
@@ -81,7 +83,7 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueSettlement
             return;
         }
 
-        completion.SetException(PolyGlueException.From(status));
+        completion.SetException(failure!);
     }
 
     internal override void Deliver(ulong* words, nint values)

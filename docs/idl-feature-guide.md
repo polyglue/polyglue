@@ -1464,8 +1464,9 @@ std::shared_ptr<shop::HttpClient> shop::HttpClient::shared() {
 ⚙️ **C · Fetch a Page**
 
 ```c
-static void POLYGLUE_CALL on_fetched(void* user, polyglue_status status, shop_http_response_owned* response) {
+static void POLYGLUE_CALL on_fetched(void* user, polyglue_status status, shop_http_response_owned* response, const polyglue_error_details* details) {
     (void)user;
+    (void)details;
 
     if (status == POLYGLUE_OK) {
         printf("%d\n", response->status);

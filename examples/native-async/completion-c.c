@@ -54,7 +54,8 @@ static void POLYGLUE_CALL destroy_sensor(void* cookie) {
     (void)cookie;
 }
 
-static void POLYGLUE_CALL calibrated(void* user, polyglue_status status, async_example_reading* result) {
+static void POLYGLUE_CALL calibrated(void* user, polyglue_status status, async_example_reading* result, const polyglue_error_details* details) {
+    (void)details;
     Outcome* outcome = user;
     outcome->calls += 1;
     outcome->status = status;
@@ -64,7 +65,8 @@ static void POLYGLUE_CALL calibrated(void* user, polyglue_status status, async_e
     }
 }
 
-static void POLYGLUE_CALL reset_done(void* user, polyglue_status status) {
+static void POLYGLUE_CALL reset_done(void* user, polyglue_status status, const polyglue_error_details* details) {
+    (void)details;
     Outcome* outcome = user;
     outcome->calls += 1;
     outcome->status = status;

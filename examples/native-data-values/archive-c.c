@@ -124,14 +124,14 @@ int main(void) {
     polyglue_token fetched = POLYGLUE_TOKEN_INIT;
     CHECK(archive_loader_bind(context, &loaderTable, NULL, destroy, &loader) == POLYGLUE_OK);
     CHECK(archive_loader_fetch(context, loader, 3, &operation) == POLYGLUE_OK);
-    CHECK(archive_loader_fetch_take(operation, &fetched) == POLYGLUE_OK && polyglue_data_size(fetched, &size) == POLYGLUE_OK && size == 4);
+    CHECK(archive_loader_fetch_take(operation, &fetched, NULL) == POLYGLUE_OK && polyglue_data_size(fetched, &size) == POLYGLUE_OK && size == 4);
     polyglue_data_clear(&fetched);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     uint64_t measured = 0;
     polyglue_token operation2 = POLYGLUE_TOKEN_INIT;
     CHECK(archive_loader_measure(context, loader, stored, stored, &operation2) == POLYGLUE_OK);
-    CHECK(archive_loader_measure_take(operation2, &measured) == POLYGLUE_OK && measured == 8);
+    CHECK(archive_loader_measure_take(operation2, &measured, NULL) == POLYGLUE_OK && measured == 8);
     CHECK(polyglue_async_operation_release(operation2) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(loader) == POLYGLUE_OK);
 

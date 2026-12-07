@@ -19,6 +19,17 @@ Future<void> rejects(PolyGlueStatus status, Future<void> Function() operation) a
   throw StateError('Expected PolyGlue status $status');
 }
 
+Future<void> rejectsWithMessage(PolyGlueStatus status, String message, Future<void> Function() operation) async {
+  try {
+    await operation();
+  } on PolyGlueError catch (error) {
+    check(error.status == status, 'Expected status $status, received ${error.status}');
+    check(error.details?.message == message, 'Expected the message "$message", received ${error.details?.message}');
+    return;
+  }
+  throw StateError('Expected PolyGlue status $status');
+}
+
 Future<void> main() async {
   final library = PolyGlue.library;
   final setMessages = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_fixture_set_messages');
@@ -46,7 +57,7 @@ Future<void> checkMessages(Messages messages, int Function() finish, String text
   check(await messages.text(text) == text, 'Inline text changed');
   check(await messages.text('') == '', 'Empty text changed');
 
-  await rejects(PolyGlueStatus.providerFailed, () => messages.text('reject'));
+  await rejectsWithMessage(PolyGlueStatus.providerFailed, 'The message was rejected', () => messages.text('reject'));
 
   final bytes = Uint8List.fromList([255, 0, 128]);
   final pending = messages.echo(Message(MessageText(text), bytes));

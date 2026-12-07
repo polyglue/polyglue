@@ -2,6 +2,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.fun
     auto& provider = *static_cast<polyglue_holder_{{ interface.c_name }}*>(cookie)->provider;
     const auto submit = [](polyglue_token ticket, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
 {% if operation.result.captures_list or operation.result.captures_providers %}
+        polyglue_error_details* details = nullptr;
         polyglue_status failure;
 
         try {
@@ -14,21 +15,17 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.fun
             ::polyglue::detail::ProviderScope providers(scope.token());
 {% endif %}
             return {{ operation.async_prefix }}_complete(ticket, {{ to_c(operation.result, "*value") }});
-        } catch (const ::polyglue::RuntimeError& error) {
-            failure = ::polyglue::StatusCode::code(error.status());
-        } catch (const ::std::bad_alloc&) {
-            failure = POLYGLUE_RESOURCE_EXHAUSTED;
         } catch (...) {
-            failure = POLYGLUE_INTERNAL_ERROR;
+            failure = ::polyglue::detail::ErrorDetailsAbi::fail(&details, "{{ interface.identity }}.{{ operation.logical_name }}", ::std::current_exception());
         }
 
-        const auto status = {{ operation.async_prefix }}_fail(ticket, failure);
+        const auto status = details != nullptr ? {{ operation.async_prefix }}_fail_details(ticket, details) : {{ operation.async_prefix }}_fail(ticket, failure);
         return status == POLYGLUE_OK ? failure : status;
 {% else %}
         return {{ operation.async_prefix }}_complete(ticket{% if operation.result.c_name != "void" %}, {{ to_c(operation.result, "*value") }}{% endif %});
 {% endif %}
     };
-    auto completionOwner = ::polyglue::detail::AsyncAbi::completion<{{ qualified(operation.result) }}>(completion, execution, submit, {{ operation.async_prefix }}_fail);
+    auto completionOwner = ::polyglue::detail::AsyncAbi::completion<{{ qualified(operation.result) }}>(completion, execution, submit, {{ operation.async_prefix }}_fail, {{ operation.async_prefix }}_fail_details, "{{ interface.identity }}.{{ operation.logical_name }}");
 
     try {
 {% for arg in operation.arguments %}

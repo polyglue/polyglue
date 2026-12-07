@@ -108,14 +108,14 @@ static void verify_lookup(polyglue_token context, polyglue_token owner, lookup_w
     polyglue_token operation = POLYGLUE_TOKEN_INIT;
     preferences_optional_string_owned result = {0};
     CHECK(preferences_preferences_lookup(context, owner, preferences_optional_string_some(input), &operation) == POLYGLUE_OK);
-    CHECK(preferences_preferences_lookup_take(operation, &result) == POLYGLUE_NOT_READY);
+    CHECK(preferences_preferences_lookup_take(operation, &result, NULL) == POLYGLUE_NOT_READY);
     text[0] = 0xff;
     CHECK(work->query.present == 1 && work->query.value.data[0] == original[0]);
     CHECK(preferences_preferences_lookup_complete(work->completion, work->query) == POLYGLUE_OK);
     CHECK(polyglue_async_execution_end(work->execution) == POLYGLUE_OK);
     CHECK(polyglue_async_execution_release(work->execution) == POLYGLUE_OK);
     CHECK(polyglue_async_completion_release(work->completion) == POLYGLUE_OK);
-    CHECK(preferences_preferences_lookup_take(operation, &result) == POLYGLUE_OK);
+    CHECK(preferences_preferences_lookup_take(operation, &result, NULL) == POLYGLUE_OK);
     CHECK(result.initialized == 1 && result.present == 1);
     CHECK(polyglue_value_read(result.value, POLYGLUE_VALUE_UTF8, compare_bytes, &expected) == POLYGLUE_OK);
     preferences_optional_string_owned_clear(&result);
@@ -124,7 +124,7 @@ static void verify_lookup(polyglue_token context, polyglue_token owner, lookup_w
     operation = (polyglue_token){0};
     CHECK(preferences_preferences_lookup(context, owner, preferences_optional_string_none(), &operation) == POLYGLUE_OK);
     CHECK(polyglue_async_cancel(operation) == POLYGLUE_OK);
-    CHECK(preferences_preferences_lookup_take(operation, &result) == POLYGLUE_CANCELLED);
+    CHECK(preferences_preferences_lookup_take(operation, &result, NULL) == POLYGLUE_CANCELLED);
     CHECK(result.initialized == 0);
     CHECK(preferences_preferences_lookup_complete(work->completion, work->query) == POLYGLUE_CANCELLED);
     CHECK(polyglue_async_execution_end(work->execution) == POLYGLUE_OK);

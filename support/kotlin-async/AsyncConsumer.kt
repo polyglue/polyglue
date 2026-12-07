@@ -20,11 +20,13 @@ internal class AsyncConsumer<T>(private val continuation: CancellableContinuatio
         }
     }
 
-    fun complete(status: Int) {
+    // A failed operation carries the operation, phase and message its provider published, or null parts when it published none.
+    fun complete(status: Int, operation: ByteArray?, phase: ByteArray?, message: ByteArray?) {
         // A cancelled coroutine ignores this result, so a Cancelled status here comes from a declared token or the provider.
+        val details = if (operation != null && phase != null && message != null) PolyGlueErrorDetails(operation.decodeToString(), phase.decodeToString(), message.decodeToString()) else null
         val result = when (status) {
             0 -> outcome ?: Result.failure(PolyGlueRuntimeError(PolyGlueStatus.InvalidDescriptor))
-            else -> Result.failure(PolyGlueRuntimeError(PolyGlueStatus.of(status)))
+            else -> Result.failure(PolyGlueRuntimeError(PolyGlueStatus.of(status), details))
         }
 
         continuation.resumeWith(result)
@@ -52,7 +54,7 @@ internal class AsyncConsumer<T>(private val continuation: CancellableContinuatio
 
                     val status = start(token, consumer)
                     if (status != 0) {
-                        consumer.complete(status)
+                        consumer.complete(status, null, null, null)
                     }
                 }
             } finally {

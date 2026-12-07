@@ -23,15 +23,18 @@
 
             return try await PolyGlueSupport.AsyncNotification.wait(for: operation) { operation in
 {% if op.result.c_name == "void" %}
-                try PolyGlueSupport.AsyncNotification.check({{ op.async_prefix }}_take(operation))
+                var details: Swift.OpaquePointer?
+                let status = {{ op.async_prefix }}_take(operation, &details)
+                try PolyGlueSupport.AsyncNotification.check(status, details: details)
 {% else %}
                 var output: {{ op.result | swift_type }}?
+                var details: Swift.OpaquePointer?
                 let status = Swift.withUnsafeMutablePointer(to: &output) { output in
                     polyglue_private_{{ op.async_prefix }}_deliver(operation, { cookie, _, value in
                         PolyGlueSupport.AsyncNotification.materialize(cookie) { {{ from_c(op.result, "value", retained=op.result.interface or op.result.data_ref) }} }
-                    }, output)
+                    }, output, &details)
                 }
-                try PolyGlueSupport.AsyncNotification.check(status)
+                try PolyGlueSupport.AsyncNotification.check(status, details: details)
 
                 guard let output else {
                     throw PolyGlueRuntimeError(.invalidDescriptor)

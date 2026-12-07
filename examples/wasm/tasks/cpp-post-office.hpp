@@ -38,7 +38,7 @@ class CppPostOffice final : public PostOffice::Provider {
     }
 
     void refuse(polyglue::Completion<void> completion) override {
-        (void)completion.fail(polyglue::Status::InvalidState);
+        (void)completion.fail(polyglue::Status::InvalidState, "The post office is closed");
     }
 
     // Completes every pending operation with its value plus one, in the order they started.

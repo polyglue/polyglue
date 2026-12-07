@@ -39,7 +39,7 @@ class SensorProvider final : public Sensor::Provider {
         const auto adjusted = static_cast<int64_t>(input.value) + offset;
 
         if (adjusted < INT32_MIN || adjusted > INT32_MAX) {
-            CHECK(completion.fail(polyglue::Status::InvalidArgument) == polyglue::Status::Ok);
+            CHECK(completion.fail(polyglue::Status::InvalidArgument, "The offset moves the reading out of range") == polyglue::Status::Ok);
             return;
         }
 
@@ -112,6 +112,8 @@ class SensorChecks {
             CHECK(false);
         } catch (const RuntimeError& error) {
             CHECK(error.status() == polyglue::Status::InvalidArgument);
+            CHECK(error.details().operation() == "async_example.Sensor.calibrate" && error.details().phase() == "provider");
+            CHECK(error.details().message() == "The offset moves the reading out of range");
         }
 
         // A C caller starts the same operation through the slot with its own tickets.

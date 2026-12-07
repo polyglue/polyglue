@@ -125,7 +125,7 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
     }
 
     polyglue_token result = POLYGLUE_TOKEN_INIT;
-    CHECK(nominal_lists_choices_confirm_take(operation, &result) == POLYGLUE_OK);
+    CHECK(nominal_lists_choices_confirm_take(operation, &result, NULL) == POLYGLUE_OK);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     CHECK(polyglue_array_read(result, POLYGLUE_LIST_I32, check_availabilities, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&result);
@@ -139,7 +139,7 @@ void check_c_choices(polyglue_token context, polyglue_token owner, void (*finish
         CHECK(outcome.initialized == 0);
         CHECK(nominal_lists_choices_confirm(context, owner, (nominal_lists_list_availability){0}, &operation) == POLYGLUE_OK);
         finish();
-        CHECK(nominal_lists_choices_confirm_take(operation, &result) == POLYGLUE_INVALID_DESCRIPTOR);
+        CHECK(nominal_lists_choices_confirm_take(operation, &result, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
         CHECK(polyglue_value_is_empty(result) && polyglue_async_operation_release(operation) == POLYGLUE_OK);
     }
 }

@@ -6,7 +6,7 @@
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) | length > 0 %}
 {% set output_slots = profile.layout.byte_slots(operation.result) | length > 0 %}
 {% if operation.async_contract %}
-        var operation = new PolyGlueOperation<{{ "bool" if operation.result.c_name == "void" else profile.type(operation.result) }}>(static (words, values) => {{ "true" if operation.result.c_name == "void" else profile.decode(operation.result, "words", "0", "values") }}, static (pending, state) => PolyGlueNative.{{ profile.native_name(operation, "Take") }}(pending, &PolyGlueHost.Deliver, state), cancellationToken);
+        var operation = new PolyGlueOperation<{{ "bool" if operation.result.c_name == "void" else profile.type(operation.result) }}>(static (words, values) => {{ "true" if operation.result.c_name == "void" else profile.decode(operation.result, "words", "0", "values") }}, static (pending, state, details) => PolyGlueNative.{{ profile.native_name(operation, "Take") }}(pending, &PolyGlueHost.Deliver, state, details), cancellationToken);
         uint status;
 
         using (var call = new PolyGlueCall({{ input_width }}, {{ "true" if input_slots else "false" }}, 0, false))

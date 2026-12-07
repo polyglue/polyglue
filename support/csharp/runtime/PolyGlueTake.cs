@@ -2,4 +2,4 @@
 
 namespace PolyGlue;
 
-internal unsafe delegate uint PolyGlueTake(PolyGlueToken* pending, nint state);
+internal unsafe delegate uint PolyGlueTake(PolyGlueToken* pending, nint state, nint* details);

@@ -71,7 +71,7 @@ int main(void) {
 
     const polyglue_bytes_view ada = {(const uint8_t*)"Ada", 3};
     CHECK(agents_broker_hire(context, broker, ada, &operation) == POLYGLUE_OK);
-    CHECK(agents_broker_hire_take(operation, &hired) == POLYGLUE_OK && !polyglue_provider_is_empty(hired));
+    CHECK(agents_broker_hire_take(operation, &hired, NULL) == POLYGLUE_OK && !polyglue_provider_is_empty(hired));
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     polyglue_provider_clear(&hired);
     const polyglue_token empty = POLYGLUE_TOKEN_INIT;
@@ -80,7 +80,7 @@ int main(void) {
     polyglue_token greeting = POLYGLUE_TOKEN_INIT;
     const polyglue_bytes_view hello = {(const uint8_t*)"Hello", 5};
     CHECK(agents_broker_introduce(context, broker, agent, hello, &operation) == POLYGLUE_OK);
-    CHECK(agents_broker_introduce_take(operation, &greeting) == POLYGLUE_OK);
+    CHECK(agents_broker_introduce_take(operation, &greeting, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&greeting);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     operation = empty;

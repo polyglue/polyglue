@@ -10,6 +10,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <polyglue/error-details-abi.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <type_traits>
 #include <utility>
@@ -80,11 +81,15 @@ class Future {
     T get() {
         wait();
 
+        polyglue_error_details* details = nullptr;
+
         if constexpr (std::is_void_v<T>) {
-            finish(StatusCode::from(storedTake(operation, nullptr)));
+            const auto status = StatusCode::from(storedTake(operation, nullptr, &details));
+            finish(status, details);
         } else {
             Output result;
-            finish(StatusCode::from(storedTake(operation, &result)));
+            const auto status = StatusCode::from(storedTake(operation, &result, &details));
+            finish(status, details);
 
             if (!result) {
                 throw RuntimeError(Status::InvalidDescriptor);
@@ -97,7 +102,7 @@ class Future {
    private:
     friend class detail::AsyncAbi;
 
-    using Take = polyglue_status (*)(polyglue_token, Output*) noexcept;
+    using Take = polyglue_status (*)(polyglue_token, Output*, polyglue_error_details**) noexcept;
 
     template <typename Start>
     static Future start(Start&& start, Take take) {
@@ -189,11 +194,13 @@ class Future {
         storedReady = {};
     }
 
-    void finish(Status status) {
+    // A failed operation throws the details its provider published, which name the operation, its phase and a safe message.
+    void finish(Status status, polyglue_error_details* details) {
+        auto adopted = detail::ErrorDetailsAbi::adopt(details);
         reset();
 
         if (status != Status::Ok) {
-            throw RuntimeError(status);
+            throw RuntimeError(status, std::move(adopted));
         }
     }
 

@@ -56,7 +56,7 @@ internal static unsafe partial class PolyGlueNative
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_take_{{ operation.function }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint {{ profile.native_name(operation, "Take") }}(PolyGlueToken* pending, delegate* unmanaged[Cdecl]<nint, ulong*, nint, uint> deliver, nint state);
+    internal static partial uint {{ profile.native_name(operation, "Take") }}(PolyGlueToken* pending, delegate* unmanaged[Cdecl]<nint, ulong*, nint, uint> deliver, nint state, nint* details);
 {% else %}
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_invoke_{{ operation.function }}")]

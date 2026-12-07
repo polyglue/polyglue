@@ -125,7 +125,7 @@ int polyglue_fixture_array_check(polyglue_token context, polyglue_token owner) {
     const double readings[] = {0.5, -8.0};
     polyglue_token operation = POLYGLUE_TOKEN_INIT;
     CHECK(arrays_store_measure(context, owner, (polyglue_bytes_view){label, 1}, (arrays_array_float64){readings, 2}, &operation) == POLYGLUE_OK);
-    CHECK(arrays_store_measure_take(operation, &output) == POLYGLUE_OK);
+    CHECK(arrays_store_measure_take(operation, &output, NULL) == POLYGLUE_OK);
     CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_F64, compare_double, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&output);
     return polyglue_async_operation_release(operation) == POLYGLUE_OK;
@@ -141,12 +141,12 @@ int polyglue_fixture_array_check_deferred(polyglue_token context) {
 
     CHECK(bind(context, &work, &owner) == POLYGLUE_OK);
     CHECK(arrays_store_measure(context, owner, (polyglue_bytes_view){label, 1}, (arrays_array_float64){readings, 2}, &operation) == POLYGLUE_OK);
-    CHECK(arrays_store_measure_take(operation, &output) == POLYGLUE_NOT_READY);
+    CHECK(arrays_store_measure_take(operation, &output, NULL) == POLYGLUE_NOT_READY);
     label[0] = 'y';
     readings[0] = -1.0;
     CHECK(work.label.data[0] == 'x' && work.readings.data[0] == 0.5);
     CHECK(complete_measure(work.completion, work.execution, work.readings) == POLYGLUE_OK);
-    CHECK(arrays_store_measure_take(operation, &output) == POLYGLUE_OK);
+    CHECK(arrays_store_measure_take(operation, &output, NULL) == POLYGLUE_OK);
     CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_F64, compare_double, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&output);
     return polyglue_async_operation_release(operation) == POLYGLUE_OK && polyglue_provider_release(owner) == POLYGLUE_OK;

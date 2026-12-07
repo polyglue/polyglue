@@ -65,12 +65,12 @@ int main(void) {
     CHECK(async_example_availability_selector_update(context, owner, 99, 0, &operation) == POLYGLUE_INVALID_ARGUMENT && !operation.ticket && calls == 2);
     CHECK(async_example_availability_selector_update(context, owner, ASYNC_EXAMPLE_AVAILABILITY_CURRENT, 0, &operation) == POLYGLUE_OK);
     async_example_sharing sharing = ASYNC_EXAMPLE_SHARING_REMOTE;
-    CHECK(async_example_availability_selector_update_take(operation, &sharing) == POLYGLUE_OK && sharing == 0);
+    CHECK(async_example_availability_selector_update_take(operation, &sharing, NULL) == POLYGLUE_OK && sharing == 0);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     CHECK(async_example_availability_selector_update(context, owner, ASYNC_EXAMPLE_AVAILABILITY_DEFAULT, ASYNC_EXAMPLE_SHARING_REMOTE, &operation) == POLYGLUE_OK);
-    CHECK(async_example_availability_selector_update_take(operation, &sharing) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(async_example_availability_selector_update_take(operation, &sharing, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK);

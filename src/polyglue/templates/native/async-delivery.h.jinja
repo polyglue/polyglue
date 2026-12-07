@@ -1,7 +1,7 @@
 {% set has_result = operation.result.c_name != "void" %}
 typedef polyglue_status (POLYGLUE_CALL *{{ operation.async_prefix }}_materialize)(void *cookie, polyglue_token scope{% if has_result %}, {{ operation.result.c_name }} value{% endif %});
 
-static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_deliver(polyglue_token operation, {{ operation.async_prefix }}_materialize materialize, void *cookie) {
+static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_deliver(polyglue_token operation, {{ operation.async_prefix }}_materialize materialize, void *cookie, polyglue_error_details **details) {
     polyglue_async_delivery delivery = {{ plan.guard }}_ZERO;
     const polyglue_status claimed = polyglue_async_delivery_claim(operation, {{ operation.async_prefix }}_contract(), &delivery);
 
@@ -54,6 +54,10 @@ static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_deli
 {% endif %}
     }
 
+    if (delivery.status != POLYGLUE_OK && delivery.data) {
+        polyglue_error_details_copy((const polyglue_error_details *)delivery.data, details);
+    }
+
     const polyglue_status committed = polyglue_async_delivery_commit(delivery.owner, materialized);
     polyglue_async_delivery_release(delivery.owner);
 
@@ -80,14 +84,14 @@ static inline polyglue_status POLYGLUE_CALL polyglue_private_{{ operation.async_
 }
 
 {% endif %}
-static inline polyglue_status {{ operation.async_prefix }}_take(polyglue_token operation{% if has_result %}, {{ operation.result.owned_name or operation.result.c_name }} *result{% endif %}) {
+static inline polyglue_status {{ operation.async_prefix }}_take(polyglue_token operation{% if has_result %}, {{ operation.result.owned_name or operation.result.c_name }} *result{% endif %}, polyglue_error_details **details) {
 {% if has_result %}
     if (!result || (uintptr_t)result % {{ plan.guard }}_ALIGNOF({{ operation.result.owned_name or operation.result.c_name }}) != 0{% if operation.result.owned_name %} || !{{ empty(operation.result, "(*result)") }}{% endif %}) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
     {{ operation.result.owned_name or operation.result.c_name }} value = {{ plan.guard }}_ZERO;
-    const polyglue_status status = polyglue_private_{{ operation.async_prefix }}_deliver(operation, polyglue_private_{{ operation.async_prefix }}_copy, &value);
+    const polyglue_status status = polyglue_private_{{ operation.async_prefix }}_deliver(operation, polyglue_private_{{ operation.async_prefix }}_copy, &value, details);
 
     if (status == POLYGLUE_OK) {
         *result = value;
@@ -99,6 +103,6 @@ static inline polyglue_status {{ operation.async_prefix }}_take(polyglue_token o
 
     return status;
 {% else %}
-    return polyglue_private_{{ operation.async_prefix }}_deliver(operation, NULL, NULL);
+    return polyglue_private_{{ operation.async_prefix }}_deliver(operation, NULL, NULL, details);
 {% endif %}
 }

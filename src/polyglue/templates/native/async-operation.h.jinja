@@ -156,6 +156,11 @@ static inline polyglue_status {{ operation.async_prefix }}_fail(polyglue_token c
     return polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), status, &payload);
 }
 
+/* Fails the operation with error details the caller created, whose code is the failure status. The call takes the details in every case. */
+static inline polyglue_status {{ operation.async_prefix }}_fail_details(polyglue_token completion, polyglue_error_details *details) {
+    return polyglue_async_fail(completion, {{ operation.async_prefix }}_contract(), details);
+}
+
 {% if operation.result.owned_name %}
 {% include "native/async-owned-result.h.jinja" %}
 {% else %}

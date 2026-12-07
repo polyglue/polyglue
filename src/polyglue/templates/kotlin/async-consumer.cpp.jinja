@@ -1,5 +1,5 @@
 
-static polyglue_status deliver_{{ operation.function }}(polyglue_jni::AsyncConsumer& consumer, JNIEnv* env, polyglue_token operation) noexcept {
+static polyglue_status deliver_{{ operation.function }}(polyglue_jni::AsyncConsumer& consumer, JNIEnv* env, polyglue_token operation, polyglue_error_details** details) noexcept {
     struct Materializer {
         polyglue_jni::AsyncConsumer& consumer;
         JNIEnv* env;
@@ -28,7 +28,7 @@ static polyglue_status deliver_{{ operation.function }}(polyglue_jni::AsyncConsu
         return target.consumer.materialize(target.env, words, {{ output_refs }}, copy);
 {% endif %}
     };
-    return polyglue_private_{{ operation.async_prefix }}_deliver(operation, decode, &materializer);
+    return polyglue_private_{{ operation.async_prefix }}_deliver(operation, decode, &materializer, details);
 }
 
 static polyglue_status start_{{ operation.function }}(JNIEnv* env, polyglue_token context, polyglue_token owner, polyglue_token cancellation, jlongArray arguments, jobjectArray argumentBytes, jobject callback) noexcept {

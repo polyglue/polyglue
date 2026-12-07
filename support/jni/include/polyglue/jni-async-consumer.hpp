@@ -13,7 +13,7 @@ namespace polyglue::jni {
 
 class AsyncConsumer {
    public:
-    using Deliver = polyglue_status (*)(AsyncConsumer&, JNIEnv*, polyglue_token) noexcept;
+    using Deliver = polyglue_status (*)(AsyncConsumer&, JNIEnv*, polyglue_token, polyglue_error_details**) noexcept;
 
     static polyglue_status create(JNIEnv* env, jobject consumer, Deliver deliver, AsyncConsumer*& result) noexcept;
     static polyglue_status drain(JNIEnv* env) noexcept;

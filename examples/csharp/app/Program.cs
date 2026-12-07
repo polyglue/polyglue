@@ -88,6 +88,9 @@ public static class Program
         Expect.True(settled == new Amount(300, "BRL"), "An async C++ result reaches C# through a Task");
         await bank.CloseAsync();
 
+        var refused = await Expect.ThrowsAsync<PolyGlueException>(() => bank.SettleAsync(-2));
+        Expect.True(refused.Status == PolyGlueStatus.InvalidArgument && refused.Message.EndsWith("The bank cannot settle in the past", StringComparison.Ordinal), "A failed async C++ call reaches C# with its message");
+
         using var cancellation = new CancellationTokenSource();
         var pending = bank.SettleAsync(-1, cancellation.Token);
         cancellation.Cancel();

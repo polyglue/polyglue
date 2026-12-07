@@ -35,32 +35,42 @@ public sealed class PolyGlueException : Exception
     // Reads the message of the error details a failed call published, and releases them on every path.
     internal static unsafe void Check(uint code, nint details)
     {
-        if (details == 0)
-        {
-            Check(code);
-            return;
-        }
+        var failure = From(code, details);
 
+        if (failure is not null)
+        {
+            throw failure;
+        }
+    }
+
+    // Builds the exception for a failed call from its status and the message of its published details, and releases the details on every path. A successful call gives null.
+    internal static unsafe PolyGlueException? From(uint code, nint details)
+    {
         string? message = null;
 
-        try
+        if (details != 0)
         {
-            PolyGlueBytesView view;
-
-            if (PolyGlueBridge.ErrorMessage(details, &view) == (uint)PolyGlueStatus.Ok && view.Size > 0 && view.Size <= int.MaxValue)
+            try
             {
-                message = System.Text.Encoding.UTF8.GetString(view.Data, (int)view.Size);
+                PolyGlueBytesView view;
+
+                if (PolyGlueBridge.ErrorMessage(details, &view) == (uint)PolyGlueStatus.Ok && view.Size > 0 && view.Size <= int.MaxValue)
+                {
+                    message = System.Text.Encoding.UTF8.GetString(view.Data, (int)view.Size);
+                }
+            }
+            finally
+            {
+                PolyGlueBridge.ErrorRelease(details);
             }
         }
-        finally
+
+        if (code == (uint)PolyGlueStatus.Ok)
         {
-            PolyGlueBridge.ErrorRelease(details);
+            return null;
         }
 
-        if (code != (uint)PolyGlueStatus.Ok)
-        {
-            var status = code <= (uint)PolyGlueStatus.MissingBinary ? (PolyGlueStatus)code : PolyGlueStatus.InternalError;
-            throw new PolyGlueException(status, message);
-        }
+        var status = code <= (uint)PolyGlueStatus.MissingBinary ? (PolyGlueStatus)code : PolyGlueStatus.InternalError;
+        return new PolyGlueException(status, message);
     }
 }

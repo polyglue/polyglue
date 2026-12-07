@@ -43,7 +43,7 @@ int main(void) {
     CHECK(ticker_ticker_bind(context, &table, NULL, destroy, &owner) == POLYGLUE_OK);
 
     CHECK(ticker_ticker_quotes(context, owner, 1, &operation) == POLYGLUE_OK);
-    CHECK(ticker_ticker_quotes_take(operation, &source) == POLYGLUE_OK && !polyglue_provider_is_empty(source));
+    CHECK(ticker_ticker_quotes_take(operation, &source, NULL) == POLYGLUE_OK && !polyglue_provider_is_empty(source));
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     operation = empty;
     CHECK(polyglue_stream_subscribe(source, &subscription) == POLYGLUE_OK);

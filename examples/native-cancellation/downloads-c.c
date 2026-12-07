@@ -55,7 +55,7 @@ int main(void) {
 
     CHECK(downloads_downloader_probe(owner, 4, token, &result, NULL) == POLYGLUE_OK && result == 4);
     CHECK(downloads_downloader_download(context, owner, 6, token, &operation) == POLYGLUE_OK);
-    CHECK(downloads_downloader_download_take(operation, &result) == POLYGLUE_OK && result == 6);
+    CHECK(downloads_downloader_download_take(operation, &result, NULL) == POLYGLUE_OK && result == 6);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     CHECK(downloads_downloader_probe(owner, 4, invalid, &result, NULL) != POLYGLUE_OK && entries == 2);
 

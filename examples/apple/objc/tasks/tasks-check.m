@@ -94,6 +94,7 @@ static void checkCompletions(TasksBakery *bakery) {
         }];
     });
     CHECK(count == 0 && [failure.domain isEqualToString:PolyGlueObjcErrorDomain] && failure.code == PolyGlueStatusInvalidState);
+    CHECK([failure.localizedDescription isEqualToString:@"The bakery is closed"]);
 }
 
 static void checkCallbacks(TasksBakery *bakery) {

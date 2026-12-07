@@ -107,14 +107,17 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% set result_type = result.owned_name or result.c_name %}
     using {{ profile.completion_type(operation) }} = {{ profile.completion_block(operation) }};
 
-    static void POLYGLUE_CALL {{ ("deliver_" ~ operation.function) | camel }}(void *user, polyglue_status status{% if has_result %}, {{ result_type }} *result{% endif %}) {
+    static void POLYGLUE_CALL {{ ("deliver_" ~ operation.function) | camel }}(void *user, polyglue_status status{% if has_result %}, {{ result_type }} *result{% endif %}, const polyglue_error_details *details) {
         @autoreleasepool {
             {{ profile.completion_type(operation) }} completion = (__bridge_transfer {{ profile.completion_type(operation) }})user;
             NSError *error = nil;
+            // The completion borrows the details, and the error keeps a copy of the operation, phase and message.
+            polyglue_error_details *published = nullptr;
+            polyglue_error_details_copy(details, &published);
 {% if has_result %}
             {{ profile.type(result) }} value{};
 
-            if (polyglue::ObjcBridge::check(status, &error)) {
+            if (polyglue::ObjcBridge::check(status, published, &error)) {
 {% if result.interface %}
                 value = polyglue::ObjcInterface<{{ result.interface }}_table>::adopt(*result);
 {% else %}
@@ -145,7 +148,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% endif %}
             }
 {% else %}
-            polyglue::ObjcBridge::check(status, &error);
+            polyglue::ObjcBridge::check(status, published, &error);
 {% endif %}
 
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{

@@ -2,6 +2,7 @@
 #define POLYGLUE_ASYNC_H
 
 #include <polyglue/abi.h>
+#include <polyglue/error-details.h>
 #include <polyglue/notification.h>
 
 #ifdef __cplusplus
@@ -25,6 +26,7 @@ typedef struct polyglue_async_invocation {
 
 typedef polyglue_status(POLYGLUE_CALL* polyglue_async_entry)(const polyglue_async_invocation* invocation);
 
+/* A claimed delivery. On success data points to the result. On failure data is NULL, or points to the polyglue_error_details the provider published with polyglue_async_fail, which stay valid until the delivery is released. */
 typedef struct polyglue_async_delivery {
     polyglue_token owner;
     polyglue_status status;
@@ -43,6 +45,8 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_watch(polyglue_token o
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_operation_release(polyglue_token operation);
 
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_complete(polyglue_token completion, polyglue_contract_id operationContract, polyglue_status status, polyglue_async_payload* payload);
+/* Fails an operation with owned error details whose code is the failure status. The call takes the details in every case, including when it fails. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_fail(polyglue_token completion, polyglue_contract_id operationContract, polyglue_error_details* details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_completion_retain(polyglue_token completion, polyglue_token* retained);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_completion_release(polyglue_token completion);
 

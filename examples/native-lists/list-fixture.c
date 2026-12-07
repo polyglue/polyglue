@@ -126,7 +126,7 @@ void check_c_list_capture(polyglue_token context, polyglue_token owner) {
     items[0] = (polyglue_bytes_view){0};
     complete_c_list_call();
     polyglue_token result = POLYGLUE_TOKEN_INIT;
-    CHECK(lists_store_later_take(operation, &result) == POLYGLUE_OK);
+    CHECK(lists_store_later_take(operation, &result, NULL) == POLYGLUE_OK);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     CHECK(polyglue_list_read(result, POLYGLUE_LIST_UTF8, check_items, NULL) == POLYGLUE_OK);
     polyglue_value_clear(&result);
@@ -145,7 +145,7 @@ void check_c_scalar_lists(polyglue_token context, polyglue_token owner) {
     CHECK(lists_store_bits(context, owner, (lists_list_bool){values, 3}, &operation) == POLYGLUE_OK);
     values[0] = 2;
     polyglue_token output = POLYGLUE_TOKEN_INIT;
-    CHECK(lists_store_bits_take(operation, &output) == POLYGLUE_OK);
+    CHECK(lists_store_bits_take(operation, &output, NULL) == POLYGLUE_OK);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     CHECK(polyglue_array_read(output, POLYGLUE_LIST_BOOL, check_bits, NULL) == POLYGLUE_OK);
     CHECK(polyglue_array_read(output, POLYGLUE_SCALAR_BOOL, check_bits, NULL) == POLYGLUE_INVALID_DESCRIPTOR);

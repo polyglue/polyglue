@@ -47,7 +47,8 @@ static void outcome_destroy(Outcome* outcome) {
 }
 
 /* The completion runs on the provider's socket thread, so it only records the result and wakes the caller. */
-static void POLYGLUE_CALL finished(void* user, polyglue_status status, polyglue_token* result) {
+static void POLYGLUE_CALL finished(void* user, polyglue_status status, polyglue_token* result, const polyglue_error_details* details) {
+    (void)details;
     Outcome* outcome = user;
     pthread_mutex_lock(&outcome->lock);
     outcome->status = status;

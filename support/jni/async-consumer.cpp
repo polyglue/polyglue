@@ -1,8 +1,10 @@
 #include <polyglue/cancellation.h>
 
+#include <memory>
 #include <new>
 #include <polyglue/jni-async-consumer.hpp>
 #include <polyglue/jni-cancellation-link.hpp>
+#include <polyglue/jni-errors.hpp>
 #include <polyglue/jni-global-references.hpp>
 #include <polyglue/jni-thread.hpp>
 
@@ -26,7 +28,7 @@ polyglue_status AsyncConsumer::create(JNIEnv* env, jobject consumer, Deliver del
     }
 
     const auto materialize = env->GetMethodID(type, "materialize", "([J[[B)I");
-    const auto complete = materialize != nullptr ? env->GetMethodID(type, "complete", "(I)V") : nullptr;
+    const auto complete = materialize != nullptr ? env->GetMethodID(type, "complete", "(I[B[B[B)V") : nullptr;
     env->DeleteLocalRef(type);
 
     if (complete == nullptr) {
@@ -88,13 +90,29 @@ void POLYGLUE_CALL AsyncConsumer::destroy(void* cookie) noexcept {
 
 void AsyncConsumer::finish(JNIEnv* env) noexcept {
     if (notified) {
-        const auto status = storedDeliver(*this, env, storedOperation);
+        polyglue_error_details* details = nullptr;
+        const auto status = storedDeliver(*this, env, storedOperation, &details);
         const auto released = polyglue_async_operation_release(storedOperation);
-        env->CallVoidMethod(storedRoot, storedComplete, Values::statusWord(released == POLYGLUE_OK ? status : released));
+        const std::unique_ptr<polyglue_error_details, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
+        const auto operation = Errors::part(env, owned.get(), 0);
+        const auto phase = Errors::part(env, owned.get(), 1);
+        const auto message = Errors::part(env, owned.get(), 2);
+
+        // Without memory for the details, Kotlin still receives the status.
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+        }
+
+        const bool complete = operation != nullptr && phase != nullptr && message != nullptr;
+        env->CallVoidMethod(storedRoot, storedComplete, Values::statusWord(released == POLYGLUE_OK ? status : released), complete ? operation : nullptr, complete ? phase : nullptr, complete ? message : nullptr);
 
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
         }
+
+        env->DeleteLocalRef(operation);
+        env->DeleteLocalRef(phase);
+        env->DeleteLocalRef(message);
     }
 
     discard(env, this);

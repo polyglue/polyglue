@@ -48,7 +48,7 @@ async function verifyAsync(api, postOffice) {
     check(postOffice.flush() === 2, "C++ completes both pending operations");
     check((await first) === 2 && (await second) === 3, "Each pending operation settles with its own value");
 
-    await rejects(hasStatus(api.PolyGlueStatus.InvalidState), () => postOffice.refuse(), "A failed C++ operation rejects with its status");
+    await rejects((error) => hasStatus(api.PolyGlueStatus.InvalidState)(error) && error.details?.message === "The post office is closed" && error.details?.operation === "tasks.PostOffice.refuse", () => postOffice.refuse(), "A failed C++ operation rejects with its status and message");
     await rejects((error) => error instanceof TypeError || error instanceof RangeError, () => postOffice.twice("two"), "An invalid argument rejects before the operation starts");
 }
 

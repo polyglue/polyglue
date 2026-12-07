@@ -22,7 +22,7 @@ class Messages final : public example::Messages::Provider {
 
     void text(std::string input, polyglue::Completion<std::string> completion) override {
         if (input == "reject") {
-            const auto status = completion.fail(polyglue::Status::ProviderFailed);
+            const auto status = completion.fail(polyglue::Status::ProviderFailed, "The message was rejected");
 
             if (status != polyglue::Status::Ok) {
                 std::abort();

@@ -1,6 +1,6 @@
 {% set has_result = operation.result.c_name != "void" %}
 {% set result_type = operation.result.owned_name or operation.result.c_name %}
-typedef void (POLYGLUE_CALL *{{ operation.async_prefix }}_completion)(void *user, polyglue_status status{% if has_result %}, {{ result_type }} *result{% endif %});
+typedef void (POLYGLUE_CALL *{{ operation.async_prefix }}_completion)(void *user, polyglue_status status{% if has_result %}, {{ result_type }} *result{% endif %}, const polyglue_error_details *details);
 
 typedef struct {{ operation.async_prefix }}_completion_state {
     polyglue_token operation;
@@ -12,9 +12,11 @@ typedef struct {{ operation.async_prefix }}_completion_state {
 static inline void {{ operation.async_prefix }}_completion_deliver({{ operation.async_prefix }}_completion_state *state) {
 {% if has_result %}
     {{ result_type }} result = {{ plan.guard }}_ZERO;
-    polyglue_status status = {{ operation.async_prefix }}_take(state->operation, &result);
+    polyglue_error_details *details = NULL;
+    polyglue_status status = {{ operation.async_prefix }}_take(state->operation, &result, &details);
 {% else %}
-    polyglue_status status = {{ operation.async_prefix }}_take(state->operation);
+    polyglue_error_details *details = NULL;
+    polyglue_status status = {{ operation.async_prefix }}_take(state->operation, &details);
 {% endif %}
 
     if (status == POLYGLUE_NOT_READY) {
@@ -23,7 +25,8 @@ static inline void {{ operation.async_prefix }}_completion_deliver({{ operation.
 
     state->completed = 1;
     (void)polyglue_async_operation_release(state->operation);
-    state->completion(state->user, status{% if has_result %}, status == POLYGLUE_OK ? &result : NULL{% endif %});
+    state->completion(state->user, status{% if has_result %}, status == POLYGLUE_OK ? &result : NULL{% endif %}, details);
+    polyglue_error_details_destroy(details);
 }
 
 static inline void POLYGLUE_CALL {{ operation.async_prefix }}_completion_ready(void *data) {

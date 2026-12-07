@@ -770,7 +770,7 @@ polyglue_token operation = POLYGLUE_TOKEN_INIT;
 polyglue_token text = POLYGLUE_TOKEN_INIT;
 
 if (demo_store_load(context, store, 7, &operation) == POLYGLUE_OK) {
-    if (demo_store_load_take(operation, &text) == POLYGLUE_OK) {
+    if (demo_store_load_take(operation, &text, NULL) == POLYGLUE_OK) {
         polyglue_value_read(text, POLYGLUE_VALUE_UTF8, print_text, NULL);
         polyglue_value_clear(&text);
     }
@@ -784,19 +784,22 @@ To get a call instead of polling, use `_start_completion`. Your function runs on
 ⚙️ **C · Get the Text in a Function When Loading Ends**
 
 ```c
-static void POLYGLUE_CALL loaded(void *user, polyglue_status status, polyglue_token *result) {
+static void POLYGLUE_CALL loaded(void *user, polyglue_status status, polyglue_token *result, const polyglue_error_details *details) {
     (void)user;
 
     if (status == POLYGLUE_OK) {
         polyglue_value_read(*result, POLYGLUE_VALUE_UTF8, print_text, NULL);
         polyglue_value_clear(result);
+    } else if (details) {
+        const polyglue_bytes_view message = polyglue_error_details_message(details);
+        printf("Loading failed: %.*s\n", (int)message.size, (const char *)message.data);
     }
 }
 
 demo_store_load_start_completion(context, store, 7, loaded, NULL);
 ```
 
-A provider reports a failure with `demo_store_load_fail(completion, status)`. PolyGlue never creates a thread for you. If the provider works in the background, your code owns that thread or queue. You can also register a wakeup with `polyglue_async_watch` instead of polling.
+A provider reports a failure with `demo_store_load_fail(completion, status)`, or with `demo_store_load_fail_details(completion, details)` to send a message the caller can show. The caller receives those details: `_take` writes them to its last argument when it is not `NULL`, and you release them with `polyglue_error_details_destroy`. The completion function borrows them for the call. PolyGlue never creates a thread for you. If the provider works in the background, your code owns that thread or queue. You can also register a wakeup with `polyglue_async_watch` instead of polling.
 
 To cancel one operation, call `polyglue_async_cancel(operation)`. Its `_take` then returns `POLYGLUE_CANCELLED`. The provider sees the request through `polyglue_async_execution_cancelled(execution, &cancelled)`. Cancelling only stops delivery. The provider still decides when its work stops, and it still ends the execution.
 

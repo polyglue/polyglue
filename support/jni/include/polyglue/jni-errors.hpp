@@ -65,6 +65,16 @@ class Errors {
         env->Throw(error);
     }
 
+    // Copies one part of the details into a new Java byte array: 0 is the operation, 1 the phase and 2 the message. Null details give a null array.
+    static jbyteArray part(JNIEnv* env, const polyglue_error_details* details, int index) noexcept {
+        if (details == nullptr) {
+            return nullptr;
+        }
+
+        const auto text = index == 0 ? polyglue_error_details_operation(details) : index == 1 ? polyglue_error_details_phase(details) : polyglue_error_details_message(details);
+        return bytes(env, text);
+    }
+
    private:
     static polyglue_bytes_view view(std::string_view text) noexcept {
         return polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};

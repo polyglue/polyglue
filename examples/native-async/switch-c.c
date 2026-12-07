@@ -87,24 +87,24 @@ int main(void) {
     polyglue_token operation = POLYGLUE_TOKEN_INIT;
     CHECK(async_example_toggle_apply(context, owner, 255, &operation) == POLYGLUE_INVALID_ARGUMENT && operation.ticket == 0 && fixture.calls == 3);
     CHECK(async_example_toggle_apply(context, owner, 1, &operation) == POLYGLUE_OK);
-    CHECK(async_example_toggle_apply_take(operation, &value) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(async_example_toggle_apply_take(operation, &value, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     fixture.rawResult = 255;
     CHECK(async_example_toggle_apply(context, owner, 1, &operation) == POLYGLUE_OK);
-    CHECK(async_example_toggle_apply_take(operation, &value) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(async_example_toggle_apply_take(operation, &value, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     fixture.rawResult = 0;
     CHECK(async_example_toggle_apply(context, owner, 0, &operation) == POLYGLUE_OK);
-    CHECK(async_example_toggle_apply_take(operation, &value) == POLYGLUE_OK && value == 0);
+    CHECK(async_example_toggle_apply_take(operation, &value, NULL) == POLYGLUE_OK && value == 0);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     operation = (polyglue_token){0};
     double wide = 1.0;
     CHECK(async_example_toggle_widen(context, owner, -0.0f, &operation) == POLYGLUE_OK);
-    CHECK(async_example_toggle_widen_take(operation, &wide) == POLYGLUE_OK && wide == 0.0 && signbit(wide));
+    CHECK(async_example_toggle_widen_take(operation, &wide, NULL) == POLYGLUE_OK && wide == 0.0 && signbit(wide));
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK);

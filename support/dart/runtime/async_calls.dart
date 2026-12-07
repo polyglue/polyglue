@@ -3,8 +3,8 @@ part of 'dart_bridge.dart';
 typedef _StartNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
 typedef _StartDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
 typedef _MaterializeNative = Uint32 Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>);
-typedef _TakeNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>);
-typedef _TakeDart = int Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>);
+typedef _TakeNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
+typedef _TakeDart = int Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
 
 extension DartAsyncCalls on DartBridge {
   Future<R> invokeAsync<R>(ProviderOwner owner, String startSymbol, String takeSymbol, int inputWidth, bool hasInputValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
@@ -72,10 +72,19 @@ extension DartAsyncCalls on DartBridge {
           }
         }, exceptionalReturn: 12);
 
+        // A failed operation carries the details its provider published, which the error adopts.
+        final details = _allocateBytes(8).cast<Pointer<Void>>();
+        details.value = nullptr;
+
         try {
-          PolyGlueError.check(take(operation, materialize.nativeFunction));
+          final status = take(operation, materialize.nativeFunction, details);
+
+          if (status != 0) {
+            throw PolyGlueError(PolyGlueStatus.of(status), _adoptDetails(details.value));
+          }
         } finally {
           materialize.close();
+          _free(details.cast());
         }
       } finally {
         _releaseAsync(operation);

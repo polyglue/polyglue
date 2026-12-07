@@ -18,8 +18,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_star
     return {{ operation.function }}(context, *owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, pending);
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ operation.function }}(const polyglue_token* pending, polyglue_dart::Materialize decode) {
-    if (pending == nullptr || decode == nullptr) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ operation.function }}(const polyglue_token* pending, polyglue_dart::Materialize decode, polyglue_error_details** details) {
+    if (pending == nullptr || decode == nullptr || details == nullptr) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
@@ -53,5 +53,5 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
 {% endif %}
     };
 
-    return polyglue_private_{{ operation.async_prefix }}_deliver(*pending, materialize, &decode);
+    return polyglue_private_{{ operation.async_prefix }}_deliver(*pending, materialize, &decode, details);
 }

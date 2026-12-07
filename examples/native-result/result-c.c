@@ -93,17 +93,17 @@ int main(void) {
     polyglue_token operation = POLYGLUE_TOKEN_INIT;
     auth_result_7_session_login_error_owned result = {0};
     CHECK(auth_login_service_login(context, provider, email, password, &operation) == POLYGLUE_OK);
-    CHECK(auth_login_service_login_take(operation, &result) == POLYGLUE_OK);
+    CHECK(auth_login_service_login_take(operation, &result, NULL) == POLYGLUE_OK);
     CHECK(result.initialized == 1 && result.tag == 0);
     CHECK(polyglue_value_read(result.payload.success.userId, POLYGLUE_VALUE_UTF8, check_text, &email) == POLYGLUE_OK);
-    CHECK(auth_login_service_login_take(operation, &result) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(auth_login_service_login_take(operation, &result, NULL) == POLYGLUE_INVALID_ARGUMENT);
     auth_result_7_session_login_error_owned_clear(&result);
     CHECK(result.initialized == 0);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     CHECK(auth_login_service_login(context, provider, email, empty, &operation) == POLYGLUE_OK);
-    CHECK(auth_login_service_login_take(operation, &result) == POLYGLUE_OK);
+    CHECK(auth_login_service_login_take(operation, &result, NULL) == POLYGLUE_OK);
     CHECK(result.initialized == 1 && result.tag == 1);
     CHECK(result.payload.failure == AUTH_LOGIN_ERROR_INVALID_CREDENTIALS);
     auth_result_7_session_login_error_owned_clear(&result);
@@ -111,14 +111,14 @@ int main(void) {
 
     operation = (polyglue_token){0};
     CHECK(auth_login_service_login(context, provider, email, view("x", 1), &operation) == POLYGLUE_OK);
-    CHECK(auth_login_service_login_take(operation, &result) == POLYGLUE_INVALID_DESCRIPTOR);
+    CHECK(auth_login_service_login_take(operation, &result, NULL) == POLYGLUE_INVALID_DESCRIPTOR);
     CHECK(result.initialized == 0);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
     operation = (polyglue_token){0};
     auth_result_4_void_string_owned signedOut = {0};
     CHECK(auth_login_service_logout(context, provider, &operation) == POLYGLUE_OK);
-    CHECK(auth_login_service_logout_take(operation, &signedOut) == POLYGLUE_OK);
+    CHECK(auth_login_service_logout_take(operation, &signedOut, NULL) == POLYGLUE_OK);
     CHECK(signedOut.initialized == 1 && signedOut.tag == 0);
     auth_result_4_void_string_owned_clear(&signedOut);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
@@ -126,7 +126,7 @@ int main(void) {
     errors = 1;
     operation = (polyglue_token){0};
     CHECK(auth_login_service_logout(context, provider, &operation) == POLYGLUE_OK);
-    CHECK(auth_login_service_logout_take(operation, &signedOut) == POLYGLUE_OK);
+    CHECK(auth_login_service_logout_take(operation, &signedOut, NULL) == POLYGLUE_OK);
     CHECK(signedOut.initialized == 1 && signedOut.tag == 1);
     polyglue_bytes_view offline = view("offline", 7);
     CHECK(polyglue_value_read(signedOut.payload.failure, POLYGLUE_VALUE_UTF8, check_text, &offline) == POLYGLUE_OK);

@@ -79,7 +79,7 @@ int start_c_calibration(void) {
 int take_c_calibration(void) {
     async_example_reading value = {0, 0};
     int failures = 0;
-    failures += async_example_sensor_calibrate_take(callerOperation, &value) != POLYGLUE_OK;
+    failures += async_example_sensor_calibrate_take(callerOperation, &value, NULL) != POLYGLUE_OK;
     failures += value.sensor != 1024 || value.value != 810;
     failures += polyglue_async_operation_release(callerOperation) != POLYGLUE_OK;
     return failures == 0 ? 0 : 1;

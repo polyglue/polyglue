@@ -29,6 +29,11 @@ class CppBank final : public Bank::Provider {
             return;
         }
 
+        if (delay == -2) {
+            (void)completion.fail(polyglue::Status::InvalidArgument, "The bank cannot settle in the past");
+            return;
+        }
+
         const std::lock_guard lock(storedMutex);
         storedPending.push_back(std::move(completion));
     }

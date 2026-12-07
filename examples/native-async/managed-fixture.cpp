@@ -46,7 +46,7 @@ class Messages final : public example::Messages::Provider {
 
     void text(std::string input, polyglue::Completion<std::string> completion) override {
         if (input == "reject") {
-            Statuses::requireOk(completion.fail(polyglue::Status::ProviderFailed));
+            Statuses::requireOk(completion.fail(polyglue::Status::ProviderFailed, "The message was rejected"));
             return;
         }
 

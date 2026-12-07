@@ -10,9 +10,9 @@
 {% endif %}
             return {{ operation.function }}(storedContext.token(), storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}, operation);
         };
-        const auto take = [](polyglue_token operation, {% if operation.result.c_name == "void" %}void*{% else %}::std::optional<{{ qualified(operation.result) }}>* output{% endif %}) noexcept {
+        const auto take = [](polyglue_token operation, {% if operation.result.c_name == "void" %}void*{% else %}::std::optional<{{ qualified(operation.result) }}>* output{% endif %}, polyglue_error_details** details) noexcept {
 {% if operation.result.c_name == "void" %}
-            return {{ operation.async_prefix }}_take(operation);
+            return {{ operation.async_prefix }}_take(operation, details);
 {% else %}
             const auto materialize = [](void* cookie, polyglue_token, {{ operation.result.c_name }} value) noexcept -> polyglue_status {
                 try {
@@ -26,7 +26,7 @@
                     return POLYGLUE_INVALID_DESCRIPTOR;
                 }
             };
-            return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, output);
+            return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, output, details);
 {% endif %}
         };
         return ::polyglue::detail::AsyncAbi::start<{{ qualified(operation.result) }}>(start, take);

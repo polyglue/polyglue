@@ -47,7 +47,7 @@ void CppBakery::flag(bool on, polyglue::Completion<bool> completion) {
 }
 
 void CppBakery::refuse(polyglue::Completion<int32_t> completion) {
-    (void)completion.fail(polyglue::Status::InvalidState);
+    (void)completion.fail(polyglue::Status::InvalidState, "The bakery is closed");
 }
 
 int32_t CppBakery::progress(int32_t steps, objc_tasks::Progress report) {

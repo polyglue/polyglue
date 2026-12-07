@@ -578,11 +578,14 @@ C starts the call with the process runtime and passes a function that runs once 
 #include <inttypes.h>
 #include <stdio.h>
 
-static void POLYGLUE_CALL fetched(void *user, polyglue_status status, catalog_product_details_owned *details) {
+static void POLYGLUE_CALL fetched(void *user, polyglue_status status, catalog_product_details_owned *product, const polyglue_error_details *details) {
     (void)user;
     if (status == POLYGLUE_OK) {
-        printf("Fetched for %" PRId64 " cents\n", details->priceCents);
-        catalog_product_details_owned_clear(details);
+        printf("Fetched for %" PRId64 " cents\n", product->priceCents);
+        catalog_product_details_owned_clear(product);
+    } else if (details) {
+        const polyglue_bytes_view message = polyglue_error_details_message(details);
+        printf("Fetch failed: %.*s\n", (int)message.size, (const char *)message.data);
     }
 }
 
