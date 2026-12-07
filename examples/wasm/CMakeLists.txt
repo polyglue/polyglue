@@ -71,7 +71,7 @@ else()
     set(fixture arithmetic-wasm)
     set(fixture_module arithmetic)
     set(fixture_binary arithmetic_native)
-    set(fixture_sources arithmetic-fixture.cpp ../native/arithmetic-providers.cpp)
+    set(fixture_sources arithmetic-fixture.cpp ../native/arithmetic-providers.c)
     set(fixture_include ../native)
 endif()
 

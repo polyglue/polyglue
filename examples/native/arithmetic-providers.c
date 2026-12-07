@@ -1,13 +1,11 @@
-#include "arithmetic-providers.hpp"
+#include "arithmetic-providers.h"
 
-#include <cmath>
-#include <limits>
+#include <float.h>
+#include <math.h>
 
-namespace arithmetic {
-
-const arithmetic_probe_table ArithmeticProviders::nativeTable = {{POLYGLUE_ABI_VERSION, sizeof(arithmetic_probe_table)}, echo, select, reset};
-
-polyglue_status POLYGLUE_CALL ArithmeticProviders::echo(void*, arithmetic_sample input, arithmetic_sample* output, polyglue_error_details**) {
+static polyglue_status POLYGLUE_CALL arithmetic_providers_echo(void* cookie, arithmetic_sample input, arithmetic_sample* output, polyglue_error_details** details) {
+    (void)cookie;
+    (void)details;
     if (input.index < 0) {
         return POLYGLUE_PROVIDER_FAILED;
     }
@@ -16,24 +14,32 @@ polyglue_status POLYGLUE_CALL ArithmeticProviders::echo(void*, arithmetic_sample
     return POLYGLUE_OK;
 }
 
-polyglue_status POLYGLUE_CALL ArithmeticProviders::select(void*, uint64_t input, uint64_t* output, polyglue_error_details**) {
+static polyglue_status POLYGLUE_CALL arithmetic_providers_select(void* cookie, uint64_t input, uint64_t* output, polyglue_error_details** details) {
+    (void)cookie;
+    (void)details;
     *output = input ^ (UINT64_C(1) << 63);
     return POLYGLUE_OK;
 }
 
-polyglue_status POLYGLUE_CALL ArithmeticProviders::reset(void*, polyglue_error_details**) {
+static polyglue_status POLYGLUE_CALL arithmetic_providers_reset(void* cookie, polyglue_error_details** details) {
+    (void)cookie;
+    (void)details;
     return POLYGLUE_OK;
 }
 
-void POLYGLUE_CALL ArithmeticProviders::destroy(void*) {}
+static void POLYGLUE_CALL arithmetic_providers_destroy(void* cookie) {
+    (void)cookie;
+}
 
-polyglue_status ArithmeticProviders::setService() {
-    polyglue_token context{};
-    polyglue_token owner{};
-    auto status = polyglue_runtime_context(&context);
+static const arithmetic_probe_table nativeTable = {{POLYGLUE_ABI_VERSION, sizeof(arithmetic_probe_table)}, arithmetic_providers_echo, arithmetic_providers_select, arithmetic_providers_reset};
+
+polyglue_status arithmetic_providers_set_service(void) {
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    polyglue_status status = polyglue_runtime_context(&context);
 
     if (status == POLYGLUE_OK) {
-        status = arithmetic_probe_bind(context, &nativeTable, nullptr, destroy, &owner);
+        status = arithmetic_probe_bind(context, &nativeTable, NULL, arithmetic_providers_destroy, &owner);
     }
 
     if (status != POLYGLUE_OK) {
@@ -41,44 +47,54 @@ polyglue_status ArithmeticProviders::setService() {
     }
 
     status = polyglue_service_set(arithmetic_probe_service_key(), owner);
-    const auto released = polyglue_provider_release(owner);
+    const polyglue_status released = polyglue_provider_release(owner);
     return status != POLYGLUE_OK ? status : released;
 }
 
-polyglue_status ArithmeticProviders::verifyService() {
-    polyglue_token service{};
-    const auto found = polyglue_service_get(arithmetic_probe_service_key(), &service);
-
-    if (found != POLYGLUE_OK) {
-        return found;
-    }
-
-    const auto status = verify(service);
-    const auto released = polyglue_provider_release(service);
-    return status != POLYGLUE_OK ? status : released;
-}
-
-polyglue_status ArithmeticProviders::verify(polyglue_token owner) {
-    const arithmetic_sample sample{{INT64_MIN, UINT64_MAX}, -17, 1, -0.0f, std::numeric_limits<double>::infinity()};
-    arithmetic_sample result{};
-    const auto echoed = arithmetic_probe_echo(owner, sample, &result, nullptr);
+static polyglue_status arithmetic_providers_verify(polyglue_token owner) {
+    const arithmetic_sample sample = {{INT64_MIN, UINT64_MAX}, -17, 1, -0.0f, INFINITY};
+    arithmetic_sample result = {{0, 0}, 0, 0, 0.0f, 0.0};
+    const polyglue_status echoed = arithmetic_probe_echo(owner, sample, &result, NULL);
 
     if (echoed != POLYGLUE_OK) {
         return echoed;
     }
 
-    if (result.values.signedValue != INT64_MAX || result.values.unsignedValue != UINT64_MAX || result.index != -17 || result.enabled != 0 || result.ratio != std::numeric_limits<float>::denorm_min() || !std::isnan(result.precision)) {
+    if (result.values.signedValue != INT64_MAX || result.values.unsignedValue != UINT64_MAX || result.index != -17 || result.enabled != 0 || result.ratio != FLT_TRUE_MIN || !isnan(result.precision)) {
         return POLYGLUE_INTERNAL_ERROR;
     }
 
     uint64_t exact = 0;
-    const auto selected = arithmetic_probe_select(owner, UINT64_C(1) << 63, &exact, nullptr);
+    const polyglue_status selected = arithmetic_probe_select(owner, UINT64_C(1) << 63, &exact, NULL);
 
     if (selected != POLYGLUE_OK || exact != UINT64_MAX) {
         return POLYGLUE_INTERNAL_ERROR;
     }
 
-    return arithmetic_probe_reset(owner, nullptr);
+    return arithmetic_probe_reset(owner, NULL);
 }
 
-}  // namespace arithmetic
+polyglue_status arithmetic_providers_verify_service(void) {
+    polyglue_token service = POLYGLUE_TOKEN_INIT;
+    const polyglue_status found = polyglue_service_get(arithmetic_probe_service_key(), &service);
+
+    if (found != POLYGLUE_OK) {
+        return found;
+    }
+
+    const polyglue_status status = arithmetic_providers_verify(service);
+    const polyglue_status released = polyglue_provider_release(service);
+    return status != POLYGLUE_OK ? status : released;
+}
+
+polyglue_status arithmetic_providers_reset_service(void) {
+    polyglue_token service = POLYGLUE_TOKEN_INIT;
+    polyglue_status status = polyglue_service_get(arithmetic_probe_service_key(), &service);
+
+    if (status == POLYGLUE_OK) {
+        status = arithmetic_probe_reset(service, NULL);
+        (void)polyglue_provider_release(service);
+    }
+
+    return status;
+}

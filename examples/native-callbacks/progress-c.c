@@ -1,0 +1,74 @@
+#include "progress-c.h"
+
+#include <polyglue/executor.h>
+#include <stdint.h>
+
+#include "transfers.h"
+
+static _Thread_local int ownerThread = 0;
+static int cProgressCalls = 0;
+static polyglue_token callerAttachment = {0};
+static polyglue_token downloader = {0};
+static polyglue_token progress = {0};
+
+static uint8_t POLYGLUE_CALL transfers_check_is_current(void* cookie) {
+    (void)cookie;
+    return ownerThread ? 1 : 0;
+}
+
+static polyglue_status POLYGLUE_CALL transfers_check_reject(void* cookie, polyglue_task task) {
+    (void)cookie;
+    (void)task;
+    return POLYGLUE_SCHEDULER_REJECTED;
+}
+
+static polyglue_status POLYGLUE_CALL transfers_check_progress(void* cookie, int64_t done, int64_t total, uint8_t* result, polyglue_error_details** details) {
+    (void)cookie;
+    (void)done;
+    (void)total;
+    (void)details;
+    ++cProgressCalls;
+    *result = 1;
+    return POLYGLUE_OK;
+}
+
+static void POLYGLUE_CALL transfers_check_destroy(void* cookie) {
+    (void)cookie;
+}
+
+int transfers_check_c_caller_open(void) {
+    static const polyglue_executor caller = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, NULL, transfers_check_is_current, transfers_check_reject, NULL};
+    static const transfers_progress_table table = {{POLYGLUE_ABI_VERSION, sizeof(transfers_progress_table)}, transfers_check_progress};
+    polyglue_token context = {0};
+    ownerThread = 1;
+    int failures = 0;
+    failures += polyglue_runtime_context(&context) != POLYGLUE_OK;
+    failures += polyglue_context_attach(context, &caller, &callerAttachment) != POLYGLUE_OK;
+    failures += polyglue_service_get(transfers_downloader_service_key(), &downloader) != POLYGLUE_OK;
+    failures += transfers_progress_bind(callerAttachment, &table, NULL, transfers_check_destroy, &progress) != POLYGLUE_OK;
+    return failures == 0 ? 0 : 1;
+}
+
+int transfers_check_c_caller_run(void) {
+    int64_t done = 0;
+    int32_t status = POLYGLUE_OK;
+    int failures = 0;
+    failures += transfers_downloader_run(downloader, 3, progress, &done, NULL) != POLYGLUE_OK || done != 3 || cProgressCalls != 3;
+    failures += transfers_downloader_elsewhere(downloader, progress, &status, NULL) != POLYGLUE_OK || status != POLYGLUE_WRONG_EXECUTOR || cProgressCalls != 3;
+    return failures == 0 ? 0 : 1;
+}
+
+int transfers_check_c_caller_run_without_progress(void) {
+    int64_t done = 0;
+    const polyglue_token empty = {0};
+    return transfers_downloader_run(downloader, 1, empty, &done, NULL) == POLYGLUE_INVALID_ARGUMENT ? 0 : 1;
+}
+
+int transfers_check_c_caller_close(void) {
+    int failures = 0;
+    failures += polyglue_provider_release(progress) != POLYGLUE_OK;
+    failures += polyglue_provider_release(downloader) != POLYGLUE_OK;
+    failures += polyglue_attachment_close(callerAttachment) != POLYGLUE_OK;
+    failures += polyglue_attachment_release(callerAttachment) != POLYGLUE_OK;
+    return failures == 0 ? 0 : 1;
+}

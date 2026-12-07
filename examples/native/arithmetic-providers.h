@@ -1,29 +1,23 @@
-#ifndef POLYGLUE_ARITHMETIC_PROVIDERS_HPP
-#define POLYGLUE_ARITHMETIC_PROVIDERS_HPP
+#ifndef ARITHMETIC_PROVIDERS_H
+#define ARITHMETIC_PROVIDERS_H
 
 #include "arithmetic.h"
 
-namespace arithmetic {
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-// A probe provider written directly against the C table, shared by the Dart and WASM fixtures.
-class ArithmeticProviders {
-   public:
-    // Binds the probe in the process runtime and sets it as the probe service, as a C++ core does at startup.
-    static polyglue_status setService();
+// Binds a probe written in C in the process runtime and sets it as the probe service, as a native core does at startup. Shared by the Dart and WASM fixtures.
+polyglue_status arithmetic_providers_set_service(void);
 
-    // Calls the current probe service through the C ABI and checks every value conversion.
-    static polyglue_status verifyService();
+// Calls the current probe service through the C ABI and checks every value conversion.
+polyglue_status arithmetic_providers_verify_service(void);
 
-   private:
-    static polyglue_status verify(polyglue_token owner);
-    static polyglue_status POLYGLUE_CALL echo(void* cookie, arithmetic_sample input, arithmetic_sample* output, polyglue_error_details** details);
-    static polyglue_status POLYGLUE_CALL select(void* cookie, uint64_t input, uint64_t* output, polyglue_error_details** details);
-    static polyglue_status POLYGLUE_CALL reset(void* cookie, polyglue_error_details** details);
-    static void POLYGLUE_CALL destroy(void* cookie);
+// Calls reset on the current probe service, for a check that calls it from a thread the host did not start.
+polyglue_status arithmetic_providers_reset_service(void);
 
-    static const arithmetic_probe_table nativeTable;
-};
-
-}  // namespace arithmetic
+#ifdef __cplusplus
+}
+#endif
 
 #endif

@@ -1,4 +1,3 @@
-#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -6,6 +5,7 @@
 #include <string>
 #include <utility>
 
+#include "greetings-c.h"
 #include "greetings.hpp"
 
 #define CHECK(condition)                                                                 \
@@ -19,8 +19,6 @@
 namespace greetings::check {
 
 int liveGreeters = 0;
-int cGreeterCalls = 0;
-int cGreeterDestroys = 0;
 
 class LocalGreeter final : public greetings::Greeter {
    public:
@@ -44,16 +42,6 @@ class Registry final : public greetings::Registry {
 
 class ReferenceChecks {
    public:
-    static polyglue_status POLYGLUE_CALL cGreet(void*, polyglue_bytes_view name, greetings_greeter_greet_submit submit, void* resultCookie, [[maybe_unused]] polyglue_error_details** details) {
-        ++cGreeterCalls;
-        const std::string text = "C greets " + std::string(reinterpret_cast<const char*>(name.data), static_cast<std::size_t>(name.size));
-        return submit(resultCookie, polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
-    }
-
-    static void POLYGLUE_CALL cDestroy(void*) {
-        ++cGreeterDestroys;
-    }
-
     static void testReferencesCrossThroughTheCAbi() {
         const auto registry = polyglue::ServiceRegistry::get<greetings::Registry>();
 
@@ -70,13 +58,7 @@ class ReferenceChecks {
         CHECK(registry->open(badge, "Cy") == "staff: Hi, Cy");
 
         // A C greeter sets its slot through the C ABI, and C++ reaches it like any other implementation.
-        static const greetings_greeter_table table = {{POLYGLUE_ABI_VERSION, sizeof(greetings_greeter_table)}, cGreet};
-        polyglue_token context{};
-        polyglue_token cOwner{};
-        CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
-        CHECK(greetings_greeter_bind(context, &table, nullptr, cDestroy, &cOwner) == POLYGLUE_OK);
-        CHECK(polyglue_service_set(greetings_greeter_service_key(), cOwner) == POLYGLUE_OK);
-        CHECK(polyglue_provider_release(cOwner) == POLYGLUE_OK);
+        CHECK(greetings_check_set_c_greeter() == 0);
 
         {
             const auto foreign = polyglue::ServiceRegistry::get<greetings::Greeter>();
@@ -88,11 +70,11 @@ class ReferenceChecks {
                 CHECK(relayed->greet("Ed") == "C greets Ed");
             }
 
-            CHECK(cGreeterDestroys == 0);
+            CHECK(greetings_check_c_greeter_destroys() == 0);
         }
 
         polyglue::ServiceRegistry::clear<greetings::Greeter>();
-        CHECK(cGreeterDestroys == 1 && cGreeterCalls == 1001);
+        CHECK(greetings_check_c_greeter_destroys() == 1 && greetings_check_c_greeter_calls() == 1001);
 
         try {
             (void)registry->relay(nullptr);
@@ -103,21 +85,10 @@ class ReferenceChecks {
     }
 
     static void testCCallersOwnReturnedReferences() {
-        polyglue_token registryOwner{};
-        CHECK(polyglue_service_get(greetings_registry_service_key(), &registryOwner) == POLYGLUE_OK);
-        const std::string prefix = "C caller";
-        polyglue_token greeter{};
-        CHECK(greetings_registry_create(registryOwner, polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(prefix.data()), prefix.size()}, &greeter, nullptr) == POLYGLUE_OK);
+        CHECK(greetings_check_c_caller_create() == 0);
         CHECK(liveGreeters == 1);
-
-        polyglue_token relayed{};
-        CHECK(greetings_registry_relay(registryOwner, greeter, &relayed, nullptr) == POLYGLUE_OK);
-        CHECK(greetings_registry_relay(registryOwner, polyglue_token{}, &relayed, nullptr) == POLYGLUE_INVALID_ARGUMENT);
-        polyglue_provider_clear(&greeter);
-        CHECK(liveGreeters == 1);
-        polyglue_provider_clear(&relayed);
+        CHECK(greetings_check_c_caller_release() == 0);
         CHECK(liveGreeters == 0);
-        CHECK(polyglue_provider_release(registryOwner) == POLYGLUE_OK);
     }
 };
 

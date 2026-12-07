@@ -73,7 +73,7 @@ elseif(POLYGLUE_NOMINAL_SAMPLE)
 else()
     set(fixture arithmetic-dart)
     set(fixture_module arithmetic)
-    set(fixture_sources arithmetic-fixture.cpp ../native/arithmetic-providers.cpp)
+    set(fixture_sources arithmetic-fixture.cpp ../native/arithmetic-providers.c)
     set(fixture_include ../native)
 
     # The bridge must reject an app binary built for another ABI: one reports an older version and the other a different token size. Each has the app binary's name in its own folder, so the check finds it exactly as an app finds the real one.
@@ -101,7 +101,7 @@ else()
 endif()
 # The app binary is named once in the module YAML, and the Dart support opens it by that name from the library search path.
 string(REPLACE "-" "_" fixture_binary "${fixture_module}_native")
-set_target_properties(${fixture} PROPERTIES OUTPUT_NAME ${fixture_binary} CXX_EXTENSIONS OFF)
+set_target_properties(${fixture} PROPERTIES OUTPUT_NAME ${fixture_binary} C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF CXX_EXTENSIONS OFF)
 
 # On iOS and macOS the Dart support opens the app binary as a framework, the shape Flutter gives a plugin's native code.
 if(APPLE)

@@ -1,4 +1,8 @@
+#include "sensor-inline.h"
+
 #include "async-example.h"
+
+static polyglue_token callerOperation = POLYGLUE_TOKEN_INIT;
 
 static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
@@ -38,13 +42,12 @@ static polyglue_status POLYGLUE_CALL count(void* cookie, uint32_t* output, polyg
     return POLYGLUE_OK;
 }
 
-polyglue_status bind_inline_sensor(polyglue_token context, polyglue_token* owner) {
+static polyglue_status bind_inline_sensor(polyglue_token context, polyglue_token* owner) {
     static const async_example_sensor_table table = {{POLYGLUE_ABI_VERSION, sizeof(table)}, calibrate, reset, count};
     return async_example_sensor_bind(context, &table, NULL, destroy, owner);
 }
 
-/* Puts the C sensor in its service slot, where any language reaches it. */
-polyglue_status set_inline_sensor(void) {
+int set_inline_sensor(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
     polyglue_status status = polyglue_runtime_context(&context);
@@ -58,5 +61,26 @@ polyglue_status set_inline_sensor(void) {
         polyglue_provider_clear(&owner);
     }
 
-    return status;
+    return status == POLYGLUE_OK ? 0 : 1;
+}
+
+int start_c_calibration(void) {
+    polyglue_token context = POLYGLUE_TOKEN_INIT;
+    polyglue_token owner = POLYGLUE_TOKEN_INIT;
+    const async_example_reading reading = {1024, 800};
+    int failures = 0;
+    failures += polyglue_runtime_context(&context) != POLYGLUE_OK;
+    failures += polyglue_service_get(async_example_sensor_service_key(), &owner) != POLYGLUE_OK;
+    failures += async_example_sensor_calibrate(context, owner, reading, 10, &callerOperation) != POLYGLUE_OK;
+    failures += polyglue_provider_release(owner) != POLYGLUE_OK;
+    return failures == 0 ? 0 : 1;
+}
+
+int take_c_calibration(void) {
+    async_example_reading value = {0, 0};
+    int failures = 0;
+    failures += async_example_sensor_calibrate_take(callerOperation, &value) != POLYGLUE_OK;
+    failures += value.sensor != 1024 || value.value != 810;
+    failures += polyglue_async_operation_release(callerOperation) != POLYGLUE_OK;
+    return failures == 0 ? 0 : 1;
 }
