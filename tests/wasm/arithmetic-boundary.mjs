@@ -54,7 +54,10 @@ export async function verifyInterop(generated, wasm, createModule) {
     services.set(Probe, {
         echo(value) {
             const memory = wasm.HEAPU8.buffer;
-            grew = ArithmeticFixture.grow() && wasm.HEAPU8.buffer !== memory;
+            const reserve = wasm._malloc(wasm.HEAPU8.length) >>> 0;
+            check(reserve !== 0, "The check forced a memory growth");
+            wasm._free(reserve);
+            grew = wasm.HEAPU8.buffer !== memory;
             return new Sample(new Integers(signedMax, value.values.unsignedValue), value.index, !value.enabled, 2 ** -149, NaN);
         },
         select: () => unsignedMax,
