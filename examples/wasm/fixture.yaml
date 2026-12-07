@@ -1,0 +1,3 @@
+module:
+  name: arithmetic
+sources: [idl/**/*.idl, fixture/*.idl]

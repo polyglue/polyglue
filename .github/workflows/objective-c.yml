@@ -55,8 +55,8 @@ jobs:
         run: |
           work="$PWD/build/objc-values"
           mkdir -p "$work"
-          uv run --locked polyglue generate --target objc --config examples/native-values/apple.yaml --output "$work/objc"
-          uv run --locked polyglue generate --target cpp --config examples/native-values/apple.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target objc --config examples/native-values/fixture.yaml --output "$work/objc"
+          uv run --locked polyglue generate --target cpp --config examples/native-values/fixture.yaml --output "$work/cpp"
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_VALUES_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
@@ -66,8 +66,8 @@ jobs:
         run: |
           work="$PWD/build/objc-nominal"
           mkdir -p "$work"
-          uv run --locked polyglue generate --target objc --config examples/nominal/apple.yaml --output "$work/objc"
-          uv run --locked polyglue generate --target cpp --config examples/nominal/apple.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target objc --config examples/nominal/fixture.yaml --output "$work/objc"
+          uv run --locked polyglue generate --target cpp --config examples/nominal/fixture.yaml --output "$work/cpp"
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_NOMINAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml

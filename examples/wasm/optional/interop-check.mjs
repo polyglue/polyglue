@@ -17,7 +17,7 @@ function rejects(action, predicate) {
 
 export async function verifyInterop(api, wasm) {
     const services = api.ServiceRegistry;
-    check(wasm._polyglue_fixture_set_service() === 0, "C++ sets its preferences");
+    api.PreferencesFixture.setService();
     const native = services.get(api.Preferences);
 
     try {
@@ -166,7 +166,7 @@ export async function verifyInterop(api, wasm) {
             texts: (input) => input,
             binary: (input) => input,
         });
-        check(wasm._polyglue_fixture_verify_service() === 0, "C++ invokes the JavaScript provider with nullable values and scalar arrays");
+        api.PreferencesFixture.verify();
     } finally {
         services.clear(api.Preferences);
     }

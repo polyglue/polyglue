@@ -17,7 +17,7 @@ function rejects(expected, action) {
 
 export async function verifyInterop(api, wasm) {
     const services = api.ServiceRegistry;
-    check(wasm._polyglue_fixture_set_service() === 0, "C++ sets its store");
+    api.StoreFixture.setService();
     const native = services.get(api.Store);
     const text = "\uFEFF\uFEFFe\u0301\0\u{1f4a1}";
     const bytes = new Uint8Array([0xff, 0, 0x80]);
@@ -95,7 +95,7 @@ export async function verifyInterop(api, wasm) {
             length: (input) => BigInt(new TextEncoder().encode(input).length),
         });
 
-        check(wasm._polyglue_fixture_verify_service() === 0, "C++ invokes the JS provider with direct and nested values");
+        api.StoreFixture.verify();
         check(grew, "A provider call survives WebAssembly memory growth");
         const managed = services.get(api.Store);
         rejects("invalidDescriptor", () => managed.text("invalid JS result"));

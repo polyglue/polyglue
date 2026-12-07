@@ -18,8 +18,8 @@ function rejects(operation, matches) {
     throw new Error("The call was expected to fail");
 }
 
-export async function verifyInterop({ Sharing, Configuration, Envelope, Availability, PolyGlueError, PolyGlueStatus, Settings, ServiceRegistry: services }, wasm) {
-    check(wasm._polyglue_fixture_set_service() === 0, "C++ sets its configuration");
+export async function verifyInterop({ ConfigurationFixture, Sharing, Configuration, Envelope, Availability, PolyGlueError, PolyGlueStatus, Settings, ServiceRegistry: services }, wasm) {
+    ConfigurationFixture.setService();
     const api = services.get(Configuration);
     const isRangeError = (error) => error instanceof RangeError;
     const sharing = Sharing.combine(Sharing.Read, Sharing.Remote);
@@ -66,7 +66,7 @@ export async function verifyInterop({ Sharing, Configuration, Envelope, Availabi
     });
 
     try {
-        check(wasm._polyglue_fixture_verify_service() === 0, "C++ calls JavaScript with direct and nested nominal values");
+        ConfigurationFixture.verify();
     } finally {
         services.clear(Configuration);
     }

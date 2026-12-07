@@ -21,7 +21,7 @@ function rejects(operation, matches) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // JavaScript and C++ take turns setting the probe service. Every caller reaches the latest one, and observers hear each change.
-async function verifyServices(wasm, { Probe, Integers, Sample, PolyGlueError, PolyGlueStatus, ServiceRegistry: services }) {
+async function verifyServices({ ArithmeticFixture, Probe, Integers, Sample, PolyGlueError, PolyGlueStatus, ServiceRegistry: services }) {
     const hasStatus = (status) => (error) => error instanceof PolyGlueError && error.status === status;
     const unsignedMax = (1n << 64n) - 1n;
     const signedMin = -(1n << 63n);
@@ -56,13 +56,14 @@ async function verifyServices(wasm, { Probe, Integers, Sample, PolyGlueError, Po
 
     probe.reset();
     check(resets === 1, "JavaScript reaches its own service through the slot");
-    check(wasm._polyglue_fixture_service_verify() === 0 && resets === 2, "C++ must reach the JavaScript service");
+    ArithmeticFixture.verify();
+    check(resets === 2, "C++ must reach the JavaScript service");
 
     services.notify(Probe);
     await settle();
     check(signals === 2, "Notify must signal observers");
 
-    check(wasm._polyglue_fixture_service_set_native() === 0, "C++ replaces the service");
+    ArithmeticFixture.setNative();
     await settle();
     check(signals === 3 && probe.select(unsignedMax) === signedMax, "Every caller reaches the latest implementation");
 
@@ -79,8 +80,8 @@ async function verifyServices(wasm, { Probe, Integers, Sample, PolyGlueError, Po
 }
 
 export async function verifyInterop(generated, wasm, createModule) {
-    await verifyServices(wasm, generated);
-    const { Probe, Integers, Sample, PolyGlueError, PolyGlueStatus, ServiceRegistry: services } = generated;
+    await verifyServices(generated);
+    const { ArithmeticFixture, Probe, Integers, Sample, PolyGlueError, PolyGlueStatus, ServiceRegistry: services } = generated;
     const hasStatus = (status) => (error) => error instanceof PolyGlueError && error.status === status;
     const unsignedMax = (1n << 64n) - 1n;
     const signedMin = -(1n << 63n);
@@ -101,7 +102,7 @@ export async function verifyInterop(generated, wasm, createModule) {
     check(wasm._polyglue_wasm_service_get_arithmetic_probe(3) === 1, "An unaligned offset must fail");
     check(wasm._polyglue_wasm_service_get_arithmetic_probe(wasm.HEAPU8.length - 8) === 1, "An incomplete output span must fail");
 
-    check(wasm._polyglue_fixture_service_set_native() === 0, "C++ sets its probe");
+    ArithmeticFixture.setNative();
     const native = services.get(Probe);
     const scratch = wasm._malloc(128);
     check(scratch !== 0, "The boundary checks need a word buffer");
@@ -151,7 +152,7 @@ export async function verifyInterop(generated, wasm, createModule) {
         echo(value) {
             check(value.values.signedValue === signedMin && value.values.unsignedValue === unsignedMax, "The host provider lost exact values");
             const memory = wasm.HEAPU8.buffer;
-            check(wasm._polyglue_fixture_grow() === 1 && wasm.HEAPU8.buffer !== memory, "The provider must grow linear memory during the call");
+            check(ArithmeticFixture.grow() && wasm.HEAPU8.buffer !== memory, "The provider must grow linear memory during the call");
             check(Object.is(value.ratio, -0) && value.precision === Infinity, "The host provider lost floating-point classification");
             return new Sample(new Integers(signedMax, value.values.unsignedValue), value.index, !value.enabled, 2 ** -149, NaN);
         },
@@ -163,7 +164,8 @@ export async function verifyInterop(generated, wasm, createModule) {
             resets += 1;
         },
     });
-    check(wasm._polyglue_fixture_service_verify() === 0 && resets === 1, "The native consumer must call all host operations");
+    ArithmeticFixture.verify();
+    check(resets === 1, "The native consumer must call all host operations");
     const retained = services.get(Probe);
     check(destroyed === 0, "The slot keeps the JavaScript provider");
     services.clear(Probe);

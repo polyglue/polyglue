@@ -1,6 +1,6 @@
 module:
   name: messages
-sources: [messages.idl, apple/*.idl]
+sources: [messages.idl, fixture/*.idl]
 targets:
   swift:
     module: Messages

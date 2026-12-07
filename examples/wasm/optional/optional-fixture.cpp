@@ -1,12 +1,8 @@
-#include <emscripten.h>
-
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
-#include <polyglue/status-guard.hpp>
 #include <string>
 #include <vector>
 
@@ -50,14 +46,9 @@ class PreferencesProvider final : public web_preferences::Preferences {
 };
 
 // The exported entry points as C++ code, so each export only converts the returned status at the C boundary.
-class Exports {
+class Checks {
    public:
-    static polyglue::Status fixtureSetService() {
-        polyglue::ServiceRegistry::set<web_preferences::Preferences>(std::make_shared<PreferencesProvider>());
-        return polyglue::Status::Ok;
-    }
-
-    static polyglue::Status fixtureVerifyService() {
+    static polyglue::Status verifyService() {
         const auto provider = polyglue::ServiceRegistry::get<web_preferences::Preferences>();
         const std::vector<std::uint8_t> bytes{0, 255};
         auto supplied = web_preferences::Selection{"", false, bytes, std::nullopt, 0};
@@ -101,12 +92,14 @@ class Exports {
 
 }  // namespace web_preferences::fixture
 
-using web_preferences::fixture::PreferencesProvider;
-
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_set_service() {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(web_preferences::fixture::Exports::fixtureSetService));
+void web_preferences::PreferencesFixture::setService() {
+    polyglue::ServiceRegistry::set<web_preferences::Preferences>(std::make_shared<web_preferences::fixture::PreferencesProvider>());
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_fixture_verify_service() {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(web_preferences::fixture::Exports::fixtureVerifyService));
+void web_preferences::PreferencesFixture::verify() {
+    const auto status = web_preferences::fixture::Checks::verifyService();
+
+    if (status != polyglue::Status::Ok) {
+        throw polyglue::RuntimeError(status);
+    }
 }

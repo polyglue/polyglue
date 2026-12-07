@@ -37,10 +37,10 @@ jobs:
           work="$PWD/build/apple"
           uv run --locked polyglue generate --target swift --config examples/native/apple.yaml --output "$work/swift"
           uv run --locked polyglue generate --target cpp --config examples/native/apple.yaml --output "$work/cpp"
-          uv run --locked polyglue generate --target swift --config examples/nominal/apple.yaml --output "$work/nominal-swift"
-          uv run --locked polyglue generate --target cpp --config examples/nominal/apple.yaml --output "$work/nominal-cpp"
-          uv run --locked polyglue generate --target swift --config examples/native-values/apple.yaml --output "$work/values-swift"
-          uv run --locked polyglue generate --target cpp --config examples/native-values/apple.yaml --output "$work/values-cpp"
+          uv run --locked polyglue generate --target swift --config examples/nominal/fixture.yaml --output "$work/nominal-swift"
+          uv run --locked polyglue generate --target cpp --config examples/nominal/fixture.yaml --output "$work/nominal-cpp"
+          uv run --locked polyglue generate --target swift --config examples/native-values/fixture.yaml --output "$work/values-swift"
+          uv run --locked polyglue generate --target cpp --config examples/native-values/fixture.yaml --output "$work/values-cpp"
           cmake -S examples/apple -B "$work/native" -DPOLYGLUE_SWIFT_BUNDLE="$work/swift" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_NOMINAL_CPP_BUNDLE="$work/nominal-cpp" -DPOLYGLUE_VALUES_CPP_BUNDLE="$work/values-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           sh examples/apple/swift-module.sh "$work/swift" "$work/modules"

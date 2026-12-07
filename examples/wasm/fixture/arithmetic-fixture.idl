@@ -1,0 +1,11 @@
+/// Test fixture for the web checks. C++ implements it, and JavaScript calls it directly.
+interface ArithmeticFixture +cpp {
+    /// Grows the WebAssembly memory by one page, so a check can prove no view goes stale.
+    static grow(): bool;
+
+    /// Sets the C++ probe as the probe service, as a C++ core does at startup.
+    static setNative(): void;
+
+    /// Calls the current probe service from C++, here a JavaScript implementation.
+    static verify(): void;
+}

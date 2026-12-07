@@ -1,6 +1,6 @@
 module:
   name: household
-sources: [household.idl, apple/*.idl]
+sources: [household.idl, fixture/*.idl]
 targets:
   swift: {}
   cpp: {}
