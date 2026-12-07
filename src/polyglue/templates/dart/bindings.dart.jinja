@@ -13,7 +13,9 @@ import '{{ profile.implementations.library }}' as polyglue_implementations;
 {% if not profile.call_only(interface) %}
 import '{{ interface.c_name }}.dart';
 {% endif %}
+{% if profile.adapter_root(interface).c_name == interface.c_name %}
 import '{{ interface.c_name }}_adapter.dart';
+{% endif %}
 {% endfor %}
 
 /// The app binary this module calls through. PolyGlue opens it for this isolate on first use, and this module checks once that the binary was compiled from the same IDL.

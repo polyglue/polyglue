@@ -1006,6 +1006,78 @@ await for (final walk in kennel.walks(5)) {
 
 This comes from [streams_check.dart](../../examples/dart/streams/streams_check.dart).
 
+### Inheritance
+
+A derived interface extends its base in Dart, so a derived object works wherever its base is expected. A reference Dart receives already has the most derived type its object offers, so `is` and `as` cast it down.
+
+📄 **IDL · Describe Residents of a Refuge**
+
+```idl
+interface Resident +cpp {
+    name(): string;
+}
+
+interface Animal : Resident +cpp {
+    legs(): int32;
+}
+
+interface Dog : Animal +cpp {
+    bark(times: int32): string;
+}
+
+interface Visitor +dart {
+    nickname(): string;
+}
+
+interface Volunteer : Visitor +dart {
+    hours(): int32;
+}
+
+interface Refuge +cpp {
+    static create(): Refuge;
+    admit(name: string, kind: int32): Resident;
+    describe(animal: Animal): string;
+    greet(visitor: Visitor): string;
+}
+```
+
+🎯 **Dart · Cast a Resident Down to a Dog**
+
+```dart
+final resident = Refuge.create().admit('Rex', 2);
+
+if (resident is Dog) {
+  print('${resident.name()} says ${resident.bark(2)}');
+}
+```
+
+🎯 **Dart · Implement a Volunteer**
+
+```dart
+final class Helper implements Volunteer {
+  @override
+  String nickname() => 'Bia';
+
+  @override
+  int hours() => 12;
+}
+```
+
+🟦 **C++ · Cast a Visitor Down to a Volunteer**
+
+```cpp
+std::string greet(std::shared_ptr<Visitor> visitor) override {
+    const auto volunteer = Volunteer::cast(visitor);
+    return volunteer == nullptr ? "hello" : "thanks for " + std::to_string(volunteer->hours()) + " hours";
+}
+```
+
+- A Dart object passed as a base keeps every view it implements, so `Volunteer::cast` in C++ finds a `Helper` passed as a `Visitor`.
+- Dart can implement a derived interface only when it can also implement every interface it inherits.
+- `release()` on any view frees the one native object behind it.
+
+This comes from [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart).
+
 ### Cancellation Tokens
 
 A `CancellationToken` parameter takes a `CancellationToken` from the package. A `CancellationSource` owns the right to cancel: create a token with `token()` and cancel once with `cancel()`.
@@ -1111,8 +1183,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Variant cases with interface references.
 - Map values with interface references.
 - Interface references in lists, inside the values of async operations and to interfaces with async operations.
-- Interface inheritance.
-- Overloads of an inherited operation.
+- Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
 - Streams returned by async operations, streams that a Dart implementation returns, and streams of interface references or buffers.
 - `DataView`, `MutableDataView` and `DataRef`.
@@ -1122,7 +1193,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 - Retained and one-shot callbacks received by a Dart implementation.
-- In Dart Web: lists, arrays, sets, maps, variants, `Result`, dates and times, uuid values, callbacks, streams, buffers, cancellation tokens, weak references, generic records, specialize aliases, imports from other modules, interface references inside records, optional `bytes` and floating-point record fields, async operations implemented in Dart and static operations on an interface Dart implements. Each fails at generation time.
+- In Dart Web: interface inheritance, lists, arrays, sets, maps, variants, `Result`, dates and times, uuid values, callbacks, streams, buffers, cancellation tokens, weak references, generic records, specialize aliases, imports from other modules, interface references inside records, optional `bytes` and floating-point record fields, async operations implemented in Dart and static operations on an interface Dart implements. Each fails at generation time.
 
 ## Next steps
 

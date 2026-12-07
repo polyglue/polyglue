@@ -3,7 +3,7 @@
 // ignore_for_file: deprecated_member_use_from_same_package
 
 {% endif %}{% if profile.call_only(interface) %}
-export '{{ interface.c_name }}_adapter.dart' show {{ interface.cpp_name }};
+export '{{ profile.adapter_root(interface).c_name }}_adapter.dart' show {{ interface.cpp_name }};
 {% else %}
 {% if profile.uses_binary(profile.operation_types(interface)) %}
 import 'dart:typed_data';
@@ -15,14 +15,17 @@ import 'package:polyglue_support/{{ name }}.dart';
 {% for name in profile.model_imports(profile.operation_types(interface)) %}
 import '{{ profile.source(name) }}';
 {% endfor %}
-{% for referenced in profile.referenced_interfaces(interface) %}
-import '{{ profile.source(referenced.c_name, "_adapter" if profile.call_only(referenced) else "") }}';
+{% for source in profile.declaration_sources(interface) %}
+import '{{ source }}';
 {% endfor %}
+{% if interface.base %}
+import '{{ interface.ancestors[0].c_name }}.dart';
+{% endif %}
 {% if interface.statics %}
 import '{{ interface.c_name }}_adapter.dart';
 {% endif %}
 
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract interface class {{ interface.cpp_name }} {
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract interface class {{ interface.cpp_name }}{% if interface.base %} implements {{ interface.ancestors[0].cpp_name }}{% endif %} {
 {% for operation in interface.statics %}
     static {{ profile.type(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) => {{ profile.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
 

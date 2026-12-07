@@ -5,15 +5,22 @@
 {% endif %}{% from "dart/result.dart.jinja" import decode_result, encode_result %}
 {% from "dart/calls.dart.jinja" import body with context %}
 {% set call_only = profile.call_only(interface) %}
-{% set types = profile.operation_types(interface) %}
-{% if (interface.pure_static and profile.static_words(interface)) or (not interface.pure_static and (not interface.has_async or call_only or profile.result_imports(interface) or profile.needs_scalar_codec(types) or types | selectattr("nominal") | list or types | selectattr("optional_payload") | list)) %}
+{% set types = profile.operation_types(library) %}
+{% set operations = profile.operations(interface) %}
+{% set base = interface.ancestors[0] if interface.ancestors else none %}
+{% set part = base and call_only and profile.call_only(base) %}
+{% set proxy = "_" ~ interface.cpp_name ~ "Proxy" %}
+{% if part %}
+part of '{{ profile.adapter_root(interface).c_name }}_adapter.dart';
+{% else %}
+{% if (interface.pure_static and profile.static_words(interface)) or (not interface.pure_static and (not interface.has_async or call_only or profile.result_imports(library) or profile.needs_scalar_codec(types) or types | selectattr("nominal") | list or types | selectattr("optional_payload") | list)) %}
 import 'dart:ffi';
 {% endif %}
 {% if profile.uses_binary(types) %}
 import 'dart:typed_data';
 {% endif %}
 
-{% for name in profile.result_imports(interface) %}
+{% for name in profile.result_imports(library) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% for name in profile.model_imports(types) %}
@@ -21,20 +28,29 @@ import '{{ profile.source(name) }}';
 {% endfor %}
 {% if not call_only %}
 import '{{ interface.c_name }}.dart';
+{% elif base %}
+import '{{ profile.source(base.c_name) }}';
 {% endif %}
-{% for referenced in profile.referenced_interfaces(interface) %}
-{% if not profile.call_only(referenced) %}
-import '{{ profile.source(referenced.c_name) }}';
-{% endif %}
-import '{{ profile.source(referenced.c_name, "_adapter") }}';
+{% set referenced = profile.referenced_interfaces(library) %}
+{% for other in referenced if not profile.call_only(other) %}
+import '{{ profile.source(other.c_name) }}';
 {% endfor %}
-{% if interface.statics or (not call_only and profile.exchanges_any(interface)) %}
+{% for source in profile.adapter_sources(referenced) %}
+import '{{ source }}';
+{% endfor %}
+{% if not call_only %}
+{% for derived in profile.bound(interface) if derived.c_name not in referenced | map(attribute="c_name") | list %}
+import '{{ derived.c_name }}.dart';
+import '{{ derived.c_name }}_adapter.dart';
+{% endfor %}
+{% endif %}
+{% if library.statics or (not call_only and profile.exchanges_any(library)) %}
 import 'service_registry.dart';
 {% endif %}
 {% if not interface.pure_static %}
 import 'package:polyglue_support/dart_bridge.dart';
 {% endif %}
-{% if profile.uses_exchange(interface) %}
+{% if profile.uses_exchange(library) %}
 import 'package:polyglue_support/polyglue_exchange.dart';
 {% endif %}
 {% for name in profile.support_imports(types) %}
@@ -49,8 +65,15 @@ import 'package:polyglue_support/value_lists.dart' as _polyglueList;
 {% if profile.needs_scalar_codec(types) %}
 import 'package:polyglue_support/scalar_values.dart';
 {% endif %}
-{% if profile.uses_errors(interface) %}
+{% if profile.uses_errors(library) %}
 import 'package:polyglue_support/polyglue_error.dart';
+{% endif %}
+{% for member in profile.adapter_parts(interface) %}
+{% if loop.first %}
+
+{% endif %}
+part '{{ member.c_name }}_adapter.dart';
+{% endfor %}
 {% endif %}
 {% if call_only %}
 
@@ -59,8 +82,8 @@ import 'package:polyglue_support/polyglue_error.dart';
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract final class {{ interface.cpp_name }} {
 {% else %}
 /// Implemented in {{ interface.implementations | join(", ") }}. Dart calls it and cannot implement it. The collector releases a reference Dart no longer uses, and release frees it at once.
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract final class {{ interface.cpp_name }} {
-    const {{ interface.cpp_name }}._();
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract final class {{ interface.cpp_name }}{% if part %} extends {{ base.cpp_name }}{% elif base %} implements {{ base.cpp_name }}{% endif %} {
+    const {{ interface.cpp_name }}._(){% if part %} : super._(){% endif %};
 {% endif %}
 
 {% for operation in interface.statics %}
@@ -70,7 +93,7 @@ import 'package:polyglue_support/polyglue_error.dart';
 {% for operation in interface.operations %}
     {%+ if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% endfor %}
-{% if not interface.pure_static %}
+{% if not interface.pure_static and not part %}
 
     /// Frees the native object now instead of when the collector finds this reference unused. Call it only for something heavy such as a camera, a file or a connection. A second call does nothing, and a later call through the reference fails with a stale handle.
     void release();
@@ -82,8 +105,8 @@ import 'package:polyglue_support/polyglue_error.dart';
 DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
     return (operation, input, inputValues, output, outputValues) {
         switch (operation) {
-{% for operation in interface.operations if not operation.async_contract %}
-            case {{ interface.operations.index(operation) }}:
+{% for operation in operations if not operation.async_contract %}
+            case {{ operations.index(operation) }}:
 {% if profile.exchanges(operation) %}
                 final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);
 {% endif %}
@@ -150,7 +173,7 @@ DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
 /// Writes a reference of {{ interface.cpp_name }} into call words. A caller lends it for the call, and a Dart implementation hands native code an owner for its result, so a returned proxy hands its reference over.
 void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {
 {% if call_only %}
-    final owner = (value as _Proxy)._owner;
+    final owner = (value as NativeReference).nativeOwner;
 
     if (!exchange.implementation) {
         exchange.held.add(owner);
@@ -158,14 +181,27 @@ void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interfa
 {% else %}
     final ProviderOwner owner;
 
-    if (value is _Proxy) {
-        owner = value._owner;
+    if (value case final NativeReference reference) {
+        owner = reference.nativeOwner;
 
         if (!exchange.implementation) {
             exchange.held.add(owner);
         }
     } else {
+{% for derived in profile.bound(interface) %}
+{% if loop.first %}
+        // A Dart implementation of a derived interface binds as that interface, so its derived views reach the other language.
+{% endif %}
+        {%+ if not loop.first %}} else {% endif %}if (value is {{ derived.cpp_name }}) {
+            owner = exchange.bridge.bindProvider('polyglue_dart_bind_{{ derived.c_name }}', dispatch{{ derived.cpp_name }}(value));
+{% if loop.last %}
+        } else {
+            owner = exchange.bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value));
+        }
+{% endif %}
+{% else %}
         owner = exchange.bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value));
+{% endfor %}
 
         if (!exchange.implementation) {
             exchange.lent.add(owner);
@@ -184,26 +220,43 @@ void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interfa
 /// Reads a reference of {{ interface.cpp_name }} from call words. A caller takes over the reference a native call returned, and a Dart implementation retains the reference lent for its call.
 {{ interface.cpp_name }} polyglueRead{{ interface.cpp_name }}(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {
     final bridge = exchange.bridge;
-    return _Proxy(bridge, exchange.implementation ? bridge.retainOwner(words + offset) : bridge.adoptOwner(words + offset));
+    final owner = exchange.implementation ? bridge.retainOwner(words + offset) : bridge.adoptOwner(words + offset);
+{% for derived in profile.adopted(interface) %}
+{% if loop.first %}
+
+    // A received reference becomes the most derived interface its provider advertises, so is and as reach it.
+{% endif %}
+    if (bridge.supports(owner, 'polyglue_dart_supports_{{ derived.c_name }}')) {
+        return _{{ derived.cpp_name }}Proxy(bridge, owner);
+    }
+{% if not loop.last %}
+
+{% endif %}
+{% endfor %}
+
+    return {{ proxy }}(bridge, owner);
 }
 {% endif %}
 {% endif %}
 
 {% if not interface.pure_static %}
-{{ interface.cpp_name }} make{{ interface.cpp_name }}Proxy(DartBridge bridge, ProviderOwner owner) => _Proxy(bridge, owner);
+{{ interface.cpp_name }} make{{ interface.cpp_name }}Proxy(DartBridge bridge, ProviderOwner owner) => {{ proxy }}(bridge, owner);
 
 {% if call_only %}
-final class _Proxy extends {{ interface.cpp_name }} {
-    const _Proxy(this._bridge, this._owner) : super._();
+final class {{ proxy }} extends {{ interface.cpp_name }} implements NativeReference {
+    const {{ proxy }}(this._bridge, this._owner) : super._();
 {% else %}
-final class _Proxy implements {{ interface.cpp_name }} {
-    const _Proxy(this._bridge, this._owner);
+final class {{ proxy }} implements {{ interface.cpp_name }}, NativeReference {
+    const {{ proxy }}(this._bridge, this._owner);
 {% endif %}
 
     final DartBridge _bridge;
     final ProviderOwner _owner;
 
-{% for operation in interface.operations %}
+    @override
+    ProviderOwner get nativeOwner => _owner;
+
+{% for operation in operations %}
     @override
     {%+ if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}){% if operation.async_contract and profile.exchanges(operation) %} async{% endif %} {
 {% if operation.async_contract %}

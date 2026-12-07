@@ -53,7 +53,7 @@ RECORD_BUFFER_TARGETS = {"c", "cpp", "kotlin", "objc", "swift"}
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
 CANCELLATION_TARGETS = {"c", "cpp", "dart", "kotlin", "objc", "swift", "wasm"}
 STREAM_TARGETS = {"c", "cpp", "dart", "kotlin", "swift", "wasm"}
-INHERITANCE_TARGETS = {"c", "cpp", "kotlin", "objc", "swift", "wasm"}
+INHERITANCE_TARGETS = {"c", "cpp", "dart", "kotlin", "objc", "swift", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
 # Each target that creates an implementation the IDL names, with the annotation namespace of its language.
 CREATOR_TARGETS = {"kotlin": "kotlin", "java": "java", "objc": "objc", "swift": "swift", "csharp": "csharp", "python": "python", "dart": "dart", "wasm": "javascript"}

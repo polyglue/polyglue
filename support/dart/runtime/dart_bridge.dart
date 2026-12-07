@@ -19,6 +19,7 @@ part 'callback_root.dart';
 part 'dart_byte_values.dart';
 part 'implementation_creation.dart';
 part 'isolate_anchor.dart';
+part 'native_reference.dart';
 part 'provider_owner.dart';
 part 'stream_calls.dart';
 
@@ -190,6 +191,20 @@ final class DartBridge {
     final call = _library.lookupFunction<_StaticNative, _StaticDart>(symbol);
 
     return _exchange(inputWidth, hasInputValues, resultWidth, hasResultValues, encode, decode, (words, input, result, output, details) => call(_attachment, words, input, result, output, details));
+  }
+
+  /// Tells whether the provider of a received reference advertises a derived interface, which the generated entry checks through the interface's contract.
+  bool supports(ProviderOwner owner, String symbol) {
+    _checkOwner(owner);
+    final check = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>(symbol);
+    final status = owner._borrow((_, token) => check(token));
+
+    if (status == PolyGlueStatus.incompatibleContract.code) {
+      return false;
+    }
+
+    PolyGlueError.check(status);
+    return true;
   }
 
   /// Binds a Dart implementation that native code receives as an argument. The caller releases the returned owner after the call.

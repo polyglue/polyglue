@@ -549,6 +549,8 @@ Status (Objective-C): a derived protocol inherits its base protocol, a call-only
 
 Status (Kotlin): a derived interface extends its base interface, each provider table embeds its base tables, and a proxy reaches every inherited operation through one combined index. A proxy passed as a base lends its own reference, a Kotlin object passed as a base binds through the most derived interface it implements, and the companion `cast` returns the same implementation or `null` through `polyglue_provider_supports`.
 
+Status (Dart): a derived interface Dart implements is an `abstract interface class` that implements its base, and one Dart only calls is a final class that extends the class of a call-only base, so the adapters of one call-only hierarchy are parts of one library. Each provider table embeds its base tables and a Dart implementation reaches every inherited operation through one combined index. A received reference becomes the most derived interface its provider advertises through `polyglue_provider_supports`, so `is` and `as` cast it down, and a Dart object passed as a base binds through the most derived interface it implements. Dart Web inheritance is planned.
+
 ### 4.8 Implementation languages, static operations and factories
 
 An interface may name the languages that implement it with markers after its name, as in Djinni: `+c`, `+cpp`, `+swift`, `+objc`, `+kotlin`, `+dart` and `+js`. An unknown or repeated marker is rejected. An interface without markers can be implemented in any language. The markers say where implementations live. They never change the canonical contract, so every language still calls every interface the same way.

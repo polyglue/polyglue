@@ -1,0 +1,28 @@
+/// C++ implements every resident. Dart calls them, and a received resident becomes the most derived interface its C++ object offers.
+interface Resident +cpp {
+    name(): string;
+}
+
+interface Animal : Resident +cpp {
+    legs(): int32;
+}
+
+interface Dog : Animal +cpp {
+    bark(times: int32): string;
+}
+
+/// Dart implements the visitors, and C++ casts a visitor it receives down to a volunteer.
+interface Visitor +dart {
+    nickname(): string;
+}
+
+interface Volunteer : Visitor +dart {
+    hours(): int32;
+}
+
+interface Refuge +cpp {
+    static create(): Refuge;
+    admit(name: string, kind: int32): Resident;
+    describe(animal: Animal): string;
+    greet(visitor: Visitor): string;
+}

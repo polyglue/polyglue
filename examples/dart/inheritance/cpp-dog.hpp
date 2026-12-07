@@ -1,0 +1,38 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <utility>
+
+#include "refuge.hpp"
+
+namespace refuge {
+
+// A C++ dog that Dart reaches through every interface it inherits.
+class CppDog final : public Dog {
+   public:
+    explicit CppDog(std::string name) : storedName(std::move(name)) {}
+
+    std::string name() override {
+        return storedName;
+    }
+
+    int32_t legs() override {
+        return 4;
+    }
+
+    std::string bark(int32_t times) override {
+        std::string text;
+
+        for (int32_t index = 0; index < times; ++index) {
+            text += index == 0 ? "woof" : " woof";
+        }
+
+        return text;
+    }
+
+   private:
+    std::string storedName;
+};
+
+}  // namespace refuge

@@ -1,6 +1,7 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 {% from "dart/async-provider.cpp.jinja" import provide_async %}
+{% macro base_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ profile.provide_name(owner, operation) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 #include {{ profile.header }}
 
 #include <polyglue/float-word.hpp>
@@ -53,17 +54,21 @@ class WordBridge {
 
 {% endfor %}
 {% for interface in plan.interfaces if interface.implementable_in("dart") %}
-{% for operation in interface.operations %}
+{% for operation in profile.operations(interface) %}
 {% if operation.async_contract %}
 {{ provide_async(operation, loop.index0, profile, packed_lists=profile.packed_lists(profile.glue)) -}}
 {% else %}
-{{ provide(operation, loop.index0, profile, "polyglue_dart", interface.identity ~ "." ~ operation.logical_name, packed_lists=profile.packed_lists(profile.glue)) -}}
+{# An inherited operation reaches the Dart implementation through its own index after the operations the interface declares. #}
+{{ provide(operation, loop.index0, profile, "polyglue_dart", profile.operation_label(interface, operation), packed_lists=profile.packed_lists(profile.glue), name=profile.provide_name(interface, operation)) -}}
 {% endif %}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+{% if interface.ancestors %}
+    {{ base_table(interface, interface.ancestors) }},
+{% endif %}
 {% for operation in interface.operations %}
-    {{ ("provide_" ~ operation.function) | camel }},
+    {{ profile.provide_name(interface, operation) }},
 {% endfor %}
 };
 
@@ -106,6 +111,17 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind
 
     const auto scope = attachment->scope();
     return polyglue_dart::Provider::bind(attachment, &scope, key, owner, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind);
+}
+
+{% endif %}
+{% if interface.ancestors and not interface.implementable_in("dart") %}
+// Reports whether a received reference of a base interface also advertises {{ interface.cpp_name }}, so Dart makes it the most derived proxy.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_supports_{{ interface.c_name }}(const polyglue_token* owner) {
+    if (owner == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    return polyglue_provider_supports(*owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
 }
 
 {% endif %}

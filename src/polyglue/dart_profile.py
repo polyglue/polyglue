@@ -119,7 +119,7 @@ DART_KEYWORDS = {
     "with",
     "yield",
 }
-RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "external", "factory", "get", "hashCode", "in", "is", "late", "noSuchMethod", "null", "operator", "required", "rethrow", "runtimeType", "set", "toString", "with", "yield"}
+RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "external", "factory", "get", "hashCode", "in", "is", "late", "nativeOwner", "noSuchMethod", "null", "operator", "required", "rethrow", "runtimeType", "set", "toString", "with", "yield"}
 
 
 class DartProfile:
@@ -190,11 +190,14 @@ class DartProfile:
         imported_interfaces = {name: interface for dependency in self.imports.values() for name, interface in dependency.interfaces.items()}
         imported_records = {name: record for dependency in self.imports.values() for name, record in dependency.records.items()}
         self.interfaces = imported_interfaces | {interface.c_name: interface for interface in plan.interfaces if not interface.statics_of}
+        self.local = [interface for interface in plan.interfaces if not interface.statics_of and not interface.callback]
         self.records = imported_records | {record.type.c_name: record for record in plan.records}
 
         for interface in plan.interfaces:
             if not interface.statics_of:
                 self.validate_references(interface, span)
+
+            self.validate_inheritance(interface, span)
 
             self.validate_streams(interface, span)
             self.validate_cancellation(interface, span)
@@ -211,6 +214,17 @@ class DartProfile:
 
         if reserved_constants:
             raise SemanticError("DART_NAME_COLLISION", f"Dart reserves the constant name: {reserved_constants[0]}", span)
+
+    # A Dart class that implements a derived interface also implements its bases, so a base Dart only calls cannot have a derived interface Dart implements.
+    def validate_inheritance(self, interface: NativeInterface, span: SourceSpan) -> None:
+        if not interface.ancestors:
+            return
+
+        if self.web:
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web interface inheritance, as {interface.cpp_name} declares, is not implemented", span)
+
+        if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
 
     # Dart listens to a stream an operation returns synchronously, reading each item before its event is cleared. An async start keeps its own result, a Dart implementation would have to produce the stream, and an item that holds a reference or a buffer would outlive its event, so these need another language.
     def validate_streams(self, interface: NativeInterface, span: SourceSpan) -> None:
@@ -283,6 +297,8 @@ class DartProfile:
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         plan = InstanceNaming.plan(plan)
+        # The adapters of one hierarchy name the host-facing types of the renamed plan.
+        self.local = [interface for interface in plan.interfaces if not interface.statics_of and not interface.callback]
         environment.filters["dart_default"] = self.default
         members = plan.enum_member_names
         paths = {"bindings.cpp": f"{module_file_stem(plan.module)}-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": f"dart/lib/{self.package}.dart", "bindings.dart": "dart/lib/src/service_registry.dart"}
@@ -315,7 +331,7 @@ class DartProfile:
             declaration = callback_template if interface.callback else interface_template
             adapter = callback_adapter_template if interface.callback else adapter_template
             add_output_file(files, f"dart/lib/src/{interface.c_name}.dart", declaration.render(interface=interface, profile=self), self.span)
-            add_output_file(files, f"dart/lib/src/{interface.c_name}_adapter.dart", adapter.render(interface=interface, profile=self), self.span)
+            add_output_file(files, f"dart/lib/src/{interface.c_name}_adapter.dart", adapter.render(interface=interface, profile=self, library=self.adapter_library(interface)), self.span)
 
         return files
 
@@ -464,11 +480,78 @@ class DartProfile:
         returns = [native_type for operation in operations for native_type in (operation.result.result_arguments or (operation.result,))]
         return returns + [argument.type for operation in operations for argument in operation.arguments]
 
-    # The interfaces whose references an interface's operations pass, each with whether Dart can implement it.
+    # The interfaces whose references an interface's operations pass, each with whether Dart can implement it. The interfaces an adapter library declares itself are left out.
     def referenced_interfaces(self, interface: NativeInterface) -> list[NativeInterface]:
         payloads = (native_type.optional_payload or native_type for native_type in DartProfile.operation_types(interface))
-        names = {payload.interface for payload in payloads if payload.interface and payload.interface != interface.c_name}
+        declared = {member.c_name for member in self.adapter_members(interface)}
+        names = {payload.interface for payload in payloads if payload.interface and payload.interface not in declared}
         return [self.interfaces[name] for name in sorted(names)]
+
+    # A derived interface's proxy and Dart implementation handle its own operations first, then each ancestor's from the direct base to the root, so one index names every operation the interface reaches.
+    @staticmethod
+    def operations(interface: NativeInterface) -> tuple[NativeOperation, ...]:
+        return interface.operations + tuple(operation for ancestor in interface.ancestors for operation in ancestor.operations)
+
+    # The provider entry of an inherited operation carries the derived interface's name, so the entries of one Dart implementation never clash with its base's.
+    @staticmethod
+    def provide_name(interface: NativeInterface, operation: NativeOperation) -> str:
+        if operation in interface.operations:
+            return camel_from_snake(f"provide_{operation.function}")
+
+        return camel_from_snake(f"provide_{interface.c_name}_{operation.function}")
+
+    # An inherited operation keeps the identity of the interface that declares it in its error details.
+    @staticmethod
+    def operation_label(interface: NativeInterface, operation: NativeOperation) -> str:
+        declaring = next(owner for owner in (interface, *interface.ancestors) if operation in owner.operations)
+        return f"{declaring.identity}.{operation.logical_name}"
+
+    # A call-only class extends the class of a call-only base, which Dart allows only inside the base's library, so the adapter of such an interface is a part of the adapter library of its topmost call-only ancestor.
+    def adapter_root(self, interface: NativeInterface) -> NativeInterface:
+        root = interface
+
+        for ancestor in interface.ancestors:
+            if not (self.call_only(root) and self.call_only(ancestor)):
+                break
+
+            root = ancestor
+
+        return root
+
+    # The adapters that are parts of an interface's adapter library.
+    def adapter_parts(self, interface: NativeInterface) -> list[NativeInterface]:
+        return [other for other in self.local if other.c_name != interface.c_name and self.adapter_root(other).c_name == interface.c_name]
+
+    def adapter_members(self, interface: NativeInterface) -> list[NativeInterface]:
+        root = self.adapter_root(interface)
+        return [root, *self.adapter_parts(root)]
+
+    # The imports of an adapter library come from every operation its members declare or inherit, as if one interface declared them all.
+    def adapter_library(self, interface: NativeInterface) -> NativeInterface:
+        members = self.adapter_members(interface)
+        operations = {operation.function: operation for member in members for operation in DartProfile.operations(member)}
+        statics = tuple(operation for member in members for operation in member.statics)
+        return replace(interface, operations=tuple(operations.values()), statics=statics)
+
+    # The call-only interfaces derived from an interface, deepest first, so a received reference becomes the most derived interface its provider advertises.
+    def adopted(self, interface: NativeInterface) -> list[NativeInterface]:
+        derived = [other for other in self.local if self.call_only(other) and any(ancestor.c_name == interface.c_name for ancestor in other.ancestors)]
+        return sorted(derived, key=lambda other: (-len(other.ancestors), other.cpp_name))
+
+    # The adapter libraries that declare the reference helpers of referenced interfaces, once each, because one library declares a whole call-only hierarchy.
+    def adapter_sources(self, referenced: list[NativeInterface]) -> list[str]:
+        return list(dict.fromkeys(self.source(self.adapter_root(other).c_name, "_adapter") for other in referenced))
+
+    # The libraries that declare the interfaces an interface's operations name. A call-only class lives in the adapter library of its hierarchy.
+    def declaration_sources(self, interface: NativeInterface) -> list[str]:
+        referenced = self.referenced_interfaces(interface)
+        implementable = [self.source(other.c_name) for other in referenced if not self.call_only(other)]
+        return implementable + self.adapter_sources([other for other in referenced if self.call_only(other)])
+
+    # The interfaces Dart implements that derive from an interface, deepest first, so a Dart object passed as a base binds through the most derived interface it implements and every view reaches the other language.
+    def bound(self, interface: NativeInterface) -> list[NativeInterface]:
+        derived = [other for other in self.local if other.implementable_in("dart") and any(ancestor.c_name == interface.c_name for ancestor in other.ancestors)]
+        return sorted(derived, key=lambda other: (-len(other.ancestors), other.cpp_name))
 
     # A call-only interface has no Dart implementation, and its adapter declares the type so only the generated proxy can extend it.
     @staticmethod
@@ -476,10 +559,12 @@ class DartProfile:
         return not interface.implementable_in("dart")
 
     # The adapter needs PolyGlueError and PolyGlueStatus when it dispatches to a Dart implementation or validates values.
+    # A proxy only reads the text an operation returns, which needs no status, while every text it writes is checked.
     def uses_errors(self, interface: NativeInterface) -> bool:
         types = DartProfile.operation_types(interface)
         dispatches = interface.implementable_in("dart")
-        return dispatches or bool(DartProfile.result_imports(interface)) or any(native_type.optional_payload for native_type in types) or DartProfile.checks_values(types)
+        checked = [native_type for operation in (*interface.operations, *interface.statics) for native_type in (*operation.result.result_arguments, *([] if operation.result.value_kind == "POLYGLUE_VALUE_UTF8" else [operation.result]), *(argument.type for argument in operation.arguments))]
+        return dispatches or bool(DartProfile.result_imports(interface)) or any(native_type.optional_payload for native_type in types) or DartProfile.checks_values(checked)
 
     # The adapter function behind a static operation, called from the static method on the interface type.
     @staticmethod

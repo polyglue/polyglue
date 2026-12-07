@@ -41,11 +41,11 @@ import 'dart:typed_data';
 {% for name in profile.model_imports(record.fields | map(attribute="type")) %}
 import '{{ web.source(name) if web_mode else profile.source(name) }}';
 {% endfor %}
-{% for referenced in profile.record_references(record) %}
-{% if not profile.call_only(referenced) %}
+{% for referenced in profile.record_references(record) if not profile.call_only(referenced) %}
 import '{{ profile.source(referenced.c_name) }}';
-{% endif %}
-import '{{ profile.source(referenced.c_name, "_adapter") }}';
+{% endfor %}
+{% for source in profile.adapter_sources(profile.record_references(record)) %}
+import '{{ source }}';
 {% endfor %}
 {% if required_fields | selectattr('type.value_kind', 'equalto', 'POLYGLUE_VALUE_BYTES') | list %}
 import 'package:polyglue_support/byte_equality.dart';
