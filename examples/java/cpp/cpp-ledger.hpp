@@ -79,7 +79,7 @@ class CppBank final : public Bank::Provider {
 
     void total(std::int64_t first, std::int64_t second, polyglue::Completion<std::int64_t> completion) override { (void)completion.complete(first + second); }
 
-    void fail(polyglue::Completion<std::int32_t> completion) override { (void)completion.fail(polyglue::Status::ProviderFailed); }
+    void fail(polyglue::Completion<std::int32_t> completion) override { (void)completion.fail(polyglue::Status::ProviderFailed, "The bank is offline"); }
 
    private:
     static inline std::atomic<std::int32_t> storedOpened{0};

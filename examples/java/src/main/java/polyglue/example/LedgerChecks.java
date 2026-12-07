@@ -103,7 +103,9 @@ public final class LedgerChecks {
     private static void verifyServices() throws InterruptedException, ExecutionException, TimeoutException {
         Bank bank = Bank.shared();
         check(bank.total(40, 2).get(5, TimeUnit.SECONDS) == 42L, "An async C++ result completes the Java future");
-        check(failure(bank.fail()) == PolyGlueStatus.ProviderFailed, "An async C++ failure fails the Java future with its status");
+        PolyGlueRuntimeError refused = error(bank.fail());
+        check(refused.status() == PolyGlueStatus.ProviderFailed, "An async C++ failure fails the Java future with its status");
+        check(refused.details() != null && "The bank is offline".equals(refused.details().message()), "An async C++ failure carries its message to Java");
 
         check(!ServiceRegistry.contains(Clock.class) && JavaClock.created() == 0, "Nothing creates the named clock before a call reaches its slot");
         check(Checks.verifyClock() == 1, "The first C++ call creates the Java clock the IDL names and waits for its async answer");
@@ -159,13 +161,16 @@ public final class LedgerChecks {
         }
     }
 
-    private static PolyGlueStatus failure(CompletableFuture<?> future) throws InterruptedException, TimeoutException {
+    private static PolyGlueRuntimeError error(CompletableFuture<?> future) throws InterruptedException, TimeoutException {
         try {
             future.get(5, TimeUnit.SECONDS);
-            return PolyGlueStatus.Ok;
         } catch (ExecutionException error) {
-            return error.getCause() instanceof PolyGlueRuntimeError ? ((PolyGlueRuntimeError) error.getCause()).status() : PolyGlueStatus.InternalError;
+            if (error.getCause() instanceof PolyGlueRuntimeError failure) {
+                return failure;
+            }
         }
+
+        throw new IllegalStateException("Expected a PolyGlue failure");
     }
 
     private static void check(boolean condition, String message) {
