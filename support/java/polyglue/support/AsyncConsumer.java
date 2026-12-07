@@ -1,5 +1,6 @@
 package polyglue.support;
 
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -60,7 +61,7 @@ public final class AsyncConsumer<T> {
         int status = starter.start(token, consumer);
 
         if (status != 0) {
-            consumer.complete(status);
+            consumer.complete(status, null, null, null);
         }
 
         return consumer.storedCall;
@@ -80,13 +81,14 @@ public final class AsyncConsumer<T> {
         }
     }
 
-    // Native code calls this once, after the operation ends, so the call releases its source and token before the future completes.
-    void complete(int status) {
+    // Native code calls this once, after the operation ends, so the call releases its source and token before the future completes. A failure carries the operation, phase and message the failing side published, or null parts when it published none.
+    void complete(int status, byte[] operation, byte[] phase, byte[] message) {
         storedCall.release(false);
         nativeReleaseToken(storedToken);
 
         if (status != 0) {
-            storedCall.completeExceptionally(new PolyGlueRuntimeError(PolyGlueStatus.of(status)));
+            final PolyGlueErrorDetails details = operation != null && phase != null && message != null ? new PolyGlueErrorDetails(new String(operation, StandardCharsets.UTF_8), new String(phase, StandardCharsets.UTF_8), new String(message, StandardCharsets.UTF_8)) : null;
+            storedCall.completeExceptionally(new PolyGlueRuntimeError(PolyGlueStatus.of(status), details));
             return;
         }
 
