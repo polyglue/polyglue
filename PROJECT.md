@@ -2989,6 +2989,8 @@ Status (Objective-C): a declared `CancellationToken` is a `PolyGlueObjcCancellat
 
 Status (Kotlin): a `CancellationToken` parameter maps to `polyglue.support.CancellationToken`, which observes without cancel authority, and `CancellationSource` owns the right to cancel. A Kotlin caller lends its token for the call, a Kotlin implementation of a synchronous operation receives it lent and may retain it, and Kotlin cannot implement an async operation that declares a token because it observes coroutine cancellation. Suspend functions need no cancellable-start companion.
 
+Status (Dart): a `CancellationToken` parameter maps to `CancellationToken` from `polyglue_support`, which observes without cancel authority, and `CancellationSource` owns the right to cancel. Both hold their native handle with a `NativeFinalizer` and an idempotent `release()`, and a call copies the token into its words while the Dart parameter keeps it alive, so a sync call observes it and an async start retains it. Dart implementations that receive a token and Dart Web tokens are planned.
+
 ### 13.4 Callbacks
 
 ```text

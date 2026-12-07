@@ -1006,6 +1006,34 @@ await for (final walk in kennel.walks(5)) {
 
 This comes from [streams_check.dart](../../examples/dart/streams/streams_check.dart).
 
+### Cancellation Tokens
+
+A `CancellationToken` parameter takes a `CancellationToken` from the package. A `CancellationSource` owns the right to cancel: create a token with `token()` and cancel once with `cancel()`.
+
+📄 **IDL · Describe a Clinic That Checks Its Token**
+
+```idl
+interface Clinic +cpp {
+    static create(): Clinic;
+    checkup(name: string, cancellation: CancellationToken): string;
+    async treat(name: string, cancellation: CancellationToken): string;
+}
+```
+
+🎯 **Dart · Cancel a Treatment With a Cancellation Source**
+
+```dart
+final source = CancellationSource();
+final treatment = Clinic.create().treat('rex', source.token());
+source.cancel();
+```
+
+- A call with a token that is already cancelled never enters the implementation and throws a `PolyGlueError` with `PolyGlueStatus.cancelled`. Cancelling while an async call waits ends it the same way.
+- `isCancelled` tells whether the source cancelled. A token never cancels by itself.
+- The collector frees a source and a token when nothing refers to them. `release()` frees one at once, a second call does nothing and a later use throws `PolyGlueStatus.staleHandle`. Releasing a source never cancels, and its tokens keep observing it.
+
+This comes from [cancellation_check.dart](../../examples/dart/cancellation/cancellation_check.dart).
+
 ### Results
 
 `Result<T, E>` becomes `Result<T, E>`, and `Result<void, E>` becomes `VoidResult<E>`. Check `isSuccess` before you read `value` or `error`. This comes from the [login example](../../examples/login/login.idl).
@@ -1088,7 +1116,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Instances of a generic record defined in another module.
 - Streams returned by async operations, streams that a Dart implementation returns, and streams of interface references or buffers.
 - `DataView`, `MutableDataView` and `DataRef`.
-- `CancellationToken`.
+- A `CancellationToken` received by a Dart implementation, and cancellation tokens in Dart Web.
 - Async static operations.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.

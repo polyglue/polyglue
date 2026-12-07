@@ -5532,6 +5532,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 #### Progress
 
+- 2026-12-07: Dart passes cancellation tokens to native implementations in sync and async calls, with `CancellationSource` and `CancellationToken` in the support package, proven by `examples/dart/cancellation` in the Dart workflow. Dart implementations that receive tokens and Dart Web tokens remain.
 - 2026-12-07: Dart generates optional and `bytes` constants, checked by `examples/dart/constants` in the Dart workflow.
 - 2026-12-07: Dart Native listens to streams that synchronous operations of native implementations return, proven by `examples/dart/streams` in the Dart workflow. Streams from async operations, Dart implementations that return streams, streams of interfaces or buffers and Dart Web streams remain.
 

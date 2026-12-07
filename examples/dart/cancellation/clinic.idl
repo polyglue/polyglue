@@ -1,0 +1,8 @@
+/// The clinic is implemented in C++, and Dart passes it cancellation tokens.
+interface Clinic +cpp {
+    static create(): Clinic;
+    checkup(name: string, cancellation: CancellationToken): string;
+    async treat(name: string, cancellation: CancellationToken): string;
+    waiting(): bool;
+    drop(): void;
+}

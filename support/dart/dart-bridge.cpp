@@ -1,4 +1,5 @@
 #include <polyglue/async.h>
+#include <polyglue/cancellation.h>
 #include <polyglue/service.h>
 #include <polyglue/stream.h>
 
@@ -242,6 +243,49 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stre
 // A NativeFinalizer calls this when the collector drops a stream that Dart never listened to, so its producer stops. It runs without the isolate, so it only releases the source and frees its token.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_stream_finalize(void* token) {
     (void)polyglue_stream_release(*static_cast<polyglue_token*>(token));
+    std::free(token);
+}
+
+// A cancellation source belongs to the process runtime, so Dart creates one without a context of its own.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_source_create(polyglue_token* source) {
+    if (source == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    polyglue_token context{};
+    const auto status = polyglue_runtime_context(&context);
+    return status != POLYGLUE_OK ? status : polyglue_cancel_source_create(context, source);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_source_token(const polyglue_token* source, polyglue_token* token) {
+    return source == nullptr || token == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_source_token(*source, token);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_source_request(const polyglue_token* source) {
+    return source == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_source_request(*source);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_source_release(const polyglue_token* source) {
+    return source == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_source_release(*source);
+}
+
+// A NativeFinalizer calls this when the collector drops a source Dart never released. Releasing a source never cancels it.
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_cancel_source_finalize(void* source) {
+    (void)polyglue_cancel_source_release(*static_cast<polyglue_token*>(source));
+    std::free(source);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_token_requested(const polyglue_token* token, std::uint8_t* requested) {
+    return token == nullptr || requested == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_token_requested(*token, requested);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_token_release(const polyglue_token* token) {
+    return token == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_token_release(*token);
+}
+
+// A NativeFinalizer calls this when the collector drops a token Dart never released.
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_cancel_token_finalize(void* token) {
+    (void)polyglue_cancel_token_release(*static_cast<polyglue_token*>(token));
     std::free(token);
 }
 

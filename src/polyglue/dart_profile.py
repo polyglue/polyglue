@@ -197,6 +197,7 @@ class DartProfile:
                 self.validate_references(interface, span)
 
             self.validate_streams(interface, span)
+            self.validate_cancellation(interface, span)
 
         # A packed list element that holds interface references would need the exchange of its call, so Dart rejects it.
         if any(native_type.record_element.captures_providers for native_type in DartProfile.record_lists(plan) if native_type.record_element is not None):
@@ -232,6 +233,22 @@ class DartProfile:
 
             if element.captures_providers or element.captures_buffers or element.buffer:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart streams of interface references or buffers, as {name} returns, are not implemented", span)
+
+    # Dart passes a token to an implementation in another language, which observes it during the call or retains it for an async operation. A Dart implementation would receive a token that native code lends for one call, which is not implemented.
+    def validate_cancellation(self, interface: NativeInterface, span: SourceSpan) -> None:
+        provided = interface.operations if interface.implementable_in("dart") else ()
+
+        for operation in (*interface.operations, *interface.statics):
+            if not any(argument.type.cancellation for argument in operation.arguments):
+                continue
+
+            name = f"{interface.cpp_name}.{operation.cpp_name}"
+
+            if self.web:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web cancellation tokens, as {name} takes, are not implemented", span)
+
+            if operation in provided:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart cannot implement {name}, because receiving a CancellationToken in Dart is not implemented. Mark the interface with the language that implements it", span)
 
     # Dart receives a reference only to an interface it calls, because a received reference needs the explicit close that only call-only types declare. It may pass and return references to any interface.
     def validate_references(self, interface: NativeInterface, span: SourceSpan) -> None:
@@ -352,7 +369,7 @@ class DartProfile:
     @staticmethod
     def type_imports(types: Iterable[NativeType]) -> list[str]:
         nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
-        return sorted({TEMPORAL_TYPES[item.temporal][1] for item in nested if item.temporal} | {"polyglue_uuid" for item in nested if item.uuid})
+        return sorted({TEMPORAL_TYPES[item.temporal][1] for item in nested if item.temporal} | {"polyglue_uuid" for item in nested if item.uuid} | {"cancellation" for item in nested if item.cancellation})
 
     # The date and time wrappers the package exports, because a declaration of the module names them.
     def exported_types(self, plan: NativePlan) -> list[str]:
@@ -602,6 +619,9 @@ class DartProfile:
         if native_type.stream_element is not None:
             return f"Stream<{self.type(native_type.stream_element)}>"
 
+        if native_type.cancellation:
+            return "CancellationToken"
+
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
             error_type = self.type(failure)
@@ -708,7 +728,7 @@ class DartProfile:
             word = f"{value}.daysSinceEpoch" if native_type.temporal == "date" else f"{value}.encode()"
             return f"{words}[{offset}] = {word}"
 
-        if native_type.uuid:
+        if native_type.uuid or native_type.cancellation:
             return f"{value}.encode({words}, {offset})"
 
         if native_type.array_element is not None:
