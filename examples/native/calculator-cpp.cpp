@@ -8,7 +8,7 @@
 #include <string_view>
 #include <utility>
 
-#include "calculator-fixture.h"
+#include "calculator-handover.h"
 #include "calculator.hpp"
 
 namespace calculator {
@@ -38,27 +38,15 @@ class CalculatorImplementation final : public Calculator {
 
 // The C++ calculator and then the C calculator take the service slot, and the other language calls each one there.
 int main() {
-    const auto key = calculator_calculator_service_key();
     unsigned destructions = 0;
     const auto implementation = std::make_shared<calculator::CalculatorImplementation>(destructions);
     polyglue::ServiceRegistry::set<calculator::Calculator>(implementation);
 
-    polyglue_token cppTicket{};
-
-    if (polyglue_service_get(key, &cppTicket) != POLYGLUE_OK) {
+    if (check_c_calculator_caller() != 0 || implementation->resets != 1) {
         return EXIT_FAILURE;
     }
 
-    check_c_consumer(cppTicket);
-
-    if (implementation->resets != 1 || polyglue_provider_release(cppTicket) != POLYGLUE_OK) {
-        return EXIT_FAILURE;
-    }
-
-    polyglue_token context{};
-    polyglue_token cTicket{};
-
-    if (polyglue_runtime_context(&context) != POLYGLUE_OK || bind_c_fixture(context, &destructions, &cTicket) != POLYGLUE_OK || polyglue_service_set(key, cTicket) != POLYGLUE_OK || polyglue_provider_release(cTicket) != POLYGLUE_OK) {
+    if (set_c_calculator_service(&destructions) != 0) {
         return EXIT_FAILURE;
     }
 

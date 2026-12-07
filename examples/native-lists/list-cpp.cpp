@@ -1,11 +1,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <polyglue/service-registry.hpp>
 
 #include "list-fixture.h"
+#include "list-handover.h"
 #include "lists.hpp"
-
-#include <polyglue/service-registry.hpp>
 
 #define CHECK(condition)                                                                            \
     do {                                                                                            \
@@ -48,28 +48,17 @@ class ListStore final : public lists::Store::Provider {
 using lists::check::ListStore;
 
 int main() {
-    // The C fixture takes C tickets, so the check passes it the runtime context and the service ticket of each implementation.
-    const auto key = lists_store_service_key();
+    // The C callers reach the C store directly and the C++ store through the service slot.
     const auto cppStore = std::make_shared<ListStore>();
-    polyglue_token context{};
-    polyglue_token cOwner{};
-    polyglue_token cppOwner{};
-    CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
-    CHECK(bind_c_list_store(context, &cOwner) == POLYGLUE_OK);
+    bind_c_list_handover();
     polyglue::ServiceRegistry::set<lists::Store>(cppStore);
-    CHECK(polyglue_service_get(key, &cppOwner) == POLYGLUE_OK);
-
-    check_c_list_consumer(cOwner);
-    check_c_list_consumer(cppOwner);
-    check_c_list_capture(context, cOwner);
-    check_c_scalar_lists(context, cOwner);
-    check_c_scalar_lists(context, cppOwner);
+    check_c_list_callers();
 
     const ListStore::Names names{std::string("a\0b", 3), ""};
     const ListStore::Bytes blobs{{0xff, 0}, {}, {0xff, 0}};
     for (const auto cProvider : {true, false}) {
         if (cProvider) {
-            CHECK(polyglue_service_set(key, cOwner) == POLYGLUE_OK);
+            set_c_list_store_service();
         } else {
             polyglue::ServiceRegistry::set<lists::Store>(cppStore);
         }
@@ -117,6 +106,5 @@ int main() {
     }
 
     polyglue::ServiceRegistry::clear<lists::Store>();
-    CHECK(polyglue_provider_release(cOwner) == POLYGLUE_OK);
-    CHECK(polyglue_provider_release(cppOwner) == POLYGLUE_OK);
+    release_c_list_store();
 }

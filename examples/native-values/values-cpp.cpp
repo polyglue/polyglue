@@ -1,22 +1,15 @@
 #include <cstdint>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <vector>
 
-#include <polyglue/service-registry.hpp>
-
 #include "messages.hpp"
-#include "values-fixture.h"
-#include "values-interop.h"
+#include "values-handover.h"
 
 int main() {
     // The C store and then the C++ store take the service slot, and the other language calls each one there.
-    polyglue_token context{};
-    polyglue_token cOwner{};
-    polyglue_token cppOwner{};
     value_fixture fixture{};
-    REQUIRE(polyglue_runtime_context(&context) == POLYGLUE_OK);
-    REQUIRE(bind_c_store(context, &fixture, &cOwner) == POLYGLUE_OK);
-    REQUIRE(polyglue_service_set(messages_store_service_key(), cOwner) == POLYGLUE_OK);
+    set_c_store_service(&fixture);
 
     auto consumer = polyglue::ServiceRegistry::get<messages::Store>();
     const std::string text("\xc3\xa9\x00\xf0\x9f\x92\xa1", 7);
@@ -39,9 +32,7 @@ int main() {
         REQUIRE(error.status() == polyglue::Status::InvalidArgument);
     }
 
-    REQUIRE(set_cpp_value_store_service() == POLYGLUE_OK);
-    REQUIRE(get_value_store_service(&cppOwner) == POLYGLUE_OK);
-    check_c_values(cppOwner);
+    check_cpp_store_from_c();
 
     auto cppConsumer = polyglue::ServiceRegistry::get<messages::Store>();
 
@@ -52,8 +43,6 @@ int main() {
         REQUIRE(error.status() == polyglue::Status::InvalidDescriptor);
     }
 
-    REQUIRE(polyglue_provider_release(cOwner) == POLYGLUE_OK);
-    REQUIRE(polyglue_provider_release(cppOwner) == POLYGLUE_OK);
     consumer.reset();
     cppConsumer.reset();
     polyglue::ServiceRegistry::clear<messages::Store>();

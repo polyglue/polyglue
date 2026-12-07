@@ -61,21 +61,21 @@ class RegistryExample {
         }
     }
 
-    static polyglue_status failure(auto&& action) {
+    static polyglue::Status failure(auto&& action) {
         try {
             action();
         } catch (const polyglue::RuntimeError& error) {
-            return polyglue::StatusCode::code(error.status());
+            return error.status();
         }
 
-        return POLYGLUE_OK;
+        return polyglue::Status::Ok;
     }
 
     // A service obtained before any layer sets it reaches whichever implementation was set last, and clearing never restores an earlier one.
     void lastSetWins() {
         const auto device = polyglue::ServiceRegistry::get<DeviceService>();
         check(!polyglue::ServiceRegistry::contains<DeviceService>());
-        check(failure([&] { device->deviceName(); }) == POLYGLUE_MISSING_SERVICE);
+        check(failure([&] { device->deviceName(); }) == polyglue::Status::MissingService);
 
         polyglue::ServiceRegistry::set<DeviceService>(std::make_shared<BatteryDevice>("core"));
         check(polyglue::ServiceRegistry::contains<DeviceService>());
@@ -85,7 +85,7 @@ class RegistryExample {
         check(device->deviceName() == "platform");
 
         polyglue::ServiceRegistry::clear<DeviceService>();
-        check(failure([&] { device->deviceName(); }) == POLYGLUE_MISSING_SERVICE);
+        check(failure([&] { device->deviceName(); }) == polyglue::Status::MissingService);
     }
 
     // Observers hear every set, clear and notify, and read the new data through the service's methods.

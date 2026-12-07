@@ -7,6 +7,7 @@
 #include <variant>
 
 #include "replies.hpp"
+#include "responses-c.h"
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -80,14 +81,8 @@ int main() {
     }
 
     // The C ABI checks each value that reaches it, so C callers get the same validation as the generated proxy.
-    polyglue_token owner{};
-    CHECK(polyglue_service_get(replies_service_service_key(), &owner) == POLYGLUE_OK);
-    replies_flag invalid{};
-    invalid.tag = 9;
-    replies_flag result{};
-    CHECK(replies_service_toggle(owner, invalid, &result, nullptr) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(check_c_replies_caller() == 0);
 
-    CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     polyglue::ServiceRegistry::clear<replies::Service>();
     std::puts("Variants passed");
 }

@@ -2,13 +2,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <polyglue/service-registry.hpp>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "readings-c.h"
 #include "telemetry.hpp"
-
-#include <polyglue/service-registry.hpp>
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -71,8 +71,8 @@ class Sensor final : public telemetry::Sensor {
 
 }  // namespace telemetry::check
 
-using telemetry::check::Sensor;
 using telemetry::check::producerCancelled;
+using telemetry::check::Sensor;
 
 int main() {
     polyglue::ServiceRegistry::set<telemetry::Sensor>(std::make_shared<Sensor>());
@@ -132,13 +132,7 @@ int main() {
     }
 
     // A C producer offers through the C ABI, which rejects an undeclared enum value.
-    polyglue_token context{};
-    polyglue_token producer{};
-    polyglue_token source{};
-    CHECK(polyglue_runtime_context(&context) == POLYGLUE_OK);
-    CHECK(polyglue_stream_create(context, 1, &producer, &source) == POLYGLUE_OK);
-    CHECK(telemetry_stream_unit_offer(producer, 9) == POLYGLUE_INVALID_ARGUMENT);
-    CHECK(polyglue_stream_release(producer) == POLYGLUE_OK && polyglue_stream_release(source) == POLYGLUE_OK);
+    CHECK(check_c_unit_offer() == 0);
 
     polyglue::ServiceRegistry::clear<telemetry::Sensor>();
     CHECK(producerCancelled);

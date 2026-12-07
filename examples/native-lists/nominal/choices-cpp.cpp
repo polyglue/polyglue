@@ -1,16 +1,16 @@
 #include <cstdlib>
 #include <memory>
+#include <polyglue/service-registry.hpp>
 #include <vector>
 
 #include "choices-fixture.h"
+#include "choices-handover.h"
 #include "nominal-lists.hpp"
 
-#include <polyglue/service-registry.hpp>
-
-using nominal_lists::Sharing;
-using nominal_lists::Choices;
 using nominal_lists::Availability;
+using nominal_lists::Choices;
 using nominal_lists::Selection;
+using nominal_lists::Sharing;
 
 namespace nominal_lists::check {
 
@@ -64,28 +64,18 @@ class ChoicesClient {
 
 }  // namespace nominal_lists::check
 
-using nominal_lists::check::CppChoices;
 using nominal_lists::check::ChoicesClient;
+using nominal_lists::check::CppChoices;
 
-// The C fixture takes C tickets, so the check passes it the runtime context and the service ticket of each implementation.
+// C sets its choices first and C++ calls them, then C++ sets its own and C calls them.
 int main() {
-    const auto key = nominal_lists_choices_service_key();
-    polyglue_token context{};
-    polyglue_token cOwner{};
-    polyglue_token cppOwner{};
-
-    if (polyglue_runtime_context(&context) != POLYGLUE_OK || bind_c_choices(context, &cOwner) != POLYGLUE_OK || polyglue_service_set(key, cOwner) != POLYGLUE_OK) {
+    if (set_c_choices_service() != 0) {
         return EXIT_FAILURE;
     }
 
     ChoicesClient::verify();
     polyglue::ServiceRegistry::set<Choices>(std::make_shared<CppChoices>());
-
-    if (polyglue_service_get(key, &cppOwner) != POLYGLUE_OK) {
-        return EXIT_FAILURE;
-    }
-
-    check_c_choices(context, cppOwner, nullptr);
+    const auto checked = check_c_choices_caller();
     polyglue::ServiceRegistry::clear<Choices>();
-    return polyglue_provider_release(cOwner) == POLYGLUE_OK && polyglue_provider_release(cppOwner) == POLYGLUE_OK ? EXIT_SUCCESS : EXIT_FAILURE;
+    return checked == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
