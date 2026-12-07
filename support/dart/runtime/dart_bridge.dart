@@ -18,6 +18,7 @@ part 'async_jobs.dart';
 part 'callback_root.dart';
 part 'dart_byte_values.dart';
 part 'implementation_creation.dart';
+part 'isolate_anchor.dart';
 part 'provider_owner.dart';
 
 typedef _InvokeNative = Uint32 Function(Uint32, Uint32, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
@@ -100,7 +101,7 @@ final class DartBridge {
   static final _finalizers = <int, NativeFinalizer>{};
 
   // An isolate that ends without close still holds its slots, so a finalizer on an object the isolate keeps until it ends closes the attachment when its isolate group shuts down.
-  static final _anchors = <Object>{};
+  static final _anchors = <_IsolateAnchor>{};
 
   final DynamicLibrary _library;
   final _verified = <String>{};
@@ -126,7 +127,7 @@ final class DartBridge {
   // Releases a reference the collector dropped before it was released, so an application never has to release one itself.
   late final NativeFinalizer _finalizer;
   late final NativeFinalizer _isolateEnd;
-  final _anchor = Object();
+  final _anchor = _IsolateAnchor();
   late final int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>) _retain;
   late final int Function(Pointer<DartAttachment>) _detach;
   late final int Function(Pointer<DartAttachment>) _closeServices;
