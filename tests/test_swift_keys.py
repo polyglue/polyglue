@@ -56,3 +56,10 @@ def test_swift_support_helpers_do_not_reserve_user_type_names(tmp_path):
     assert "public struct Error: Swift.Sendable" in source and "public struct PolyGlueValue: Swift.Sendable" in source
     assert "PolyGlueSupport.Values.text(" in source and "Swift.Unmanaged.passRetained(storage as Swift.AnyObject)" in source
     assert "PolyGlueValue." not in source.replace("public struct PolyGlueValue", "").replace("-> PolyGlueValue", "")
+
+
+def test_a_module_whose_only_foundation_use_is_uuid_imports_foundation(tmp_path):
+    source = generate(tmp_path, "interface Orders { id(): uuid; }")
+
+    assert "import Foundation\n" in source
+    assert "Foundation.UUID" in source

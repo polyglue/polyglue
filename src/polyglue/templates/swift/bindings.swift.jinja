@@ -159,9 +159,7 @@ package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op
     }
 }
 {% endmacro %}
-{% if plan.has_owned_values or plan.uses_buffers or plan.constants | map(attribute="type") | selectattr("value_kind", "eq", "POLYGLUE_VALUE_BYTES") | list or plan.constants | map(attribute="type.optional_payload") | select | selectattr("value_kind", "eq", "POLYGLUE_VALUE_BYTES") | list %}
 import Foundation
-{% endif %}
 import polyglue
 import PolyGlue
 import {{ swift_module }}NativeABI
