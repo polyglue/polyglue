@@ -70,7 +70,7 @@ def test_apple_targets_map_a_uuid_to_foundation(tmp_path):
 
 
 def test_a_bundle_without_uuid_imports_no_uuid_helpers(tmp_path):
-    other = Path(__file__).resolve().parents[1] / "examples/wasm/module.yaml"
+    other = Path(__file__).resolve().parents[1] / "examples/wasm/fixture.yaml"
     bundle = tmp_path / "plain"
     Compiler.from_file(other).generate("wasm", bundle)
 

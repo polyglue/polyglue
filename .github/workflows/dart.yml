@@ -49,8 +49,9 @@ jobs:
           uv sync --locked
           work="$PWD/build/dart"
           mkdir -p "$work/app/bin"
-          uv run --locked polyglue generate --target dart --config examples/wasm/module.yaml --output "$work/bundle"
-          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DCMAKE_BUILD_TYPE=Release
+          uv run --locked polyglue generate --target dart --config examples/wasm/fixture.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/wasm/fixture.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           dart format --page-width=320 examples/dart support/dart/runtime && git diff --exit-code -- examples/dart support/dart/runtime
           dart pub get --offline --directory "$work/bundle/dart"

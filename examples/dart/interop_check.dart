@@ -7,8 +7,6 @@ import 'checking_provider.dart';
 
 typedef _ServiceNative = Uint32 Function();
 typedef _ServiceCall = int Function();
-typedef _AttachedNative = Uint32 Function(Pointer<DartAttachment>);
-typedef _AttachedCall = int Function(Pointer<DartAttachment>);
 
 void check(bool condition, String message) {
   if (!condition) {
@@ -29,9 +27,8 @@ void rejects(PolyGlueStatus status, void Function() operation) {
 
 // A new isolate attaches to the app binary on its own first call. The main isolate closed, which cleared the slot it set.
 Future<BigInt> verifyWorker() async {
-  final setNative = PolyGlue.library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_set_native');
   check(!ServiceRegistry.contains<Probe>(), 'Closing PolyGlue clears the slots Dart set');
-  check(setNative() == 0, 'C++ sets the probe for the worker isolate');
+  ArithmeticFixture.setNative();
 
   try {
     return ServiceRegistry.get<Probe>().select((BigInt.one << 64) - BigInt.one);
@@ -84,8 +81,6 @@ void verifyNativeProbe(Probe proxy, BigInt signedMin, BigInt signedMax, BigInt u
 Future<void> main() async {
   await PolyGlue.load();
   final library = PolyGlue.library;
-  final setNative = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_set_native');
-  final verifyFromNative = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_service_verify');
   final foreignCall = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_foreign_call');
   final mismatch = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>('polyglue_dart_check_contract_arithmetic');
   check(mismatch(0, 0, 0, 0) == 6, 'A mismatched artifact contract must fail');
@@ -103,7 +98,7 @@ Future<void> main() async {
   final probe = ServiceRegistry.get<Probe>();
   rejects(PolyGlueStatus.missingService, probe.reset);
 
-  check(setNative() == 0, 'C++ sets the service');
+  ArithmeticFixture.setNative();
   await waitFor(() => signals == 2, 'The C++ set must signal observers');
   verifyNativeProbe(probe, signedMin, signedMax, unsignedMax);
 
@@ -112,14 +107,14 @@ Future<void> main() async {
   check(ServiceRegistry.contains<Probe>(), 'The Dart probe fills the slot');
   probe.reset();
   check(provider.resets == 1, 'Dart reaches its own service through the slot');
-  check(verifyFromNative(PolyGlue.attachment) == 0, 'C++ reaches the Dart service while Dart calls into native code');
+  ArithmeticFixture.verify();
   check(provider.resets == 2, 'The C++ call must reach the Dart service');
   check(foreignCall() != 0 && provider.resets == 2, 'A foreign thread must never enter the Dart service');
 
   ServiceRegistry.notify<Probe>();
   await waitFor(() => signals == 4, 'Notify must signal observers');
 
-  check(setNative() == 0, 'C++ replaces the service');
+  ArithmeticFixture.setNative();
   await waitFor(() => signals == 5, 'The second C++ set must signal observers');
   check(probe.select(unsignedMax) == signedMax, 'Every caller reaches the latest implementation');
 

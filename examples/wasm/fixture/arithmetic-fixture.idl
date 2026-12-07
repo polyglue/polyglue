@@ -1,4 +1,4 @@
-/// Test fixture for the managed checks. C++ implements it, and JavaScript calls it directly.
+/// Test fixture for the managed checks. C++ implements it, and Dart and JavaScript call it directly.
 interface ArithmeticFixture +cpp {
     /// Sets the C++ probe as the probe service, as a C++ core does at startup.
     static setNative(): void;

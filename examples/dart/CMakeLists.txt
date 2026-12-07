@@ -73,7 +73,7 @@ elseif(POLYGLUE_NOMINAL_SAMPLE)
 else()
     set(fixture arithmetic-dart)
     set(fixture_module arithmetic)
-    set(fixture_sources arithmetic-fixture.cpp ../native/arithmetic-providers.c)
+    set(fixture_sources arithmetic-fixture.cpp ../wasm/fixture/arithmetic-fixture.cpp ../native/arithmetic-providers.c "${POLYGLUE_CPP_BUNDLE}/${fixture_module}.cpp")
     set(fixture_include ../native)
 
     # The bridge must reject an app binary built for another ABI: one reports an older version and the other a different token size. Each has the app binary's name in its own folder, so the check finds it exactly as an app finds the real one.
