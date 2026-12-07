@@ -468,6 +468,26 @@ class DartProfile:
         # The reference writer and reader of an interface without async operations, or of one Dart only calls, take the exchange.
         return (not interface.pure_static and (not interface.has_async or DartProfile.call_only(interface))) or any(DartProfile.exchanges(operation) for operation in (*interface.operations, *interface.statics))
 
+    # A codec that reads or writes a call word itself needs the index operator of dart:ffi. Text, bytes, lists, records and references go through helpers, and a uuid is written by its own method but read by index.
+    @staticmethod
+    def indexes_words(native_type: NativeType, reading: bool) -> bool:
+        if native_type.c_name == "void":
+            return False
+
+        if native_type.optional_payload is not None or native_type.result_arguments:
+            return True
+
+        if native_type.uuid:
+            return reading
+
+        return not (native_type.record_element is not None or native_type.set_key is not None or native_type.array_element is not None or native_type.list_element is not None or native_type.value_kind or native_type.interface or native_type.record)
+
+    # An interface with only static operations imports dart:ffi only when one of its calls indexes a call word.
+    @staticmethod
+    def static_words(interface: NativeInterface) -> bool:
+        arguments = any(DartProfile.indexes_words(argument.type, False) for operation in interface.statics for argument in operation.arguments)
+        return arguments or any(DartProfile.indexes_words(operation.result, True) for operation in interface.statics)
+
     @staticmethod
     def result_imports(interface: NativeInterface) -> list[str]:
         successes = [operation.result.result_arguments[0] for operation in interface.operations if operation.result.result_arguments]

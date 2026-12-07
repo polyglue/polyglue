@@ -432,7 +432,7 @@ PURE_STATIC = "interface CalculatorFixture +cpp { static setService(): void; sta
         ("kotlin", "kotlin/app/fix/CalculatorFixture.kt", ("public object CalculatorFixture {",), ("companion", "AutoCloseable")),
         ("kotlin", "kotlin/app/fix/CalculatorFixtureBinding.kt", ("private external fun nativeStatic(",), ("nativeGet", "Proxy", "ServiceRegistry")),
         ("kotlin", "fix-kotlin.cpp", ("CalculatorFixtureBinding_nativeStatic",), ("CalculatorFixtureBinding_nativeGet", "service_key")),
-        ("dart", "dart/lib/src/fix_calculator_fixture_adapter.dart", ("static int verify() => polyglueStaticCalculatorFixtureVerify();",), ("_Proxy", "void release();", "import 'dart:ffi';", "polyglue_exchange.dart")),
+        ("dart", "dart/lib/src/fix_calculator_fixture_adapter.dart", ("static int verify() => polyglueStaticCalculatorFixtureVerify();", "import 'dart:ffi';"), ("_Proxy", "void release();", "polyglue_exchange.dart")),
         ("dart", "dart/lib/src/service_registry.dart", (), ("CalculatorFixture",)),
         ("dart", "fix-dart.cpp", ("polyglue_dart_invoke_fix_calculator_fixture_verify",), ("polyglue_dart_service_get_fix_calculator_fixture",)),
         ("wasm", "fix.mjs", ("export const CalculatorFixture = globalThis.Object.freeze({", "_polyglue_wasm_static_fix_calculator_fixture_verify"), ("polyglueProxyCalculatorFixture", "polyglueServiceKey]")),
