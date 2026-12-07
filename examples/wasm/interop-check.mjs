@@ -79,7 +79,7 @@ async function verifyServices({ ArithmeticFixture, Probe, Integers, Sample, Poly
     rejects(() => services.get(Integers), (error) => error instanceof TypeError);
 }
 
-export async function verifyInterop(generated, wasm, createModule) {
+export async function verifyInterop(generated) {
     await verifyServices(generated);
     const { ArithmeticFixture, Probe, Integers, Sample, PolyGlueError, PolyGlueStatus, ServiceRegistry: services } = generated;
     const hasStatus = (status) => (error) => error instanceof PolyGlueError && error.status === status;
@@ -87,47 +87,9 @@ export async function verifyInterop(generated, wasm, createModule) {
     const signedMin = -(1n << 63n);
     const signedMax = (1n << 63n) - 1n;
     const highBit = 1n << 63n;
-    let destroyed = 0;
-
-    // The bridge reads its host functions from the module at each call, so the check counts the providers native code destroys.
-    const drop = wasm.polyglueDrop;
-    wasm.polyglueDrop = (key) => {
-        drop(key);
-        destroyed += 1;
-    };
-    const other = await createModule({});
-
-    check(wasm[generated.polyglueContract.entry](0n, 0n, 0n, 0n) === 6, "The compiled adapter must reject a foreign descriptor");
-    check(wasm._polyglue_wasm_service_get_arithmetic_probe(0) === 1, "A null offset must fail");
-    check(wasm._polyglue_wasm_service_get_arithmetic_probe(3) === 1, "An unaligned offset must fail");
-    check(wasm._polyglue_wasm_service_get_arithmetic_probe(wasm.HEAPU8.length - 8) === 1, "An incomplete output span must fail");
 
     ArithmeticFixture.setNative();
     const native = services.get(Probe);
-    const scratch = wasm._malloc(128);
-    check(scratch !== 0, "The boundary checks need a word buffer");
-
-    try {
-        check(wasm._polyglue_wasm_service_get_arithmetic_probe(scratch) === 0, "The probe slot must give a native owner");
-        const words = [0, 8, 16, 24].map((offset) => new DataView(wasm.HEAPU8.buffer, scratch, 32).getBigUint64(offset, true));
-        check(other._polyglue_wasm_provider_release(...words) === 3, "The core must reject a ticket from another WASM instance");
-
-        const argumentsAt = scratch + 32;
-        const packed = new DataView(wasm.HEAPU8.buffer, argumentsAt, 48);
-        packed.setBigUint64(0, 0n, true);
-        packed.setBigUint64(8, 0n, true);
-        packed.setBigUint64(16, 17n, true);
-        packed.setBigUint64(24, 256n, true);
-        check(wasm._polyglue_wasm_invoke_arithmetic_probe_echo(scratch, argumentsAt, argumentsAt + 48, 0, 0) === 1, "A noncanonical boolean must fail before narrowing");
-        packed.setBigUint64(24, 1n, true);
-        packed.setBigUint64(32, 1n << 32n, true);
-        packed.setBigUint64(40, 0n, true);
-        check(wasm._polyglue_wasm_invoke_arithmetic_probe_echo(scratch, argumentsAt, argumentsAt + 48, 0, 0) === 1, "A float32 carrier with high bits must fail");
-        check(wasm._polyglue_wasm_provider_release(...words) === 0, "The native owner must be released once");
-    } finally {
-        wasm._free(scratch);
-    }
-
     const input = new Sample(new Integers(signedMin, unsignedMax), 17, true, -0, Infinity);
     const echoed = native.echo(input);
     check(echoed.values.signedValue === signedMin && echoed.values.unsignedValue === unsignedMax && echoed.index === 17 && echoed.enabled === true, "The native record round trip lost precision");
@@ -151,8 +113,6 @@ export async function verifyInterop(generated, wasm, createModule) {
     services.set(Probe, {
         echo(value) {
             check(value.values.signedValue === signedMin && value.values.unsignedValue === unsignedMax, "The host provider lost exact values");
-            const memory = wasm.HEAPU8.buffer;
-            check(ArithmeticFixture.grow() && wasm.HEAPU8.buffer !== memory, "The provider must grow linear memory during the call");
             check(Object.is(value.ratio, -0) && value.precision === Infinity, "The host provider lost floating-point classification");
             return new Sample(new Integers(signedMax, value.values.unsignedValue), value.index, !value.enabled, 2 ** -149, NaN);
         },
@@ -167,9 +127,7 @@ export async function verifyInterop(generated, wasm, createModule) {
     ArithmeticFixture.verify();
     check(resets === 1, "The native consumer must call all host operations");
     const retained = services.get(Probe);
-    check(destroyed === 0, "The slot keeps the JavaScript provider");
     services.clear(Probe);
-    check(destroyed === 1, "Clearing the slot must release the JavaScript provider");
     rejects(() => retained.reset(), hasStatus(PolyGlueStatus.MissingService));
 
     services.set(Probe, {
@@ -185,5 +143,4 @@ export async function verifyInterop(generated, wasm, createModule) {
     rejects(() => caller.echo(input), hasStatus(PolyGlueStatus.ProviderFailed));
     rejects(() => caller.select(0n), hasStatus(PolyGlueStatus.ProviderFailed));
     services.clear(Probe);
-    check(destroyed === 2, "Every released provider is destroyed once");
 }

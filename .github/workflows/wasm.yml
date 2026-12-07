@@ -51,13 +51,15 @@ jobs:
           emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           node examples/wasm/node-check.mjs "$work/bundle/arithmetic.mjs" "$work/native/arithmetic_native.wasm"
-          node examples/wasm/bridge-rejections.mjs "$work/bundle/arithmetic.mjs"
-          node --expose-gc examples/wasm/bridge-logic.mjs "$work/bundle/arithmetic.mjs"
+          node examples/wasm/node-check.mjs "$work/bundle/arithmetic.mjs" "$work/native/arithmetic_native.wasm" tests/wasm/arithmetic-boundary.mjs
+          node tests/wasm/bridge-rejections.mjs "$work/bundle/arithmetic.mjs"
+          node --expose-gc tests/wasm/bridge-logic.mjs "$work/bundle/arithmetic.mjs"
           npm ci --prefix examples/wasm --ignore-scripts --no-audit --no-fund
           cp examples/wasm/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
           examples/wasm/node_modules/.bin/playwright install --with-deps --only-shell chromium
           node examples/wasm/browser-check.mjs "$work/bundle/arithmetic.mjs" "$work/native/arithmetic_native.wasm"
+          node examples/wasm/browser-check.mjs "$work/bundle/arithmetic.mjs" "$work/native/arithmetic_native.wasm" tests/wasm/arithmetic-boundary.mjs
       - name: Enum and flags interop
         run: |
           work="$PWD/build/wasm-nominal"
@@ -67,6 +69,7 @@ jobs:
           emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_NOMINAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           node examples/wasm/node-check.mjs "$work/bundle/household.mjs" "$work/native/household_native.wasm" examples/wasm/nominal/interop-check.mjs
+          node examples/wasm/node-check.mjs "$work/bundle/household.mjs" "$work/native/household_native.wasm" tests/wasm/nominal-boundary.mjs
           cp examples/wasm/nominal/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
           node examples/wasm/browser-check.mjs "$work/bundle/household.mjs" "$work/native/household_native.wasm" examples/wasm/nominal/interop-check.mjs
@@ -79,9 +82,11 @@ jobs:
           emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_VALUES_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           node examples/wasm/node-check.mjs "$work/bundle/messages.mjs" "$work/native/messages_native.wasm" examples/wasm/values/interop-check.mjs
+          node examples/wasm/node-check.mjs "$work/bundle/messages.mjs" "$work/native/messages_native.wasm" tests/wasm/values-boundary.mjs
           cp examples/wasm/values/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
           node examples/wasm/browser-check.mjs "$work/bundle/messages.mjs" "$work/native/messages_native.wasm" examples/wasm/values/interop-check.mjs
+          node examples/wasm/browser-check.mjs "$work/bundle/messages.mjs" "$work/native/messages_native.wasm" tests/wasm/values-boundary.mjs
       - name: Media player service
         run: |
           work="$PWD/build/wasm-player"
@@ -103,6 +108,7 @@ jobs:
           emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_OPTIONAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           node examples/wasm/node-check.mjs "$work/bundle/web-preferences.mjs" "$work/native/web_preferences_native.wasm" examples/wasm/optional/interop-check.mjs
+          node examples/wasm/node-check.mjs "$work/bundle/web-preferences.mjs" "$work/native/web_preferences_native.wasm" tests/wasm/optional-boundary.mjs
           cp examples/wasm/optional/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
           node examples/wasm/browser-check.mjs "$work/bundle/web-preferences.mjs" "$work/native/web_preferences_native.wasm" examples/wasm/optional/interop-check.mjs
