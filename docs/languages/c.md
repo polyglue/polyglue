@@ -879,7 +879,7 @@ if (demo_store_load(store, 2, &outcome) == POLYGLUE_OK) {
 demo_result_6_string_load_error_owned_clear(&outcome);
 ```
 
-Check the call status first. A business error is a successful call with `tag` 1, while a failed call returns a status other than `POLYGLUE_OK`. Results also work in async operations, as [examples/native-result/result-c.c](../../examples/native-result/result-c.c) shows. A synchronous operation can take a `Result` as a parameter too, built with the same `_success` and `_failure` helpers, as [examples/native-result-parameters/outcomes-c.c](../../examples/native-result-parameters/outcomes-c.c) shows. A record field, an optional and a list can hold a `Result` as well in a synchronous operation: you lend them with the same helpers, and a returned value owns its results until you call its `_owned_clear` function.
+Check the call status first. A business error is a successful call with `tag` 1, while a failed call returns a status other than `POLYGLUE_OK`. Results also work in async operations, as [examples/native-result/result-c.c](../../examples/native-result/result-c.c) shows. An operation can take a `Result` as a parameter too, built with the same `_success` and `_failure` helpers, as [examples/native-result-parameters/outcomes-c.c](../../examples/native-result-parameters/outcomes-c.c) shows. A record field, an optional and a list can hold a `Result` as well: you lend them with the same helpers, and a returned value owns its results until you call its `_owned_clear` function.
 
 ### Interface references
 

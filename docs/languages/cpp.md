@@ -393,7 +393,7 @@ if (!outcome.isSuccess() && outcome.error() == app::demo::LoginError::InvalidCre
 
 An implementation returns `polyglue::Result<std::string, LoginError>::success("Ana")` or `::failure(LoginError::InvalidCredentials)`.
 
-A `Result` can also be a parameter of a synchronous operation, such as `score(points: Result<int32, Fault>): int32`. The C++ method takes a `polyglue::Result<std::int32_t, Fault>`. A record field can hold a `Result` too, such as `points: Result<int32, Fault>`, and the C++ field is the same `polyglue::Result` type. A synchronous operation also takes and returns `optional<Result<T, E>>` as `std::optional<polyglue::Result<T, E>>` and `list<Result<T, E>>` as `std::vector<polyglue::Result<T, E>>`.
+A `Result` can also be a parameter, such as `score(points: Result<int32, Fault>): int32`. The C++ method takes a `polyglue::Result<std::int32_t, Fault>`. A record field can hold a `Result` too, such as `points: Result<int32, Fault>`, and the C++ field is the same `polyglue::Result` type. An operation also takes and returns `optional<Result<T, E>>` as `std::optional<polyglue::Result<T, E>>` and `list<Result<T, E>>` as `std::vector<polyglue::Result<T, E>>`, in synchronous and async operations alike.
 
 ### Interfaces as values
 

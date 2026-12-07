@@ -21,3 +21,7 @@ interface Referee {
     pick(note: optional<Result<Note, Fault>>): optional<Result<int32, Fault>>;
     tally(notes: list<Result<Note, Fault>>): list<Result<int32, Fault>>;
 }
+
+interface Court {
+    async decide(note: Result<Note, Fault>, appeals: list<Result<Note, Fault>>): optional<Result<int32, Fault>>;
+}

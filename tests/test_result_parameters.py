@@ -26,11 +26,11 @@ def test_c_and_cpp_pass_business_results_as_arguments(tmp_path):
     assert "virtual int32_t score(::polyglue::Result<int32_t, ::outcomes::Fault> points, ::polyglue::Result<::outcomes::Note, ::outcomes::Fault> note, ::polyglue::Result<void, ::outcomes::Fault> done) = 0;" in cpp
 
 
-@pytest.mark.parametrize(("source", "target"), [("enum Fault { Bad = 1, } interface Judge { score(points: Result<int32, Fault>): int32; }", "kotlin"), ("enum Fault { Bad = 1, } interface Judge { async score(points: Result<int32, Fault>): int32; }", "cpp")])
-def test_result_parameters_outside_synchronous_c_and_cpp_operations_are_rejected(tmp_path, source, target):
-    config = write_module(tmp_path, source)
+@pytest.mark.parametrize("target", ["kotlin", "swift"])
+def test_result_parameters_outside_c_and_cpp_are_rejected(tmp_path, target):
+    config = write_module(tmp_path, "enum Fault { Bad = 1, } interface Judge { score(points: Result<int32, Fault>): int32; }")
 
-    with pytest.raises(SemanticError, match="Result parameters currently require a synchronous operation on the C or C\\+\\+ target"):
+    with pytest.raises(SemanticError, match="Result parameters currently require the C or C\\+\\+ target"):
         Compiler.from_file(config).generate(target, tmp_path / "out")
 
 
@@ -56,6 +56,15 @@ def test_result_record_fields_outside_c_and_cpp_are_rejected(tmp_path):
         Compiler.from_file(config).generate("swift", tmp_path / "out")
 
 
+# An async operation captures a result argument like any other argument and completes with nested results.
+def test_c_and_cpp_async_operations_take_and_complete_with_results(tmp_path):
+    bundle = tmp_path / "cpp"
+    Compiler.from_file(EXAMPLE).generate("cpp", bundle)
+    cpp = (bundle / "outcomes.hpp").read_text(encoding="utf-8")
+
+    assert "virtual ::polyglue::Future<::std::optional<::polyglue::Result<int32_t, ::outcomes::Fault>>> decide(::polyglue::Result<::outcomes::Note, ::outcomes::Fault> note, ::std::vector<::polyglue::Result<::outcomes::Note, ::outcomes::Fault>> appeals) = 0;" in cpp
+
+
 # An optional or a list embeds its result, so the result layout comes before theirs, and C++ maps them to std::optional and std::vector of polyglue::Result.
 def test_c_and_cpp_optionals_and_lists_hold_business_results(tmp_path):
     bundle = tmp_path / "cpp"
@@ -73,12 +82,12 @@ def test_c_and_cpp_optionals_and_lists_hold_business_results(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("interface Judge { pick(note: optional<Result<int32, Fault>>): int32; }", "kotlin", "Results inside optionals and lists currently require a synchronous operation on the C or C\\+\\+ target"),
-        ("interface Judge { async tally(): list<Result<int32, Fault>>; }", "cpp", "Results inside optionals and lists currently require a synchronous operation on the C or C\\+\\+ target"),
+        ("interface Judge { pick(note: optional<Result<int32, Fault>>): int32; }", "kotlin", "Results inside optionals and lists currently require the C or C\\+\\+ target"),
+        ("interface Judge { async tally(): list<Result<int32, Fault>>; }", "swift", "Results inside optionals and lists currently require the C or C\\+\\+ target"),
         ("record Box { items: list<Result<int32, Fault>>; } interface Judge { box(): Box; }", "dart", "Result record fields currently require the C or C\\+\\+ target"),
     ],
 )
-def test_nested_results_outside_synchronous_c_and_cpp_are_rejected(tmp_path, source, target, message):
+def test_nested_results_outside_c_and_cpp_are_rejected(tmp_path, source, target, message):
     config = write_module(tmp_path, "enum Fault { Bad = 1, } " + source)
 
     with pytest.raises(SemanticError, match=message):

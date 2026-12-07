@@ -829,7 +829,7 @@ Status: Kotlin generates lists of enums and flags as read-only `List<E>` crossin
 
 Status: C and C++ generate records that list themselves, directly or through other records, with forward declarations of the records, their lists and their helpers. A record that reaches itself through an optional or map value is rejected, and the managed targets reject records that list themselves. C and C++ also generate optional constants and `bytes` constants, where a `bytes` literal is a list of numbers from 0 to 255. Optional and `bytes` constants are rejected on the managed targets, and `bytes` field defaults are not rendered yet.
 
-Status: C and C++ also take `Result<T, E>` as a parameter of a synchronous operation, as a record field and as an optional payload or list element of a synchronous operation, validated at the call like any other argument. A result a record, optional or list embeds is emitted among the value layouts, before the value that holds it. The managed targets reject these positions with `NATIVE_UNSUPPORTED`, and so do C and C++ asynchronous operations for `Result` parameters and nested results.
+Status: C and C++ also take `Result<T, E>` as a parameter, as a record field and as an optional payload or list element, in synchronous and async operations, validated at the call like any other argument. A result a record, optional or list embeds is emitted among the value layouts, before the value that holds it. The managed targets reject these positions with `NATIVE_UNSUPPORTED`.
 
 ### 5.4 Equality, keys and numeric conversion
 

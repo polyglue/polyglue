@@ -799,9 +799,9 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if target == "swift":
             arguments = swift_arguments(method, arguments, naming.policy.labels)
 
-        # A Result parameter reuses the result codecs of the C ABI, which only C and C++ read in argument position today.
-        if any(argument.type.result_arguments for argument in arguments) and (target not in REFERENCE_TARGETS or method.asynchronous):
-            raise unsupported("Result parameters currently require a synchronous operation on the C or C++ target", method.metadata.span)
+        # A Result parameter reuses the result codecs of the C ABI, which only C and C++ read in argument position today, in synchronous and async operations alike.
+        if any(argument.type.result_arguments for argument in arguments) and target not in REFERENCE_TARGETS:
+            raise unsupported("Result parameters currently require the C or C++ target", method.metadata.span)
 
         # An overload without an explicit C name gets a stable C name derived from its argument types. C++ keeps real overloads whose mapped parameters differ.
         if method.name in overloaded and explicit_name(method.metadata, "c") is None:
@@ -830,9 +830,9 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if method.asynchronous and target not in REFERENCE_TARGETS and any(not item.interface for item in references):
             raise unsupported("Async operations on the managed targets pass interface references only as direct arguments and results. A reference inside a record, optional or result needs the C or C++ target", method.metadata.span)
 
-        # A result inside an optional or a list reuses the result codecs of the C ABI, which only synchronous C and C++ calls read today.
-        if any(nested_result(item) for item in (result, *(argument.type for argument in arguments))) and (target not in REFERENCE_TARGETS or method.asynchronous):
-            raise unsupported("Results inside optionals and lists currently require a synchronous operation on the C or C++ target", method.metadata.span)
+        # A result inside an optional or a list reuses the result codecs of the C ABI, which only C and C++ read today.
+        if any(nested_result(item) for item in (result, *(argument.type for argument in arguments))) and target not in REFERENCE_TARGETS:
+            raise unsupported("Results inside optionals and lists currently require the C or C++ target", method.metadata.span)
 
         weak = [weak_position(item, method.metadata.span) for item in (result, *(argument.type for argument in arguments))]
 

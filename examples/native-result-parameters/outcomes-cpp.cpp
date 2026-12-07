@@ -65,6 +65,24 @@ class Referee final : public outcomes::Referee {
     }
 };
 
+// The court completes with the first successful length among the note and its appeals, or with no decision when every one failed.
+class Court final : public outcomes::Court::Provider {
+   public:
+    void decide(polyglue::Result<outcomes::Note, outcomes::Fault> note, std::vector<polyglue::Result<outcomes::Note, outcomes::Fault>> appeals, polyglue::Completion<std::optional<polyglue::Result<int32_t, outcomes::Fault>>> completion) override {
+        appeals.insert(appeals.begin(), note);
+        std::optional<polyglue::Result<int32_t, outcomes::Fault>> decision;
+
+        for (const auto& appeal : appeals) {
+            if (appeal.isSuccess()) {
+                decision = polyglue::Result<int32_t, outcomes::Fault>::success(static_cast<int32_t>(appeal.value().text.size()));
+                break;
+            }
+        }
+
+        CHECK(completion.complete(decision) == polyglue::Status::Ok);
+    }
+};
+
 }  // namespace outcomes::check
 
 // Business results cross the C ABI as arguments in both directions, success and failure alike.
@@ -100,6 +118,17 @@ int main() {
         CHECK(!tallied[1].isSuccess() && tallied[1].error() == outcomes::Fault::Busy);
     }
 
+    polyglue::ServiceRegistry::set<outcomes::Court>(std::make_shared<outcomes::check::Court>());
+
+    // An async operation takes a result and a list of results and completes with an optional result.
+    {
+        const auto court = polyglue::ServiceRegistry::get<outcomes::Court>();
+        const auto decided = court->decide(polyglue::Result<outcomes::Note, outcomes::Fault>::failure(outcomes::Fault::Busy), {polyglue::Result<outcomes::Note, outcomes::Fault>::success(outcomes::Note{"seven"})}).get();
+        CHECK(decided.has_value() && decided->isSuccess() && decided->value() == 5);
+        CHECK(!court->decide(polyglue::Result<outcomes::Note, outcomes::Fault>::failure(outcomes::Fault::Gone), {}).get().has_value());
+    }
+
+    polyglue::ServiceRegistry::clear<outcomes::Court>();
     polyglue::ServiceRegistry::clear<outcomes::Referee>();
     polyglue::ServiceRegistry::clear<outcomes::Judge>();
     std::puts("C++ result parameters and fields passed");
