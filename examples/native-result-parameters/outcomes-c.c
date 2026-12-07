@@ -44,6 +44,37 @@ static polyglue_status POLYGLUE_CALL review(void* cookie, outcomes_verdict verdi
     return submit(resultCookie, reviewed);
 }
 
+/* A successful note scores its length, and a failure passes through. */
+static outcomes_result_5_int32_fault scoreNote(outcomes_result_4_note_fault note) {
+    return note.tag == 0 ? outcomes_result_5_int32_fault_success((int32_t)note.payload.success.text.size) : outcomes_result_5_int32_fault_failure(note.payload.failure);
+}
+
+static polyglue_status POLYGLUE_CALL pick(void* cookie, outcomes_optional_result_4_note_fault note, outcomes_referee_pick_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)cookie;
+    (void)details;
+
+    const outcomes_optional_result_5_int32_fault score = {note.present, note.present ? scoreNote(note.value) : outcomes_result_5_int32_fault_failure(OUTCOMES_FAULT_GONE)};
+    return submit(resultCookie, score);
+}
+
+static polyglue_status POLYGLUE_CALL tally(void* cookie, outcomes_list_result_4_note_fault notes, outcomes_referee_tally_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)cookie;
+    (void)details;
+
+    outcomes_result_5_int32_fault scores[4];
+
+    if (notes.count > 4) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    for (uint64_t index = 0; index < notes.count; index++) {
+        scores[index] = scoreNote(notes.items[index]);
+    }
+
+    const outcomes_list_result_5_int32_fault list = {scores, notes.count};
+    return submit(resultCookie, list);
+}
+
 static polyglue_status POLYGLUE_CALL matchFour(void* cookie, polyglue_bytes_view view) {
     *(int*)cookie = view.size == 4 && memcmp(view.data, "four", 4) == 0;
     return POLYGLUE_OK;
@@ -75,7 +106,7 @@ int main(void) {
     CHECK(outcomes_judge_score(owner, outcomes_result_5_int32_fault_success(1), outcomes_result_4_note_fault_success(invalid), outcomes_result_4_void_fault_success(), &total, NULL) == POLYGLUE_INVALID_ARGUMENT);
 
     /* A record holds results as fields: the caller lends them, and the provider's reviewed record comes back owned. */
-    const outcomes_referee_table refereeTable = {{POLYGLUE_ABI_VERSION, sizeof(refereeTable)}, review};
+    const outcomes_referee_table refereeTable = {{POLYGLUE_ABI_VERSION, sizeof(refereeTable)}, review, pick, tally};
     polyglue_token referee = POLYGLUE_TOKEN_INIT;
     CHECK(outcomes_referee_bind(context, &refereeTable, NULL, destroy, &referee) == POLYGLUE_OK);
 
@@ -97,6 +128,31 @@ int main(void) {
     outcomes_verdict uninitialized = verdict;
     uninitialized.note.initialized = 0;
     CHECK(outcomes_referee_review(referee, uninitialized, &reviewed, NULL) == POLYGLUE_INVALID_ARGUMENT);
+
+    /* An optional and a list hold results too, lent by the caller and returned owned. */
+    const outcomes_optional_result_4_note_fault present = {1, outcomes_result_4_note_fault_success(note)};
+    outcomes_optional_result_5_int32_fault_owned picked = {0};
+    CHECK(outcomes_referee_pick(referee, present, &picked, NULL) == POLYGLUE_OK);
+    CHECK(picked.present && picked.value.tag == 0 && picked.value.payload.success == 4);
+    outcomes_optional_result_5_int32_fault_owned_clear(&picked);
+
+    const outcomes_optional_result_4_note_fault absent = {0, outcomes_result_4_note_fault_failure(OUTCOMES_FAULT_BUSY)};
+    CHECK(outcomes_referee_pick(referee, absent, &picked, NULL) == POLYGLUE_OK);
+    CHECK(!picked.present);
+    outcomes_optional_result_5_int32_fault_owned_clear(&picked);
+
+    const outcomes_result_4_note_fault entries[] = {outcomes_result_4_note_fault_success(note), outcomes_result_4_note_fault_failure(OUTCOMES_FAULT_BUSY)};
+    const outcomes_list_result_4_note_fault notes = {entries, 2};
+    outcomes_list_result_5_int32_fault_owned tallied = {0};
+    CHECK(outcomes_referee_tally(referee, notes, &tallied, NULL) == POLYGLUE_OK);
+    CHECK(tallied.count == 2 && tallied.items[0].tag == 0 && tallied.items[0].payload.success == 4);
+    CHECK(tallied.items[1].tag == 1 && tallied.items[1].payload.failure == OUTCOMES_FAULT_BUSY);
+    outcomes_list_result_5_int32_fault_owned_clear(&tallied);
+
+    /* An undeclared failure code inside a list element is rejected before the provider runs. */
+    const outcomes_result_4_note_fault undeclared[] = {outcomes_result_4_note_fault_failure((outcomes_fault)9)};
+    const outcomes_list_result_4_note_fault rejected = {undeclared, 1};
+    CHECK(outcomes_referee_tally(referee, rejected, &tallied, NULL) == POLYGLUE_INVALID_ARGUMENT);
 
     CHECK(polyglue_provider_release(referee) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);

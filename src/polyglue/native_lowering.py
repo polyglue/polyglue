@@ -309,13 +309,12 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
         for field in fields:
             # A Result field reuses the result codecs of the C ABI, which only C and C++ read inside a record today. Its layout comes before the record that embeds it.
-            if field.type.result_arguments:
-                if target not in REFERENCE_TARGETS:
-                    raise unsupported("Result record fields currently require the C or C++ target", entries[identity][0].span if identity in entries else source_span)
+            if (field.type.result_arguments or nested_result(field.type)) and target not in REFERENCE_TARGETS:
+                raise unsupported("Result record fields currently require the C or C++ target", entries[identity][0].span if identity in entries else source_span)
 
-                collect_layouts(layouts, arrays, lists, field.type.result_arguments)
+            if field.type.result_arguments:
                 results[field.type.c_name] = field.type
-                layouts.setdefault(field.type.c_name, field.type)
+                embed_result(layouts, arrays, lists, field.type)
 
             if weak_position(field.type, record_spans[identity]) and target not in REFERENCE_TARGETS:
                 raise unsupported("WeakRef currently crosses synchronous operations on the C or C++ target", entries[identity][0].span)
@@ -713,14 +712,31 @@ def collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[
         if payload.set_key is not None:
             layouts.setdefault(payload.c_name, payload)
 
-        # An element wrapper, such as an optional or an inner list, is emitted before the list that holds it.
+        # An element wrapper, such as an optional, an inner list or a result, is emitted before the list that holds it.
         if payload.record_element is not None:
             collect_layouts(layouts, arrays, lists, (payload.record_element,))
+            embed_result(layouts, arrays, lists, payload.record_element)
             layouts.setdefault(payload.c_name, payload)
 
-        # An optional follows the set, map or list it holds, because its layout embeds theirs.
+        # An optional follows the set, map, list or result it holds, because its layout embeds theirs.
         if candidate.optional_payload is not None:
+            embed_result(layouts, arrays, lists, candidate.optional_payload)
             layouts.setdefault(candidate.c_name, candidate)
+
+
+# A result an optional or a list holds, at any depth, as opposed to a result an operation takes or returns directly.
+def nested_result(native_type: NativeType) -> bool:
+    inner = (native_type.optional_payload, native_type.record_element)
+    return any(item is not None and (bool(item.result_arguments) or nested_result(item)) for item in inner)
+
+
+# A result that a record, an optional or a list embeds joins the value layouts after the types it holds, while a result an operation returns or takes directly follows them.
+def embed_result(layouts: dict[str, NativeRecord | NativeType], arrays: dict[str, NativeType], lists: dict[str, NativeType], native_type: NativeType) -> None:
+    if not native_type.result_arguments:
+        return
+
+    collect_layouts(layouts, arrays, lists, native_type.result_arguments)
+    layouts.setdefault(native_type.c_name, native_type)
 
 
 def lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: dict[str, SourceSpan | None], naming: NativeNaming) -> NativeEnum:
@@ -813,6 +829,10 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         if method.asynchronous and target not in REFERENCE_TARGETS and any(not item.interface for item in references):
             raise unsupported("Async operations on the managed targets pass interface references only as direct arguments and results. A reference inside a record, optional or result needs the C or C++ target", method.metadata.span)
+
+        # A result inside an optional or a list reuses the result codecs of the C ABI, which only synchronous C and C++ calls read today.
+        if any(nested_result(item) for item in (result, *(argument.type for argument in arguments))) and (target not in REFERENCE_TARGETS or method.asynchronous):
+            raise unsupported("Results inside optionals and lists currently require a synchronous operation on the C or C++ target", method.metadata.span)
 
         weak = [weak_position(item, method.metadata.span) for item in (result, *(argument.type for argument in arguments))]
 
@@ -1052,6 +1072,12 @@ def lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tupl
 
         return lowered
 
+    lowered = lower_result(node, scope, types, prefix)
+    return results.setdefault(lowered.c_name, lowered)
+
+
+# A business result names its success and error types, so the same Result type is shared by every position that uses it.
+def lower_result(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType:
     success, error = node.arguments
     success_type = lower_type(success, scope, types, prefix, result=True)
     error_type = lower_type(error, scope, types, prefix)
@@ -1067,8 +1093,7 @@ def lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tupl
     captures_list = any(argument.captures_list for argument in arguments)
     captures_providers = any(argument.captures_providers for argument in arguments)
     captures_buffers = any(argument.captures_buffers for argument in arguments)
-    lowered = NativeType(identity, c_name, "", owned_name=owned_name(c_name), result_arguments=arguments, captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
-    return results.setdefault(c_name, lowered)
+    return NativeType(identity, c_name, "", owned_name=owned_name(c_name), result_arguments=arguments, captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
 
 
 # A stream item is a snapshot of its element, so elements with text, bytes, lists and records cross, while references and buffers that a snapshot cannot own do not.
@@ -1088,7 +1113,7 @@ def lower_stream(node: TypeExpression, scope: SourceScope, types: dict[tuple[str
 def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, *, result: bool = False) -> NativeType:
     if node.builtin:
         if node.name == ("optional",):
-            payload = lower_type(node.arguments[0], scope, types, prefix)
+            payload = lower_result(node.arguments[0], scope, types, prefix) if node.arguments[0].name == ("Result",) else lower_type(node.arguments[0], scope, types, prefix)
 
             if payload.cancellation:
                 raise unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)
@@ -1214,6 +1239,9 @@ def lower_keyed(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
 def owner_element(argument: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType | None:
     if argument.builtin and argument.name in {("optional",), ("list",), ("array",)}:
         return lower_type(argument, scope, types, prefix)
+
+    if argument.name == ("Result",):
+        return lower_result(argument, scope, types, prefix)
 
     if argument.builtin:
         return BUFFER_TYPES[argument.name] if argument.name == ("DataRef",) else None

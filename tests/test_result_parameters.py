@@ -54,3 +54,32 @@ def test_result_record_fields_outside_c_and_cpp_are_rejected(tmp_path):
 
     with pytest.raises(SemanticError, match="Result record fields currently require the C or C\\+\\+ target"):
         Compiler.from_file(config).generate("swift", tmp_path / "out")
+
+
+# An optional or a list embeds its result, so the result layout comes before theirs, and C++ maps them to std::optional and std::vector of polyglue::Result.
+def test_c_and_cpp_optionals_and_lists_hold_business_results(tmp_path):
+    bundle = tmp_path / "cpp"
+    Compiler.from_file(EXAMPLE).generate("cpp", bundle)
+    header = (bundle / "outcomes.h").read_text(encoding="utf-8")
+    cpp = (bundle / "outcomes.hpp").read_text(encoding="utf-8")
+
+    assert header.index("} outcomes_result_5_int32_fault_owned;") < header.index("typedef struct outcomes_optional_result_5_int32_fault {")
+    assert header.index("} outcomes_result_5_int32_fault_owned;") < header.index("typedef struct outcomes_list_result_5_int32_fault {")
+    assert "    const outcomes_result_4_note_fault *items;" in header
+    assert "virtual ::std::vector<::polyglue::Result<int32_t, ::outcomes::Fault>> tally(::std::vector<::polyglue::Result<::outcomes::Note, ::outcomes::Fault>> notes) = 0;" in cpp
+    assert "virtual ::std::optional<::polyglue::Result<int32_t, ::outcomes::Fault>> pick(::std::optional<::polyglue::Result<::outcomes::Note, ::outcomes::Fault>> note) = 0;" in cpp
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "message"),
+    [
+        ("interface Judge { pick(note: optional<Result<int32, Fault>>): int32; }", "kotlin", "Results inside optionals and lists currently require a synchronous operation on the C or C\\+\\+ target"),
+        ("interface Judge { async tally(): list<Result<int32, Fault>>; }", "cpp", "Results inside optionals and lists currently require a synchronous operation on the C or C\\+\\+ target"),
+        ("record Box { items: list<Result<int32, Fault>>; } interface Judge { box(): Box; }", "dart", "Result record fields currently require the C or C\\+\\+ target"),
+    ],
+)
+def test_nested_results_outside_synchronous_c_and_cpp_are_rejected(tmp_path, source, target, message):
+    config = write_module(tmp_path, "enum Fault { Bad = 1, } " + source)
+
+    with pytest.raises(SemanticError, match=message):
+        Compiler.from_file(config).generate(target, tmp_path / "out")
