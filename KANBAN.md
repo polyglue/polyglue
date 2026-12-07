@@ -1849,7 +1849,7 @@ Lowering rejects `Result` for the objc and wasm targets (section 5).
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 4
-- **Progress:** A synchronous C or C++ operation takes a `Result` parameter. `Result` as a record field, list element, optional payload, async value and on the managed targets is still rejected.
+- **Progress:** A synchronous C or C++ operation takes a `Result` parameter, and a C or C++ record holds `Result` fields, emitted among the value layouts before the record and proven by `examples/native-result-parameters` in C and in C++ under ASan and UBSan. `Result` as a list element, optional payload, async parameter and on the managed targets is still rejected.
 
 #### Description
 

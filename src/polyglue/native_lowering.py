@@ -228,6 +228,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     instances = instance_types(analysis, module, entries, types, prefix, naming, c_names)
     aliases = lower_aliases(specializations, types, prefix, naming, c_names, cpp_names)
     records = {}
+    results: dict[str, NativeType] = {}
 
     for identity, (declaration, scope) in sorted(entries.items()):
         body = declaration.body
@@ -243,7 +244,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         if not body.fields:
             raise unsupported("Expected a nonempty record", declaration.span)
 
-        fields = lower_fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix, naming)
+        fields = lower_fields(((field.name, field.type, field.metadata) for field in body.fields), scope, types, prefix, naming, results=results)
         records[identity] = NativeRecord(types[identity], with_defaults(analysis, fields, body))
 
     # An instance lowers the fields of its generic record with each parameter replaced by its argument.
@@ -253,7 +254,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         parameters = {parameter.name: argument for parameter, argument in zip(declaration.body.parameters, instance.arguments, strict=True)}
         source = ((field.name, substitute(field.type, parameters), field.metadata) for field in declaration.body.fields)
         identity = (*module, instance.name)
-        records[identity] = NativeRecord(types[identity], with_defaults(analysis, lower_fields(source, scope, types, prefix, naming), declaration.body))
+        records[identity] = NativeRecord(types[identity], with_defaults(analysis, lower_fields(source, scope, types, prefix, naming, results=results), declaration.body))
 
     record_graph = {}
     record_edges = {}
@@ -307,6 +308,15 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         collect_layouts(layouts, arrays, lists, (field.type for field in fields))
 
         for field in fields:
+            # A Result field reuses the result codecs of the C ABI, which only C and C++ read inside a record today. Its layout comes before the record that embeds it.
+            if field.type.result_arguments:
+                if target not in REFERENCE_TARGETS:
+                    raise unsupported("Result record fields currently require the C or C++ target", entries[identity][0].span if identity in entries else source_span)
+
+                collect_layouts(layouts, arrays, lists, field.type.result_arguments)
+                results[field.type.c_name] = field.type
+                layouts.setdefault(field.type.c_name, field.type)
+
             if weak_position(field.type, record_spans[identity]) and target not in REFERENCE_TARGETS:
                 raise unsupported("WeakRef currently crosses synchronous operations on the C or C++ target", entries[identity][0].span)
 
@@ -325,7 +335,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
     lowered_interfaces = []
     streams: dict[str, NativeType] = {}
-    results: dict[str, NativeType] = {}
     symbols: dict[str, SourceSpan | None] = {}
 
     for identity, (declaration, scope) in sorted(entries.items()):
@@ -614,7 +623,7 @@ def record_links(native_type: NativeType, listed: bool = False) -> Iterator[tupl
     if native_type.record:
         yield native_type.identity, listed
 
-    for inner in (native_type.optional_payload, native_type.map_value):
+    for inner in (native_type.optional_payload, native_type.map_value, *native_type.result_arguments):
         if inner is not None:
             yield from record_links(inner, listed)
 
@@ -664,6 +673,10 @@ def resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], Na
     if native_type.map_value is not None:
         resolved = resolve_record_type(native_type.map_value, types)
         return replace(native_type, map_value=resolved, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers)
+
+    if native_type.result_arguments:
+        arguments = tuple(resolve_record_type(argument, types) for argument in native_type.result_arguments)
+        return replace(native_type, result_arguments=arguments, captures_list=any(item.captures_list for item in arguments), captures_providers=any(item.captures_providers for item in arguments), captures_buffers=any(item.captures_buffers for item in arguments))
 
     return types[native_type.identity] if native_type.record else native_type
 

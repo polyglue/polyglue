@@ -50,6 +50,12 @@ class NativePlan:
     def record_lists(self) -> tuple[NativeType, ...]:
         return tuple(value for value in self.value_layouts if isinstance(value, NativeType) and value.record_element is not None)
 
+    # A result a record embeds comes with the value layouts, before that record, and every other result follows them.
+    @property
+    def trailing_results(self) -> tuple[NativeType, ...]:
+        embedded = {value.c_name for value in self.value_layouts if isinstance(value, NativeType) and value.result_arguments}
+        return tuple(result for result in self.results if result.c_name not in embedded)
+
     @property
     def enum_member_names(self) -> dict[tuple[str, int], str]:
         return {(definition.type.c_name, member.value): member.cpp_name for definition in self.enums for member in definition.members}

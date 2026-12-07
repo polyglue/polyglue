@@ -126,6 +126,10 @@ static inline {{ list.c_name }} polyglue_private_list_{{ list.c_name }}(polyglue
 {% include "native/record-list.h.jinja" %}
 {% endif %}
 
+{% elif layout.result_arguments is defined and layout.result_arguments %}
+{% set result = layout %}
+{% include "native/result.h.jinja" %}
+
 {% elif layout.set_key is defined and layout.set_key %}
 {% set keyed = layout %}
 {% include "native/keyed.h.jinja" %}
@@ -169,7 +173,7 @@ static inline int polyglue_private_valid_{{ record.type.c_name }}({{ record.type
 typedef {{ alias.type.c_name }} {{ alias.c_name }};
 
 {% endfor %}
-{% for result in plan.results %}
+{% for result in plan.trailing_results %}
 {% include "native/result.h.jinja" %}
 
 {% endfor %}

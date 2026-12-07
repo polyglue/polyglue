@@ -361,6 +361,10 @@ struct Bridge<{{ callback.c_name }}_table> {
 {% set mode = "declare" if list.record_element.c_name in plan.recursive else "inline" %}
 {% include "native/record-list.hpp.jinja" %}
 
+{% elif layout.result_arguments is defined and layout.result_arguments %}
+{% set result = layout %}
+{% include "native/result.hpp.jinja" %}
+
 {% elif layout.set_key is defined and layout.set_key %}
 {% set keyed = layout %}
 {% include "native/keyed.hpp.jinja" %}
@@ -394,7 +398,7 @@ struct Bridge<{{ callback.c_name }}_table> {
 {% endif %}
 
 {% endfor %}
-{% for result in plan.results %}
+{% for result in plan.trailing_results %}
 {% include "native/result.hpp.jinja" %}
 {% endfor %}
 {% for stream in plan.streams %}

@@ -51,6 +51,8 @@ class AbiInventory:
         for layout in plan.value_layouts:
             if isinstance(layout, NativeRecord):
                 types.extend(self.variant_types(layout) if layout.type.variant else self.record_types(layout))
+            elif layout.result_arguments:
+                types.extend(self.result_types(layout))
             elif layout.record_element is not None:
                 types.extend(self.record_list(layout))
             elif layout.set_key is not None:
@@ -58,7 +60,7 @@ class AbiInventory:
             else:
                 types.extend(self.optional_types(layout))
 
-        for result in plan.results:
+        for result in plan.trailing_results:
             types.extend(self.result_types(result))
 
         for stream in plan.streams:

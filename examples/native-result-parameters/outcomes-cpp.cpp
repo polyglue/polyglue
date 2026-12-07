@@ -29,6 +29,16 @@ class Judge final : public outcomes::Judge {
     }
 };
 
+// The referee doubles successful points and turns a failed note into a Gone failure.
+class Referee final : public outcomes::Referee {
+   public:
+    outcomes::Verdict review(outcomes::Verdict verdict) override {
+        auto points = verdict.points.isSuccess() ? polyglue::Result<int32_t, outcomes::Fault>::success(verdict.points.value() * 2) : verdict.points;
+        auto note = verdict.note.isSuccess() ? verdict.note : polyglue::Result<outcomes::Note, outcomes::Fault>::failure(outcomes::Fault::Gone);
+        return outcomes::Verdict{points, note};
+    }
+};
+
 }  // namespace outcomes::check
 
 // Business results cross the C ABI as arguments in both directions, success and failure alike.
@@ -41,6 +51,21 @@ int main() {
         CHECK(judge->score(polyglue::Result<int32_t, outcomes::Fault>::failure(outcomes::Fault::Gone), polyglue::Result<outcomes::Note, outcomes::Fault>::failure(outcomes::Fault::Busy), polyglue::Result<void, outcomes::Fault>::failure(outcomes::Fault::Gone)) == -5);
     }
 
+    polyglue::ServiceRegistry::set<outcomes::Referee>(std::make_shared<outcomes::check::Referee>());
+
+    // A record holds results as fields, and the reviewed record comes back through the C ABI.
+    {
+        const auto referee = polyglue::ServiceRegistry::get<outcomes::Referee>();
+        const auto reviewed = referee->review(outcomes::Verdict{polyglue::Result<int32_t, outcomes::Fault>::success(21), polyglue::Result<outcomes::Note, outcomes::Fault>::success(outcomes::Note{"four"})});
+        CHECK(reviewed.points.isSuccess() && reviewed.points.value() == 42);
+        CHECK(reviewed.note.isSuccess() && reviewed.note.value().text == "four");
+
+        const auto failed = referee->review(outcomes::Verdict{polyglue::Result<int32_t, outcomes::Fault>::failure(outcomes::Fault::Busy), polyglue::Result<outcomes::Note, outcomes::Fault>::failure(outcomes::Fault::Busy)});
+        CHECK(!failed.points.isSuccess() && failed.points.error() == outcomes::Fault::Busy);
+        CHECK(!failed.note.isSuccess() && failed.note.error() == outcomes::Fault::Gone);
+    }
+
+    polyglue::ServiceRegistry::clear<outcomes::Referee>();
     polyglue::ServiceRegistry::clear<outcomes::Judge>();
-    std::puts("C++ result parameters passed");
+    std::puts("C++ result parameters and fields passed");
 }

@@ -10,3 +10,12 @@ record Note {
 interface Judge {
     score(points: Result<int32, Fault>, note: Result<Note, Fault>, done: Result<void, Fault>): int32;
 }
+
+record Verdict {
+    points: Result<int32, Fault>;
+    note: Result<Note, Fault>;
+}
+
+interface Referee {
+    review(verdict: Verdict): Verdict;
+}
