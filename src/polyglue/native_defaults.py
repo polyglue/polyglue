@@ -184,6 +184,9 @@ def dart_default(field: NativeField, members: dict[tuple[str, int], str], native
         array_type = "Int64List" if native_int64 and element.c_name == "int64_t" else DART_ARRAY_TYPES[element.identity[0]]
         return f"{array_type}.of([{items}])" if array_type.startswith("List<") else f"{array_type}.fromList([{items}])"
 
+    if isinstance(payload, bytes) and native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+        return f"Uint8List.fromList([{', '.join(str(byte) for byte in payload)}])"
+
     if isinstance(payload, bytes):
         return json.dumps(payload.decode("utf-8")).replace("$", r"\$")
 

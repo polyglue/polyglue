@@ -5532,6 +5532,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 #### Progress
 
+- 2026-12-07: Dart generates optional and `bytes` constants, checked by `examples/dart/constants` in the Dart workflow.
 - 2026-12-07: Dart Native listens to streams that synchronous operations of native implementations return, proven by `examples/dart/streams` in the Dart workflow. Streams from async operations, Dart implementations that return streams, streams of interfaces or buffers and Dart Web streams remain.
 
 #### Attachments

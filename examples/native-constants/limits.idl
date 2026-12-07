@@ -25,6 +25,12 @@ const Labels: list<string> = ["a", "", "ç"];
 const Levels: list<Level> = [Level.Low, Level.High];
 const Nothing: list<int32> = [];
 const Alias: uint32 = MaxItems;
+const Retries: optional<int32> = 3;
+const NoLimit: optional<int64> = null;
+const Greeting: optional<string> = "hi";
+const Fallback: optional<Level> = Level.Low;
+const Magic: bytes = [80, 71, 0, 255];
+const Seed: optional<bytes> = [1, 2];
 
 interface Store {
     capacity(): uint32;

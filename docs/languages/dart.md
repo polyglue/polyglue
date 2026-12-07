@@ -697,7 +697,7 @@ final later = studio.later(PolyGlueTimestamp.fromDateTime(DateTime.utc(2026, 12,
 
 ### Constants
 
-A public constant becomes a top-level declaration in camelCase, exported from the package. A value Dart can evaluate at compile time is `const`. A `BigInt`, an array or a list of `BigInt` is `final` over an unmodifiable value, so nobody can change it. This comes from [constants_check.dart](../../examples/dart/constants/constants_check.dart).
+A public constant becomes a top-level declaration in camelCase, exported from the package. A value Dart can evaluate at compile time is `const`. A `BigInt`, `bytes`, an array or a list of `BigInt` is `final` over an unmodifiable value, so nobody can change it. An optional constant has a nullable type, such as `int?`. This comes from [constants_check.dart](../../examples/dart/constants/constants_check.dart).
 
 📄 **IDL · Describe a Size Limit, a Large Number and Levels**
 
@@ -706,6 +706,8 @@ const MaxItems: uint32 = 128;
 const Largest: uint64 = 18446744073709551615;
 const Levels: list<Level> = [Level.Low, Level.High];
 const Weights: array<float64> = [0.5, -0.0, 1e308];
+const Retries: optional<int32> = 3;
+const Magic: bytes = [80, 71, 0, 255];
 ```
 
 🎯 **Dart · Use the Size Limit, the Large Number and the Levels**
@@ -715,6 +717,8 @@ const int maxItems = 128;
 final BigInt largest = BigInt.parse('18446744073709551615');
 const List<Level> levels = [Level.Low, Level.High];
 final Float64List weights = Float64List.fromList([0.5, -0.0, 1e+308]).asUnmodifiableView();
+const int? retries = 3;
+final Uint8List magic = Uint8List.fromList([80, 71, 0, 255]).asUnmodifiableView();
 ```
 
 Every value is exact: 64-bit integers keep their full range as `BigInt`, and floats keep their bits, including `-0.0`. A constant named like a Dart keyword, such as `Late`, fails at generation time.
@@ -1078,7 +1082,6 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Lists of interface references, and lists of records that hold them.
 - Variant cases with interface references.
 - Map values with interface references.
-- Optional and `bytes` constants.
 - Interface references in lists, inside the values of async operations and to interfaces with async operations.
 - Interface inheritance.
 - Overloads of an inherited operation.

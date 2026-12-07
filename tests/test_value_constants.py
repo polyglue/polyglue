@@ -43,13 +43,33 @@ def test_optional_and_bytes_constants_keep_exact_values_in_c_and_cpp(tmp_path):
     assert 'inline const ::std::optional<::std::string> LABEL{ ::std::string("x", 1) };' in cpp and "#include <optional>" in cpp
 
 
+# Dart reads bytes constants as read-only Uint8List views and keeps an optional const when its payload is, while a 64-bit payload in the portable profile needs BigInt and stays final.
+def test_optional_and_bytes_constants_become_dart_values(tmp_path):
+    Compiler.from_file(project(tmp_path / "input", SOURCE)).generate("dart", tmp_path / "out")
+    constants = (tmp_path / "out" / "dart" / "lib" / "src" / "constants.dart").read_text(encoding="utf-8")
+
+    assert "import 'dart:typed_data';" in constants
+    assert "final Uint8List blob = Uint8List.fromList([97, 0, 255]).asUnmodifiableView();" in constants
+    assert "final Uint8List empty = Uint8List.fromList([]).asUnmodifiableView();" in constants
+    assert "final Uint8List? packet = Uint8List.fromList([1, 2]).asUnmodifiableView();" in constants
+    assert "const int? nothing = null;" in constants and "const int? some = 5;" in constants
+    assert "final BigInt? low = BigInt.parse('-9223372036854775808');" in constants
+
+
+def test_absent_optional_bytes_constant_stays_null_in_dart(tmp_path):
+    Compiler.from_file(project(tmp_path / "input", "const Packet: optional<bytes> = null; interface Service { run(): void; }")).generate("dart", tmp_path / "out")
+    constants = (tmp_path / "out" / "dart" / "lib" / "src" / "constants.dart").read_text(encoding="utf-8")
+
+    assert "final Uint8List? packet = null;" in constants
+
+
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
         ("const Blob: bytes = [256]; interface Service { run(): void; }", "cpp", "outside \\[0, 255\\]"),
         ('const Blob: bytes = "ab"; interface Service { run(): void; }', "cpp", "Invalid literal for bytes"),
-        ("const Some: optional<int32> = 5; interface Service { run(): void; }", "kotlin", "Optional and bytes constants currently require the C or C\\+\\+ target"),
-        ("const Blob: bytes = [1]; interface Service { run(): void; }", "swift", "Optional and bytes constants currently require the C or C\\+\\+ target|Public constants currently require"),
+        ("const Some: optional<int32> = 5; interface Service { run(): void; }", "kotlin", "Optional and bytes constants currently require the C, C\\+\\+ or Dart target"),
+        ("const Blob: bytes = [1]; interface Service { run(): void; }", "swift", "Optional and bytes constants currently require the C, C\\+\\+ or Dart target|Public constants currently require"),
         ("record Value { data: bytes = [1]; } interface Service { run(): void; }", "cpp", "Expected a scalar record default or explicit null"),
     ],
 )

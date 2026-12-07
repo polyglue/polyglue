@@ -407,8 +407,11 @@ class DartProfile:
         value = self.default(constant, members)
         element = native_type.array_element or native_type.list_element
 
+        if element is None and (native_type.optional_payload or native_type).value_kind == "POLYGLUE_VALUE_BYTES":
+            return "final", value if value == "null" else f"{value}.asUnmodifiableView()"
+
         if element is None:
-            return ("const" if self.compile_time(native_type) else "final", value)
+            return ("const" if self.compile_time(native_type.optional_payload or native_type) else "final", value)
 
         element_type = self.type(element)
 
@@ -436,7 +439,7 @@ class DartProfile:
         return DartProfile.model_imports(constant.type for constant in plan.constants)
 
     def constants_use_typed_data(self, plan: NativePlan) -> bool:
-        return any(constant.type.array_element is not None and not self.type(constant.type).startswith("List<") for constant in plan.constants)
+        return any((constant.type.array_element is not None and not self.type(constant.type).startswith("List<")) or (constant.type.optional_payload or constant.type).value_kind == "POLYGLUE_VALUE_BYTES" for constant in plan.constants)
 
     @staticmethod
     def operation_types(interface: NativeInterface) -> list[NativeType]:
