@@ -8,6 +8,8 @@
 #include <polyglue/dart-attachment.hpp>
 #include <polyglue/dart-creators.hpp>
 #include <polyglue/dart-job.hpp>
+#include <system_error>
+#include <thread>
 
 namespace dart = polyglue::dart;
 
@@ -84,13 +86,6 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_deta
 
     delete attachment;
     return POLYGLUE_OK;
-}
-
-// Runs when the isolate group of an attachment ends while the attachment is still open, as in a Flutter hot restart. The isolate can no longer run Dart code, so its implementations leave their slots and its observations close here. A finalizer has no caller to report to, and an attachment with work still pending stays allocated, because that work may still reach it.
-extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_isolate_end(void* attachment) {
-    auto* ended = static_cast<dart::Attachment*>(attachment);
-    (void)polyglue_dart_close_services(ended);
-    (void)polyglue_dart_detach(ended);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_observation_close(const polyglue_token* observation) {
@@ -231,6 +226,19 @@ class Jobs {
     }
 };
 
+// Releases what an isolate group left open when it ended without closing PolyGlue.
+class IsolateEnd {
+   public:
+    static void cleanUp(Attachment* attachment) noexcept {
+        while (auto* job = attachment->takeJob()) {
+            Jobs::finish(job, POLYGLUE_CLOSED_CONTEXT);
+        }
+
+        (void)polyglue_dart_close_services(attachment);
+        (void)polyglue_dart_detach(attachment);
+    }
+};
+
 }  // namespace polyglue::dart
 
 // Takes the next queued async operation for this isolate. A caller that already cancelled it fails here, before Dart starts the work.
@@ -259,6 +267,18 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_job_
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_job_finish(dart::Job* job, polyglue_status status) {
     if (job != nullptr) {
         dart::Jobs::finish(job, status);
+    }
+}
+
+// Runs when the isolate group of an attachment ends while the attachment is still open, as in a Flutter hot restart. The isolate can no longer run Dart code or receive posts, so its queued operations fail, its implementations leave their slots and its observations close. Those steps notify other isolates, and the VM forbids any listener call during a finalizer, so one cleanup thread runs them after the finalizer returns. A finalizer has no caller to report to: when the thread cannot start, the attachment stays open and its slots keep their implementations, and an attachment with work still pending stays allocated, because that work may still reach it.
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_isolate_end(void* attachment) {
+    auto* ended = static_cast<dart::Attachment*>(attachment);
+    ended->end();
+
+    try {
+        std::thread(dart::IsolateEnd::cleanUp, ended).detach();
+    } catch (const std::system_error&) {
+        return;
     }
 }
 

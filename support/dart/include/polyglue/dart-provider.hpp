@@ -78,7 +78,12 @@ class Provider {
     // Hands an async operation to the isolate. Native code may start it on any thread, so the Dart implementation runs later on the isolate's event loop.
     polyglue_status enqueue(std::unique_ptr<Job> job) const noexcept {
         job->bind(storedAttachment, storedKey);
-        storedAttachment->enqueue(job.release());
+
+        if (!storedAttachment->enqueue(job.get())) {
+            return POLYGLUE_CLOSED_CONTEXT;
+        }
+
+        (void)job.release();
         return POLYGLUE_OK;
     }
 

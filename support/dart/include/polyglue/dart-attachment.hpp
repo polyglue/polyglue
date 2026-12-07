@@ -36,7 +36,7 @@ class Attachment {
     }
 
     void notifyAndRemovePending(std::uint32_t key) noexcept {
-        storedNotify(key);
+        post(key);
         discardPending();
     }
 
@@ -57,9 +57,29 @@ class Attachment {
         storedScope = scope;
     }
 
-    // Posts a key to the isolate through the listener callable, from any thread.
-    void post(std::uint32_t key) const noexcept {
-        storedNotify(key);
+    // Posts a key to the isolate through the listener callable, from any thread. After the isolate ended its listener no longer exists, so nothing is posted.
+    void post(std::uint32_t key) noexcept {
+        const auto state = storedPosting.fetch_add(1, std::memory_order_acquire);
+
+        if ((state & endedBit) == 0) {
+            storedNotify(key);
+        }
+
+        storedPosting.fetch_sub(1, std::memory_order_release);
+    }
+
+    // Marks the isolate as ended, so no job is queued and nothing is posted to it again, and waits for the posts already running to return.
+    void end() noexcept {
+        {
+            const std::lock_guard lock(storedJobsMutex);
+            storedEnded = true;
+        }
+
+        storedPosting.fetch_or(endedBit, std::memory_order_acq_rel);
+
+        while ((storedPosting.load(std::memory_order_acquire) & ~endedBit) != 0) {
+            std::this_thread::yield();
+        }
     }
 
     static std::uint8_t POLYGLUE_CALL isCurrent(void* cookie) noexcept {
@@ -77,10 +97,14 @@ class Attachment {
         return storedInvoke(key, operation, input, inputValues, output, outputValues, details);
     }
 
-    // Queues an async operation for a Dart implementation and wakes the isolate, which takes it on its event loop. Key 0 is never a Dart key, so it marks the queue.
-    void enqueue(Job* job) noexcept {
+    // Queues an async operation for a Dart implementation and wakes the isolate, which takes it on its event loop. Key 0 is never a Dart key, so it marks the queue. An ended isolate takes no job.
+    bool enqueue(Job* job) noexcept {
         {
             const std::lock_guard lock(storedJobsMutex);
+
+            if (storedEnded) {
+                return false;
+            }
 
             if (storedLastJob == nullptr) {
                 storedFirstJob = job;
@@ -92,7 +116,8 @@ class Attachment {
         }
 
         addPending();
-        storedNotify(0);
+        post(0);
+        return true;
     }
 
     Job* takeJob() noexcept {
@@ -112,11 +137,15 @@ class Attachment {
     }
 
    private:
+    static constexpr std::uint32_t endedBit = 0x80000000U;
+
     Invoke storedInvoke;
     Notify storedNotify;
     std::thread::id storedOwner;
     polyglue_token storedScope{};
     std::atomic<std::uint32_t> pending{0};
+    std::atomic<std::uint32_t> storedPosting{0};
+    bool storedEnded = false;
     std::mutex storedJobsMutex;
     Job* storedFirstJob = nullptr;
     Job* storedLastJob = nullptr;
