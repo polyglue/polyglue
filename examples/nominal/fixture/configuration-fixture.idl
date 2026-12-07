@@ -1,4 +1,4 @@
-/// Test fixture for the managed checks. C++ implements it, and Swift, Objective-C and JavaScript call it directly.
+/// Test fixture for the managed checks. C++ implements it, and Swift, Objective-C, Dart and JavaScript call it directly.
 interface ConfigurationFixture +cpp {
     /// Sets the C++ configuration as the configuration service. The check tests the service slot, so C++ sets it there explicitly.
     static setService(): void;

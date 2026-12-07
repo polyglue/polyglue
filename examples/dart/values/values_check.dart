@@ -5,8 +5,6 @@ import 'package:messages/messages.dart';
 
 import 'checking_store.dart';
 
-typedef _ServiceNative = Uint32 Function();
-typedef _ServiceCall = int Function();
 typedef _AttachedNative = Uint32 Function(Pointer<DartAttachment>);
 typedef _AttachedCall = int Function(Pointer<DartAttachment>);
 
@@ -29,12 +27,10 @@ void rejects(PolyGlueStatus status, void Function() operation) {
 
 Future<void> main() async {
   final library = PolyGlue.library;
-  final setNative = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_set_native');
-  final verifyNative = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_verify');
   final verifyInvalid = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_reject_values');
 
   try {
-    check(setNative() == 0, 'C++ sets the store service');
+    StoreFixture.setService();
     check(verifyInvalid(PolyGlue.attachment) == 0, 'The native shim rejects absent or invalid UTF-8');
 
     final store = ServiceRegistry.get<Store>();
@@ -55,7 +51,7 @@ Future<void> main() async {
     rejects(PolyGlueStatus.invalidDescriptor, () => store.text('bad result'));
 
     ServiceRegistry.set<Store>(CheckingStore());
-    check(verifyNative(PolyGlue.attachment) == 0, 'C++ can call a Dart provider with direct and nested values');
+    StoreFixture.verify();
     rejects(PolyGlueStatus.invalidDescriptor, () => store.text('invalid Dart result'));
   } finally {
     await PolyGlue.close();

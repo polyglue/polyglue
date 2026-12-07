@@ -1,5 +1,3 @@
-import 'dart:ffi';
-
 import 'package:player/player.dart';
 
 import 'dart_media_player.dart';
@@ -24,10 +22,7 @@ Future<void> waitFor(bool Function() condition, String message) async {
 
 // The C++ core starts with its silent player, and Dart controls and watches it. Then Dart sets its own player, and every Dart caller reaches it.
 Future<void> main() async {
-  final library = PolyGlue.library;
-  final start = library.lookupFunction<Uint32 Function(), int Function()>('player_fixture_start');
-  final nativePosition = library.lookupFunction<Double Function(), double Function()>('player_fixture_position');
-  check(start() == 0, 'The C++ core starts');
+  PlayerCore.start();
 
   var signals = 0;
   final subscription = ServiceRegistry.observe<MediaPlayer>().listen((_) => signals++);
@@ -40,7 +35,7 @@ Future<void> main() async {
   final silent = player.status();
   check(silent.playing && silent.position >= 42 && silent.length == 180, 'Dart controls the C++ silent player');
   await waitFor(() => signals == 4, 'Each change of the C++ player signals Dart');
-  check(nativePosition() >= 42, 'C++ reads the position Dart set');
+  check(PlayerCore.position() >= 42, 'C++ reads the position Dart set');
 
   ServiceRegistry.set<MediaPlayer>(DartMediaPlayer(90));
   player.load('file:///music/dart.mp3');

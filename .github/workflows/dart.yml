@@ -80,8 +80,8 @@ jobs:
         run: |
           work="$PWD/build/dart-player"
           mkdir -p "$work/app/bin"
-          uv run --locked polyglue generate --target dart --config examples/player/module.yaml --output "$work/bundle"
-          uv run --locked polyglue generate --target cpp --config examples/player/module.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target dart --config examples/player/fixture.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/player/fixture.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_PLAYER_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           dart pub get --offline --directory "$work/bundle/dart"
@@ -103,8 +103,8 @@ jobs:
         run: |
           work="$PWD/build/dart-nominal"
           mkdir -p "$work/app/bin"
-          uv run --locked polyglue generate --target dart --config examples/nominal/module.yaml --output "$work/bundle"
-          uv run --locked polyglue generate --target cpp --config examples/nominal/module.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target dart --config examples/nominal/fixture.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/nominal/fixture.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_NOMINAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           dart pub get --offline --directory "$work/bundle/dart"
@@ -126,8 +126,8 @@ jobs:
         run: |
           work="$PWD/build/dart-values"
           mkdir -p "$work/app/bin"
-          uv run --locked polyglue generate --target dart --config examples/native-values/module.yaml --output "$work/bundle"
-          uv run --locked polyglue generate --target cpp --config examples/native-values/module.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target dart --config examples/native-values/fixture.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/native-values/fixture.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_VALUES_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           dart pub get --offline --directory "$work/bundle/dart"

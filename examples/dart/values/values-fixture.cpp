@@ -1,21 +1,12 @@
 #include <array>
 #include <polyglue/byte-values.hpp>
-#include <polyglue/dart-entry.hpp>
+#include <polyglue/dart-attachment.hpp>
 
 #include "values-interop.h"
 
 namespace dart = polyglue::dart;
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_messages_store_text(dart::Attachment*, const polyglue_token*, const std::uint64_t*, const polyglue::detail::ByteValues*, std::uint64_t*, polyglue::detail::ByteValues*, polyglue_error_details**);
-
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_native() {
-    return set_cpp_value_store_service();
-}
-
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify(dart::Attachment* attachment) {
-    const dart::Entry entry(attachment);
-    return verify_value_store_service();
-}
 
 // Sends absent and invalid UTF-8 text through the Dart call of the current store service.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_reject_values(dart::Attachment* attachment) {

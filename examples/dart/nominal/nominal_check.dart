@@ -4,8 +4,6 @@ import 'package:household/household.dart';
 
 import 'checking_configuration.dart';
 
-typedef _ServiceNative = Uint32 Function();
-typedef _ServiceCall = int Function();
 typedef _AttachedNative = Uint32 Function(Pointer<DartAttachment>);
 typedef _AttachedCall = int Function(Pointer<DartAttachment>);
 
@@ -28,8 +26,6 @@ void rejects(PolyGlueStatus status, void Function() operation) {
 
 Future<void> main() async {
   final library = PolyGlue.library;
-  final setNative = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_set_native');
-  final nativeVerify = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_verify');
   final nativeRejectWords = library.lookupFunction<_AttachedNative, _AttachedCall>('polyglue_fixture_reject_words');
 
   try {
@@ -41,7 +37,7 @@ Future<void> main() async {
     rejects(PolyGlueStatus.invalidArgument, () => Sharing.fromBits(0x100000001));
     rejects(PolyGlueStatus.invalidArgument, () => Availability.fromRawValue(42));
 
-    check(setNative() == 0, 'C++ sets the configuration service');
+    ConfigurationFixture.setService();
     final configuration = ServiceRegistry.get<Configuration>();
     final input = Envelope(Settings(Availability.Default, sharing));
     final returned = configuration.configure(input);
@@ -51,7 +47,7 @@ Future<void> main() async {
     check(nativeRejectWords(PolyGlue.attachment) == 0, 'FFI rejects oversized nominal words before narrowing');
 
     ServiceRegistry.set<Configuration>(CheckingConfiguration());
-    check(nativeVerify(PolyGlue.attachment) == 0, 'C++ calls the Dart provider with direct and nested nominal values');
+    ConfigurationFixture.verify();
   } finally {
     await PolyGlue.close();
   }

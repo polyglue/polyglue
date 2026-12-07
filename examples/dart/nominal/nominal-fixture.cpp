@@ -1,21 +1,12 @@
 #include <array>
 #include <cstdint>
-#include <polyglue/dart-entry.hpp>
+#include <polyglue/dart-attachment.hpp>
 
 #include "household-interop.h"
 
 namespace dart = polyglue::dart;
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_household_configuration_select(dart::Attachment*, const polyglue_token*, const std::uint64_t*, const polyglue::detail::ByteValues*, std::uint64_t*, polyglue::detail::ByteValues*, polyglue_error_details**);
-
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_native() {
-    return set_cpp_configuration_service();
-}
-
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify(dart::Attachment* attachment) {
-    const dart::Entry entry(attachment);
-    return verify_configuration_service();
-}
 
 // Sends oversized enum and flags words through the Dart call of the current configuration service.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_reject_words(dart::Attachment* attachment) {
