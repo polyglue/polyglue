@@ -1,0 +1,75 @@
+import 'dart:async';
+
+import 'package:kennel/kennel.dart';
+
+void check(bool condition, String message) {
+  if (!condition) {
+    throw StateError(message);
+  }
+}
+
+// Waits until the C++ producers observed the cancellation, because they stop on their own threads.
+Future<void> settle(bool Function() done) async {
+  for (var attempt = 0; attempt < 200 && !done(); ++attempt) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+
+  check(done(), 'The producer did not stop');
+}
+
+Future<void> main() async {
+  try {
+    final kennel = Kennel.create();
+
+    // Each walk arrives in order, with its text, list and optional fields.
+    final walks = await kennel.walks(5).toList().timeout(const Duration(seconds: 10));
+    check(walks.length == 5, 'Every walk arrives');
+    check(walks[2].dog == 'dog 2' && walks[2].minutes == 20 && walks[2].tags.length == 2 && walks[2].tags[1] == 'xx' && walks[2].rating == 2, 'A walk keeps its fields');
+    check(walks[3].rating == null, 'A missing rating stays missing');
+
+    final names = await kennel.names().toList().timeout(const Duration(seconds: 10));
+    check(names.length == 3 && names[0] == 'Rex' && names[1].isEmpty && names[2] == 'Été', 'Text items keep their UTF-8');
+
+    // A listener that stops early cancels the stream, and the C++ producer stops.
+    final first = await kennel.walks(100000).take(2).toList().timeout(const Duration(seconds: 10));
+    check(first.length == 2 && first[1].dog == 'dog 1', 'The first walks arrive');
+    await settle(() => Kennel.walking() == 0);
+
+    // A paused listener stops requesting, and resuming continues where it stopped.
+    final received = <int>[];
+    final done = Completer<void>();
+    late final StreamSubscription<Walk> subscription;
+    subscription = kennel.walks(4).listen((walk) {
+      received.add(walk.minutes);
+
+      if (received.length == 1) {
+        subscription.pause(Future<void>.delayed(const Duration(milliseconds: 50)));
+      }
+    }, onDone: done.complete);
+    await done.future.timeout(const Duration(seconds: 10));
+    check(received.length == 4 && received[3] == 30, 'Resuming continues the walks');
+
+    // A failed end reaches the listener as an error with its status.
+    try {
+      await kennel.closures().toList().timeout(const Duration(seconds: 10));
+      throw StateError('Expected the closures stream to fail');
+    } on PolyGlueError catch (error) {
+      check(error.status == PolyGlueStatus.providerFailed, 'The failed end reaches the listener');
+    }
+
+    // A stream can be listened to only once.
+    final once = kennel.names();
+    await once.drain<void>();
+    try {
+      once.listen(null);
+      throw StateError('Expected a second listen to fail');
+    } on StateError catch (error) {
+      check(error.message.contains('already been listened'), 'A second listen fails');
+    }
+
+    kennel.release();
+    print('Dart streams passed');
+  } finally {
+    await PolyGlue.close();
+  }
+}

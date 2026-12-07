@@ -1,10 +1,10 @@
 {% from "dart/result.dart.jinja" import decode_result with context %}
-{% macro exchange(operation, call) %}
+{% macro exchange(operation, call, bridge) %}
 {{ call }}{{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, (input, inputValues) {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
     {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "PolyGlueStatus.invalidArgument") }}
 {% endfor %}
-}, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% elif operation.result.result_arguments %}=> {{ decode_result(operation.result, profile) }}{% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %})
+}, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% elif operation.result.result_arguments %}=> {{ decode_result(operation.result, profile) }}{% elif operation.result.stream_element %}=> {{ bridge }}.readStream(output, 'polyglue_dart_take_{{ operation.result.stream }}', (item, itemValues) => {{ profile.decode(operation.result.stream_element, "item", 0, "itemValues") }}){% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %})
 {%- endmacro %}
 {% macro body(operation, call, bridge) %}
 {% if profile.exchanges(operation) %}
@@ -13,11 +13,11 @@ final polyglueExchange = PolyGlueExchange.caller({{ bridge }});
 {% if profile.lends(operation) %}
 
 try {
-    return {{ exchange(operation, call) | indent(4) }};
+    return {{ exchange(operation, call, bridge) | indent(4) }};
 } finally {
     polyglueExchange.close();
 }
 {% else %}
-return {{ exchange(operation, call) }};
+return {{ exchange(operation, call, bridge) }};
 {% endif %}
 {%- endmacro %}

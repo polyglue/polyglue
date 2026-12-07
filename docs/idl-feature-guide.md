@@ -43,7 +43,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | ✅ | 🚫 | 🚫 |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | ✅ | 🚫 | 🚫 |
-| [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 | 🚫 | ✅ | 🚫 | 🚫 |
+| [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | 🚫 | 🚫 | 🚫 |
 | [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Documentation and deprecation](#-documentation-and-deprecation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -2685,6 +2685,14 @@ for try await update in try OrderFeed.create().updates(count: 3) {
 OrderFeed.create().updates(3).collect { update -> println(update) }
 ```
 
+🎯 **Dart · Read the Order Updates**
+
+```dart
+await for (final update in OrderFeed.create().updates(3)) {
+  print(update);
+}
+```
+
 🟨 **TypeScript · Read the Order Updates**
 
 ```ts
@@ -2697,7 +2705,7 @@ Keep the object that produces the stream alive while you read it, as `feed` does
 
 C reads a stream through `polyglue_stream` functions. The [C guide](languages/c.md) shows them.
 
-🚫 Not generated yet for 🅾️ Objective-C, ☕ Java, 🎯 Dart, 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🅾️ Objective-C, ☕ Java, 🐍 Python and 🟪 C#.
 
 ## 🧱 Buffers
 

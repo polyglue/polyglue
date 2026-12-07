@@ -5530,6 +5530,10 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - [ ] Every feature is proven by the Dart and Dart Web workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the Dart and Dart Web implementation and usage of every feature.
 
+#### Progress
+
+- 2026-12-07: Dart Native listens to streams that synchronous operations of native implementations return, proven by `examples/dart/streams` in the Dart workflow. Streams from async operations, Dart implementations that return streams, streams of interfaces or buffers and Dart Web streams remain.
+
 #### Attachments
 
 - None

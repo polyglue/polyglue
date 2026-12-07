@@ -1,0 +1,17 @@
+/// One walk of a dog from the kennel.
+record Walk {
+    dog: string;
+    minutes: int32;
+    tags: list<string>;
+    rating: optional<int32>;
+}
+
+/// The kennel is implemented in C++, and Dart listens to the walks and names it streams.
+interface Kennel +cpp {
+    static create(): Kennel;
+    /// The walk producers still running, so a check can prove that a listener that stops early stops its producer.
+    static walking(): int32;
+    walks(count: int32): Stream<Walk>;
+    names(): Stream<string>;
+    closures(): Stream<int32>;
+}

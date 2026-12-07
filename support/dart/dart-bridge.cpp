@@ -1,5 +1,6 @@
 #include <polyglue/async.h>
 #include <polyglue/service.h>
+#include <polyglue/stream.h>
 
 #include <cstddef>
 #include <cstdlib>
@@ -158,37 +159,90 @@ struct AsyncNotification {
     }
 };
 
+// Posts the key to the isolate once, when the watched async operation or stream subscription retires the notification.
+class Watch {
+   public:
+    template <typename Arm>
+    static polyglue_status arm(Attachment* attachment, const polyglue_token* target, std::uint32_t key, Arm watch) {
+        if (attachment == nullptr || target == nullptr || key == 0) {
+            return POLYGLUE_INVALID_ARGUMENT;
+        }
+
+        if (!attachment->onOwnerThread()) {
+            return POLYGLUE_INVALID_STATE;
+        }
+
+        auto* pending = new (std::nothrow) AsyncNotification{attachment, key};
+
+        if (pending == nullptr) {
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+        attachment->addPending();
+        polyglue_notification notification{pending, AsyncNotification::notify, AsyncNotification::destroy};
+        const auto status = watch(*target, &notification);
+
+        if (status != POLYGLUE_OK) {
+            delete pending;
+            attachment->discardPending();
+        }
+
+        return status;
+    }
+};
+
 }  // namespace polyglue::dart
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_async_watch(dart::Attachment* attachment, const polyglue_token* operation, std::uint32_t key) {
-    if (attachment == nullptr || operation == nullptr || key == 0) {
-        return POLYGLUE_INVALID_ARGUMENT;
-    }
-
-    if (!attachment->onOwnerThread()) {
-        return POLYGLUE_INVALID_STATE;
-    }
-
-    auto* watch = new (std::nothrow) dart::AsyncNotification{attachment, key};
-
-    if (watch == nullptr) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
-    }
-
-    attachment->addPending();
-    polyglue_notification notification{watch, dart::AsyncNotification::notify, dart::AsyncNotification::destroy};
-    const auto status = polyglue_async_watch(*operation, &notification);
-
-    if (status != POLYGLUE_OK) {
-        delete watch;
-        attachment->discardPending();
-    }
-
-    return status;
+    return dart::Watch::arm(attachment, operation, key, polyglue_async_watch);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_async_release(const polyglue_token* operation) {
     return operation == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_async_operation_release(*operation);
+}
+
+// Subscribing consumes the source, so the source is released whether or not the subscription starts.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_subscribe(const polyglue_token* source, polyglue_token* subscription) {
+    if (source == nullptr || subscription == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    const auto status = polyglue_stream_subscribe(*source, subscription);
+    const auto released = polyglue_stream_release(*source);
+
+    if (status != POLYGLUE_OK) {
+        return status;
+    }
+
+    if (released != POLYGLUE_OK) {
+        (void)polyglue_stream_cancel(*subscription);
+        (void)polyglue_stream_release(*subscription);
+        return released;
+    }
+
+    return POLYGLUE_OK;
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_request(const polyglue_token* subscription, std::uint64_t count) {
+    return subscription == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_stream_request(*subscription, count);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_watch(dart::Attachment* attachment, const polyglue_token* subscription, std::uint32_t key) {
+    return dart::Watch::arm(attachment, subscription, key, polyglue_stream_watch);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_cancel(const polyglue_token* subscription) {
+    return subscription == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_stream_cancel(*subscription);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_release(const polyglue_token* ticket) {
+    return ticket == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_stream_release(*ticket);
+}
+
+// A NativeFinalizer calls this when the collector drops a stream that Dart never listened to, so its producer stops. It runs without the isolate, so it only releases the source and frees its token.
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_stream_finalize(void* token) {
+    (void)polyglue_stream_release(*static_cast<polyglue_token*>(token));
+    std::free(token);
 }
 
 namespace polyglue::dart {

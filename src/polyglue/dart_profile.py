@@ -196,6 +196,8 @@ class DartProfile:
             if not interface.statics_of:
                 self.validate_references(interface, span)
 
+            self.validate_streams(interface, span)
+
         # A packed list element that holds interface references would need the exchange of its call, so Dart rejects it.
         if any(native_type.record_element.captures_providers for native_type in DartProfile.record_lists(plan) if native_type.record_element is not None):
             raise SemanticError("NATIVE_UNSUPPORTED", "Dart lists of interface references, or of values that hold them, are not implemented", span)
@@ -208,6 +210,28 @@ class DartProfile:
 
         if reserved_constants:
             raise SemanticError("DART_NAME_COLLISION", f"Dart reserves the constant name: {reserved_constants[0]}", span)
+
+    # Dart listens to a stream an operation returns synchronously, reading each item before its event is cleared. An async start keeps its own result, a Dart implementation would have to produce the stream, and an item that holds a reference or a buffer would outlive its event, so these need another language.
+    def validate_streams(self, interface: NativeInterface, span: SourceSpan) -> None:
+        for operation in (*interface.operations, *interface.statics):
+            element = operation.result.stream_element
+
+            if element is None:
+                continue
+
+            name = f"{interface.cpp_name}.{operation.cpp_name}"
+
+            if self.web:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web streams, as {name} returns, are not implemented", span)
+
+            if operation.async_contract:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart listens to streams that {name} returns only from a synchronous operation", span)
+
+            if interface.implementable_in("dart") and operation in interface.operations:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart cannot implement {name}, because producing a stream from Dart is not implemented. Mark the interface with the language that implements it", span)
+
+            if element.captures_providers or element.captures_buffers or element.buffer:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart streams of interface references or buffers, as {name} returns, are not implemented", span)
 
     # Dart receives a reference only to an interface it calls, because a received reference needs the explicit close that only call-only types declare. It may pass and return references to any interface.
     def validate_references(self, interface: NativeInterface, span: SourceSpan) -> None:
@@ -318,10 +342,10 @@ class DartProfile:
     def packed_lists(plan: NativePlan) -> bool:
         return bool(plan.lists) or bool(DartProfile.record_lists(plan)) or bool(DartProfile.keyed(plan))
 
-    # A type and the types it holds as an optional payload or list element, but not the fields of its records.
+    # A type and the types it holds as an optional payload, a collection element or a stream item, but not the fields of its records.
     @staticmethod
     def nested_types(native_type: NativeType) -> list[NativeType]:
-        inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value) if item is not None]
+        inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value, native_type.stream_element) if item is not None]
         return [native_type, *(nested for item in inner for nested in DartProfile.nested_types(item))]
 
     # The support files of the date and time wrappers a declaration names.
@@ -571,6 +595,9 @@ class DartProfile:
     def type(self, native_type: NativeType) -> str:
         if native_type.optional_payload is not None:
             return f"{self.type(native_type.optional_payload)}?"
+
+        if native_type.stream_element is not None:
+            return f"Stream<{self.type(native_type.stream_element)}>"
 
         if native_type.result_arguments:
             success, failure = native_type.result_arguments

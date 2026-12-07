@@ -190,6 +190,29 @@ jobs:
           dart run bin/result_check.dart
           dart compile exe bin/result_check.dart -o result-check.exe
           ./result-check.exe
+      - name: Streams
+        shell: bash
+        run: |
+          work="$PWD/build/dart-streams"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/dart/streams/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/dart/streams/module.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_STREAMS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/dart/streams/pubspec.yaml examples/dart/streams/pubspec.lock "$work/app/"
+          cp examples/dart/streams/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/streams_check.dart
+          dart compile exe bin/streams_check.dart -o streams-check.exe
+          ./streams-check.exe
       - name: Optionals
         shell: bash
         run: |

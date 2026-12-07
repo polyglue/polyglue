@@ -966,6 +966,42 @@ packer.keep((done, total) => done == total);
 - A scoped function that native code keeps past its call is stale, and calling it fails with `PolyGlueStatus.staleHandle`. A one-shot function fails with `PolyGlueStatus.invalidState` on its second call.
 - A Dart implementation receives a callback from another language as a Dart function, valid only during its call. It receives only scoped callbacks, because a Dart function cannot be released explicitly. Generation fails for a `retained` or `one-shot` callback in an interface that Dart implements.
 
+### Streams
+
+An operation that returns `Stream<T>` becomes a Dart `Stream<T>`. Here a C++ kennel streams the walks of its dogs.
+
+📄 **IDL · Describe the Kennel**
+
+```idl
+record Walk {
+    dog: string;
+    minutes: int32;
+}
+
+interface Kennel +cpp {
+    static create(): Kennel;
+    walks(count: int32): Stream<Walk>;
+}
+```
+
+🎯 **Dart · Read the Walks**
+
+```dart
+final kennel = Kennel.create();
+
+await for (final walk in kennel.walks(5)) {
+  print('${walk.dog} walked ${walk.minutes} minutes');
+}
+```
+
+- The stream can be listened to once. A second `listen` throws a `StateError`.
+- Walks arrive in order. Dart asks for the next walk only while the listener is not paused, so a slow listener never builds up a queue.
+- Stopping early, with `take`, `break` or `cancel`, cancels the stream, and the next `send` of the C++ producer fails.
+- A stream that the producer ends with a failure throws a `PolyGlueError` with that status.
+- A stream nobody listens to is released when the collector frees it.
+
+This comes from [streams_check.dart](../../examples/dart/streams/streams_check.dart).
+
 ### Results
 
 `Result<T, E>` becomes `Result<T, E>`, and `Result<void, E>` becomes `VoidResult<E>`. Check `isSuccess` before you read `value` or `error`. This comes from the [login example](../../examples/login/login.idl).
@@ -1047,7 +1083,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Interface inheritance.
 - Overloads of an inherited operation.
 - Instances of a generic record defined in another module.
-- Streams.
+- Streams returned by async operations, streams that a Dart implementation returns, and streams of interface references or buffers.
 - `DataView`, `MutableDataView` and `DataRef`.
 - `CancellationToken`.
 - Async static operations.
