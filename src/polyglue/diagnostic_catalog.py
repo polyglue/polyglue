@@ -83,7 +83,7 @@ DIAGNOSTICS = (
     Diagnostic("OUTPUT_PATH", ERROR, "The output path is unsafe or invalid", "Use a directory under an existing parent without symlinks or traversal."),
     Diagnostic("OUTPUT_UNOWNED", ERROR, "The output directory holds files PolyGlue did not generate", "Choose an empty or PolyGlue-owned output directory."),
     Diagnostic("OUTPUT_WRITE", ERROR, "Writing the generated output failed", "Check permissions and free space, then generate again."),
-    Diagnostic("PLATFORM_AVAILABILITY", ERROR, "A declaration claims wider Apple availability than what it uses: a member than its interface or the types in its signature, a record than its field types, or an interface than its base", "Raise the declaration's minimum version or omit the platform to take the needed one."),
+    Diagnostic("PLATFORM_AVAILABILITY", ERROR, "A declaration claims wider Apple availability than the declarations it uses", "Raise the declaration's minimum version or omit the platform to take the needed one."),
     Diagnostic("PRIVATE_SIGNATURE_TYPE", ERROR, "A public declaration exposes a private type", "Make the type public or keep the declaration private."),
     Diagnostic("PRIVATE_SYMBOL", ERROR, "An import names a private declaration of another module", "Make the declaration public or stop importing it."),
     Diagnostic("PYTHON_NAME_COLLISION", ERROR, "A generated Python name is a keyword or collides with another name", "Rename the declaration or give it an explicit @python.name."),
