@@ -35,22 +35,9 @@ function toneUrl() {
     return `data:audio/wav;base64,${btoa(String.fromCharCode(...bytes))}`;
 }
 
-function nativePlay(wasm, url) {
-    const encoded = new TextEncoder().encode(url);
-    const address = wasm._malloc(encoded.length + 1);
-
-    try {
-        wasm.HEAPU8.set(encoded, address);
-        wasm.HEAPU8[address + encoded.length] = 0;
-        return wasm._player_fixture_play(address);
-    } finally {
-        wasm._free(address);
-    }
-}
-
 // The C++ core starts with its silent player, and JavaScript controls and watches it. In a browser, JavaScript then sets a real player that C++ also controls.
-export async function verifyInterop({ MediaPlayer, PlayerStatus, ServiceRegistry: services }, wasm) {
-    check(wasm._player_fixture_start() === 0, "The C++ core starts");
+export async function verifyInterop({ MediaPlayer, PlayerCore, PlayerStatus, ServiceRegistry: services }) {
+    PlayerCore.start();
 
     let signals = 0;
     const observation = services.observe(MediaPlayer, () => {
@@ -64,19 +51,19 @@ export async function verifyInterop({ MediaPlayer, PlayerStatus, ServiceRegistry
     check(silent.playing && silent.position >= 42 && silent.length === 180, "JavaScript controls the C++ silent player");
     await settle();
     check(signals === 3, "Each change of the C++ player signals JavaScript");
-    check(wasm._player_fixture_position() >= 42, "C++ reads the position JavaScript set");
+    check(PlayerCore.position() >= 42, "C++ reads the position JavaScript set");
 
     if (typeof Audio === "function") {
         const browserPlayer = new BrowserMediaPlayer(services, MediaPlayer, PlayerStatus);
         services.set(MediaPlayer, browserPlayer);
         const loaded = new Promise((resolve) => browserPlayer.element.addEventListener("loadedmetadata", resolve, { once: true }));
         const url = toneUrl();
-        check(nativePlay(wasm, url) === 0, "C++ plays the URL on the browser player");
+        PlayerCore.play(url);
         await loaded;
 
         const playing = player.status();
         check(playing.playing && playing.url === url && playing.length > 0.4, "JavaScript reads the state C++ caused");
-        check(wasm._player_fixture_position() >= 0, "C++ reads the browser player's position");
+        check(PlayerCore.position() >= 0, "C++ reads the browser player's position");
 
         player.setVolume(0.25);
         player.pause();

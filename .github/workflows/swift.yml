@@ -91,8 +91,8 @@ jobs:
           work="$PWD/build/apple-player"
           bundle="$work/swift"
           mkdir -p "$work/modules"
-          uv run --locked polyglue generate --target swift --config examples/player/apple.yaml --output "$bundle"
-          uv run --locked polyglue generate --target cpp --config examples/player/apple.yaml --output "$work/cpp"
+          uv run --locked polyglue generate --target swift --config examples/player/fixture.yaml --output "$bundle"
+          uv run --locked polyglue generate --target cpp --config examples/player/fixture.yaml --output "$work/cpp"
           cmake -S examples/player/native -B "$work/native" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_APPLE_FIXTURE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel --target player-core
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"

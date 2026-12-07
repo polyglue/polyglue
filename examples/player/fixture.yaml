@@ -1,6 +1,6 @@
 module:
   name: player
-sources: [player.idl, apple/*.idl]
+sources: [player.idl, fixture/*.idl]
 targets:
   swift:
     module: Player

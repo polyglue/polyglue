@@ -1,4 +1,4 @@
-/// Test fixture for the Apple checks. C++ implements it, and Swift and Objective-C call it directly.
+/// Test fixture for the managed checks. C++ implements it, and Swift, Objective-C and JavaScript call it directly.
 interface PlayerCore +cpp {
     /// Starts the C++ core with its silent player.
     static start(): void;
