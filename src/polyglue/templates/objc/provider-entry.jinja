@@ -1,7 +1,23 @@
 {% from "objc/value-conversions.jinja" import from_objc, to_objc %}
 {% from "objc/nominal-cast.jinja" import nominal_cast %}
-{% macro sync_entry(operation, profile, provider_type, call, label) %}
-    static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void *resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}, polyglue_error_details **details) noexcept {
+{% macro guarded(name, parameters, arguments, guard) %}
+    // The operation needs a newer system than its interface, so the entry checks the running system before it enters the implementation.
+    static polyglue_status POLYGLUE_CALL {{ name }}({{ parameters }}) noexcept {
+        if (@available({{ guard }})) {
+            return {{ name }}Available({{ arguments }});
+        }
+
+        return POLYGLUE_UNAVAILABLE_PLATFORM;
+    }
+
+{% endmacro %}
+{% macro sync_entry(operation, profile, provider_type, call, label, guard="", available="") %}
+{% set name = ("provide_" ~ operation.function) | camel %}
+{% set parameters %}void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void *resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name }} *result{% endif %}, polyglue_error_details **details{% endset %}
+{% set arguments %}cookie{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, submit, resultCookie{% elif operation.result.c_name != "void" %}, result{% endif %}, details{% endset %}
+{% if guard %}
+{{ guarded(name, parameters, arguments, guard) }}{% endif %}
+    {{ available }}static polyglue_status POLYGLUE_CALL {{ name }}{% if guard %}Available{% endif %}({{ parameters }}) noexcept {
         @autoreleasepool {
             try {
                 @try {
@@ -81,10 +97,15 @@
 {%- endfor %}
  {{ parts[-1] }}:^({% if operation.result.c_name != "void" %}{{ profile.completion_value(operation) }} result, {% endif %}NSError *_Nullable error)
 {%- endmacro %}
-{% macro async_entry(operation, profile, provider_type) %}
+{% macro async_entry(operation, profile, provider_type, guard="", available="") %}
 {% set result = operation.result %}
+{% set name = ("provide_" ~ operation.function) | camel %}
+{% set parameters %}void *cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% endset %}
+{% set arguments %}cookie, completion, execution{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}{% endset %}
+{% if guard %}
+{{ guarded(name, parameters, arguments, guard) }}{% endif %}
     // The implementation completes through its block once. A failed argument conversion rejects the start, and after the start the execution owner ends the operation.
-    static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void *cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
+    {{ available }}static polyglue_status POLYGLUE_CALL {{ name }}{% if guard %}Available{% endif %}({{ parameters }}) noexcept {
         @autoreleasepool {
             {{ provider_type }} provider = (__bridge {{ provider_type }})cookie;
 {% for arg in operation.arguments %}

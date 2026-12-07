@@ -102,7 +102,7 @@ struct ObjcConversion<{{ list.c_name }}> {
 
 {% for record in plan.records %}
 template <>
-struct ObjcConversion<{{ record.type.c_name }}> {
+struct {{ notes.attribute(record.type.c_name) }}ObjcConversion<{{ record.type.c_name }}> {
     static {{ profile.type(record.type) }} toObjc({{ record.type.c_name }} value);
 {% if record.type.owned_name %}
     static {{ profile.type(record.type) }} toObjc({{ record.type.owned_name }} value);

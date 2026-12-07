@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueObjcAvailability LANGUAGES C CXX OBJC OBJCXX)
+
+enable_testing()
+set(POLYGLUE_OBJC_BUNDLE "" CACHE PATH "Directory containing generated Objective-C bindings")
+set(POLYGLUE_CPP_BUNDLE "" CACHE PATH "Directory containing generated C++ bindings")
+add_subdirectory("${POLYGLUE_OBJC_BUNDLE}/support" support)
+include("${POLYGLUE_OBJC_BUNDLE}/support/objc/objc-target.cmake")
+
+add_library(availability-core STATIC ../cpp/probe.cpp "${POLYGLUE_CPP_BUNDLE}/optics.cpp")
+set_target_properties(availability-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_include_directories(availability-core PUBLIC "${POLYGLUE_CPP_BUNDLE}")
+target_compile_options(availability-core PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(availability-core PUBLIC polyglue::cpp)
+
+file(GLOB generated_sources CONFIGURE_DEPENDS "${POLYGLUE_OBJC_BUNDLE}/objc/*.mm")
+add_library(availability-objc STATIC ${generated_sources})
+target_include_directories(availability-objc PUBLIC "${POLYGLUE_OBJC_BUNDLE}/objc")
+target_compile_options(availability-objc PRIVATE -fobjc-arc -Wall -Wextra -Werror -Wunguarded-availability-new)
+target_link_libraries(availability-objc PUBLIC polyglue::objc)
+set_target_properties(availability-objc PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON OBJCXX_EXTENSIONS OFF)
+
+add_executable(availability-objc-check availability-check.m objc-camera.m)
+target_compile_options(availability-objc-check PRIVATE -fobjc-arc -Wall -Wextra -Werror -Wunguarded-availability-new)
+target_link_libraries(availability-objc-check PRIVATE availability-objc availability-core)
+add_test(NAME availability-objc-check COMMAND availability-objc-check)

@@ -3,6 +3,13 @@
 {% from "objc/invoke.jinja" import call_body %}
 {% from "objc/provider-entry.jinja" import async_entry, sync_entry %}
 {% from "objc/value-conversions.jinja" import from_objc, to_objc %}
+{% macro note_key(operation) -%}
+{%- set owner = namespace(name=interface.c_name) -%}
+{%- for ancestor in interface.ancestors if operation in ancestor.operations -%}
+{%- set owner.name = ancestor.c_name -%}
+{%- endfor -%}
+{{ owner.name ~ "." ~ operation.c_name }}
+{%- endmacro %}
 #import "interfaces-private.h"
 {% for derived in profile.descendants(interface) %}
 #import "{{ profile.stem(derived.c_name) }}.h"
@@ -76,10 +83,11 @@ namespace polyglue {
 template <>
 struct ObjcTable<{{ interface.c_name }}_table> {
 {% for operation in inherited + (interface.operations | list) %}
+{% set key = note_key(operation) | string %}
 {% if operation.async_prefix %}
-{{ async_entry(operation, profile, "id<" ~ name ~ ">") }}
+{{ async_entry(operation, profile, "id<" ~ name ~ ">", notes.guard(key), notes.attribute(key)) }}
 {% else %}
-{{ sync_entry(operation, profile, "id<" ~ name ~ ">", send(operation, profile), interface.identity ~ "." ~ operation.logical_name) }}
+{{ sync_entry(operation, profile, "id<" ~ name ~ ">", send(operation, profile), interface.identity ~ "." ~ operation.logical_name, notes.guard(key), notes.attribute(key)) }}
 {% endif %}
 
 {% endfor %}
@@ -107,7 +115,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% set result_type = result.owned_name or result.c_name %}
     using {{ profile.completion_type(operation) }} = {{ profile.completion_block(operation) }};
 
-    static void POLYGLUE_CALL {{ ("deliver_" ~ operation.function) | camel }}(void *user, polyglue_status status{% if has_result %}, {{ result_type }} *result{% endif %}, const polyglue_error_details *details) {
+    {{ notes.attribute(note_key(operation) | string) }}static void POLYGLUE_CALL {{ ("deliver_" ~ operation.function) | camel }}(void *user, polyglue_status status{% if has_result %}, {{ result_type }} *result{% endif %}, const polyglue_error_details *details) {
         @autoreleasepool {
             {{ profile.completion_type(operation) }} completion = (__bridge_transfer {{ profile.completion_type(operation) }})user;
             NSError *error = nil;
@@ -157,7 +165,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
         }
     }
 
-    static BOOL {{ ("start_" ~ operation.function) | camel }}(PolyGlueObjcProvider *storedOwner{% for arg in operation.arguments %}, {{ profile.parameter_type(arg.type) }} arg{{ loop.index }}{% endfor %}, {{ profile.completion_type(operation) }} completion, polyglue_token *_Nullable operation, NSError *_Nullable *_Nullable error) {
+    {{ notes.attribute(note_key(operation) | string) }}static BOOL {{ ("start_" ~ operation.function) | camel }}(PolyGlueObjcProvider *storedOwner{% for arg in operation.arguments %}, {{ profile.parameter_type(arg.type) }} arg{{ loop.index }}{% endfor %}, {{ profile.completion_type(operation) }} completion, polyglue_token *_Nullable operation, NSError *_Nullable *_Nullable error) {
         try {
             @try {
 {% if profile.requires_objects(operation) %}
@@ -237,7 +245,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% endif %}
 
 {% macro emit_async(operation) %}
-{{ async_method(operation, profile) }} {
+{{ async_method(operation, profile) }} {{ notes.attribute(note_key(operation) | string) }}{
     {{ profile.completion_block(operation, "deliver") }} = [completion copy];
     NSError *error = nil;
 
@@ -252,7 +260,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 }
 {% endmacro %}
 {% macro emit_start(operation) %}
-{{ start_method(operation, profile) }} {
+{{ start_method(operation, profile) }} {{ notes.attribute(note_key(operation) | string) }}{
     {{ profile.completion_block(operation, "deliver") }} = [completion copy];
     NSError *error = nil;
     polyglue_token operation{};
@@ -273,7 +281,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% if operation.async_prefix %}
 {{ emit_async(operation) -}}
 {% else %}
-{{ method(operation, profile, "-" if receiver else "+") }} {
+{{ method(operation, profile, "-" if receiver else "+") }} {{ notes.attribute(note_key(operation) | string) }}{
 {{ call_body(operation, profile, receiver) -}}
 }
 {% endif %}

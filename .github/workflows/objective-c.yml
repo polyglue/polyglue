@@ -198,6 +198,16 @@ jobs:
           cmake --build "$work/native" --parallel
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
 
+      - name: Apple availability
+        run: |
+          work="$PWD/build/objc-availability"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target objc --config examples/apple/availability/module.yaml --output "$work/objc"
+          uv run --locked polyglue generate --target cpp --config examples/apple/availability/module.yaml --output "$work/cpp"
+          cmake -S examples/apple/availability/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
+
       - name: Direct calls
         run: |
           work="$PWD/build/objc-greetings"

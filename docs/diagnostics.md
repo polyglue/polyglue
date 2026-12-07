@@ -82,7 +82,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `OUTPUT_PATH` | error | The output path is unsafe or invalid. | Use a directory under an existing parent without symlinks or traversal. |
 | `OUTPUT_UNOWNED` | error | The output directory holds files PolyGlue did not generate. | Choose an empty or PolyGlue-owned output directory. |
 | `OUTPUT_WRITE` | error | Writing the generated output failed. | Check permissions and free space, then generate again. |
-| `PLATFORM_AVAILABILITY` | error | A member claims wider Apple availability than its interface. | Raise the member's minimum version or omit the platform to inherit the interface's. |
+| `PLATFORM_AVAILABILITY` | error | A declaration claims wider Apple availability than what it uses: a member than its interface or the types in its signature, a record than its field types, or an interface than its base. | Raise the declaration's minimum version or omit the platform to take the needed one. |
 | `PRIVATE_SIGNATURE_TYPE` | error | A public declaration exposes a private type. | Make the type public or keep the declaration private. |
 | `PRIVATE_SYMBOL` | error | An import names a private declaration of another module. | Make the declaration public or stop importing it. |
 | `PYTHON_NAME_COLLISION` | error | A generated Python name is a keyword or collides with another name. | Rename the declaration or give it an explicit @python.name. |

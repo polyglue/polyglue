@@ -3,8 +3,8 @@ record Frame {
     width: int32;
 }
 
-interface Camera +swift {
-    /// Needs a system version no machine has yet, so C++ always gets unavailablePlatform without entering Swift.
+interface Camera +swift +objc {
+    /// Needs a system version no machine has yet, so C++ always gets unavailablePlatform without entering Swift or Objective-C.
     @platform.apple(ios: "99.0", macos: "99.0")
     capture(frame: Frame): Frame;
 

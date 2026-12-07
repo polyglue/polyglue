@@ -723,7 +723,7 @@ interface Camera +swift {
 }
 ```
 
-The generated Swift carries `@available(iOS 99.0, macOS 99.0, *)`. An operation is never more widely available than its interface, so a platform it omits takes the interface's version and a lower version fails. When another language calls a Swift implementation of an operation that needs a newer system than the one running, the call fails with `.unavailablePlatform` before your Swift code runs. [examples/apple/availability](../../examples/apple/availability) proves this with a C++ caller.
+The generated Swift carries `@available(iOS 99.0, macOS 99.0, *)`. A declaration is never more widely available than what it uses: a record needs the types of its fields, an interface needs its base, and an operation needs its interface and the types of its arguments and result. A platform it omits takes the needed version, and a lower version fails. When another language calls a Swift implementation of an operation that needs a newer system than the one running, the call fails with `.unavailablePlatform` before your Swift code runs. [examples/apple/availability](../../examples/apple/availability) proves this with a C++ caller.
 
 ## Buffers
 

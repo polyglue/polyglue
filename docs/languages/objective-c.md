@@ -983,6 +983,40 @@ int64_t length = 0;
 
 C++ keeps both overloads as `find`. A type can use a name such as `Error`, `FieldValue` or `PolyGlueValue`. Only names that would be ambiguous for Swift's importer fail with `OBJC_NAME_COLLISION`: Swift keywords such as `Self`, `Swift`, `Foundation`, `ObjectiveC`, `NSObject`, `ObjcStatus`, `ServiceObservation` when the module has a service, and `ObjcDate`, `ObjcTimestamp` and `ObjcDuration` when it uses dates or times.
 
+### Apple availability
+
+`@platform.apple` sets the minimum Apple system versions of a type or an operation:
+
+📄 **IDL · Describe a Camera Available on Newer Systems**
+
+```idl
+interface Camera +objc {
+    @platform.apple(ios: "99.0", macos: "99.0")
+    capture(frame: Frame): Frame;
+
+    size(): int32;
+}
+```
+
+🅾️ **Objective-C · Implement the Camera**
+
+```objc
+@implementation ObjcCamera
+
+- (nullable OpticsFrame *)capture:(OpticsFrame *)frame error:(NSError **)error API_AVAILABLE(ios(99.0), macos(99.0)) {
+    return frame;
+}
+
+- (BOOL)sizeWithResult:(int32_t *)result error:(NSError **)error {
+    *result = 3;
+    return YES;
+}
+
+@end
+```
+
+The generated protocol declares `capture:error:` with `API_AVAILABLE(ios(99.0), macos(99.0))`. A declaration is never more widely available than what it uses: a record needs the types of its fields, an interface needs its base, and an operation needs its interface and the types of its arguments and result. A platform it omits takes the needed version, and a lower version fails. When another language calls an Objective-C implementation of an operation that needs a newer system than the one running, the call fails with `UNAVAILABLE_PLATFORM` before your Objective-C code runs. [examples/apple/availability](../../examples/apple/availability) proves this with a C++ caller.
+
 ## Buffers
 
 A `DataView` parameter is `NSData *`, and native code reads its bytes in place for the call. A `MutableDataView` parameter is `NSMutableData *`, and native code writes into its bytes in place. A `DataRef` is a `PolyGlueObjcData *` (`ObjcData` in Swift), which owns shared native bytes, so passing it or keeping it never copies them.

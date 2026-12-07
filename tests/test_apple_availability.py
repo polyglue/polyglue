@@ -61,4 +61,83 @@ def test_a_member_cannot_claim_wider_availability_than_its_interface(tmp_path):
         generate(tmp_path, "swift", source)
 
     assert raised.value.code == "PLATFORM_AVAILABILITY"
-    assert "macos 12.0 is wider than its interface, which needs macos 13.0" in str(raised.value)
+    assert "macos 12.0 is wider than its interface and the types it uses, which need macos 13.0" in str(raised.value)
+
+
+DEPENDENCIES = """
+@platform.apple(ios: "18.0")
+record Frame { width: int32; }
+
+record Album { cover: Frame; }
+
+@platform.apple(macos: "14.0")
+interface Device { name(): string; }
+
+interface Camera : Device {
+    capture(album: Album): int32;
+    @platform.apple(ios: "19.0")
+    size(): int32;
+}
+"""
+
+
+# A declaration needs what it uses: a record the types of its fields, an interface its base and an operation the types of its signature.
+def test_swift_availability_follows_fields_bases_and_signatures(tmp_path):
+    swift = (generate(tmp_path, "swift", DEPENDENCIES) / "demo.swift").read_text(encoding="utf-8")
+
+    assert "@available(iOS 18.0, *)\npublic struct Frame" in swift
+    assert "@available(iOS 18.0, *)\npublic struct Album" in swift
+    assert "@available(macOS 14.0, *)\npublic protocol Camera" in swift
+    assert "    @available(iOS 18.0, macOS 14.0, *)\n    func capture(" in swift
+    assert "    @available(iOS 19.0, macOS 14.0, *)\n    func size(" in swift
+    assert "guard #available(iOS 18.0, macOS 14.0, *) else {" in swift
+
+
+def test_a_record_cannot_claim_wider_availability_than_its_fields(tmp_path):
+    source = DEPENDENCIES.replace("record Album {", '@platform.apple(ios: "17.0")\nrecord Album {')
+
+    with pytest.raises(SemanticError) as raised:
+        generate(tmp_path, "swift", source)
+
+    assert raised.value.code == "PLATFORM_AVAILABILITY"
+    assert "ios 17.0 is wider than the declarations it uses, which need ios 18.0" in str(raised.value)
+
+
+# A record that lists itself ends the walk at its own declaration instead of looping.
+def test_a_record_that_lists_itself_resolves_its_availability(tmp_path):
+    source = '@platform.apple(ios: "18.0")\nrecord Branch { name: string; children: list<Branch>; }\nrecord Tree { root: Branch; }\n'
+    header = (generate(tmp_path, "cpp", source) / "demo.hpp").read_text(encoding="utf-8")
+
+    assert "struct Tree" in header
+
+
+GUARDED = """
+@platform.apple(ios: "18.0")
+record Frame { width: int32; }
+
+interface Camera +objc {
+    capture(frame: Frame): int32;
+    size(): int32;
+}
+
+interface Lens +objc {
+    async focus(frame: Frame): int32;
+}
+
+interface Zoom : Camera {
+    level(): int32;
+}
+"""
+
+
+# Objective-C declares a method's availability on its selector, and an entry narrower than its interface checks the running system before an annotated inner entry enters the implementation.
+def test_objective_c_methods_carry_availability_and_guard_their_entries(tmp_path):
+    root = generate(tmp_path, "objc", GUARDED) / "objc"
+    headers = "\n".join(path.read_text(encoding="utf-8") for path in sorted(root.glob("*.h")))
+    sources = "\n".join(path.read_text(encoding="utf-8") for path in sorted(root.glob("*.mm")))
+
+    assert "API_AVAILABLE(ios(18.0)) NS_SWIFT_NAME(capture(" in headers
+    assert sources.count("if (@available(iOS 18.0, *)) {\n            return provideDemoCameraCaptureAvailable(cookie, arg1, result, details);") == 2
+    assert "API_AVAILABLE(ios(18.0)) static polyglue_status POLYGLUE_CALL provideDemoCameraCaptureAvailable(void *cookie, demo_frame arg1, int32_t *result, polyglue_error_details **details) noexcept {" in sources
+    assert "provideDemoCameraSizeAvailable" not in sources
+    assert "if (@available(iOS 18.0, *)) {\n            return provideDemoLensFocusAvailable(cookie, completion, execution, arg1);" in sources

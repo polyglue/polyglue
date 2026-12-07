@@ -1,0 +1,49 @@
+from polyglue.apple_availability import apple_availability, narrowed_availability, widest_requirement
+from polyglue.native_type import NativeType
+from polyglue.syntax_metadata import SyntaxMetadata
+
+
+# The Apple availability of each record, enum and interface, which also needs what it uses: a record the types of its fields and an interface its bases.
+class DeclaredAvailability:
+    def __init__(self) -> None:
+        self.metadata: dict[str, SyntaxMetadata] = {}
+        self.dependencies: dict[str, list[str]] = {}
+        self.resolved: dict[str, dict[str, str]] = {}
+
+    def declare(self, name: str, metadata: SyntaxMetadata, fields: list[NativeType], bases: list[str] | None = None) -> None:
+        self.metadata[name] = metadata
+        self.dependencies[name] = [*(bases or []), *(used for field in fields for used in DeclaredAvailability.referenced(field))]
+
+    # A record that reaches itself through an optional or a list adds nothing on the way back, so a cycle ends at its own declaration.
+    def resolve(self, name: str, visiting: frozenset[str] = frozenset()) -> dict[str, str]:
+        if name in self.resolved:
+            return self.resolved[name]
+
+        if name not in self.metadata or name in visiting:
+            return apple_availability(self.metadata[name]) if name in self.metadata else {}
+
+        needed: dict[str, str] = {}
+
+        for dependency in self.dependencies[name]:
+            needed = widest_requirement(needed, self.resolve(dependency, visiting | {name}))
+
+        effective = narrowed_availability(needed, self.metadata[name], "the declarations it uses")
+        self.resolved[name] = effective
+        return effective
+
+    # An operation needs its interface's availability and that of every declaration its arguments and result use.
+    def required(self, container: dict[str, str], signature: list[NativeType]) -> dict[str, str]:
+        needed = container
+
+        for native_type in signature:
+            for name in DeclaredAvailability.referenced(native_type):
+                needed = widest_requirement(needed, self.resolve(name))
+
+        return needed
+
+    # The records, enums, flags and interfaces a type names, directly or inside an optional, a collection, a result or a stream.
+    @staticmethod
+    def referenced(native_type: NativeType) -> list[str]:
+        named = [native_type.interface] if native_type.interface else [native_type.c_name] if native_type.record or native_type.nominal else []
+        nested = [native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key, native_type.map_value, native_type.stream_element, native_type.weak_target, *native_type.result_arguments, *native_type.generic_arguments]
+        return named + [name for inner in nested if inner is not None for name in DeclaredAvailability.referenced(inner)]

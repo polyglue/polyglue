@@ -62,8 +62,17 @@ class NoteRenderer:
             platforms = ", ".join(f"{SWIFT_PLATFORMS[platform]} {version}" for platform, version in note.availability)
             return f"{indent}@available({platforms}, *)\n"
 
+        return f"{indent}{self.attribute(key).rstrip()}\n"
+
+    # The Objective-C availability macro with a trailing space, which goes after a method's selector and before a function's declaration.
+    def attribute(self, key: str) -> str:
+        note = self.notes.get(key)
+
+        if note is None or not note.availability:
+            return ""
+
         platforms = ", ".join(f"{OBJC_PLATFORMS[platform]}({version})" for platform, version in note.availability)
-        return f"{indent}API_AVAILABLE({platforms})\n"
+        return f"API_AVAILABLE({platforms}) "
 
     # A member narrower than its interface checks the running system before it enters the implementation.
     def guard(self, key: str) -> str:

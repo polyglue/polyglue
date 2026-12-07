@@ -1,4 +1,3 @@
-import json
 import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
@@ -7,11 +6,13 @@ from graphlib import TopologicalSorter
 
 from polyglue.annotation_catalog import ANNOTATIONS
 from polyglue.annotation_validation import annotation_string
+from polyglue.apple_availability import apple_availability, narrowed_availability
 from polyglue.callable_signature import CallableSignature
 from polyglue.constant_body import ConstantBody
 from polyglue.contract_graph import ContractGraph
 from polyglue.declaration import Declaration
 from polyglue.declaration_kind import DeclarationKind
+from polyglue.declared_availability import DeclaredAvailability
 from polyglue.enum_body import EnumBody
 from polyglue.generic_instance import GenericInstance
 from polyglue.integer_literal import parse_integer_token
@@ -433,10 +434,26 @@ def collect_notes(
     constants: Iterable[tuple[tuple[str, ...], NativeField]],
 ) -> dict[str, NativeNote]:
     notes: dict[str, NativeNote] = {}
+    availability = DeclaredAvailability()
 
-    def add(key: str, metadata: SyntaxMetadata, availability: dict[str, str] | None = None, conditional: bool = False) -> None:
+    for identity, record in records.items():
+        if identity in entries:
+            availability.declare(record.type.c_name, entries[identity][0].metadata, [field.type for field in record.fields])
+
+    for definition in enums:
+        availability.declare(definition.type.c_name, entries[definition.type.identity][0].metadata, [])
+
+    # The interfaces are not sealed yet, so an interface names its direct base by identity, and the base's own base follows from it.
+    interfaces = list(interfaces)
+    names = {identity: interface.c_name for identity, _, interface in interfaces}
+
+    for _, declaration, interface in interfaces:
+        bases = [names[interface.base]] if interface.base in names else []
+        availability.declare(interface.c_name, declaration.metadata, [], bases)
+
+    def add(key: str, metadata: SyntaxMetadata, effective: dict[str, str] | None = None, conditional: bool = False) -> None:
         deprecated = annotation_value(metadata, ("deprecated",))
-        effective = apple_availability(metadata) if availability is None else availability
+        effective = apple_availability(metadata) if effective is None else effective
 
         if metadata.documentation or deprecated is not None or effective:
             notes[key] = NativeNote(metadata.documentation, deprecated, tuple(sorted(effective.items())), conditional)
@@ -446,7 +463,7 @@ def collect_notes(
             continue
 
         declaration = entries[identity][0]
-        add(record.type.c_name, declaration.metadata)
+        add(record.type.c_name, declaration.metadata, availability.resolve(record.type.c_name))
         members = declaration.body.cases if isinstance(declaration.body, VariantBody) else declaration.body.fields if isinstance(declaration.body, RecordBody) else ()
 
         for field, member in zip(record.fields, members, strict=False):
@@ -455,18 +472,18 @@ def collect_notes(
     for definition in enums:
         declaration = entries[definition.type.identity][0]
         assert isinstance(declaration.body, EnumBody)
-        add(definition.type.c_name, declaration.metadata)
+        add(definition.type.c_name, declaration.metadata, availability.resolve(definition.type.c_name))
 
         for native_member, member in zip(definition.members, declaration.body.members, strict=True):
             add(f"{definition.type.c_name}.{native_member.c_name}", member.metadata)
 
     for identity, declaration, interface in interfaces:
         if interface.statics_of or not isinstance(declaration.body, InterfaceBody):
-            add(interface.c_name, declaration.metadata)
+            add(interface.c_name, declaration.metadata, availability.resolve(interface.c_name))
             continue
 
-        container = apple_availability(declaration.metadata)
-        add(interface.c_name, declaration.metadata)
+        container = availability.resolve(interface.c_name)
+        add(interface.c_name, declaration.metadata, container)
         own = {operation.span for operation in analysis.operations[identity] if operation.declaring == identity}
         methods = [method for method in declaration.body.methods if method.metadata.span in own]
         operations = iter(interface.operations)
@@ -474,7 +491,8 @@ def collect_notes(
 
         for method in methods:
             operation = next(statics) if method.static else next(operations)
-            effective = narrowed_availability(container, method.metadata)
+            signature = [argument.type for argument in operation.arguments] + [operation.result]
+            effective = narrowed_availability(availability.required(container, signature), method.metadata, "its interface and the types it uses")
             add(f"{interface.c_name}.{operation.c_name}", method.metadata, effective, effective != container)
 
     for identity, constant in constants:
@@ -1234,29 +1252,6 @@ def reserve(name: str, used: dict[str, SourceSpan | None], span: SourceSpan) -> 
         raise SemanticError("NATIVE_NAME_COLLISION", f"Native identifier collision: {name}", span, () if earlier is None else (earlier,))
 
     used[name] = span
-
-
-# An annotation for another target was validated against the catalog and is ignored here. Any other annotation must be one this position renders.
-def apple_availability(metadata: SyntaxMetadata) -> dict[str, str]:
-    annotation = next((item for item in metadata.annotations if item.name == ("platform", "apple")), None)
-    return {} if annotation is None else {argument.name: json.loads(argument.value.token) for argument in annotation.arguments}
-
-
-# A member is never available more widely than its interface. A platform it omits takes the interface's version, and a lower version than the interface's fails.
-def narrowed_availability(container: dict[str, str], metadata: SyntaxMetadata) -> dict[str, str]:
-    declared = apple_availability(metadata)
-    annotation = next((item for item in metadata.annotations if item.name == ("platform", "apple")), None)
-
-    for platform, version in declared.items():
-        if platform in container and version_key(version) < version_key(container[platform]):
-            assert annotation is not None
-            raise SemanticError("PLATFORM_AVAILABILITY", f"@platform.apple {platform} {version} is wider than its interface, which needs {platform} {container[platform]}", annotation.span)
-
-    return container | {platform: version for platform, version in declared.items() if platform not in container or version_key(version) > version_key(container[platform])}
-
-
-def version_key(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in version.split("."))
 
 
 # Dart Web runs on the WebAssembly instance, so the web glue also declares a Dart implementation, and one web binary cannot hold a JavaScript and a Dart implementation of the same interface.
