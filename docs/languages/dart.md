@@ -106,7 +106,7 @@ To fail early instead of at the first call, open the binary when the app starts:
 await PolyGlue.load();
 ```
 
-When an isolate is done, `await PolyGlue.close()` clears the services it set, waits for native code to release the Dart callbacks it holds and detaches the isolate. A later call on that isolate fails with `PolyGlueStatus.closedContext`. The objects you get from calls need no closing, because the garbage collector frees them.
+When an isolate is done, `await PolyGlue.close()` clears the services it set, waits for native code to release the Dart callbacks it holds and detaches the isolate. A later call on that isolate fails with `PolyGlueStatus.closedContext`. If an isolate ends without calling it, as in a Flutter hot restart, PolyGlue clears its services and observations when the isolate's group shuts down. An isolate from `Isolate.spawn` or `Isolate.run` shares its group with the isolate that started it, so call `await PolyGlue.close()` there. The objects you get from calls need no closing, because the garbage collector frees them.
 
 The full commands that CI runs, including `dart pub get` and an AOT build with `dart compile exe`, are in the Values step of [.github/workflows/dart.yml](../../.github/workflows/dart.yml).
 

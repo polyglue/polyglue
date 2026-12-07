@@ -86,6 +86,13 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_deta
     return POLYGLUE_OK;
 }
 
+// Runs when the isolate group of an attachment ends while the attachment is still open, as in a Flutter hot restart. The isolate can no longer run Dart code, so its implementations leave their slots and its observations close here. A finalizer has no caller to report to, and an attachment with work still pending stays allocated, because that work may still reach it.
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_isolate_end(void* attachment) {
+    auto* ended = static_cast<dart::Attachment*>(attachment);
+    (void)polyglue_dart_close_services(ended);
+    (void)polyglue_dart_detach(ended);
+}
+
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_observation_close(const polyglue_token* observation) {
     return observation == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_observation_close(*observation);
 }

@@ -79,6 +79,10 @@ final class DartBridge {
         _attachment = attachment;
         _invoke = invoke;
         _notify = notify;
+        final end = library.lookup<NativeFunction<Void Function(Pointer<Void>)>>('polyglue_dart_isolate_end');
+        _isolateEnd = _finalizers.putIfAbsent(end.address, () => NativeFinalizer(end));
+        _anchors.add(_anchor);
+        _isolateEnd.attach(_anchor, attachment.cast(), detach: _anchor);
       } catch (_) {
         notify.close();
         rethrow;
@@ -94,6 +98,9 @@ final class DartBridge {
 
   // A native finalizer runs only while it is reachable itself, so the isolate keeps one per library for as long as it lives, even after every bridge and reference is gone.
   static final _finalizers = <int, NativeFinalizer>{};
+
+  // An isolate that ends without close still holds its slots, so a finalizer on an object the isolate keeps until it ends closes the attachment when its isolate group shuts down.
+  static final _anchors = <Object>{};
 
   final DynamicLibrary _library;
   final _verified = <String>{};
@@ -118,6 +125,8 @@ final class DartBridge {
   late final int Function(Pointer<PolyGlueToken>) _release;
   // Releases a reference the collector dropped before it was released, so an application never has to release one itself.
   late final NativeFinalizer _finalizer;
+  late final NativeFinalizer _isolateEnd;
+  final _anchor = Object();
   late final int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>) _retain;
   late final int Function(Pointer<DartAttachment>) _detach;
   late final int Function(Pointer<DartAttachment>) _closeServices;
@@ -458,6 +467,8 @@ final class DartBridge {
     }
 
     PolyGlueError.check(_detach(_attachment));
+    _isolateEnd.detach(_anchor);
+    _anchors.remove(_anchor);
     _closed = true;
 
     _invoke.close();

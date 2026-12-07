@@ -72,6 +72,8 @@ jobs:
           dart run bin/interop_check.dart
           dart compile exe bin/interop_check.dart -o interop-check.exe
           ./interop-check.exe
+          # An isolate group that ends without closing PolyGlue clears its slots. spawnUri needs the JIT, so this check runs with dart run.
+          dart run bin/abandoned_check.dart
       - name: Media player service
         shell: bash
         run: |
