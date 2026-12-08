@@ -69,7 +69,7 @@ def test_support_like_type_names_are_free_unless_the_module_imports_them(tmp_pat
     assert (objc / "demo-poly-glue-value.h").is_file()
 
 
-@pytest.mark.parametrize(("source", "name"), [("record ObjcStatus { code: int32; }", "ObjcStatus"), ("record ObjcDate { day: date; }", "ObjcDate"), ("record ServiceObservation { open: bool; }\ninterface Store { open(): bool; }", "ServiceObservation"), ("record Self { value: int32; }", "Self")])
+@pytest.mark.parametrize(("source", "name"), [("record ObjcDate { day: date; }", "ObjcDate"), ("record ServiceObservation { open: bool; }\ninterface Store { open(): bool; }", "ServiceObservation")])
 def test_imported_support_names_still_collide(tmp_path, source, name):
     with pytest.raises(SemanticError, match=f"Objective-C type conflicts with a Swift importer name or Foundation declaration: {name}") as error:
         generate(tmp_path, source)

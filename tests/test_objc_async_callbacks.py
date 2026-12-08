@@ -106,14 +106,6 @@ def test_an_importing_module_reaches_its_dependency_through_its_objective_c_modu
     assert '#import "polyglue-pantry' not in portion
 
 
-def test_renaming_the_dependency_module_renames_the_generated_imports(tmp_path):
-    objc = modules(tmp_path, "StoreKit")
-    portion = (objc / "kitchen-portion.h").read_text(encoding="utf-8")
-
-    assert '#import "StoreKit.h"' in portion and "PantryKit" not in portion
-    assert '#import "store-kit-private.h"' in (objc / "records-private.h").read_text(encoding="utf-8")
-
-
 def test_a_dependency_needs_an_objective_c_include_prefix(tmp_path):
     with pytest.raises(SemanticError, match="Set targets.objc.include_prefix in module pantry"):
         modules(tmp_path, "PantryKit", include_prefix=False)

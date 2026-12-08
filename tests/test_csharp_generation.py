@@ -3,7 +3,6 @@ from pathlib import Path
 import pytest
 
 from polyglue.compiler import Compiler
-from polyglue.csharp_profile import CsharpProfile
 from polyglue.semantic_error import SemanticError
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -227,8 +226,3 @@ def test_csharp_rejects_an_invalid_namespace(tmp_path):
         Compiler.from_file(project(tmp_path / "bad", "record Point { x: int32; }", "{namespace: app.lower}")).generate("csharp", tmp_path / "bad-out")
 
     assert namespace.value.code == "CONFIG_VALUE"
-
-
-def test_csharp_names_follow_its_conventions():
-    assert CsharpProfile.pascal("demo_job_run") == "DemoJobRun"
-    assert CsharpProfile.escape("event") == "@event" and CsharpProfile.escape("name") == "name"

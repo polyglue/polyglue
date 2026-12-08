@@ -71,9 +71,8 @@ def test_the_native_profile_maps_only_signed_int64_to_int_at_both_extremes(tmp_p
     assert "toSigned(64).toInt()" not in adapter
 
 
-@pytest.mark.parametrize(("profile", "message"), [("wide", "Invalid targets.dart.integer_profile: wide"), ("native\n    web: true", "targets.dart.web needs targets.dart.integer_profile portable")])
-def test_an_unknown_profile_and_native_with_web_are_rejected(tmp_path, profile, message):
+def test_an_unknown_profile_is_rejected(tmp_path):
     with pytest.raises(SemanticError) as raised:
-        generate(tmp_path / "bad", profile)
+        generate(tmp_path / "bad", "wide")
 
-    assert message in str(raised.value)
+    assert "Invalid targets.dart.integer_profile: wide" in str(raised.value)

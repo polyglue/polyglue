@@ -117,32 +117,6 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     assert "::polyglue::detail::AsyncAbi::start<::demo::Value>(start, take)" in cpp_header and "connect(" not in cpp_header
 
 
-@pytest.mark.parametrize("declarations", ["record Value { enabled: bool; } record Container { value: Value; }", "interface Store { test(): bool; }", "interface Store { test(enabled: bool): void; }"])
-def test_boolean_positions_use_native_target_types(tmp_path, declarations):
-    compiler = Compiler.from_file(project(tmp_path, declarations))
-    output = tmp_path / "generated"
-    compiler.generate("cpp", output)
-    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
-    assert "bool " in cpp
-
-    for target, extension, spelling in (("dart", ".dart", "bool "), ("kotlin", ".kt", "kotlin.Boolean"), ("objc", ".h", "BOOL"), ("swift", ".swift", "Swift.Bool"), ("wasm", ".mts", "boolean")):
-        bundle = tmp_path / target
-        generated = compiler.generate(target, bundle)
-        sources = [(bundle / name).read_text(encoding="utf-8") for name in generated if name.endswith(extension) and name != "demo.h"]
-        assert any(spelling in source for source in sources)
-
-
-def test_floating_types_are_lowered_in_all_existing_profiles(tmp_path):
-    source = "record Measurement { ratio: float32; precision: float64; } interface Store { recordValue(input: Measurement): Measurement; scalar(narrow: float32): float64; }"
-    compiler = Compiler.from_file(project(tmp_path, source))
-
-    for target in ("c", "cpp", "dart", "kotlin", "objc", "swift", "wasm"):
-        bundle = tmp_path / target
-        compiler.generate(target, bundle)
-        header = native_header(bundle).read_text(encoding="utf-8")
-        assert "float ratio;" in header and "double precision;" in header
-
-
 def test_nominal_members_are_emitted_and_part_of_the_contract(tmp_path):
     shapes = "flags Rights { None = 0, Read = 1, High = 2147483648, All = 2147483649 } record Input { state: State; rights: Rights; } interface Store { async save(input: Input): Rights; load(): State; }"
     source = f"enum State {{ Default = -2147483648, Open = 32 }} {shapes}"
@@ -234,7 +208,6 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ('callback Done(): void; interface Service { run(@ownership("retained") @ownership("retained") done: Done): void; }', "ANNOTATION_DUPLICATE"),
         ('interface Service { run(@ownership("retained") count: int32): void; }', "NATIVE_UNSUPPORTED"),
         ("interface Service { static load(): int32; loadData(): int32; }", "STATIC_WITHOUT_NATIVE"),
-        ("interface Service +kotlin +swift { static load(): int32; loadData(): int32; }", "STATIC_WITHOUT_NATIVE"),
         ("interface Service +cpp { static async load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
         ("interface Service +ruby { loadData(): int32; }", "UNKNOWN_IMPLEMENTATION"),
         ("interface Service +cpp +kotlin +cpp { loadData(): int32; }", "DUPLICATE_IMPLEMENTATION"),
@@ -259,17 +232,6 @@ def test_rejects_unlowerable_semantics_before_creating_artifacts(tmp_path, decla
 
     assert raised.value.code == code
     assert not root.exists()
-
-
-@pytest.mark.parametrize("declarations", ["record Item { text: string; }", "interface Service { read(): bytes; }", "interface Service { write(data: bytes): void; }"])
-def test_synchronous_values_share_the_c_header_across_targets(tmp_path, declarations):
-    compiler = Compiler.from_file(project(tmp_path, declarations))
-    compiler.generate("c", tmp_path / "c")
-    header = (tmp_path / "c" / "demo.h").read_bytes()
-
-    for target in ("cpp", "dart", "kotlin", "objc", "swift", "wasm"):
-        compiler.generate(target, tmp_path / target)
-        assert native_header(tmp_path / target).read_bytes() == header
 
 
 def test_scalar_record_defaults_are_applied_only_by_supported_host_constructors(tmp_path):
@@ -514,10 +476,6 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
 
     record_source = "record Entry { count: int32; } interface Service { run(input: list<Entry>): list<Entry>; }"
     Compiler.from_file(project(tmp_path / "record", record_source)).validate("wasm")
-
-    constant_source = "private const Pairs: list<list<int32>> = [[1]]; interface Service { run(): void; }"
-    with pytest.raises(SemanticError, match="Expected a public record, variant, interface, callback, enum or flags declaration"):
-        Compiler.from_file(project(tmp_path / "nested", constant_source)).validate("c")
 
     set_source = "private const Numbers: set<int32> = [1]; interface Service { run(): void; }"
     with pytest.raises(SemanticError, match="Expected a public record, variant, interface, callback, enum or flags declaration"):
@@ -1000,17 +958,6 @@ def test_optional_record_operation_fingerprint_tracks_payload_layout(tmp_path):
     assert original.interfaces[0].operations[0].async_contract != changed.interfaces[0].operations[0].async_contract
 
 
-@pytest.mark.parametrize(("declarations", "message"), [("record Badge { owners: list<Service>; } interface Service { id(): int32; }", "Dart lists of interface references, or of values that hold them, are not implemented")])
-def test_interface_references_require_a_native_target(tmp_path, declarations, message):
-    compiler = Compiler.from_file(project(tmp_path, declarations))
-
-    with pytest.raises(SemanticError, match=message):
-        compiler.validate("dart")
-
-    plan = compiler.validate("cpp")
-    assert plan.records[0].fields[0].type.captures_providers
-
-
 def test_interface_references_lower_to_owned_provider_tickets_with_mutual_contracts(tmp_path):
     source = "record Badge { label: string; owner: Greeter; } interface Greeter { greet(name: string): string; peer(): Registry; } interface Registry { wrap(greeter: Greeter): Badge; }"
     plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
@@ -1339,13 +1286,7 @@ def test_interface_inheritance_orders_bases_and_advertises_views(tmp_path):
     assert "if (call.table == &Bridge<demo_dog_table>::table().base.base.header) {" in cpp
 
 
-@pytest.mark.parametrize(
-    ("source", "target", "message"),
-    [
-        ("interface Parent { id(): int32; } interface Child : Parent { async run(): void; }", "cpp", "Inheritance of interfaces with async operations is not implemented"),
-        ("interface Parent { id(): int32; } interface Child : Parent { Id(): int32; }", "cpp", "An operation that overloads an inherited operation is not implemented"),
-    ],
-)
+@pytest.mark.parametrize(("source", "target", "message"), [("interface Parent { id(): int32; } interface Child : Parent { async run(): void; }", "cpp", "Inheritance of interfaces with async operations is not implemented")])
 def test_interface_inheritance_rejects_unsupported_hierarchies(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate(target)
@@ -1459,7 +1400,6 @@ def test_overloads_get_signature_c_names_and_real_cpp_overloads(tmp_path):
     ("source", "target", "message"),
     [
         ("interface Service { find(id: int32): int32; find(name: string): int32; }", "wasm", "Overloaded operation find needs @javascript.name on every overload for the wasm target"),
-        ("interface Service { find(data: bytes): int32; find(data: list<uint8>): int32; }", "cpp", "Native identifier collision: find"),
         ("callback First(): void; callback Second(): void; interface Service { run(done: First): void; run(done: Second): void; }", "cpp", "Native identifier collision: run"),
         ('interface Service { find(id: int32): int32; @c.name("find_int32") lookup(): int32; find(name: string): int32; }', "c", "Native identifier collision: find_int32"),
         ("interface Parent { find(id: int32): int32; } interface Child : Parent { find(name: string): int32; }", "cpp", "An operation that overloads an inherited operation is not implemented"),

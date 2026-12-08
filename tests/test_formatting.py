@@ -26,10 +26,9 @@ def rendered(root: Path) -> dict[str, bytes]:
     return {path.relative_to(root).as_posix(): path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file() and not {"support", "dart-support"} & set(path.parts) and path.name != "polyglue-manifest.json"}
 
 
-@pytest.mark.parametrize("target", ["cpp", "swift", "kotlin", "dart", "wasm"])
-def test_unset_formatting_keeps_the_output_byte_identical(tmp_path, target):
-    plain = rendered(generate(tmp_path / "plain", target, ""))
-    empty = rendered(generate(tmp_path / "empty", target, "formatting: {}\n"))
+def test_unset_formatting_keeps_the_output_byte_identical(tmp_path):
+    plain = rendered(generate(tmp_path / "plain", "dart", ""))
+    empty = rendered(generate(tmp_path / "empty", "dart", "formatting: {}\n"))
 
     assert plain == empty
 

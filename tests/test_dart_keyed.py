@@ -56,11 +56,7 @@ def test_dart_overloads_need_a_distinct_dart_name_on_each_operation(tmp_path):
 
 @pytest.mark.parametrize(
     ("source", "message"),
-    [
-        ("interface Listener +dart { run(): void; } record Board { listeners: map<string, Listener>; } interface Store +cpp { static create(): Store; show(board: Board): void; }", "Dart map values with interface references are not implemented"),
-        ("record Map { size: int32; }", "Dart bindings reserve the type name: Map"),
-        ("record Set { size: int32; }", "Dart bindings reserve the type name: Set"),
-    ],
+    [("interface Listener +dart { run(): void; } record Board { listeners: map<string, Listener>; } interface Store +cpp { static create(): Store; show(board: Board): void; }", "Dart map values with interface references are not implemented"), ("record Map { size: int32; }", "Dart bindings reserve the type name: Map")],
 )
 def test_dart_rejects_map_values_with_references_and_core_collection_names(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message):

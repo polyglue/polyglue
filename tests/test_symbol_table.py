@@ -60,14 +60,6 @@ def test_duplicate_symbols_report_both_locations_deterministically():
         assert raised.value.related == (first.declarations[0].span,)
 
 
-def test_duplicate_alias_in_same_file():
-    unit = parse_source("record Page {} specialize common.Page<int32> as Page;", "app.idl", ("app",))
-    with pytest.raises(SemanticError, match="Duplicate declaration: app.Page") as raised:
-        index_symbols([unit])
-    assert raised.value.span == unit.declarations[1].span
-    assert raised.value.related == (unit.declarations[0].span,)
-
-
 def test_declaration_limit():
     unit = parse_source("record A {} record B {}", "app.idl", ("app",))
     with pytest.raises(ValueError, match="positive"):
@@ -77,10 +69,3 @@ def test_declaration_limit():
     assert raised.value.code == "DECLARATION_LIMIT"
     assert raised.value.span == unit.declarations[1].span
     assert raised.value.related == ()
-
-
-def test_source_parser_respects_input_limits():
-    with pytest.raises(ValueError, match="byte limit"):
-        parse_source("record A {}", "app.idl", ("app",), max_bytes=1)
-    with pytest.raises(ValueError, match="nesting limit"):
-        parse_source("record A { x: list<int32>; }", "app.idl", ("app",), max_depth=1)

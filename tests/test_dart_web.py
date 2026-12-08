@@ -116,3 +116,4 @@ def test_the_web_setting_needs_a_boolean_and_the_portable_integer_profile(tmp_pa
         Compiler.from_file(project(tmp_path / "module", "record Point { x: int32; }\n", settings)).generate("dart", tmp_path / "dart")
 
     assert error.value.diagnostic.code == code
+    assert code == "CONFIG_TYPE" or "targets.dart.web needs targets.dart.integer_profile portable" in str(error.value)

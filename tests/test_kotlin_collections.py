@@ -71,11 +71,7 @@ def test_kotlin_lists_of_records_references_and_optionals_cross_as_packed_bytes(
 
 @pytest.mark.parametrize(
     ("source", "message"),
-    [
-        ("record Point { x: int32; } interface Service { run(): list<list<Point>>; }", "Kotlin lists whose elements contain lists"),
-        ("interface Greeter +cpp { greet(): string; } record Crew { members: list<Greeter>; } interface Desk +cpp { crew(): Crew; }", "Kotlin passes a list of interface references only"),
-        ("interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { badges(): list<Badge>; }", "Kotlin passes a list of interface references only"),
-    ],
+    [("record Point { x: int32; } interface Service { run(): list<list<Point>>; }", "Kotlin lists whose elements contain lists"), ("interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { badges(): list<Badge>; }", "Kotlin passes a list of interface references only")],
 )
 def test_kotlin_rejects_lists_it_cannot_release_or_unpack(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message):

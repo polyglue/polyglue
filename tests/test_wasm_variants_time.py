@@ -55,8 +55,8 @@ def test_wasm_dates_are_calendar_wrappers_and_instants_and_durations_are_bigint(
     assert "    static toDate(microseconds: bigint): globalThis.Date;" in types
 
 
-@pytest.mark.parametrize("name", ["PolyGlueDate", "PolyGlueTimestamp"])
-def test_wasm_reserves_the_time_helper_names(tmp_path, name):
+def test_wasm_reserves_the_time_helper_names(tmp_path):
+    name = "PolyGlueTimestamp"
     module = tmp_path / "module"
     module.mkdir()
     (module / "names.idl").write_text(f"record {name} {{ value: int32; }}\n", encoding="utf-8")

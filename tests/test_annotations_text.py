@@ -129,8 +129,8 @@ interface Store {
     find(id: int32): Item;
 }
 """
-    assert "public data class KotlinItem(" in text(generated(tmp_path / "k", "kotlin", source))
-    assert "fun `kotlinFind`(" in text(generated(tmp_path / "k2", "kotlin", source))
+    kotlin = text(generated(tmp_path / "k", "kotlin", source))
+    assert "public data class KotlinItem(" in kotlin and "fun `kotlinFind`(" in kotlin
     assert "final class DartItem {" in text(generated(tmp_path / "d", "dart", source))
     swift = text(generated(tmp_path / "s", "swift", source))
     assert "public struct SwiftItem" in swift and "public let swiftLabel: Swift.String" in swift

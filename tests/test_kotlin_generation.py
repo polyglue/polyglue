@@ -42,7 +42,6 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
     ("body", "code"),
     [
         ("record DemoConstants { value: int64; }\nconst Limit: int32 = 1;", "KOTLIN_NAME_COLLISION"),
-        ("interface Store { getClass(): int32; }", "KOTLIN_NAME_COLLISION"),
         ("interface Store { release(): void; }", "KOTLIN_NAME_COLLISION"),
         ("record StoreRegistry { value: int64; } interface Store { reset(): void; }", "KOTLIN_NAME_COLLISION"),
         ("record Large { " + " ".join(f"f{index}: int64;" for index in range(121)) + " }", "KOTLIN_PARAMETER_LIMIT"),

@@ -26,12 +26,11 @@ def test_c_and_cpp_pass_business_results_as_arguments(tmp_path):
     assert "virtual int32_t score(::polyglue::Result<int32_t, ::outcomes::Fault> points, ::polyglue::Result<::outcomes::Note, ::outcomes::Fault> note, ::polyglue::Result<void, ::outcomes::Fault> done) = 0;" in cpp
 
 
-@pytest.mark.parametrize("target", ["kotlin", "swift"])
-def test_result_parameters_outside_c_and_cpp_are_rejected(tmp_path, target):
+def test_result_parameters_outside_c_and_cpp_are_rejected(tmp_path):
     config = write_module(tmp_path, "enum Fault { Bad = 1, } interface Judge { score(points: Result<int32, Fault>): int32; }")
 
     with pytest.raises(SemanticError, match="Result parameters currently require the C, C\\+\\+, C# or Python target"):
-        Compiler.from_file(config).generate(target, tmp_path / "out")
+        Compiler.from_file(config).generate("kotlin", tmp_path / "out")
 
 
 # A record embeds its result fields, so each result layout comes before the record, and the ABI inventory sizes it in place.

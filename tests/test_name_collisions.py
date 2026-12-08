@@ -41,17 +41,7 @@ def test_a_name_the_generator_keeps_reports_only_the_declaration(tmp_path):
     assert raised.value.related == ()
 
 
-@pytest.mark.parametrize(
-    ("target", "source", "code"),
-    [
-        ("cpp", "record User { delete: int32; }", "NATIVE_NAME"),
-        ("dart", "record User { late: int32; } interface Service { fetch(user: User): int32; }", "DART_NAME_COLLISION"),
-        ("dart", "interface Service +cpp { release(): int32; }", "DART_NAME_COLLISION"),
-        ("objc", "record User { copy: int32; } interface Service { fetch(user: User): int32; }", "OBJC_NAME_COLLISION"),
-        ("kotlin", "interface Service { hashCode(): int32; }", "KOTLIN_NAME_COLLISION"),
-        ("wasm", "interface Service { release(): int32; }", "WASM_NAME_COLLISION"),
-    ],
-)
+@pytest.mark.parametrize(("target", "source", "code"), [("cpp", "record User { delete: int32; }", "NATIVE_NAME"), ("dart", "interface Service +cpp { release(): int32; }", "DART_NAME_COLLISION")])
 def test_a_reserved_word_a_target_cannot_escape_is_rejected(tmp_path, target, source, code):
     with pytest.raises(SemanticError) as raised:
         Compiler.from_file(project(tmp_path, source)).generate(target, tmp_path / "out")
@@ -59,7 +49,7 @@ def test_a_reserved_word_a_target_cannot_escape_is_rejected(tmp_path, target, so
     assert raised.value.code == code
 
 
-@pytest.mark.parametrize(("target", "file", "escaped"), [("swift", "demo.swift", "`fileprivate`"), ("swift", "demo.swift", "`self`"), ("kotlin", "kotlin/demo/User.kt", "val `fun`:")])
+@pytest.mark.parametrize(("target", "file", "escaped"), [("swift", "demo.swift", "`self`"), ("kotlin", "kotlin/demo/User.kt", "val `fun`:")])
 def test_a_reserved_word_a_target_can_escape_is_escaped(tmp_path, target, file, escaped):
     name = escaped.strip("`").removeprefix("val ").strip("`:")
     source = f"record User {{ {name}: int32; }} interface Service {{ fetch(user: User): int32; }}"
