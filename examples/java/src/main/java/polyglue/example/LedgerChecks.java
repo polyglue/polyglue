@@ -20,6 +20,7 @@ import polyglue.example.ledger.Cashier;
 import polyglue.example.ledger.Basket;
 import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clinic;
+import polyglue.example.ledger.Kennel;
 import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Decline;
 import polyglue.example.ledger.Dog;
@@ -43,6 +44,7 @@ import polyglue.example.ledger.Sorter;
 import polyglue.example.ledger.Statistics;
 import polyglue.example.ledger.Tier;
 import polyglue.example.ledger.Triage;
+import polyglue.example.ledger.Walk;
 import polyglue.example.ledger.Visitor;
 import polyglue.example.ledger.Volunteer;
 import polyglue.example.ledger.Vault;
@@ -69,6 +71,7 @@ public final class LedgerChecks {
             verifyCallbacks();
             verifyInheritance();
             verifyCancellation();
+            verifyStreams();
             verifyReferences();
             verifyRelease();
             verifyServices();
@@ -238,6 +241,43 @@ public final class LedgerChecks {
         check(Checks.verifyTriage(new JavaTriage()) == 1, "A Java triage reads the tokens C++ lends it");
         token.release();
         source.release();
+    }
+
+    // Java subscribes to C++ streams of records, text and scalars, a subscriber that cancels early stops the producer, and a failed stream reaches onError.
+    private static void verifyStreams() throws InterruptedException, TimeoutException {
+        Kennel kennel = Kennel.create();
+        Collector<Walk> walks = new Collector<Walk>(Integer.MAX_VALUE);
+        kennel.walks(4).subscribe(walks);
+        walks.await();
+        check(walks.completed() && walks.items().size() == 4, "Every walk arrives and the stream completes");
+
+        Walk third = walks.items().get(2);
+        check("dog 2".equals(third.dog()) && third.minutes() == 20 && third.tags().equals(List.of("park", "xx")) && third.rating() == 2 && walks.items().get(1).rating() == null, "A walk keeps its fields");
+
+        Collector<String> names = new Collector<String>(Integer.MAX_VALUE);
+        kennel.names().subscribe(names);
+        check(names.await().items().equals(List.of("Rex", "", "\u00c9t\u00e9")), "Names arrive in order with empty and non-ASCII text");
+
+        Collector<Integer> closures = new Collector<Integer>(Integer.MAX_VALUE);
+        kennel.closures().subscribe(closures);
+        check(closures.await().items().isEmpty() && closures.failure() instanceof PolyGlueRuntimeError failure && failure.status() == PolyGlueStatus.ProviderFailed, "A failed stream reaches onError");
+
+        java.util.concurrent.Flow.Publisher<Walk> endless = kennel.walks(1000);
+        Collector<Walk> early = new Collector<Walk>(2);
+        endless.subscribe(early);
+        check(early.await().items().size() == 2, "A subscriber takes two walks and cancels");
+
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+
+        while (Kennel.walking() != 0 && System.nanoTime() < deadline) {
+            Thread.sleep(10);
+        }
+
+        check(Kennel.walking() == 0, "Cancelling stops the producer");
+
+        Collector<Walk> again = new Collector<Walk>(Integer.MAX_VALUE);
+        endless.subscribe(again);
+        check(again.await().failure() instanceof PolyGlueRuntimeError stale && stale.status() == PolyGlueStatus.StaleHandle, "A publisher accepts one subscriber");
     }
 
     private static void verifyReferences() {

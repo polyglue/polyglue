@@ -5512,6 +5512,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-07: Java generates single interface inheritance with `cast` in both directions, proven by the `Refuge` checks of `examples/java` in the Java workflow.
 - 2026-12-07: Java generates generic record instances, named after their `specialize` name because Java has no type aliases, proven by `examples/java` in the Java workflow.
 - 2026-12-07: Java passes cancellation tokens to sync and async calls and lends them to Java implementations, proven by the `Clinic` and `Triage` checks of `examples/java` in the Java workflow.
+- 2026-12-07: Java subscribes to streams as `Flow.Publisher`, and the shared JNI glue copies text and list stream items from their views, proven by the `Kennel` checks of `examples/java` in the Java workflow.
 
 #### Acceptance criteria
 

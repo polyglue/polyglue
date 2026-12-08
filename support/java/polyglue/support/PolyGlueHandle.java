@@ -39,6 +39,21 @@ final class PolyGlueHandle {
         return storedWords;
     }
 
+    /** Hands the token to native code, which releases it, so this handle no longer owns it. */
+    long[] transfer() {
+        synchronized (this) {
+            long[] words = borrow();
+            storedWords = null;
+
+            if (storedRegistration != null) {
+                storedRegistration.unregister();
+                storedRegistration = null;
+            }
+
+            return words;
+        }
+    }
+
     /** Releases the token at once. A second call does nothing. */
     void release() {
         long[] released;

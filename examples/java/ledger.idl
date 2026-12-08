@@ -251,3 +251,21 @@ interface Clinic +cpp {
 interface Triage +java {
     assess(name: string, cancellation: CancellationToken): string;
 }
+
+/// One walk of a dog from the kennel.
+record Walk {
+    dog: string;
+    minutes: int32;
+    tags: list<string>;
+    rating: optional<int32>;
+}
+
+/// The kennel is implemented in C++, and Java subscribes to its walks and names.
+interface Kennel +cpp {
+    static create(): Kennel;
+    /// The walk producers still running, so a check can prove that a subscriber that cancels early stops its producer.
+    static walking(): int32;
+    walks(count: int32): Stream<Walk>;
+    names(): Stream<string>;
+    closures(): Stream<int32>;
+}

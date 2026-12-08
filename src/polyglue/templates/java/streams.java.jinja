@@ -1,0 +1,24 @@
+{% include "java/package.java.jinja" %}
+
+// Each stream type the module returns gets a publisher whose take function reads one event of a subscription and decodes its item.
+@SuppressWarnings({"unused", "deprecation"})
+final class PolyGlueStreams {
+    private PolyGlueStreams() {}
+{% for stream in plan.streams %}
+{% set element = stream.stream_element %}
+{% set width = profile.layout.width(element) %}
+
+    static java.util.concurrent.Flow.Publisher<{{ profile.boxed(element) }}> publisher{{ loop.index0 }}(long[] source) {
+        return polyglue.support.StreamFlow.publisher(source, subscription -> {
+            int[] event = new int[2];
+            long[] words = new long[{{ width }}];
+            byte[][] bytes = {% if profile.layout.byte_slots(element) %}new byte[{{ width }}][]{% else %}null{% endif %};
+            int status = nativeTake{{ loop.index0 }}(subscription, event, words, bytes);
+            {{ profile.boxed(element) }} item = status == 0 && event[0] == 1 ? {{ profile.decode(element, "words", 0, "bytes") }} : null;
+            return new polyglue.support.StreamEvent<>(status, event[0], event[1], item);
+        });
+    }
+
+    private static native int nativeTake{{ loop.index0 }}(long[] subscription, int[] event, long[] words, byte[][] bytes);
+{% endfor %}
+}

@@ -75,7 +75,7 @@ class JavaProfile(KotlinProfile):
         for interface in plan.interfaces:
             for operation in interface.operations + interface.statics:
                 place = f"{interface.cpp_name}.{operation.cpp_name}"
-                JavaProfile.check_type(operation.result, place, span)
+                JavaProfile.check_type(operation.result.stream_element or operation.result, place, span)
 
                 for argument in operation.arguments:
                     JavaProfile.check_type(argument.type, place, span)
@@ -176,6 +176,9 @@ class JavaProfile(KotlinProfile):
         if plan.records or plan.optionals or plan.arrays or plan.keyed or plan.results or self.record_lists(plan):
             files[f"{directory}/PolyGlueCodecs.java"] = environment.get_template("java/codecs.java.jinja").render(plan=plan, profile=self).encode("utf-8")
 
+        if plan.streams:
+            files[f"{directory}/PolyGlueStreams.java"] = environment.get_template("java/streams.java.jinja").render(plan=plan, profile=self).encode("utf-8")
+
         for interface in plan.interfaces:
             kind = "callback" if interface.callback else "interface"
             binding = "callback-binding" if interface.callback else "binding"
@@ -193,6 +196,9 @@ class JavaProfile(KotlinProfile):
 
         if native_type.cancellation:
             return "polyglue.support.CancellationToken"
+
+        if native_type.stream_element is not None:
+            return f"java.util.concurrent.Flow.Publisher<{self.boxed(native_type.stream_element)}>"
 
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
@@ -404,6 +410,10 @@ class JavaProfile(KotlinProfile):
         # A token reaches a Java implementation lent for the call, and the implementation retains it to observe longer.
         if native_type.cancellation:
             return f"polyglue.support.CancellationToken.lease({words}, {offset})"
+
+        # A caller owns the returned stream source until a subscriber subscribes to its publisher.
+        if native_type.stream_element is not None:
+            return f"PolyGlueStreams.publisher{self.stream_index(native_type)}(java.util.Arrays.copyOfRange({words}, {offset}, {offset} + 4))"
 
         # The exchange decides the ownership: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
         if native_type.interface:

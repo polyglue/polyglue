@@ -347,22 +347,23 @@ class KotlinProfile:
     def held(operation: NativeOperation) -> list[NativeField]:
         return [argument for argument in operation.arguments if argument.type.cancellation or argument.type.buffer or argument.type.captures_buffers]
 
-    # Kotlin collects a stream an operation returns synchronously, item by item. An async start keeps its own result and a Kotlin implementation would have to produce the stream, so both need another language.
-    @staticmethod
-    def check_streams(plan: NativePlan, span: SourceSpan) -> None:
+    # A JVM caller collects a stream an operation returns synchronously, item by item. An async start keeps its own result and a JVM implementation would have to produce the stream, so both need another language.
+    def check_streams(self, plan: NativePlan, span: SourceSpan) -> None:
+        language = self.language.capitalize()
+
         for interface in plan.interfaces:
             for operation in interface.operations + interface.statics:
                 if operation.result.stream_element is None:
                     continue
 
                 if operation.async_contract:
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin collects streams that {interface.cpp_name}.{operation.cpp_name} returns only from a synchronous operation", span)
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"{language} collects streams that {interface.cpp_name}.{operation.cpp_name} returns only from a synchronous operation", span)
 
-                if interface.implementable_in("kotlin") and operation in interface.operations:
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin cannot implement {interface.cpp_name}.{operation.cpp_name}, because producing a stream from Kotlin is not implemented. Mark the interface with the language that implements it", span)
+                if interface.implementable_in(self.language) and operation in interface.operations:
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"{language} cannot implement {interface.cpp_name}.{operation.cpp_name}, because producing a stream from {language} is not implemented. Mark the interface with the language that implements it", span)
 
                 if operation.result.stream_element.captures_providers:
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin streams of interface references, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"{language} streams of interface references, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
 
     # Each stream type the module returns has its own take function in the package's PolyGlueStreams object.
     def stream_index(self, native_type: NativeType) -> int:

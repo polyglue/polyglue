@@ -43,7 +43,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 | 🚫 | 🚫 |
 | [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Documentation and deprecation](#-documentation-and-deprecation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -2763,6 +2763,38 @@ for try await update in try OrderFeed.create().updates(count: 3) {
 OrderFeed.create().updates(3).collect { update -> println(update) }
 ```
 
+☕ **Java · Read the Order Updates**
+
+```java
+OrderFeed.create().updates(3).subscribe(new Flow.Subscriber<Integer>() {
+    private Flow.Subscription subscription;
+
+    @Override
+    public void onSubscribe(Flow.Subscription subscription) {
+        this.subscription = subscription;
+        subscription.request(1);
+    }
+
+    @Override
+    public void onNext(Integer update) {
+        System.out.println(update);
+        subscription.request(1);
+    }
+
+    @Override
+    public void onError(Throwable failure) {
+        failure.printStackTrace();
+    }
+
+    @Override
+    public void onComplete() {
+        System.out.println("Done");
+    }
+});
+```
+
+A Java stream is a `java.util.concurrent.Flow.Publisher` that accepts one subscriber. Request items as you read them, and call `cancel()` on the subscription to stop early.
+
 🎯 **Dart · Read the Order Updates**
 
 ```dart
@@ -2783,7 +2815,7 @@ Keep the object that produces the stream alive while you read it, as `feed` does
 
 C reads a stream through `polyglue_stream` functions. The [C guide](languages/c.md) shows them.
 
-🚫 Not generated yet for 🅾️ Objective-C, ☕ Java, 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🅾️ Objective-C, 🐍 Python and 🟪 C#.
 
 ## 🧱 Buffers
 

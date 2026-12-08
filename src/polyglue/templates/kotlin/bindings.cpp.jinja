@@ -559,8 +559,9 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_PolyGlueStreams_nativ
 
     std::array<jlong, {{ width }}> output{};
     [[maybe_unused]] polyglue_jni::ByteArrays outputValues(env, bytes);
+    // The event holds a view of its item until it is cleared, so text, bytes and lists are copied from views.
     const auto write = [&]() noexcept -> polyglue_status {
-{{ write_value(element, "taken.value", "output.data()", 0, "outputValues", owned=true) | trim | indent(8, first=true) }}
+{{ write_value(element, "taken.value", "output.data()", 0, "outputValues") | trim | indent(8, first=true) }}
         return POLYGLUE_OK;
     };
     const auto written = write();

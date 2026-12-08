@@ -321,3 +321,16 @@ def test_java_generates_cancellation_tokens(tmp_path):
     assert "polyglueExchange.held().add(cancellation);" in clinic and "polyglue.support.Values.writeReference(polyglue.support.Values.require(cancellation).borrow(), polyglueInput, 0);" in clinic
     assert "return polyglue.support.AsyncConsumer.start(storedContext, cancellation, (polyglueResult" in clinic
     assert "final polyglue.support.CancellationToken cancellation = polyglue.support.CancellationToken.lease(polyglueInput, 0);" in triage
+
+
+# A stream result is a Flow.Publisher whose take function decodes each item, and the shared JNI glue copies text items from the event's view.
+def test_java_generates_stream_publishers(tmp_path):
+    source = "record Walk { dog: string; } interface Kennel +cpp { walks(): Stream<Walk>; names(): Stream<string>; }"
+    output, _ = generate(tmp_path, source)
+    kennel = (output / "java/app/ledger/Kennel.java").read_text(encoding="utf-8")
+    streams = (output / "java/app/ledger/PolyGlueStreams.java").read_text(encoding="utf-8")
+    glue = (output / "ledger-java.cpp").read_text(encoding="utf-8")
+
+    assert "java.util.concurrent.Flow.Publisher<Walk> walks();" in kennel and "java.util.concurrent.Flow.Publisher<java.lang.String> names();" in kennel
+    assert "static java.util.concurrent.Flow.Publisher<java.lang.String> publisher1(long[] source) {" in streams and "private static native int nativeTake1(long[] subscription, int[] event, long[] words, byte[][] bytes);" in streams
+    assert "outputValues.write(0, taken.value);" in glue

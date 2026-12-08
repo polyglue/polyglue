@@ -170,6 +170,7 @@ Every template can also use these helpers:
 | `java/interface.java.jinja` | `java` | One file per interface | `interface`, `profile` |
 | `java/package.java.jinja` | `java` | Partial | The including template's variables |
 | `java/record.java.jinja` | `java` | One file per record | `members`, `profile`, `record` |
+| `java/streams.java.jinja` | `java` | One file per module with operations that return streams | `plan`, `profile` |
 | `java/variant.java.jinja` | `java` | One file per variant | `members`, `profile`, `record` |
 | `kotlin/alias.kt.jinja` | `kotlin` | One file per `specialize` name | `alias`, `profile` |
 | `kotlin/arrays.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |

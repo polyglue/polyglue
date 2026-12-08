@@ -3,6 +3,7 @@
 #include <polyglue/service-registry.hpp>
 
 #include "cpp-clinic.hpp"
+#include "cpp-kennel.hpp"
 #include "cpp-ledger.hpp"
 #include "cpp-packer.hpp"
 #include "cpp-refuge.hpp"
@@ -14,6 +15,14 @@ std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string own
 
 std::shared_ptr<app::ledger::Clinic> app::ledger::Clinic::create() {
     return Clinic::wrap(std::make_shared<CppClinic>());
+}
+
+std::shared_ptr<app::ledger::Kennel> app::ledger::Kennel::create() {
+    return std::make_shared<CppKennel>();
+}
+
+std::int32_t app::ledger::Kennel::walking() {
+    return CppKennel::walking();
 }
 
 std::shared_ptr<app::ledger::Packer> app::ledger::Packer::create() {
