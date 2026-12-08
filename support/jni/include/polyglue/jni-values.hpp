@@ -23,7 +23,7 @@ class Values {
         return static_cast<Integer>(value);
     }
 
-    static jint statusWord(Status status) noexcept {
+    static jint statusWord(abi::Status status) noexcept {
         return std::bit_cast<jint>(status);
     }
 

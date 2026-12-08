@@ -36,13 +36,13 @@ class DataRef {
     // New storage belongs to the process runtime, like every service.
     static DataRef allocate(std::uint64_t size) {
         abi::Token owner{};
-        check(polyglue_data_allocate(detail::Runtime::context(), size, &owner));
+        check(static_cast<Status>(polyglue_data_allocate(detail::Runtime::context(), size, &owner)));
         return DataRef(owner);
     }
 
     static DataRef copy(std::span<const std::uint8_t> bytes) {
         abi::Token owner{};
-        check(polyglue_data_copy(detail::Runtime::context(), abi::BytesView{bytes.data(), bytes.size()}, &owner));
+        check(static_cast<Status>(polyglue_data_copy(detail::Runtime::context(), abi::BytesView{bytes.data(), bytes.size()}, &owner)));
         return DataRef(owner);
     }
 
@@ -50,26 +50,26 @@ class DataRef {
 
     std::uint64_t size() const {
         std::uint64_t size = 0;
-        check(polyglue_data_size(storedToken, &size));
+        check(static_cast<Status>(polyglue_data_size(storedToken, &size)));
         return size;
     }
 
     DataRef slice(std::uint64_t offset, std::uint64_t length) const {
         abi::Token slice{};
-        check(polyglue_data_slice(storedToken, offset, length, &slice));
+        check(static_cast<Status>(polyglue_data_slice(storedToken, offset, length, &slice)));
         return DataRef(slice);
     }
 
     template <typename Reader>
     void read(Reader&& reader) const {
         Call<Reader, std::span<const std::uint8_t>> call{reader, nullptr};
-        finish(polyglue_data_read(storedToken, Call<Reader, std::span<const std::uint8_t>>::template run<abi::BytesView>, &call), call.error);
+        finish(static_cast<Status>(polyglue_data_read(storedToken, Call<Reader, std::span<const std::uint8_t>>::template run<abi::BytesView>, &call)), call.error);
     }
 
     template <typename Writer>
     void write(Writer&& writer) {
         Call<Writer, std::span<std::uint8_t>> call{writer, nullptr};
-        finish(polyglue_data_write(storedToken, Call<Writer, std::span<std::uint8_t>>::template run<abi::MutableBytesView>, &call), call.error);
+        finish(static_cast<Status>(polyglue_data_write(storedToken, Call<Writer, std::span<std::uint8_t>>::template run<abi::MutableBytesView>, &call)), call.error);
     }
 
     // An explicit copy of the bytes into an independent vector.
@@ -92,7 +92,7 @@ class DataRef {
         std::exception_ptr error;
 
         template <typename CView>
-        static Status POLYGLUE_CALL run(void* cookie, CView view) noexcept {
+        static abi::Status POLYGLUE_CALL run(void* cookie, CView view) noexcept {
             auto& call = *static_cast<Call*>(cookie);
 
             try {
@@ -105,9 +105,9 @@ class DataRef {
         }
     };
 
-    static DataRef create(Status (*derive)(abi::Token, abi::Token*), abi::Token owner) {
+    static DataRef create(abi::Status (*derive)(abi::Token, abi::Token*), abi::Token owner) {
         abi::Token derived{};
-        check(derive(owner, &derived));
+        check(static_cast<Status>(derive(owner, &derived)));
         return DataRef(derived);
     }
 

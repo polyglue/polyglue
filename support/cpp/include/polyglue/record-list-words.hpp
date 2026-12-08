@@ -89,7 +89,7 @@ class RecordListWords {
                 return Status::ResourceExhausted;
             }
 
-            const auto encoded = write(index, words.data(), values.get());
+            const auto encoded = static_cast<Status>(write(index, words.data(), values.get()));
 
             if (encoded != Status::Ok) {
                 return encoded;
@@ -225,7 +225,7 @@ class RecordListWords {
             }
 
             auto lists = std::make_unique<ListViews>(values.get());
-            const auto decoded = read(words.data(), static_cast<const ByteValues*>(values.get()), *lists, invalid, storage->items[static_cast<std::size_t>(index)]);
+            const auto decoded = static_cast<Status>(read(words.data(), static_cast<const ByteValues*>(values.get()), *lists, invalid, storage->items[static_cast<std::size_t>(index)]));
 
             if (decoded != Status::Ok) {
                 return decoded;

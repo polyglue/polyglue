@@ -64,7 +64,7 @@ def test_kotlin_lists_of_records_references_and_optionals_cross_as_packed_bytes(
     assert "#include <polyglue/jni-record-lists.hpp>" in shim
     assert "class WordBridge {" in shim
     assert "polyglue::jni::RecordLists::read<demo_tag>(references, index, snapshot, invalid, 5, slots.data(), slots.size(), read, value.items, value.count)" in shim
-    assert "const auto kept = polyglue_provider_retain(value.items[at], &token);" in shim
+    assert "const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.items[at], &token));" in shim
     assert "polyglue_provider_release(value.items[index]);" in shim
     assert shim.count("RecordLists::write(") >= 2
 

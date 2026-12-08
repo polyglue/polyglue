@@ -54,7 +54,7 @@ jint Creators::load(JavaVM* vm, JNIEnv* env) noexcept {
     return JNI_VERSION_1_6;
 }
 
-Status POLYGLUE_CALL Creators::createImplementation(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {
+abi::Status POLYGLUE_CALL Creators::createImplementation(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {
     try {
         const std::string identity(reinterpret_cast<const char*>(key.identity.data), static_cast<std::size_t>(key.identity.size));
         const std::string name(reinterpret_cast<const char*>(implementation.data), static_cast<std::size_t>(implementation.size));

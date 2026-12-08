@@ -17,8 +17,8 @@ class ObjcData {
    public:
     static PolyGlueObjcData *_Nullable retain(abi::Token token);
     static PolyGlueObjcData *adopt(abi::Token token);
-    static Status POLYGLUE_CALL read(void *cookie, abi::BytesView view);
-    static Status POLYGLUE_CALL write(void *cookie, abi::MutableBytesView view);
+    static abi::Status POLYGLUE_CALL read(void *cookie, abi::BytesView view);
+    static abi::Status POLYGLUE_CALL write(void *cookie, abi::MutableBytesView view);
 };
 
 }  // namespace polyglue

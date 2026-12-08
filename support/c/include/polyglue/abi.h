@@ -24,49 +24,55 @@ extern "C" {
 #endif
 
 #define POLYGLUE_ABI_VERSION 2u
+
+/* The status of every call. C and C++ share this fixed-width type, so a function has the same type in both languages, even when one calls the other through a pointer. */
+typedef uint32_t polyglue_status;
+
 #ifdef __cplusplus
 }
 
 namespace polyglue {
 
-// The status of every C ABI call. C++ sees it as this scoped enum and C as its numeric code, with the same values and the same representation.
-enum class Status : uint32_t {
-    Ok = 0,
-    InvalidArgument = 1,
-    InvalidDescriptor = 2,
-    InvalidOrigin = 3,
-    StaleHandle = 4,
-    WrongHandleKind = 5,
-    IncompatibleContract = 6,
-    IncompatibleAbi = 7,
-    ClosedContext = 8,
-    InvalidState = 9,
-    ResourceExhausted = 10,
-    DrainPending = 11,
-    InternalError = 12,
-    ProviderFailed = 13,
-    Cancelled = 14,
-    HostLost = 15,
-    NotReady = 16,
-    SchedulerRejected = 17,
-    ClosedAttachment = 18,
-    MissingService = 19,
-    MissingStaticBinding = 20,
-    DuplicateStaticBinding = 21,
-    UnsupportedCapability = 22,
-    UnavailablePlatform = 23,
-    WrongExecutor = 24,
-    UnsupportedSync = 25,
-    ReentrantWait = 26,
-    ConversionFailed = 27,
-    PrecisionLoss = 28,
-    DeadlineExceeded = 29,
-    MissingBinary = 30,
+// The status of every C ABI call. Its enumerators live in this struct, so C++ writes Status::Ok without adding them to the namespace, and each converts to the uint32_t status that C and C++ share at the ABI.
+struct StatusValues {
+    enum Status : uint32_t {
+        Ok = 0,
+        InvalidArgument = 1,
+        InvalidDescriptor = 2,
+        InvalidOrigin = 3,
+        StaleHandle = 4,
+        WrongHandleKind = 5,
+        IncompatibleContract = 6,
+        IncompatibleAbi = 7,
+        ClosedContext = 8,
+        InvalidState = 9,
+        ResourceExhausted = 10,
+        DrainPending = 11,
+        InternalError = 12,
+        ProviderFailed = 13,
+        Cancelled = 14,
+        HostLost = 15,
+        NotReady = 16,
+        SchedulerRejected = 17,
+        ClosedAttachment = 18,
+        MissingService = 19,
+        MissingStaticBinding = 20,
+        DuplicateStaticBinding = 21,
+        UnsupportedCapability = 22,
+        UnavailablePlatform = 23,
+        WrongExecutor = 24,
+        UnsupportedSync = 25,
+        ReentrantWait = 26,
+        ConversionFailed = 27,
+        PrecisionLoss = 28,
+        DeadlineExceeded = 29,
+        MissingBinary = 30,
+    };
 };
 
-}  // namespace polyglue
+using Status = StatusValues::Status;
 
-typedef polyglue::Status polyglue_status;
+}  // namespace polyglue
 
 #define POLYGLUE_OK polyglue::Status::Ok
 #define POLYGLUE_INVALID_ARGUMENT polyglue::Status::InvalidArgument
@@ -103,8 +109,6 @@ typedef polyglue::Status polyglue_status;
 
 extern "C" {
 #else
-typedef uint32_t polyglue_status;
-
 #define POLYGLUE_OK 0u
 #define POLYGLUE_INVALID_ARGUMENT 1u
 #define POLYGLUE_INVALID_DESCRIPTOR 2u
@@ -268,6 +272,7 @@ static inline void polyglue_weak_clear(polyglue_token* weak) {
 // The C++ names of this header's types and constants.
 namespace polyglue::abi {
 
+using Status = polyglue_status;
 using AbiHeader = polyglue_abi_header;
 using Token = polyglue_token;
 using ContractId = polyglue_contract_id;

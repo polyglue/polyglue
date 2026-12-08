@@ -42,7 +42,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ValueChecks_setCpp(JNIEn
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ValueChecks_verifyKotlin(JNIEnv*, jobject) {
-    polyglue::Status status = polyglue::Status::InternalError;
+    polyglue::abi::Status status = polyglue::Status::InternalError;
 
     try {
         std::thread worker([&] { status = verify_value_store_service(); });

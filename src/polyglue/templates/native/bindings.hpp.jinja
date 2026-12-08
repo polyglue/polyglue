@@ -52,7 +52,7 @@ extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ 
         ::polyglue::detail::ProviderScope providers(storedContext.token());
 {% endif %}
         ::polyglue::abi::ErrorDetails* polyglueDetails = nullptr;
-        const auto polyglueStatus = {{ operation.function }}(storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if operation.result.c_name != "void" %}, &polyglueResult{% endif %}, &polyglueDetails);
+        const auto polyglueStatus = static_cast<::polyglue::Status>({{ operation.function }}(storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if operation.result.c_name != "void" %}, &polyglueResult{% endif %}, &polyglueDetails));
 
         if (polyglueStatus != ::polyglue::Status::Ok) {
             throw ::polyglue::RuntimeError(polyglueStatus, ::polyglue::detail::ErrorDetailsAbi::adopt(polyglueDetails));
@@ -414,10 +414,10 @@ struct {{ stream.stream_codec }} {
         const ::polyglue::detail::ContextReference scope(producer);
         ::polyglue::detail::ProviderScope providers(scope.token());
 {% endif %}
-        return {{ stream.stream }}_offer(producer, {{ to_c(element, "value") }});
+        return static_cast<::polyglue::Status>({{ stream.stream }}_offer(producer, {{ to_c(element, "value") }}));
     }
 
-    static ::polyglue::Status take(::polyglue::abi::Token subscription, Event* event) noexcept { return {{ stream.stream }}_take(subscription, event); }
+    static ::polyglue::Status take(::polyglue::abi::Token subscription, Event* event) noexcept { return static_cast<::polyglue::Status>({{ stream.stream }}_take(subscription, event)); }
     static {{ qualified(element) }} value(const Event& event) { return {{ from_c(element, "event.value") }}; }
     static void clear(Event& event) noexcept { {{ stream.stream }}_event_clear(&event); }
 };
@@ -506,7 +506,7 @@ inline const {{ interface.c_name }}_table& Bridge<{{ interface.c_name }}_table>:
 inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> Bridge<{{ interface.c_name }}_table>::fromOwner(::polyglue::abi::Token owner) {
     ::polyglue::abi::ProviderCall call{};
     ::polyglue::abi::ErrorDetails* details = nullptr;
-    const auto entered = polyglue_provider_enter(owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call, &details);
+    const auto entered = static_cast<::polyglue::Status>(polyglue_provider_enter(owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), &call, &details));
 
     if (entered != ::polyglue::Status::Ok) {
         throw ::polyglue::RuntimeError(entered, ::polyglue::detail::ErrorDetailsAbi::adopt(details));
@@ -528,7 +528,7 @@ inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> Bridg
 {% endfor %}
 {% endfor %}
 
-    const auto left = polyglue_provider_leave(call.pin);
+    const auto left = static_cast<::polyglue::Status>(polyglue_provider_leave(call.pin));
 
     if (left != ::polyglue::Status::Ok) {
         throw ::polyglue::RuntimeError(left);
@@ -559,7 +559,7 @@ inline ::polyglue::abi::Token Bridge<{{ interface.c_name }}_table>::toOwner(::po
 
     auto holder = ::std::make_unique<polyglue_holder_{{ interface.c_name }}>(providers.reference(), value);
     ::polyglue::abi::Token owner{};
-    const auto status = {{ interface.c_name }}_bind(providers.reference(), &table(), holder.get(), polyglue_destroy_{{ interface.c_name }}, &owner);
+    const auto status = static_cast<::polyglue::Status>({{ interface.c_name }}_bind(providers.reference(), &table(), holder.get(), polyglue_destroy_{{ interface.c_name }}, &owner));
 
     if (status != ::polyglue::Status::Ok) {
         throw ::polyglue::RuntimeError(status);
@@ -585,7 +585,7 @@ inline ::std::shared_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::wra
     const auto context = ::polyglue::detail::Runtime::context();
     auto holder = ::std::make_unique<detail::polyglue_holder_{{ interface.c_name }}>(context, ::std::move(provider));
     ::polyglue::abi::Token owner{};
-    const auto status = {{ interface.c_name }}_bind(context, &detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), detail::polyglue_destroy_{{ interface.c_name }}, &owner);
+    const auto status = static_cast<::polyglue::Status>({{ interface.c_name }}_bind(context, &detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), detail::polyglue_destroy_{{ interface.c_name }}, &owner));
 
     if (status != ::polyglue::Status::Ok) {
         throw ::polyglue::RuntimeError(status);
@@ -603,7 +603,7 @@ inline ::std::shared_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::wra
         throw;
     }
 
-    const auto released = polyglue_provider_release(owner);
+    const auto released = static_cast<::polyglue::Status>(polyglue_provider_release(owner));
 
     if (released != ::polyglue::Status::Ok) {
         throw ::polyglue::RuntimeError(released);
@@ -630,7 +630,7 @@ inline ::std::shared_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::cas
         return nullptr;
     }
 
-    const auto status = polyglue_provider_supports(proxy->token(), {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+    const auto status = static_cast<::polyglue::Status>(polyglue_provider_supports(proxy->token(), {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table)));
 
     if (status == ::polyglue::Status::IncompatibleContract) {
         return nullptr;
@@ -672,7 +672,7 @@ struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
 
         // A proxy already forwards to a provider, so the slot keeps that provider instead of a proxy of it.
         if (const auto* proxy = dynamic_cast<const ProviderProxy*>(implementation.get())) {
-            const auto retained = polyglue_provider_retain(proxy->token(), &owner);
+            const auto retained = static_cast<::polyglue::Status>(polyglue_provider_retain(proxy->token(), &owner));
 
             if (retained != ::polyglue::Status::Ok) {
                 throw RuntimeError(retained);
@@ -683,7 +683,7 @@ struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
 {% endif %}
 
         auto holder = ::std::make_unique<::{{ plan.namespace }}::detail::polyglue_holder_{{ interface.c_name }}>(scope, implementation);
-        const auto status = {{ interface.c_name }}_bind(scope, &::{{ plan.namespace }}::detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), ::{{ plan.namespace }}::detail::polyglue_destroy_{{ interface.c_name }}, &owner);
+        const auto status = static_cast<::polyglue::Status>({{ interface.c_name }}_bind(scope, &::{{ plan.namespace }}::detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), ::{{ plan.namespace }}::detail::polyglue_destroy_{{ interface.c_name }}, &owner));
 
         if (status != ::polyglue::Status::Ok) {
             throw RuntimeError(status);

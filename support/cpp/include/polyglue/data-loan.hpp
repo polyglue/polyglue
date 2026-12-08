@@ -32,8 +32,8 @@ class DataLoan {
     // A read-only loan never writes through the pointer, and the runtime refuses every write to it.
     Status open(std::uint8_t* data, std::uint64_t size, std::uint8_t writable) noexcept {
         abi::Token scope{};
-        const auto opened = polyglue_runtime_context(&scope);
-        return opened == Status::Ok ? polyglue_data_lend(scope, data, size, writable, &storedOwner) : opened;
+        const auto opened = static_cast<Status>(polyglue_runtime_context(&scope));
+        return opened == Status::Ok ? static_cast<Status>(polyglue_data_lend(scope, data, size, writable, &storedOwner)) : opened;
     }
 
     abi::Token storedOwner{};

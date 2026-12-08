@@ -15,7 +15,7 @@ class Attachment;
 // One async operation that native code started on a Dart implementation. It holds the arguments in call words until the isolate runs the implementation, then the result words until the operation completes.
 class Job {
    public:
-    using Finish = Status(POLYGLUE_CALL*)(Job& job, Status status) noexcept;
+    using Finish = abi::Status(POLYGLUE_CALL*)(Job& job, Status status) noexcept;
 
     static std::unique_ptr<Job> create(std::uint32_t operation, abi::Token completion, abi::Token execution, std::uint32_t inputWidth, bool inputSlots, std::uint32_t outputWidth, bool outputSlots, Finish finish) noexcept {
         auto job = std::unique_ptr<Job>(new (std::nothrow) Job(operation, completion, execution, finish));
@@ -97,7 +97,7 @@ class Job {
     }
 
     Status finish(Status status) noexcept {
-        return storedFinish(*this, status);
+        return static_cast<Status>(storedFinish(*this, status));
     }
 
     Job* next() const noexcept {

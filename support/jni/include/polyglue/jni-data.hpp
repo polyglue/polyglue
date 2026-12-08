@@ -32,14 +32,14 @@ class Data {
         }
 
         const abi::BytesView view{reinterpret_cast<const std::uint8_t*>(elements), static_cast<std::uint64_t>(length)};
-        const auto status = polyglue_data_copy(context, view, &owner);
+        const auto status = static_cast<Status>(polyglue_data_copy(context, view, &owner));
         env->ReleaseByteArrayElements(bytes, elements, JNI_ABORT);
         return status;
     }
 
     static Status read(JNIEnv* env, abi::Token owner, jobjectArray output) noexcept {
         Target target{env, output};
-        const auto status = polyglue_data_read(owner, Data::fill, &target);
+        const auto status = static_cast<Status>(polyglue_data_read(owner, Data::fill, &target));
         return status == Status::Ok ? target.status : status;
     }
 
@@ -50,7 +50,7 @@ class Data {
         Status status = Status::Ok;
     };
 
-    static Status POLYGLUE_CALL fill(void* cookie, abi::BytesView view) {
+    static abi::Status POLYGLUE_CALL fill(void* cookie, abi::BytesView view) {
         auto& target = *static_cast<Target*>(cookie);
 
         if (view.size > static_cast<std::uint64_t>(INT32_MAX)) {

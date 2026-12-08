@@ -95,7 +95,7 @@ class FaultSweep {
     struct Scenario {
         const char* name;
         void (*prepare)(Fixture&);
-        Status (*act)(Fixture&);
+        abi::Status (*act)(Fixture&);
         void (*rejected)(Fixture&);
         void (*release)(Fixture&);
     };
@@ -117,7 +117,7 @@ class FaultSweep {
 
     static void POLYGLUE_CALL keep(void*) {}
 
-    static Status POLYGLUE_CALL enter(const abi::AsyncInvocation* invocation) {
+    static abi::Status POLYGLUE_CALL enter(const abi::AsyncInvocation* invocation) {
         auto& fixture = *static_cast<Fixture*>(invocation->cookie);
         fixture.invocation = *invocation;
         ++fixture.entries;
@@ -168,7 +168,7 @@ class FaultSweep {
         return 1;
     }
 
-    static Status POLYGLUE_CALL submit(void*, abi::Task task) {
+    static abi::Status POLYGLUE_CALL submit(void*, abi::Task task) {
         task.run(task.data);
         return Status::Ok;
     }
@@ -194,7 +194,7 @@ class FaultSweep {
         fixture.notification = {&fixture, signal, count};
     }
 
-    static void releaseToken(abi::Token& token, Status (*release)(abi::Token)) {
+    static void releaseToken(abi::Token& token, abi::Status (*release)(abi::Token)) {
         if (token.ticket != 0) {
             CHECK(release(token) == Status::Ok);
             token = {};

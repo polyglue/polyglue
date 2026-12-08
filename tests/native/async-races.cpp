@@ -36,8 +36,8 @@ class AsyncRacesTest {
         polyglue::test::CallbackGate* gate = nullptr;
         unsigned signals = 0;
         unsigned destroys = 0;
-        Status observed = Status::InternalError;
-        Status terminal = Status::InternalError;
+        abi::Status observed = Status::InternalError;
+        abi::Status terminal = Status::InternalError;
     };
 
     static constexpr abi::AbiHeader table{abi::abiVersion, sizeof(abi::AbiHeader)};
@@ -93,7 +93,7 @@ class AsyncRacesTest {
         CHECK(polyglue_async_execution_watch(fixture.admitted.execution, &notification) == Status::Ok && notification.data == nullptr);
     }
 
-    static Status POLYGLUE_CALL admit(const abi::AsyncInvocation* invocation) {
+    static abi::Status POLYGLUE_CALL admit(const abi::AsyncInvocation* invocation) {
         auto& fixture = *static_cast<Fixture*>(invocation->cookie);
         CHECK(invocation->arguments == &fixture);
         fixture.admitted = *invocation;
@@ -144,7 +144,7 @@ class AsyncRacesTest {
 
         gate.arrive_and_wait();
         CHECK(polyglue_async_cancel(operation) == Status::Ok);
-        Status terminal = Status::Ok;
+        abi::Status terminal = Status::Ok;
         CHECK(polyglue_async_observe(operation, &terminal) == Status::Ok && terminal == Status::Cancelled);
         std::uint8_t cancelled = 0;
         CHECK(polyglue_async_execution_cancelled(fixture.admitted.execution, &cancelled) == Status::Ok && cancelled == 1);
@@ -369,7 +369,7 @@ class AsyncRacesTest {
         producer.join();
         CHECK(fixture.argumentDestroys == 1 && fixture.providerDestroys == 1);
         CHECK(polyglue_async_cancel(operation) == Status::Ok);
-        Status terminal = Status::Ok;
+        abi::Status terminal = Status::Ok;
         CHECK(polyglue_async_observe(operation, &terminal) == Status::Ok && terminal == Status::InternalError);
         CHECK(polyglue_async_operation_release(operation) == Status::Ok);
         CHECK(polyglue_context_close(context) == Status::DrainPending && fixture.resultDestroys == 0);
@@ -384,7 +384,7 @@ class AsyncRacesTest {
             CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
             const auto prepared = prepare(context, fixture);
             abi::Token operation{};
-            Status started = Status::InternalError;
+            abi::Status started = Status::InternalError;
             std::barrier gate(2);
             // clang-format off
             std::thread caller([&] {

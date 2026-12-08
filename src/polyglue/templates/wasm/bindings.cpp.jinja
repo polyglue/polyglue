@@ -99,7 +99,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ operation.
         std::uint32_t result;
         polyglue::detail::ByteValues* values;
     } delivery{result, outputValues};
-    const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::Status {
+    const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
         [[maybe_unused]] const auto* target = static_cast<Delivery*>(cookie);
 {% if output_width %}
         std::array<std::uint64_t, {{ output_width }}> output{};
@@ -117,7 +117,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ operation.
 {% set input_width = profile.layout.field_width(operation.arguments) %}
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 // Hands the call to the JavaScript implementation with its completion and execution after the argument words. JavaScript owns both once the dispatch succeeds and returns them through finish.
-static ::polyglue::Status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
+static ::polyglue::abi::Status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
     std::array<std::uint64_t, {{ input_width + 8 }}> input{};
     std::array<std::uint64_t, 0> output{};
 {% if input_slots %}

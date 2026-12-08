@@ -115,7 +115,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% set result_type = (result.owned_name or result.c_name) | cpp_abi %}
     using {{ profile.completion_type(operation) }} = {{ profile.completion_block(operation) }};
 
-    {{ notes.attribute(note_key(operation) | string) }}static void POLYGLUE_CALL {{ ("deliver_" ~ operation.function) | camel }}(void *user, ::polyglue::Status status{% if has_result %}, {{ result_type }} *result{% endif %}, const ::polyglue::abi::ErrorDetails *details) {
+    {{ notes.attribute(note_key(operation) | string) }}static void POLYGLUE_CALL {{ ("deliver_" ~ operation.function) | camel }}(void *user, ::polyglue::abi::Status status{% if has_result %}, {{ result_type }} *result{% endif %}, const ::polyglue::abi::ErrorDetails *details) {
         @autoreleasepool {
             {{ profile.completion_type(operation) }} completion = (__bridge_transfer {{ profile.completion_type(operation) }})user;
             NSError *error = nil;
@@ -438,7 +438,7 @@ class {{ name }}Creator {
     }
 
    private:
-    static ::polyglue::Status POLYGLUE_CALL create(::polyglue::abi::ErrorDetails **details) {
+    static ::polyglue::abi::Status POLYGLUE_CALL create(::polyglue::abi::ErrorDetails **details) {
         return ObjcCreators::create(details, "{{ interface.identity }}", "{{ interface.implementation }}", @protocol({{ name }}), ^BOOL(id implementation, NSError **error) {
             return [{{ name }}Service set:implementation error:error];
         });

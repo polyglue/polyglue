@@ -31,7 +31,7 @@
         storedOwner = {};
     }
 
-    return owner.ticket == 0 ? polyglue::Status::Ok : polyglue_provider_release(owner);
+    return owner.ticket == 0 ? polyglue::Status::Ok : static_cast<polyglue::Status>(polyglue_provider_release(owner));
 }
 
 - (void)dealloc {

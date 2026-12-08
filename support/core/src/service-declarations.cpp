@@ -109,7 +109,7 @@ Status ServiceDeclarations::create(const ServiceKey& key, bool& created, std::st
     const abi::ServiceKey abiKey{{reinterpret_cast<const std::uint8_t*>(key.identity.data()), key.identity.size()}, key.contract, key.tableSize};
     const abi::BytesView implementation{reinterpret_cast<const std::uint8_t*>(declaration.implementation.data()), declaration.implementation.size()};
     abi::ErrorDetails* details = nullptr;
-    const auto reported = declaration.function != nullptr ? declaration.function(&details) : create(host, abiKey, implementation, &details);
+    const auto reported = static_cast<Status>(declaration.function != nullptr ? declaration.function(&details) : create(host, abiKey, implementation, &details));
     std::string failure;
 
     if (reported != Status::Ok) {

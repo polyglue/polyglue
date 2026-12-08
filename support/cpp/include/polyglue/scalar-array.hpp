@@ -27,7 +27,7 @@ class ScalarArray {
 
     template <typename Element, bool List = false>
     static Value<Element, List> copy(abi::ArrayView source) {
-        const auto status = polyglue_array_validate(sequenceKind<Element, List>(), source);
+        const auto status = static_cast<Status>(polyglue_array_validate(sequenceKind<Element, List>(), source));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -39,7 +39,7 @@ class ScalarArray {
     template <typename Element, bool List = false>
     static Value<Element, List> copy(abi::Token owner) {
         Value<Element, List> result;
-        const auto reader = [](void* cookie, abi::ArrayView source) noexcept -> Status {
+        const auto reader = [](void* cookie, abi::ArrayView source) noexcept -> abi::Status {
             try {
                 *static_cast<Value<Element, List>*>(cookie) = materialize<Element, List>(source);
                 return Status::Ok;
@@ -49,7 +49,7 @@ class ScalarArray {
                 return Status::InvalidDescriptor;
             }
         };
-        const auto status = polyglue_array_read(owner, sequenceKind<Element, List>(), reader, &result);
+        const auto status = static_cast<Status>(polyglue_array_read(owner, sequenceKind<Element, List>(), reader, &result));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

@@ -58,7 +58,7 @@ class Provider {
 
     // Binds a managed implementation on the process runtime. Native code owns the key from here on, so every failure frees the managed handle too.
     template <typename Table, typename Bind>
-    static Status bind(std::intptr_t key, abi::Token* output, const Table& table, Bind bindNative) noexcept {
+    static abi::Status bind(std::intptr_t key, abi::Token* output, const Table& table, Bind bindNative) noexcept {
         if (key == 0) {
             return Status::InvalidArgument;
         }
@@ -96,7 +96,7 @@ class Provider {
 
     // Puts a managed implementation in a service slot. The slot keeps its own reference, so the bound owner is released here.
     template <typename Table, typename Bind>
-    static Status set(std::intptr_t key, const Table& table, Bind bindNative, abi::ServiceKey service) noexcept {
+    static abi::Status set(std::intptr_t key, const Table& table, Bind bindNative, abi::ServiceKey service) noexcept {
         abi::Token owner{};
         const auto bound = bind(key, &owner, table, bindNative);
 

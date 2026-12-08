@@ -8,7 +8,7 @@
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
 {% set input_refs = input_width if input_slots else 0 %}
 {% set output_refs = output_width if output_slots else 0 %}
-static ::polyglue::Status consume_{{ operation.function }}(JNIEnv* env, {% if receiver %}::polyglue::abi::Token owner, {% endif %}jlongArray arguments, jobjectArray argumentBytes, jlongArray result, jobjectArray resultBytes) noexcept {
+static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% if receiver %}::polyglue::abi::Token owner, {% endif %}jlongArray arguments, jobjectArray argumentBytes, jlongArray result, jobjectArray resultBytes) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, {{ output_width }}> output{};
 
@@ -110,7 +110,7 @@ static ::polyglue::Status consume_{{ operation.function }}(JNIEnv* env, {% if re
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set input_refs = input_width if input_slots else 0 %}
 {% set output_refs = output_width if output_slots else 0 %}
-static ::polyglue::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void* resultCookie{% elif output_width %}, {{ operation.result.c_name | cpp_abi }}* result{% endif %}, ::polyglue::abi::ErrorDetails** details) noexcept {
+static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void* resultCookie{% elif output_width %}, {{ operation.result.c_name | cpp_abi }}* result{% endif %}, ::polyglue::abi::ErrorDetails** details) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, {{ output_width }}> output{};
     const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] polyglue::jni::ByteArrays& references) noexcept -> ::polyglue::Status {
@@ -125,13 +125,13 @@ static ::polyglue::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in ope
 {% if operation.result.interface %}
 
         // Kotlin transferred an owner token for its result, and the caller retains what it keeps during submit.
-        const auto submitted = submit(resultCookie, value);
-        const auto released = polyglue_provider_release(value);
+        const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
+        const auto released = static_cast<::polyglue::Status>(polyglue_provider_release(value));
         return submitted != ::polyglue::Status::Ok ? submitted : released;
 {% elif operation.result.record_element and operation.result.captures_providers %}
 
         // Kotlin transferred an owner token for each reference in its list, and the caller retains what it keeps during submit.
-        const auto submitted = submit(resultCookie, value);
+        const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
 
         for (std::uint64_t index = 0; index < value.count; ++index) {
             polyglue_provider_release(value.items[index]);
@@ -141,11 +141,11 @@ static ::polyglue::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in ope
 {% elif operation.result.captures_providers %}
 
         // Kotlin transferred owner tokens for the references in its result, and the caller retains what it keeps during submit.
-        const auto submitted = submit(resultCookie, value);
+        const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
         JniBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(output.data(), 0);
         return submitted;
 {% else %}
-        return submit(resultCookie, value);
+        return static_cast<::polyglue::Status>(submit(resultCookie, value));
 {% endif %}
 {% else %}
 {{ read_value(operation.result, "*result", "output.data()", 0, "references", "buffers.data()", "::polyglue::Status::InvalidDescriptor") | trim | indent(8, first=true) }}
@@ -272,7 +272,7 @@ static ::polyglue::Status {{ ("write_" ~ list.c_name) | camel }}(const {{ (list.
     // Each reference is retained for Kotlin, which adopts it, and a failed list releases the references it already retained.
     const auto write = [&value, &retained](std::uint64_t at, std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> ::polyglue::Status {
         ::polyglue::abi::Token token{};
-        const auto kept = polyglue_provider_retain(value.items[at], &token);
+        const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.items[at], &token));
 
         if (kept != ::polyglue::Status::Ok) {
             return kept;

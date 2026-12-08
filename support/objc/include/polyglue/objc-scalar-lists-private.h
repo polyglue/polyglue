@@ -9,7 +9,7 @@ class ObjcScalarLists {
    public:
     template <typename Element, bool Boolean>
     static NSArray<NSNumber *> *decode(abi::ArrayView view, abi::ScalarKind kind) {
-        const auto status = polyglue_array_validate(kind, view);
+        const auto status = static_cast<Status>(polyglue_array_validate(kind, view));
 
         if (status != Status::Ok) {
             throw RuntimeError(status == Status::InvalidArgument ? Status::InvalidDescriptor : status);
@@ -34,7 +34,7 @@ class ObjcScalarLists {
     // An enum or flags list keeps only declared values, so an unknown element from native code is an invalid descriptor.
     template <typename Element, int (*Valid)(Element)>
     static NSArray<NSNumber *> *decodeNominal(abi::ArrayView view, abi::ScalarKind kind) {
-        const auto status = polyglue_array_validate(kind, view);
+        const auto status = static_cast<Status>(polyglue_array_validate(kind, view));
 
         if (status != Status::Ok) {
             throw RuntimeError(status == Status::InvalidArgument ? Status::InvalidDescriptor : status);

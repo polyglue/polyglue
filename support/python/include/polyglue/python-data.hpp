@@ -11,7 +11,7 @@
 #include <polyglue/data-lease.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 
 namespace polyglue::python {
 
@@ -129,7 +129,7 @@ class Data {
         });
         // clang-format on
         PyBuffer_Release(&buffer);
-        return PyLong_FromUnsignedLong(StatusCode::code(status));
+        return PyLong_FromUnsignedLong(status);
     }
 
     static PyObject* copyCount(PyObject*, PyObject*) noexcept {
@@ -146,11 +146,11 @@ class Data {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(StatusCode::code(polyglue_data_release(owner)));
+        return PyLong_FromUnsignedLong(polyglue_data_release(owner));
     }
 
    private:
-    static PyObject* tokenResult(Status status, const abi::Token& token) noexcept {
+    static PyObject* tokenResult(abi::Status status, const abi::Token& token) noexcept {
         auto words = Words::token(token);
 
         if (!words) {

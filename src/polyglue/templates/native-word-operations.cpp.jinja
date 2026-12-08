@@ -30,7 +30,7 @@ const auto status = {{ operation.function }}({% if receiver %}*owner, {% endif %
 {% set output = profile.layout.width(operation.result) %}
 {% set input_bytes = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_bytes = profile.layout.byte_slots(operation.result) %}
-static ::polyglue::Status POLYGLUE_CALL {{ name or ("provide_" ~ operation.function) | camel }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void* resultCookie{% elif output %}, {{ operation.result.c_name | cpp_abi }}* result{% endif %}, ::polyglue::abi::ErrorDetails** details) noexcept {
+static ::polyglue::abi::Status POLYGLUE_CALL {{ name or ("provide_" ~ operation.function) | camel }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void* resultCookie{% elif output %}, {{ operation.result.c_name | cpp_abi }}* result{% endif %}, ::polyglue::abi::ErrorDetails** details) noexcept {
     std::array<std::uint64_t, {{ input }}> input{};
     std::array<std::uint64_t, {{ output }}> output{};
 {% if input_bytes %}

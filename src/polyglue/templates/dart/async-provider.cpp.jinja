@@ -5,7 +5,7 @@
 {% set input_bytes = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_bytes = profile.layout.byte_slots(operation.result) %}
 // Completes the operation with the result words the Dart implementation wrote, or fails it with the status the implementation reported.
-static ::polyglue::Status POLYGLUE_CALL {{ ("finish_" ~ operation.function) | camel }}(polyglue::dart::Job& job, ::polyglue::Status status) noexcept {
+static ::polyglue::abi::Status POLYGLUE_CALL {{ ("finish_" ~ operation.function) | camel }}(polyglue::dart::Job& job, ::polyglue::Status status) noexcept {
     if (status != ::polyglue::Status::Ok) {
         return {{ operation.async_prefix }}_fail(job.completion(), polyglue::dart::Job::terminal(status));
     }
@@ -47,7 +47,7 @@ static ::polyglue::Status POLYGLUE_CALL {{ ("finish_" ~ operation.function) | ca
 }
 
 // Queues the operation for the Dart implementation, which runs on the isolate's event loop. The arguments stay valid until the execution ends, so the call words borrow them.
-static ::polyglue::Status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
+static ::polyglue::abi::Status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
     auto job = polyglue::dart::Job::create({{ index }}, completion, execution, {{ input }}, {{ "true" if input_bytes else "false" }}, {{ output }}, {{ "true" if output_bytes else "false" }}, {{ ("finish_" ~ operation.function) | camel }});
 
     if (!job) {

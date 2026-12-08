@@ -27,7 +27,7 @@ class ServiceSignal {
 class Services {
    public:
     template <typename Table, typename Bind>
-    static Status set(std::uint32_t key, const Table& table, Bind attach, abi::ServiceKey service) noexcept {
+    static abi::Status set(std::uint32_t key, const Table& table, Bind attach, abi::ServiceKey service) noexcept {
         abi::Token owner{};
         auto status = bind(key, table, attach, owner);
 
@@ -42,7 +42,7 @@ class Services {
 
     // Binds a JavaScript implementation that a call passes as an interface argument. JavaScript owns the returned reference and releases it when the call ends.
     template <typename Table, typename Bind>
-    static Status lend(std::uint32_t key, const Table& table, Bind attach, std::uint32_t output) noexcept {
+    static abi::Status lend(std::uint32_t key, const Table& table, Bind attach, std::uint32_t output) noexcept {
         if (!Values::valid(output, sizeof(abi::Token))) {
             return Status::InvalidArgument;
         }
@@ -57,7 +57,7 @@ class Services {
         return status;
     }
 
-    static Status get(abi::ServiceKey service, std::uint32_t output) noexcept {
+    static abi::Status get(abi::ServiceKey service, std::uint32_t output) noexcept {
         if (!Values::valid(output, sizeof(abi::Token))) {
             return Status::InvalidArgument;
         }
@@ -72,7 +72,7 @@ class Services {
         return status;
     }
 
-    static Status contains(abi::ServiceKey service, std::uint32_t output) noexcept {
+    static abi::Status contains(abi::ServiceKey service, std::uint32_t output) noexcept {
         if (!Values::valid(output, sizeof(std::uint8_t))) {
             return Status::InvalidArgument;
         }
@@ -80,7 +80,7 @@ class Services {
         return polyglue_service_contains(service, reinterpret_cast<std::uint8_t*>(static_cast<std::uintptr_t>(output)));
     }
 
-    static Status observe(std::uint32_t key, abi::ServiceKey service, std::uint32_t output) noexcept {
+    static abi::Status observe(std::uint32_t key, abi::ServiceKey service, std::uint32_t output) noexcept {
         abi::Token context{};
 
         if (key == 0 || !Values::valid(output, sizeof(abi::Token))) {
@@ -114,7 +114,7 @@ class Services {
 
    private:
     template <typename Table, typename Bind>
-    static Status bind(std::uint32_t key, const Table& table, Bind attach, abi::Token& owner) noexcept {
+    static abi::Status bind(std::uint32_t key, const Table& table, Bind attach, abi::Token& owner) noexcept {
         abi::Token context{};
         const auto status = polyglue_runtime_context(&context);
 

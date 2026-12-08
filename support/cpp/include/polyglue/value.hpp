@@ -43,7 +43,7 @@ class Value {
     template <abi::ValueKind Kind, typename Type, typename Copy>
     static Type read(abi::Token owner, Copy) {
         Type result;
-        const auto reader = [](void* cookie, abi::BytesView source) noexcept -> Status {
+        const auto reader = [](void* cookie, abi::BytesView source) noexcept -> abi::Status {
             try {
                 *static_cast<Type*>(cookie) = Copy{}(source);
                 return Status::Ok;
@@ -53,7 +53,7 @@ class Value {
                 return Status::InvalidDescriptor;
             }
         };
-        const auto status = polyglue_value_read(owner, Kind, reader, &result);
+        const auto status = static_cast<Status>(polyglue_value_read(owner, Kind, reader, &result));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

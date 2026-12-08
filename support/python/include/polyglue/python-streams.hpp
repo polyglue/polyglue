@@ -12,7 +12,7 @@
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 
 namespace polyglue::python {
 
@@ -56,7 +56,7 @@ class Streams {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(StatusCode::code(polyglue_stream_request(subscription, count)));
+        return PyLong_FromUnsignedLong(polyglue_stream_request(subscription, count));
     }
 
     // Calls the signal once when the subscription has an event. The notification keeps the signal alive and may fire on any thread, before the watch returns too.
@@ -77,7 +77,7 @@ class Streams {
             Py_DECREF(signal);
         }
 
-        return PyLong_FromUnsignedLong(StatusCode::code(status));
+        return PyLong_FromUnsignedLong(status);
     }
 
     static PyObject* cancel(PyObject*, PyObject* argument) noexcept {
@@ -87,7 +87,7 @@ class Streams {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(StatusCode::code(polyglue_stream_cancel(subscription)));
+        return PyLong_FromUnsignedLong(polyglue_stream_cancel(subscription));
     }
 
     static PyObject* release(PyObject*, PyObject* argument) noexcept {
@@ -97,7 +97,7 @@ class Streams {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(StatusCode::code(polyglue_stream_release(ticket)));
+        return PyLong_FromUnsignedLong(polyglue_stream_release(ticket));
     }
 
    private:

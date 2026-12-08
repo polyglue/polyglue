@@ -43,7 +43,7 @@ inline {{ qualified(invoke.result) }} Bridge<{{ callback.c_name }}_table>::call(
     ::polyglue::detail::ListValue listValues;
 {% endif %}
     ::polyglue::abi::ErrorDetails* polyglueDetails = nullptr;
-    const auto polyglueStatus = {{ invoke.function }}(owner{% for arg in invoke.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if invoke.result.c_name != "void" %}, &polyglueResult{% endif %}, &polyglueDetails);
+    const auto polyglueStatus = static_cast<::polyglue::Status>({{ invoke.function }}(owner{% for arg in invoke.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if invoke.result.c_name != "void" %}, &polyglueResult{% endif %}, &polyglueDetails));
 
     if (polyglueStatus != ::polyglue::Status::Ok) {
         throw ::polyglue::RuntimeError(polyglueStatus, ::polyglue::detail::ErrorDetailsAbi::adopt(polyglueDetails));
@@ -78,7 +78,7 @@ inline ::polyglue::abi::Token Bridge<{{ callback.c_name }}_table>::toOwner(::pol
 
     auto holder = ::std::make_unique<polyglue_holder_{{ callback.c_name }}>(value);
     ::polyglue::abi::Token owner{};
-    const auto status = {{ callback.c_name }}_bind(providers.reference(), &table(), holder.get(), polyglue_destroy_{{ callback.c_name }}, &owner);
+    const auto status = static_cast<::polyglue::Status>({{ callback.c_name }}_bind(providers.reference(), &table(), holder.get(), polyglue_destroy_{{ callback.c_name }}, &owner));
 
     if (status != ::polyglue::Status::Ok) {
         throw ::polyglue::RuntimeError(status);

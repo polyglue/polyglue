@@ -157,7 +157,7 @@ class CancellationTest {
 
     static void POLYGLUE_CALL preserve(void*) {}
 
-    static Status POLYGLUE_CALL enter(const abi::AsyncInvocation* invocation) {
+    static abi::Status POLYGLUE_CALL enter(const abi::AsyncInvocation* invocation) {
         *static_cast<abi::AsyncInvocation*>(invocation->cookie) = *invocation;
         return Status::Ok;
     }
@@ -225,7 +225,7 @@ class CancellationTest {
             CHECK(polyglue_async_execution_cancelled(calls[index].execution, &stopped) == Status::Ok && stopped == cancelled);
 
             if (cancelled) {
-                Status terminal = Status::Ok;
+                abi::Status terminal = Status::Ok;
                 CHECK(polyglue_async_observe(operations[index], &terminal) == Status::Ok && terminal == Status::Cancelled);
             }
 

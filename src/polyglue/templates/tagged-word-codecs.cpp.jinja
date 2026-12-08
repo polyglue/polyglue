@@ -138,7 +138,7 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
 {
     // A reference nested in an owned value is retained for the managed side, because clearing the owned value releases the original.
     ::polyglue::abi::Token retained{};
-    const auto kept = {{ "polyglue_data_retain" if type.data_ref else "polyglue_provider_retain" }}({{ value }}, &retained);
+    const auto kept = static_cast<::polyglue::Status>({{ "polyglue_data_retain" if type.data_ref else "polyglue_provider_retain" }}({{ value }}, &retained));
 
     if (kept != ::polyglue::Status::Ok) {
         return kept;
@@ -342,7 +342,7 @@ static ::polyglue::Status {{ ("write_" ~ list.c_name) | camel }}(const {{ (list.
     // Each reference is retained for the managed side, which adopts it, and a failed list releases the references it already retained.
     const auto write = [&value, &retained](std::uint64_t at, std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> ::polyglue::Status {
         ::polyglue::abi::Token token{};
-        const auto kept = polyglue_provider_retain(value.items[at], &token);
+        const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.items[at], &token));
 
         if (kept != ::polyglue::Status::Ok) {
             return kept;

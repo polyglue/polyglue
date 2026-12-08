@@ -87,7 +87,7 @@ class Attachment {
     }
 
     // Native code never queues work onto a Dart isolate through the executor, so every submission is rejected.
-    static Status POLYGLUE_CALL submit(void*, abi::Task) noexcept {
+    static abi::Status POLYGLUE_CALL submit(void*, abi::Task) noexcept {
         return Status::SchedulerRejected;
     }
 

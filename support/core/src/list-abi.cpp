@@ -85,7 +85,7 @@ class ListAbi {
 
         for (std::uint64_t index = 0; index < view.count; ++index) {
             const auto item = view.elements[index];
-            const auto status = polyglue_value_validate(abi::valueBytes, item);
+            const auto status = static_cast<Status>(polyglue_value_validate(abi::valueBytes, item));
 
             if (status != Status::Ok) {
                 return status;
@@ -204,7 +204,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_read(polyglue_token owner
     };
 
     Reader readerState{reader, cookie};
-    const auto scoped = [](void* opaque, polyglue::abi::BytesView bytes) -> polyglue::Status {
+    const auto scoped = [](void* opaque, polyglue::abi::BytesView bytes) -> polyglue::abi::Status {
         const auto& [read, cookie] = *static_cast<const Reader*>(opaque);
         const polyglue::abi::ListAccess access{bytes, ListAbi::readWord(bytes.data)};
         return read(cookie, &access);

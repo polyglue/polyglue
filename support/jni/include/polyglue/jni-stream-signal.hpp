@@ -52,7 +52,7 @@ class StreamSignal {
         }
 
         abi::Notification notification{signal, notify, destroy};
-        const auto status = polyglue_stream_watch(subscription, &notification);
+        const auto status = static_cast<Status>(polyglue_stream_watch(subscription, &notification));
 
         if (status != Status::Ok) {
             GlobalReferences::release(env, root);

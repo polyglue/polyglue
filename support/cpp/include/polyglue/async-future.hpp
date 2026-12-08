@@ -54,7 +54,7 @@ class Future {
             return Status::InvalidState;
         }
 
-        const auto status = polyglue_async_cancel(operation);
+        const auto status = static_cast<Status>(polyglue_async_cancel(operation));
         return status == Status::StaleHandle ? Status::InvalidState : status;
     }
 
@@ -84,11 +84,11 @@ class Future {
         abi::ErrorDetails* details = nullptr;
 
         if constexpr (std::is_void_v<T>) {
-            const auto status = storedTake(operation, nullptr, &details);
+            const auto status = static_cast<Status>(storedTake(operation, nullptr, &details));
             finish(status, details);
         } else {
             Output result;
-            const auto status = storedTake(operation, &result, &details);
+            const auto status = static_cast<Status>(storedTake(operation, &result, &details));
             finish(status, details);
 
             if (!result) {
@@ -102,14 +102,14 @@ class Future {
    private:
     friend class detail::AsyncAbi;
 
-    using Take = Status (*)(abi::Token, Output*, abi::ErrorDetails**) noexcept;
+    using Take = abi::Status (*)(abi::Token, Output*, abi::ErrorDetails**) noexcept;
 
     template <typename Start>
     static Future start(Start&& start, Take take) {
         auto signal = std::make_shared<Signal>();
         auto watched = std::make_unique<std::shared_ptr<Signal>>(signal);
         Future future(signal, take);
-        const auto started = start(&future.operation);
+        const auto started = static_cast<Status>(start(&future.operation));
 
         if (started != Status::Ok) {
             throw RuntimeError(started);
@@ -117,7 +117,7 @@ class Future {
 
         future.storedOwned = true;
         abi::Notification watch{watched.release(), wake, destroy};
-        const auto registered = polyglue_async_watch(future.operation, &watch);
+        const auto registered = static_cast<Status>(polyglue_async_watch(future.operation, &watch));
 
         if (registered != Status::Ok) {
             watched.reset(static_cast<std::shared_ptr<Signal>*>(watch.data));

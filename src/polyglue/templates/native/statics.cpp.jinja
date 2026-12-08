@@ -35,10 +35,10 @@ class {{ interface.cpp_name }}Provider {
         static const {{ interface.c_name }}_table table{ {::polyglue::abi::abiVersion, sizeof({{ interface.c_name }}_table)}{% for operation in interface.operations %}, polyglue_bridge_{{ operation.function }}{% endfor %} };
         ::polyglue::abi::Token context{};
         ::polyglue::abi::Token owner{};
-        storedStatus = polyglue_runtime_context(&context);
+        storedStatus = static_cast<::polyglue::Status>(polyglue_runtime_context(&context));
 
         if (storedStatus == ::polyglue::Status::Ok) {
-            storedStatus = {{ interface.c_name }}_bind(context, &table, nullptr, {{ interface.cpp_name }}Provider::release, &owner);
+            storedStatus = static_cast<::polyglue::Status>({{ interface.c_name }}_bind(context, &table, nullptr, {{ interface.cpp_name }}Provider::release, &owner));
         }
 
         storedOwner = ::polyglue::detail::Token(owner);

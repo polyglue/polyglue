@@ -68,7 +68,7 @@ class ServiceCreation {
         return {reinterpret_cast<const std::uint8_t*>(value), std::strlen(value)};
     }
 
-    static Status POLYGLUE_CALL create(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {
+    static abi::Status POLYGLUE_CALL create(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {
         auto& test = *static_cast<ServiceCreation*>(host);
         const std::string identity(reinterpret_cast<const char*>(key.identity.data), key.identity.size);
         check(std::string(reinterpret_cast<const char*>(implementation.data), implementation.size) == "app.Implementation");
@@ -78,15 +78,15 @@ class ServiceCreation {
     static void POLYGLUE_CALL destroy(void*) {}
 
     // A creator linked into the binary, as Swift and Objective-C generate, reaches its service without a host.
-    static Status POLYGLUE_CALL createLinked(abi::ErrorDetails** details) {
+    static abi::Status POLYGLUE_CALL createLinked(abi::ErrorDetails** details) {
         return active->created(linked, details);
     }
 
-    static Status POLYGLUE_CALL createOther(abi::ErrorDetails**) {
+    static abi::Status POLYGLUE_CALL createOther(abi::ErrorDetails**) {
         return Status::InternalError;
     }
 
-    Status created(const std::string& identity, abi::ErrorDetails** details) {
+    abi::Status created(const std::string& identity, abi::ErrorDetails** details) {
         creations.fetch_add(1);
 
         if (identity == concurrent) {
@@ -125,7 +125,7 @@ class ServiceCreation {
         return set(identity.c_str());
     }
 
-    Status set(const char* identity) {
+    abi::Status set(const char* identity) {
         const abi::ProviderDescriptor descriptor = {{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, {{7}}, &table.header, nullptr, destroy, 0, nullptr};
         abi::Token owner{};
         const auto status = polyglue_provider_create(context, &descriptor, &owner);
@@ -143,14 +143,14 @@ class ServiceCreation {
         check(polyglue_service_declare(key(identity), language, text("app.Implementation")) == Status::Ok);
     }
 
-    Status call(const char* identity) {
+    abi::Status call(const char* identity) {
         abi::ErrorDetails* details = nullptr;
         const auto status = call(identity, &details);
         polyglue_error_details_destroy(details);
         return status;
     }
 
-    Status call(const char* identity, abi::ErrorDetails** details) {
+    abi::Status call(const char* identity, abi::ErrorDetails** details) {
         abi::Token reference{};
         abi::ProviderCall call{};
         check(polyglue_service_get(key(identity), &reference) == Status::Ok);

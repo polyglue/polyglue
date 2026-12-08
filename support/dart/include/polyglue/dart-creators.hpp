@@ -64,8 +64,8 @@ class Creators {
         auto status = Status::Ok;
 
         for (const auto& entry : withdrawn) {
-            const auto reset = entry.filled ? polyglue_service_reset_creation(entry.key) : Status::Ok;
-            const auto released = polyglue_provider_release(entry.provider);
+            const auto reset = entry.filled ? static_cast<Status>(polyglue_service_reset_creation(entry.key)) : Status::Ok;
+            const auto released = static_cast<Status>(polyglue_provider_release(entry.provider));
             status = status != Status::Ok ? status : reset != Status::Ok ? reset
                                                                          : released;
         }
@@ -94,7 +94,7 @@ class Creators {
         }
     }
 
-    static Status POLYGLUE_CALL create(void*, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {
+    static abi::Status POLYGLUE_CALL create(void*, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {
         try {
             return createOffered(key, implementation, details);
         } catch (const std::bad_alloc&) {
@@ -112,7 +112,7 @@ class Creators {
 
             for (auto& entry : offers()) {
                 if (entry.identity == identity) {
-                    status = polyglue_provider_retain(entry.provider, &provider);
+                    status = static_cast<Status>(polyglue_provider_retain(entry.provider, &provider));
                     entry.filled = status == Status::Ok;
                     break;
                 }
@@ -131,8 +131,8 @@ class Creators {
             return status;
         }
 
-        const auto published = polyglue_service_set(key, provider);
-        const auto released = polyglue_provider_release(provider);
+        const auto published = static_cast<Status>(polyglue_service_set(key, provider));
+        const auto released = static_cast<Status>(polyglue_provider_release(provider));
         return published != Status::Ok ? published : released;
     }
 

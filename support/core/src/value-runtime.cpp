@@ -100,7 +100,7 @@ Status Runtime::readValue(detail::Token owner, abi::ValueKind kind, abi::ValueRe
         return Status::InvalidDescriptor;
     }
 
-    return reader(cookie, value->view());
+    return static_cast<Status>(reader(cookie, value->view()));
 }
 
 Status Runtime::releaseValue(detail::Token owner) {

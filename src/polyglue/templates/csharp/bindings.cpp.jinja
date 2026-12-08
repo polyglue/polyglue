@@ -6,7 +6,7 @@
 #include {{ profile.header }}
 
 #include <polyglue/float-word.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <polyglue/uuid-abi.hpp>
 
 #include <array>
@@ -181,7 +181,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
     Receiver receiver{deliver, state};
 
-    const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::Status {
+    const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
         const auto* target = static_cast<const Receiver*>(cookie);
 {% if output_width %}
         std::array<std::uint64_t, {{ output_width }}> words{};
@@ -268,7 +268,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
     const std::unique_ptr<{{ stream.stream }}_event, decltype(&{{ stream.stream }}_event_clear)> owned(&taken, {{ stream.stream }}_event_clear);
     *kind = taken.kind;
-    *terminal = ::polyglue::StatusCode::code(taken.status);
+    *terminal = taken.status;
 
     if (taken.kind != ::polyglue::abi::streamItem) {
         return ::polyglue::Status::Ok;

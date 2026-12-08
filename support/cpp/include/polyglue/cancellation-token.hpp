@@ -37,7 +37,7 @@ class CancellationToken {
 
     bool requested() const {
         std::uint8_t requested = 0;
-        const auto status = polyglue_cancel_token_requested(storedToken, &requested);
+        const auto status = static_cast<Status>(polyglue_cancel_token_requested(storedToken, &requested));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -53,7 +53,7 @@ class CancellationToken {
 
     static CancellationToken retain(abi::Token token) {
         abi::Token retained{};
-        const auto status = polyglue_cancel_token_retain(token, &retained);
+        const auto status = static_cast<Status>(polyglue_cancel_token_retain(token, &retained));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

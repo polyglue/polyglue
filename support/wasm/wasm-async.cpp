@@ -27,7 +27,7 @@ Status AsyncWatch::start(abi::Token operation, std::uint32_t pending, std::uint3
 
     Values::writeToken(pending, operation);
     abi::Notification notification{watch, AsyncWatch::notify, AsyncWatch::destroy};
-    const auto status = polyglue_async_watch(operation, &notification);
+    const auto status = static_cast<Status>(polyglue_async_watch(operation, &notification));
 
     if (status != Status::Ok) {
         delete watch;

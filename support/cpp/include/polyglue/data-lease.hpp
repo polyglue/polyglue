@@ -11,14 +11,14 @@ class DataLease {
     template <typename Call>
     static Status read(abi::Token owner, Call&& call) noexcept {
         State<Call> state{&call, Status::Ok};
-        const auto leased = polyglue_data_read(owner, DataLease::enterRead<Call>, &state);
+        const auto leased = static_cast<Status>(polyglue_data_read(owner, DataLease::enterRead<Call>, &state));
         return leased == Status::Ok ? state.status : leased;
     }
 
     template <typename Call>
     static Status write(abi::Token owner, Call&& call) noexcept {
         State<Call> state{&call, Status::Ok};
-        const auto leased = polyglue_data_write(owner, DataLease::enterWrite<Call>, &state);
+        const auto leased = static_cast<Status>(polyglue_data_write(owner, DataLease::enterWrite<Call>, &state));
         return leased == Status::Ok ? state.status : leased;
     }
 
@@ -30,16 +30,16 @@ class DataLease {
     };
 
     template <typename Call>
-    static Status POLYGLUE_CALL enterRead(void* cookie, abi::BytesView view) {
+    static abi::Status POLYGLUE_CALL enterRead(void* cookie, abi::BytesView view) {
         auto& state = *static_cast<State<Call>*>(cookie);
-        state.status = (*state.call)(view);
+        state.status = static_cast<Status>((*state.call)(view));
         return Status::Ok;
     }
 
     template <typename Call>
-    static Status POLYGLUE_CALL enterWrite(void* cookie, abi::MutableBytesView view) {
+    static abi::Status POLYGLUE_CALL enterWrite(void* cookie, abi::MutableBytesView view) {
         auto& state = *static_cast<State<Call>*>(cookie);
-        state.status = (*state.call)(view);
+        state.status = static_cast<Status>((*state.call)(view));
         return Status::Ok;
     }
 };

@@ -15,7 +15,7 @@ class Observation {
     explicit Observation(std::intptr_t key) noexcept : storedKey(key) {}
 
     // Opens an observation of one slot on the process runtime. A failure leaves the handle with .NET, which frees it.
-    static Status open(abi::ServiceKey service, std::intptr_t key, abi::Token* observation) noexcept {
+    static abi::Status open(abi::ServiceKey service, std::intptr_t key, abi::Token* observation) noexcept {
         if (key == 0 || observation == nullptr) {
             return Status::InvalidArgument;
         }

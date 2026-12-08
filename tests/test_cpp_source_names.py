@@ -17,7 +17,7 @@ STATUS = re.compile(r"^#define (POLYGLUE_\w+) polyglue::Status::", re.MULTILINE)
 def header_c_names(text: str) -> set[str]:
     types = {name for match in C_TYPE.finditer(text) for name in match.groups() if name}
     constants = {name for match in C_CONSTANT.finditer(text) for name in match.groups() if name} - set(STATUS.findall(text))
-    return {name for name in types | constants if name != "polyglue_status" and not name.endswith("_H") and name not in {"POLYGLUE_API", "POLYGLUE_CALL", "POLYGLUE_TOKEN_INIT", "POLYGLUE_BOOTSTRAP_FUNCTIONS"}}
+    return {name for name in types | constants if not name.endswith("_H") and name not in {"POLYGLUE_API", "POLYGLUE_CALL", "POLYGLUE_TOKEN_INIT", "POLYGLUE_BOOTSTRAP_FUNCTIONS"}}
 
 
 def cpp_names(text: str) -> dict[str, str]:

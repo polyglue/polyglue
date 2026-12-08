@@ -33,7 +33,7 @@ class StreamSubscription {
     ~StreamSubscription() { reset(); }
 
     void request(std::uint64_t count) {
-        const auto status = polyglue_stream_request(storedSubscription, count);
+        const auto status = static_cast<Status>(polyglue_stream_request(storedSubscription, count));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -44,7 +44,7 @@ class StreamSubscription {
     }
 
     void cancel() {
-        const auto status = polyglue_stream_cancel(storedSubscription);
+        const auto status = static_cast<Status>(polyglue_stream_cancel(storedSubscription));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -82,7 +82,7 @@ class StreamSubscription {
             }
 
             if (event.status != Status::Ok) {
-                throw RuntimeError(event.status);
+                throw RuntimeError(static_cast<Status>(event.status));
             }
 
             return std::nullopt;

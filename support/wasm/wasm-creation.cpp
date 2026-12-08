@@ -16,15 +16,15 @@ Creation::Declaration::Declaration(abi::ServiceKey key, std::uint32_t language, 
 
 // JavaScript and Dart Web share the instance, and the generated module of each declares its creators in one place, so the bridge creates both and names the language in its errors.
 Status Creation::bind() noexcept {
-    const auto status = polyglue_service_bind_creator(abi::serviceLanguageJavascript, nullptr, createJavaScript);
-    return status != Status::Ok ? status : polyglue_service_bind_creator(abi::serviceLanguageDart, nullptr, createDart);
+    const auto status = static_cast<Status>(polyglue_service_bind_creator(abi::serviceLanguageJavascript, nullptr, createJavaScript));
+    return status != Status::Ok ? status : static_cast<Status>(polyglue_service_bind_creator(abi::serviceLanguageDart, nullptr, createDart));
 }
 
-Status POLYGLUE_CALL Creation::createJavaScript(void*, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {
+abi::Status POLYGLUE_CALL Creation::createJavaScript(void*, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {
     return polyglue_wasm_create(abi::serviceLanguageJavascript, key.identity.data, static_cast<std::uint32_t>(key.identity.size), implementation.data, static_cast<std::uint32_t>(implementation.size), details);
 }
 
-Status POLYGLUE_CALL Creation::createDart(void*, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {
+abi::Status POLYGLUE_CALL Creation::createDart(void*, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {
     return polyglue_wasm_create(abi::serviceLanguageDart, key.identity.data, static_cast<std::uint32_t>(key.identity.size), implementation.data, static_cast<std::uint32_t>(implementation.size), details);
 }
 

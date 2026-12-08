@@ -76,7 +76,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_error_details_create(polyglue_
     }
 
     try {
-        *details = new polyglue::abi::ErrorDetails{code, ErrorText::textOf(operation), ErrorText::textOf(phase), ErrorText::textOf(message)};
+        *details = new polyglue::abi::ErrorDetails{static_cast<polyglue::Status>(code), ErrorText::textOf(operation), ErrorText::textOf(phase), ErrorText::textOf(message)};
     } catch (const std::bad_alloc&) {
         return polyglue::Status::ResourceExhausted;
     }
@@ -109,7 +109,7 @@ extern "C" void POLYGLUE_CALL polyglue_error_details_publish(polyglue_error_deta
         return;
     }
 
-    const auto created = polyglue_error_details_create(code, ErrorText::safe(operation, code), ErrorText::safe(phase, code), ErrorText::safe(message, code), details);
+    const auto created = polyglue_error_details_create(code, ErrorText::safe(operation, static_cast<polyglue::Status>(code)), ErrorText::safe(phase, static_cast<polyglue::Status>(code)), ErrorText::safe(message, static_cast<polyglue::Status>(code)), details);
 
     if (created != polyglue::Status::Ok) {
         *details = nullptr;

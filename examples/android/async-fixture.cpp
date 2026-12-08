@@ -16,7 +16,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_example_AsyncChecks_nativeEc
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AsyncChecks_nativeFinishEcho(JNIEnv*, jobject) {
-    polyglue::Status status = polyglue::Status::InternalError;
+    polyglue::abi::Status status = polyglue::Status::InternalError;
     std::thread worker([&] { status = polyglue_async_fixture_finish_echo(); });
     worker.join();
     return polyglue::jni::Values::statusWord(status);

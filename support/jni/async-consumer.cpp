@@ -56,7 +56,7 @@ Status AsyncConsumer::create(JNIEnv* env, jobject consumer, Deliver deliver, Asy
 Status AsyncConsumer::watch(JNIEnv* env, AsyncConsumer* consumer, abi::Token operation) noexcept {
     consumer->storedOperation = operation;
     abi::Notification notification{consumer, notify, destroy};
-    const auto status = polyglue_async_watch(operation, &notification);
+    const auto status = static_cast<Status>(polyglue_async_watch(operation, &notification));
 
     if (status != Status::Ok) {
         polyglue_async_operation_release(operation);
@@ -91,7 +91,7 @@ void POLYGLUE_CALL AsyncConsumer::destroy(void* cookie) noexcept {
 void AsyncConsumer::finish(JNIEnv* env) noexcept {
     if (notified) {
         abi::ErrorDetails* details = nullptr;
-        const auto status = storedDeliver(*this, env, storedOperation, &details);
+        const auto status = static_cast<Status>(storedDeliver(*this, env, storedOperation, &details));
         const auto released = polyglue_async_operation_release(storedOperation);
         const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
         const auto operation = Errors::part(env, owned.get(), 0);

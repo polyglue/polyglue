@@ -229,7 +229,7 @@ interface Relay +cpp +kotlin +objc +swift +dart +js { forward(greeter: Greeter):
     ("target", "path", "expected"),
     [
         ("kotlin", "kotlin/app/greetings/RelayBinding.kt", ("provider.`forward`(GreeterBinding.read(input, 0, polyglueProvided))", "GreeterBinding.write(value, polyglueProvided).copyInto(output, 0)")),
-        ("kotlin", "greetings-kotlin.cpp", ("const auto released = polyglue_provider_release(value);",)),
+        ("kotlin", "greetings-kotlin.cpp", ("const auto released = static_cast<::polyglue::Status>(polyglue_provider_release(value));",)),
         ("swift", "greetings.swift", ("greeter: try Greeter(provider: PolyGlueSupport.Provider(retaining: arg1))", "let lent = try polyglueLend(value)", "return submit(resultCookie, lent.borrow())")),
         ("objc", "objc/greetings-relay.mm", ("polyglue::ObjcInterface<greetings_greeter_table>::retain(arg1)", "return submit(resultCookie, owner);")),
         ("dart", "dart/lib/src/greetings_relay_adapter.dart", ("provider.forward(polyglueReadGreeter(polyglueExchange, input, 0))", "polyglueWriteGreeter(polyglueExchange, value, output, 0);")),
@@ -270,7 +270,7 @@ interface Echo +kotlin +objc +swift {
         ("kotlin", "kotlin/app/greetings/Subscription.kt", ("ListenerBinding.read(words, offset + 0, polyglueExchange)", "ListenerBinding.write(value.`listener`, polyglueExchange).copyInto(words, offset + 0)")),
         ("kotlin", "kotlin/app/greetings/HubBinding.kt", ("val polyglueExchange = polyglue.support.PolyGlueExchange.caller()", "return polyglueReadSubscription(polyglueResult, 0, polyglueResultBytes, polyglueExchange)")),
         ("kotlin", "kotlin/app/greetings/EchoBinding.kt", ("val polyglueProvided = polyglue.support.PolyGlueExchange.implementation()", "provider.`echo`(polyglueReadSubscription(input, 0, inputBytes, polyglueProvided))")),
-        ("kotlin", "greetings-kotlin.cpp", ("const auto kept = polyglue_provider_retain(value.listener, &retained);", "JniBridge::releaseGreetingsSubscription(output.data(), 0);", "JniBridge::releaseGreetingsOptionalListener(output.data(), 0);")),
+        ("kotlin", "greetings-kotlin.cpp", ("const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.listener, &retained));", "JniBridge::releaseGreetingsSubscription(output.data(), 0);", "JniBridge::releaseGreetingsOptionalListener(output.data(), 0);")),
         ("swift", "greetings.swift", ("try polyglueWithLent(value.listener) { polyglueView1 in", "listener: try polyglue_swift_greetings_listener_Proxy(provider: PolyGlueSupport.Provider(retaining: value.listener))")),
         ("objc", "objc/records-private.h", ("capture.lend(polyglue::ObjcInterface<greetings_listener_table>::lend(value, nullptr))", "polyglue::ObjcInterface<greetings_listener_table>::retain(value.value)")),
         ("objc", "objc/greetings-subscription.h", ("@protocol GreetingsListener;",)),
@@ -295,7 +295,7 @@ def test_kotlin_async_operations_pass_interface_references(tmp_path):
 
     assert "val polyglueExchange = polyglue.support.PolyGlueExchange.caller()" in desk
     assert "Binding_nativeFinish" not in glue.split("DeskBinding_nativeStart")[0].split("RelayBinding")[0]
-    assert "const auto kept = polyglue_provider_retain(value, &retained);" in glue
+    assert "const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value, &retained));" in glue
     assert "Completing retains the result for the caller" in glue
 
 
@@ -388,7 +388,7 @@ def test_dart_async_calls_keep_lent_references_until_the_operation_completes(tmp
     assert "Future<Watch> tune(Listener _arg1) async {" in station
     assert "return await _bridge.invokeAsync(" in station
     assert "polyglueExchange.close();" in station
-    assert "const auto kept = polyglue_provider_retain(value, &retained);" in glue
+    assert "const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value, &retained));" in glue
     assert "const auto delivered = deliver(words.data(), nullptr);" in glue
 
 

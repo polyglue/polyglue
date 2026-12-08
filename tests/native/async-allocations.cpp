@@ -42,7 +42,7 @@ class AsyncAllocationsTest {
         ++static_cast<Fixture*>(pointer)->signals;
     }
 
-    static Status POLYGLUE_CALL enter(const abi::AsyncInvocation* invocation) {
+    static abi::Status POLYGLUE_CALL enter(const abi::AsyncInvocation* invocation) {
         auto& fixture = *static_cast<Fixture*>(invocation->cookie);
         fixture.invocation = *invocation;
         ++fixture.entries;

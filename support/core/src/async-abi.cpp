@@ -93,7 +93,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_complete(polyglue_token 
         return polyglue::Status::InvalidArgument;
     }
 
-    return AbiBoundary::callRuntime(&Runtime::complete, completion, operationContract, status, *payload);
+    return AbiBoundary::callRuntime(&Runtime::complete, completion, operationContract, static_cast<polyglue::Status>(status), *payload);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_async_fail(polyglue_token completion, polyglue_contract_id operationContract, polyglue_error_details* details) {
@@ -110,7 +110,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_fail(polyglue_token comp
         return polyglue::Status::InvalidArgument;
     }
 
-    const auto completed = AbiBoundary::callRuntime(&Runtime::complete, completion, operationContract, status, payload);
+    const auto completed = AbiBoundary::callRuntime(&Runtime::complete, completion, operationContract, static_cast<polyglue::Status>(status), payload);
 
     if (payload.data != nullptr) {
         polyglue::AsyncFailure::destroy(payload.data);
@@ -170,7 +170,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_delivery_commit(polyglue
         return polyglue::Status::InvalidArgument;
     }
 
-    return AbiBoundary::callRuntime(&Runtime::commitDelivery, delivery, materialized);
+    return AbiBoundary::callRuntime(&Runtime::commitDelivery, delivery, static_cast<polyglue::Status>(materialized));
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_async_delivery_release(polyglue_token delivery) {

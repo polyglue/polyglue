@@ -14,13 +14,13 @@ namespace polyglue::detail {
 // A stream wakeup is shared between the waiter and the runtime notification, so a late wakeup never touches freed memory.
 class StreamSignal {
    public:
-    using Watch = Status (*)(abi::Token, abi::Notification*);
+    using Watch = abi::Status (*)(abi::Token, abi::Notification*);
 
     static void wait(abi::Token ticket, Watch watch) {
         auto signal = std::make_shared<StreamSignal>();
         auto owned = std::make_unique<std::shared_ptr<StreamSignal>>(signal);
         abi::Notification notification{owned.get(), wake, destroy};
-        const auto status = watch(ticket, &notification);
+        const auto status = static_cast<Status>(watch(ticket, &notification));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

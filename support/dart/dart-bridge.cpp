@@ -184,7 +184,7 @@ class Watch {
 
         attachment->addPending();
         abi::Notification notification{pending, AsyncNotification::notify, AsyncNotification::destroy};
-        const auto status = watch(*target, &notification);
+        const auto status = static_cast<Status>(watch(*target, &notification));
 
         if (status != Status::Ok) {
             delete pending;
@@ -432,7 +432,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_job_
 
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_job_finish(dart::Job* job, polyglue_status status) {
     if (job != nullptr) {
-        dart::Jobs::finish(job, status);
+        dart::Jobs::finish(job, static_cast<polyglue::Status>(status));
     }
 }
 

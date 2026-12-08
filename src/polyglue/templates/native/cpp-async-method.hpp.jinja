@@ -14,7 +14,7 @@
 {% if operation.result.c_name == "void" %}
             return {{ operation.async_prefix }}_take(operation, details);
 {% else %}
-            const auto materialize = [](void* cookie, ::polyglue::abi::Token, {{ operation.result.c_name | cpp_abi }} value) noexcept -> ::polyglue::Status {
+            const auto materialize = [](void* cookie, ::polyglue::abi::Token, {{ operation.result.c_name | cpp_abi }} value) noexcept -> ::polyglue::abi::Status {
                 try {
                     static_cast<::std::optional<{{ qualified(operation.result) }}>*>(cookie)->emplace({{ from_c(operation.result, "value") }});
                     return ::polyglue::Status::Ok;

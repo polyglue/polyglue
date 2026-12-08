@@ -15,7 +15,7 @@
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <span>
 #include <vector>
 
@@ -24,7 +24,7 @@ namespace polyglue::python {
 // One async call Python awaits. It holds the Python consumer of the call, and the thread that retires the operation delivers its result and its status to it under the interpreter lock.
 class AsyncCall {
    public:
-    using Deliver = Status (*)(AsyncCall& call, abi::Token operation, abi::ErrorDetails** details) noexcept;
+    using Deliver = abi::Status (*)(AsyncCall& call, abi::Token operation, abi::ErrorDetails** details) noexcept;
 
     AsyncCall(const AsyncCall&) = delete;
     AsyncCall& operator=(const AsyncCall&) = delete;
@@ -49,7 +49,7 @@ class AsyncCall {
     }
 
     // Hands the call to the operation's notification, which owns it from here. A failed watch releases the operation and leaves the call to the caller.
-    static Status watch(AsyncCall* call, abi::Token operation) noexcept {
+    static abi::Status watch(AsyncCall* call, abi::Token operation) noexcept {
         call->storedOperation = operation;
         abi::Notification notification{call, AsyncCall::notify, AsyncCall::destroy};
         const auto status = polyglue_async_watch(operation, &notification);
@@ -74,7 +74,7 @@ class AsyncCall {
         auto returned = Ref::steal(PyObject_CallMethod(storedConsumer, "materialize", "(OO)", pythonWords.get(), pythonValues.get()));
         const auto code = returned ? PyLong_AsLong(returned.get()) : -1;
 
-        if (code < 0 || code > static_cast<long>(StatusCode::code(Status::MissingBinary))) {
+        if (code < 0 || code > static_cast<long>(Status::MissingBinary)) {
             PyErr_Clear();
             return Status::InvalidDescriptor;
         }

@@ -7,7 +7,7 @@ namespace polyglue {
 
 class AsyncStatus {
    public:
-    static bool validOutcome(Status status) noexcept {
+    static bool validOutcome(abi::Status status) noexcept {
         return status <= Status::MissingBinary && status != Status::NotReady && status != Status::DrainPending;
     }
 };

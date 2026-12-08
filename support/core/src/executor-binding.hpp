@@ -23,7 +23,7 @@ class ExecutorBinding {
 
     void accept() noexcept { storedAccepted = true; }
     bool isCurrent() const noexcept { return storedDescriptor.isCurrent(storedDescriptor.cookie) != 0; }
-    Status submit(abi::Task task) const noexcept { return storedDescriptor.submit(storedDescriptor.cookie, task); }
+    Status submit(abi::Task task) const noexcept { return static_cast<Status>(storedDescriptor.submit(storedDescriptor.cookie, task)); }
 
    private:
     abi::Executor storedDescriptor;

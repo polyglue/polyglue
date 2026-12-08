@@ -16,7 +16,7 @@ class ServiceRaces {
    public:
     struct Table {
         abi::AbiHeader header;
-        Status(POLYGLUE_CALL* name)(void* cookie, std::int32_t* out);
+        abi::Status(POLYGLUE_CALL* name)(void* cookie, std::int32_t* out);
     };
 
     struct Device {
@@ -64,7 +64,7 @@ class ServiceRaces {
         }
     }
 
-    static Status POLYGLUE_CALL read(void* cookie, std::int32_t* out) {
+    static abi::Status POLYGLUE_CALL read(void* cookie, std::int32_t* out) {
         *out = static_cast<Device*>(cookie)->name;
         return Status::Ok;
     }

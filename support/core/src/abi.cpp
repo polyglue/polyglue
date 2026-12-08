@@ -330,7 +330,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_end(polyglue_token prod
         return polyglue::Status::InvalidArgument;
     }
 
-    return AbiBoundary::withStream(producer, TicketKind::streamProducer, [status](polyglue::Stream& stream) { return stream.end(status); });
+    return AbiBoundary::withStream(producer, TicketKind::streamProducer, [status](polyglue::Stream& stream) { return stream.end(static_cast<polyglue::Status>(status)); });
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_release(polyglue_token ticket) {

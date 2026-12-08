@@ -106,13 +106,13 @@ PolyGlueObjcData* ObjcData::adopt(abi::Token token) {
 }
 
 // A block runs inside the runtime's lease. The C reader calls back with the cookie, so the block never escapes the call.
-Status POLYGLUE_CALL ObjcData::read(void* cookie, abi::BytesView view) {
+abi::Status POLYGLUE_CALL ObjcData::read(void* cookie, abi::BytesView view) {
     const auto reader = (__bridge void (^)(const uint8_t*, NSUInteger))cookie;
     reader(view.data, static_cast<NSUInteger>(view.size));
     return Status::Ok;
 }
 
-Status POLYGLUE_CALL ObjcData::write(void* cookie, abi::MutableBytesView view) {
+abi::Status POLYGLUE_CALL ObjcData::write(void* cookie, abi::MutableBytesView view) {
     const auto writer = (__bridge void (^)(uint8_t*, NSUInteger))cookie;
     writer(view.data, static_cast<NSUInteger>(view.size));
     return Status::Ok;

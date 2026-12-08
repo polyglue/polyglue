@@ -19,14 +19,14 @@ class DataLoanTest {
         }
     }
 
-    static Status POLYGLUE_CALL hold(void* cookie, abi::BytesView view) {
+    static abi::Status POLYGLUE_CALL hold(void* cookie, abi::BytesView view) {
         auto& gate = *static_cast<CallbackGate*>(cookie);
         gate.holdCallback();
         check(view.size == 2 && view.data[0] == 4 && view.data[1] == 2);
         return Status::Ok;
     }
 
-    static Status POLYGLUE_CALL skip(void*, abi::BytesView) { return Status::Ok; }
+    static abi::Status POLYGLUE_CALL skip(void*, abi::BytesView) { return Status::Ok; }
 };
 
 }  // namespace polyglue::test

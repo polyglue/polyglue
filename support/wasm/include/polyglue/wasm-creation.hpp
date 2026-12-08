@@ -21,9 +21,9 @@ class Creation {
     static Status bind() noexcept;
 
    private:
-    static Status POLYGLUE_CALL createJavaScript(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details);
+    static abi::Status POLYGLUE_CALL createJavaScript(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details);
 
-    static Status POLYGLUE_CALL createDart(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details);
+    static abi::Status POLYGLUE_CALL createDart(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details);
 };
 
 }  // namespace polyglue::wasm

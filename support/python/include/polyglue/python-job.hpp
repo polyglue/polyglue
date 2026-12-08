@@ -12,7 +12,7 @@
 #include <polyglue/byte-values.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <string_view>
 #include <vector>
 
@@ -21,7 +21,7 @@ namespace polyglue::python {
 // One async operation native code started on a Python implementation. A capsule owns it once Python receives it, and it ends exactly once: when Python finishes it, or with HOST_LOST when Python drops it unfinished.
 class Job {
    public:
-    using Finish = Status (*)(Job& job, Status status, abi::ErrorDetails* details) noexcept;
+    using Finish = abi::Status (*)(Job& job, Status status, abi::ErrorDetails* details) noexcept;
 
     Job(const Job&) = delete;
     Job& operator=(const Job&) = delete;
@@ -134,7 +134,7 @@ class Job {
         auto* saved = PyEval_SaveThread();
         const auto ended = job->end(status, details);
         PyEval_RestoreThread(saved);
-        return PyLong_FromUnsignedLong(StatusCode::code(ended));
+        return PyLong_FromUnsignedLong(ended);
     }
 
     abi::Token completion() const noexcept {
@@ -160,7 +160,7 @@ class Job {
         }
 
         storedEnded = true;
-        const auto finished = storedFinish(*this, status, details);
+        const auto finished = static_cast<Status>(storedFinish(*this, status, details));
         (void)polyglue_async_execution_end(storedExecution);
         (void)polyglue_async_execution_release(storedExecution);
         (void)polyglue_async_completion_release(storedCompletion);

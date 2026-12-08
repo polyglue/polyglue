@@ -178,7 +178,7 @@ Status Runtime::start(detail::Token prepared, const detail::Token* token, TokenO
     Status launched = Status::ProviderFailed;
 
     try {
-        launched = work->entry(&invocation);
+        launched = static_cast<Status>(work->entry(&invocation));
     } catch (...) {
         launched = Status::ProviderFailed;
     }

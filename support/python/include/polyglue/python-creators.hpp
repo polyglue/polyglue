@@ -10,7 +10,7 @@
 #include <polyglue/python-gil.hpp>
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-ref.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <string>
 #include <string_view>
 
@@ -91,7 +91,7 @@ class Creators {
         const auto code = status && PyLong_Check(status.get()) ? PyLong_AsUnsignedLong(status.get()) : 0UL;
         PyErr_Clear();
         PyErr_SetRaisedException(Ref::borrow(error.get()).release());
-        return code > 0 && code <= StatusCode::code(Status::MissingBinary) ? static_cast<Status>(code) : Status::ProviderFailed;
+        return code > 0 && code <= Status::MissingBinary ? static_cast<Status>(code) : Status::ProviderFailed;
     }
 
     // Whether this thread runs an asyncio event loop.

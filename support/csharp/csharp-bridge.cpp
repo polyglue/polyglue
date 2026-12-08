@@ -48,7 +48,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
 // Ends an async operation C# started, once its task finished. The words C# wrote into the job's output are its result.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_job_finish(csharp::Job* job, polyglue_status status) {
-    return job == nullptr ? polyglue::Status::InvalidArgument : csharp::Job::end(job, status);
+    return job == nullptr ? polyglue::Status::InvalidArgument : csharp::Job::end(job, static_cast<polyglue::Status>(status));
 }
 
 // Tells a .NET token source when the caller of an async operation C# runs cancels it. Ending the job retires the watch, and .NET frees the source's handle then.

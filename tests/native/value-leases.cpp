@@ -17,7 +17,7 @@ class ValueLeasesTest {
         }
     }
 
-    static Status POLYGLUE_CALL read(void* cookie, abi::BytesView view) {
+    static abi::Status POLYGLUE_CALL read(void* cookie, abi::BytesView view) {
         auto& gate = *static_cast<polyglue::test::CallbackGate*>(cookie);
         gate.holdCallback();
         check(view.size == 2 && view.data[0] == 0 && view.data[1] == 255);

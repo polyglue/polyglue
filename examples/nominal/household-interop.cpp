@@ -39,7 +39,7 @@ class ConfigurationChecks {
         }
 
         polyglue::abi::Token owner{};
-        const auto found = polyglue_service_get(household_configuration_service_key(), &owner);
+        const auto found = static_cast<polyglue::Status>(polyglue_service_get(household_configuration_service_key(), &owner));
 
         if (found != polyglue::Status::Ok) {
             return found;
@@ -48,7 +48,7 @@ class ConfigurationChecks {
         household_envelope output{};
         household_envelope input{{42, HOUSEHOLD_SHARING_NONE}};
         const auto rejected = household_configuration_configure(owner, input, &output, nullptr);
-        const auto released = polyglue_provider_release(owner);
+        const auto released = static_cast<polyglue::Status>(polyglue_provider_release(owner));
 
         if (rejected != polyglue::Status::InvalidArgument) {
             return polyglue::Status::InternalError;

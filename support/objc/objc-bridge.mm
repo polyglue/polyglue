@@ -1,7 +1,7 @@
 #import <polyglue/objc-bridge-private.h>
 #import <polyglue/objc-status.h>
 
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 
 #include <memory>
 
@@ -44,10 +44,10 @@ NSErrorUserInfoKey const PolyGlueObjcErrorPhaseKey = @"PolyGluePhase";
 
 namespace polyglue {
 
-BOOL ObjcBridge::check(Status status, NSError **error) {
+BOOL ObjcBridge::check(abi::Status status, NSError **error) {
     if (error != nullptr) {
         const char *name = polyglue_status_name(status);
-        NSString *description = [NSString stringWithFormat:@"PolyGlue status %s (%u)", name != nullptr ? name : "UNKNOWN_STATUS", StatusCode::code(status)];
+        NSString *description = [NSString stringWithFormat:@"PolyGlue status %s (%u)", name != nullptr ? name : "UNKNOWN_STATUS", status];
         *error = status == Status::Ok ? nil : [NSError errorWithDomain:PolyGlueObjcErrorDomain code:static_cast<NSInteger>(status) userInfo:@{NSLocalizedDescriptionKey : description}];
     }
 
@@ -55,7 +55,7 @@ BOOL ObjcBridge::check(Status status, NSError **error) {
 }
 
 // A failed call reaches Objective-C with the details the other side published, and they are released here either way.
-BOOL ObjcBridge::check(Status status, abi::ErrorDetails *details, NSError **error) {
+BOOL ObjcBridge::check(abi::Status status, abi::ErrorDetails *details, NSError **error) {
     const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
 
     if (!check(status, error) && error != nullptr && owned) {

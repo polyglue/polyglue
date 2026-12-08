@@ -81,7 +81,7 @@ class ErrorDetailsTest {
 
     static void testAllocationFailureKeepsTheStatusAndAllocatesNoDetails() {
         const std::string message(256, 'm');
-        Status created = Status::ResourceExhausted;
+        abi::Status created = Status::ResourceExhausted;
 
         for (int failure = 0; created == Status::ResourceExhausted; ++failure) {
             abi::ErrorDetails* details = nullptr;

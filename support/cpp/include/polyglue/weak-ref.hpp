@@ -33,7 +33,7 @@ class WeakRef {
         }
 
         abi::Token weak{};
-        const auto status = polyglue_provider_weaken(proxy->token(), &weak);
+        const auto status = static_cast<Status>(polyglue_provider_weaken(proxy->token(), &weak));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -51,7 +51,7 @@ class WeakRef {
 
         abi::Token owner{};
         std::uint32_t present = 0;
-        const auto status = polyglue_weak_upgrade(storedHandle->token(), &owner, &present);
+        const auto status = static_cast<Status>(polyglue_weak_upgrade(storedHandle->token(), &owner, &present));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -71,7 +71,7 @@ class WeakRef {
             throw;
         }
 
-        const auto released = polyglue_provider_release(owner);
+        const auto released = static_cast<Status>(polyglue_provider_release(owner));
 
         if (released != Status::Ok) {
             throw RuntimeError(released);

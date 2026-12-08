@@ -82,7 +82,7 @@ class ListValue {
 
     template <typename Storage, typename Element, auto Decode>
     static std::vector<Element> copyNominal(abi::ArrayView view, abi::ScalarKind kind) {
-        const auto status = polyglue_array_validate(kind, view);
+        const auto status = static_cast<Status>(polyglue_array_validate(kind, view));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -94,7 +94,7 @@ class ListValue {
     template <typename Storage, typename Element, auto Decode>
     static std::vector<Element> copyNominal(abi::Token owner, abi::ScalarKind kind) {
         std::vector<Element> result;
-        const auto reader = [](void* cookie, abi::ArrayView view) noexcept -> Status {
+        const auto reader = [](void* cookie, abi::ArrayView view) noexcept -> abi::Status {
             try {
                 *static_cast<std::vector<Element>*>(cookie) = materializeNominal<Storage, Element, Decode>(view);
                 return Status::Ok;
@@ -106,7 +106,7 @@ class ListValue {
                 return Status::InternalError;
             }
         };
-        const auto status = polyglue_array_read(owner, kind, reader, &result);
+        const auto status = static_cast<Status>(polyglue_array_read(owner, kind, reader, &result));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -117,7 +117,7 @@ class ListValue {
 
     template <typename Element>
     static std::vector<Element> copy(abi::ListView view) {
-        const auto status = polyglue_list_validate(kind<Element>(), view);
+        const auto status = static_cast<Status>(polyglue_list_validate(kind<Element>(), view));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -136,7 +136,7 @@ class ListValue {
     template <typename Element>
     static std::vector<Element> copy(abi::Token owner) {
         std::vector<Element> result;
-        const auto read = [](void* cookie, const abi::ListAccess* access) noexcept -> Status {
+        const auto read = [](void* cookie, const abi::ListAccess* access) noexcept -> abi::Status {
             try {
                 auto& output = *static_cast<std::vector<Element>*>(cookie);
                 const auto count = polyglue_list_count(access);
@@ -144,7 +144,7 @@ class ListValue {
 
                 for (std::uint64_t index = 0; index < count; ++index) {
                     abi::BytesView item{};
-                    const auto status = polyglue_list_get(access, index, &item);
+                    const auto status = static_cast<Status>(polyglue_list_get(access, index, &item));
 
                     if (status != Status::Ok) {
                         return status;
@@ -160,7 +160,7 @@ class ListValue {
                 return Status::InvalidDescriptor;
             }
         };
-        const auto status = polyglue_list_read(owner, kind<Element>(), read, &result);
+        const auto status = static_cast<Status>(polyglue_list_read(owner, kind<Element>(), read, &result));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

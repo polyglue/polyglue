@@ -12,7 +12,7 @@ namespace polyglue::detail {
 class ContextReference {
    public:
     explicit ContextReference(abi::Token ticket) {
-        const auto status = polyglue_context_reference(ticket, &storedOwned);
+        const auto status = static_cast<Status>(polyglue_context_reference(ticket, &storedOwned));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

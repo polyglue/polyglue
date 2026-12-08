@@ -72,7 +72,7 @@ def test_kotlin_views_lend_a_data_ref_under_a_scoped_lease_in_the_jni_glue(tmp_p
     assert "return polyglue::detail::DataLease::write(argument2, [&](::polyglue::abi::MutableBytesView view2) noexcept {" in glue
     assert "return shop_processor_both(owner, view1, view2, &details);" in glue
     assert "polyglue_data_release(nativeResult);" in glue
-    assert "const auto kept = polyglue_data_retain(value.data, &retained);" in glue
+    assert "const auto kept = static_cast<::polyglue::Status>(polyglue_data_retain(value.data, &retained));" in glue
     assert "polyglue_data_release(::polyglue::abi::Token{" in glue
 
 

@@ -23,8 +23,8 @@ class ServiceRegistry {
     template <typename Interface>
     static void set(const std::shared_ptr<typename detail::ServiceTraits<Interface>::Implementation>& implementation) {
         const auto owner = detail::ServiceTraits<Interface>::bind(detail::Runtime::context(), implementation);
-        const auto status = polyglue_service_set(detail::ServiceTraits<Interface>::key(), owner);
-        const auto released = polyglue_provider_release(owner);
+        const auto status = static_cast<Status>(polyglue_service_set(detail::ServiceTraits<Interface>::key(), owner));
+        const auto released = static_cast<Status>(polyglue_provider_release(owner));
         check(status);
         check(released);
     }
@@ -33,7 +33,7 @@ class ServiceRegistry {
     template <typename Interface>
     static std::shared_ptr<Interface> get() {
         abi::Token owner{};
-        check(polyglue_service_get(detail::ServiceTraits<Interface>::key(), &owner));
+        check(static_cast<Status>(polyglue_service_get(detail::ServiceTraits<Interface>::key(), &owner)));
         std::shared_ptr<Interface> service;
 
         try {
@@ -43,26 +43,26 @@ class ServiceRegistry {
             throw;
         }
 
-        check(polyglue_provider_release(owner));
+        check(static_cast<Status>(polyglue_provider_release(owner)));
         return service;
     }
 
     template <typename Interface>
     static void clear() {
-        check(polyglue_service_clear(detail::ServiceTraits<Interface>::key()));
+        check(static_cast<Status>(polyglue_service_clear(detail::ServiceTraits<Interface>::key())));
     }
 
     template <typename Interface>
     static bool contains() {
         std::uint8_t present = 0;
-        check(polyglue_service_contains(detail::ServiceTraits<Interface>::key(), &present));
+        check(static_cast<Status>(polyglue_service_contains(detail::ServiceTraits<Interface>::key(), &present)));
         return present != 0;
     }
 
     // Tells every observer that the service's data changed. Observers read the new values through the service's methods.
     template <typename Interface>
     static void notify() {
-        check(polyglue_service_notify(detail::ServiceTraits<Interface>::key()));
+        check(static_cast<Status>(polyglue_service_notify(detail::ServiceTraits<Interface>::key())));
     }
 
     // The handler runs on the thread that changed the service, after every set, clear and notify, and never twice at the same time.
@@ -75,7 +75,7 @@ class ServiceRegistry {
         auto owned = std::make_unique<std::function<void()>>(std::move(handler));
         abi::Notification notification{owned.get(), dispatch, destroy};
         abi::Token observation{};
-        check(polyglue_service_observe(detail::Runtime::context(), detail::ServiceTraits<Interface>::key(), &notification, &observation));
+        check(static_cast<Status>(polyglue_service_observe(detail::Runtime::context(), detail::ServiceTraits<Interface>::key(), &notification, &observation)));
         (void)owned.release();
         return ServiceObservation(observation);
     }

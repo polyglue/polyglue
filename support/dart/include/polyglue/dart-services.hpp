@@ -35,7 +35,7 @@ class ServiceSignal {
 class Services {
    public:
     template <typename Table, typename Bind>
-    static Status set(Attachment* attachment, std::uint32_t key, const Table& table, Bind bindNative, abi::ServiceKey service) noexcept {
+    static abi::Status set(Attachment* attachment, std::uint32_t key, const Table& table, Bind bindNative, abi::ServiceKey service) noexcept {
         if (attachment == nullptr) {
             return Status::InvalidArgument;
         }
@@ -53,7 +53,7 @@ class Services {
         return status != Status::Ok ? status : released;
     }
 
-    static Status observe(Attachment* attachment, std::uint32_t key, abi::ServiceKey service, abi::Token* observation) noexcept {
+    static abi::Status observe(Attachment* attachment, std::uint32_t key, abi::ServiceKey service, abi::Token* observation) noexcept {
         if (attachment == nullptr || key == 0 || observation == nullptr) {
             return Status::InvalidArgument;
         }
@@ -81,11 +81,11 @@ class Services {
         return status;
     }
 
-    static Status contains(abi::ServiceKey service, std::uint8_t* present) noexcept {
+    static abi::Status contains(abi::ServiceKey service, std::uint8_t* present) noexcept {
         return present == nullptr ? Status::InvalidArgument : polyglue_service_contains(service, present);
     }
 
-    static Status get(abi::ServiceKey service, abi::Token* owner) noexcept {
+    static abi::Status get(abi::ServiceKey service, abi::Token* owner) noexcept {
         if (owner == nullptr) {
             return Status::InvalidArgument;
         }

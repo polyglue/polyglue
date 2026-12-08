@@ -6,7 +6,7 @@ SUPPORT = Path(__file__).resolve().parents[1] / "support"
 
 def defined_statuses() -> list[str]:
     header = (SUPPORT / "c/include/polyglue/abi.h").read_text(encoding="utf-8")
-    c = header[header.index("typedef uint32_t polyglue_status;") :]
+    c = header[header.index("#define POLYGLUE_OK 0u") :]
     block = c[: c.index("#define POLYGLUE_STATUS_LAST")]
     values = {int(value): name for name, value in re.findall(r"#define POLYGLUE_([A-Z_]+) (\d+)u", block)}
     last = int(re.search(r"#define POLYGLUE_STATUS_LAST (\d+)u", c).group(1))
@@ -27,7 +27,7 @@ def test_every_target_names_the_complete_status_set_in_abi_order():
     expected = defined_statuses()
     tables = {
         "status.cpp": ("core/src/status.cpp", r"\{\n(.*?)\n\};", r"\"([A-Z_]+)\"", expected),
-        "C++": ("c/include/polyglue/abi.h", r"enum class Status : uint32_t \{\n(.*?)\n\};", r"(\w+) = \d+", [pascal(name) for name in expected]),
+        "C++": ("c/include/polyglue/abi.h", r"enum Status : uint32_t \{\n(.*?)\n    \};", r"(\w+) = \d+", [pascal(name) for name in expected]),
         "Objective-C": ("objc/include/polyglue/objc-status.h", r"\{\n(.*?)\n\}", r"PolyGlueStatus(\w+) = \d+", [pascal(name) for name in expected]),
         "Swift": ("swift/PolyGlueStatus.swift", r"\{\n(.*?)\n\}", r"case (\w+) = \d+", [camel(name) for name in expected]),
         "C#": ("csharp/runtime/PolyGlueStatus.cs", r"\{\n(.*?)\n\}", r"(\w+) = \d+,", [pascal(name) for name in expected]),
@@ -45,6 +45,6 @@ def test_every_target_names_the_complete_status_set_in_abi_order():
         table = re.search(pattern, source, re.DOTALL).group(1)
         assert re.findall(entry, table) == names, label
 
-    for path, entry in (("swift/PolyGlueStatus.swift", r"case \w+ = (\d+)"), ("c/include/polyglue/abi.h", r"    [A-Z]\w+ = (\d+),")):
+    for path, entry in (("swift/PolyGlueStatus.swift", r"case \w+ = (\d+)"), ("c/include/polyglue/abi.h", r"        [A-Z]\w+ = (\d+),")):
         source = (SUPPORT / path).read_text(encoding="utf-8")
         assert [int(code) for code in re.findall(entry, source)] == list(range(len(expected))), path

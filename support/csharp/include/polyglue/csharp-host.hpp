@@ -18,13 +18,13 @@
 
 namespace polyglue::csharp {
 
-using Dispatch = Status(POLYGLUE_CALL*)(std::intptr_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, std::uint64_t*, detail::ByteValues*);
-using Start = Status(POLYGLUE_CALL*)(std::intptr_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, Job*, std::uint64_t*, detail::ByteValues*);
+using Dispatch = abi::Status(POLYGLUE_CALL*)(std::intptr_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, std::uint64_t*, detail::ByteValues*);
+using Start = abi::Status(POLYGLUE_CALL*)(std::intptr_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, Job*, std::uint64_t*, detail::ByteValues*);
 using Release = void(POLYGLUE_CALL*)(std::intptr_t);
 using Ready = void(POLYGLUE_CALL*)(std::intptr_t);
 using Signal = void(POLYGLUE_CALL*)(std::intptr_t);
-using Deliver = Status(POLYGLUE_CALL*)(std::intptr_t, const std::uint64_t*, const detail::ByteValues*);
-using Create = Status(POLYGLUE_CALL*)(const std::uint8_t*, std::size_t, abi::ErrorDetails**);
+using Deliver = abi::Status(POLYGLUE_CALL*)(std::intptr_t, const std::uint64_t*, const detail::ByteValues*);
+using Create = abi::Status(POLYGLUE_CALL*)(const std::uint8_t*, std::size_t, abi::ErrorDetails**);
 
 // The managed entry points of the process. The CLR attaches native threads itself, so native code may call them from any thread once .NET registered them.
 class Host {
@@ -41,24 +41,24 @@ class Host {
         storedReady.store(ready, std::memory_order_release);
         storedSignal.store(signal, std::memory_order_release);
         storedCreate.store(create, std::memory_order_release);
-        return polyglue_service_bind_creator(abi::serviceLanguageCsharp, nullptr, createImplementation);
+        return static_cast<Status>(polyglue_service_bind_creator(abi::serviceLanguageCsharp, nullptr, createImplementation));
     }
 
     // C# finds the implementation by the service identity in the table its module initializers filled, so the name the binary declared only labels messages.
-    static Status POLYGLUE_CALL createImplementation(void*, abi::ServiceKey key, abi::BytesView, abi::ErrorDetails** details) noexcept {
+    static abi::Status POLYGLUE_CALL createImplementation(void*, abi::ServiceKey key, abi::BytesView, abi::ErrorDetails** details) noexcept {
         const auto entry = storedCreate.load(std::memory_order_acquire);
         return entry == nullptr ? Status::NotReady : entry(key.identity.data, static_cast<std::size_t>(key.identity.size), details);
     }
 
     static Status dispatch(std::intptr_t key, std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, std::uint64_t* output, detail::ByteValues* outputValues) noexcept {
         const auto entry = storedDispatch.load(std::memory_order_acquire);
-        return entry == nullptr ? Status::InvalidState : entry(key, operation, input, inputValues, output, outputValues);
+        return entry == nullptr ? Status::InvalidState : static_cast<Status>(entry(key, operation, input, inputValues, output, outputValues));
     }
 
     // C# owns the job once it returns OK, and ends it when the implementation's task finishes.
     static Status start(std::intptr_t key, std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, Job* job) noexcept {
         const auto entry = storedStart.load(std::memory_order_acquire);
-        return entry == nullptr ? Status::InvalidState : entry(key, operation, input, inputValues, job, job->output(), job->outputValues());
+        return entry == nullptr ? Status::InvalidState : static_cast<Status>(entry(key, operation, input, inputValues, job, job->output(), job->outputValues()));
     }
 
     static void release(std::intptr_t key) noexcept {

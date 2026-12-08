@@ -14,7 +14,7 @@
 #include <polyglue/python-job.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <span>
 #include <string_view>
 
@@ -115,7 +115,7 @@ class Provider {
     }
 
     template <typename Table, typename Bind>
-    static Status bind(PyObject* dispatcher, const Table& table, Bind bindNative, abi::Token* owner) noexcept {
+    static abi::Status bind(PyObject* dispatcher, const Table& table, Bind bindNative, abi::Token* owner) noexcept {
         abi::Token context{};
         const auto opened = polyglue_runtime_context(&context);
 
@@ -151,7 +151,7 @@ class Provider {
             auto value = Ref::steal(PyObject_GetAttrString(exception.get(), "status"));
             const auto code = value ? PyLong_AsLong(value.get()) : -1;
 
-            if (code > 0 && code <= static_cast<long>(StatusCode::code(Status::MissingBinary))) {
+            if (code > 0 && code <= static_cast<long>(Status::MissingBinary)) {
                 status = static_cast<Status>(code);
             }
         }

@@ -18,7 +18,7 @@ class CancellationLink {
         }
 
         abi::Notification notification{target, notify, destroy};
-        const auto status = polyglue_cancel_token_subscribe(declared, &notification, &observer);
+        const auto status = static_cast<Status>(polyglue_cancel_token_subscribe(declared, &notification, &observer));
 
         if (status != Status::Ok) {
             delete target;

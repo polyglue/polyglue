@@ -109,7 +109,7 @@ class ByteArrays {
         }
 
         output = {bytes.data, bytes.size / sizeof(Element)};
-        const auto validated = polyglue_array_validate(kind, output);
+        const auto validated = static_cast<Status>(polyglue_array_validate(kind, output));
         return validated == Status::InvalidArgument ? invalid : validated;
     }
 
@@ -160,7 +160,7 @@ class ByteArrays {
         };
 
         Target target{*this, {}};
-        const auto allocate = [](void* cookie, std::uint64_t size, std::uint8_t** output) noexcept -> Status {
+        const auto allocate = [](void* cookie, std::uint64_t size, std::uint8_t** output) noexcept -> abi::Status {
             auto& [arrays, snapshot] = *static_cast<Target*>(cookie);
             const auto reserved = arrays.reserve(size);
 
@@ -178,7 +178,7 @@ class ByteArrays {
             *output = static_cast<std::uint8_t*>(snapshot.storage.get());
             return Status::Ok;
         };
-        const auto status = polyglue_list_pack(kind, value, allocate, &target);
+        const auto status = static_cast<Status>(polyglue_list_pack(kind, value, allocate, &target));
 
         if (status != Status::Ok) {
             return status == Status::InvalidArgument ? Status::InvalidDescriptor : status;
@@ -215,7 +215,7 @@ class ByteArrays {
             return Status::InvalidDescriptor;
         }
 
-        const auto status = polyglue_array_validate(kind, value);
+        const auto status = static_cast<Status>(polyglue_array_validate(kind, value));
 
         if (status != Status::Ok) {
             return status == Status::InvalidArgument ? Status::InvalidDescriptor : status;
@@ -238,11 +238,11 @@ class ByteArrays {
         };
 
         ReadTarget target{*this, index};
-        const auto copy = [](void* cookie, abi::ArrayView value) noexcept -> Status {
+        const auto copy = [](void* cookie, abi::ArrayView value) noexcept -> abi::Status {
             const auto& output = *static_cast<const ReadTarget*>(cookie);
             return output.target.write(output.index, {static_cast<const std::uint8_t*>(value.data), value.count * sizeof(Element)});
         };
-        return polyglue_array_read(owner, kind, copy, &target);
+        return static_cast<Status>(polyglue_array_read(owner, kind, copy, &target));
     }
 
    private:
@@ -292,11 +292,11 @@ class ByteArrays {
         };
 
         ReadTarget target{*this, index};
-        const auto copy = [](void* cookie, abi::BytesView value) noexcept -> Status {
+        const auto copy = [](void* cookie, abi::BytesView value) noexcept -> abi::Status {
             const auto& output = *static_cast<const ReadTarget*>(cookie);
             return output.target.write(output.index, value);
         };
-        return read(owner, kind, copy, &target);
+        return static_cast<Status>(read(owner, kind, copy, &target));
     }
 
     Status reserve(std::uint64_t size) noexcept {

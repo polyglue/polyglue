@@ -31,7 +31,7 @@ class Errors {
     }
 
     // Raises a failed call in Kotlin with its details. Without details, or when the exception cannot be built, Kotlin raises the bare status itself.
-    static void raise(JNIEnv* env, Status status, abi::ErrorDetails* details) noexcept {
+    static void raise(JNIEnv* env, abi::Status status, abi::ErrorDetails* details) noexcept {
         const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
 
         if (!owned || env->ExceptionCheck()) {

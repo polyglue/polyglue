@@ -45,7 +45,7 @@ class StreamSource {
 
     StreamSubscription<T, Traits> subscribe() {
         abi::Token subscription{};
-        const auto status = polyglue_stream_subscribe(storedSource, &subscription);
+        const auto status = static_cast<Status>(polyglue_stream_subscribe(storedSource, &subscription));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -62,7 +62,7 @@ class StreamSource {
     static std::pair<StreamProducer<T, Traits>, StreamSource> open(std::uint32_t capacity) {
         abi::Token producer{};
         abi::Token source{};
-        const auto status = polyglue_stream_create(detail::Runtime::context(), capacity, &producer, &source);
+        const auto status = static_cast<Status>(polyglue_stream_create(detail::Runtime::context(), capacity, &producer, &source));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

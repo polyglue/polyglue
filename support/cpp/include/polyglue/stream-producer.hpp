@@ -40,7 +40,7 @@ class StreamProducer {
         }
     }
 
-    Status end(Status status = Status::Ok) noexcept { return polyglue_stream_end(storedProducer, status); }
+    Status end(Status status = Status::Ok) noexcept { return static_cast<Status>(polyglue_stream_end(storedProducer, status)); }
 
    private:
     friend class StreamSource<T, Traits>;

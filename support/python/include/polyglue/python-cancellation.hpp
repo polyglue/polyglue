@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <new>
 #include <polyglue/python-words.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 
 namespace polyglue::python {
 
@@ -115,17 +115,17 @@ class Cancellation {
         delete static_cast<abi::Token*>(cookie);
     }
 
-    static PyObject* apply(PyObject* argument, Status(POLYGLUE_CALL* action)(abi::Token)) noexcept {
+    static PyObject* apply(PyObject* argument, abi::Status(POLYGLUE_CALL* action)(abi::Token)) noexcept {
         abi::Token token{};
 
         if (!Words::readToken(argument, token)) {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(StatusCode::code(action(token)));
+        return PyLong_FromUnsignedLong(action(token));
     }
 
-    static PyObject* tokenResult(Status status, const abi::Token& token) noexcept {
+    static PyObject* tokenResult(abi::Status status, const abi::Token& token) noexcept {
         auto words = Words::token(token);
 
         if (!words) {

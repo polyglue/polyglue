@@ -168,7 +168,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_array_read(polyglue_token owne
 
     using Read = std::tuple<polyglue::abi::ArrayReader, void*, std::size_t>;
     Read state{reader, cookie, width};
-    const auto read = [](void* opaque, polyglue::abi::BytesView bytes) -> polyglue::Status {
+    const auto read = [](void* opaque, polyglue::abi::BytesView bytes) -> polyglue::abi::Status {
         const auto& [action, callbackCookie, elementWidth] = *static_cast<const Read*>(opaque);
         return action(callbackCookie, {bytes.data, bytes.size / elementWidth});
     };

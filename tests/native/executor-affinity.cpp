@@ -38,7 +38,7 @@ class ExecutorAffinityTest {
         return static_cast<Scheduler*>(cookie)->thread == std::this_thread::get_id() ? 1 : 0;
     }
 
-    static Status POLYGLUE_CALL submit(void* cookie, abi::Task task) {
+    static abi::Status POLYGLUE_CALL submit(void* cookie, abi::Task task) {
         auto& scheduler = *static_cast<Scheduler*>(cookie);
 
         if (!scheduler.accepting) {
@@ -186,7 +186,7 @@ class ExecutorAffinityTest {
         CHECK(polyglue_context_attach(context, &ownerExecutor, &attachment) == Status::Ok);
 
         const auto namedExecutor = executor(named);
-        Status bound = Status::ResourceExhausted;
+        abi::Status bound = Status::ResourceExhausted;
 
         for (int failure = 0; bound == Status::ResourceExhausted; ++failure) {
             allocationsBeforeFailure = failure;

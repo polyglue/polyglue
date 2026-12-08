@@ -167,7 +167,7 @@ class ObjcValues {
         requireObject(values, [NSArray class]);
         const auto count = values.count;
         uint64_t remaining = 0;
-        const auto status = polyglue_list_payload_limit(count, &remaining);
+        const auto status = static_cast<Status>(polyglue_list_payload_limit(count, &remaining));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -318,7 +318,7 @@ class ObjcValues {
 
     template <typename Element, Element *(*Decode)(abi::BytesView)>
     static NSArray *decodeList(abi::ListView value, abi::ListKind kind) {
-        const auto status = polyglue_list_validate(kind, value);
+        const auto status = static_cast<Status>(polyglue_list_validate(kind, value));
 
         if (status != Status::Ok) {
             throw RuntimeError(status == Status::InvalidArgument ? Status::InvalidDescriptor : status);
@@ -409,7 +409,7 @@ class ObjcValues {
     static NSArray *decodeListAccess(const abi::ListAccess *access) {
         return materializeList(polyglue_list_count(access), [&](uint64_t index) {
             abi::BytesView value{};
-            const auto status = polyglue_list_get(access, index, &value);
+            const auto status = static_cast<Status>(polyglue_list_get(access, index, &value));
 
             if (status != Status::Ok) {
                 throw RuntimeError(status);
@@ -439,7 +439,7 @@ class ObjcValues {
     }
 
     static void check(abi::BytesView view, abi::ValueKind kind) {
-        const auto status = polyglue_value_validate(kind, view);
+        const auto status = static_cast<Status>(polyglue_value_validate(kind, view));
 
         if (status != Status::Ok) {
             throw RuntimeError(status == Status::InvalidArgument ? Status::InvalidDescriptor : status);
@@ -453,7 +453,7 @@ class ObjcValues {
         };
 
         Result result;
-        const auto reader = [](void *cookie, View view) noexcept -> Status {
+        const auto reader = [](void *cookie, View view) noexcept -> abi::Status {
             try {
                 @try {
                     static_cast<Result *>(cookie)->value = Decode(view);
@@ -469,7 +469,7 @@ class ObjcValues {
                 return Status::InternalError;
             }
         };
-        const auto status = Read(owner, kind, reader, &result);
+        const auto status = static_cast<Status>(Read(owner, kind, reader, &result));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

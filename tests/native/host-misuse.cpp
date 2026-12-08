@@ -52,7 +52,7 @@ class HostMisuseTest {
         return 1;
     }
 
-    static Status POLYGLUE_CALL submit(void*, abi::Task task) {
+    static abi::Status POLYGLUE_CALL submit(void*, abi::Task task) {
         task.run(task.data);
         return Status::Ok;
     }

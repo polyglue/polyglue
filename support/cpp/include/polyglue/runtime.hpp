@@ -15,7 +15,7 @@ class Runtime {
 
     static abi::Token context() {
         abi::Token token{};
-        const auto status = polyglue_runtime_context(&token);
+        const auto status = static_cast<Status>(polyglue_runtime_context(&token));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

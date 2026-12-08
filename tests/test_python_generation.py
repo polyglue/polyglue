@@ -62,7 +62,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert 'return polyglue::python::Creators::create("atelier.Postman", "atelier_postman.PythonPostman", "atelier.bindings", "Postman", true, details);' in extension
     assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in extension
     assert "polyglue_async_job.AsyncJob.start(loop, job, implementation.deliver(polyglue_words.Words.decode_text(values[0])), encode_deliver)" in bindings
-    assert "static ::polyglue::Status finishProvideAtelierCourierDeliver(" in extension
+    assert "static ::polyglue::abi::Status finishProvideAtelierCourierDeliver(" in extension
     assert "def polyglue_write_atelier_shelf(value: object, words: list[int], values: list[bytes | None], offset: int, exchange: polyglue_exchange.Exchange, transfer: bool) -> None:" in bindings
     assert "words[offset + 1 : offset + 1 + 4] = (polyglue_transfer_atelier_tool if transfer else polyglue_lend_atelier_tool)(value.tool, exchange)" in bindings
     assert "call = polyglue_async_call.AsyncCall(lambda words, values: polyglue_words.Words.decode_text(values[0]), token)" in bindings

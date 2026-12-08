@@ -15,7 +15,7 @@ namespace polyglue {
 class CancellationSource {
    public:
     CancellationSource() {
-        const auto status = polyglue_cancel_source_create(detail::Runtime::context(), &storedSource);
+        const auto status = static_cast<Status>(polyglue_cancel_source_create(detail::Runtime::context(), &storedSource));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -29,7 +29,7 @@ class CancellationSource {
 
     CancellationToken token() const {
         abi::Token token{};
-        const auto status = polyglue_cancel_source_token(storedSource, &token);
+        const auto status = static_cast<Status>(polyglue_cancel_source_token(storedSource, &token));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -39,7 +39,7 @@ class CancellationSource {
     }
 
     void cancel() {
-        const auto status = polyglue_cancel_source_request(storedSource);
+        const auto status = static_cast<Status>(polyglue_cancel_source_request(storedSource));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

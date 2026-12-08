@@ -81,7 +81,7 @@ class Call {
     }
 
     // Returns the status, the result words, the result byte slots and the message of the details, so the generated Python code raises the typed error.
-    PyObject* finish(Status status) noexcept {
+    PyObject* finish(abi::Status status) noexcept {
         const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> details(std::exchange(storedDetails, nullptr), polyglue_error_details_destroy);
         auto words = Words::write(storedOutput);
         auto values = Words::writeValues(storedOutputValues.get(), storedOutputSlots);

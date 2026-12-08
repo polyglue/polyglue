@@ -28,7 +28,7 @@ class AttachmentLifecycleTest {
         ++destroys;
     }
 
-    static Status bind(abi::Token scope, abi::Token* owner) {
+    static abi::Status bind(abi::Token scope, abi::Token* owner) {
         const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, nullptr, destroy};
         return polyglue_provider_create(scope, &descriptor, owner);
     }
@@ -37,7 +37,7 @@ class AttachmentLifecycleTest {
         return 1;
     }
 
-    static Status POLYGLUE_CALL rejectTasks(void*, abi::Task) {
+    static abi::Status POLYGLUE_CALL rejectTasks(void*, abi::Task) {
         return Status::SchedulerRejected;
     }
 
@@ -116,7 +116,7 @@ class AttachmentLifecycleTest {
     }
 
     static void testEveryAttachAllocationFailureRollsBack() {
-        Status attached = Status::ResourceExhausted;
+        abi::Status attached = Status::ResourceExhausted;
 
         for (int failure = 0; attached == Status::ResourceExhausted; ++failure) {
             abi::Token context{};

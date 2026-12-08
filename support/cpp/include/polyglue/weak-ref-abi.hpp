@@ -17,7 +17,7 @@ class WeakRefAbi {
     template <typename T>
     static WeakRef<T> retain(abi::Token weak) {
         abi::Token copy{};
-        const auto status = polyglue_weak_retain(weak, &copy);
+        const auto status = static_cast<Status>(polyglue_weak_retain(weak, &copy));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

@@ -32,7 +32,7 @@ class Creators {
         jmethodID create = nullptr;
     };
 
-    static Status POLYGLUE_CALL createImplementation(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details);
+    static abi::Status POLYGLUE_CALL createImplementation(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details);
     static Status fail(Status status, const std::string& identity, const std::string& message, abi::ErrorDetails** details) noexcept;
     static std::string describe(JNIEnv* env, jthrowable error);
 

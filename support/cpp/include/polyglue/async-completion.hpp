@@ -31,19 +31,19 @@ class Completion {
     template <typename Value = T>
         requires std::same_as<Value, T> && (!std::is_void_v<T>) && std::copy_constructible<Value>
     Status complete(const Value& value) const noexcept {
-        return valid() ? storedSubmit(storedCompletion, const_cast<Value*>(&value)) : Status::InvalidState;
+        return valid() ? static_cast<Status>(storedSubmit(storedCompletion, const_cast<Value*>(&value))) : Status::InvalidState;
     }
 
     template <typename Value = T>
         requires std::same_as<Value, T> && (!std::is_void_v<T>)
     Status complete(Value&& value) const noexcept {
-        return valid() ? storedSubmit(storedCompletion, &value) : Status::InvalidState;
+        return valid() ? static_cast<Status>(storedSubmit(storedCompletion, &value)) : Status::InvalidState;
     }
 
     Status complete() const noexcept
         requires std::is_void_v<T>
     {
-        return valid() ? storedSubmit(storedCompletion, nullptr) : Status::InvalidState;
+        return valid() ? static_cast<Status>(storedSubmit(storedCompletion, nullptr)) : Status::InvalidState;
     }
 
     Status fail(Status status) const noexcept {
@@ -63,10 +63,10 @@ class Completion {
         detail::ErrorDetailsAbi::publish(&details, code, storedOperation, "provider", text);
 
         if (details == nullptr) {
-            return storedFail(storedCompletion, code);
+            return static_cast<Status>(storedFail(storedCompletion, code));
         }
 
-        return storedFailDetails(storedCompletion, details);
+        return static_cast<Status>(storedFailDetails(storedCompletion, details));
     }
 
     [[nodiscard]] bool cancelled() const noexcept {
@@ -78,9 +78,9 @@ class Completion {
     friend class detail::AsyncAbi;
 
     // A submit function reads a copyable value and moves a move-only value, such as a stream source, out of it.
-    using Submit = Status (*)(abi::Token, T*) noexcept;
-    using Fail = Status (*)(abi::Token, Status);
-    using FailDetails = Status (*)(abi::Token, abi::ErrorDetails*);
+    using Submit = abi::Status (*)(abi::Token, T*) noexcept;
+    using Fail = abi::Status (*)(abi::Token, abi::Status);
+    using FailDetails = abi::Status (*)(abi::Token, abi::ErrorDetails*);
 
     Completion(abi::Token completion, abi::Token execution, Submit submit, Fail fail, FailDetails failDetails, std::string_view operation) noexcept : storedCompletion(completion), storedExecution(execution), storedSubmit(submit), storedFail(fail), storedFailDetails(failDetails), storedOperation(operation) {}
 

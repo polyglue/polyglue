@@ -17,7 +17,7 @@ namespace polyglue::csharp {
 // One async operation native code started on a C# implementation. It ends exactly once: when C# reports how its task finished, or when the provider entry could not hand it to C#.
 class Job {
    public:
-    using Finish = Status (*)(Job& job, Status status, abi::ErrorDetails* details) noexcept;
+    using Finish = abi::Status (*)(Job& job, Status status, abi::ErrorDetails* details) noexcept;
 
     Job(const Job&) = delete;
     Job& operator=(const Job&) = delete;
@@ -59,7 +59,7 @@ class Job {
             polyglue_error_details_publish(&details, status, name, polyglue_error_text("provider"), polyglue_error_text("The C# implementation failed"));
         }
 
-        const auto finished = job->storedFinish(*job, status, details);
+        const auto finished = static_cast<Status>(job->storedFinish(*job, status, details));
         (void)polyglue_async_execution_end(job->storedExecution);
         (void)polyglue_async_execution_release(job->storedExecution);
         (void)polyglue_async_completion_release(job->storedCompletion);

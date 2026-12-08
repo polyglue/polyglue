@@ -64,7 +64,7 @@ class Provider {
         }
 
         attachment->addPending();
-        const auto status = bindNative(*control, &table, provider, Provider::destroy, output);
+        const auto status = static_cast<Status>(bindNative(*control, &table, provider, Provider::destroy, output));
 
         if (status != Status::Ok) {
             delete provider;

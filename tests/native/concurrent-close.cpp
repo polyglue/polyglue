@@ -18,7 +18,7 @@ class ConcurrentCloseTest {
 
     struct NumberProvider {
         abi::AbiHeader header;
-        Status(POLYGLUE_CALL* read)(void*, std::uint32_t*);
+        abi::Status(POLYGLUE_CALL* read)(void*, std::uint32_t*);
     };
 
     static void require(bool condition) {
@@ -27,7 +27,7 @@ class ConcurrentCloseTest {
         }
     }
 
-    static Status POLYGLUE_CALL read(void* cookie, std::uint32_t* result) {
+    static abi::Status POLYGLUE_CALL read(void* cookie, std::uint32_t* result) {
         const auto& state = *static_cast<ProviderState*>(cookie);
         *result = state.destructions.load(std::memory_order_relaxed);
         return Status::Ok;

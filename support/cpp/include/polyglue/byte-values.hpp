@@ -89,7 +89,7 @@ class ByteValues {
         };
 
         Target target{*this, index};
-        const auto allocator = [](void* cookie, std::uint64_t size, std::uint8_t** output) noexcept -> Status {
+        const auto allocator = [](void* cookie, std::uint64_t size, std::uint8_t** output) noexcept -> abi::Status {
             const auto& target = *static_cast<const Target*>(cookie);
             abi::BytesView bytes{};
             const auto status = target.values.allocate(target.index, size, bytes);
@@ -97,7 +97,7 @@ class ByteValues {
             return status;
         };
 
-        return polyglue_list_pack(kind, value, allocator, &target);
+        return static_cast<Status>(polyglue_list_pack(kind, value, allocator, &target));
     }
 
     Status copyList(std::uint32_t index, abi::ListKind kind, abi::Token owner) noexcept {
@@ -117,12 +117,12 @@ class ByteValues {
         }
 
         output = {bytes.data, bytes.size / sizeof(Element)};
-        return polyglue_array_validate(kind, output);
+        return static_cast<Status>(polyglue_array_validate(kind, output));
     }
 
     template <typename Element>
     Status borrowArray(std::uint32_t index, abi::ScalarKind kind, abi::ArrayView value) noexcept {
-        const auto status = polyglue_array_validate(kind, value);
+        const auto status = static_cast<Status>(polyglue_array_validate(kind, value));
         return status == Status::Ok ? borrow(index, arrayBytes<Element>(value)) : status;
     }
 
@@ -134,12 +134,12 @@ class ByteValues {
         };
 
         Target target{*this, index};
-        const auto reader = [](void* cookie, abi::ArrayView value) noexcept -> Status {
+        const auto reader = [](void* cookie, abi::ArrayView value) noexcept -> abi::Status {
             const auto& target = *static_cast<const Target*>(cookie);
             return target.values.copyBytes(target.index, arrayBytes<Element>(value));
         };
 
-        return polyglue_array_read(owner, kind, reader, &target);
+        return static_cast<Status>(polyglue_array_read(owner, kind, reader, &target));
     }
 
    private:
@@ -163,12 +163,12 @@ class ByteValues {
         };
 
         Target target{*this, index};
-        const auto reader = [](void* cookie, abi::BytesView value) noexcept -> Status {
+        const auto reader = [](void* cookie, abi::BytesView value) noexcept -> abi::Status {
             const auto& target = *static_cast<const Target*>(cookie);
             return target.values.copyBytes(target.index, value);
         };
 
-        return read(owner, kind, reader, &target);
+        return static_cast<Status>(read(owner, kind, reader, &target));
     }
 
     Status copyBytes(std::uint32_t index, abi::BytesView value) noexcept {

@@ -55,7 +55,7 @@ class ListViews {
         };
 
         Target target{used, elements};
-        const auto reader = [](void* cookie, const abi::ListAccess* list) noexcept -> Status {
+        const auto reader = [](void* cookie, const abi::ListAccess* list) noexcept -> abi::Status {
             auto& [used, elements] = *static_cast<Target*>(cookie);
             const auto count = polyglue_list_count(list);
             const auto bytes = count * sizeof(abi::BytesView);
@@ -71,7 +71,7 @@ class ListViews {
             }
 
             for (std::uint64_t index = 0; index < count; ++index) {
-                const auto status = polyglue_list_get(list, index, &elements[index]);
+                const auto status = static_cast<Status>(polyglue_list_get(list, index, &elements[index]));
 
                 if (status != Status::Ok) {
                     return status;
@@ -81,7 +81,7 @@ class ListViews {
             used += bytes;
             return Status::Ok;
         };
-        return polyglue_list_unpack(kind, packed, reader, &target);
+        return static_cast<Status>(polyglue_list_unpack(kind, packed, reader, &target));
     }
 
    private:

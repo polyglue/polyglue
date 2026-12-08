@@ -12,7 +12,7 @@ namespace polyglue::detail {
 class ProviderReference {
    public:
     explicit ProviderReference(abi::Token owner) {
-        const auto status = polyglue_provider_retain(owner, &storedOwned);
+        const auto status = static_cast<Status>(polyglue_provider_retain(owner, &storedOwned));
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
