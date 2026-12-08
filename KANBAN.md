@@ -2,51 +2,51 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (43 tasks) | DOING (8 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (72 tasks) | DONE (106 tasks, 30 days) |
+| TODO (39 tasks) | DOING (8 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (72 tasks) | DONE (106 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-557 · Generate one shared Dart support package for every module of a project](#kb-557)**<br>🟠 high · `feature` · 4/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 | — | — | **[KB-529 · Call interfaces directly in the Djinni style, with service slots as an optional feature](#kb-529)**<br>🔴 critical · `feature` · 9/10 | **[KB-555 · Check that a Kotlin stream source is released when its Flow is never collected](#kb-555)**<br>🟡 medium · `bug` · 3/10 |
 | **[KB-532 · Resume the work after the pause on 2026-12-01](#kb-532)**<br>🔴 critical · `chore` · 2/10 | **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 | — | — | **[KB-534 · Remove C ABI names from all C++ code, generated glue and C++ snippets](#kb-534)**<br>🔴 critical · `refactor` · 7/10 | **[KB-554 · Fix the Swift cross-module KeyError for imported records](#kb-554)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-386 · Pass interface references as values in Swift, Objective-C, Kotlin, Dart and WASM](#kb-386)**<br>🟠 high · `feature` · 7/10 | **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 | — | — | **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | **[KB-543 · Rewrite the IDL feature guide with a real example domain and clear language labels](#kb-543)**<br>🔴 critical · `docs` · 6/10 |
-| **[KB-413 · Generate one Apple module when Swift and Objective-C are both declared](#kb-413)**<br>🟠 high · `feature` · 8/10 | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 | — | — | **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 | **[KB-542 · Rewrite getting started for every language with create and shared](#kb-542)**<br>🔴 critical · `docs` · 6/10 |
-| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | **[KB-553 · Generate every IDL feature for C#](#kb-553)**<br>🟠 high · `feature` · 9/10 | — | — | **[KB-381 · Generate cross-module imports for Kotlin](#kb-381)**<br>🟠 high · `feature` · 5/10 | **[KB-541 · Register managed implementations from the IDL instead of hand-written install operations](#kb-541)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | **[KB-382 · Generate cross-module imports for Dart](#kb-382)**<br>🟠 high · `feature` · 5/10 | **[KB-540 · Load the app binary inside the support library](#kb-540)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-383 · Generate cross-module imports for WASM and JS/TS](#kb-383)**<br>🟠 high · `feature` · 5/10 | **[KB-539 · Release native references automatically and rename close to release](#kb-539)**<br>🔴 critical · `feature` · 7/10 |
-| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | — | — | — | **[KB-394 · Generate Result for Objective-C and WASM/JS/TS](#kb-394)**<br>🟠 high · `feature` · 5/10 | **[KB-538 · Name generated declarations after the module instead of PolyGlue](#kb-538)**<br>🔴 critical · `refactor` · 8/10 |
-| **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 | — | — | — | **[KB-397 · Generate enum and flags lists for managed targets](#kb-397)**<br>🟠 high · `feature` · 4/10 | **[KB-537 · Let a static return an interface with async operations on the managed targets](#kb-537)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-410 · Configure the Swift module name and emit its package manifest](#kb-410)**<br>🟠 high · `feature` · 4/10 | **[KB-531 · Fix `wrongHandleKind` in the Dart async provider courier check](#kb-531)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-422 · Remove raw ABI handles from the Swift and JS/TS public APIs](#kb-422)**<br>🟠 high · `feature` · 5/10 | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 |
-| **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-444 · Add typed context options and resource limit accounting](#kb-444)**<br>🟠 high · `feature` · 6/10 | **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 |
-| **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-445 · Implement the core bootstrap and embedded, shared and borrowed core modes](#kb-445)**<br>🟠 high · `feature` · 8/10 | **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 |
-| **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-446 · Generate the CMake integration file with support component selection](#kb-446)**<br>🟠 high · `feature` · 6/10 | **[KB-487 · Add the documentation workflow with link, anchor and snippet checks](#kb-487)**<br>🟡 medium · `ci` · 3/10 |
-| **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-450 · Generate Dart async providers](#kb-450)**<br>🟠 high · `feature` · 6/10 | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 |
-| **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-451 · Generate Objective-C completion-handler async](#kb-451)**<br>🟠 high · `feature` · 5/10 | **[KB-479 · Complete the untrusted-input security review with negative tests](#kb-479)**<br>🟠 high · `test` · 4/10 |
-| **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-452 · Generate WASM Promise async in both directions](#kb-452)**<br>🟠 high · `feature` · 6/10 | **[KB-476 · Add Hypothesis property tests for the generator](#kb-476)**<br>🟢 low · `test` · 3/10 |
-| **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-453 · Generate callback adapters for Swift, Objective-C, Kotlin, Dart and WASM](#kb-453)**<br>🟠 high · `feature` · 7/10 | **[KB-437 · Add a typed diagnostic registry with severity and guidance](#kb-437)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | — | — | — | **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 | **[KB-436 · Plan the output file inventory during validate](#kb-436)**<br>🟢 low · `feature` · 3/10 |
-| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 | **[KB-435 · Track retired files and add explicit cleanup](#kb-435)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-366 · Generate static operations in C and C++](#kb-366)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 | **[KB-434 · Write the complete generated manifest](#kb-434)**<br>🟡 medium · `feature` · 4/10 |
-| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | **[KB-469 · Run the cross-language acceptance callers](#kb-469)**<br>🟠 high · `test` · 6/10 | **[KB-433 · Compute generation input fingerprints and base reuse on them](#kb-433)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | **[KB-431 · Document the template ID catalog and render-model contracts](#kb-431)**<br>🟡 medium · `docs` · 3/10 |
-| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-480 · Add the C and C++ compiler matrix on Linux, Windows and macOS](#kb-480)**<br>🟠 high · `ci` · 4/10 | **[KB-423 · Remove bind, connect and explicit contexts from the managed targets](#kb-423)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-481 · Add the Kotlin desktop JVM job](#kb-481)**<br>🟠 high · `ci` · 4/10 | **[KB-408 · Publish a machine-readable configuration schema with setting origins](#kb-408)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-482 · Add the remaining Apple platforms](#kb-482)**<br>🟠 high · `ci` · 6/10 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | **[KB-525 · Use camelCase for every C, C++ and Objective-C++ variable, parameter and member](#kb-525)**<br>🔴 critical · `refactor` · 7/10 |
-| **[KB-456 · Generate static operations for the managed targets](#kb-456)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-496 · Apply naming at module level and on the managed targets](#kb-496)**<br>🟠 high · `feature` · 6/10 | **[KB-524 · Implement and use the media player service in every language](#kb-524)**<br>🟠 high · `docs` · 7/10 |
-| **[KB-457 · Generate factories that return owning interface references](#kb-457)**<br>🟡 medium · `feature` · 4/10 | — | — | — | **[KB-500 · Generate lists of records on the managed targets and recursive record lists](#kb-500)**<br>🟠 high · `feature` · 6/10 | **[KB-523 · Generate the service slot API for JS/TS on WASM](#kb-523)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-501 · Generate variants on the managed targets and with reference payloads](#kb-501)**<br>🟠 high · `feature` · 6/10 | **[KB-522 · Generate the service slot API for Dart](#kb-522)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | **[KB-502 · Generate date, timestamp and duration on the managed targets](#kb-502)**<br>🟠 high · `feature` · 6/10 | **[KB-521 · Generate the service slot API for Kotlin](#kb-521)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 | — | — | — | **[KB-503 · Generate public constants on the managed targets](#kb-503)**<br>🟠 high · `feature` · 5/10 | **[KB-520 · Generate the service slot API for Swift](#kb-520)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 | **[KB-519 · Generate the service slot API for C and C++](#kb-519)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-485 · Record physical-device smoke tests for Android and iOS](#kb-485)**<br>🟡 medium · `test` · 4/10 | — | — | — | **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | **[KB-518 · Replace the registry with process-wide service slots in the core and C ABI](#kb-518)**<br>🔴 critical · `feature` · 8/10 |
-| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | **[KB-507 · Generate overloads on the managed targets and across inheritance](#kb-507)**<br>🟠 high · `feature` · 6/10 | **[KB-516 · Generate the service slot API for Objective-C](#kb-516)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 | — | — | — | **[KB-508 · Lower CancellationToken on the managed targets and add cancellable-start companions](#kb-508)**<br>🟠 high · `feature` · 6/10 | **[KB-515 · Give every C++ function an owning class and namespace](#kb-515)**<br>🟠 high · `refactor` · 5/10 |
-| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-510 · Generate sets, maps and uuid keys on the managed targets](#kb-510)**<br>🟠 high · `feature` · 6/10 | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | **[KB-512 · Pass references to interfaces with async operations in C and C++](#kb-512)**<br>🟠 high · `feature` · 6/10 | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-392 · Generate private declarations as module-local](#kb-392)**<br>🟢 low · `feature` · 3/10 | — | — | — | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 | **[KB-509 · Pass interface references through async operations in C and C++](#kb-509)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | **[KB-499 · Pass DataRef through async operations, optionals, lists and results in C and C++](#kb-499)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | **[KB-535 · Support Python 3.12 and newer for the generator and the generated Python bindings](#kb-535)**<br>🟠 high · `feature` · 3/10 | **[KB-498 · Generate owned and imported stream elements in C and C++](#kb-498)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 | **[KB-493 · Pass optional, list and result interface references in C and C++](#kb-493)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-413 · Generate one Apple module when Swift and Objective-C are both declared](#kb-413)**<br>🟠 high · `feature` · 8/10 | **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 | — | — | **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | **[KB-543 · Rewrite the IDL feature guide with a real example domain and clear language labels](#kb-543)**<br>🔴 critical · `docs` · 6/10 |
+| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 | — | — | **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 | **[KB-542 · Rewrite getting started for every language with create and shared](#kb-542)**<br>🔴 critical · `docs` · 6/10 |
+| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-553 · Generate every IDL feature for C#](#kb-553)**<br>🟠 high · `feature` · 9/10 | — | — | **[KB-381 · Generate cross-module imports for Kotlin](#kb-381)**<br>🟠 high · `feature` · 5/10 | **[KB-541 · Register managed implementations from the IDL instead of hand-written install operations](#kb-541)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 | **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | **[KB-382 · Generate cross-module imports for Dart](#kb-382)**<br>🟠 high · `feature` · 5/10 | **[KB-540 · Load the app binary inside the support library](#kb-540)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-383 · Generate cross-module imports for WASM and JS/TS](#kb-383)**<br>🟠 high · `feature` · 5/10 | **[KB-539 · Release native references automatically and rename close to release](#kb-539)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 | — | — | — | **[KB-394 · Generate Result for Objective-C and WASM/JS/TS](#kb-394)**<br>🟠 high · `feature` · 5/10 | **[KB-538 · Name generated declarations after the module instead of PolyGlue](#kb-538)**<br>🔴 critical · `refactor` · 8/10 |
+| **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-397 · Generate enum and flags lists for managed targets](#kb-397)**<br>🟠 high · `feature` · 4/10 | **[KB-537 · Let a static return an interface with async operations on the managed targets](#kb-537)**<br>🟠 high · `feature` · 4/10 |
+| **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-410 · Configure the Swift module name and emit its package manifest](#kb-410)**<br>🟠 high · `feature` · 4/10 | **[KB-531 · Fix `wrongHandleKind` in the Dart async provider courier check](#kb-531)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-422 · Remove raw ABI handles from the Swift and JS/TS public APIs](#kb-422)**<br>🟠 high · `feature` · 5/10 | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 |
+| **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-444 · Add typed context options and resource limit accounting](#kb-444)**<br>🟠 high · `feature` · 6/10 | **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 |
+| **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-445 · Implement the core bootstrap and embedded, shared and borrowed core modes](#kb-445)**<br>🟠 high · `feature` · 8/10 | **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 |
+| **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-446 · Generate the CMake integration file with support component selection](#kb-446)**<br>🟠 high · `feature` · 6/10 | **[KB-487 · Add the documentation workflow with link, anchor and snippet checks](#kb-487)**<br>🟡 medium · `ci` · 3/10 |
+| **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-450 · Generate Dart async providers](#kb-450)**<br>🟠 high · `feature` · 6/10 | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 |
+| **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-451 · Generate Objective-C completion-handler async](#kb-451)**<br>🟠 high · `feature` · 5/10 | **[KB-479 · Complete the untrusted-input security review with negative tests](#kb-479)**<br>🟠 high · `test` · 4/10 |
+| **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-452 · Generate WASM Promise async in both directions](#kb-452)**<br>🟠 high · `feature` · 6/10 | **[KB-476 · Add Hypothesis property tests for the generator](#kb-476)**<br>🟢 low · `test` · 3/10 |
+| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | — | — | — | **[KB-453 · Generate callback adapters for Swift, Objective-C, Kotlin, Dart and WASM](#kb-453)**<br>🟠 high · `feature` · 7/10 | **[KB-437 · Add a typed diagnostic registry with severity and guidance](#kb-437)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 | **[KB-436 · Plan the output file inventory during validate](#kb-436)**<br>🟢 low · `feature` · 3/10 |
+| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 | **[KB-435 · Track retired files and add explicit cleanup](#kb-435)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 | **[KB-434 · Write the complete generated manifest](#kb-434)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-469 · Run the cross-language acceptance callers](#kb-469)**<br>🟠 high · `test` · 6/10 | **[KB-433 · Compute generation input fingerprints and base reuse on them](#kb-433)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | **[KB-431 · Document the template ID catalog and render-model contracts](#kb-431)**<br>🟡 medium · `docs` · 3/10 |
+| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-480 · Add the C and C++ compiler matrix on Linux, Windows and macOS](#kb-480)**<br>🟠 high · `ci` · 4/10 | **[KB-423 · Remove bind, connect and explicit contexts from the managed targets](#kb-423)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-481 · Add the Kotlin desktop JVM job](#kb-481)**<br>🟠 high · `ci` · 4/10 | **[KB-408 · Publish a machine-readable configuration schema with setting origins](#kb-408)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-482 · Add the remaining Apple platforms](#kb-482)**<br>🟠 high · `ci` · 6/10 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | **[KB-525 · Use camelCase for every C, C++ and Objective-C++ variable, parameter and member](#kb-525)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 | — | — | — | **[KB-496 · Apply naming at module level and on the managed targets](#kb-496)**<br>🟠 high · `feature` · 6/10 | **[KB-524 · Implement and use the media player service in every language](#kb-524)**<br>🟠 high · `docs` · 7/10 |
+| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-500 · Generate lists of records on the managed targets and recursive record lists](#kb-500)**<br>🟠 high · `feature` · 6/10 | **[KB-523 · Generate the service slot API for JS/TS on WASM](#kb-523)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-485 · Record physical-device smoke tests for Android and iOS](#kb-485)**<br>🟡 medium · `test` · 4/10 | — | — | — | **[KB-501 · Generate variants on the managed targets and with reference payloads](#kb-501)**<br>🟠 high · `feature` · 6/10 | **[KB-522 · Generate the service slot API for Dart](#kb-522)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | **[KB-502 · Generate date, timestamp and duration on the managed targets](#kb-502)**<br>🟠 high · `feature` · 6/10 | **[KB-521 · Generate the service slot API for Kotlin](#kb-521)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 | — | — | — | **[KB-503 · Generate public constants on the managed targets](#kb-503)**<br>🟠 high · `feature` · 5/10 | **[KB-520 · Generate the service slot API for Swift](#kb-520)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 | **[KB-519 · Generate the service slot API for C and C++](#kb-519)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | **[KB-518 · Replace the registry with process-wide service slots in the core and C ABI](#kb-518)**<br>🔴 critical · `feature` · 8/10 |
+| **[KB-392 · Generate private declarations as module-local](#kb-392)**<br>🟢 low · `feature` · 3/10 | — | — | — | **[KB-507 · Generate overloads on the managed targets and across inheritance](#kb-507)**<br>🟠 high · `feature` · 6/10 | **[KB-516 · Generate the service slot API for Objective-C](#kb-516)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | **[KB-508 · Lower CancellationToken on the managed targets and add cancellable-start companions](#kb-508)**<br>🟠 high · `feature` · 6/10 | **[KB-515 · Give every C++ function an owning class and namespace](#kb-515)**<br>🟠 high · `refactor` · 5/10 |
+| **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | **[KB-510 · Generate sets, maps and uuid keys on the managed targets](#kb-510)**<br>🟠 high · `feature` · 6/10 | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | **[KB-512 · Pass references to interfaces with async operations in C and C++](#kb-512)**<br>🟠 high · `feature` · 6/10 | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 | **[KB-509 · Pass interface references through async operations in C and C++](#kb-509)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | **[KB-499 · Pass DataRef through async operations, optionals, lists and results in C and C++](#kb-499)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | **[KB-535 · Support Python 3.12 and newer for the generator and the generated Python bindings](#kb-535)**<br>🟠 high · `feature` · 3/10 | **[KB-498 · Generate owned and imported stream elements in C and C++](#kb-498)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 | **[KB-493 · Pass optional, list and result interface references in C and C++](#kb-493)**<br>🟠 high · `feature` · 6/10 |
 | — | — | — | — | **[KB-556 · Return owned error details from async calls](#kb-556)**<br>🟠 high · `feature` · 6/10 | **[KB-471 · Check in the conformance case inventory and evidence harness](#kb-471)**<br>🔴 critical · `test` · 6/10 |
 | — | — | — | — | **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 | **[KB-458 · Generate registry adapters for Swift and Kotlin](#kb-458)**<br>🟠 high · `feature` · 7/10 |
 | — | — | — | — | **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 | **[KB-443 · Bind host executors and enforce thread affinity at admission](#kb-443)**<br>🟠 high · `feature` · 6/10 |
@@ -1140,26 +1140,6 @@ The core engine in `polyglue/stream.h` creates a producer and a single-use sourc
 
 - None
 
-### KB-366
-
-- **Title:** Generate static operations in C and C++
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 5
-
-#### Description
-
-Generate static contracts, binding tokens and default-context selection (sections 4 and 14). Depends on [KB-385](#kb-385).
-
-#### Acceptance criteria
-
-- [ ] Static calls use the public type name without an extra invocation type.
-- [ ] A missing binding fails with `MISSING_STATIC_BINDING`.
-
-#### Attachments
-
-- None
 
 ### KB-367
 
@@ -1618,27 +1598,6 @@ C passes a reference to a synchronous interface as a `polyglue_token` owner tick
 
 - None
 
-### KB-386
-
-- **Title:** Pass interface references as values in Swift, Objective-C, Kotlin, Dart and WASM
-- **Status:** todo
-- **Type:** feature
-- **Priority:** high
-- **Complexity:** 7
-
-#### Description
-
-Map interface references to each host's native interface type with preserved provider identity (sections 5, 12 and 14). Depends on [KB-385](#kb-385).
-
-#### Acceptance criteria
-
-- [ ] Each target passes and returns its native interface type in both directions with a real toolchain.
-- [ ] A wrapper around the same capability is reused, and the host root is released exactly once.
-- [ ] Releasing a facade never closes the context.
-
-#### Attachments
-
-- None
 
 ### KB-387
 
@@ -3279,46 +3238,7 @@ Map streams to Flow, AsyncSequence, Dart Stream and AsyncIterable (section 13). 
 
 - None
 
-### KB-456
 
-- **Title:** Generate static operations for the managed targets
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 5
-
-#### Description
-
-Generate type-level static calls in Swift, Kotlin, Dart, Objective-C and JS (sections 4 and 14). Depends on [KB-366](#kb-366).
-
-#### Acceptance criteria
-
-- [ ] Each target calls a static operation on the declared type with a real toolchain.
-
-#### Attachments
-
-- None
-
-### KB-457
-
-- **Title:** Generate factories that return owning interface references
-- **Status:** todo
-- **Type:** feature
-- **Priority:** medium
-- **Complexity:** 4
-
-#### Description
-
-Factories construct providers through typed static bindings (sections 4 and 14). Depends on [KB-366](#kb-366) and [KB-386](#kb-386).
-
-#### Acceptance criteria
-
-- [ ] A factory returns an owning reference on every target.
-- [ ] A failed construction returns a typed error with no leaked provider.
-
-#### Attachments
-
-- None
 
 ### KB-458
 
@@ -5653,6 +5573,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: C# callers share buffers through `PolyGlueData`, a public `IDisposable` over a `SafeHandle`. Views pass under scoped leases without a copy, and a returned `DataRef` is adopted. The C# bridge ABI is now 6. `examples/csharp` covers them with a C++ `Scanner`.
 - 2026-12-08: C# reads streams as `PolyGlueStream<T>`, an `IAsyncEnumerable<T>` that requests one item at a time and waits on a native watch without a thread. Leaving the loop or cancelling its token stops the producer. The C# bridge ABI is now 7. `examples/csharp` covers records, text, failures, async streams and cancellation with a C++ `Ticker`.
 - 2026-12-08: C# implementations receive buffers. The core gained `polyglue_data_lend` and `polyglue_data_revoke`, so the glue lends each `DataView` and `MutableDataView` for the call and revokes it when the call returns, and a kept `PolyGlueData` then reports StaleHandle. A received `DataRef` is retained and a returned one is transferred. The C# bridge ABI is now 8. `examples/csharp` covers them with the C# auditor, and two native tests check the loan, including a revoke that waits for a read on another thread.
+- 2026-12-08: C# passes a `DataRef` inside records, optionals, lists and results in both directions. The shared provider glue now releases the owners a managed implementation transfers in a list or value of `DataRef`, which it leaked before, and `examples/csharp` proves it by writing to a buffer that C# owns alone again.
 
 #### Acceptance criteria
 
@@ -5822,3 +5743,99 @@ Split from [KB-445](#kb-445) on 2026-12-08, once the bootstrap table and the bor
 ## Archive
 
 <!-- KANBAN:ARCHIVE -->
+
+### KB-366
+
+- **Title:** Generate static operations in C and C++
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Archived:** 2026-12-08
+- **Closed as:** replaced
+- **Reason:** Replaced by [KB-529](#kb-529). Static operations on `+c` and `+cpp` interfaces are defined in C or C++ and linked into the app binary, so every language calls them on the declared type, and a missing definition is a link error.
+- **Complexity:** 5
+
+#### Description
+
+Generate static contracts, binding tokens and default-context selection (sections 4 and 14). Depends on [KB-385](#kb-385).
+
+#### Acceptance criteria
+
+- [ ] Static calls use the public type name without an extra invocation type.
+- [ ] A missing binding fails with `MISSING_STATIC_BINDING`.
+
+#### Attachments
+
+- None
+
+### KB-386
+
+- **Title:** Pass interface references as values in Swift, Objective-C, Kotlin, Dart and WASM
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Archived:** 2026-12-08
+- **Closed as:** replaced
+- **Reason:** Replaced by [KB-529](#kb-529), which passes interface references in both directions on every target, directly and inside records, optionals and results. Section 12.7 lets several wrappers represent one provider, so wrapper reuse is not required.
+- **Complexity:** 7
+
+#### Description
+
+Map interface references to each host's native interface type with preserved provider identity (sections 5, 12 and 14). Depends on [KB-385](#kb-385).
+
+#### Acceptance criteria
+
+- [ ] Each target passes and returns its native interface type in both directions with a real toolchain.
+- [ ] A wrapper around the same capability is reused, and the host root is released exactly once.
+- [ ] Releasing a facade never closes the context.
+
+#### Attachments
+
+- None
+
+### KB-456
+
+- **Title:** Generate static operations for the managed targets
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Archived:** 2026-12-08
+- **Closed as:** replaced
+- **Reason:** Replaced by [KB-529](#kb-529). Every target calls static operations on the declared type through the generated `polyglue-native.cpp`.
+- **Complexity:** 5
+
+#### Description
+
+Generate type-level static calls in Swift, Kotlin, Dart, Objective-C and JS (sections 4 and 14). Depends on [KB-366](#kb-366).
+
+#### Acceptance criteria
+
+- [ ] Each target calls a static operation on the declared type with a real toolchain.
+
+#### Attachments
+
+- None
+
+### KB-457
+
+- **Title:** Generate factories that return owning interface references
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Archived:** 2026-12-08
+- **Closed as:** replaced
+- **Reason:** Replaced by [KB-529](#kb-529). `static create()` and `static shared()` return owning interface references on every target, and a failed construction returns owned error details.
+- **Complexity:** 4
+
+#### Description
+
+Factories construct providers through typed static bindings (sections 4 and 14). Depends on [KB-366](#kb-366) and [KB-386](#kb-386).
+
+#### Acceptance criteria
+
+- [ ] A factory returns an owning reference on every target.
+- [ ] A failed construction returns a typed error with no leaked provider.
+
+#### Attachments
+
+- None

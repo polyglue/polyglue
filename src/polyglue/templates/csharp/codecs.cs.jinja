@@ -12,11 +12,11 @@ internal static unsafe class PolyGlueCodecs
 {
 {% for record in plan.records %}
 {% set name = record.type.cpp_name %}
-{% set held = record.type.captures_providers %}
+{% set held = profile.holds(record.type) %}
 {% set writer = ", PolyGlueCall? call" if held else "" %}
 {% set reader = ", bool retain" if held else "" %}
 {% if held %}
-    // {{ name }} holds interface references: a call lends them, a write without a call transfers them to native code, and a read adopts them or retains them for an implementation.
+    // {{ name }} holds interface references or shared bytes: a call lends them, a write without a call transfers them to native code, and a read adopts them or retains them for an implementation.
 {% endif %}
 {% if record.type.variant %}
     // A variant crosses as the index of its case followed by the payload of that case.

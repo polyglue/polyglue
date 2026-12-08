@@ -162,7 +162,6 @@ def test_csharp_names_take_their_csharp_annotation(tmp_path):
         ("interface Tool +cpp { name(): string; } interface Brush : Tool +cpp +csharp { paint(): string; }", "C# can implement Brush only when it can also implement every interface it inherits"),
         ("record Page<T> { items: list<T>; } specialize Page<int32> as Counts; specialize Page<int32> as Totals;", "C# names a generic instance after its specialize name, so Totals and Counts"),
         ("interface Lens +cpp { async look(photo: DataRef): void; }", "C# passes buffers only in synchronous operations, and Lens.LookAsync is async"),
-        ("interface Lens +cpp { look(photo: optional<DataRef>): void; }", "C# passes a buffer only directly, and Lens.Look nests one in another value"),
         ("interface Lens +cpp { focus(): int32; } interface Feed +cpp { lenses(): Stream<Lens>; }", "C# streams of interface references or buffers, as Feed.Lenses returns, are not available yet"),
         ("interface Feed +cpp +csharp { ticks(): Stream<int32>; }", "C# cannot implement Feed.Ticks, because producing a stream in C# is not available yet"),
     ],

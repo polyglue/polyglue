@@ -67,6 +67,22 @@ public sealed class CountingAuditor : Auditor
         return storedArchived ?? PolyGlueData.Allocate(0);
     }
 
+    // The new image Attach made, which C# keeps after handing C++ its own owner.
+    public static PolyGlueData? Stamp { get; private set; }
+
+    // Lists the attached image, the extra image and a new one, which C++ receives as shared bytes.
+    public IReadOnlyList<PolyGlueData> Attach(Attachment attachment, PolyGlueData? extra)
+    {
+        Stamp = PolyGlueData.Copy([9]);
+        return extra is null ? [attachment.Image] : [attachment.Image, extra, Stamp];
+    }
+
+    // Wraps the last image in an attachment, or refuses an empty list as a business result.
+    public PolyGlueResult<Attachment, Refusal> Choose(IReadOnlyList<PolyGlueData> images)
+    {
+        return images.Count == 0 ? PolyGlueResult<Attachment, Refusal>.Failure(Refusal.Overdrawn) : PolyGlueResult<Attachment, Refusal>.Success(new Attachment("chosen", images[^1]));
+    }
+
     // Keeps the accounts C++ lends, which it retained, and adds one of its own that C++ receives.
     public IReadOnlyList<Account> Team(IReadOnlyList<Account> accounts)
     {

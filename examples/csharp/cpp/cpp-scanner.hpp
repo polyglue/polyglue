@@ -1,11 +1,15 @@
 #ifndef APP_LEDGER_CPP_SCANNER_HPP
 #define APP_LEDGER_CPP_SCANNER_HPP
 
+#include <cstddef>
 #include <cstdint>
 #include <ledger.hpp>
+#include <optional>
 #include <polyglue/data-ref.hpp>
+#include <polyglue/result.hpp>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace app::ledger {
 
@@ -38,6 +42,26 @@ class CppScanner final : public Scanner {
 
     polyglue::DataRef blank(std::int32_t size) override {
         return polyglue::DataRef::allocate(static_cast<std::uint64_t>(size));
+    }
+
+    // Lists the image of an attachment, then the extra image when there is one, all sharing their bytes.
+    std::vector<polyglue::DataRef> bundle(Attachment attachment, std::optional<polyglue::DataRef> extra) override {
+        std::vector<polyglue::DataRef> images{std::move(attachment.image)};
+
+        if (extra) {
+            images.push_back(std::move(*extra));
+        }
+
+        return images;
+    }
+
+    // Picks one image, or refuses an index past the end as a business result.
+    polyglue::Result<polyglue::DataRef, Refusal> pick(std::vector<polyglue::DataRef> images, std::int32_t index) override {
+        if (index < 0 || static_cast<std::size_t>(index) >= images.size()) {
+            return polyglue::Result<polyglue::DataRef, Refusal>::failure(Refusal::Overdrawn);
+        }
+
+        return polyglue::Result<polyglue::DataRef, Refusal>::success(images[static_cast<std::size_t>(index)]);
     }
 
    private:

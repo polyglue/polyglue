@@ -94,19 +94,19 @@ static ::polyglue::Status POLYGLUE_CALL {{ name or ("provide_" ~ operation.funct
     const auto submitted = submit(resultCookie, value);
     const auto released = polyglue_data_release(value);
     return submitted != ::polyglue::Status::Ok ? submitted : released;
-{% elif operation.result.record_element and operation.result.record_element.interface %}
+{% elif operation.result.record_element and (operation.result.record_element.interface or operation.result.record_element.data_ref) %}
 
-    // The managed implementation transferred an owner token for each reference in its list, and the caller retains what it keeps during submit.
+    // The managed implementation transferred an owner token for each item in its list, and the caller retains what it keeps during submit.
     const auto submitted = submit(resultCookie, value);
 
     for (std::uint64_t index = 0; index < value.count; ++index) {
-        polyglue_provider_release(value.items[index]);
+        {{ "polyglue_data_release" if operation.result.record_element.data_ref else "polyglue_provider_release" }}(value.items[index]);
     }
 
     return submitted;
-{% elif operation.result.captures_providers %}
+{% elif operation.result.captures_providers or operation.result.captures_buffers %}
 
-    // The managed implementation transferred owner tokens for the references in its result, and the caller retains what it keeps during submit.
+    // The managed implementation transferred owner tokens for the references and shared bytes in its result, and the caller retains what it keeps during submit.
     const auto submitted = submit(resultCookie, value);
     WordBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(output.data(), 0);
     return submitted;

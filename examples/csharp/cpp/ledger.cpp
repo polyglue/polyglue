@@ -281,6 +281,17 @@ std::string app::ledger::Ledger::auditReceipt() {
     return std::to_string(weight) + " " + std::to_string(receipt[0]) + " " + std::to_string(archived.size()) + " " + std::to_string(archived[0]);
 }
 
+// Hands the C# auditor shared images inside a record, an optional and a list, and reads the ones it returns the same ways.
+std::string app::ledger::Ledger::auditAttachments() {
+    const auto auditor = polyglue::ServiceRegistry::get<Auditor>();
+    const auto front = polyglue::DataRef::copy(std::vector<std::uint8_t>{1, 2});
+    const auto back = polyglue::DataRef::copy(std::vector<std::uint8_t>{3});
+    const auto images = auditor->attach(Attachment{"lunch", front}, back);
+    const auto chosen = auditor->choose(images);
+    const auto empty = auditor->choose({});
+    return std::to_string(images.size()) + " " + std::to_string(images[1].bytes().at(0)) + " " + chosen.value().title + " " + std::to_string(chosen.value().image.size()) + " " + (empty.isSuccess() ? "chosen" : "refused");
+}
+
 // Returns a record of the rates module, which ledger imports.
 app::rates::Rate app::ledger::Ledger::spot(std::string pair) {
     return app::rates::Rate{std::move(pair), 1800, app::rates::Quote::Spot};

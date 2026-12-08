@@ -153,6 +153,24 @@ public sealed unsafe class PolyGlueData : IDisposable
         return new PolyGlueData(PolyGlueDataHandle.Take(token, PolyGlueBridge.DataRetain((PolyGlueToken*)(words + offset), token)));
     }
 
+    // Inside a value, a caller lends the bytes through its call, and a C# implementation that has no call transfers them.
+    internal static void Encode(PolyGlueData data, PolyGlueCall? call, ulong* words, int offset)
+    {
+        if (call is null)
+        {
+            Transfer(data, words, offset);
+            return;
+        }
+
+        call.Lend(data, words, offset);
+    }
+
+    // Inside a value, a C# implementation retains the bytes its caller lent, and a caller adopts the bytes a native call returned.
+    internal static PolyGlueData Decode(ulong* words, int offset, bool retain)
+    {
+        return retain ? Retain(words, offset) : Adopt(words, offset);
+    }
+
     // Hands native code a new owner of the bytes a C# implementation returns, which native code releases.
     internal static void Transfer(PolyGlueData data, ulong* words, int offset)
     {

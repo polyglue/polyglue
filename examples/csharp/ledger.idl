@@ -92,6 +92,12 @@ interface Ticker +cpp {
     async replay(count: int32): Stream<int32>;
 }
 
+/// A scanned receipt with its shared image.
+record Attachment {
+    title: string;
+    image: DataRef;
+}
+
 /// Scans receipt images in C++. It reads and writes the shared bytes C# lends in place and keeps a shared receipt.
 interface Scanner +cpp {
     static create(): Scanner;
@@ -100,6 +106,8 @@ interface Scanner +cpp {
     keep(receipt: DataRef): void;
     kept(): DataRef;
     blank(size: int32): DataRef;
+    bundle(attachment: Attachment, extra: optional<DataRef>): list<DataRef>;
+    pick(images: list<DataRef>, index: int32): Result<DataRef, Refusal>;
 }
 
 /// Reports how far a task got. Returning false stops it.
@@ -132,6 +140,8 @@ interface Auditor +cpp +csharp {
     mark(receipt: MutableDataView): void;
     archive(receipt: DataRef): void;
     archived(): DataRef;
+    attach(attachment: Attachment, extra: optional<DataRef>): list<DataRef>;
+    choose(images: list<DataRef>): Result<Attachment, Refusal>;
 }
 
 /// A C# accountant that C++ calls back for every matching entry.
@@ -258,6 +268,7 @@ interface Ledger +cpp {
     static rosterTeam(): string;
     static framed(title: string): string;
     static auditReceipt(): string;
+    static auditAttachments(): string;
     static spot(pair: string): Rate;
     static convert(cents: int64, rate: Rate): int64;
     static quotes(rates: list<Rate>): list<Quote>;

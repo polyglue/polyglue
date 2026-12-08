@@ -227,9 +227,6 @@ class CsharpProfile:
         if operation.async_contract:
             raise SemanticError("NATIVE_UNSUPPORTED", f"C# passes buffers only in synchronous operations, and {name} is async", self.span)
 
-        if any(item.captures_buffers and not item.buffer for item in types):
-            raise SemanticError("NATIVE_UNSUPPORTED", f"C# passes a buffer only directly, and {name} nests one in another value", self.span)
-
     # A stream item is decoded while its event lives, and a C# implementation would need a stream producer.
     def check_stream(self, interface: NativeInterface, operation: NativeOperation) -> None:
         element = operation.result.stream_element
@@ -399,6 +396,11 @@ class CsharpProfile:
     def native_name(self, operation: NativeOperation, kind: str = "Invoke") -> str:
         return kind + CsharpProfile.pascal(operation.function)
 
+    # A value that holds interface references or shared bytes lends them through a call, transfers them without one and adopts or retains them when read.
+    @staticmethod
+    def holds(native_type: NativeType) -> bool:
+        return native_type.captures_providers or native_type.captures_buffers
+
     # A local name for a present optional, unique within one generated file.
     def local(self) -> str:
         return f"present{next(self.names)}"
@@ -430,7 +432,7 @@ class CsharpProfile:
 
         # The references of a collection are lent through the call, transferred without one, or decided by the call of the codec that holds it.
         if native_type.record_element is not None or native_type.set_key is not None:
-            held = "" if not native_type.captures_providers else ", " + ("call" if dynamic else "null" if transfer else call)
+            held = "" if not CsharpProfile.holds(native_type) else ", " + ("call" if dynamic else "null" if transfer else call)
             return f"PolyGlueCodecs.Write{CsharpProfile.pascal(native_type.c_name)}({value}, {values}, {offset}{held});"
 
         if native_type.boolean:
@@ -448,6 +450,9 @@ class CsharpProfile:
 
         # A caller lends its shared bytes for the call, and a C# implementation hands native code an owner of the DataRef it returns.
         if native_type.buffer:
+            if dynamic:
+                return f"global::PolyGlue.PolyGlueData.Encode({value}, {call}, {words}, {offset});"
+
             return f"global::PolyGlue.PolyGlueData.Transfer({value}, {words}, {offset});" if transfer else f"{call}.Lend({value}, {words}, {offset});"
 
         # A caller's .NET token is linked to a native source that the call lends.
@@ -467,7 +472,7 @@ class CsharpProfile:
 
             return f"{native_type.cpp_name}Binding.Lend({value}, {call}, {words}, {offset});"
 
-        if native_type.record and native_type.captures_providers:
+        if native_type.record and CsharpProfile.holds(native_type):
             return f"{self.codecs(native_type)}.Write{native_type.cpp_name}({value}, {words}, {offset}, {values}, {'null' if transfer else call});"
 
         if native_type.record or native_type.nominal:
@@ -496,7 +501,7 @@ class CsharpProfile:
             return f"PolyGlueLists.{reader}({values}, {offset})"
 
         if native_type.record_element is not None or native_type.set_key is not None:
-            held = "" if not native_type.captures_providers else ", " + ("retain" if dynamic else "true" if retain else "false")
+            held = "" if not CsharpProfile.holds(native_type) else ", " + ("retain" if dynamic else "true" if retain else "false")
             return f"PolyGlueCodecs.Read{CsharpProfile.pascal(native_type.c_name)}({values}, {offset}{held})"
 
         if native_type.boolean:
@@ -526,6 +531,9 @@ class CsharpProfile:
             return f"global::PolyGlue.PolyGlueData.Borrow({words}, {offset})"
 
         if native_type.data_ref:
+            if dynamic:
+                return f"global::PolyGlue.PolyGlueData.Decode({words}, {offset}, retain)"
+
             return f"global::PolyGlue.PolyGlueData.{'Retain' if retain else 'Adopt'}({words}, {offset})"
 
         # A caller takes over a reference a native call returned, and a C# implementation retains one lent for its call.
@@ -539,7 +547,7 @@ class CsharpProfile:
 
             return f"{native_type.cpp_name}Binding.{'Retain' if retain else 'Adopt'}({words}, {offset})"
 
-        if native_type.record and native_type.captures_providers:
+        if native_type.record and CsharpProfile.holds(native_type):
             held = "retain" if dynamic else ("true" if retain else "false")
             return f"{self.codecs(native_type)}.Read{native_type.cpp_name}({words}, {offset}, {values}, {held})"
 
@@ -599,7 +607,7 @@ class CsharpProfile:
         assert key is not None
         name = CsharpProfile.pascal(native_type.c_name)
 
-        held = native_type.captures_providers
+        held = CsharpProfile.holds(native_type)
 
         if native_type.map_value is not None:
             key_type, value_type = self.type(key), self.type(native_type.map_value)
