@@ -215,6 +215,7 @@ PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is 
 | `record Page<T>` | One frozen dataclass per instance, such as `PageProduct` for `Page<Product>`. A `specialize` name is the same class, such as `ProductPage = PageProduct` |
 | `variant` | A base class and one frozen dataclass per case, such as `ShapeCircle(value)` for `Shape.Circle` |
 | `interface` | An abstract base class when Python may implement it, otherwise a class you call |
+| `interface Child : Parent` | `class Child(Parent)`. A received reference is the most derived interface its provider offers, so `isinstance` casts it, and a Python object passed or stored as a `Parent` keeps its `Child` operations. Python can implement `Child` only when it can also implement `Parent` |
 
 Names follow PEP 8: methods, fields and parameters are snake_case, and enum members are `SCREAMING_SNAKE_CASE`. `targets.python.naming` changes them, and `@python.name` renames one declaration. A name that is a Python keyword fails with `PYTHON_NAME_COLLISION`.
 
@@ -235,7 +236,7 @@ summary = Studio.summarize(Order(canvas="sea", count=MAX_CANVASES))
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Async operations, callbacks and streams.
-- Interface inheritance, interface references inside records or optionals, cancellation tokens and weak references.
+- Interface references inside records or optionals, cancellation tokens and weak references.
 - Modules that import other modules.
 
 ## Next steps

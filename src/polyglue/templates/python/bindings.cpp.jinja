@@ -1,5 +1,6 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value %}
 {% set packed = plan.lists or plan.record_lists or plan.keyed %}
+{% macro base_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
@@ -51,11 +52,15 @@ class WordBridge {
 
 {% endfor %}
 {% for interface in plan.interfaces if interface.implementable_in("python") %}
-{% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile, "polyglue_python", interface.identity ~ "." ~ operation.logical_name, packed_lists=packed | length > 0) -}}
+{% for operation in profile.operations(interface) %}
+{# An inherited operation reaches the Python implementation through its own index after the operations the interface declares. #}
+{{ provide(operation, loop.index0, profile, "polyglue_python", profile.operation_label(interface, operation), packed_lists=packed | length > 0, name=none if operation in interface.operations else ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel) -}}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_python_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+{% if interface.ancestors %}
+    {{ base_table(interface, interface.ancestors) }},
+{% endif %}
 {% for operation in interface.operations %}
     {{ ("provide_" ~ operation.function) | camel }},
 {% endfor %}
@@ -107,6 +112,20 @@ class Module {
         return Py_BuildValue("(IN)", static_cast<unsigned int>(status), words.release());
     }
 {% for interface in plan.interfaces %}
+{% if interface.ancestors %}
+
+    // Reports whether a received reference of a base interface also advertises {{ interface.cpp_name }}, so Python makes it the most derived proxy.
+    static PyObject* {{ ("supports_" ~ interface.c_name) | camel }}(PyObject*, PyObject* argument) noexcept {
+        polyglue_token token{};
+
+        if (!polyglue_python::Words::readToken(argument, token)) {
+            return nullptr;
+        }
+
+        const auto status = polyglue_provider_supports(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+        return PyBool_FromLong(status == POLYGLUE_OK ? 1 : 0);
+    }
+{% endif %}
 {% if interface.implementable_in("python") %}
 
     static PyObject* {{ ("bind_" ~ interface.c_name) | camel }}(PyObject*, PyObject* dispatcher) noexcept {
@@ -211,6 +230,9 @@ class Module {
         {"release", Module::release, METH_O, nullptr},
         {"retain", Module::retain, METH_O, nullptr},
 {% for interface in plan.interfaces %}
+{% if interface.ancestors %}
+        {"{{ "supports_" ~ interface.c_name }}", Module::{{ ("supports_" ~ interface.c_name) | camel }}, METH_O, nullptr},
+{% endif %}
 {% if interface.implementable_in("python") %}
         {"{{ "bind_" ~ interface.c_name }}", Module::{{ ("bind_" ~ interface.c_name) | camel }}, METH_O, nullptr},
         {"{{ "service_set_" ~ interface.c_name }}", Module::{{ ("service_set_" ~ interface.c_name) | camel }}, METH_O, nullptr},

@@ -124,6 +124,21 @@ record Page<T> {
 
 specialize Page<Point> as PointPage;
 
+/// A tool of the studio. Every brush and ruler is also a tool.
+interface Tool +cpp +python {
+    name(): string;
+}
+
+/// A tool that paints, implemented in C++ or in Python.
+interface Brush : Tool +cpp +python {
+    paint(stroke: string): string;
+}
+
+/// A tool that only C++ makes, so Python calls it.
+interface Ruler : Tool +cpp {
+    length(): int32;
+}
+
 interface Studio +cpp {
     static create(prefix: string): Studio;
     static store(): Store;
@@ -137,6 +152,10 @@ interface Studio +cpp {
     static reserve(seats: int32): Result<string, SeatError>;
     static settle(outcome: Result<void, string>): string;
     static plot(count: int32): PointPage;
+    static ruler(): Tool;
+    static brush(): Brush;
+    static use(tool: Tool): string;
+    static useService(): string;
     static measure(page: Page<Point>): int32;
     static review(reservation: Reservation): Reservation;
     greet(name: string): string;

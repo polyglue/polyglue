@@ -7,7 +7,40 @@ import sys
 import types
 import uuid
 
-from atelier.api import DEFAULT_MOOD, FRAMES, LARGEST, MAX_CANVASES, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, SCALE, SIZES, STAMP, WELCOME, Booking, Guest, Inventory, Mood, Order, PagePoint, Point, PointPage, Printer, Profile, Reservation, SeatError, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
+from atelier.api import (
+    DEFAULT_MOOD,
+    FRAMES,
+    LARGEST,
+    MAX_CANVASES,
+    NO_DISCOUNT,
+    NO_SIZES,
+    OPEN_ON_SUNDAY,
+    SCALE,
+    SIZES,
+    STAMP,
+    WELCOME,
+    Booking,
+    Brush,
+    Guest,
+    Inventory,
+    Mood,
+    Order,
+    PagePoint,
+    Point,
+    PointPage,
+    Printer,
+    Profile,
+    Reservation,
+    Ruler,
+    SeatError,
+    ShapeCircle,
+    ShapeEmpty,
+    ShapeLabel,
+    Sharing,
+    Store,
+    Studio,
+    Tool,
+)
 from atelier_app import PythonPrinter
 from framing.api import Frame
 from polyglue_support.duration import PolyGlueDuration
@@ -237,6 +270,31 @@ class AtelierChecks:
         Check.require(PointPage is PagePoint and isinstance(page, PointPage) and page == PointPage(items=(Point(0, 0), Point(1, 1), Point(2, 2)), total=30), "The specialize name is the instance class")
         Check.require(Studio.measure(PointPage(items=[Point(1, 2)], total=4)) == 7, "A generic instance crosses from Python")
 
+    # A derived interface subclasses its base. A received reference is the most derived interface its provider advertises, and a Python brush passed or stored as a tool keeps its brush view.
+    @staticmethod
+    def inheritance() -> None:
+        ruler = Studio.ruler()
+        Check.require(isinstance(ruler, Ruler) and ruler.name() == "ruler" and ruler.length() == 30, "A C++ ruler returned as a tool is a Ruler")
+        brush = Studio.brush()
+        Check.require(isinstance(brush, Brush) and isinstance(brush, Tool) and brush.name() == "sable" and brush.paint("dot") == "sable dot", "A C++ brush answers its own and its inherited operations")
+        Check.require(Studio.use(brush) == "sable wave" and Studio.use(ruler) == "ruler", "A received reference passed back as a tool keeps its provider")
+
+        class PythonBrush(Brush):
+            def name(self) -> str:
+                return "python"
+
+            def paint(self, stroke: str) -> str:
+                return f"python {stroke}"
+
+        class PythonTool(Tool):
+            def name(self) -> str:
+                return "pencil"
+
+        Check.require(Studio.use(PythonBrush()) == "python wave" and Studio.use(PythonTool()) == "pencil", "A Python brush passed as a tool casts down in C++")
+        ServiceRegistry.set(Tool, PythonBrush())
+        Check.require(Studio.use_service() == "python wave", "A Python brush stored in the tool slot casts down in C++")
+        ServiceRegistry.clear(Tool)
+
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod
     def times() -> None:
@@ -283,6 +341,7 @@ class AtelierChecks:
         AtelierChecks.collections()
         AtelierChecks.results()
         AtelierChecks.generics()
+        AtelierChecks.inheritance()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

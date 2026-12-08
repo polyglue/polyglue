@@ -99,6 +99,10 @@ class PythonProfile:
         if interface.implementable_in("python"):
             self.check_generated(f"{interface.cpp_name}Proxy", names)
 
+        # A Python class that implements a derived interface also implements its bases, so every base must be one Python may implement.
+        if interface.implementable_in("python") and any(not ancestor.implementable_in("python") for ancestor in interface.ancestors):
+            raise self.unsupported(f"Python can implement {interface.cpp_name} only when it can also implement every interface it inherits")
+
         for operation in (*interface.operations, *interface.statics):
             if operation.async_contract is not None:
                 raise self.unsupported(f"Python async operations are not implemented yet: {interface.cpp_name}.{operation.cpp_name}")
@@ -208,7 +212,6 @@ class PythonProfile:
     def proxy(interface: NativeInterface) -> str:
         return f"{interface.cpp_name}Proxy" if interface.implementable_in("python") else interface.cpp_name
 
-    # A hint that names a generated class is a string, because Python 3.12 evaluates annotations when it defines a function or class, before a later or enclosing class exists.
     # A hint that names a declaration of the module is quoted, because a dataclass evaluates its annotations before later declarations exist.
     @staticmethod
     def type_hint(native_type: NativeType) -> str:
@@ -394,6 +397,36 @@ class PythonProfile:
                 codecs.setdefault(native_type.c_name, layout)
 
         return list(codecs.values())
+
+    # The operations a provider of an interface answers: its own, then those it inherits, nearest base first.
+    @staticmethod
+    def operations(interface: NativeInterface) -> tuple[NativeOperation, ...]:
+        return interface.operations + tuple(operation for ancestor in interface.ancestors for operation in ancestor.operations)
+
+    # The operations a class declares itself. A call-only class over a base Python implements has no inherited calls, so it declares them too.
+    @staticmethod
+    def class_operations(interface: NativeInterface) -> tuple[NativeOperation, ...]:
+        if interface.ancestors and not interface.implementable_in("python") and interface.ancestors[0].implementable_in("python"):
+            return PythonProfile.operations(interface)
+
+        return interface.operations
+
+    # An inherited operation keeps the identity of the interface that declares it in its error details.
+    @staticmethod
+    def operation_label(interface: NativeInterface, operation: NativeOperation) -> str:
+        declaring = next(owner for owner in (interface, *interface.ancestors) if operation in owner.operations)
+        return f"{declaring.identity}.{operation.logical_name}"
+
+    # The interfaces of the module that derive from an interface, deepest first, so a received reference becomes the most derived proxy its provider advertises.
+    @staticmethod
+    def derived(plan: NativePlan, interface: NativeInterface) -> list[NativeInterface]:
+        derived = [other for other in plan.interfaces if any(ancestor.c_name == interface.c_name for ancestor in other.ancestors)]
+        return sorted(derived, key=lambda other: (-len(other.ancestors), other.cpp_name))
+
+    # The derived interfaces Python implements, so a Python object passed as a base binds as the most derived interface it implements and every operation reaches the other language.
+    @staticmethod
+    def bound(plan: NativePlan, interface: NativeInterface) -> list[NativeInterface]:
+        return [other for other in PythonProfile.derived(plan, interface) if other.implementable_in("python")]
 
     @staticmethod
     def array_code(element: NativeType) -> str:

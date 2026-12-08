@@ -109,6 +109,40 @@ int32_t atelier::Studio::measure(Page<Point> page) {
     return sum;
 }
 
+// A ruler and a brush made in C++. Python receives the ruler as a Tool and the brush as a Brush.
+class CppRuler final : public atelier::Ruler {
+   public:
+    std::string name() override { return "ruler"; }
+    int32_t length() override { return 30; }
+};
+
+class CppBrush final : public atelier::Brush {
+   public:
+    std::string name() override { return "sable"; }
+    std::string paint(std::string stroke) override { return "sable " + stroke; }
+};
+
+std::shared_ptr<atelier::Tool> atelier::Studio::ruler() {
+    return std::make_shared<CppRuler>();
+}
+
+std::shared_ptr<atelier::Brush> atelier::Studio::brush() {
+    return std::make_shared<CppBrush>();
+}
+
+// Casts a tool down to a brush, so a Python brush passed as a tool keeps its derived view.
+std::string atelier::Studio::use(std::shared_ptr<Tool> tool) {
+    if (auto brush = Brush::cast(tool)) {
+        return brush->paint("wave");
+    }
+
+    return tool->name();
+}
+
+std::string atelier::Studio::useService() {
+    return use(polyglue::ServiceRegistry::get<Tool>());
+}
+
 int32_t atelier::Studio::alive() {
     return CppStudio::alive();
 }

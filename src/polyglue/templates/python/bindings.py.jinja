@@ -210,14 +210,20 @@ def polyglue_read_{{ packed.c_name }}(data: bytes | None) -> {{ profile.type_hin
 {% for interface in plan.interfaces %}
 {% set implementable = interface.implementable_in("python") %}
 {% set pure = interface.pure_static %}
-
-
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}class {{ interface.cpp_name }}{% if implementable %}(abc.ABC){% elif not pure %}(polyglue_reference.NativeReference){% endif %}:
-{% if not implementable and not pure %}
-    def __init__(self, token: polyglue_reference.Token, owned: bool) -> None:
-        super().__init__(token, owned, polyglue_native().release)
+{% set base = interface.ancestors[0] if interface.ancestors else none %}
+{% if base %}
+{% set bases = base.cpp_name if implementable or not base.implementable_in("python") else base.cpp_name ~ ", polyglue_reference.NativeReference" %}
+{% else %}
+{% set bases = "abc.ABC" if implementable else "polyglue_reference.NativeReference" if not pure else "" %}
 {% endif %}
-{% for operation in interface.operations %}
+
+
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}class {{ interface.cpp_name }}{% if bases %}({{ bases }}){% endif %}:
+{% if not implementable and not pure and not (base and not base.implementable_in("python")) %}
+    def __init__(self, token: polyglue_reference.Token, owned: bool) -> None:
+        polyglue_reference.NativeReference.__init__(self, token, owned, polyglue_native().release)
+{% endif %}
+{% for operation in profile.class_operations(interface) %}
 
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{% if implementable %}    @abc.abstractmethod
     def {{ signature(operation, true) }}: ...
@@ -231,14 +237,14 @@ def polyglue_read_{{ packed.c_name }}(data: bytes | None) -> {{ profile.type_hin
     def {{ signature(operation, false) }}:
 {{ call(operation, false) | indent(8, first=true) }}
 {% endfor %}
-{% if not interface.operations and not interface.statics %}
+{% if not profile.class_operations(interface) and not interface.statics and not (not implementable and not pure and not (base and not base.implementable_in("python"))) %}
     pass
 {% endif %}
 {% if not pure %}
 {% if implementable %}
 
 
-class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, polyglue_reference.NativeReference):
+class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, {{ base.cpp_name ~ "Proxy" if base else "polyglue_reference.NativeReference" }}):
     def __init__(self, token: polyglue_reference.Token, owned: bool) -> None:
         polyglue_reference.NativeReference.__init__(self, token, owned, polyglue_native().release)
 {% for operation in interface.operations %}
@@ -251,7 +257,7 @@ class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, polyglue_reference
 def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None]], tuple[list[int], list[bytes | None]]]:
     def dispatch(operation: int, words: list[int], values: list[bytes | None]) -> tuple[list[int], list[bytes | None]]:
         exchange = polyglue_exchange.Exchange(polyglue_native().release)
-{% for operation in interface.operations %}
+{% for operation in profile.operations(interface) %}
 
         if operation == {{ loop.index0 }}:
             {{ "result = " if operation.result.c_name != "void" else "" }}implementation.{{ operation.cpp_name }}({% for argument, offset in profile.fields(operation) %}{{ profile.decode(argument.type, offset | string, false) }}{% if not loop.last %}, {% endif %}{% endfor %})
@@ -271,6 +277,14 @@ def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_na
 
 
 def polyglue_receive_{{ interface.c_name }}(token: polyglue_reference.Token, owned: bool) -> {{ interface.cpp_name }}:
+{% for derived in profile.derived(plan, interface) %}
+{% if loop.first %}
+    # A received reference becomes the most derived interface its provider advertises, so isinstance reaches it.
+{% endif %}
+    if polyglue_native().{{ "supports_" ~ derived.c_name }}(token):
+        return {{ profile.proxy(derived) }}(token, owned)
+
+{% endfor %}
     return {{ profile.proxy(interface) }}(token, owned)
 
 
@@ -278,13 +292,13 @@ def polyglue_receive_{{ interface.c_name }}(token: polyglue_reference.Token, own
 def polyglue_lend_{{ interface.c_name }}(value: object, exchange: polyglue_exchange.Exchange) -> list[int]:
     if isinstance(value, {{ interface.cpp_name }}) and isinstance(value, polyglue_reference.NativeReference):
         return list(value.polyglue_token)
-{% if implementable %}
+{% for bound in profile.bound(plan, interface) + ([interface] if implementable else []) %}
 
-    if isinstance(value, {{ interface.cpp_name }}):
-        status, token = polyglue_native().{{ "bind_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(value))
+    if isinstance(value, {{ bound.cpp_name }}):
+        status, token = polyglue_native().{{ "bind_" ~ bound.c_name }}(polyglue_dispatch_{{ bound.c_name }}(value))
         polyglue_error.PolyGlueError.check(status)
         return list(exchange.keep(token))
-{% endif %}
+{% endfor %}
 
     raise TypeError(f"Expected {{ interface.cpp_name }}, got {type(value).__name__}")
 
@@ -295,13 +309,13 @@ def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_e
         status, token = polyglue_native().retain(value.polyglue_token)
         polyglue_error.PolyGlueError.check(status)
         return list(token)
-{% if implementable %}
+{% for bound in profile.bound(plan, interface) + ([interface] if implementable else []) %}
 
-    if isinstance(value, {{ interface.cpp_name }}):
-        status, token = polyglue_native().{{ "bind_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(value))
+    if isinstance(value, {{ bound.cpp_name }}):
+        status, token = polyglue_native().{{ "bind_" ~ bound.c_name }}(polyglue_dispatch_{{ bound.c_name }}(value))
         polyglue_error.PolyGlueError.check(status)
         return list(token)
-{% endif %}
+{% endfor %}
 
     raise TypeError(f"Expected {{ interface.cpp_name }}, got {type(value).__name__}")
 
@@ -320,6 +334,17 @@ def polyglue_service_set_{{ interface.c_name }}(implementation: object) -> None:
 
     if not isinstance(implementation, {{ interface.cpp_name }}):
         raise TypeError(f"Expected {{ interface.cpp_name }}, got {type(implementation).__name__}")
+{% for bound in profile.bound(plan, interface) %}
+
+    # An implementation of a derived interface is stored as that interface, so a caller of the slot can cast it down.
+    if isinstance(implementation, {{ bound.cpp_name }}):
+        status, token = polyglue_native().{{ "bind_" ~ bound.c_name }}(polyglue_dispatch_{{ bound.c_name }}(implementation))
+        polyglue_error.PolyGlueError.check(status)
+        stored = polyglue_native().{{ "service_put_" ~ interface.c_name }}(token)
+        released = polyglue_native().release(token)
+        polyglue_error.PolyGlueError.check(stored if stored != polyglue_status.PolyGlueStatus.OK else released)
+        return
+{% endfor %}
 
     polyglue_error.PolyGlueError.check(polyglue_native().{{ "service_set_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(implementation)))
 {% else %}
