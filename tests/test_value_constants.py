@@ -10,6 +10,7 @@ const Blob: bytes = [97, 0, 255];
 const Empty: bytes = [];
 const Nothing: optional<int32> = null;
 const Some: optional<int32> = 5;
+const Offset: optional<int16> = -3;
 const Rate: optional<float64> = -0.0;
 const Low: optional<int64> = -9223372036854775808;
 const Label: optional<string> = "x";
@@ -40,6 +41,7 @@ def test_optional_and_bytes_constants_keep_exact_values_in_c_and_cpp(tmp_path):
     assert "inline const ::std::vector<::std::uint8_t> BLOB = ::std::vector<::std::uint8_t>{UINT8_C(97), UINT8_C(0), UINT8_C(255)};" in cpp
     assert "inline const ::std::vector<::std::uint8_t> EMPTY = ::std::vector<::std::uint8_t>{};" in cpp
     assert "inline constexpr ::std::optional<int32_t> NOTHING{};" in cpp and "inline constexpr ::std::optional<int32_t> SOME{ INT32_C(5) };" in cpp
+    assert "inline constexpr ::std::optional<int16_t> OFFSET{ static_cast<int16_t>(INT16_C(-3)) };" in cpp
     assert 'inline const ::std::optional<::std::string> LABEL{ ::std::string("x", 1) };' in cpp and "#include <optional>" in cpp
 
 
