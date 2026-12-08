@@ -1,0 +1,18 @@
+record Item {
+    name: string;
+    grams: int32;
+}
+
+enum Measure {
+    Gram = 1,
+    Piece = 2,
+}
+
+flags Diet {
+    Vegan = 1,
+    Gluten = 2,
+}
+
+interface Scale {
+    weigh(item: Item): int32;
+}

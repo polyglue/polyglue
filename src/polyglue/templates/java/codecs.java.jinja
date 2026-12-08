@@ -10,14 +10,14 @@ final class PolyGlueCodecs {
 {% if record.type.variant %}
 
     // A variant crosses as the index of its case followed by the case's value.
-    static {{ record.type.cpp_name }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
+    static {{ profile.type(record.type) }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
         switch ((int) words[offset]) {
 {% for case in record.fields %}
             case {{ loop.index0 }}:
 {% if case.type.c_name == "void" %}
-                return {{ record.type.cpp_name }}.{{ case.cpp_name }}.INSTANCE;
+                return {{ profile.type(record.type) }}.{{ case.cpp_name }}.INSTANCE;
 {% else %}
-                return new {{ record.type.cpp_name }}.{{ case.cpp_name }}({{ profile.decode(case.type, "words", "offset + 1", "references") }});
+                return new {{ profile.type(record.type) }}.{{ case.cpp_name }}({{ profile.decode(case.type, "words", "offset + 1", "references") }});
 {% endif %}
 {% endfor %}
             default:
@@ -25,15 +25,15 @@ final class PolyGlueCodecs {
         }
     }
 
-    static void {{ profile.codec("write", record.type) }}({{ record.type.cpp_name }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{{ exchange }}) {
+    static void {{ profile.codec("write", record.type) }}({{ profile.type(record.type) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{{ exchange }}) {
 {% for case in record.fields %}
 {% if case.type.c_name == "void" %}
-        if (value instanceof {{ record.type.cpp_name }}.{{ case.cpp_name }}) {
+        if (value instanceof {{ profile.type(record.type) }}.{{ case.cpp_name }}) {
             words[offset] = {{ loop.index0 }}L;
             return;
         }
 {% else %}
-        if (value instanceof {{ record.type.cpp_name }}.{{ case.cpp_name }} item) {
+        if (value instanceof {{ profile.type(record.type) }}.{{ case.cpp_name }} item) {
             words[offset] = {{ loop.index0 }}L;
             {{ profile.encode(case.type, "item.value()", "words", "offset + 1", "references", "failure") }}
             return;
@@ -45,11 +45,11 @@ final class PolyGlueCodecs {
     }
 {% else %}
 
-    static {{ record.type.cpp_name }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
-        return new {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "references") }}{% if not loop.last %}, {% endif %}{% endfor %});
+    static {{ profile.type(record.type) }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
+        return new {{ profile.type(record.type) }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "references") }}{% if not loop.last %}, {% endif %}{% endfor %});
     }
 
-    static void {{ profile.codec("write", record.type) }}({{ record.type.cpp_name }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{{ exchange }}) {
+    static void {{ profile.codec("write", record.type) }}({{ profile.type(record.type) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{{ exchange }}) {
         polyglue.support.Values.require(value);
 {% for field, offset in profile.layout.fields(record.fields) %}
         {{ profile.encode(field.type, "value." ~ field.cpp_name ~ "()", "words", "offset + " ~ offset, "references", "failure") }}

@@ -1,6 +1,8 @@
 module:
   name: ledger
 sources: [ledger.idl]
+dependencies:
+  pantry: {path: pantry/module.yaml}
 targets:
   cpp:
     namespace: app::ledger

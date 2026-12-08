@@ -1,3 +1,5 @@
+import pantry.{Item, Measure, Diet, Scale};
+
 /// How much a member may spend.
 enum Tier {
     Basic = 0,
@@ -286,4 +288,22 @@ interface Darkroom +cpp {
     blank(size: int32): DataRef;
     measure(snapshot: Snapshot): int64;
     develop(label: string): Snapshot;
+}
+
+/// A portion of a pantry item, so Java passes the records, enums and flags of another module.
+record Portion {
+    item: Item;
+    measure: Measure;
+    diet: Diet;
+    extras: list<Item>;
+    spare: optional<Item>;
+}
+
+/// The kitchen receives and returns the declarations of the pantry module.
+interface Kitchen +cpp {
+    static create(): Kitchen;
+    cook(portion: Portion): Portion;
+    weigh(scale: Scale, item: Item): int32;
+    scale(): Scale;
+    swap(measures: list<Measure>): list<Measure>;
 }

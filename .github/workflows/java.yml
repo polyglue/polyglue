@@ -62,9 +62,11 @@ jobs:
           mkdir -p "$work"
           uv run --locked polyglue generate --target java --config examples/java/module.yaml --output "$work/java"
           uv run --locked polyglue generate --target cpp --config examples/java/module.yaml --output "$work/cpp"
-          cmake -S examples/java -B "$work/native" -DPOLYGLUE_LEDGER_JAVA_BUNDLE="$work/java" -DPOLYGLUE_LEDGER_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+          uv run --locked polyglue generate --target java --config examples/java/pantry/module.yaml --output "$work/pantry-java"
+          uv run --locked polyglue generate --target cpp --config examples/java/pantry/module.yaml --output "$work/pantry-cpp"
+          cmake -S examples/java -B "$work/native" -DPOLYGLUE_LEDGER_JAVA_BUNDLE="$work/java" -DPOLYGLUE_LEDGER_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_PANTRY_JAVA_BUNDLE="$work/pantry-java" -DPOLYGLUE_PANTRY_CPP_BUNDLE="$work/pantry-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          result=$(examples/java/gradlew --no-daemon --project-dir examples/java -PpolyglueLedgerJavaBundle="$work/java" -PpolyglueLibraryPath="$work/native/lib" run checkMissingBinary)
+          result=$(examples/java/gradlew --no-daemon --project-dir examples/java -PpolyglueLedgerJavaBundle="$work/java" -PpolygluePantryJavaBundle="$work/pantry-java" -PpolyglueLibraryPath="$work/native/lib" run checkMissingBinary)
           printf '%s\n' "$result"
           printf '%s\n' "$result" | grep -Fq 'Java values, collections, interfaces, statics, services and async passed'
           printf '%s\n' "$result" | grep -Eq 'Missing app binary reported: PolyGlue could not load the app binary (libledger_native\.(so|dylib)|ledger_native\.dll)'

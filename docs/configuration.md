@@ -112,6 +112,7 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.objc.swift_names.remove_prefix` | `true` | Drop the Objective-C class prefix and the naming prefix from the Swift type names. `false` keeps them. |
 | `targets.objc.swift_names.remove_suffix` | `true` | Drop the naming suffix, such as `Protocol` from `targets.objc.naming`, from the Swift type names. `false` keeps it. An explicit `@objc.name` is never shortened. |
 | `targets.java.package` | The module name in snake_case | Java package. It cannot start with `java` or `kotlin`. |
+| `targets.java.include_prefix` | None | Writes the C header of the Java bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Java. |
 | `targets.kotlin.package` | The module name in snake_case, or the Java package plus `.kotlin` when the module also declares Java | Kotlin package. It cannot start with `java` or `kotlin`. |
 | `targets.kotlin.min_sdk` | `26` | The lowest Android API level the generated Kotlin runs on, at least 21. Dates, timestamps and durations use `java.time`, which needs 26. |
 | `targets.kotlin.include_prefix` | None | Writes the C header of the Kotlin bundle as `include/<prefix>/<module>.h`. Required when another module imports this one in Kotlin. |

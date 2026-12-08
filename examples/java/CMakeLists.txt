@@ -3,6 +3,8 @@ project(polyglue_java_example LANGUAGES C CXX)
 
 set(POLYGLUE_LEDGER_JAVA_BUNDLE "" CACHE PATH "Generated Java bundle of examples/java")
 set(POLYGLUE_LEDGER_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of examples/java")
+set(POLYGLUE_PANTRY_JAVA_BUNDLE "" CACHE PATH "Generated Java bundle of examples/java/pantry")
+set(POLYGLUE_PANTRY_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of examples/java/pantry")
 
 add_subdirectory("${POLYGLUE_LEDGER_JAVA_BUNDLE}/support" support)
 include("${POLYGLUE_LEDGER_JAVA_BUNDLE}/support/jni/jni-target.cmake")
@@ -14,13 +16,15 @@ else()
 endif()
 
 add_library(ledger-fixture OBJECT cpp/ledger.cpp "${POLYGLUE_LEDGER_CPP_BUNDLE}/ledger.cpp")
-target_include_directories(ledger-fixture PRIVATE "${POLYGLUE_LEDGER_CPP_BUNDLE}")
+target_include_directories(ledger-fixture PRIVATE "${POLYGLUE_LEDGER_CPP_BUNDLE}" "${POLYGLUE_PANTRY_CPP_BUNDLE}/include")
 target_link_libraries(ledger-fixture PRIVATE polyglue::cpp)
 target_compile_options(ledger-fixture PRIVATE ${polyglue_warnings})
 set_target_properties(ledger-fixture PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 
 # The app binary takes the name the generated support loads, ledger_native by default for the ledger module. The $<0:> expression keeps multi-config generators from adding a configuration folder, so every host finds the library in one place.
-add_library(ledger_native SHARED "${POLYGLUE_LEDGER_JAVA_BUNDLE}/ledger-java.cpp")
+# The ledger module imports the pantry module, so the app binary also carries the pantry glue, and the ledger glue includes the pantry header through its include prefix.
+add_library(ledger_native SHARED "${POLYGLUE_LEDGER_JAVA_BUNDLE}/ledger-java.cpp" "${POLYGLUE_PANTRY_JAVA_BUNDLE}/pantry-java.cpp")
+set_source_files_properties("${POLYGLUE_LEDGER_JAVA_BUNDLE}/ledger-java.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_PANTRY_JAVA_BUNDLE}/include")
 target_link_libraries(ledger_native PRIVATE polyglue::cpp polyglue::jni ledger-fixture)
 target_compile_options(ledger_native PRIVATE ${polyglue_warnings})
 set_target_properties(ledger_native PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>")

@@ -28,6 +28,7 @@ SETTINGS = (
     ConfigSetting("targets.c.prefix", "target", "string", "lowercase snake_case C identifier that is not polyglue and does not start with polyglue_", None, "The module name in snake_case, with `.` replaced by `_`", False, "replace"),
     ConfigSetting("targets.c.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
     ConfigSetting("targets.cpp.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
+    ConfigSetting("targets.java.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
     ConfigSetting("targets.kotlin.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
     ConfigSetting("targets.objc.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),
     ConfigSetting("targets.wasm.include_prefix", "target", "string", "lowercase path of up to eight segments", None, "None", True, "replace"),

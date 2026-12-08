@@ -261,6 +261,26 @@ CompletableFuture<HttpResponse> response = HttpClient.shared().fetch("https://ex
 
 [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) checks `create()` and `shared()` on the C++ bank.
 
+## Modules That Import Other Modules
+
+📄 **IDL · Describe a Kitchen That Uses the Pantry Module**
+
+```idl
+import pantry.{Item, Scale};
+
+interface Kitchen +cpp {
+    weigh(scale: Scale, item: Item): int32;
+}
+```
+
+☕ **Java · Weigh With a Java Scale**
+
+```java
+int weight = Kitchen.create().weigh(item -> item.grams() * 2, new Item("sugar", 5));
+```
+
+The generated Java of the importing module uses `Item` and `Scale` from the package of the `pantry` module, so both modules share one Java type. Generate each module on its own, compile both Java folders into the same app and both `-java.cpp` files into the app binary. Set `targets.java.include_prefix` in the imported module, so the native code of the importing module can include its header from `include/<prefix>`. The binding classes of a module are public only so an importing module can reach them, and they are not part of the API. [examples/java](../../examples/java) imports [examples/java/pantry](../../examples/java/pantry).
+
 ## Errors
 
 A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `details()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
@@ -274,7 +294,6 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - Java implementations and callbacks that receive buffers, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
 - Java implementations of operations that return streams, and streams from async operations.
 - Java implementations of async operations that take a `CancellationToken`, because their own future already observes cancellation.
-- Imports from other modules.
 - References to interfaces with async operations that Java implements. An interface Java only calls crosses as a reference.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

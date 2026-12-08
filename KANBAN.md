@@ -5515,6 +5515,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-07: Java subscribes to streams as `Flow.Publisher`, and the shared JNI glue copies text and list stream items from their views, proven by the `Kennel` checks of `examples/java` in the Java workflow.
 - 2026-12-07: Java lends `PolyGlueData` buffers without copying, adopts `DataRef` results and carries them in records, proven by the `Darkroom` checks of `examples/java` in the Java workflow.
 - 2026-12-07: Java notifies and observes service slots through `ServiceRegistry.notify` and `ServiceRegistry.observe`, proven by the observation checks of `examples/java` in the Java workflow.
+- 2026-12-07: Java generates modules that import other modules, with `targets.java.include_prefix`, proven by the `Kitchen` checks of `examples/java` over `examples/java/pantry` in the Java workflow.
 
 #### Acceptance criteria
 

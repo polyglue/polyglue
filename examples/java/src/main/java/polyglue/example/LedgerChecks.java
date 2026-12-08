@@ -22,6 +22,12 @@ import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clinic;
 import polyglue.example.ledger.Darkroom;
 import polyglue.example.ledger.Kennel;
+import polyglue.example.ledger.Kitchen;
+import polyglue.example.ledger.Portion;
+import polyglue.example.pantry.Diet;
+import polyglue.example.pantry.Item;
+import polyglue.example.pantry.Measure;
+import polyglue.example.pantry.Scale;
 import polyglue.example.ledger.Snapshot;
 import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Decline;
@@ -76,6 +82,7 @@ public final class LedgerChecks {
             verifyCancellation();
             verifyStreams();
             verifyBuffers();
+            verifyImports();
             verifyReferences();
             verifyRelease();
             verifyServices();
@@ -315,6 +322,21 @@ public final class LedgerChecks {
 
         Snapshot developed = darkroom.develop("dog");
         check("dog".equals(developed.label()) && developed.photo().size() == 4, "A record result adopts its DataRef");
+    }
+
+    // The ledger module imports the pantry module, so Java passes its records, enums, flags and interfaces through ledger operations in both directions.
+    private static void verifyImports() {
+        Kitchen kitchen = Kitchen.create();
+        Item flour = new Item("flour", 100);
+        Item sugar = new Item("sugar", 5);
+        Portion cooked = kitchen.cook(new Portion(flour, Measure.Gram, Diet.Vegan, List.of(sugar), null));
+        check(cooked.item().equals(new Item("flour", 200)) && cooked.measure() == Measure.Piece, "An imported record and enum cross both ways");
+        check(cooked.diet().equals(Diet.Vegan.or(Diet.Gluten)) && cooked.spare().equals(sugar) && cooked.extras().equals(List.of(sugar, new Item("flour", 200))), "Imported flags, optionals and lists cross both ways");
+
+        Scale scale = kitchen.scale();
+        check(scale.weigh(flour) == 105 && kitchen.weigh(scale, flour) == 1050, "A C++ implementation of an imported interface reaches Java and returns");
+        check(kitchen.weigh(item -> item.grams() * 2, sugar) == 100, "A Java implementation of an imported interface reaches C++");
+        check(kitchen.swap(List.of(Measure.Gram, Measure.Piece)).equals(List.of(Measure.Piece, Measure.Gram)), "Lists of imported enums cross both ways");
     }
 
     private static void verifyReferences() {

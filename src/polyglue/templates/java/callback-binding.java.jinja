@@ -3,9 +3,9 @@
 
 {% set invoke = interface.operations[0] %}
 {% set returns = invoke.result.c_name != "void" %}
-// A Java lambda becomes a provider that native code calls, and a native callback becomes a lambda that calls it.
+// A Java lambda becomes a provider that native code calls, and a native callback becomes a lambda that calls it. It is public only so the bindings of a module that imports this one can pass callbacks, and it is not part of the API.
 @SuppressWarnings({"unused", "deprecation"})
-final class {{ profile.binding(interface) }} {
+public final class {{ profile.binding(interface) }} {
     private {{ profile.binding(interface) }}() {}
 
     private static polyglue.support.PolyGlueProvider bind({{ interface.cpp_name }} polyglueProvider, polyglue.support.PolyGlueContext polyglueContext) {
@@ -45,7 +45,7 @@ final class {{ profile.binding(interface) }} {
     }
 
     // Lends a lambda for one native call. A proxy lends its own reference, which the exchange holds until the call returns, and a Java lambda gets a provider that the exchange releases after the call, which native code may retain.
-    static long[] lend({{ interface.cpp_name }} value, polyglue.support.PolyGlueExchange exchange) {
+    public static long[] lend({{ interface.cpp_name }} value, polyglue.support.PolyGlueExchange exchange) {
         polyglue.support.Values.require(value);
 
         if (value instanceof Proxy proxy) {
@@ -59,12 +59,12 @@ final class {{ profile.binding(interface) }} {
     }
 
     // A scoped or one-shot callback is a lease that ends with the native call, so the lambda borrows it and a later call fails.
-    static {{ interface.cpp_name }} lease(long[] words, int offset) {
+    public static {{ interface.cpp_name }} lease(long[] words, int offset) {
         return new Proxy(polyglue.support.PolyGlueProvider.lease(words, offset));
     }
 
     // A retained callback keeps its reference until the collector frees the lambda.
-    static {{ interface.cpp_name }} retain(long[] words, int offset) {
+    public static {{ interface.cpp_name }} retain(long[] words, int offset) {
         return new Proxy(polyglue.support.PolyGlueProvider.retain(words, offset));
     }
 

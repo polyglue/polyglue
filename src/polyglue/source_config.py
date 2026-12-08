@@ -45,7 +45,7 @@ TARGET_KEYS = {
     "cpp": {"file_header", "include_prefix", "namespace", "naming"},
     "swift": {"argument_labels", "file_header", "module", "naming"},
     "objc": {"file_header", "include_prefix", "module", "naming", "prefix", "swift_names"},
-    "java": {"file_header", "naming", "package"},
+    "java": {"file_header", "include_prefix", "naming", "package"},
     "kotlin": {"file_header", "include_prefix", "min_sdk", "naming", "package"},
     "dart": {"file_header", "implementations", "include_prefix", "integer_profile", "naming", "package", "web"},
     "wasm": {"file_header", "implementations", "include_prefix", "module", "naming"},
@@ -191,7 +191,7 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     dart_implementations = parse_dart_implementations(document, blocks.get("dart", {}))
     python_package = setting(document, blocks, "python", "package", valid_python_package)
     csharp_namespace = setting(document, blocks, "csharp", "namespace", valid_csharp_namespace)
-    include_prefixes = {target: prefix for target in ("c", "cpp", "kotlin", "wasm", "objc", "dart") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
+    include_prefixes = {target: prefix for target in ("c", "cpp", "java", "kotlin", "wasm", "objc", "dart") if (prefix := setting(document, blocks, target, "include_prefix", valid_include_prefix)) is not None}
     templates = {target: parse_templates(document, block["templates"], target) for target, block in blocks.items() if "templates" in block}
     limits = parse_limits(document, config)
     module_naming = naming_rules(document, config, "naming")

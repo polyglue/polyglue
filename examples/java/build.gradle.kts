@@ -4,6 +4,7 @@ plugins {
 }
 
 val ledgerJavaBundle = file(providers.gradleProperty("polyglueLedgerJavaBundle").get())
+val pantryJavaBundle = file(providers.gradleProperty("polygluePantryJavaBundle").get())
 val libraryPath = file(providers.gradleProperty("polyglueLibraryPath").get())
 
 java {
@@ -14,7 +15,7 @@ java {
 
 sourceSets {
     main {
-        java.srcDirs(ledgerJavaBundle.resolve("java"), ledgerJavaBundle.resolve("support/java"))
+        java.srcDirs(ledgerJavaBundle.resolve("java"), pantryJavaBundle.resolve("java"), ledgerJavaBundle.resolve("support/java"))
     }
 }
 

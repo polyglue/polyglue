@@ -1,0 +1,48 @@
+#ifndef POLYGLUE_EXAMPLE_CPP_KITCHEN_HPP
+#define POLYGLUE_EXAMPLE_CPP_KITCHEN_HPP
+
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "cpp-scale.hpp"
+#include "ledger.hpp"
+
+namespace app::ledger {
+
+// The kitchen receives and returns the records, enums, flags and interfaces of the pantry module.
+class CppKitchen final : public Kitchen {
+   public:
+    Portion cook(Portion portion) override {
+        portion.item.grams *= 2;
+        portion.measure = portion.measure == ::app::pantry::Measure::Gram ? ::app::pantry::Measure::Piece : ::app::pantry::Measure::Gram;
+        portion.diet = portion.diet | ::app::pantry::Diet::Gluten;
+
+        if (!portion.extras.empty()) {
+            portion.spare = portion.extras.front();
+        }
+
+        portion.extras.push_back(portion.item);
+        return portion;
+    }
+
+    std::int32_t weigh(std::shared_ptr<::app::pantry::Scale> scale, ::app::pantry::Item item) override {
+        return scale->weigh(std::move(item)) * 10;
+    }
+
+    std::shared_ptr<::app::pantry::Scale> scale() override {
+        return std::make_shared<CppScale>();
+    }
+
+    std::vector<::app::pantry::Measure> swap(std::vector<::app::pantry::Measure> measures) override {
+        for (auto& measure : measures) {
+            measure = measure == ::app::pantry::Measure::Gram ? ::app::pantry::Measure::Piece : ::app::pantry::Measure::Gram;
+        }
+
+        return measures;
+    }
+};
+
+}  // namespace app::ledger
+
+#endif

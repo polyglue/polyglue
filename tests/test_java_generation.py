@@ -161,18 +161,26 @@ def test_java_rejects_declarations_it_does_not_generate_yet(tmp_path, source, me
     assert error.value.code == "NATIVE_UNSUPPORTED"
 
 
-def test_java_rejects_imports(tmp_path):
+# An importing module names the declarations of a dependency by their Java package, its codecs read the dependency's records under their C names, and it reaches the dependency's public bindings for references.
+def test_java_generates_imports(tmp_path):
     (tmp_path / "domain").mkdir()
-    (tmp_path / "domain/module.yaml").write_text("module: {name: domain}\nsources: [domain.idl]\n", encoding="utf-8")
-    (tmp_path / "domain/domain.idl").write_text("record Point { x: int32; }", encoding="utf-8")
+    (tmp_path / "domain/module.yaml").write_text("module: {name: domain}\nsources: [domain.idl]\ntargets:\n  java: {package: com.example.domain, include_prefix: app/domain}\n", encoding="utf-8")
+    (tmp_path / "domain/domain.idl").write_text("record Point { x: int32; } enum Side { Left = 0, Right = 1, } interface Ruler { measure(point: Point): int32; }", encoding="utf-8")
     config = tmp_path / "module.yaml"
-    config.write_text("module: {name: app}\nsources: [app.idl]\ndependencies:\n  domain: {path: domain/module.yaml}\ntargets:\n  java: {}\n", encoding="utf-8")
-    (tmp_path / "app.idl").write_text("import domain.Point; record Line { start: Point; }", encoding="utf-8")
+    config.write_text("module: {name: app}\nsources: [app.idl]\ndependencies:\n  domain: {path: domain/module.yaml}\ntargets:\n  java: {package: com.example.app}\n", encoding="utf-8")
+    (tmp_path / "app.idl").write_text("import domain.{Point, Side, Ruler}; record Line { start: Point; sides: list<Side>; } interface Board +cpp { draw(line: Line, ruler: Ruler): Line; }", encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="imports another module") as error:
-        Compiler.from_file(config).generate("java", tmp_path / "java")
+    Compiler.from_file(config).generate("java", tmp_path / "java")
+    Compiler.from_file(tmp_path / "domain/module.yaml").generate("java", tmp_path / "domain-java")
+    line = (tmp_path / "java/java/com/example/app/Line.java").read_text(encoding="utf-8")
+    codecs = (tmp_path / "java/java/com/example/app/PolyGlueCodecs.java").read_text(encoding="utf-8")
+    board = (tmp_path / "java/java/com/example/app/BoardBinding.java").read_text(encoding="utf-8")
+    ruler = (tmp_path / "domain-java/java/com/example/domain/RulerBinding.java").read_text(encoding="utf-8")
 
-    assert error.value.code == "NATIVE_UNSUPPORTED"
+    assert "com.example.domain.Point start" in line and "java.util.List<com.example.domain.Side> sides" in line
+    assert "static com.example.domain.Point readDomainPoint(long[] words, int offset)" in codecs and "PolyGlueCodecs.readDomainPoint(words, offset + 0)" in codecs and "com.example.domain.Side.fromRawValue(buffer.getInt())" in codecs
+    assert "com.example.domain.RulerBinding.write(ruler, polyglueExchange)" in board
+    assert "public final class RulerBinding implements polyglue.support.ServiceBinding<Ruler>" in ruler and "public static long[] write(Ruler value, polyglue.support.PolyGlueExchange exchange)" in ruler
 
 
 @pytest.mark.parametrize(

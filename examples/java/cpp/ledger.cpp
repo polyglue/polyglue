@@ -5,6 +5,7 @@
 #include "cpp-clinic.hpp"
 #include "cpp-darkroom.hpp"
 #include "cpp-kennel.hpp"
+#include "cpp-kitchen.hpp"
 #include "cpp-ledger.hpp"
 #include "cpp-packer.hpp"
 #include "cpp-refuge.hpp"
@@ -20,6 +21,10 @@ std::shared_ptr<app::ledger::Clinic> app::ledger::Clinic::create() {
 
 std::shared_ptr<app::ledger::Darkroom> app::ledger::Darkroom::create() {
     return std::make_shared<CppDarkroom>();
+}
+
+std::shared_ptr<app::ledger::Kitchen> app::ledger::Kitchen::create() {
+    return std::make_shared<CppKitchen>();
 }
 
 std::shared_ptr<app::ledger::Kennel> app::ledger::Kennel::create() {

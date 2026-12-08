@@ -35,9 +35,9 @@ return {{ profile.decode(operation.result, "polyglueResult", 0, "polyglueResultB
 {%- endmacro %}
 {% set implementable = profile.implementable(interface) %}
 
-// Connects {{ interface.cpp_name }} to the native runtime: the service slot, the proxies of other languages' implementations and the provider of Java implementations.
+// Connects {{ interface.cpp_name }} to the native runtime: the service slot, the proxies of other languages' implementations and the provider of Java implementations. It is public only so the bindings of a module that imports this one can pass references, and it is not part of the API.
 @SuppressWarnings({"unused", "deprecation"})
-final class {{ profile.binding(interface) }}{% if not interface.pure_static %} implements polyglue.support.ServiceBinding<{{ interface.cpp_name }}>{% endif %} {
+public final class {{ profile.binding(interface) }}{% if not interface.pure_static %} implements polyglue.support.ServiceBinding<{{ interface.cpp_name }}>{% endif %} {
     private {{ profile.binding(interface) }}() {}
 {% if not interface.pure_static %}
 
@@ -144,13 +144,13 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
 {% if not interface.pure_static %}
 
     // Reads a reference as the exchange says: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
-    static {{ interface.cpp_name }} read(long[] words, int offset, polyglue.support.PolyGlueExchange exchange) {
+    public static {{ interface.cpp_name }} read(long[] words, int offset, polyglue.support.PolyGlueExchange exchange) {
         polyglue.support.PolyGlueProvider owner = exchange.isImplementation() ? polyglue.support.PolyGlueProvider.retain(words, offset) : polyglue.support.PolyGlueProvider.adopt(words, offset);
         return new Proxy(owner{% if interface.has_async %}, polyglue.support.ServiceRegistry.context(){% endif %});
     }
 
     // Writes a reference as the exchange says: a caller lends it until the call returns, holding a proxy's owner so the collector keeps it, and an implementation transfers an owner token for its result.
-    static long[] write({{ interface.cpp_name }} value, polyglue.support.PolyGlueExchange exchange) {
+    public static long[] write({{ interface.cpp_name }} value, polyglue.support.PolyGlueExchange exchange) {
         polyglue.support.Values.require(value);
 
         if (value instanceof polyglue.support.PolyGlueReference) {

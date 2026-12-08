@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from jinja2 import Environment
 
 from polyglue.instance_naming import InstanceNaming
@@ -57,12 +59,12 @@ RESERVED_MEMBERS = {"clone", "equals", "finalize", "getClass", "hashCode", "noti
 class JavaProfile(KotlinProfile):
     language = "java"
 
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, header: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: "Mapping[tuple[str, ...], JavaProfile] | None" = None, header: str | None = None) -> None:
         self.check_aliases(plan, span)
         plan = InstanceNaming.plan(plan, self.alias_names(plan))
         self.check_plan(plan, span)
         self.check_names(plan, span)
-        super().__init__(plan, span, package=package, min_sdk=JAVA_TIME_SDK, header=header)
+        super().__init__(plan, span, package=package, min_sdk=JAVA_TIME_SDK, imports=imports, header=header)
         self.package_declaration = self.package
 
     # The first Java backend covers values, interfaces and service slots. The other declarations fail before any output instead of producing code that cannot compile.
@@ -160,7 +162,8 @@ class JavaProfile(KotlinProfile):
         plan = InstanceNaming.plan(plan, self.alias_names(plan))
         directory = "java/" + self.package.replace(".", "/")
         members = plan.enum_member_names
-        files = {f"{module_file_stem(plan.module)}-java.cpp": environment.get_template("kotlin/bindings.cpp.jinja").render(plan=plan, profile=self).encode("utf-8")}
+        composites = self.merge(plan, self.imports)
+        files = {f"{module_file_stem(plan.module)}-java.cpp": environment.get_template("kotlin/bindings.cpp.jinja").render(plan=composites, profile=self).encode("utf-8")}
 
         for definition in plan.enums:
             template = environment.get_template("java/flags.java.jinja" if definition.flags else "java/enum.java.jinja")
@@ -173,8 +176,9 @@ class JavaProfile(KotlinProfile):
         if plan.constants:
             files[f"{directory}/{self.constants}.java"] = environment.get_template("java/constants.java.jinja").render(plan=plan, profile=self, members=members).encode("utf-8")
 
-        if plan.records or plan.optionals or plan.arrays or plan.keyed or plan.results or self.record_lists(plan):
-            files[f"{directory}/PolyGlueCodecs.java"] = environment.get_template("java/codecs.java.jinja").render(plan=plan, profile=self).encode("utf-8")
+        # Java has no visibility across packages short of public, so the codecs of a package also read and write the records of every module it imports, each named after its C name.
+        if composites.records or composites.optionals or composites.arrays or composites.keyed or composites.results or self.record_lists(composites):
+            files[f"{directory}/PolyGlueCodecs.java"] = environment.get_template("java/codecs.java.jinja").render(plan=composites, profile=self).encode("utf-8")
 
         if plan.streams:
             files[f"{directory}/PolyGlueStreams.java"] = environment.get_template("java/streams.java.jinja").render(plan=plan, profile=self).encode("utf-8")
@@ -233,7 +237,7 @@ class JavaProfile(KotlinProfile):
             return "java.lang.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "byte[]"
 
         if native_type.record or native_type.nominal or native_type.interface:
-            return native_type.cpp_name
+            return self.qualified(native_type, native_type.cpp_name)
 
         if native_type.temporal:
             return TEMPORAL_TYPES[native_type.temporal][0]
@@ -254,9 +258,8 @@ class JavaProfile(KotlinProfile):
     def result_type(self, native_type: NativeType, asynchronous: bool) -> str:
         return f"java.util.concurrent.CompletableFuture<{self.boxed(native_type)}>" if asynchronous else self.type(native_type)
 
-    @staticmethod
-    def codec(prefix: str, native_type: NativeType) -> str:
-        return f"{prefix}{native_type.cpp_name}" if native_type.record else camel_from_snake(f"{prefix}_{native_type.c_name}")
+    def codec(self, prefix: str, native_type: NativeType) -> str:
+        return f"{prefix}{native_type.cpp_name}" if native_type.record and self.owner(native_type) is None else camel_from_snake(f"{prefix}_{native_type.c_name}")
 
     # The statement that puts one element of a scalar array into the buffer of its codec.
     @staticmethod
@@ -270,14 +273,13 @@ class JavaProfile(KotlinProfile):
         return ARRAY_PUTS[element.c_name]
 
     # The expression that reads one element of a scalar array from the buffer of its codec.
-    @staticmethod
-    def array_get(element: NativeType) -> str:
+    def array_get(self, element: NativeType) -> str:
         if element.boolean:
             return "polyglue.support.Values.decodeBoolean(buffer.get())"
 
         if element.nominal:
             conversion = "fromBits" if element.nominal == "flags" else "fromRawValue"
-            return f"{element.cpp_name}.{conversion}(buffer.getInt())"
+            return f"{self.qualified(element, element.cpp_name)}.{conversion}(buffer.getInt())"
 
         return ARRAY_GETS[element.c_name]
 
@@ -435,7 +437,7 @@ class JavaProfile(KotlinProfile):
 
         if native_type.nominal:
             conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
-            return f"{native_type.cpp_name}.{conversion}((int) {word})"
+            return f"{self.qualified(native_type, native_type.cpp_name)}.{conversion}((int) {word})"
 
         if native_type.c_name == "uint64_t":
             return f"polyglue.support.Values.decodeUnsigned64({word})"

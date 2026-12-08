@@ -183,9 +183,6 @@ class Compiler:
             cache[name] = NativeDependency(dependency_plan, f"{prefix}/{name[-1].replace('_', '-')}", manifests[name].cpp_namespace or dependency_plan.namespace, inventory, checked)
             return cache[name]
 
-        if target == "java" and plan.imports:
-            raise SemanticError("NATIVE_UNSUPPORTED", "Java bindings of a module that imports another module are not implemented yet", span)
-
         dependencies = tuple(dependency(item.module) for item in plan.imports)
 
         if target == "cpp":
@@ -255,7 +252,13 @@ class Compiler:
             profile = KotlinProfile(plan, span, package=kotlin_package(manifest, plan), min_sdk=manifest.kotlin_min_sdk, imports=imports, header=self.native_header(manifest, target))
 
         if target == "java":
-            profile = JavaProfile(plan, span, package=manifest.java_package, header=self.native_header(manifest, target))
+            java_imports: dict[tuple[str, ...], JavaProfile] = {}
+
+            # Every dependency is generated on its own, so its profile allocates the same Java names its bundle declares. The cache holds a dependency before the modules that import it.
+            for name, item in cache.items():
+                java_imports[name] = JavaProfile(item.plan, span, package=manifests[name].java_package, imports=dict(java_imports))
+
+            profile = JavaProfile(plan, span, package=manifest.java_package, imports=java_imports, header=self.native_header(manifest, target))
 
         if target == "objc":
             objc_imports: dict[tuple[str, ...], ObjcProfile] = {}
