@@ -8,6 +8,7 @@
 
 #include "cpp-brush.hpp"
 #include "cpp-easel.hpp"
+#include "cpp-gallery.hpp"
 #include "cpp-ruler.hpp"
 #include "cpp-store.hpp"
 #include "cpp-studio.hpp"
@@ -132,6 +133,10 @@ std::string atelier::Studio::use(std::shared_ptr<Tool> tool) {
 
 std::string atelier::Studio::useService() {
     return use(polyglue::ServiceRegistry::get<Tool>());
+}
+
+std::shared_ptr<atelier::Gallery> atelier::Gallery::create() {
+    return Gallery::wrap(std::make_shared<CppGallery>());
 }
 
 std::shared_ptr<atelier::Easel> atelier::Easel::create() {

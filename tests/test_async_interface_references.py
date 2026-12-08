@@ -56,9 +56,15 @@ def test_a_static_returns_an_async_interface_the_managed_target_only_calls(tmp_p
     assert all(item in text for item in expected)
 
 
-def test_python_rejects_the_async_interface_a_static_returns_until_it_has_async_calls(tmp_path):
+def test_python_awaits_the_async_interface_a_static_returns(tmp_path):
     (tmp_path / "main.idl").write_text(CLIENT, encoding="utf-8")
     (tmp_path / "module.yaml").write_text("module: {name: shop}\nsources: [main.idl]\n", encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="Python async operations are not implemented yet: Client.fetch"):
-        Compiler.from_file(tmp_path / "module.yaml").generate("python", tmp_path / "out")
+    Compiler.from_file(tmp_path / "module.yaml").generate("python", tmp_path / "out")
+    bindings = (tmp_path / "out/python/shop/bindings.py").read_text(encoding="utf-8")
+    glue = (tmp_path / "out/shop-python.cpp").read_text(encoding="utf-8")
+
+    assert "    async def fetch(self) -> int:" in bindings
+    assert "call = polyglue_async_call.AsyncCall(lambda words, values: " in bindings
+    assert "polyglue_native().start_shop_client_fetch(self.polyglue_token, words, values, call.token.polyglue_token, call)" in bindings
+    assert '{"start_shop_client_fetch", Module::startShopClientFetch, METH_VARARGS, nullptr},' in glue

@@ -1,4 +1,25 @@
 {% macro call(operation, receiver) %}
+{% if operation.async_contract %}
+{% set declared = profile.declared_token(operation) %}
+exchange = polyglue_exchange.Exchange(polyglue_native().release)
+
+try:
+    words: list[int] = [0] * {{ profile.argument_width(operation) }}
+    values: list[bytes | None] = [None] * {{ profile.argument_width(operation) if profile.argument_slots(operation) else 0 }}
+{% for argument, offset in profile.fields(operation) %}
+{{ profile.encode(argument.type, argument.cpp_name, offset | string) | indent(4, first=true) }}
+{% endfor %}
+    call = polyglue_async_call.AsyncCall(lambda words, values: {{ profile.decode(operation.result, "0") if operation.result.c_name != "void" else "None" }}, {{ declared or "None" }})
+    started = polyglue_native().{{ "start_" ~ operation.function }}(self.polyglue_token, words, values, call.token.polyglue_token, call)
+finally:
+    exchange.close()
+
+{% if operation.result.c_name != "void" %}
+return await call.result(started)
+{% else %}
+await call.result(started)
+{% endif %}
+{% else %}
 exchange = polyglue_exchange.Exchange(polyglue_native().release)
 
 try:
@@ -15,8 +36,9 @@ polyglue_error.PolyGlueError.check(status, message)
 {% if operation.result.c_name != "void" %}
 return {{ profile.decode(operation.result, "0") }}
 {% endif %}
+{% endif %}
 {% endmacro %}
-{% macro signature(operation, receiver) %}{{ operation.cpp_name }}({% if receiver %}self{% if operation.arguments %}, {% endif %}{% endif %}{% for argument in operation.arguments %}{{ argument.cpp_name }}: {{ profile.type_hint(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %}) -> {{ profile.type_hint(operation.result) }}{% endmacro %}
+{% macro signature(operation, receiver) %}{{ "async def " if operation.async_contract else "def " }}{{ operation.cpp_name }}({% if receiver %}self{% if operation.arguments %}, {% endif %}{% endif %}{% for argument in operation.arguments %}{{ argument.cpp_name }}: {{ profile.type_hint(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %}) -> {{ profile.type_hint(operation.result) }}{% endmacro %}
 {% set provides = profile.provides(plan) %}
 {% set hinted = profile.hint_modules(plan) %}
 {% if provides %}
@@ -45,6 +67,9 @@ import uuid
 from collections.abc import Callable
 {% endif %}
 
+{% if plan.has_async %}
+from polyglue_support import async_call as polyglue_async_call
+{% endif %}
 {% if "cancellation" in hinted %}
 from polyglue_support import cancellation_token as polyglue_cancellation_token
 {% endif %}
@@ -286,15 +311,15 @@ def polyglue_lend_{{ interface.c_name }}(value: object, exchange: polyglue_excha
 {% for operation in profile.class_operations(interface) %}
 
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{% if implementable %}    @abc.abstractmethod
-    def {{ signature(operation, true) }}: ...
-{% else %}    def {{ signature(operation, true) }}:
+    {{ signature(operation, true) }}: ...
+{% else %}    {{ signature(operation, true) }}:
 {{ call(operation, true) | indent(8, first=true) }}
 {% endif %}
 {% endfor %}
 {% for operation in interface.statics %}
 
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    @staticmethod
-    def {{ signature(operation, false) }}:
+    {{ signature(operation, false) }}:
 {{ call(operation, false) | indent(8, first=true) }}
 {% endfor %}
 {% if not profile.class_operations(interface) and not interface.statics and not (not implementable and not pure and not (base and not base.implementable_in("python"))) %}
@@ -309,7 +334,7 @@ class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, {{ base.cpp_name ~
         polyglue_reference.NativeReference.__init__(self, token, owned, polyglue_native().release)
 {% for operation in interface.operations %}
 
-    def {{ signature(operation, true) }}:
+    {{ signature(operation, true) }}:
 {{ call(operation, true) | indent(8, first=true) }}
 {% endfor %}
 

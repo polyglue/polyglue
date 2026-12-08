@@ -160,6 +160,17 @@ interface Easel +cpp {
     paint(strokes: int32, token: CancellationToken, progress: Progress): int32;
 }
 
+/// A gallery whose C++ implementation answers some requests at once and holds others until a later call completes them.
+interface Gallery +cpp {
+    static create(): Gallery;
+    async price(title: string): int64;
+    async hold(token: CancellationToken): string;
+    resume(answer: string): bool;
+    cancelled(): bool;
+    async lend(title: string): Tool;
+    async refuse(code: int32): int32;
+}
+
 interface Studio +cpp {
     static create(prefix: string): Studio;
     static store(): Store;

@@ -31,7 +31,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Records, enums, flags and optionals](#-records-enums-flags-and-optionals) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Service slots](#-service-slots) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Create a service on first use](#-create-a-service-on-first-use) | 🚫 | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Async calls](#-async-an-http-request) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
+| [Async calls](#-async-an-http-request) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Async implementations](#-implement-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
@@ -1425,7 +1425,7 @@ interface HttpClient +cpp {
 }
 ```
 
-> 🌍 `create()` and `shared()` return an interface with `async` operations in every language except Python, which has no async calls yet.
+> 🌍 `create()` and `shared()` return an interface with `async` operations in every language.
 
 🟦 **C++ · Implement the HTTP Client**
 
@@ -1542,7 +1542,12 @@ const response = await client.fetch("https://example.com");
 
 🐍 **Python · Fetch a Page**
 
-🚫 Python async operations are not generated yet.
+```python
+client = HttpClient.shared()
+response = await client.fetch("https://example.com")
+```
+
+`fetch` is an `async def` method, so await it in a coroutine on a running event loop. Cancelling the task ends the await at once and asks C++ to cancel the request.
 
 🟪 **C# · Fetch a Page**
 
@@ -1660,7 +1665,7 @@ ServiceRegistry.set(DeliveryEstimator, { estimate: async () => "Tomorrow" });
 
 🐍 **Python · Implement the Delivery Estimator**
 
-🚫 Python async operations are not generated yet.
+🚫 Python implementations of async operations are not generated yet. Python can call them, as the HTTP example shows.
 
 🟪 **C# · Implement the Delivery Estimator**
 

@@ -233,11 +233,34 @@ from atelier.api import MAX_CANVASES, Order, Studio
 summary = Studio.summarize(Order(canvas="sea", count=MAX_CANVASES))
 ```
 
+## Await Async Operations
+
+An `async` operation of a C++ interface becomes an `async def` method. Await it in a coroutine on a running event loop. The thread that finishes the C++ work hands the result to that loop, so no thread is blocked while C++ works.
+
+🐍 **Python · Await a Price**
+
+```python
+import asyncio
+
+from atelier.api import Gallery
+
+
+async def main() -> None:
+    gallery = Gallery.create()
+    price = await gallery.price("Dawn")
+    print(price)
+
+
+asyncio.run(main())
+```
+
+A failure raises `PolyGlueError` with its status and message. Cancelling the task ends the await at once with `asyncio.CancelledError` and asks C++ to cancel the work. A declared `CancellationToken` argument also cancels the call, and C++ can read it to stop its work.
+
 ## Not available yet
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Async operations and streams.
+- Python implementations of async operations, and streams.
 - Interface references inside records or optionals and weak references.
 - Modules that import other modules.
 

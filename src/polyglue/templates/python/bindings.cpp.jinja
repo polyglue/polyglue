@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
 {% set packed = plan.lists or plan.record_lists or plan.keyed %}
 {% macro base_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
@@ -16,6 +16,10 @@
 #include <cstdint>
 #include <memory>
 #include <polyglue/byte-values.hpp>
+{% if plan.has_async %}
+#include <polyglue/python-async-call.hpp>
+#include <polyglue/python-async-start.hpp>
+{% endif %}
 #include <polyglue/python-call.hpp>
 #include <polyglue/python-creators.hpp>
 #include <polyglue/python-modules.hpp>
@@ -183,6 +187,88 @@ class Module {
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
 {% set receiver = operation in interface.operations %}
+{% if operation.async_contract %}
+
+    // Hands the result of a finished {{ operation.cpp_name }} to its Python consumer. A returned reference is retained for Python and released here when it never reaches Python.
+    static polyglue_status {{ ("deliver_" ~ operation.function) | camel }}(polyglue_python::AsyncCall& call, polyglue_token operation, polyglue_error_details** details) noexcept {
+        const auto materialize = [](void* cookie, polyglue_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> polyglue_status {
+            auto& target = *static_cast<polyglue_python::AsyncCall*>(cookie);
+{% if output_width %}
+            std::array<std::uint64_t, {{ output_width }}> words{};
+{% endif %}
+{% if output_slots %}
+            const auto values = polyglue::detail::ByteValues::create({{ output_width }});
+
+            if (!values) {
+                return POLYGLUE_RESOURCE_EXHAUSTED;
+            }
+
+{% endif %}
+{% if output_width %}
+{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false, retain=operation.result.interface) | trim | indent(12, first=true) }}
+{% endif %}
+            const auto delivered = target.materialize({% if output_width %}words{% else %}std::span<const std::uint64_t>{}{% endif %}, {{ "values.get()" if output_slots else "nullptr" }}, {{ output_width if output_slots else 0 }});
+{% if operation.result.interface %}
+
+            if (delivered != POLYGLUE_OK) {
+{{ release_value(operation.result, "words", 0, jni=false) | trim | indent(16, first=true) }}
+            }
+{% endif %}
+
+            return delivered;
+        };
+
+        return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, &call, details);
+    }
+
+    static polyglue_status {{ ("begin_" ~ operation.function) | camel }}(const polyglue_token* owner, [[maybe_unused]] const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, polyglue_token cancellation, polyglue_python::AsyncCall* call) noexcept {
+        if (!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
+            return POLYGLUE_INVALID_ARGUMENT;
+        }
+
+{{ decode_arguments(operation, profile, packed_lists=packed | length > 0) | indent(4, first=true) }}
+        polyglue_token context{};
+        const auto runtime = polyglue_runtime_context(&context);
+
+        if (runtime != POLYGLUE_OK) {
+            return runtime;
+        }
+
+        polyglue_token operation{};
+        const auto started = {{ operation.async_prefix }}_observing(context, *owner, cancellation{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+
+        if (started != POLYGLUE_OK) {
+            return started;
+        }
+
+        return polyglue_python::AsyncCall::watch(call, operation);
+    }
+
+    // Starts {{ operation.cpp_name }} for a Python coroutine. Native code runs without the interpreter lock, and the call belongs to the operation's notification once it is watched.
+    static PyObject* {{ ("start_" ~ operation.function) | camel }}(PyObject*, PyObject* arguments) noexcept {
+        polyglue_python::AsyncStart start;
+
+        if (!start.parse(arguments, true, {{ input_width }}, {{ input_width if input_slots else 0 }})) {
+            return nullptr;
+        }
+
+        auto* call = polyglue_python::AsyncCall::create(start.consumer(), Module::{{ ("deliver_" ~ operation.function) | camel }});
+
+        if (call == nullptr) {
+            return nullptr;
+        }
+
+        auto* saved = PyEval_SaveThread();
+        const auto status = Module::{{ ("begin_" ~ operation.function) | camel }}(start.owner(), start.arguments(), start.inputValues(), start.cancellation(), call);
+        PyEval_RestoreThread(saved);
+
+        if (status != POLYGLUE_OK) {
+            polyglue_python::AsyncCall::discard(call);
+        }
+
+        return PyLong_FromUnsignedLong(status);
+    }
+{% else %}
 
     static polyglue_status {{ ("run_" ~ operation.function) | camel }}({% if receiver %}const polyglue_token* owner, {% endif %}[[maybe_unused]] const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, [[maybe_unused]] std::uint64_t* result, polyglue::detail::ByteValues* outputValues, polyglue_error_details** details) noexcept {
         if (!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
@@ -224,6 +310,7 @@ class Module {
         PyEval_RestoreThread(saved);
         return call.finish(status);
     }
+{% endif %}
 {% endfor %}
 {% endfor %}
 
@@ -248,7 +335,8 @@ class Module {
         {"{{ "service_contains_" ~ interface.c_name }}", Module::{{ ("service_contains_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
 {% endif %}
 {% for operation in (interface.operations | list) + (interface.statics | list) %}
-        {"{{ "invoke_" ~ operation.function }}", Module::{{ ("invoke_" ~ operation.function) | camel }}, METH_VARARGS, nullptr},
+{% set entry = "start_" if operation.async_contract else "invoke_" %}
+        {"{{ entry ~ operation.function }}", Module::{{ (entry ~ operation.function) | camel }}, METH_VARARGS, nullptr},
 {% endfor %}
 {% endfor %}
         {nullptr, nullptr, 0, nullptr},

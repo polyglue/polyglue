@@ -1,3 +1,4 @@
+import asyncio
 import dataclasses
 import datetime
 import gc
@@ -22,6 +23,7 @@ from atelier.api import (
     Booking,
     Brush,
     Easel,
+    Gallery,
     Guest,
     Inventory,
     Mood,
@@ -340,6 +342,59 @@ class AtelierChecks:
         Check.require(Studio.counted(4, True) == 4 and PythonPrinter.observed.is_cancelled, "A retained token observes cancellation after the call")
         PythonPrinter.observed = None
 
+    # Python awaits C++ async operations on its event loop. A cancelled task ends the await at once, and a cancelled declared token also reaches the C++ work.
+    @staticmethod
+    def asynchronous() -> None:
+        asyncio.run(AtelierChecks.awaited(Gallery.create()))
+
+    @staticmethod
+    async def awaited(gallery: Gallery) -> None:
+        Check.require(await gallery.price("Dawn") == 400, "An async result completed at once reaches the coroutine")
+        tool = await gallery.lend("Dawn")
+        Check.require(isinstance(tool, Ruler) and tool.length() == 30, "An async interface result becomes the most derived proxy")
+
+        try:
+            await gallery.refuse(7)
+        except PolyGlueError as error:
+            Check.require(error.status is PolyGlueStatus.INVALID_ARGUMENT and error.message == "No painting has code 7", "An async failure keeps its status and message")
+        else:
+            raise AssertionError("A failed async operation raises PolyGlueError")
+
+        source = CancellationSource()
+        token = source.token()
+        held = asyncio.create_task(gallery.hold(token))
+        await asyncio.sleep(0)
+        Check.require(not held.done() and gallery.resume("sold"), "C++ holds the request until a later call")
+        Check.require(await held == "sold", "A request completed by a later call resumes the coroutine")
+
+        held = asyncio.create_task(gallery.hold(token))
+        await asyncio.sleep(0)
+        held.cancel()
+
+        try:
+            await held
+        except asyncio.CancelledError:
+            pass
+        else:
+            raise AssertionError("A cancelled task raises CancelledError")
+
+        Check.require(not gallery.cancelled() and gallery.resume("late"), "Caller cancellation leaves the C++ work running, and completing it later is harmless")
+
+        held = asyncio.create_task(gallery.hold(token))
+        await asyncio.sleep(0)
+        source.cancel()
+        Check.require(gallery.cancelled(), "A cancelled declared token cancels the C++ operation")
+
+        try:
+            await held
+        except PolyGlueError as error:
+            Check.require(error.status is PolyGlueStatus.CANCELLED, "A request cancelled by its token fails with CANCELLED")
+        else:
+            raise AssertionError("A request cancelled by its token raises PolyGlueError")
+
+        token.release()
+        source.release()
+
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod
     def times() -> None:
@@ -389,6 +444,7 @@ class AtelierChecks:
         AtelierChecks.inheritance()
         AtelierChecks.callbacks()
         AtelierChecks.cancellation()
+        AtelierChecks.asynchronous()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

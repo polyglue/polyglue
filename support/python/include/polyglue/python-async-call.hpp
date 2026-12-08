@@ -1,0 +1,146 @@
+#ifndef POLYGLUE_PYTHON_ASYNC_CALL_HPP
+#define POLYGLUE_PYTHON_ASYNC_CALL_HPP
+
+#include <Python.h>
+#include <polyglue/abi.h>
+#include <polyglue/async.h>
+#include <polyglue/error-details.h>
+
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <new>
+#include <polyglue/byte-values.hpp>
+#include <polyglue/python-gil.hpp>
+#include <polyglue/python-interpreter.hpp>
+#include <polyglue/python-ref.hpp>
+#include <polyglue/python-words.hpp>
+#include <span>
+#include <vector>
+
+namespace polyglue::python {
+
+// One async call Python awaits. It holds the Python consumer of the call, and the thread that retires the operation delivers its result and its status to it under the interpreter lock.
+class AsyncCall {
+   public:
+    using Deliver = polyglue_status (*)(AsyncCall& call, polyglue_token operation, polyglue_error_details** details) noexcept;
+
+    AsyncCall(const AsyncCall&) = delete;
+    AsyncCall& operator=(const AsyncCall&) = delete;
+
+    // Holds a reference to the consumer. The caller holds the interpreter lock.
+    static AsyncCall* create(PyObject* consumer, Deliver deliver) noexcept {
+        auto* call = new (std::nothrow) AsyncCall(consumer, deliver);
+
+        if (call == nullptr) {
+            PyErr_NoMemory();
+            return nullptr;
+        }
+
+        Py_INCREF(consumer);
+        return call;
+    }
+
+    // Releases a call whose operation never started or was never watched. The caller holds the interpreter lock.
+    static void discard(AsyncCall* call) noexcept {
+        Py_DECREF(call->storedConsumer);
+        delete call;
+    }
+
+    // Hands the call to the operation's notification, which owns it from here. A failed watch releases the operation and leaves the call to the caller.
+    static polyglue_status watch(AsyncCall* call, polyglue_token operation) noexcept {
+        call->storedOperation = operation;
+        polyglue_notification notification{call, AsyncCall::notify, AsyncCall::destroy};
+        const auto status = polyglue_async_watch(operation, &notification);
+
+        if (status != POLYGLUE_OK) {
+            polyglue_async_operation_release(operation);
+        }
+
+        return status;
+    }
+
+    // Converts the result words and byte slots to Python and lets the consumer decode them. It runs inside the delivery, which holds the interpreter lock.
+    polyglue_status materialize(std::span<const std::uint64_t> words, const detail::ByteValues* values, std::uint32_t slots) noexcept {
+        auto pythonWords = Words::write(words);
+        auto pythonValues = Words::writeValues(values, slots);
+
+        if (!pythonWords || !pythonValues) {
+            PyErr_Clear();
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+        auto returned = Ref::steal(PyObject_CallMethod(storedConsumer, "materialize", "(OO)", pythonWords.get(), pythonValues.get()));
+        const auto code = returned ? PyLong_AsLong(returned.get()) : -1;
+
+        if (code < 0 || code > POLYGLUE_STATUS_LAST) {
+            PyErr_Clear();
+            return POLYGLUE_INVALID_DESCRIPTOR;
+        }
+
+        return static_cast<polyglue_status>(code);
+    }
+
+   private:
+    AsyncCall(PyObject* consumer, Deliver deliver) noexcept : storedConsumer(consumer), storedDeliver(deliver) {}
+
+    static void POLYGLUE_CALL notify(void* cookie) noexcept {
+        static_cast<AsyncCall*>(cookie)->storedNotified.store(true, std::memory_order_release);
+    }
+
+    // Python code never runs after the interpreter started to stop, so the consumer is then left to the interpreter and only the operation is released.
+    static void POLYGLUE_CALL destroy(void* cookie) noexcept {
+        auto* call = static_cast<AsyncCall*>(cookie);
+
+        if (!Interpreter::running()) {
+            if (call->storedNotified.load(std::memory_order_acquire)) {
+                polyglue_async_operation_release(call->storedOperation);
+            }
+
+            delete call;
+            return;
+        }
+
+        const Gil gil;
+        call->finish();
+        AsyncCall::discard(call);
+    }
+
+    void finish() noexcept {
+        if (!storedNotified.load(std::memory_order_acquire)) {
+            return;
+        }
+
+        polyglue_error_details* details = nullptr;
+        const auto status = storedDeliver(*this, storedOperation, &details);
+        const auto released = polyglue_async_operation_release(storedOperation);
+        const std::unique_ptr<polyglue_error_details, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
+        auto message = Ref::borrow(Py_None);
+
+        if (owned) {
+            const auto text = polyglue_error_details_message(owned.get());
+            message = Ref::steal(PyUnicode_DecodeUTF8(reinterpret_cast<const char*>(text.data), static_cast<Py_ssize_t>(text.size), "replace"));
+        }
+
+        // Without memory for the message, Python still receives the status.
+        if (!message) {
+            PyErr_Clear();
+            message = Ref::borrow(Py_None);
+        }
+
+        const auto completed = Ref::steal(PyObject_CallMethod(storedConsumer, "complete", "(IO)", static_cast<unsigned int>(released == POLYGLUE_OK ? status : released), message.get()));
+
+        if (!completed) {
+            PyErr_Clear();
+        }
+    }
+
+    PyObject* storedConsumer;
+    Deliver storedDeliver;
+    polyglue_token storedOperation{};
+    std::atomic<bool> storedNotified{false};
+};
+
+}  // namespace polyglue::python
+
+#endif

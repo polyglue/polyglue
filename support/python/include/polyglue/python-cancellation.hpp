@@ -7,6 +7,9 @@
 #include <polyglue/python-words.hpp>
 #include <polyglue/service.h>
 
+#include <cstdint>
+#include <new>
+
 namespace polyglue::python {
 
 // The cancellation sources and tokens of the support runtime, as functions of the app binary. Each one returns its status first, so Python raises a typed error.
@@ -70,6 +73,38 @@ class Cancellation {
         return Cancellation::apply(argument, polyglue_cancel_token_release);
     }
 
+    // Requests a call's source when a declared token is cancelled, so an async call ends for either reason. It returns the observer that ends the link.
+    static PyObject* link(PyObject*, PyObject* arguments) noexcept {
+        PyObject* declaredWords = nullptr;
+        PyObject* sourceWords = nullptr;
+        polyglue_token declared{};
+        polyglue_token source{};
+
+        if (!PyArg_ParseTuple(arguments, "OO", &declaredWords, &sourceWords) || !Words::readToken(declaredWords, declared) || !Words::readToken(sourceWords, source)) {
+            return nullptr;
+        }
+
+        auto* target = new (std::nothrow) polyglue_token(source);
+
+        if (target == nullptr) {
+            return PyErr_NoMemory();
+        }
+
+        polyglue_notification notification{target, Cancellation::request, Cancellation::forget};
+        polyglue_token observer{};
+        const auto status = polyglue_cancel_token_subscribe(declared, &notification, &observer);
+
+        if (status != POLYGLUE_OK) {
+            delete target;
+        }
+
+        return Cancellation::tokenResult(status, observer);
+    }
+
+    static PyObject* observerRelease(PyObject*, PyObject* argument) noexcept {
+        return Cancellation::apply(argument, polyglue_cancel_observer_release);
+    }
+
     static inline PyMethodDef methods[] = {
         {"cancel_source_create", Cancellation::sourceCreate, METH_NOARGS, nullptr},
         {"cancel_source_token", Cancellation::sourceToken, METH_O, nullptr},
@@ -78,10 +113,21 @@ class Cancellation {
         {"cancel_token_requested", Cancellation::tokenRequested, METH_O, nullptr},
         {"cancel_token_retain", Cancellation::tokenRetain, METH_O, nullptr},
         {"cancel_token_release", Cancellation::tokenRelease, METH_O, nullptr},
+        {"cancel_link", Cancellation::link, METH_VARARGS, nullptr},
+        {"cancel_observer_release", Cancellation::observerRelease, METH_O, nullptr},
         {nullptr, nullptr, 0, nullptr},
     };
 
    private:
+    // A source released after its call ended reports a stale handle, which needs no action.
+    static void POLYGLUE_CALL request(void* cookie) noexcept {
+        polyglue_cancel_source_request(*static_cast<polyglue_token*>(cookie));
+    }
+
+    static void POLYGLUE_CALL forget(void* cookie) noexcept {
+        delete static_cast<polyglue_token*>(cookie);
+    }
+
     static PyObject* apply(PyObject* argument, polyglue_status(POLYGLUE_CALL* action)(polyglue_token)) noexcept {
         polyglue_token token{};
 

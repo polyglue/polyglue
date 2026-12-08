@@ -1,0 +1,84 @@
+#ifndef ATELIER_CPP_GALLERY_HPP
+#define ATELIER_CPP_GALLERY_HPP
+
+#include <cstdint>
+#include <atelier.hpp>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <polyglue/cancellation-token.hpp>
+#include <polyglue/status.hpp>
+#include <string>
+#include <utility>
+
+#include "cpp-ruler.hpp"
+
+namespace atelier {
+
+// Answers prices at once and holds one request until resume() completes it or its caller cancels it, so Python awaits work that finishes on a later call.
+class CppGallery final : public Gallery::Provider {
+   public:
+    void price(std::string title, polyglue::Completion<std::int64_t> completion) override {
+        (void)completion.complete(static_cast<std::int64_t>(title.size()) * 100);
+    }
+
+    void hold(polyglue::CancellationToken token, polyglue::Completion<std::string> completion) override {
+        const std::scoped_lock lock(storedMutex);
+        storedToken.emplace(std::move(token));
+        storedHeld.emplace(std::move(completion));
+    }
+
+    bool resume(std::string answer) override {
+        auto held = take(false);
+
+        if (!held) {
+            return false;
+        }
+
+        (void)held->complete(std::move(answer));
+        return true;
+    }
+
+    // Ends the held request with CANCELLED once its token reports the caller's cancellation.
+    bool cancelled() override {
+        auto held = take(true);
+
+        if (!held) {
+            return false;
+        }
+
+        (void)held->fail(polyglue::Status::Cancelled, "The caller cancelled the held request");
+        return true;
+    }
+
+    void lend(std::string title, polyglue::Completion<std::shared_ptr<Tool>> completion) override {
+        (void)title;
+        const std::shared_ptr<Tool> ruler = std::make_shared<CppRuler>();
+        (void)completion.complete(ruler);
+    }
+
+    void refuse(std::int32_t code, polyglue::Completion<std::int32_t> completion) override {
+        (void)completion.fail(polyglue::Status::InvalidArgument, "No painting has code " + std::to_string(code));
+    }
+
+   private:
+    // Takes the held request out under the lock, so its completion runs Python code after the lock is released.
+    std::optional<polyglue::Completion<std::string>> take(bool onlyCancelled) {
+        const std::scoped_lock lock(storedMutex);
+
+        if (!storedHeld || (onlyCancelled && !storedToken->requested())) {
+            return std::nullopt;
+        }
+
+        storedToken.reset();
+        return std::exchange(storedHeld, std::nullopt);
+    }
+
+    std::mutex storedMutex;
+    std::optional<polyglue::CancellationToken> storedToken;
+    std::optional<polyglue::Completion<std::string>> storedHeld;
+};
+
+}  // namespace atelier
+
+#endif

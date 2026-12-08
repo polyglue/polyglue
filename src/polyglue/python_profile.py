@@ -101,8 +101,8 @@ class PythonProfile:
             raise self.unsupported(f"Python can implement {interface.cpp_name} only when it can also implement every interface it inherits")
 
         for operation in (*interface.operations, *interface.statics):
-            if operation.async_contract is not None:
-                raise self.unsupported(f"Python async operations are not implemented yet: {interface.cpp_name}.{operation.cpp_name}")
+            if operation.async_contract is not None and interface.implementable_in("python"):
+                raise self.unsupported(f"Python implementations of async operations are not implemented yet: {interface.cpp_name}.{operation.cpp_name}")
 
             self.check_name(operation.cpp_name)
 
@@ -166,6 +166,11 @@ class PythonProfile:
 
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", message, self.span)
+
+    # The declared CancellationToken argument of an async operation, which the call links to its own source, so either one cancels it.
+    @staticmethod
+    def declared_token(operation: NativeOperation) -> str | None:
+        return next((argument.cpp_name for argument in operation.arguments if argument.type.cancellation), None)
 
     # The modules the type hints of the package name: collections.abc, datetime, uuid and the support wrappers of an instant and a duration.
     @staticmethod
