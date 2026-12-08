@@ -100,6 +100,26 @@ std::vector<app::ledger::Method> app::ledger::Ledger::methods(std::vector<Method
     return switched;
 }
 
+// Lists the first amounts of a statement, so a named generic instance crosses from C++.
+app::ledger::AmountPage app::ledger::Ledger::statement(int32_t count) {
+    AmountPage page{{}, count * 10};
+
+    for (int32_t index = 0; index < count; ++index) {
+        page.items.push_back(Amount{index, "EUR"});
+    }
+
+    return page;
+}
+
+// Adds the length of every name to the page total, so an unnamed generic instance crosses from C#.
+int32_t app::ledger::Ledger::countNames(Page<std::string> page) {
+    for (const auto &name : page.items) {
+        page.total += static_cast<int32_t>(name.size());
+    }
+
+    return page.total;
+}
+
 std::shared_ptr<app::ledger::Bank> app::ledger::Bank::create() {
     return Bank::wrap(std::make_shared<CppBank>());
 }

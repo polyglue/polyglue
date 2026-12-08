@@ -18,6 +18,7 @@ public static class Program
         VerifyTime();
         VerifyResults();
         VerifyVariants();
+        VerifyGenerics();
         VerifyServices();
         VerifyCreated();
         await VerifyBankAsync();
@@ -130,6 +131,14 @@ public static class Program
         var switched = Ledger.Methods([new Method.Cash(), new Method.Card("12"), new Method.Wire(new Amount(1, "USD"))]);
         Expect.True(switched.SequenceEqual<Method>([new Method.Card("4111"), new Method.Wire(new Amount(2, "EUR")), new Method.Cash()]), "A list of variants crosses both ways");
         Expect.True(Expect.Throws<ArgumentNullException>(() => Ledger.SwitchMethod(null!)) is not null && Expect.Throws<ArgumentNullException>(() => new Method.Card(null!)) is not null, "A missing variant or case value is rejected");
+    }
+
+    // A generic instance is named after its specialize name, such as AmountPage, or after its arguments, such as PageString.
+    private static void VerifyGenerics()
+    {
+        var page = Ledger.Statement(2);
+        Expect.True(page.Total == 20 && page.Items.SequenceEqual([new Amount(0, "EUR"), new Amount(1, "EUR")]), "A named generic instance crosses from C++");
+        Expect.True(Ledger.CountNames(new PageString(["rent", "tax"], 1)) == 8, "An unnamed generic instance crosses from C#");
     }
 
     // The IDL names the C# teller, so the first call from C++ creates it once, before C# ever uses its service.

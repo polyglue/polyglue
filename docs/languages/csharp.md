@@ -88,6 +88,7 @@ The [example project](../../examples/csharp/app/LedgerChecks.csproj) does both.
 | `uuid` | `Guid` |
 | `Result<T, E>` | `PolyGlueResult<T, E>`, with `PolyGlueUnit` for a `void` success |
 | `variant` | An abstract record whose cases are nested sealed records, such as `Discount.Percent` |
+| `Page<Product>` | A sealed record named after its `specialize` name, such as `ProductPage`, or else after its arguments, such as `PageProduct` |
 | `record` | a `sealed record` with read-only properties |
 | `enum` | an `enum` of `int` |
 | `flags` | a `[Flags]` `enum` of `uint` |

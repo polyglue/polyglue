@@ -5638,6 +5638,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: C# maps `date` to `DateOnly`, `uuid` to `Guid` and `timestamp` and `duration` to the exact wrappers `PolyGlueTimestamp` and `PolyGlueDuration`, proven by the `Payment` checks of `examples/csharp`, including a leap day, the first day, a negative duration, a set of uuids and a rejected day after the year 9999.
 - 2026-12-08: C# generates `Result<T, E>` as `PolyGlueResult<T, E>` as results, arguments, record fields and inside optionals and lists, proven by the `Transfer` checks of `examples/csharp`, including a C# auditor that returns both branches.
 - 2026-12-08: C# generates variants as abstract records with nested sealed case records, proven by the `Method` checks of `examples/csharp` for text, record and empty cases, alone and inside a list.
+- 2026-12-08: C# generates generic record instances named after their `specialize` name or their arguments, sharing the alias check with Java, proven by the `AmountPage` and `PageString` checks of `examples/csharp`.
 
 #### Acceptance criteria
 

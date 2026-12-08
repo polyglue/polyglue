@@ -4,6 +4,7 @@ from itertools import count
 from jinja2 import Environment
 
 from polyglue.csharp_packed_codec import CsharpPackedCodec
+from polyglue.instance_naming import InstanceNaming
 from polyglue.name_words import NAME_WORDS
 from polyglue.native_contract import contract_words
 from polyglue.native_enum import NativeEnum
@@ -148,8 +149,8 @@ class CsharpProfile:
         self.contract = contract_words(plan)
         self.constants = "".join(CsharpProfile.pascal(part) for part in plan.module) + "Constants"
         self.contract_entry = f"polyglue_csharp_check_contract_{'_'.join(plan.module)}"
-        self.glue = plan
-        self.validate(plan)
+        self.aliases = InstanceNaming.alias_names(plan, "C#", span)
+        self.validate(InstanceNaming.plan(plan, self.aliases))
         self.layout = PackedListLayout(plan, span, "CSHARP")
         self.names = count()
 
@@ -261,11 +262,14 @@ class CsharpProfile:
                 if operation.cpp_name in {interface.cpp_name, *CLASS_MEMBERS}:
                     raise SemanticError("CSHARP_NAME_COLLISION", f"C# method {interface.cpp_name}.{operation.cpp_name} collides with its type or an object member", self.span)
 
-    def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+    # The native glue keeps the C++ name of every generic instance, and C# names it after its specialize name or its C name, such as PageInt32.
+    def render(self, environment: Environment, glue: NativePlan) -> dict[str, bytes]:
+        plan = InstanceNaming.plan(glue, self.aliases)
+
         def render(template: str, **context: object) -> bytes:
             return environment.get_template(f"csharp/{template}").render(profile=self, plan=plan, **context).encode("utf-8")
 
-        files = {f"{module_file_stem(plan.module)}-csharp.cpp": render("bindings.cpp.jinja")}
+        files = {f"{module_file_stem(plan.module)}-csharp.cpp": environment.get_template("csharp/bindings.cpp.jinja").render(profile=self, plan=glue).encode("utf-8")}
 
         for record in plan.records:
             files[f"csharp/{record.type.cpp_name}.cs"] = render("record.cs.jinja", record=record)

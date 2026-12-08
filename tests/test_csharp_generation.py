@@ -145,6 +145,7 @@ const Ratio: float64 = -0.0;
         ("interface Job +csharp { async run(): int32; }", "a C# implementation of an async operation"),
         ("interface Job +cpp { other(): optional<Job>; }", "an optional interface reference"),
         ("interface Job +cpp { name(): string; } record Holder { job: Job; }", "an interface reference inside a value"),
+        ("record Page<T> { items: list<T>; } specialize Page<int32> as Counts; specialize Page<int32> as Totals;", "C# names a generic instance after its specialize name, so Totals and Counts"),
     ],
 )
 def test_csharp_rejects_what_it_cannot_generate_yet(tmp_path, source, message):
