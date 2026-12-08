@@ -19,7 +19,12 @@ internal sealed unsafe class {{ interface.cpp_name }}Dispatcher : PolyGlueDispat
             case {{ loop.index0 }}:
             {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
+{% if arg.type.cancellation %}
+                using var observer{{ loop.index }} = new PolyGlueCancellationObserver(input, {{ offset }});
+                var argument{{ loop.index }} = observer{{ loop.index }}.Token;
+{% else %}
                 var argument{{ loop.index }} = {{ profile.decode(arg.type, "input", offset | string, "inputValues", retain=true) }};
+{% endif %}
 {% endfor %}
 {% if operation.result.c_name == "void" %}
                 target.{{ operation.cpp_name }}({% for arg in operation.arguments %}argument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %});

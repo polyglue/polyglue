@@ -8,7 +8,7 @@ namespace PolyGlue;
 // The entry points of the native C# bridge, linked into the same native library as the generated glue.
 internal static unsafe partial class PolyGlueBridge
 {
-    internal const uint Abi = 2;
+    internal const uint Abi = 3;
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_abi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -65,4 +65,36 @@ internal static unsafe partial class PolyGlueBridge
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_async_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint AsyncRelease(PolyGlueToken* operation);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_cancel_source_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint CancelSourceCreate(PolyGlueToken* source);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_cancel_source_token")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint CancelSourceToken(PolyGlueToken* source, PolyGlueToken* token);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_cancel_source_request")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint CancelSourceRequest(PolyGlueToken* source);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_cancel_source_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint CancelSourceRelease(PolyGlueToken* source);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_cancel_token_requested")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint CancelTokenRequested(PolyGlueToken* token, byte* requested);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_cancel_token_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint CancelTokenRelease(PolyGlueToken* token);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_cancel_token_subscribe")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint CancelTokenSubscribe(PolyGlueToken* token, nint key, PolyGlueToken* observer);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_cancel_observer_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint CancelObserverRelease(PolyGlueToken* observer);
 }

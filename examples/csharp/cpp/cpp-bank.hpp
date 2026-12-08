@@ -1,13 +1,14 @@
 #ifndef LEDGER_CPP_BANK_HPP
 #define LEDGER_CPP_BANK_HPP
 
-#include "ledger.hpp"
-
 #include <atomic>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <utility>
 #include <vector>
+
+#include "ledger.hpp"
 
 namespace app::ledger {
 
@@ -42,9 +43,23 @@ class CppBank final : public Bank::Provider {
         (void)completion.complete();
     }
 
+    // Holds the request and its declared token, so the caller can cancel it and check that the token saw the cancellation.
+    void hold(polyglue::CancellationToken token, polyglue::Completion<std::string> completion) override {
+        const std::lock_guard lock(storedMutex);
+        storedToken.emplace(std::move(token));
+        storedHeld.push_back(std::move(completion));
+    }
+
+    bool heldCancelled() override {
+        const std::lock_guard lock(storedMutex);
+        return storedToken.has_value() && storedToken->requested();
+    }
+
    private:
     std::mutex storedMutex;
     std::vector<polyglue::Completion<Amount>> storedPending;
+    std::vector<polyglue::Completion<std::string>> storedHeld;
+    std::optional<polyglue::CancellationToken> storedToken;
     static inline std::atomic<int32_t> storedOpened{0};
 };
 

@@ -1,6 +1,6 @@
 {% macro parameters(profile, operation, cancellable=true) -%}
-{% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ profile.escape(arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if operation.async_contract and cancellable %}{% if operation.arguments %}, {% endif %}global::System.Threading.CancellationToken cancellationToken = default{% endif %}
+{% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ profile.escape(arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if profile.trailing_token(operation) and cancellable %}{% if operation.arguments %}, {% endif %}global::System.Threading.CancellationToken cancellationToken = default{% endif %}
 {%- endmacro %}
 {% macro arguments(profile, operation, owner="") -%}
-{% if owner %}{{ owner }}{% if operation.arguments or operation.async_contract %}, {% endif %}{% endif %}{% for arg in operation.arguments %}{{ profile.escape(arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if operation.async_contract %}{% if operation.arguments %}, {% endif %}cancellationToken{% endif %}
+{% if owner %}{{ owner }}{% if operation.arguments or profile.trailing_token(operation) %}, {% endif %}{% endif %}{% for arg in operation.arguments %}{{ profile.escape(arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %}{% if profile.trailing_token(operation) %}{% if operation.arguments %}, {% endif %}cancellationToken{% endif %}
 {%- endmacro %}

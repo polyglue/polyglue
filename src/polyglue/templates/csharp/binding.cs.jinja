@@ -6,7 +6,7 @@
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) | length > 0 %}
 {% set output_slots = profile.layout.byte_slots(operation.result) | length > 0 %}
 {% if operation.async_contract %}
-        var operation = new PolyGlueOperation<{{ "bool" if operation.result.c_name == "void" else profile.type(operation.result) }}>(static (words, values) => {{ "true" if operation.result.c_name == "void" else profile.decode(operation.result, "words", "0", "values") }}, static (pending, state, details) => PolyGlueNative.{{ profile.native_name(operation, "Take") }}(pending, &PolyGlueHost.Deliver, state, details), cancellationToken);
+        var operation = new PolyGlueOperation<{{ "bool" if operation.result.c_name == "void" else profile.type(operation.result) }}>(static (words, values) => {{ "true" if operation.result.c_name == "void" else profile.decode(operation.result, "words", "0", "values") }}, static (pending, state, details) => PolyGlueNative.{{ profile.native_name(operation, "Take") }}(pending, &PolyGlueHost.Deliver, state, details), {{ profile.declared_token(operation) or "cancellationToken" }});
         uint status;
 
         using (var call = new PolyGlueCall({{ input_width }}, {{ "true" if input_slots else "false" }}, 0, false))
@@ -15,6 +15,13 @@
             {{ profile.encode(arg.type, profile.escape(arg.cpp_name), "call.Input", offset | string, "call.InputValues") }}
 {% endfor %}
             status = PolyGlueNative.{{ profile.native_name(operation, "Start") }}(call.Lease(owner), call.Input, call.InputValues, operation.Pending);
+{% if profile.declared_token(operation) %}
+
+            if (status == (uint)PolyGlueStatus.Ok)
+            {
+                operation.Keep(call.TakeLinks());
+            }
+{% endif %}
         }
 
         if (status != (uint)PolyGlueStatus.Ok)
@@ -48,14 +55,14 @@ namespace {{ profile.namespace }};
 internal static unsafe class {{ interface.cpp_name }}Binding
 {
 {% for operation in interface.statics %}
-    internal static {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation, cancellable=false) }}{% if operation.async_contract %}{% if operation.arguments %}, {% endif %}global::System.Threading.CancellationToken cancellationToken{% endif %})
+    internal static {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation, cancellable=false) }}{% if profile.trailing_token(operation) %}{% if operation.arguments %}, {% endif %}global::System.Threading.CancellationToken cancellationToken{% endif %})
     {
         PolyGlueNative.EnsureReady();
 {{ call_body(operation, false) }}    }
 
 {% endfor %}
 {% for operation in interface.operations %}
-    internal static {{ profile.result_type(operation) }} {{ operation.cpp_name }}(PolyGlueOwner owner{% if operation.arguments %}, {% endif %}{{ parameters(profile, operation, cancellable=false) }}{% if operation.async_contract %}, global::System.Threading.CancellationToken cancellationToken{% endif %})
+    internal static {{ profile.result_type(operation) }} {{ operation.cpp_name }}(PolyGlueOwner owner{% if operation.arguments %}, {% endif %}{{ parameters(profile, operation, cancellable=false) }}{% if profile.trailing_token(operation) %}, global::System.Threading.CancellationToken cancellationToken{% endif %})
     {
 {{ call_body(operation, true) }}    }
 

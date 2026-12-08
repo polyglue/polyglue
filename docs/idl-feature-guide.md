@@ -42,7 +42,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
+| [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 |
 | [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -2821,7 +2821,14 @@ matches = Search.create().count("coffee", source.token())
 
 C passes a token from `polyglue_cancel_source_token` to `shop_search_count`. Python imports `CancellationSource` from `polyglue_support.cancellation_source`, and a Python implementation reads `token.is_cancelled`.
 
-🚫 Not generated yet for 🟪 C#.
+🟪 **C# · Search With a Token**
+
+```csharp
+var source = new CancellationTokenSource();
+var matches = Search.Create().Count("coffee", source.Token);
+```
+
+C# uses the standard `System.Threading.CancellationToken`. A C# implementation receives one that is cancelled when the caller cancels. On an `async` operation the declared token also cancels the operation, so the method takes no second token.
 
 ## 🌊 Streams
 

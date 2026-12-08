@@ -88,12 +88,12 @@ internal static unsafe class PolyGlueHost
         return (uint)status;
     }
 
-    // A watched operation settled. Its result is taken on the thread pool, never inside the native notification.
+    // A watched operation settled or an observed token was cancelled. The work runs on the thread pool, never inside the native notification.
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static void Ready(nint key)
     {
-        var settlement = (PolyGlueSettlement)GCHandle.FromIntPtr(key).Target!;
-        ThreadPool.UnsafeQueueUserWorkItem(static item => item.Settle(), settlement, false);
+        var ready = (PolyGlueReady)GCHandle.FromIntPtr(key).Target!;
+        ThreadPool.UnsafeQueueUserWorkItem(static item => item.Run(), ready, false);
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]

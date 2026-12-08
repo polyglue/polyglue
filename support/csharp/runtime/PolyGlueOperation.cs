@@ -19,6 +19,7 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueSettlement
     private nint handle;
     private bool settled;
     private T? result;
+    private PolyGlueCancellationLink[] links = [];
 
     internal PolyGlueOperation(PolyGlueDecoder<T> decoder, PolyGlueTake take, CancellationToken cancellationToken)
     {
@@ -31,6 +32,12 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueSettlement
     internal PolyGlueToken* Pending { get; }
 
     internal Task<T> Task => completion.Task;
+
+    // Keeps the cancellation links of the call's declared tokens until the operation settles, because native code may still observe them.
+    internal void Keep(PolyGlueCancellationLink[] kept)
+    {
+        links = kept;
+    }
 
     // Starts watching after native code accepted the start. A failure to watch releases the operation and reports its status.
     internal void Watch()
@@ -45,6 +52,7 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueSettlement
             GCHandle.FromIntPtr(handle).Free();
             _ = PolyGlueBridge.AsyncRelease(Pending);
             NativeMemory.Free(Pending);
+            Unlink();
             throw PolyGlueException.From(status);
         }
     }
@@ -55,7 +63,7 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueSettlement
         NativeMemory.Free(Pending);
     }
 
-    internal override void Settle()
+    internal override void Run()
     {
         nint details = 0;
         var status = take(Pending, handle, &details);
@@ -70,6 +78,7 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueSettlement
         _ = PolyGlueBridge.AsyncRelease(Pending);
         NativeMemory.Free(Pending);
         GCHandle.FromIntPtr(handle).Free();
+        Unlink();
 
         if (status == (uint)PolyGlueStatus.Ok)
         {
@@ -89,6 +98,14 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueSettlement
     internal override void Deliver(ulong* words, nint values)
     {
         result = decoder(words, values);
+    }
+
+    private void Unlink()
+    {
+        foreach (var link in links)
+        {
+            link.Dispose();
+        }
     }
 
     private void Cancel()

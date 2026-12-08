@@ -1,4 +1,5 @@
 #include <polyglue/async.h>
+#include <polyglue/cancellation.h>
 #include <polyglue/error-details.h>
 #include <polyglue/service.h>
 
@@ -6,6 +7,7 @@
 #include <cstdlib>
 #include <new>
 #include <polyglue/byte-values.hpp>
+#include <polyglue/csharp-cancel-watch.hpp>
 #include <polyglue/csharp-host.hpp>
 
 namespace polyglue::csharp {
@@ -33,7 +35,7 @@ class AsyncWatch {
 namespace csharp = polyglue::csharp;
 
 extern "C" POLYGLUE_CSHARP_EXPORT std::uint32_t POLYGLUE_CALL polyglue_csharp_abi() {
-    return 2;
+    return 3;
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Release release, csharp::Ready ready, csharp::Create create) {
@@ -108,6 +110,63 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_async_release(const polyglue_token* operation) {
     return operation == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_async_operation_release(*operation);
+}
+
+// A .NET token that a call lends to native code is linked to a source of the process runtime.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_source_create(polyglue_token* source) {
+    if (source == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    polyglue_token context{};
+    const auto status = polyglue_runtime_context(&context);
+    return status == POLYGLUE_OK ? polyglue_cancel_source_create(context, source) : status;
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_source_token(const polyglue_token* source, polyglue_token* token) {
+    return source == nullptr || token == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_source_token(*source, token);
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_source_request(const polyglue_token* source) {
+    return source == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_source_request(*source);
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_source_release(const polyglue_token* source) {
+    return source == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_source_release(*source);
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_token_requested(const polyglue_token* token, std::uint8_t* requested) {
+    return token == nullptr || requested == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_token_requested(*token, requested);
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_token_release(const polyglue_token* token) {
+    return token == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_token_release(*token);
+}
+
+// A C# implementation observes the token native code lent it, and .NET runs the observer when the token is cancelled.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_token_subscribe(const polyglue_token* token, std::intptr_t key, polyglue_token* observer) {
+    if (token == nullptr || key == 0 || observer == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    auto* watch = new (std::nothrow) csharp::CancelWatch(key);
+
+    if (watch == nullptr) {
+        return POLYGLUE_RESOURCE_EXHAUSTED;
+    }
+
+    polyglue_notification notification{watch, csharp::CancelWatch::notify, csharp::CancelWatch::destroy};
+    const auto status = polyglue_cancel_token_subscribe(*token, &notification, observer);
+
+    if (status != POLYGLUE_OK) {
+        delete watch;
+    }
+
+    return status;
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_observer_release(const polyglue_token* observer) {
+    return observer == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_observer_release(*observer);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_error_message(const polyglue_error_details* details, polyglue_bytes_view* message) {

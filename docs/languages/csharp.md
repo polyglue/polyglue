@@ -88,6 +88,7 @@ The [example project](../../examples/csharp/app/LedgerChecks.csproj) does both.
 | `uuid` | `Guid` |
 | `Result<T, E>` | `PolyGlueResult<T, E>`, with `PolyGlueUnit` for a `void` success |
 | `variant` | An abstract record whose cases are nested sealed records, such as `Discount.Percent` |
+| `CancellationToken` | `System.Threading.CancellationToken` |
 | `Page<Product>` | A sealed record named after its `specialize` name, such as `ProductPage`, or else after its arguments, such as `PageProduct` |
 | `record` | a `sealed record` with read-only properties |
 | `enum` | an `enum` of `int` |
@@ -267,7 +268,7 @@ var bank = ServiceRegistry.Get<Bank>();
 var amount = await bank.SettleAsync(3);
 ```
 
-Each async method takes an optional `CancellationToken`. Cancelling asks native code to cancel the operation, and the task ends as cancelled when it settles that way. The task always completes on the thread pool.
+Each async method takes an optional `CancellationToken`. Cancelling asks native code to cancel the operation, and the task ends as cancelled when it settles that way. When the IDL declares a `CancellationToken` parameter, that parameter takes the place of the optional one, so the same token also reaches the provider. The task always completes on the thread pool.
 
 A static operation can return an interface with async operations that C# only calls. `Create()` returns a new C++ object, and `Shared()` returns the one object the C++ code keeps.
 

@@ -1,9 +1,11 @@
 #include <chrono>
 #include <memory>
+#include <optional>
+#include <polyglue/cancellation-source.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
 #include <string>
-#include <optional>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -78,7 +80,7 @@ app::ledger::Transfer app::ledger::Ledger::review(Transfer transfer) {
 
 // Moves each method on to the next one, so every case of a variant crosses both ways.
 app::ledger::Method app::ledger::Ledger::switchMethod(Method method) {
-    if (const auto *card = std::get_if<Method::Card>(&method.value)) {
+    if (const auto* card = std::get_if<Method::Card>(&method.value)) {
         return Method{Method::Wire{Amount{static_cast<int64_t>(card->value.size()), "EUR"}}};
     }
 
@@ -93,7 +95,7 @@ app::ledger::Method app::ledger::Ledger::switchMethod(Method method) {
 std::vector<app::ledger::Method> app::ledger::Ledger::methods(std::vector<Method> methods) {
     std::vector<Method> switched;
 
-    for (auto &method : methods) {
+    for (auto& method : methods) {
         switched.push_back(switchMethod(std::move(method)));
     }
 
@@ -113,7 +115,7 @@ app::ledger::AmountPage app::ledger::Ledger::statement(int32_t count) {
 
 // Adds the length of every name to the page total, so an unnamed generic instance crosses from C#.
 int32_t app::ledger::Ledger::countNames(Page<std::string> page) {
-    for (const auto &name : page.items) {
+    for (const auto& name : page.items) {
         page.total += static_cast<int32_t>(name.size());
     }
 
@@ -124,11 +126,38 @@ int32_t app::ledger::Ledger::countNames(Page<std::string> page) {
 int64_t app::ledger::Ledger::total(std::vector<Amount> amounts) {
     int64_t sum = 0;
 
-    for (const auto &amount : amounts) {
+    for (const auto& amount : amounts) {
         sum += amount.cents;
     }
 
     return sum;
+}
+
+// Waits up to ten seconds for the token a C# caller passed, so a .NET token cancelled during the call reaches C++.
+bool app::ledger::Ledger::waitCancelled(polyglue::CancellationToken token) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+
+    while (!token.requested() && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    }
+
+    return token.requested();
+}
+
+// Lends the C# guard a token that another thread cancels during the call, so a C# implementation observes native cancellation.
+bool app::ledger::Ledger::guard() {
+    polyglue::CancellationSource source;
+
+    // clang-format off
+    std::thread canceller([&source] {
+        std::this_thread::sleep_for(std::chrono::milliseconds{50});
+        source.cancel();
+    });
+    // clang-format on
+
+    const auto cancelled = polyglue::ServiceRegistry::get<Guard>()->watch(source.token());
+    canceller.join();
+    return cancelled;
 }
 
 std::shared_ptr<app::ledger::Bank> app::ledger::Bank::create() {

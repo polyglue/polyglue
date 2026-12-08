@@ -25,6 +25,8 @@ SUPPORT_TYPES = {
     "PolyGlueBridge",
     "PolyGlueBytesView",
     "PolyGlueCall",
+    "PolyGlueCancellationLink",
+    "PolyGlueCancellationObserver",
     "PolyGlueCodecs",
     "PolyGlueDecoder",
     "PolyGlueArrays",
@@ -41,6 +43,7 @@ SUPPORT_TYPES = {
     "PolyGlueOperation",
     "PolyGlueOwner",
     "PolyGlueProvider",
+    "PolyGlueReady",
     "PolyGlueResult",
     "PolyGlueService",
     "PolyGlueServices",
@@ -224,8 +227,8 @@ class CsharpProfile:
 
             return
 
-        # A variant fails as a declaration and a record holding a reference fails at its own field, and lowering rejects streams, buffers, tokens and weak references for C#, so only records and scalar values remain.
-        assert native_type.record or native_type.nominal or native_type.temporal or native_type.uuid or CsharpProfile.literal(native_type) or native_type.value_kind == "POLYGLUE_VALUE_BYTES", native_type.c_name
+        # A record holding a reference fails at its own field, lowering rejects streams, buffers and weak references for C# and takes a CancellationToken only as a direct parameter, so only tokens, records and scalar values remain.
+        assert native_type.cancellation or native_type.record or native_type.nominal or native_type.temporal or native_type.uuid or CsharpProfile.literal(native_type) or native_type.value_kind == "POLYGLUE_VALUE_BYTES", native_type.c_name
 
     # A variant case is a nested record named in PascalCase, such as Shape.Circle.
     @staticmethod
@@ -332,6 +335,9 @@ class CsharpProfile:
         if native_type.temporal:
             return TEMPORAL_TYPES[native_type.temporal]
 
+        if native_type.cancellation:
+            return "global::System.Threading.CancellationToken"
+
         if native_type.uuid:
             return "global::System.Guid"
 
@@ -339,6 +345,16 @@ class CsharpProfile:
             return "void"
 
         return native_type.cpp_name
+
+    # The declared CancellationToken parameter of an operation. On an async operation it also cancels the operation, so the operation takes no second token.
+    @staticmethod
+    def declared_token(operation: NativeOperation) -> str | None:
+        return next((CsharpProfile.escape(argument.cpp_name) for argument in operation.arguments if argument.type.cancellation), None)
+
+    # An async operation without a declared token takes a trailing cancellationToken.
+    @staticmethod
+    def trailing_token(operation: NativeOperation) -> bool:
+        return operation.async_contract is not None and CsharpProfile.declared_token(operation) is None
 
     def result_type(self, operation: NativeOperation) -> str:
         if operation.async_contract is not None:
@@ -392,6 +408,10 @@ class CsharpProfile:
 
         if native_type.temporal:
             return f"{words}[{offset}] = PolyGlueWords.Encode{native_type.temporal.capitalize()}({value});"
+
+        # A caller's .NET token is linked to a native source that the call lends.
+        if native_type.cancellation:
+            return f"{call}.Link({value}, {words}, {offset});"
 
         if native_type.uuid:
             return f"PolyGlueWords.EncodeUuid({value}, {words}, {offset});"

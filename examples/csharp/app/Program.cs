@@ -19,6 +19,7 @@ public static class Program
         VerifyResults();
         VerifyVariants();
         VerifyGenerics();
+        await VerifyCancellation();
         VerifyServices();
         VerifyCreated();
         await VerifyBankAsync();
@@ -140,6 +141,25 @@ public static class Program
         Expect.True(page.Total == 20 && page.Items.SequenceEqual([new Amount(0, "EUR"), new Amount(1, "EUR")]), "A named generic instance crosses from C++");
         Expect.True(Ledger.CountNames(new PageString(["rent", "tax"], 1)) == 8, "An unnamed generic instance crosses from C#");
         Expect.True(Ledger.Balance(entries: [new Amount(5, "EUR"), new Amount(7, "EUR")]) == 12, "An operation and a parameter take their @csharp.name");
+    }
+
+    // A .NET token reaches C++ as a native token, a C# implementation receives a .NET token that native cancellation cancels, and a declared async token also cancels the operation.
+    private static async Task VerifyCancellation()
+    {
+        using var source = new CancellationTokenSource();
+        source.CancelAfter(50);
+        Expect.True(Ledger.WaitCancelled(source.Token), "A .NET token cancelled during the call cancels the native token C++ observes");
+        var early = Expect.Throws<PolyGlueException>(() => Ledger.WaitCancelled(source.Token));
+        Expect.True(early.Status == PolyGlueStatus.Cancelled, "A token cancelled before the call stops it before C++ runs");
+        Expect.True(Ledger.Guard(), "A C# implementation sees the native token cancelled during its call");
+
+        var bank = Bank.Create();
+        using var holding = new CancellationTokenSource();
+        var held = bank.HoldAsync(holding.Token);
+        Expect.True(!bank.HeldCancelled(), "The held request's token starts uncancelled");
+        holding.Cancel();
+        Expect.True(bank.HeldCancelled(), "Cancelling the declared .NET token cancels the native token C++ holds");
+        Expect.True(await Expect.ThrowsAsync<OperationCanceledException>(() => held) is not null, "Cancelling the declared token also cancels the async operation");
     }
 
     // The IDL names the C# teller, so the first call from C++ creates it once, before C# ever uses its service.

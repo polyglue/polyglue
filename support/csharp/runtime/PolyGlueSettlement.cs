@@ -2,10 +2,8 @@
 
 namespace PolyGlue;
 
-// An async operation .NET started and watches until it settles.
-internal abstract unsafe class PolyGlueSettlement
+// An async operation .NET started and watches until it settles. It runs when the operation settled.
+internal abstract unsafe class PolyGlueSettlement : PolyGlueReady
 {
-    internal abstract void Settle();
-
     internal abstract void Deliver(ulong* words, nint values);
 }

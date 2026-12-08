@@ -53,7 +53,6 @@ BUFFER_TARGETS = {"c", "cpp", "dart", "java", "kotlin", "objc", "python", "swift
 RECORD_BUFFER_TARGETS = {"c", "cpp", "java", "kotlin", "objc", "swift"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
-CANCELLATION_TARGETS = {"c", "cpp", "dart", "java", "kotlin", "objc", "python", "swift", "wasm"}
 STREAM_TARGETS = {"c", "cpp", "dart", "java", "kotlin", "python", "swift", "wasm"}
 INHERITANCE_TARGETS = {"c", "cpp", "dart", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
@@ -849,9 +848,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
             raise unsupported("JavaScript streams carry scalars, enums, flags, uuids and records of them. Other stream elements currently require the C or C++ target", method.metadata.span)
 
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
-
-        if tokens and target not in CANCELLATION_TARGETS:
-            raise unsupported("CancellationToken parameters are not implemented for this target yet", method.metadata.span)
 
         if tokens > 1:
             raise unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)

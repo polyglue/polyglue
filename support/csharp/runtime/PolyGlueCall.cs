@@ -11,6 +11,7 @@ internal sealed unsafe class PolyGlueCall : IDisposable
 {
     private readonly List<PolyGlueOwner> borrowed = new();
     private readonly List<PolyGlueOwner> owned = new();
+    private readonly List<PolyGlueCancellationLink> links = new();
     private bool disposed;
 
     internal PolyGlueCall(int inputWidth, bool inputValues, int outputWidth, bool outputValues)
@@ -52,6 +53,22 @@ internal sealed unsafe class PolyGlueCall : IDisposable
         owner.Write(words, offset);
     }
 
+    // Lends a native token that follows a .NET cancellation token until the call ends.
+    internal void Link(System.Threading.CancellationToken cancellationToken, ulong* words, int offset)
+    {
+        var link = new PolyGlueCancellationLink(cancellationToken);
+        links.Add(link);
+        link.Write(words, offset);
+    }
+
+    // Hands the links to an async operation that native code accepted, which keeps them until it settles.
+    internal PolyGlueCancellationLink[] TakeLinks()
+    {
+        var taken = links.ToArray();
+        links.Clear();
+        return taken;
+    }
+
     public void Dispose()
     {
         if (disposed)
@@ -81,6 +98,11 @@ internal sealed unsafe class PolyGlueCall : IDisposable
         foreach (var owner in owned)
         {
             owner.Dispose();
+        }
+
+        foreach (var link in links)
+        {
+            link.Dispose();
         }
     }
 
