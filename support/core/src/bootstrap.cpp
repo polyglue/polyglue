@@ -30,3 +30,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_bootstrap(uint32_t abiVersion,
     *table = &polyglue::Bootstrap::table;
     return POLYGLUE_OK;
 }
+
+// A core owns its implementation, so it never forwards through the table of another core.
+extern "C" polyglue_status POLYGLUE_CALL polyglue_borrow(const polyglue_bootstrap_table*) {
+    return POLYGLUE_INVALID_STATE;
+}

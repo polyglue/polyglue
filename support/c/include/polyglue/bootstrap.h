@@ -38,7 +38,7 @@ typedef struct polyglue_bootstrap_table {
 // Returns the table of this core when the caller was built for the same ABI version, and INCOMPATIBLE_ABI otherwise.
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_bootstrap(uint32_t abiVersion, const polyglue_bootstrap_table** table);
 
-// Exists only in a borrowed build. Routes every later C ABI call through the table of the owning core. A second table fails with INVALID_STATE, and a call before the first table fails with INVALID_STATE.
+// In a borrowed build, routes every later C ABI call through the table of the owning core. A second table fails with INVALID_STATE, and a call before the first table fails with INVALID_STATE. A core that owns its implementation always returns INVALID_STATE.
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_borrow(const polyglue_bootstrap_table* table);
 
 #ifdef __cplusplus

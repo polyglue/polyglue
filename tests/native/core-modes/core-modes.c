@@ -24,6 +24,7 @@ int main(int argc, char** argv) {
     CHECK(first_open(&context, &owner) == POLYGLUE_INVALID_STATE);
     CHECK(polyglue_bootstrap(POLYGLUE_ABI_VERSION + 1u, &table) == POLYGLUE_INCOMPATIBLE_ABI && table == 0);
     CHECK(polyglue_bootstrap(POLYGLUE_ABI_VERSION, &table) == POLYGLUE_OK && table != 0);
+    CHECK(polyglue_borrow(table) == POLYGLUE_INVALID_STATE);
     CHECK(first_attach(table) == POLYGLUE_OK && first_attach(table) == POLYGLUE_OK && second_attach(table) == POLYGLUE_OK);
     CHECK(polyglue_bootstrap(POLYGLUE_ABI_VERSION, &other) == POLYGLUE_OK && other == table);
 #endif
