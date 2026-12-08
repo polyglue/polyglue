@@ -8,7 +8,7 @@ namespace PolyGlue;
 // The entry points of the native C# bridge, linked into the same native library as the generated glue.
 internal static unsafe partial class PolyGlueBridge
 {
-    internal const uint Abi = 6;
+    internal const uint Abi = 7;
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_abi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -65,6 +65,26 @@ internal static unsafe partial class PolyGlueBridge
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_copy_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial void DataCopyCount(ulong* copies, ulong* bytes);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_subscribe")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint StreamSubscribe(PolyGlueToken* ticket);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_request")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint StreamRequest(PolyGlueToken* subscription, ulong count);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_watch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint StreamWatch(PolyGlueToken* subscription, nint key);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_cancel")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint StreamCancel(PolyGlueToken* subscription);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint StreamRelease(PolyGlueToken* ticket);
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_values_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

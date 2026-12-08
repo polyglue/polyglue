@@ -131,8 +131,8 @@ internal static unsafe class PolyGlueHost
     {
         try
         {
-            var settlement = (PolyGlueSettlement)GCHandle.FromIntPtr(state).Target!;
-            settlement.Deliver(words, values);
+            var receiver = (PolyGlueReceiver)GCHandle.FromIntPtr(state).Target!;
+            receiver.Deliver(words, values);
             return (uint)PolyGlueStatus.Ok;
         }
         catch (PolyGlueException error)

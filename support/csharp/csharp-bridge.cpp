@@ -3,6 +3,7 @@
 #include <polyglue/data.h>
 #include <polyglue/error-details.h>
 #include <polyglue/service.h>
+#include <polyglue/stream.h>
 
 #include <cstddef>
 #include <cstdlib>
@@ -15,15 +16,15 @@
 
 namespace polyglue::csharp {
 
-// Tells .NET that an async operation it started has settled. The notification retires once, when the operation completes or fails.
-class AsyncWatch {
+// Tells .NET that an async operation it started has settled or that a stream it reads has an event. The notification retires once, when it fires or when its operation or subscription goes away.
+class ReadyWatch {
    public:
-    explicit AsyncWatch(std::intptr_t key) noexcept : storedKey(key) {}
+    explicit ReadyWatch(std::intptr_t key) noexcept : storedKey(key) {}
 
     static void POLYGLUE_CALL notify(void*) noexcept {}
 
     static void POLYGLUE_CALL destroy(void* data) noexcept {
-        auto* watch = static_cast<AsyncWatch*>(data);
+        auto* watch = static_cast<ReadyWatch*>(data);
         const auto key = watch->storedKey;
         delete watch;
         Host::ready(key);
@@ -38,7 +39,7 @@ class AsyncWatch {
 namespace csharp = polyglue::csharp;
 
 extern "C" POLYGLUE_CSHARP_EXPORT std::uint32_t POLYGLUE_CALL polyglue_csharp_abi() {
-    return 6;
+    return 7;
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Start start, csharp::Release release, csharp::Ready ready, csharp::Signal signal, csharp::Create create) {
@@ -118,13 +119,13 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-    auto* watch = new (std::nothrow) csharp::AsyncWatch(key);
+    auto* watch = new (std::nothrow) csharp::ReadyWatch(key);
 
     if (watch == nullptr) {
         return POLYGLUE_RESOURCE_EXHAUSTED;
     }
 
-    polyglue_notification notification{watch, csharp::AsyncWatch::notify, csharp::AsyncWatch::destroy};
+    polyglue_notification notification{watch, csharp::ReadyWatch::notify, csharp::ReadyWatch::destroy};
     const auto status = polyglue_async_watch(*operation, &notification);
 
     if (status != POLYGLUE_OK) {
@@ -300,4 +301,58 @@ extern "C" POLYGLUE_CSHARP_EXPORT void POLYGLUE_CALL polyglue_csharp_data_copy_c
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_release(const polyglue_token* owner) {
     return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_data_release(*owner);
+}
+
+// Subscribes to the source a ticket holds and puts the subscription in its place. The source is consumed whether or not the subscription succeeds.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_subscribe(polyglue_token* ticket) {
+    if (ticket == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    polyglue_token subscription{};
+    auto status = polyglue_stream_subscribe(*ticket, &subscription);
+    const auto released = polyglue_stream_release(*ticket);
+
+    if (status == POLYGLUE_OK && released != POLYGLUE_OK) {
+        (void)polyglue_stream_cancel(subscription);
+        (void)polyglue_stream_release(subscription);
+        status = released;
+    }
+
+    *ticket = status == POLYGLUE_OK ? subscription : polyglue_token{};
+    return status;
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_request(const polyglue_token* subscription, std::uint64_t count) {
+    return subscription == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_stream_request(*subscription, count);
+}
+
+// Wakes .NET once when the subscription has an event, or when it goes away without one.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_watch(const polyglue_token* subscription, std::intptr_t key) {
+    if (subscription == nullptr || key == 0) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    auto* watch = new (std::nothrow) csharp::ReadyWatch(key);
+
+    if (watch == nullptr) {
+        return POLYGLUE_RESOURCE_EXHAUSTED;
+    }
+
+    polyglue_notification notification{watch, csharp::ReadyWatch::notify, csharp::ReadyWatch::destroy};
+    const auto status = polyglue_stream_watch(*subscription, &notification);
+
+    if (status != POLYGLUE_OK) {
+        delete watch;
+    }
+
+    return status;
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_cancel(const polyglue_token* subscription) {
+    return subscription == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_stream_cancel(*subscription);
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_release(const polyglue_token* ticket) {
+    return ticket == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_stream_release(*ticket);
 }

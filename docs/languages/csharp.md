@@ -402,6 +402,55 @@ public sealed class CountingAuditor : Auditor
 }
 ```
 
+## Read Streams
+
+A `Stream<T>` result is a `PolyGlueStream<T>` from the `PolyGlue` namespace. It is an `IAsyncEnumerable<T>`, so you read it with `await foreach`. It asks C++ for one item at a time, so the producer never runs ahead of your loop.
+
+📄 **IDL · Describe a Payment Feed**
+
+```idl
+interface Ticker +cpp {
+    static create(): Ticker;
+    payments(count: int32): Stream<Amount>;
+    async replay(count: int32): Stream<int32>;
+}
+```
+
+🟪 **C# · Read the Payments**
+
+```csharp
+var ticker = Ticker.Create();
+
+await foreach (var payment in ticker.Payments(3))
+{
+    Console.WriteLine(payment.Cents);
+}
+```
+
+An async operation returns the stream in a `Task`, so you await it first:
+
+🟪 **C# · Read a Stream From an Async Operation**
+
+```csharp
+await foreach (var item in await ticker.ReplayAsync(3))
+{
+    Console.WriteLine(item);
+}
+```
+
+Leaving the loop with `break` stops the producer. To stop from outside the loop, pass a token with `WithCancellation`, and the loop throws `OperationCanceledException` when you cancel it. A stream that C++ ends with a failure throws `PolyGlueException` with that status. You can read a stream once. If you never read it, call `Dispose()` to release it at once, or the collector releases it later.
+
+🟪 **C# · Stop Reading When a Token Is Cancelled**
+
+```csharp
+using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+await foreach (var payment in ticker.Payments(1000).WithCancellation(cancellation.Token))
+{
+    Console.WriteLine(payment.Cents);
+}
+```
+
 ## Share Buffers
 
 `DataView`, `MutableDataView` and `DataRef` map to `PolyGlueData` from the `PolyGlue` namespace. It owns one reference to shared native bytes. A call lends the buffer, and C++ reads or writes the bytes in place without a copy. A returned `DataRef` is a new `PolyGlueData` that shares the same bytes.
@@ -485,5 +534,5 @@ Constants are members of a generated class named after the module, such as `Shop
 
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
-- Streams.
+- Streams of interface references or buffers, and C# implementations of operations that return a stream.
 - C# implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.

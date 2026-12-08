@@ -88,4 +88,10 @@ internal static unsafe partial class PolyGlueNative
 {% endif %}
 {% endfor %}
 {% endfor %}
+{% for stream in plan.streams %}
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_take_{{ stream.stream }}")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint StreamTake{{ profile.pascal(stream.stream) }}(PolyGlueToken* subscription, delegate* unmanaged[Cdecl]<nint, ulong*, nint, uint> deliver, nint state, uint* kind, uint* terminal);
+{% endfor %}
 }

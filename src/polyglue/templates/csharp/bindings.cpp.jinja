@@ -233,7 +233,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
         return status;
     }
 
-{% if operation.result.owned_name and not operation.result.interface and not operation.result.data_ref %}
+{% if operation.result.owned_name and not operation.result.interface and not operation.result.data_ref and not operation.result.stream %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
@@ -247,4 +247,43 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
 {% endif %}
 {% endfor %}
+{% endfor %}
+{% for stream in plan.streams %}
+{% set element = stream.stream_element %}
+{% set width = profile.layout.width(element) %}
+{% set slots = profile.layout.byte_slots(element) %}
+
+// Takes the next event of a {{ element.cpp_name or element.c_name }} stream and hands C# its item while the event's views live. NOT_READY tells C# to watch and wait.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_take_{{ stream.stream }}(const polyglue_token* subscription, polyglue_csharp::Deliver deliver, std::intptr_t state, std::uint32_t* kind, std::uint32_t* terminal) {
+    if (subscription == nullptr || deliver == nullptr || kind == nullptr || terminal == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    {{ stream.stream }}_event taken{};
+    const auto status = {{ stream.stream }}_take(*subscription, &taken);
+
+    if (status != POLYGLUE_OK) {
+        return status;
+    }
+
+    const std::unique_ptr<{{ stream.stream }}_event, decltype(&{{ stream.stream }}_event_clear)> owned(&taken, {{ stream.stream }}_event_clear);
+    *kind = taken.kind;
+    *terminal = taken.status;
+
+    if (taken.kind != POLYGLUE_STREAM_ITEM) {
+        return POLYGLUE_OK;
+    }
+
+    std::array<std::uint64_t, {{ width }}> words{};
+{% if slots %}
+    const auto values = polyglue::detail::ByteValues::create({{ width }});
+
+    if (!values) {
+        return POLYGLUE_RESOURCE_EXHAUSTED;
+    }
+
+{% endif %}
+{{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false) | trim | indent(4, first=true) }}
+    return deliver(state, words.data(), {{ "values.get()" if slots else "nullptr" }});
+}
 {% endfor %}

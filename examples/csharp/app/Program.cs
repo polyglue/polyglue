@@ -32,6 +32,7 @@ public static class Program
         VerifyImports();
         VerifyCallbacks();
         VerifyBuffers();
+        await VerifyStreams();
         Console.WriteLine("C# ledger checks passed");
         return 0;
     }
@@ -269,6 +270,78 @@ public static class Program
         var stale = Expect.Throws<PolyGlueException>(() => CountingAuditor.Peeked!(1, 1));
         Expect.True(stale.Status == PolyGlueStatus.StaleHandle, "A scoped C++ function kept past its call is stale");
         ServiceRegistry.Clear<Auditor>();
+    }
+
+    // C# reads C++ streams with await foreach, one item at a time, and a loop that stops early stops its producer.
+    private static async Task VerifyStreams()
+    {
+        var ticker = Ticker.Create();
+        var payments = new List<Amount>();
+
+        await foreach (var payment in ticker.Payments(3))
+        {
+            payments.Add(payment);
+        }
+
+        Expect.True(payments.SequenceEqual([new Amount(0, "BRL"), new Amount(100, "BRL"), new Amount(200, "BRL")]), "A stream of records arrives in order");
+        var payees = new List<string>();
+
+        await foreach (var payee in ticker.Payees())
+        {
+            payees.Add(payee);
+        }
+
+        Expect.True(payees.SequenceEqual(["market", "", "café"]), "A stream of text keeps empty and non-ASCII items");
+        var replayed = new List<int>();
+
+        await foreach (var item in await ticker.ReplayAsync(3))
+        {
+            replayed.Add(item);
+        }
+
+        Expect.True(replayed.SequenceEqual([0, 1, 2]), "An async operation returns a stream");
+        var halted = await Expect.ThrowsAsync<PolyGlueException>(async () =>
+        {
+            await foreach (var item in ticker.Halted())
+            {
+                throw new InvalidOperationException($"A halted feed has no items, got {item}");
+            }
+        });
+        Expect.True(halted.Status == PolyGlueStatus.ProviderFailed, "A stream that ends with a failure throws its status");
+
+        var feed = ticker.Payments(1000);
+
+        await foreach (var payment in feed)
+        {
+            Expect.True(payment == new Amount(0, "BRL"), "The first item of a long stream arrives");
+            break;
+        }
+
+        for (var attempt = 0; attempt < 1000 && Ticker.Running() != 0; attempt++)
+        {
+            await Task.Delay(1);
+        }
+
+        Expect.True(Ticker.Running() == 0, "A loop that stops early stops its producer");
+        var again = Expect.Throws<PolyGlueException>(() => feed.GetAsyncEnumerator());
+        Expect.True(again.Status == PolyGlueStatus.StaleHandle, "A stream is read once");
+
+        using var cancellation = new CancellationTokenSource();
+        await Expect.ThrowsAsync<OperationCanceledException>(async () =>
+        {
+            await foreach (var payment in ticker.Payments(1000).WithCancellation(cancellation.Token))
+            {
+                cancellation.Cancel();
+            }
+        });
+
+        for (var attempt = 0; attempt < 1000 && Ticker.Running() != 0; attempt++)
+        {
+            await Task.Delay(1);
+        }
+
+        Expect.True(Ticker.Running() == 0, "Cancelling the loop's token stops its producer");
+        ticker.Payees().Dispose();
     }
 
     // C++ reads and writes shared bytes in place, so a call copies nothing, and only filling and reading them from C# copies.

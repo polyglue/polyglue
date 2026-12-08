@@ -34,6 +34,9 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     assert "namespace Books;" in ledger and "public sealed class Ledger : global::System.IDisposable" in ledger
     assert "public static Ledger Create(string owner) => LedgerBinding.Create(owner);" in ledger
     assert "public interface Accountant : global::PolyGlue.PolyGlueImplementable" in accountant and "void OnEntry(Entry entry);" in accountant
+    ticker = (tmp_path / "csharp/Ticker.cs").read_text(encoding="utf-8")
+    assert "public global::PolyGlue.PolyGlueStream<Amount> Payments(int count)" in ticker
+    assert 'extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_take_' in glue
     scanner = (tmp_path / "csharp/ScannerBinding.cs").read_text(encoding="utf-8")
     assert "call.Lend(receipt, call.Input, 0);" in scanner and "return global::PolyGlue.PolyGlueData.Adopt(call.Output, 0);" in scanner
     assert "polyglue::detail::DataLease::write(argument1, [&](polyglue_mutable_bytes_view view1) noexcept {" in glue
@@ -159,6 +162,8 @@ def test_csharp_names_take_their_csharp_annotation(tmp_path):
         ("interface Lens +cpp +csharp { look(photo: DataView): void; }", "C# cannot implement Lens.Look, because receiving a buffer in C# is not available yet"),
         ("interface Lens +cpp { async look(photo: DataRef): void; }", "C# passes buffers only in synchronous operations, and Lens.LookAsync is async"),
         ("interface Lens +cpp { look(photo: optional<DataRef>): void; }", "C# passes a buffer only directly, and Lens.Look nests one in another value"),
+        ("interface Lens +cpp { focus(): int32; } interface Feed +cpp { lenses(): Stream<Lens>; }", "C# streams of interface references or buffers, as Feed.Lenses returns, are not available yet"),
+        ("interface Feed +cpp +csharp { ticks(): Stream<int32>; }", "C# cannot implement Feed.Ticks, because producing a stream in C# is not available yet"),
     ],
 )
 def test_csharp_rejects_what_it_cannot_generate_yet(tmp_path, source, message):

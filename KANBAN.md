@@ -5650,6 +5650,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: C# modules import other modules. Each module keeps its namespace, registers its service slots from its module initializer and reaches a dependency's codecs through its namespace. `examples/csharp` now has a `rates` module that `ledger` imports, built into one binary and one assembly.
 - 2026-12-08: C# callbacks are delegates in both directions, with scoped, retained and one-shot lifetimes. A scoped C++ function kept past its call fails with StaleHandle. `examples/csharp` covers them with a C++ `Scheduler` and the C# auditor.
 - 2026-12-08: C# callers share buffers through `PolyGlueData`, a public `IDisposable` over a `SafeHandle`. Views pass under scoped leases without a copy, and a returned `DataRef` is adopted. The C# bridge ABI is now 6. `examples/csharp` covers them with a C++ `Scanner`.
+- 2026-12-08: C# reads streams as `PolyGlueStream<T>`, an `IAsyncEnumerable<T>` that requests one item at a time and waits on a native watch without a thread. Leaving the loop or cancelling its token stops the producer. The C# bridge ABI is now 7. `examples/csharp` covers records, text, failures, async streams and cancellation with a C++ `Ticker`.
 
 #### Acceptance criteria
 

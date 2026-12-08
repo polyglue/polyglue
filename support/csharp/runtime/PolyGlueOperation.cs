@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace PolyGlue;
 
 // One async call into native code. Native code settles it once. Cancelling the token asks native code to cancel, and the task ends with the status the operation settles with.
-internal sealed unsafe class PolyGlueOperation<T> : PolyGlueSettlement
+internal sealed unsafe class PolyGlueOperation<T> : PolyGlueReady, PolyGlueReceiver
 {
     private readonly TaskCompletionSource<T> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly PolyGlueDecoder<T> decoder;
@@ -95,7 +95,7 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueSettlement
         completion.SetException(failure!);
     }
 
-    internal override void Deliver(ulong* words, nint values)
+    public void Deliver(ulong* words, nint values)
     {
         result = decoder(words, values);
     }

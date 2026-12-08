@@ -1,0 +1,105 @@
+#ifndef APP_LEDGER_CPP_TICKER_HPP
+#define APP_LEDGER_CPP_TICKER_HPP
+
+#include <atomic>
+#include <cstdint>
+#include <ledger.hpp>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+namespace app::ledger {
+
+// Streams payments from worker threads that wait for demand, so C# receives each payment only after it asked for it.
+class CppTicker final : public Ticker::Provider {
+   public:
+    using Payments = decltype(std::declval<Ticker::Provider&>().payments(0));
+    using Payees = decltype(std::declval<Ticker::Provider&>().payees());
+    using Halted = decltype(std::declval<Ticker::Provider&>().halted());
+
+    CppTicker() = default;
+    CppTicker(const CppTicker&) = delete;
+    CppTicker& operator=(const CppTicker&) = delete;
+
+    ~CppTicker() override {
+        for (auto& worker : storedWorkers) {
+            worker.join();
+        }
+    }
+
+    static std::int32_t running() noexcept {
+        return storedRunning.load();
+    }
+
+    Payments payments(std::int32_t count) override {
+        auto [producer, source] = Payments::create(2);
+        ++storedRunning;
+        // clang-format off
+        start([count, producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < count; ++index) {
+                // A loop that stops early cancels its subscription, so the next send fails and the worker stops.
+                if (producer.send(Amount{index * 100, "BRL"}) != polyglue::Status::Ok) {
+                    --storedRunning;
+                    return;
+                }
+            }
+
+            (void)producer.end();
+            --storedRunning;
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+    Payees payees() override {
+        auto [producer, source] = Payees::create(4);
+        // clang-format off
+        start([producer = std::move(producer)]() mutable {
+            for (const auto* name : {"market", "", "caf\xc3\xa9"}) {
+                (void)producer.send(std::string(name));
+            }
+
+            (void)producer.end();
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+    // The feed broke, so the stream ends with a failure before any item.
+    Halted halted() override {
+        auto [producer, source] = Halted::create();
+        (void)producer.end(polyglue::Status::ProviderFailed);
+        return std::move(source);
+    }
+
+    void replay(std::int32_t count, polyglue::Completion<Halted> completion) override {
+        auto [producer, source] = Halted::create(2);
+        // clang-format off
+        start([count, producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < count; ++index) {
+                (void)producer.send(index);
+            }
+
+            (void)producer.end();
+        });
+        // clang-format on
+        (void)completion.complete(std::move(source));
+    }
+
+   private:
+    template <typename Work>
+    void start(Work work) {
+        const std::scoped_lock lock(storedMutex);
+        storedWorkers.emplace_back(std::move(work));
+    }
+
+    std::mutex storedMutex;
+    std::vector<std::thread> storedWorkers;
+    static inline std::atomic<std::int32_t> storedRunning{0};
+};
+
+}  // namespace app::ledger
+
+#endif

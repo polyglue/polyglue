@@ -81,6 +81,17 @@ record Budget {
     groups: list<list<string>>;
 }
 
+/// A payment feed implemented in C++. Its worker threads stream payments out as C# asks for them.
+interface Ticker +cpp {
+    static create(): Ticker;
+    /// The feed workers still running, so a check proves that a loop that stops early stops its producer.
+    static running(): int32;
+    payments(count: int32): Stream<Amount>;
+    payees(): Stream<string>;
+    halted(): Stream<int32>;
+    async replay(count: int32): Stream<int32>;
+}
+
 /// Scans receipt images in C++. It reads and writes the shared bytes C# lends in place and keeps a shared receipt.
 interface Scanner +cpp {
     static create(): Scanner;

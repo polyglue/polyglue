@@ -206,6 +206,7 @@ class CsharpProfile:
 
             for operation in (*interface.operations, *interface.statics):
                 self.check_buffers(interface, operation)
+                self.check_stream(interface, operation)
 
         self.check_names(plan)
 
@@ -231,6 +232,21 @@ class CsharpProfile:
 
         if any(item.captures_buffers and not item.buffer for item in types):
             raise SemanticError("NATIVE_UNSUPPORTED", f"C# passes a buffer only directly, and {name} nests one in another value", self.span)
+
+    # A stream item is decoded while its event lives, and a C# implementation would need a stream producer.
+    def check_stream(self, interface: NativeInterface, operation: NativeOperation) -> None:
+        element = operation.result.stream_element
+
+        if element is None:
+            return
+
+        name = f"{interface.cpp_name}.{operation.cpp_name}"
+
+        if element.captures_providers or element.buffer:
+            raise SemanticError("NATIVE_UNSUPPORTED", f"C# streams of interface references or buffers, as {name} returns, are not available yet", self.span)
+
+        if self.provided(interface) and operation in interface.operations:
+            raise SemanticError("NATIVE_UNSUPPORTED", f"C# cannot implement {name}, because producing a stream in C# is not available yet. Mark the interface with the language that implements it", self.span)
 
     # A variant case is a nested record named in PascalCase, such as Shape.Circle.
     @staticmethod
@@ -327,6 +343,9 @@ class CsharpProfile:
 
         if native_type.set_key is not None:
             return f"global::System.Collections.Generic.IReadOnlySet<{self.type(native_type.set_key)}>"
+
+        if native_type.stream_element is not None:
+            return f"global::PolyGlue.PolyGlueStream<{self.type(native_type.stream_element)}>"
 
         # A view borrows the bytes of a PolyGlueData the caller owns for the call, and a DataRef owns shared native bytes.
         if native_type.buffer:
@@ -497,6 +516,12 @@ class CsharpProfile:
 
         if native_type.uuid:
             return f"PolyGlueWords.DecodeUuid({words}, {offset})"
+
+        # A stream adopts the source a native call returned and decodes each item while its event lives.
+        if native_type.stream_element is not None:
+            item = self.decode(native_type.stream_element, "items", "0", "itemValues")
+            take = f"static (subscription, state, kind, terminal) => PolyGlueNative.StreamTake{CsharpProfile.pascal(native_type.stream)}(subscription, &global::PolyGlue.PolyGlueHost.Deliver, state, kind, terminal)"
+            return f"global::PolyGlue.PolyGlueStream<{self.type(native_type.stream_element)}>.Adopt({words}, {offset}, static (items, itemValues) => {item}, {take})"
 
         # C# only calls operations with buffers, so a DataRef it receives is an owner native code transferred to it.
         if native_type.data_ref:

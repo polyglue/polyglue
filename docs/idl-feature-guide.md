@@ -2974,11 +2974,22 @@ async for update in OrderFeed.create().updates(3):
 
 A Python stream is an async iterator that asks for one item at a time. Call `await updates.aclose()` to stop early, which also stops the producer.
 
+🟪 **C# · Read the Order Updates**
+
+```csharp
+await foreach (var update in OrderFeed.Create().Updates(3))
+{
+    Console.WriteLine(update);
+}
+```
+
+A C# stream is an `IAsyncEnumerable<T>` that asks for one item at a time. Leaving the loop early, or cancelling the token you pass with `WithCancellation`, also stops the producer.
+
 Keep the object that produces the stream alive while you read it, as `feed` does here.
 
 C reads a stream through `polyglue_stream` functions. The [C guide](languages/c.md) shows them.
 
-🚫 Not generated yet for 🅾️ Objective-C and 🟪 C#.
+🚫 Not generated yet for 🅾️ Objective-C.
 
 ## 🧱 Buffers
 
