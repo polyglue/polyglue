@@ -17,6 +17,7 @@ from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
+TEMPORAL_TYPES = {"date": "global::System.DateOnly", "timestamp": "global::PolyGlue.PolyGlueTimestamp", "duration": "global::PolyGlue.PolyGlueDuration"}
 INTEGER_BITS = {"sbyte": 8, "short": 16, "int": 32, "long": 64}
 INTEGERS = {"int8_t": ("sbyte", True), "uint8_t": ("byte", False), "int16_t": ("short", True), "uint16_t": ("ushort", False), "int32_t": ("int", True), "uint32_t": ("uint", False), "int64_t": ("long", True), "uint64_t": ("ulong", False)}
 SUPPORT_TYPES = {
@@ -27,6 +28,7 @@ SUPPORT_TYPES = {
     "PolyGlueDecoder",
     "PolyGlueArrays",
     "PolyGlueDispatcher",
+    "PolyGlueDuration",
     "PolyGlueElementReader",
     "PolyGlueElementWriter",
     "PolyGlueException",
@@ -43,6 +45,7 @@ SUPPORT_TYPES = {
     "PolyGlueSettlement",
     "PolyGlueStatus",
     "PolyGlueTake",
+    "PolyGlueTimestamp",
     "PolyGlueToken",
     "PolyGlueValues",
     "PolyGlueWords",
@@ -221,10 +224,11 @@ class CsharpProfile:
         if native_type.record and not native_type.variant and not native_type.captures_providers and not native_type.captures_buffers:
             return
 
-        if native_type.nominal or CsharpProfile.literal(native_type) or native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+        if native_type.nominal or native_type.temporal or native_type.uuid or CsharpProfile.literal(native_type) or native_type.value_kind == "POLYGLUE_VALUE_BYTES":
             return
 
-        raise self.unsupported(f"{label}: type {native_type.cpp_name}")
+        described = "a Result" if native_type.result_arguments else f"type {native_type.cpp_name}"
+        raise self.unsupported(f"{label}: {described}")
 
     @staticmethod
     def literal(native_type: NativeType) -> bool:
@@ -314,6 +318,12 @@ class CsharpProfile:
         if native_type.c_name in INTEGERS:
             return INTEGERS[native_type.c_name][0]
 
+        if native_type.temporal:
+            return TEMPORAL_TYPES[native_type.temporal]
+
+        if native_type.uuid:
+            return "global::System.Guid"
+
         if native_type.c_name == "void":
             return "void"
 
@@ -358,6 +368,12 @@ class CsharpProfile:
             writer = "WriteText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "WriteBytes"
             return f"PolyGlueValues.{writer}({values}, {offset}, {value});"
 
+        if native_type.temporal:
+            return f"{words}[{offset}] = PolyGlueWords.Encode{native_type.temporal.capitalize()}({value});"
+
+        if native_type.uuid:
+            return f"PolyGlueWords.EncodeUuid({value}, {words}, {offset});"
+
         # A caller lends a reference for the call, and a C# implementation hands native code an owner for its result.
         if native_type.interface:
             if transfer:
@@ -396,6 +412,12 @@ class CsharpProfile:
         if native_type.value_kind:
             reader = "ReadText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "ReadBytes"
             return f"PolyGlueValues.{reader}({values}, {offset})"
+
+        if native_type.temporal:
+            return f"PolyGlueWords.Decode{native_type.temporal.capitalize()}({words}[{offset}])"
+
+        if native_type.uuid:
+            return f"PolyGlueWords.DecodeUuid({words}, {offset})"
 
         # A caller takes over a reference a native call returned, and a C# implementation retains one lent for its call.
         if native_type.interface:

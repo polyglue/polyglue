@@ -15,6 +15,7 @@ public static class Program
     {
         VerifyLedger();
         VerifyCollections();
+        VerifyTime();
         VerifyServices();
         VerifyCreated();
         await VerifyBankAsync();
@@ -77,6 +78,25 @@ public static class Program
         var undeclared = Expect.Throws<PolyGlueException>(() => Ledger.Plan(Make([(Kind)9], null)));
         Expect.True(undeclared.Status == PolyGlueStatus.InvalidArgument, "Every enum in a list is checked before it crosses");
         ServiceRegistry.Clear<Auditor>();
+    }
+
+    // A calendar day, an exact instant, an exact duration and a uuid cross both ways, alone and inside a set.
+    private static void VerifyTime()
+    {
+        var id = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
+        var posted = PolyGlueTimestamp.FromDateTimeOffset(new DateTimeOffset(2024, 2, 28, 12, 0, 0, TimeSpan.Zero));
+        var moved = Ledger.Postpone(new Payment(id, new DateOnly(2024, 2, 28), posted, new PolyGlueDuration(1_500), null, new HashSet<Guid>()));
+        Expect.True(moved.Id == id && moved.Day == new DateOnly(2024, 2, 29), "A leap day crosses both ways");
+        Expect.True(moved.Posted.Microseconds == posted.Microseconds + 1 && moved.Grace.Nanoseconds == 3_000 && moved.Reminder == new PolyGlueTimestamp(posted.Microseconds + 1 - 3_600_000_000), "Instants and durations keep every microsecond and nanosecond");
+        Expect.True(moved.Payees.SetEquals([id]) && moved.Posted.ToDateTimeOffset() == new DateTimeOffset(2024, 2, 28, 12, 0, 0, TimeSpan.Zero).AddTicks(10), "A set of uuids crosses, and an instant converts back to DateTimeOffset");
+
+        var early = Ledger.Postpone(new Payment(Guid.Empty, DateOnly.MinValue, new PolyGlueTimestamp(long.MinValue + 3_600_000_000), new PolyGlueDuration(-7), null, new HashSet<Guid>()));
+        Expect.True(early.Day == new DateOnly(1, 1, 2) && early.Grace.Nanoseconds == -14 && early.Id == Guid.Empty, "The first day, a negative duration and the empty uuid cross");
+        Expect.True(Math.Abs((PolyGlueTimestamp.Now().ToDateTimeOffset() - DateTimeOffset.UtcNow).TotalSeconds) < 5, "Now reads the clock in whole microseconds");
+        Expect.True(Expect.Throws<InvalidOperationException>(() => early.Grace.ToTimeSpan()) is not null && Expect.Throws<ArgumentException>(() => PolyGlueTimestamp.FromDateTimeOffset(DateTimeOffset.UnixEpoch.AddTicks(1))) is not null, "Conversions that would round are rejected");
+
+        var late = Expect.Throws<PolyGlueException>(() => Ledger.Postpone(new Payment(id, DateOnly.MaxValue, posted, new PolyGlueDuration(0), null, new HashSet<Guid>())));
+        Expect.True(late.Status == PolyGlueStatus.InvalidDescriptor, "A day after the year 9999 is rejected");
     }
 
     // The IDL names the C# teller, so the first call from C++ creates it once, before C# ever uses its service.

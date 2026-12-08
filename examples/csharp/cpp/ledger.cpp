@@ -1,3 +1,4 @@
+#include <chrono>
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
@@ -42,6 +43,17 @@ app::ledger::Budget app::ledger::Ledger::plan(Budget budget) {
     counted.limits["cpp"] = 1;
     counted.groups.push_back({"rent", "food"});
     return counted;
+}
+
+// Moves the payment one day and one microsecond later, doubles its grace and sets a reminder an hour before, so every temporal value crosses both ways.
+app::ledger::Payment app::ledger::Ledger::postpone(Payment payment) {
+    const auto day = std::chrono::sys_days{payment.day} + std::chrono::days{1};
+    payment.day = std::chrono::year_month_day{day};
+    payment.posted += std::chrono::microseconds{1};
+    payment.grace *= 2;
+    payment.reminder = payment.posted - std::chrono::hours{1};
+    payment.payees.insert(payment.id);
+    return payment;
 }
 
 std::shared_ptr<app::ledger::Bank> app::ledger::Bank::create() {

@@ -5635,6 +5635,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 #### Progress
 
 - 2026-12-08: C# generates scalar arrays as copied `T[]`, lists as `IReadOnlyList<T>`, sets as `IReadOnlySet<T>` and maps as `IReadOnlyDictionary<K, V>`, nested and optional, proven by the `Budget` checks of `examples/csharp`, which cross every collection from C# to C++, into a C# auditor and back.
+- 2026-12-08: C# maps `date` to `DateOnly`, `uuid` to `Guid` and `timestamp` and `duration` to the exact wrappers `PolyGlueTimestamp` and `PolyGlueDuration`, proven by the `Payment` checks of `examples/csharp`, including a leap day, the first day, a negative duration, a set of uuids and a rejected day after the year 9999.
 
 #### Acceptance criteria
 

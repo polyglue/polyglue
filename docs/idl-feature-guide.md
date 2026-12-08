@@ -37,7 +37,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
-| [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
+| [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
@@ -2276,6 +2276,7 @@ interface Delivery +cpp {
 | 🎯 Dart | `PolyGlueDate` | `PolyGlueTimestamp` | `PolyGlueDuration` | `PolyGlueUuid` |
 | 🟨 JS/TS | `PolyGlueDate` | `bigint` microseconds | `bigint` nanoseconds | canonical `string` |
 | 🐍 Python | `datetime.date` | `PolyGlueTimestamp` | `PolyGlueDuration` | `uuid.UUID` |
+| 🟪 C# | `DateOnly` | `PolyGlueTimestamp` | `PolyGlueDuration` | `Guid` |
 
 🟦 **C++ · Implement the Delivery**
 
@@ -2349,9 +2350,14 @@ now = PolyGlueTimestamp.from_datetime(datetime.datetime.now(datetime.UTC))
 arrival = Delivery.create().eta(now, PolyGlueDuration.from_timedelta(datetime.timedelta(minutes=30)))
 ```
 
-Values never round silently. A time finer than a microsecond or out of range fails with a typed error.
+🟪 **C# · Estimate the Arrival**
 
-🚫 Not generated yet for 🟪 C#.
+```csharp
+var now = PolyGlueTimestamp.Now();
+var arrival = Delivery.Create().Eta(now, PolyGlueDuration.FromTimeSpan(TimeSpan.FromMinutes(30)));
+```
+
+Values never round silently. A time finer than a microsecond or out of range fails with a typed error.
 
 ## 🔢 Constants
 

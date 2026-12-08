@@ -82,9 +82,15 @@ The [example project](../../examples/csharp/app/LedgerChecks.csproj) does both.
 | `list<T>` of anything else | `IReadOnlyList<T>` |
 | `set<T>` | `IReadOnlySet<T>` |
 | `map<K, V>` | `IReadOnlyDictionary<K, V>` |
+| `date` | `DateOnly` |
+| `timestamp` | `PolyGlueTimestamp`, exact microseconds since 1970 in UTC |
+| `duration` | `PolyGlueDuration`, exact nanoseconds |
+| `uuid` | `Guid` |
 | `record` | a `sealed record` with read-only properties |
 | `enum` | an `enum` of `int` |
 | `flags` | a `[Flags]` `enum` of `uint` |
+
+`PolyGlueTimestamp` and `PolyGlueDuration` keep every microsecond and nanosecond, which `DateTimeOffset` and `TimeSpan` cannot always hold. `PolyGlueTimestamp.Now()` reads the clock, `FromDateTimeOffset` and `FromTimeSpan` convert from .NET values, and `ToDateTimeOffset` and `ToTimeSpan` convert back. A conversion that would round or overflow throws instead. A day outside the years 1 to 9999 fails with `PolyGlueStatus.InvalidDescriptor`.
 
 A record keeps its own copy of every array and collection you pass it, so changing your list later does not change the record. The collections C# receives are read-only.
 
@@ -292,7 +298,7 @@ Constants are members of a generated class named after the module, such as `Shop
 
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
-- Variants, `Result`, dates, timestamps, durations and uuids.
+- Variants and `Result`.
 - Lists, sets and maps of interface references, and list constants.
 - Callbacks, streams, buffers, interface inheritance and imports from other modules.
 - C# implementations of async operations, and interface references inside records or optionals.
