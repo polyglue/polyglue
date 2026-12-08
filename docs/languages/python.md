@@ -214,7 +214,7 @@ PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is 
 | `flags` | `enum.IntFlag` that rejects undeclared bits |
 | `record Page<T>` | One frozen dataclass per instance, such as `PageProduct` for `Page<Product>`. A `specialize` name is the same class, such as `ProductPage = PageProduct` |
 | `variant` | A base class and one frozen dataclass per case, such as `ShapeCircle(value)` for `Shape.Circle` |
-| `interface` | An abstract base class when Python may implement it, otherwise a class you call |
+| `interface` | An abstract base class when Python may implement it, otherwise a class you call. A reference works as an argument, a result, a record field, a variant case and inside optionals and results |
 | `callback` | A `collections.abc.Callable` type alias, such as `type Progress = Callable[[int, int], bool]`. Pass any function or lambda. A Python implementation receives a callable that works during the call, or after it too when the parameter is `@ownership("retained")` |
 | `CancellationToken` | `polyglue_support.cancellation_token.CancellationToken`, made by `CancellationSource().token()`. `cancel()` on the source requests cancellation once, and `is_cancelled` reads it. A token a Python implementation receives is lent for the call, and `retain()` keeps observing after it. A call to an implementation with a token that is already cancelled fails with `CANCELLED` |
 | `interface Child : Parent` | `class Child(Parent)`. A received reference is the most derived interface its provider offers, so `isinstance` casts it, and a Python object passed or stored as a `Parent` keeps its `Child` operations. Python can implement `Child` only when it can also implement `Parent` |
@@ -231,6 +231,19 @@ A `const` becomes a `typing.Final` value of the package, such as `MAX_CANVASES` 
 from atelier.api import MAX_CANVASES, Order, Studio
 
 summary = Studio.summarize(Order(canvas="sea", count=MAX_CANVASES))
+```
+
+## References Inside Values
+
+A record, a variant case, an optional or a `Result` can hold interface references. A caller lends the references it passes for the call, and keeps the ones it receives until the collector frees them. A Python implementation can read the references it receives during the call, and it hands over the ones it returns.
+
+🐍 **Python · Put Tools on a Shelf**
+
+```python
+from atelier.api import Shelf, Studio
+
+shelf = Studio.stock(Shelf(label="top", tool=Studio.ruler(), spare=Studio.brush()))
+print(shelf.tool.name())
 ```
 
 ## Await Async Operations
@@ -261,7 +274,7 @@ A failure raises `PolyGlueError` with its status and message. Cancelling the tas
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Python implementations of async operations, and streams.
-- Interface references inside records or optionals and weak references.
+- Lists, sets and maps of interface references, or of values that hold them, and weak references.
 - Modules that import other modules.
 
 ## Next steps

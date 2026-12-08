@@ -53,6 +53,7 @@ interface Printer +python {
     frame(title: string, caption: Caption): string;
     follow(@ownership("retained") progress: Progress): void;
     count(limit: int32, token: CancellationToken): int32;
+    shelve(shelf: Shelf): Shelf;
 }
 
 /// An engraver whose Python class does not exist, so its creation fails with a message that names the class.
@@ -137,6 +138,19 @@ interface Brush : Tool +cpp +python {
     paint(stroke: string): string;
 }
 
+/// A shelf holds tool references, so references cross inside records and optionals.
+record Shelf {
+    label: string;
+    tool: Tool;
+    spare: optional<Brush>;
+}
+
+/// A hand either holds a tool or is empty.
+variant Grip {
+    Held: Tool;
+    Empty;
+}
+
 /// A tool that only C++ makes, so Python calls it.
 interface Ruler : Tool +cpp {
     length(): int32;
@@ -187,6 +201,11 @@ interface Studio +cpp {
     static ruler(): Tool;
     static brush(): Brush;
     static use(tool: Tool): string;
+    static stock(shelf: Shelf): Shelf;
+    static pick(tool: optional<Tool>): optional<Tool>;
+    static grip(held: bool): Grip;
+    static draw(open: bool): Result<Tool, SeatError>;
+    static arrange(): string;
     static useService(): string;
     static framed(title: string): string;
     static counted(limit: int32, cancel: bool): int32;

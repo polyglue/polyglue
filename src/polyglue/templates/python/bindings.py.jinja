@@ -130,6 +130,8 @@ def polyglue_read_{{ definition.type.c_name }}(word: int) -> {{ definition.type.
         raise polyglue_error.PolyGlueError(polyglue_status.PolyGlueStatus.INVALID_DESCRIPTOR) from error
 {% endfor %}
 {% for record in plan.records %}
+{% set writer_extra = ", exchange: polyglue_exchange.Exchange, transfer: bool" if record.type.captures_providers else "" %}
+{% set reader_extra = ", owned: bool" if record.type.captures_providers else "" %}
 {% if record.type.variant %}
 
 
@@ -148,22 +150,22 @@ class {{ profile.case_name(record.type, case.cpp_name) }}({{ record.type.cpp_nam
 {% endfor %}
 
 
-def polyglue_write_{{ record.type.c_name }}(value: object, words: list[int], values: list[bytes | None], offset: int) -> None:
+def polyglue_write_{{ record.type.c_name }}(value: object, words: list[int], values: list[bytes | None], offset: int{{ writer_extra }}) -> None:
 {% for case in record.fields %}
     {{ "if" if loop.first else "elif" }} isinstance(value, {{ profile.case_name(record.type, case.cpp_name) }}):
         words[offset] = {{ loop.index0 }}
 {% if case.type.c_name != "void" %}
-{{ profile.encode(case.type, "value.value", "offset + 1") | indent(8, first=true) }}
+{{ profile.encode(case.type, "value.value", "offset + 1", "dynamic") | indent(8, first=true) }}
 {% endif %}
 {% endfor %}
     else:
         raise TypeError(f"Expected {{ record.type.cpp_name }}, got {type(value).__name__}")
 
 
-def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes | None], offset: int) -> {{ record.type.cpp_name }}:
+def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes | None], offset: int{{ reader_extra }}) -> {{ record.type.cpp_name }}:
     tag = polyglue_words.Words.decode_tag(words[offset], {{ record.fields | length }})
 {% for case in record.fields %}
-{% set built = profile.case_name(record.type, case.cpp_name) ~ "(" ~ (profile.decode(case.type, "offset + 1") if case.type.c_name != "void" else "") ~ ")" %}
+{% set built = profile.case_name(record.type, case.cpp_name) ~ "(" ~ (profile.decode(case.type, "offset + 1", "owned") if case.type.c_name != "void" else "") ~ ")" %}
 {% if not loop.last %}
 
     if tag == {{ loop.index0 }}:
@@ -186,17 +188,17 @@ class {{ record.type.cpp_name }}:
 {% endfor %}
 
 
-def polyglue_write_{{ record.type.c_name }}(value: object, words: list[int], values: list[bytes | None], offset: int) -> None:
+def polyglue_write_{{ record.type.c_name }}(value: object, words: list[int], values: list[bytes | None], offset: int{{ writer_extra }}) -> None:
     if not isinstance(value, {{ record.type.cpp_name }}):
         raise TypeError(f"Expected {{ record.type.cpp_name }}, got {type(value).__name__}")
 {% for field, offset in profile.record_fields(record) %}
 
-{{ profile.encode(field.type, "value." ~ field.cpp_name, "offset + " ~ offset) | indent(4, first=true) }}
+{{ profile.encode(field.type, "value." ~ field.cpp_name, "offset + " ~ offset, "dynamic") | indent(4, first=true) }}
 {% endfor %}
 
 
-def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes | None], offset: int) -> {{ record.type.cpp_name }}:
-    return {{ record.type.cpp_name }}({% for field, offset in profile.record_fields(record) %}{{ field.cpp_name }}={{ profile.decode(field.type, "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
+def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes | None], offset: int{{ reader_extra }}) -> {{ record.type.cpp_name }}:
+    return {{ record.type.cpp_name }}({% for field, offset in profile.record_fields(record) %}{{ field.cpp_name }}={{ profile.decode(field.type, "offset + " ~ offset, "owned") }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
 {% endfor %}
 {% for alias in plan.aliases %}

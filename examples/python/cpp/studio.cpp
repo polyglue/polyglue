@@ -122,6 +122,32 @@ std::shared_ptr<atelier::Brush> atelier::Studio::brush() {
     return std::make_shared<CppBrush>();
 }
 
+// Moves the spare brush into the tool place, so a reference Python lends inside a record comes back to Python inside another.
+atelier::Shelf atelier::Studio::stock(Shelf shelf) {
+    auto label = shelf.label + ":" + shelf.tool->name();
+    std::shared_ptr<Tool> tool = shelf.spare ? std::shared_ptr<Tool>(*shelf.spare) : shelf.tool;
+    return Shelf{std::move(label), std::move(tool), std::nullopt};
+}
+
+std::optional<std::shared_ptr<atelier::Tool>> atelier::Studio::pick(std::optional<std::shared_ptr<Tool>> tool) {
+    return tool;
+}
+
+atelier::Grip atelier::Studio::grip(bool held) {
+    return held ? Grip{Grip::Held{std::make_shared<CppRuler>()}} : Grip{Grip::Empty{}};
+}
+
+polyglue::Result<std::shared_ptr<atelier::Tool>, atelier::SeatError> atelier::Studio::draw(bool open) {
+    using Drawn = polyglue::Result<std::shared_ptr<Tool>, SeatError>;
+    return open ? Drawn::success(std::make_shared<CppRuler>()) : Drawn::failure(SeatError::Closed);
+}
+
+// Hands the Python printer a shelf with a C++ ruler and calls the tools of the shelf it returns.
+std::string atelier::Studio::arrange() {
+    const auto shelf = polyglue::ServiceRegistry::get<Printer>()->shelve(Shelf{"oak", std::make_shared<CppRuler>(), std::nullopt});
+    return shelf.label + "," + shelf.tool->name() + "," + (shelf.spare ? (*shelf.spare)->paint("blue") : "none");
+}
+
 // Casts a tool down to a brush, so a Python brush passed as a tool keeps its derived view.
 std::string atelier::Studio::use(std::shared_ptr<Tool> tool) {
     if (auto brush = Brush::cast(tool)) {

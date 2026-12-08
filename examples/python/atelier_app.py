@@ -1,6 +1,7 @@
 import dataclasses
 
-from atelier.api import Caption, Inventory, Printer, Progress, SeatError
+from atelier.api import Caption, Inventory, Printer, Progress, SeatError, Shelf, Studio
+from atelier_pencil import PythonPencil
 from polyglue_support.cancellation_token import CancellationToken
 from polyglue_support.failure import Failure
 from polyglue_support.success import Success
@@ -40,6 +41,10 @@ class PythonPrinter(Printer):
             return Failure(SeatError.CLOSED)
 
         return Success(f"{seats} seats") if seats <= 10 else Failure(SeatError.FULL)
+
+    # Reads the borrowed ruler of the shelf and returns a shelf whose references it hands over: a Python pencil and a C++ brush.
+    def shelve(self, shelf: Shelf) -> Shelf:
+        return Shelf(label=f"{shelf.label} {shelf.tool.name()}", tool=PythonPencil(), spare=Studio.brush() if shelf.spare is None else shelf.spare)
 
     def recount(self, inventory: Inventory) -> Inventory:
         return dataclasses.replace(inventory, samples=(*inventory.samples, len(inventory.labels)), labels=(*inventory.labels, "py"), tags=inventory.tags | {"py"}, stock={**inventory.stock, "py": sum(inventory.stock.values())})

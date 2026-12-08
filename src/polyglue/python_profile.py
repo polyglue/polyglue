@@ -66,14 +66,14 @@ class PythonProfile:
 
         for constant in plan.constants:
             self.check_name(constant.cpp_name)
-            self.check_value(constant.type, nested=False)
+            self.check_value(constant.type)
 
         for record in plan.records:
             self.check_name(record.type.cpp_name)
 
             for field in record.fields:
                 if field.type.c_name != "void":
-                    self.check_value(field.type, nested=True)
+                    self.check_value(field.type)
 
                 if not record.type.variant:
                     self.check_name(field.cpp_name)
@@ -111,10 +111,10 @@ class PythonProfile:
 
             for argument in operation.arguments:
                 self.check_name(argument.cpp_name)
-                self.check_value(argument.type, nested=False)
+                self.check_value(argument.type)
 
             if operation.result.c_name != "void":
-                self.check_value(operation.result, nested=False)
+                self.check_value(operation.result)
 
     def check_generated(self, name: str, names: set[str]) -> None:
         if name in names:
@@ -124,39 +124,13 @@ class PythonProfile:
         if keyword.iskeyword(name):
             raise SemanticError("PYTHON_NAME_COLLISION", f"{name} is a Python keyword. Rename it with @python.name", self.span)
 
-    def check_value(self, native_type: NativeType, *, nested: bool) -> None:
-        if native_type.optional_payload is not None:
-            if native_type.optional_payload.interface:
-                raise self.unsupported("Optional interface references are not implemented for Python yet")
+    # A packed list, set or map crosses as one byte value outside the exchange of its call, so its elements cannot hold interface references yet.
+    def check_value(self, native_type: NativeType) -> None:
+        for item in PythonProfile.nested_types(native_type):
+            parts = [part for part in (item.record_element, item.set_key, item.map_value) if part is not None]
 
-            self.check_value(native_type.optional_payload, nested=nested)
-            return
-
-        if native_type.interface:
-            if nested:
-                raise self.unsupported("Interface references inside records are not implemented for Python yet")
-
-            return
-
-        if native_type.record or native_type.array_element is not None or native_type.list_element is not None:
-            return
-
-        if native_type.result_arguments:
-            for branch in native_type.result_arguments:
-                if branch.c_name != "void":
-                    self.check_value(branch, nested=True)
-
-            return
-
-        element = native_type.record_element or native_type.set_key
-
-        if element is not None:
-            self.check_value(element, nested=True)
-
-            if native_type.map_value is not None:
-                self.check_value(native_type.map_value, nested=True)
-
-            return
+            if any(part.captures_providers for part in parts):
+                raise self.unsupported("Python lists, sets and maps of interface references, or of values that hold them, are not implemented yet")
 
     # A module that imports another needs a shared support package and cross-package imports, which the Python target does not generate yet.
     @staticmethod
@@ -290,7 +264,7 @@ class PythonProfile:
     def record_fields(self, record: object) -> list[tuple[object, int]]:
         return self.layout.fields(record.fields)
 
-    # The Python statement that writes one value at a word offset. Text and bytes go to the byte slot of the same index.
+    # The Python statement that writes one value at a word offset. Text and bytes go to the byte slot of the same index. A caller lends the references it writes, an implementation transfers them, and a record codec decides at run time through its transfer argument.
     def encode(self, native_type: NativeType, value: str, offset: str, mode: str = "lend") -> str:
         if native_type.optional_payload is not None:
             payload = self.encode(native_type.optional_payload, "polyglue_present", f"{offset} + 1", mode)
@@ -336,8 +310,15 @@ class PythonProfile:
         if native_type.cancellation:
             return f"words[{offset} : {offset} + 4] = polyglue_cancellation_token.CancellationToken.lend({value})"
 
+        if native_type.record and native_type.captures_providers:
+            transfer = {"lend": "False", "transfer": "True"}.get(mode, "transfer")
+            return f"polyglue_write_{native_type.c_name}({value}, words, values, {offset}, exchange, {transfer})"
+
         if native_type.record:
             return f"polyglue_write_{native_type.c_name}({value}, words, values, {offset})"
+
+        if native_type.interface and mode == "dynamic":
+            return f"words[{offset} : {offset} + 4] = (polyglue_transfer_{native_type.interface} if transfer else polyglue_lend_{native_type.interface})({value}, exchange)"
 
         if native_type.interface:
             return f"words[{offset} : {offset} + 4] = polyglue_{mode}_{native_type.interface}({value}, exchange)"
@@ -345,8 +326,8 @@ class PythonProfile:
         width, signed = INTEGERS[native_type.c_name]
         return f"words[{offset}] = polyglue_words.Words.encode_integer({value}, {width}, {signed})"
 
-    # The Python expression that reads one value at a word offset. A received reference is owned by a caller and borrowed by an implementation.
-    def decode(self, native_type: NativeType, offset: str, owned: bool = True) -> str:
+    # The Python expression that reads one value at a word offset. A received reference is owned by a caller and borrowed by an implementation, and a record codec decides at run time through its owned argument.
+    def decode(self, native_type: NativeType, offset: str, owned: bool | str = True) -> str:
         if native_type.optional_payload is not None:
             payload = self.decode(native_type.optional_payload, f"{offset} + 1", owned)
             return f"(None if polyglue_words.Words.decode_tag(words[{offset}], 2) == 0 else {payload})"
@@ -390,11 +371,14 @@ class PythonProfile:
         if native_type.cancellation:
             return f"polyglue_cancellation_token.CancellationToken(polyglue_token(words, {offset}), False)"
 
+        if native_type.record and native_type.captures_providers:
+            return f"polyglue_read_{native_type.c_name}(words, values, {offset}, {owned})"
+
         if native_type.record:
             return f"polyglue_read_{native_type.c_name}(words, values, {offset})"
 
         # An implementation keeps a retained callback, so it retains its own reference. Any other callback is a lease that ends with the call.
-        if native_type.callback and native_type.lifetime == "retained" and not owned:
+        if native_type.callback and native_type.lifetime == "retained" and owned is False:
             return f"polyglue_receive_{native_type.interface}(polyglue_retained(polyglue_token(words, {offset})), True)"
 
         if native_type.interface:

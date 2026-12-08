@@ -24,6 +24,8 @@ from atelier.api import (
     Brush,
     Easel,
     Gallery,
+    GripEmpty,
+    GripHeld,
     Guest,
     Inventory,
     Mood,
@@ -40,6 +42,7 @@ from atelier.api import (
     ShapeEmpty,
     ShapeLabel,
     Sharing,
+    Shelf,
     Store,
     Studio,
     Tool,
@@ -295,6 +298,15 @@ class AtelierChecks:
                 return "pencil"
 
         Check.require(Studio.use(PythonBrush()) == "python wave" and Studio.use(PythonTool()) == "pencil", "A Python brush passed as a tool casts down in C++")
+        stocked = Studio.stock(Shelf(label="top", tool=ruler, spare=PythonBrush()))
+        Check.require(stocked.label == "top:ruler" and isinstance(stocked.tool, Brush) and stocked.tool.paint("dot") == "python dot" and stocked.spare is None, "A Python brush lent inside a record comes back inside another and outlives the call")
+        Check.require(Studio.pick(None) is None and Studio.pick(PythonTool()).name() == "pencil", "Optional references cross both ways")
+        held = Studio.grip(True)
+        Check.require(isinstance(held, GripHeld) and isinstance(held.value, Ruler) and isinstance(Studio.grip(False), GripEmpty), "A variant case holds a reference")
+        drawn = Studio.draw(True)
+        Check.require(isinstance(drawn, Success) and drawn.value.name() == "ruler" and Studio.draw(False) == Failure(SeatError.CLOSED), "A Result holds a reference")
+        Check.require(Studio.arrange() == "oak ruler,pencil,sable blue", "A Python implementation reads a borrowed reference in a record and hands references over in its result")
+
         ServiceRegistry.set(Tool, PythonBrush())
         Check.require(Studio.use_service() == "python wave", "A Python brush stored in the tool slot casts down in C++")
         ServiceRegistry.clear(Tool)
