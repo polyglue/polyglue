@@ -35,8 +35,8 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Async implementations](#-implement-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 |
-| [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
+| [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
@@ -2071,6 +2071,13 @@ NSString *text = [[ShopCheckout createWithError:&error] describe:[ShopDiscount p
 val text = Checkout.create().describe(Discount.Percent(15.0))
 ```
 
+☕ **Java · Describe a Discount**
+
+```java
+String text = Checkout.create().describe(new Discount.Percent(15.0));
+String none = Checkout.create().describe(Discount.Empty.INSTANCE);
+```
+
 🎯 **Dart · Describe a Discount**
 
 ```dart
@@ -2091,7 +2098,7 @@ from shop.api import Checkout, DiscountPercent
 text = Checkout.create().describe(DiscountPercent(15.0))
 ```
 
-🚫 Not generated yet for ☕ Java and 🟪 C#.
+🚫 Not generated yet for 🟪 C#.
 
 ## ✅ Results
 
@@ -2166,6 +2173,18 @@ when (val result = Payments.create().pay("4111")) {
 }
 ```
 
+☕ **Java · Pay With a Card**
+
+```java
+PolyGlueResult<Integer, PaymentError> result = Payments.create().pay("4111");
+
+if (result instanceof PolyGlueResult.Success<Integer, PaymentError> success) {
+    System.out.println(success.value());
+} else if (result instanceof PolyGlueResult.Failure<Integer, PaymentError> failure) {
+    System.out.println(failure.error());
+}
+```
+
 🎯 **Dart · Pay With a Card**
 
 ```dart
@@ -2180,7 +2199,7 @@ const result = Payments.create().pay("4111");
 console.log(result.ok ? result.value : result.error);
 ```
 
-🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🐍 Python and 🟪 C#.
 
 ## 📅 Date, Time and Uuid
 

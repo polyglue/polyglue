@@ -150,9 +150,7 @@ def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(t
     ("source", "message"),
     [
         ("record Box<T> { value: T; } specialize Box<int32> as IntBox;", "Java specialization aliases"),
-        ("variant Shape { Dot; }", "Java variants"),
         ("interface Shelf +cpp { size(): int32; } interface Store +cpp { load(): list<Shelf>; }", "Java containers of references"),
-        ("interface Store +cpp { load(): Result<int32, int32>; }", "Java containers of references"),
         ("callback Done(value: int32): void;", "Java callbacks such as Done"),
         ("callback Done(value: int32): void; interface Store +cpp { run(done: Done): void; }", "Java callbacks such as Done"),
         ("interface Shelf +cpp { size(): int32; } interface Store +cpp { send(values: map<string, Shelf>): void; }", "Java containers of references"),
@@ -255,3 +253,19 @@ def test_java_generates_constants_and_field_defaults(tmp_path):
     assert 'public static final java.lang.String NAME = "\\u00e9";' in constants and "public static final java.lang.String MISSING = null;" in constants and "Double.longBitsToDouble(0x3ff8000000000000L)" in constants
     assert "public static final int COUNT = 3;" in constants and "java.util.List.of((Byte) (byte) -1)" in constants
     assert "public Basket(java.lang.String owner) {" in basket and "this(owner, (short) 2, Tier.Gold);" in basket
+
+
+# A variant is an abstract sealed class with one nested final class per case, and a business result is the support PolyGlueResult in both call directions.
+def test_java_generates_variants_and_results(tmp_path):
+    source = "enum Fault { Missing = 0, } variant Shape { Dot; Size: float32; Name: optional<string>; Blob: bytes; } interface Store +cpp { load(shape: Shape): Result<Shape, Fault>; clear(): Result<void, string>; } interface Sink +java { take(id: int32): Result<int64, Fault>; }"
+    output, _ = generate(tmp_path, source)
+    shape = (output / "java/app/ledger/Shape.java").read_text(encoding="utf-8")
+    codecs = (output / "java/app/ledger/PolyGlueCodecs.java").read_text(encoding="utf-8")
+    sink = (output / "java/app/ledger/Sink.java").read_text(encoding="utf-8")
+
+    assert "public abstract sealed class Shape {" in shape and "public static final Dot INSTANCE = new Dot();" in shape
+    assert "return other instanceof Size that && Float.floatToIntBits(storedValue) == Float.floatToIntBits(that.storedValue);" in shape
+    assert "storedValue = value;" in shape and "return storedValue.clone();" in shape
+    assert "return Shape.Dot.INSTANCE;" in codecs and "if (value instanceof Shape.Blob item) {" in codecs
+    assert "return polyglue.support.PolyGlueResult.success(null);" in codecs and "if (value instanceof polyglue.support.PolyGlueResult.Success) {" in codecs
+    assert "polyglue.support.PolyGlueResult<java.lang.Long, Fault> take(int id);" in sink

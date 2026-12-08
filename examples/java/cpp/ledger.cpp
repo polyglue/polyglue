@@ -41,3 +41,13 @@ std::int32_t app::ledger::Checks::verifyClock() {
 std::int32_t app::ledger::Checks::verifyNotifier(std::shared_ptr<Notifier> notifier) {
     return notifier->deliver("direct") == 6 ? 1 : 0;
 }
+
+// C++ reads the business results a Java cashier returns: a value, a typed error and a success without a value.
+std::int32_t app::ledger::Checks::verifyCashier(std::shared_ptr<Cashier> cashier) {
+    const auto charged = cashier->charge(Payment{Payment::Points{40}});
+    const auto declined = cashier->charge(Payment{Payment::Cash{}});
+    const auto refunded = cashier->refund(1);
+    const auto refused = cashier->refund(-1);
+    const bool values = charged.isSuccess() && charged.value() == 40 && !declined.isSuccess() && declined.error() == Decline::Expired;
+    return values && refunded.isSuccess() && !refused.isSuccess() && refused.error() == "no such charge" ? 1 : 0;
+}

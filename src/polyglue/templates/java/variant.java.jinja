@@ -1,0 +1,54 @@
+{% include "java/package.java.jinja" %}
+
+{% set variant = record %}
+{{ notes.doc(variant.type.c_name) }}{{ notes.deprecated(variant.type.c_name) }}public abstract sealed class {{ variant.type.cpp_name }} {
+    private {{ variant.type.cpp_name }}() {}
+{% for case in variant.fields %}
+
+{% if case.type.c_name == "void" %}
+{{ notes.doc(variant.type.c_name ~ "." ~ case.c_name, "    ") }}    public static final class {{ case.cpp_name }} extends {{ variant.type.cpp_name }} {
+        /** The one value of this case. */
+        public static final {{ case.cpp_name }} INSTANCE = new {{ case.cpp_name }}();
+
+        private {{ case.cpp_name }}() {}
+
+        @Override
+        public String toString() {
+            return "{{ variant.type.cpp_name }}.{{ case.cpp_name }}";
+        }
+    }
+{% else %}
+{% set stored = profile.stored("value") %}
+{{ notes.doc(variant.type.c_name ~ "." ~ case.c_name, "    ") }}    public static final class {{ case.cpp_name }} extends {{ variant.type.cpp_name }} {
+        private final {{ profile.type(case.type) }} {{ stored }};
+
+        public {{ case.cpp_name }}({{ profile.type(case.type) }} value) {
+{% if profile.requires_value(case.type) %}
+            {{ stored }} = {{ profile.copy(case.type, 'java.util.Objects.requireNonNull(value, "value")') }};
+{% else %}
+            {{ stored }} = {{ profile.copy(case.type, "value") }};
+{% endif %}
+        }
+
+        public {{ profile.type(case.type) }} value() {
+            return {{ profile.copy(case.type, stored) if profile.mutable(case.type) else stored }};
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof {{ case.cpp_name }} that && {{ profile.equality(case.type, stored, "that." ~ stored) }};
+        }
+
+        @Override
+        public int hashCode() {
+            return {{ loop.index }} + 31 * {{ profile.hash(case.type, stored) }};
+        }
+
+        @Override
+        public String toString() {
+            return "{{ variant.type.cpp_name }}.{{ case.cpp_name }}(" + {{ profile.text(case.type, stored) }} + ")";
+        }
+    }
+{% endif %}
+{% endfor %}
+}

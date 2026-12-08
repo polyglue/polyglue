@@ -6,16 +6,94 @@ final class PolyGlueCodecs {
     private PolyGlueCodecs() {}
 {% for record in plan.records %}
 {% set has_bytes = profile.layout.byte_slots(record.type) %}
+{% set exchange = ", polyglue.support.PolyGlueExchange polyglueExchange" if record.type.captures_providers else "" %}
+{% if record.type.variant %}
 
-    static {{ record.type.cpp_name }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if record.type.captures_providers %}, polyglue.support.PolyGlueExchange polyglueExchange{% endif %}) {
+    // A variant crosses as the index of its case followed by the case's value.
+    static {{ record.type.cpp_name }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
+        switch ((int) words[offset]) {
+{% for case in record.fields %}
+            case {{ loop.index0 }}:
+{% if case.type.c_name == "void" %}
+                return {{ record.type.cpp_name }}.{{ case.cpp_name }}.INSTANCE;
+{% else %}
+                return new {{ record.type.cpp_name }}.{{ case.cpp_name }}({{ profile.decode(case.type, "words", "offset + 1", "references") }});
+{% endif %}
+{% endfor %}
+            default:
+                throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor);
+        }
+    }
+
+    static void {{ profile.codec("write", record.type) }}({{ record.type.cpp_name }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{{ exchange }}) {
+{% for case in record.fields %}
+{% if case.type.c_name == "void" %}
+        if (value instanceof {{ record.type.cpp_name }}.{{ case.cpp_name }}) {
+            words[offset] = {{ loop.index0 }}L;
+            return;
+        }
+{% else %}
+        if (value instanceof {{ record.type.cpp_name }}.{{ case.cpp_name }} item) {
+            words[offset] = {{ loop.index0 }}L;
+            {{ profile.encode(case.type, "item.value()", "words", "offset + 1", "references", "failure") }}
+            return;
+        }
+{% endif %}
+
+{% endfor %}
+        throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument);
+    }
+{% else %}
+
+    static {{ record.type.cpp_name }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
         return new {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "references") }}{% if not loop.last %}, {% endif %}{% endfor %});
     }
 
-    static void {{ profile.codec("write", record.type) }}({{ record.type.cpp_name }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{% if record.type.captures_providers %}, polyglue.support.PolyGlueExchange polyglueExchange{% endif %}) {
+    static void {{ profile.codec("write", record.type) }}({{ record.type.cpp_name }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{{ exchange }}) {
         polyglue.support.Values.require(value);
 {% for field, offset in profile.layout.fields(record.fields) %}
         {{ profile.encode(field.type, "value." ~ field.cpp_name ~ "()", "words", "offset + " ~ offset, "references", "failure") }}
 {% endfor %}
+    }
+{% endif %}
+{% endfor %}
+{% for result in plan.results %}
+{% set success, error = result.result_arguments %}
+{% set exchange = ", polyglue.support.PolyGlueExchange polyglueExchange" if result.captures_providers else "" %}
+
+    // A business result is the whole result of its operation: the first word says whether it succeeded, and the value or error follows.
+    static {{ profile.type(result) }} {{ profile.codec("read", result) }}(long[] words, byte[][] references{{ exchange }}) {
+        switch ((int) words[0]) {
+            case 0:
+                return polyglue.support.PolyGlueResult.success({{ "null" if success.c_name == "void" else profile.decode(success, "words", 1, "references") }});
+            case 1:
+                return polyglue.support.PolyGlueResult.failure({{ profile.decode(error, "words", 1, "references") }});
+            default:
+                throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor);
+        }
+    }
+
+    static void {{ profile.codec("write", result) }}({{ profile.type(result) }} value, long[] words, byte[][] references, int failure{{ exchange }}) {
+{% if success.c_name == "void" %}
+        if (value instanceof polyglue.support.PolyGlueResult.Success) {
+            words[0] = 0L;
+            return;
+        }
+{% else %}
+        if (value instanceof polyglue.support.PolyGlueResult.Success<{{ profile.boxed(success) }}, {{ profile.boxed(error) }}> success) {
+            words[0] = 0L;
+            {{ profile.encode(success, "success.value()", "words", 1, "references", "failure") }}
+            return;
+        }
+{% endif %}
+
+        if (value instanceof polyglue.support.PolyGlueResult.Failure<{{ "java.lang.Void" if success.c_name == "void" else profile.boxed(success) }}, {{ profile.boxed(error) }}> error) {
+            words[0] = 1L;
+            {{ profile.encode(error, "error.error()", "words", 1, "references", "failure") }}
+            return;
+        }
+
+        throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.of(failure));
     }
 {% endfor %}
 {% for array in plan.arrays %}

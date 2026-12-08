@@ -81,8 +81,30 @@ interface Vault +java {
     open(): int32;
 }
 
+/// How a customer pays, with one case of each payload kind.
+variant Payment {
+    Cash;
+    Card: string;
+    Points: uint32;
+    Slip: bytes;
+    Split: list<int32>;
+}
+
+/// Why a payment was declined.
+enum Decline {
+    Expired = 0,
+    Blocked = 1,
+}
+
+/// Java implements the cashier, and C++ calls it to check business results coming back from Java.
+interface Cashier +java {
+    charge(payment: Payment): Result<int64, Decline>;
+    refund(id: int32): Result<void, string>;
+}
+
 /// The checks only have static operations. They run on the C++ side.
 interface Checks +cpp {
+    static verifyCashier(cashier: Cashier): int32;
     static verifyClock(): int32;
     static verifyNotifier(notifier: Notifier): int32;
 }
@@ -121,6 +143,8 @@ interface Statistics +cpp {
     count(inventory: Inventory): Inventory;
     tally(words: list<string>): map<string, uint32>;
     unique(values: set<int64>): set<int64>;
+    settle(payment: Payment): Result<Payment, Decline>;
+    cancel(id: int32): Result<void, string>;
 }
 
 /// The public constants Java reads, with every literal kind it maps.

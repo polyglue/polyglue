@@ -15,20 +15,24 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import polyglue.example.ledger.Bank;
+import polyglue.example.ledger.Cashier;
 import polyglue.example.ledger.Basket;
 import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clock;
+import polyglue.example.ledger.Decline;
 import polyglue.example.ledger.Inventory;
 import polyglue.example.ledger.Ledger;
 import polyglue.example.ledger.LedgerConstants;
 import polyglue.example.ledger.Member;
 import polyglue.example.ledger.Notifier;
+import polyglue.example.ledger.Payment;
 import polyglue.example.ledger.Readings;
 import polyglue.example.ledger.Receipt;
 import polyglue.example.ledger.Sharing;
 import polyglue.example.ledger.Statistics;
 import polyglue.example.ledger.Tier;
 import polyglue.example.ledger.Vault;
+import polyglue.support.PolyGlueResult;
 import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
 import polyglue.support.ServiceRegistry;
@@ -45,6 +49,7 @@ public final class LedgerChecks {
             verifyCollections();
             verifyKeyed();
             verifyConstants();
+            verifyVariantsAndResults();
             verifyReferences();
             verifyRelease();
             verifyServices();
@@ -126,6 +131,22 @@ public final class LedgerChecks {
 
         Basket basket = new Basket("Ana");
         check(basket.equals(new Basket("Ana", 1, -0.0f, Tier.Frozen, List.of("new"), new int[] {1, 65535}, null)), "A shorter constructor fills in the declared defaults");
+    }
+
+    // Every variant case round-trips, C++ returns business results to Java and a Java cashier returns them to C++.
+    private static void verifyVariantsAndResults() {
+        Statistics statistics = Statistics.create();
+        List<Payment> payments = List.of(Payment.Cash.INSTANCE, new Payment.Card("visa"), new Payment.Points(4294967295L), new Payment.Slip(new byte[] {1, 2}), new Payment.Split(List.of(3, -4)));
+
+        for (Payment payment : payments) {
+            check(statistics.settle(payment).equals(PolyGlueResult.success(payment)), "The variant case " + payment + " round-trips inside a successful result");
+        }
+
+        check(statistics.settle(new Payment.Card("blocked")).equals(PolyGlueResult.failure(Decline.Blocked)), "C++ declines with a typed error");
+        check(statistics.cancel(1) instanceof PolyGlueResult.Success<Void, String> done && done.value() == null, "A success without a value comes back");
+        check(statistics.cancel(-1) instanceof PolyGlueResult.Failure<Void, String> failed && "unknown payment".equals(failed.error()), "A text error comes back");
+        check(status(() -> statistics.settle(new Payment.Points(4294967296L))) == PolyGlueStatus.InvalidArgument, "A variant value outside its range is rejected");
+        check(Checks.verifyCashier(new JavaCashier()) == 1, "C++ reads the business results a Java cashier returns");
     }
 
     private static void verifyReferences() {
@@ -251,6 +272,22 @@ public final class LedgerChecks {
 
     // Counts the characters of each message so C++ can check the answer.
     // The notifier refuses every message, so its failure crosses into C++ and back to the Java caller.
+    private static final class JavaCashier implements Cashier {
+        @Override
+        public PolyGlueResult<Long, Decline> charge(Payment payment) {
+            if (payment instanceof Payment.Points points) {
+                return PolyGlueResult.success(points.value());
+            }
+
+            return PolyGlueResult.failure(Decline.Expired);
+        }
+
+        @Override
+        public PolyGlueResult<Void, String> refund(int id) {
+            return id < 0 ? PolyGlueResult.failure("no such charge") : PolyGlueResult.success(null);
+        }
+    }
+
     private static final class RefusingNotifier implements Notifier {
         @Override
         public int deliver(String message) {

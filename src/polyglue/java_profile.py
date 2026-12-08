@@ -71,9 +71,6 @@ class JavaProfile(KotlinProfile):
             raise SemanticError("NATIVE_UNSUPPORTED", "Java specialization aliases are not implemented yet", span)
 
         for record in plan.records:
-            if record.type.variant:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Java variants such as {record.type.cpp_name} are not implemented yet", span)
-
             for field in record.fields:
                 JavaProfile.check_type(field.type, f"{record.type.cpp_name}.{field.cpp_name}", span)
 
@@ -96,8 +93,8 @@ class JavaProfile(KotlinProfile):
         parts = tuple(part for part in (payload.record_element, payload.map_value) if part is not None)
         referenced = (parts or payload.set_key is not None) and (payload.captures_providers or payload.captures_buffers)
 
-        if any(item is not None for item in containers) or payload.result_arguments or referenced:
-            raise SemanticError("NATIVE_UNSUPPORTED", f"Java containers of references, results, streams and weak references, as {place} uses, are not implemented yet", span)
+        if any(item is not None for item in containers) or referenced:
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Java containers of references, streams and weak references, as {place} uses, are not implemented yet", span)
 
         for part in parts:
             JavaProfile.check_type(part, place, span)
@@ -160,12 +157,13 @@ class JavaProfile(KotlinProfile):
             files[f"{directory}/{definition.type.cpp_name}.java"] = template.render(definition=definition, profile=self).encode("utf-8")
 
         for record in plan.records:
-            files[f"{directory}/{record.type.cpp_name}.java"] = environment.get_template("java/record.java.jinja").render(record=record, profile=self, members=members).encode("utf-8")
+            template = environment.get_template("java/variant.java.jinja" if record.type.variant else "java/record.java.jinja")
+            files[f"{directory}/{record.type.cpp_name}.java"] = template.render(record=record, profile=self, members=members).encode("utf-8")
 
         if plan.constants:
             files[f"{directory}/{self.constants}.java"] = environment.get_template("java/constants.java.jinja").render(plan=plan, profile=self, members=members).encode("utf-8")
 
-        if plan.records or plan.optionals or plan.arrays or plan.keyed or self.record_lists(plan):
+        if plan.records or plan.optionals or plan.arrays or plan.keyed or plan.results or self.record_lists(plan):
             files[f"{directory}/PolyGlueCodecs.java"] = environment.get_template("java/codecs.java.jinja").render(plan=plan, profile=self).encode("utf-8")
 
         for interface in plan.interfaces:
@@ -180,6 +178,11 @@ class JavaProfile(KotlinProfile):
 
         if native_type.c_name == "void":
             return "void"
+
+        if native_type.result_arguments:
+            success, failure = native_type.result_arguments
+            value = "java.lang.Void" if success.c_name == "void" else self.boxed(success)
+            return f"polyglue.support.PolyGlueResult<{value}, {self.boxed(failure)}>"
 
         if native_type.boolean:
             return "boolean"
@@ -358,6 +361,10 @@ class JavaProfile(KotlinProfile):
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
             return f"PolyGlueCodecs.{self.codec('read', native_type)}({words}, {offset}{payload}{handles})"
 
+        # A business result is always the whole result of an operation, so it starts at the first word.
+        if native_type.result_arguments:
+            return f"PolyGlueCodecs.{self.codec('read', native_type)}({words}, {references}{handles})"
+
         if native_type.boolean:
             return f"polyglue.support.Values.decodeBoolean({word})"
 
@@ -411,6 +418,9 @@ class JavaProfile(KotlinProfile):
                 payload += f", {failure}"
 
             return f"PolyGlueCodecs.{self.codec('write', native_type)}({value}, {words}, {offset}{payload}{handles});"
+
+        if native_type.result_arguments:
+            return f"PolyGlueCodecs.{self.codec('write', native_type)}({value}, {words}, {references}, {failure}{handles});"
 
         if native_type.boolean:
             return f"{word} = {value} ? 1L : 0L;"

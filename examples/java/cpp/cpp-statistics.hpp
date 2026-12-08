@@ -59,6 +59,25 @@ class CppStatistics final : public Statistics {
     std::set<int64_t> unique(std::set<int64_t> values) override {
         return values;
     }
+
+    // A card payment succeeds with the same payment, and a blocked card is declined with a typed error.
+    polyglue::Result<Payment, Decline> settle(Payment payment) override {
+        const auto* card = std::get_if<Payment::Card>(&payment.value);
+
+        if (card != nullptr && card->value == "blocked") {
+            return polyglue::Result<Payment, Decline>::failure(Decline::Blocked);
+        }
+
+        return polyglue::Result<Payment, Decline>::success(std::move(payment));
+    }
+
+    polyglue::Result<void, std::string> cancel(int32_t id) override {
+        if (id < 0) {
+            return polyglue::Result<void, std::string>::failure("unknown payment");
+        }
+
+        return polyglue::Result<void, std::string>::success();
+    }
 };
 
 }  // namespace app::ledger
