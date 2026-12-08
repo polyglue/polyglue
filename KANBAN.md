@@ -5575,6 +5575,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: C# implementations receive buffers. The core gained `polyglue_data_lend` and `polyglue_data_revoke`, so the glue lends each `DataView` and `MutableDataView` for the call and revokes it when the call returns, and a kept `PolyGlueData` then reports StaleHandle. A received `DataRef` is retained and a returned one is transferred. The C# bridge ABI is now 8. `examples/csharp` covers them with the C# auditor, and two native tests check the loan, including a revoke that waits for a read on another thread.
 - 2026-12-08: C# passes a `DataRef` inside records, optionals, lists and results in both directions. The shared provider glue now releases the owners a managed implementation transfers in a list or value of `DataRef`, which it leaked before, and `examples/csharp` proves it by writing to a buffer that C# owns alone again.
 - 2026-12-08: C# async operations take and return a `DataRef` in both directions. The C# async take now retains a `DataRef` result for C#, which before handed C# the operation's own token, and the shared async provider glue releases the owners a managed implementation transfers in a `DataRef` or a list of references. `examples/csharp` covers `Bank.DepositAsync` and `Exchange.ScanAsync`.
+- 2026-12-08: C# reads streams of interface references and `DataRef` buffers, retaining each one while its event lives. `examples/csharp` covers `Ticker.Accounts` and `Ticker.Scans`. Only C# stream producers remain.
 
 #### Acceptance criteria
 

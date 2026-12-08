@@ -4,11 +4,15 @@
 #include <atomic>
 #include <cstdint>
 #include <ledger.hpp>
+#include <memory>
 #include <mutex>
+#include <polyglue/data-ref.hpp>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
+
+#include "cpp-accounts.hpp"
 
 namespace app::ledger {
 
@@ -18,6 +22,8 @@ class CppTicker final : public Ticker::Provider {
     using Payments = decltype(std::declval<Ticker::Provider&>().payments(0));
     using Payees = decltype(std::declval<Ticker::Provider&>().payees());
     using Halted = decltype(std::declval<Ticker::Provider&>().halted());
+    using Accounts = decltype(std::declval<Ticker::Provider&>().accounts());
+    using Scans = decltype(std::declval<Ticker::Provider&>().scans());
 
     CppTicker() = default;
     CppTicker(const CppTicker&) = delete;
@@ -61,6 +67,32 @@ class CppTicker final : public Ticker::Provider {
                 (void)producer.send(std::string(name));
             }
 
+            (void)producer.end();
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+    // Streams two loans, which C# keeps after their events end.
+    Accounts accounts() override {
+        auto [producer, source] = Accounts::create(2);
+        // clang-format off
+        start([producer = std::move(producer)]() mutable {
+            (void)producer.send(std::make_shared<CppLoan>());
+            (void)producer.send(std::make_shared<CppLoan>());
+            (void)producer.end();
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+    // Streams shared scans that C# keeps after their events end.
+    Scans scans() override {
+        auto [producer, source] = Scans::create(2);
+        // clang-format off
+        start([producer = std::move(producer)]() mutable {
+            (void)producer.send(polyglue::DataRef::copy(std::vector<std::uint8_t>{1}));
+            (void)producer.send(polyglue::DataRef::copy(std::vector<std::uint8_t>{2, 2}));
             (void)producer.end();
         });
         // clang-format on

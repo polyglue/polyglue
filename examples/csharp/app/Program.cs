@@ -298,6 +298,21 @@ public static class Program
         }
 
         Expect.True(payees.SequenceEqual(["market", "", "café"]), "A stream of text keeps empty and non-ASCII items");
+        var accounts = new List<Account>();
+        var scans = new List<PolyGlueData>();
+
+        await foreach (var account in ticker.Accounts())
+        {
+            accounts.Add(account);
+        }
+
+        await foreach (var scan in ticker.Scans())
+        {
+            scans.Add(scan);
+        }
+
+        Expect.True(accounts.Count == 2 && accounts.All(account => account.Name() == "loan"), "A stream of interface references hands C# references it keeps after each item");
+        Expect.True(scans.Count == 2 && scans[1].ToArray().SequenceEqual((byte[])[2, 2]), "A stream of shared bytes hands C# buffers it keeps after each item");
         var replayed = new List<int>();
 
         await foreach (var item in await ticker.ReplayAsync(3))

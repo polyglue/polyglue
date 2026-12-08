@@ -214,17 +214,12 @@ class CsharpProfile:
         if self.provided(interface) and any(not self.provided(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"C# can implement {interface.cpp_name} only when it can also implement every interface it inherits", self.span)
 
-    # A stream item is decoded while its event lives, and a C# implementation would need a stream producer.
+    # A C# implementation would need a stream producer.
     def check_stream(self, interface: NativeInterface, operation: NativeOperation) -> None:
-        element = operation.result.stream_element
-
-        if element is None:
+        if operation.result.stream_element is None:
             return
 
         name = f"{interface.cpp_name}.{operation.cpp_name}"
-
-        if element.captures_providers or element.buffer:
-            raise SemanticError("NATIVE_UNSUPPORTED", f"C# streams of interface references or buffers, as {name} returns, are not available yet", self.span)
 
         if self.provided(interface) and operation in interface.operations:
             raise SemanticError("NATIVE_UNSUPPORTED", f"C# cannot implement {name}, because producing a stream in C# is not available yet. Mark the interface with the language that implements it", self.span)
@@ -507,9 +502,9 @@ class CsharpProfile:
         if native_type.uuid:
             return f"PolyGlueWords.DecodeUuid({words}, {offset})"
 
-        # A stream adopts the source a native call returned and decodes each item while its event lives.
+        # A stream adopts the source a native call returned and decodes each item while its event lives, retaining the references and shared bytes the event owns.
         if native_type.stream_element is not None:
-            item = self.decode(native_type.stream_element, "items", "0", "itemValues")
+            item = self.decode(native_type.stream_element, "items", "0", "itemValues", retain=True)
             take = f"static (subscription, state, kind, terminal) => PolyGlueNative.StreamTake{CsharpProfile.pascal(native_type.stream)}(subscription, &global::PolyGlue.PolyGlueHost.Deliver, state, kind, terminal)"
             return f"global::PolyGlue.PolyGlueStream<{self.type(native_type.stream_element)}>.Adopt({words}, {offset}, static (items, itemValues) => {item}, {take})"
 

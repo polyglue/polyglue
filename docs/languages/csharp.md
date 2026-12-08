@@ -404,7 +404,7 @@ public sealed class CountingAuditor : Auditor
 
 ## Read Streams
 
-A `Stream<T>` result is a `PolyGlueStream<T>` from the `PolyGlue` namespace. It is an `IAsyncEnumerable<T>`, so you read it with `await foreach`. It asks C++ for one item at a time, so the producer never runs ahead of your loop.
+A `Stream<T>` result is a `PolyGlueStream<T>` from the `PolyGlue` namespace. It is an `IAsyncEnumerable<T>`, so you read it with `await foreach`. It asks C++ for one item at a time, so the producer never runs ahead of your loop. Items can be any type, including interface references and `DataRef` buffers, which you may keep after the loop.
 
 📄 **IDL · Describe a Payment Feed**
 
@@ -578,4 +578,4 @@ Constants are members of a generated class named after the module, such as `Shop
 
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
-- Streams of interface references or buffers, and C# implementations of operations that return a stream.
+- C# implementations of operations that return a stream.

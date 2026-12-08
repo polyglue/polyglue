@@ -89,6 +89,8 @@ interface Ticker +cpp {
     payments(count: int32): Stream<Amount>;
     payees(): Stream<string>;
     halted(): Stream<int32>;
+    accounts(): Stream<Account>;
+    scans(): Stream<DataRef>;
     async replay(count: int32): Stream<int32>;
 }
 
