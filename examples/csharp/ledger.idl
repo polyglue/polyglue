@@ -25,6 +25,26 @@ record Entry {
     small: int8;
 }
 
+/// A month's budget, which holds every kind of collection.
+record Budget {
+    daily: array<int32>;
+    paid: array<bool>;
+    rates: array<float32>;
+    kinds: list<Kind>;
+    payees: list<string>;
+    receipts: list<bytes>;
+    amounts: list<Amount>;
+    adjustments: optional<list<int16>>;
+    tags: set<string>;
+    limits: map<string, int32>;
+    groups: list<list<string>>;
+}
+
+/// A C# auditor that C++ asks to recount a budget, so collections cross into C# and back.
+interface Auditor +cpp +csharp {
+    recount(budget: Budget): Budget;
+}
+
 /// A C# accountant that C++ calls back for every matching entry.
 interface Accountant +cpp +csharp {
     onEntry(entry: Entry): void;
@@ -52,6 +72,7 @@ interface Ledger +cpp {
     static create(owner: string): Ledger;
     static greeting(name: string): string;
     static vaultFailure(): string;
+    static plan(budget: Budget): Budget;
     holder(): string;
     add(entry: Entry): int32;
     total(): Amount;

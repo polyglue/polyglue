@@ -465,19 +465,6 @@ class PythonProfile:
         width, signed = INTEGERS[native_type.c_name]
         return f"polyglue_words.Words.decode_integer(words[{offset}], {width}, {signed})"
 
-    # The layouts the glue writes a word codec for, each once. A result inside a record is both a value layout and a result, and packed lists, sets and maps have codecs of their own.
-    @staticmethod
-    def word_codecs(plan: NativePlan) -> list[NativeRecord | NativeType]:
-        codecs: dict[str, NativeRecord | NativeType] = {}
-
-        for layout in (*plan.value_layouts, *plan.results):
-            native_type = layout.type if isinstance(layout, NativeRecord) else layout
-
-            if native_type.record_element is None and native_type.set_key is None:
-                codecs.setdefault(native_type.c_name, layout)
-
-        return list(codecs.values())
-
     # An implementation that receives a retained callback retains its reference through one helper of the package.
     @staticmethod
     def retains_callbacks(plan: NativePlan) -> bool:

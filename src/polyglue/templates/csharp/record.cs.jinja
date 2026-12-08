@@ -6,15 +6,11 @@ namespace {{ profile.namespace }};
 {
     public {{ record.type.cpp_name }}({% for field in record.fields %}{{ profile.type(field.type) }} {{ profile.parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %})
     {
-{% for field in record.fields if field.type.value_kind and not field.type.optional_payload %}
+{% for field in record.fields if profile.null_checked(field.type) %}
         global::System.ArgumentNullException.ThrowIfNull({{ profile.parameter(field) }});
 {% endfor %}
 {% for field in record.fields %}
-{% if (field.type.optional_payload or field.type).value_kind == "POLYGLUE_VALUE_BYTES" %}
-        {{ field.cpp_name }} = {% if field.type.optional_payload %}{{ profile.parameter(field) }} is null ? null : {% endif %}(byte[]){{ profile.parameter(field) }}.Clone();
-{% else %}
-        {{ field.cpp_name }} = {{ profile.parameter(field) }};
-{% endif %}
+        {{ field.cpp_name }} = {{ profile.stored(field.type, profile.parameter(field)) }};
 {% endfor %}
     }
 {% for field in record.fields %}

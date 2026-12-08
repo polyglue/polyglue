@@ -3,6 +3,7 @@ from itertools import count
 
 from jinja2 import Environment
 
+from polyglue.csharp_packed_codec import CsharpPackedCodec
 from polyglue.name_words import NAME_WORDS
 from polyglue.native_contract import contract_words
 from polyglue.native_enum import NativeEnum
@@ -12,9 +13,9 @@ from polyglue.native_names import camel_from_snake, module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
 from polyglue.native_type import NativeType
+from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
-from polyglue.word_layout import WordLayout
 
 INTEGER_BITS = {"sbyte": 8, "short": 16, "int": 32, "long": 64}
 INTEGERS = {"int8_t": ("sbyte", True), "uint8_t": ("byte", False), "int16_t": ("short", True), "uint16_t": ("ushort", False), "int32_t": ("int", True), "uint32_t": ("uint", False), "int64_t": ("long", True), "uint64_t": ("ulong", False)}
@@ -24,10 +25,14 @@ SUPPORT_TYPES = {
     "PolyGlueCall",
     "PolyGlueCodecs",
     "PolyGlueDecoder",
+    "PolyGlueArrays",
     "PolyGlueDispatcher",
+    "PolyGlueElementReader",
+    "PolyGlueElementWriter",
     "PolyGlueException",
     "PolyGlueHost",
     "PolyGlueImplementable",
+    "PolyGlueLists",
     "PolyGlueBinary",
     "PolyGlueNative",
     "PolyGlueOperation",
@@ -138,7 +143,7 @@ class CsharpProfile:
         self.contract_entry = f"polyglue_csharp_check_contract_{'_'.join(plan.module)}"
         self.glue = plan
         self.validate(plan)
-        self.layout = WordLayout(plan, span, "CSHARP")
+        self.layout = PackedListLayout(plan, span, "CSHARP")
         self.names = count()
 
     @staticmethod
@@ -190,8 +195,16 @@ class CsharpProfile:
         if operation.result.c_name != "void":
             self.check_value(operation.result, label, direct=True)
 
-    # Records, optionals and scalars cross anywhere. An interface reference crosses only as a direct argument or result.
+    # Records, optionals, collections and scalars cross anywhere. An interface reference crosses only as a direct argument or result.
     def check_value(self, native_type: NativeType, label: str, *, direct: bool = False) -> None:
+        elements = [item for item in (native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key, native_type.map_value) if item is not None]
+
+        if elements:
+            for element in elements:
+                self.check_value(element, label)
+
+            return
+
         if native_type.optional_payload is not None:
             if native_type.optional_payload.interface:
                 raise self.unsupported(f"{label}: an optional interface reference")
@@ -276,6 +289,19 @@ class CsharpProfile:
         if native_type.optional_payload is not None:
             return f"{self.type(native_type.optional_payload)}?"
 
+        if native_type.array_element is not None:
+            return f"{self.type(native_type.array_element)}[]"
+
+        if native_type.list_element is not None or native_type.record_element is not None:
+            return f"global::System.Collections.Generic.IReadOnlyList<{self.type(native_type.list_element or native_type.record_element)}>"
+
+        if native_type.map_value is not None:
+            assert native_type.set_key is not None
+            return f"global::System.Collections.Generic.IReadOnlyDictionary<{self.type(native_type.set_key)}, {self.type(native_type.map_value)}>"
+
+        if native_type.set_key is not None:
+            return f"global::System.Collections.Generic.IReadOnlySet<{self.type(native_type.set_key)}>"
+
         if native_type.boolean:
             return "bool"
 
@@ -312,6 +338,16 @@ class CsharpProfile:
             payload = self.encode(native_type.optional_payload, present, words, f"{offset} + 1", values, call, transfer)
             return f"if ({value} is {{ }} {present}) {{ {words}[{offset}] = 1UL; {payload} }} else {{ {words}[{offset}] = 0UL; }}"
 
+        if native_type.array_element is not None:
+            return f"{self.array_codec(native_type.array_element, values, offset, value)};"
+
+        if native_type.list_element is not None:
+            writer = "WriteTexts" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "WriteBytes"
+            return f"PolyGlueLists.{writer}({values}, {offset}, {value});"
+
+        if native_type.record_element is not None or native_type.set_key is not None:
+            return f"PolyGlueCodecs.Write{CsharpProfile.pascal(native_type.c_name)}({value}, {values}, {offset});"
+
         if native_type.boolean:
             return f"{words}[{offset}] = PolyGlueWords.EncodeBool({value});"
 
@@ -341,6 +377,16 @@ class CsharpProfile:
             payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", values, retain)
             return f"({words}[{offset}] switch {{ 0UL => ({optional})null, 1UL => ({optional}){payload}, _ => throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor) }})"
 
+        if native_type.array_element is not None:
+            return self.array_codec(native_type.array_element, values, offset)
+
+        if native_type.list_element is not None:
+            reader = "ReadTexts" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "ReadBytes"
+            return f"PolyGlueLists.{reader}({values}, {offset})"
+
+        if native_type.record_element is not None or native_type.set_key is not None:
+            return f"PolyGlueCodecs.Read{CsharpProfile.pascal(native_type.c_name)}({values}, {offset})"
+
         if native_type.boolean:
             return f"PolyGlueWords.DecodeBool({words}[{offset}])"
 
@@ -362,6 +408,70 @@ class CsharpProfile:
             return f"PolyGlueCodecs.Read{native_type.cpp_name}({words}[{offset}])"
 
         return f"unchecked(({INTEGERS[native_type.c_name][0]}){words}[{offset}])"
+
+    # Text, bytes and collections are references the constructor of a record rejects when null.
+    @staticmethod
+    def null_checked(native_type: NativeType) -> bool:
+        return native_type.optional_payload is None and bool(native_type.value_kind or CsharpProfile.collection(native_type))
+
+    @staticmethod
+    def collection(native_type: NativeType) -> bool:
+        return any(item is not None for item in (native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key))
+
+    # A record keeps its own copy of bytes and collections, so a caller that changes its array or list later never changes the record.
+    def stored(self, native_type: NativeType, value: str) -> str:
+        payload = native_type.optional_payload or native_type
+        prefix = f"{value} is null ? null : " if native_type.optional_payload is not None else ""
+
+        if payload.value_kind == "POLYGLUE_VALUE_BYTES" or payload.array_element is not None:
+            return f"{prefix}({self.type(payload)}){value}.Clone()"
+
+        if payload.list_element is not None or payload.record_element is not None:
+            return f"{prefix}global::System.Array.AsReadOnly(global::System.Linq.Enumerable.ToArray({value}))"
+
+        if payload.map_value is not None:
+            assert payload.set_key is not None
+            return f"{prefix}new global::System.Collections.ObjectModel.ReadOnlyDictionary<{self.type(payload.set_key)}, {self.type(payload.map_value)}>(new global::System.Collections.Generic.Dictionary<{self.type(payload.set_key)}, {self.type(payload.map_value)}>({value}))"
+
+        if payload.set_key is not None:
+            return f"{prefix}new global::System.Collections.ObjectModel.ReadOnlySet<{self.type(payload.set_key)}>(new global::System.Collections.Generic.HashSet<{self.type(payload.set_key)}>({value}))"
+
+        return value
+
+    # The runtime call that packs or unpacks a scalar array: its raw elements, a bool as one byte, and an enum or flags element as the word its codec checks.
+    def array_codec(self, element: NativeType, values: str, offset: str, value: str | None = None) -> str:
+        direction, item = ("Write", f", {value}") if value is not None else ("Read", "")
+
+        if element.nominal:
+            codec = f"PolyGlueCodecs.{'Encode' if value is not None else 'Read'}{element.cpp_name}"
+            return f"PolyGlueArrays.{direction}Words<{element.cpp_name}>({values}, {offset}{item}, {codec})"
+
+        if element.boolean:
+            return f"PolyGlueArrays.{direction}Bools({values}, {offset}{item})"
+
+        return f"PolyGlueArrays.{direction}<{self.type(element)}>({values}, {offset}{item})"
+
+    # Each packed list, set and map has a writer and a reader over its element codec, at word offset 0 of each element's own words and byte values.
+    def packed_codec(self, native_type: NativeType) -> CsharpPackedCodec:
+        key = native_type.record_element or native_type.set_key
+        assert key is not None
+        name = CsharpProfile.pascal(native_type.c_name)
+
+        if native_type.map_value is not None:
+            key_type, value_type = self.type(key), self.type(native_type.map_value)
+            entry = f"global::System.Collections.Generic.KeyValuePair<{key_type}, {value_type}>"
+            offset = str(self.layout.width(key))
+            write = " ".join((self.encode(key, "item.Key", "words", "0", "elementValues"), self.encode(native_type.map_value, "item.Value", "words", offset, "elementValues")))
+            read = f"new {entry}({self.decode(key, 'words', '0', 'elementValues')}, {self.decode(native_type.map_value, 'words', offset, 'elementValues')})"
+            return CsharpPackedCodec(name, self.type(native_type), entry, "ReadMap", f"<{key_type}, {value_type}>", write, read, self.layout.entry_width(native_type), tuple(self.layout.entry_slots(native_type)))
+
+        listed = native_type.record_element is not None
+        slots = tuple(self.layout.element_slots(key)) if listed else tuple(self.layout.entry_slots(native_type))
+        width = self.layout.width(key) if listed else self.layout.entry_width(native_type)
+        element = self.type(key)
+        write = self.encode(key, "item", "words", "0", "elementValues")
+        read = self.decode(key, "words", "0", "elementValues")
+        return CsharpPackedCodec(name, self.type(native_type), element, "ReadList" if listed else "ReadSet", f"<{element}>", write, read, width, slots)
 
     # Constants keep their exact value: text through JSON escapes C# also reads, floats through their bits and integer extremes through the type's limits.
     def constant(self, constant: NativeField) -> tuple[str, str]:

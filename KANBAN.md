@@ -5632,6 +5632,10 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 The owner asked on 2026-12-01 for every IDL feature in every supported language. The C# guide lists these features as unavailable today: lists, arrays, sets, maps, variants, `Result`, dates, timestamps, durations and uuids, callbacks, streams, buffers, interface inheritance, imports from other modules, C# implementations of async operations, interface references inside records or optionals, `@csharp.name` and service observation. Related cards stay the owners of their parts, and this card closes when nothing is left.
 
+#### Progress
+
+- 2026-12-08: C# generates scalar arrays as copied `T[]`, lists as `IReadOnlyList<T>`, sets as `IReadOnlySet<T>` and maps as `IReadOnlyDictionary<K, V>`, nested and optional, proven by the `Budget` checks of `examples/csharp`, which cross every collection from C# to C++, into a C# auditor and back.
+
 #### Acceptance criteria
 
 - [ ] The "Not available yet" section of the C# guide is empty and removed.

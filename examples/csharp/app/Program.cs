@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Books;
@@ -12,6 +14,7 @@ public static class Program
     public static async Task<int> Main()
     {
         VerifyLedger();
+        VerifyCollections();
         VerifyServices();
         VerifyCreated();
         await VerifyBankAsync();
@@ -49,6 +52,31 @@ public static class Program
 
         var lone = Expect.Throws<PolyGlueException>(() => ledger.Find("\ud800"));
         Expect.True(lone.Status == PolyGlueStatus.InvalidArgument, "Text with an unpaired surrogate is rejected before it crosses");
+    }
+
+    // Every collection crosses from C# to C++, into the C# auditor, back to C++ and back to C#, which each add one item.
+    private static void VerifyCollections()
+    {
+        ServiceRegistry.Set<Auditor>(new CountingAuditor());
+        var daily = new[] { int.MinValue, 0, int.MaxValue };
+        Budget Make(Kind[] kinds, short[]? adjustments) => new(daily, [true], [float.NegativeInfinity], kinds, ["Olá", ""], [[], [1, 2]], [new Amount(1, "BRL")], adjustments, new HashSet<string> { "home" }, new Dictionary<string, int> { ["food"] = 300 }, [["a"], []]);
+        var budget = Make([Kind.Expense], [short.MinValue]);
+        daily[0] = 1;
+        Expect.True(budget.Daily[0] == int.MinValue, "A record keeps its own copy of an array");
+
+        var planned = Ledger.Plan(budget);
+        Expect.True(planned.Daily.SequenceEqual([int.MinValue, 0, int.MaxValue, 5, 7]) && planned.Paid.SequenceEqual([true, false, true]) && planned.Rates.SequenceEqual([float.NegativeInfinity, 1.5F, 0.5F]), "Scalar arrays cross both ways");
+        Expect.True(planned.Kinds.SequenceEqual([Kind.Expense, Kind.Income, Kind.Expense]) && planned.Payees.SequenceEqual(["Olá", "", "csharp", "cpp"]), "Lists of enums and text cross both ways");
+        Expect.True(planned.Receipts.Count == 4 && planned.Receipts[1].SequenceEqual(new byte[] { 1, 2 }) && planned.Receipts[3].SequenceEqual(new byte[] { 0, 255 }), "Lists of bytes cross both ways");
+        Expect.True(planned.Amounts.SequenceEqual([new Amount(1, "BRL"), new Amount(2, "EUR"), new Amount(3, "USD")]), "Lists of records cross both ways");
+        Expect.True(planned.Adjustments is null && Ledger.Plan(Make([Kind.Expense], null)).Adjustments!.SequenceEqual(new short[] { -1 }), "Optional lists cross both ways");
+        Expect.True(planned.Tags.SetEquals(["home", "csharp", "cpp"]) && planned.Limits.Count == 3 && planned.Limits["food"] == 300 && planned.Limits["cpp"] == 1, "Sets and maps cross both ways");
+        Expect.True(planned.Groups.Count == 4 && planned.Groups[0].SequenceEqual(["a"]) && planned.Groups[1].Count == 0 && planned.Groups[3].SequenceEqual(["rent", "food"]), "Nested lists cross both ways");
+        Expect.True(planned.Payees is not List<string> && planned.Tags is not HashSet<string>, "Received collections are read-only");
+
+        var undeclared = Expect.Throws<PolyGlueException>(() => Ledger.Plan(Make([(Kind)9], null)));
+        Expect.True(undeclared.Status == PolyGlueStatus.InvalidArgument, "Every enum in a list is checked before it crosses");
+        ServiceRegistry.Clear<Auditor>();
     }
 
     // The IDL names the C# teller, so the first call from C++ creates it once, before C# ever uses its service.

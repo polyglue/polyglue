@@ -24,15 +24,20 @@ internal static unsafe class PolyGlueCodecs
 {% endfor %}
 {% for definition in plan.enums %}
 {% set name = definition.type.cpp_name %}
-{% if definition.flags %}
     internal static void Write{{ name }}({{ name }} value, ulong* words, int offset, nint values)
+    {
+        words[offset] = Encode{{ name }}(value);
+    }
+
+{% if definition.flags %}
+    internal static uint Encode{{ name }}({{ name }} value)
     {
         if (((uint)value & ~{{ definition.known_mask }}U) != 0)
         {
             throw new PolyGlueException(PolyGlueStatus.InvalidArgument);
         }
 
-        words[offset] = (uint)value;
+        return (uint)value;
     }
 
     internal static {{ name }} Read{{ name }}(ulong word)
@@ -45,9 +50,9 @@ internal static unsafe class PolyGlueCodecs
         return ({{ name }})(uint)word;
     }
 {% else %}
-    internal static void Write{{ name }}({{ name }} value, ulong* words, int offset, nint values)
+    internal static uint Encode{{ name }}({{ name }} value)
     {
-        words[offset] = value switch
+        return value switch
         {
             {{ profile.declared(definition) }} => unchecked((uint)(int)value),
             _ => throw new PolyGlueException(PolyGlueStatus.InvalidArgument),
@@ -70,6 +75,21 @@ internal static unsafe class PolyGlueCodecs
         };
     }
 {% endif %}
+
+{% endfor %}
+{% for packed in plan.record_lists + plan.keyed %}
+{% set codec = profile.packed_codec(packed) %}
+    private static readonly int[] Slots{{ codec.name }} = [{{ codec.slots | join(", ") }}];
+
+    internal static void Write{{ codec.name }}({{ codec.type }} value, nint values, int index)
+    {
+        PolyGlueLists.WriteElements<{{ codec.element }}>(values, index, value, {{ codec.width }}, Slots{{ codec.name }}, static (item, words, elementValues) => { {{ codec.write }} });
+    }
+
+    internal static {{ codec.type }} Read{{ codec.name }}(nint values, int index)
+    {
+        return PolyGlueLists.{{ codec.reader }}{{ codec.arguments }}(values, index, {{ codec.width }}, Slots{{ codec.name }}, static (words, elementValues) => {{ codec.read }});
+    }
 
 {% endfor %}
 }

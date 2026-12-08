@@ -78,9 +78,15 @@ The [example project](../../examples/csharp/app/LedgerChecks.csproj) does both.
 | `string` | `string`, always valid UTF-8 |
 | `bytes` | `byte[]`, copied in and out |
 | `optional<T>` | `T?` |
+| `array<T>`, and `list<T>` of numbers, `bool`, enums or flags | `T[]`, copied in and out |
+| `list<T>` of anything else | `IReadOnlyList<T>` |
+| `set<T>` | `IReadOnlySet<T>` |
+| `map<K, V>` | `IReadOnlyDictionary<K, V>` |
 | `record` | a `sealed record` with read-only properties |
 | `enum` | an `enum` of `int` |
 | `flags` | a `[Flags]` `enum` of `uint` |
+
+A record keeps its own copy of every array and collection you pass it, so changing your list later does not change the record. The collections C# receives are read-only.
 
 Every value is checked when it crosses. An enum value the IDL does not declare, a flags bit it does not declare and text with an unpaired surrogate fail with `PolyGlueStatus.InvalidArgument` before they reach native code.
 
@@ -286,7 +292,8 @@ Constants are members of a generated class named after the module, such as `Shop
 
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
-- Lists, arrays, sets, maps, variants, `Result`, dates, timestamps, durations and uuids.
+- Variants, `Result`, dates, timestamps, durations and uuids.
+- Lists, sets and maps of interface references, and list constants.
 - Callbacks, streams, buffers, interface inheritance and imports from other modules.
 - C# implementations of async operations, and interface references inside records or optionals.
 - `@csharp.name` and observing service slots.

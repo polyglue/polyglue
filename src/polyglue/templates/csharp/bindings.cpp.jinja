@@ -1,5 +1,6 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, write_value, release_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
+{% set packed = (plan.lists or plan.record_lists or plan.keyed) | length > 0 %}
 #include {{ profile.header }}
 
 #include <polyglue/float-word.hpp>
@@ -13,6 +14,12 @@
 #include <polyglue/csharp-provider.hpp>
 #include <polyglue/word-references.hpp>
 #include <utility>
+{% if packed %}
+#include <polyglue/list-views.hpp>
+{% endif %}
+{% if plan.record_lists or plan.keyed %}
+#include <polyglue/record-list-words.hpp>
+{% endif %}
 
 namespace polyglue_csharp = polyglue::csharp;
 
@@ -28,13 +35,21 @@ namespace {{ plan.namespace }}::detail {
 class WordBridge {
    public:
 {% filter indent(4, first=true) %}
-{% for layout in plan.value_layouts + plan.results %}
-{{ codec(layout, profile, jni=false) | trim }}
+{% for layout in plan.word_codecs %}
+{{ codec(layout, profile, jni=false, packed_lists=packed) | trim }}
+
+{% endfor %}
+{% for list in plan.record_lists %}
+{{ record_list_codec(list, profile) | trim }}
+
+{% endfor %}
+{% for keyed in plan.keyed %}
+{{ keyed_codec(keyed, profile) | trim }}
 
 {% endfor %}
 {% for interface in plan.interfaces if profile.provided(interface) %}
 {% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile, "polyglue_csharp", interface.identity ~ "." ~ operation.logical_name) -}}
+{{ provide(operation, loop.index0, profile, "polyglue_csharp", interface.identity ~ "." ~ operation.logical_name, packed_lists=packed) -}}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_csharp_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
@@ -106,7 +121,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-{{ decode_arguments(operation, profile) }}
+{{ decode_arguments(operation, profile, packed_lists=packed) }}
     polyglue_token context{};
     const auto runtime = polyglue_runtime_context(&context);
 
@@ -169,7 +184,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
         return POLYGLUE_INVALID_ARGUMENT;
     }
 
-{{ decode_arguments(operation, profile) }}
+{{ decode_arguments(operation, profile, packed_lists=packed) }}
 {% if output_width %}
     {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% else %}

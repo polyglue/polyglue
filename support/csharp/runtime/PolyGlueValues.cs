@@ -12,37 +12,25 @@ internal static unsafe class PolyGlueValues
 
     internal static void WriteText(nint values, int index, string value)
     {
+        WriteBytes(values, index, EncodeText(value));
+    }
+
+    internal static byte[] EncodeText(string value)
+    {
         ArgumentNullException.ThrowIfNull(value);
-        byte[] bytes;
 
         try
         {
-            bytes = Strict.GetBytes(value);
+            return Strict.GetBytes(value);
         }
         catch (EncoderFallbackException)
         {
             throw new PolyGlueException(PolyGlueStatus.InvalidArgument);
         }
-
-        WriteBytes(values, index, bytes);
     }
 
-    internal static void WriteBytes(nint values, int index, byte[] value)
+    internal static string DecodeText(ReadOnlySpan<byte> bytes)
     {
-        ArgumentNullException.ThrowIfNull(value);
-        PolyGlueBytesView view;
-        PolyGlueException.Check(PolyGlueBridge.ValuesAllocate(values, (uint)index, (ulong)value.Length, &view));
-
-        if (value.Length > 0)
-        {
-            value.AsSpan().CopyTo(new Span<byte>(view.Data, value.Length));
-        }
-    }
-
-    internal static string ReadText(nint values, int index)
-    {
-        var bytes = Read(values, index);
-
         try
         {
             return Strict.GetString(bytes);
@@ -53,12 +41,36 @@ internal static unsafe class PolyGlueValues
         }
     }
 
-    internal static byte[] ReadBytes(nint values, int index)
+    internal static void WriteBytes(nint values, int index, byte[] value)
     {
-        return Read(values, index).ToArray();
+        ArgumentNullException.ThrowIfNull(value);
+        Write(values, index, value);
     }
 
-    private static ReadOnlySpan<byte> Read(nint values, int index)
+    // Copies bytes into a new byte slot, which fails when the slot is already filled.
+    internal static void Write(nint values, int index, ReadOnlySpan<byte> bytes)
+    {
+        PolyGlueBytesView view;
+        PolyGlueException.Check(PolyGlueBridge.ValuesAllocate(values, (uint)index, (ulong)bytes.Length, &view));
+
+        if (bytes.Length > 0)
+        {
+            bytes.CopyTo(new Span<byte>(view.Data, bytes.Length));
+        }
+    }
+
+    internal static string ReadText(nint values, int index)
+    {
+        return DecodeText(View(values, index));
+    }
+
+    internal static byte[] ReadBytes(nint values, int index)
+    {
+        return View(values, index).ToArray();
+    }
+
+    // The bytes of a filled byte slot, valid while the byte values live.
+    internal static ReadOnlySpan<byte> View(nint values, int index)
     {
         PolyGlueBytesView view;
         var status = PolyGlueBridge.ValuesRead(values, (uint)index, &view);

@@ -47,7 +47,7 @@ namespace {{ plan.namespace }}::detail {
 class WordBridge {
    public:
 {% filter indent(4, first=true) %}
-{% for layout in profile.word_codecs(profile.glue) %}
+{% for layout in profile.glue.word_codecs %}
 {{ codec(layout, profile, jni=false, packed_lists=packed | length > 0) | trim }}
 
 {% endfor %}

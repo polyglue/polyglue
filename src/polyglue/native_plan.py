@@ -50,6 +50,19 @@ class NativePlan:
     def record_lists(self) -> tuple[NativeType, ...]:
         return tuple(value for value in self.value_layouts if isinstance(value, NativeType) and value.record_element is not None)
 
+    # The layouts a word glue writes a codec for, each once. A result inside a record is both a value layout and a result, and packed lists, sets and maps have codecs of their own.
+    @property
+    def word_codecs(self) -> tuple[NativeRecord | NativeType, ...]:
+        codecs: dict[str, NativeRecord | NativeType] = {}
+
+        for layout in (*self.value_layouts, *self.results):
+            native_type = layout.type if isinstance(layout, NativeRecord) else layout
+
+            if native_type.record_element is None and native_type.set_key is None:
+                codecs.setdefault(native_type.c_name, layout)
+
+        return tuple(codecs.values())
+
     # A result a record embeds comes with the value layouts, before that record, and every other result follows them.
     @property
     def trailing_results(self) -> tuple[NativeType, ...]:

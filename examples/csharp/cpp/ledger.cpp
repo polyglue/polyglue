@@ -2,7 +2,9 @@
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
 #include <string>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "cpp-bank.hpp"
 #include "cpp-ledger.hpp"
@@ -23,6 +25,23 @@ std::string app::ledger::Ledger::vaultFailure() {
     } catch (const polyglue::RuntimeError& error) {
         return error.details().message();
     }
+}
+
+// Asks the C# auditor to recount the budget, then adds one item to every collection, so each one crosses from C# to C++ and back.
+app::ledger::Budget app::ledger::Ledger::plan(Budget budget) {
+    auto counted = polyglue::ServiceRegistry::get<Auditor>()->recount(std::move(budget));
+    counted.daily.push_back(7);
+    counted.paid.push_back(true);
+    counted.rates.push_back(0.5F);
+    counted.kinds.push_back(Kind::Expense);
+    counted.payees.push_back("cpp");
+    counted.receipts.push_back({0, 255});
+    counted.amounts.push_back(Amount{3, "USD"});
+    counted.adjustments = counted.adjustments.has_value() ? std::nullopt : std::optional<std::vector<int16_t>>{std::vector<int16_t>{-1}};
+    counted.tags.insert("cpp");
+    counted.limits["cpp"] = 1;
+    counted.groups.push_back({"rent", "food"});
+    return counted;
 }
 
 std::shared_ptr<app::ledger::Bank> app::ledger::Bank::create() {
