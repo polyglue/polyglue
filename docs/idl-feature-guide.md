@@ -33,8 +33,8 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Create a service on first use](#-create-a-service-on-first-use) | 🚫 | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Async calls](#-async-an-http-request) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | [Async implementations](#-implement-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
+| [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
+| [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
@@ -1828,6 +1828,7 @@ interface Catalog +cpp {
 | ☕ Java | `List<Product>` | `int[]` |
 | 🎯 Dart | `List<Product>` | `Int32List` |
 | 🟨 JS/TS | `ReadonlyArray<Product>` | `Int32Array` |
+| 🐍 Python | `Sequence[Product]`, read back as a `tuple` | `Sequence[int]`, read back as a `tuple` |
 
 🟦 **C++ · Implement the Catalog**
 
@@ -1910,7 +1911,13 @@ final names = Catalog.create().products().map((product) => product.name).toList(
 const names = Catalog.create().products().map((product) => product.name);
 ```
 
-🚫 Not generated yet for 🐍 Python and 🟪 C#.
+🐍 **Python · Read the Product Names**
+
+```python
+names = [product.name for product in Catalog.create().products()]
+```
+
+🚫 Not generated yet for 🟪 C#.
 
 ## 🔑 Sets and Maps
 
@@ -1996,9 +2003,15 @@ final Map<String, int> stock = Inventory.create().stock();
 const stock: ReadonlyMap<string, number> = Inventory.create().stock();
 ```
 
-Swift keys text by its exact UTF-8 bytes with `PolyGlueTextKey`, so `é` and `e` plus a combining accent stay two keys.
+🐍 **Python · Read the Stock**
 
-🚫 Not generated yet for 🐍 Python and 🟪 C#.
+```python
+stock = Inventory.create().stock()
+```
+
+Swift keys text by its exact UTF-8 bytes with `PolyGlueTextKey`, so `é` and `e` plus a combining accent stay two keys. Python returns a set as a `frozenset` and a map as a read-only `types.MappingProxyType`, and takes any set or mapping.
+
+🚫 Not generated yet for 🟪 C#.
 
 ## 🎭 Variants
 

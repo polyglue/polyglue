@@ -1,10 +1,13 @@
+import dataclasses
 import datetime
 import gc
 import math
+import struct
 import sys
+import types
 import uuid
 
-from atelier.api import DEFAULT_MOOD, LARGEST, MAX_CANVASES, NO_DISCOUNT, OPEN_ON_SUNDAY, SCALE, STAMP, WELCOME, Booking, Guest, Mood, Order, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
+from atelier.api import DEFAULT_MOOD, FRAMES, LARGEST, MAX_CANVASES, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, SCALE, SIZES, STAMP, WELCOME, Booking, Guest, Inventory, Mood, Order, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
 from atelier_app import PythonPrinter
 from framing.api import Frame
 from polyglue_support.duration import PolyGlueDuration
@@ -12,6 +15,7 @@ from polyglue_support.error import PolyGlueError
 from polyglue_support.services import ServiceRegistry
 from polyglue_support.status import PolyGlueStatus
 from polyglue_support.timestamp import PolyGlueTimestamp
+from polyglue_support.words import Words
 
 
 class Check:
@@ -175,9 +179,36 @@ class AtelierChecks:
     def constants() -> None:
         Check.require(MAX_CANVASES == 12 and WELCOME == "Ol\u00e1, atelier" and SCALE == 1.5 and NO_DISCOUNT is None, "Scalar, text, float and optional constants keep their values")
         Check.require(LARGEST == 2**64 - 1 and STAMP == b"PG\xff" and DEFAULT_MOOD is Mood.BUSY and OPEN_ON_SUNDAY is False, "Integer extremes, bytes, enum and bool constants keep their values")
+        Check.require(SIZES == (30, 40, 60) and FRAMES == ("oak",) and NO_SIZES == (), "List and array constants are tuples")
         Check.require(Studio.summarize(Order(canvas="sea")) == "sea x1 calm none", "Defaults fill the fields a caller leaves out")
         Check.require(Studio.summarize(Order(canvas="sky", note="framed", count=MAX_CANVASES)) == "sky x12 calm framed", "Keyword arguments replace defaults in any order")
         Check.rejects(lambda: Order("sea"), "A record with defaults takes its fields by keyword")
+
+    # Every collection kind crosses from Python to C++, into the Python printer and back. Lists come back as tuples, sets as frozensets and maps as read-only mappings, and a wrong shape fails before it crosses.
+    @staticmethod
+    def collections() -> None:
+        inventory = Inventory(samples=[1, -2], switches=(True, False), weights=[1.5], moods=[Mood.CALM], labels=["olá"], blobs=[b"\x00\x01"], points=[Point(1, 2)], marks=None, tags={"oak"}, stock={"oak": 2}, shelves=[["a"], []])
+        stocked = Studio.restock(inventory)
+        Check.require(stocked.samples == (1, -2, 1, 7) and stocked.switches == (True, False, True) and stocked.weights == (1.5, 0.5), "Scalar arrays keep their elements in order")
+        Check.require(stocked.moods == (Mood.CALM, Mood.BUSY) and stocked.labels == ("olá", "py", "cpp") and stocked.blobs == (b"\x00\x01", b"\x00\xff"), "Lists of enums, text and bytes cross both ways")
+        Check.require(stocked.points == (Point(1, 2), Point(3, -4)) and stocked.marks == (-1,) and stocked.shelves == (("a",), (), ("top", "bottom")), "Lists of records, optional lists and nested lists cross both ways")
+        Check.require(stocked.tags == frozenset({"oak", "py", "cpp"}) and isinstance(stocked.tags, frozenset), "A set comes back as a frozenset")
+        Check.require(dict(stocked.stock) == {"oak": 2, "py": 2, "cpp": 1} and isinstance(stocked.stock, types.MappingProxyType), "A map comes back as a read-only mapping")
+
+        empty = Studio.restock(dataclasses.replace(inventory, samples=(), switches=(), weights=(), moods=(), labels=(), blobs=(), points=(), marks=(5,), tags=frozenset(), stock={}, shelves=()))
+        Check.require(empty.samples == (0, 7) and empty.marks is None and empty.tags == frozenset({"py", "cpp"}), "Empty collections cross")
+        Check.rejects(lambda: Studio.restock(dataclasses.replace(inventory, labels="oak")), "A string is not a list of strings")
+        Check.rejects(lambda: Studio.restock(dataclasses.replace(inventory, tags=["oak"])), "A list is not a set")
+        Check.fails(PolyGlueStatus.INVALID_ARGUMENT, lambda: Studio.restock(dataclasses.replace(inventory, samples=[1 << 31])), "An array element out of range fails")
+        Check.fails(PolyGlueStatus.PRECISION_LOSS, lambda: Studio.restock(dataclasses.replace(inventory, weights=[0.1])), "An inexact float32 element fails")
+
+        # Native code never sends a malformed list, so the guards of the decoders are checked on bytes built here.
+        Check.fails(PolyGlueStatus.INVALID_DESCRIPTOR, lambda: Words.decode_array(b"\x01\x02\x03", "i"), "A partial array element is rejected")
+        Check.fails(PolyGlueStatus.INVALID_DESCRIPTOR, lambda: Words.unpack(struct.pack("<2Q", 1, 9)), "A text list element past the end is rejected")
+        Check.fails(PolyGlueStatus.INVALID_DESCRIPTOR, lambda: Words.unpack_records(struct.pack("<2Q", 2, 0), 1, (), lambda words, values: words[0]), "A record list count past the end is rejected")
+        Check.fails(PolyGlueStatus.INVALID_DESCRIPTOR, lambda: Words.unpack_records(struct.pack("<3Q", 1, 0, 9), 1, (0,), lambda words, values: values[0]), "A byte slot past the end is rejected")
+        Check.fails(PolyGlueStatus.INVALID_DESCRIPTOR, lambda: Words.distinct_set(["oak", "oak"]), "A repeated set key is rejected")
+        Check.fails(PolyGlueStatus.INVALID_DESCRIPTOR, lambda: Words.distinct_map([("oak", 1), ("oak", 2)]), "A repeated map key is rejected")
 
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod
@@ -222,6 +253,7 @@ class AtelierChecks:
         AtelierChecks.modules()
         AtelierChecks.constants()
         AtelierChecks.times()
+        AtelierChecks.collections()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

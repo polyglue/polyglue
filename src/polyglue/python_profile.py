@@ -21,6 +21,8 @@ from polyglue.source_span import SourceSpan
 TEMPORAL_HINTS = {"date": "datetime.date", "timestamp": "polyglue_timestamp.PolyGlueTimestamp", "duration": "polyglue_duration.PolyGlueDuration"}
 INTEGERS = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", True), ("u", False)) for width in (8, 16, 32, 64)}
 FLOATS = {"float": 32, "double": 64}
+# The struct format of each scalar array element in native byte order. A bool is one byte and an enum or flags value a 32-bit word.
+ARRAY_CODES = {"int8_t": "b", "uint8_t": "B", "int16_t": "h", "uint16_t": "H", "int32_t": "i", "uint32_t": "I", "int64_t": "q", "uint64_t": "Q", "float": "f", "double": "d", "bool": "B"}
 # The members every generated proxy has, so an operation cannot take one of these names.
 RESERVED_MEMBERS = frozenset({"polyglue_owned", "polyglue_release", "polyglue_service", "polyglue_stored_token", "polyglue_token", "release"})
 
@@ -132,13 +134,23 @@ class PythonProfile:
 
             return
 
-        if native_type.record:
+        if native_type.record or native_type.array_element is not None or native_type.list_element is not None:
+            return
+
+        element = native_type.record_element or native_type.set_key
+
+        if element is not None:
+            self.check_value(element, nested=True)
+
+            if native_type.map_value is not None:
+                self.check_value(native_type.map_value, nested=True)
+
             return
 
         if native_type.boolean or native_type.float_width or native_type.nominal or native_type.temporal or native_type.uuid or native_type.c_name in INTEGERS:
             return
 
-        if native_type.value_kind in {"POLYGLUE_VALUE_UTF8", "POLYGLUE_VALUE_BYTES"} and native_type.list_element is None and native_type.array_element is None:
+        if native_type.value_kind in {"POLYGLUE_VALUE_UTF8", "POLYGLUE_VALUE_BYTES"}:
             return
 
         raise self.unsupported(f"The Python target does not implement this type yet: {native_type.cpp_name or native_type.c_name}")
@@ -152,14 +164,25 @@ class PythonProfile:
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", message, self.span)
 
-    # The modules the type hints of the package name: datetime, uuid and the support wrappers of an instant and a duration.
+    # The modules the type hints of the package name: collections.abc, datetime, uuid and the support wrappers of an instant and a duration.
     @staticmethod
     def hint_modules(plan: NativePlan) -> set[str]:
         types = [field.type for record in plan.records for field in record.fields]
         types.extend(item for interface in plan.interfaces for operation in (*interface.operations, *interface.statics) for item in (operation.result, *(argument.type for argument in operation.arguments)))
-        payloads = [native_type.optional_payload or native_type for native_type in types]
-        modules = {native_type.temporal for native_type in payloads if native_type.temporal}
-        return modules | ({"uuid"} if any(native_type.uuid for native_type in payloads) else set())
+        nested = [item for native_type in types for item in PythonProfile.nested_types(native_type)]
+        modules = {native_type.temporal for native_type in nested if native_type.temporal}
+        modules |= {"uuid"} if any(native_type.uuid for native_type in nested) else set()
+        return modules | ({"collections"} if any(PythonProfile.collection(native_type) for native_type in nested) else set())
+
+    # A type and every type it holds as an optional payload, a collection element, a key or a value.
+    @staticmethod
+    def nested_types(native_type: NativeType) -> list[NativeType]:
+        inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value) if item is not None]
+        return [native_type, *(nested for item in inner for nested in PythonProfile.nested_types(item))]
+
+    @staticmethod
+    def collection(native_type: NativeType) -> bool:
+        return any(item is not None for item in (native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key))
 
     # The Python literal of a declared default or constant.
     def default(self, field: NativeField) -> str:
@@ -183,11 +206,12 @@ class PythonProfile:
         return f"{interface.cpp_name}Proxy" if interface.implementable_in("python") else interface.cpp_name
 
     # A hint that names a generated class is a string, because Python 3.12 evaluates annotations when it defines a function or class, before a later or enclosing class exists.
+    # A hint that names a declaration of the module is quoted, because a dataclass evaluates its annotations before later declarations exist.
     @staticmethod
     def type_hint(native_type: NativeType) -> str:
-        payload = native_type.optional_payload or native_type
         hint = PythonProfile.bare_hint(native_type)
-        return f'"{hint}"' if payload.interface or payload.record or payload.nominal else hint
+        named = any(item.interface or item.record or item.nominal for item in PythonProfile.nested_types(native_type))
+        return f'"{hint}"' if named else hint
 
     @staticmethod
     def bare_hint(native_type: NativeType) -> str:
@@ -196,6 +220,17 @@ class PythonProfile:
 
         if native_type.c_name == "void":
             return "None"
+
+        element = native_type.record_element or native_type.array_element or native_type.list_element
+
+        if element is not None:
+            return f"collections.abc.Sequence[{PythonProfile.bare_hint(element)}]"
+
+        if native_type.map_value is not None:
+            return f"collections.abc.Mapping[{PythonProfile.bare_hint(native_type.set_key)}, {PythonProfile.bare_hint(native_type.map_value)}]"
+
+        if native_type.set_key is not None:
+            return f"collections.abc.Set[{PythonProfile.bare_hint(native_type.set_key)}]"
 
         if native_type.boolean:
             return "bool"
@@ -245,6 +280,16 @@ class PythonProfile:
             lines = [f"polyglue_present = {value}", "if polyglue_present is None:", f"    words[{offset}] = 0", "else:", f"    words[{offset}] = 1", *(f"    {line}" for line in payload.splitlines())]
             return "\n".join(lines)
 
+        if native_type.array_element is not None:
+            return f'values[{offset}] = polyglue_words.Words.encode_array({value}, {PythonProfile.array_check(native_type.array_element)}, "{PythonProfile.array_code(native_type.array_element)}")'
+
+        if native_type.list_element is not None:
+            kind = "text" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "byte"
+            return f"values[{offset}] = polyglue_words.Words.encode_{kind}_list({value})"
+
+        if native_type.record_element is not None or native_type.set_key is not None:
+            return f"values[{offset}] = polyglue_write_{native_type.c_name}({value})"
+
         if native_type.boolean:
             return f"words[{offset}] = polyglue_words.Words.encode_bool({value})"
 
@@ -281,6 +326,16 @@ class PythonProfile:
             payload = self.decode(native_type.optional_payload, f"{offset} + 1", owned)
             return f"(None if polyglue_words.Words.decode_tag(words[{offset}], 2) == 0 else {payload})"
 
+        if native_type.array_element is not None:
+            return PythonProfile.array_read(native_type.array_element, f"values[{offset}]")
+
+        if native_type.list_element is not None:
+            kind = "text" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "byte"
+            return f"polyglue_words.Words.decode_{kind}_list(values[{offset}])"
+
+        if native_type.record_element is not None or native_type.set_key is not None:
+            return f"polyglue_read_{native_type.c_name}(values[{offset}])"
+
         if native_type.boolean:
             return f"polyglue_words.Words.decode_bool(words[{offset}])"
 
@@ -310,3 +365,50 @@ class PythonProfile:
 
         width, signed = INTEGERS[native_type.c_name]
         return f"polyglue_words.Words.decode_integer(words[{offset}], {width}, {signed})"
+
+    @staticmethod
+    def array_code(element: NativeType) -> str:
+        return "I" if element.nominal else ARRAY_CODES[element.c_name]
+
+    # The function that checks one element of a scalar array and returns the number its struct format packs.
+    @staticmethod
+    def array_check(element: NativeType) -> str:
+        if element.nominal:
+            return f"polyglue_write_{element.c_name}"
+
+        if element.boolean:
+            return "polyglue_words.Words.encode_bool"
+
+        if element.float_width:
+            return f"lambda item: polyglue_words.Words.checked_float(item, {element.float_width})"
+
+        width, signed = INTEGERS[element.c_name]
+        return f"lambda item: polyglue_words.Words.checked_integer(item, {width}, {signed})"
+
+    # A scalar array reads back as a tuple. A bool, enum or flags element is checked, because not every native word is one of its values.
+    @staticmethod
+    def array_read(element: NativeType, data: str) -> str:
+        items = f'polyglue_words.Words.decode_array({data}, "{PythonProfile.array_code(element)}")'
+
+        if element.nominal:
+            return f"tuple(polyglue_read_{element.c_name}(item) for item in {items})"
+
+        if element.boolean:
+            return f"tuple(polyglue_words.Words.decode_bool(item) for item in {items})"
+
+        return items
+
+    # The statements that write one packed element at word offset 0 of its own words, and the expression that reads it back.
+    def element_codec(self, native_type: NativeType) -> tuple[str, str, int, tuple[int, ...]]:
+        key = native_type.record_element or native_type.set_key
+        assert key is not None
+
+        if native_type.map_value is None:
+            slots = tuple(self.layout.element_slots(key)) if native_type.record_element is not None else tuple(self.layout.entry_slots(native_type))
+            width = self.layout.width(key) if native_type.record_element is not None else self.layout.entry_width(native_type)
+            return self.encode(key, "item", "0"), self.decode(key, "0"), width, slots
+
+        offset = self.layout.width(key)
+        write = "\n".join((self.encode(key, "item[0]", "0"), self.encode(native_type.map_value, "item[1]", str(offset))))
+        read = f"({self.decode(key, '0')}, {self.decode(native_type.map_value, str(offset))})"
+        return write, read, self.layout.entry_width(native_type), tuple(self.layout.entry_slots(native_type))

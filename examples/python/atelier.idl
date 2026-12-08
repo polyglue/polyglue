@@ -48,6 +48,7 @@ interface Store {
 @python.implementation("atelier_app.PythonPrinter")
 interface Printer +python {
     label(text: string): string;
+    recount(inventory: Inventory): Inventory;
 }
 
 /// An engraver whose Python class does not exist, so its creation fails with a message that names the class.
@@ -65,6 +66,9 @@ const LARGEST: uint64 = 18446744073709551615;
 const STAMP: bytes = [80, 71, 255];
 const DEFAULT_MOOD: Mood = Mood.Busy;
 const OPEN_ON_SUNDAY: bool = false;
+const SIZES: list<int32> = [30, 40, 60];
+const FRAMES: list<string> = ["oak"];
+const NO_SIZES: array<uint8> = [];
 
 /// An order whose fields after the first have defaults.
 record Order {
@@ -83,6 +87,21 @@ record Booking {
     reminder: optional<timestamp>;
 }
 
+/// A stocktake of the studio, which carries every collection kind.
+record Inventory {
+    samples: array<int32>;
+    switches: array<bool>;
+    weights: array<float32>;
+    moods: list<Mood>;
+    labels: list<string>;
+    blobs: list<bytes>;
+    points: list<Point>;
+    marks: optional<list<int16>>;
+    tags: set<string>;
+    stock: map<string, int32>;
+    shelves: list<list<string>>;
+}
+
 interface Studio +cpp {
     static create(prefix: string): Studio;
     static store(): Store;
@@ -92,6 +111,7 @@ interface Studio +cpp {
     static alive(): int32;
     static summarize(order: Order): string;
     static postpone(booking: Booking): Booking;
+    static restock(inventory: Inventory): Inventory;
     greet(name: string): string;
     echo(profile: Profile): Profile;
     describe(shape: Shape): string;

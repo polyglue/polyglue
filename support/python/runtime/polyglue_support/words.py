@@ -1,6 +1,8 @@
+import collections.abc
 import datetime
 import math
 import struct
+import types
 import uuid
 
 from polyglue_support.duration import PolyGlueDuration
@@ -9,6 +11,8 @@ from polyglue_support.status import PolyGlueStatus
 from polyglue_support.timestamp import PolyGlueTimestamp
 
 WORD_MASK = (1 << 64) - 1
+# The largest value the native side accepts in one byte slot, so a list never asks for more.
+MAX_VALUE_BYTES = 64 * 1024 * 1024
 # The ordinal of 1970-01-01, so a date crosses as its days since the epoch.
 EPOCH_ORDINAL = datetime.date(1970, 1, 1).toordinal()
 
@@ -17,10 +21,14 @@ EPOCH_ORDINAL = datetime.date(1970, 1, 1).toordinal()
 class Words:
     @staticmethod
     def encode_bool(value: object) -> int:
+        return int(Words.checked_bool(value))
+
+    @staticmethod
+    def checked_bool(value: object) -> bool:
         if not isinstance(value, bool):
             raise TypeError(f"Expected bool, got {type(value).__name__}")
 
-        return int(value)
+        return value
 
     @staticmethod
     def decode_bool(word: int) -> bool:
@@ -31,6 +39,10 @@ class Words:
 
     @staticmethod
     def encode_integer(value: object, width: int, signed: bool) -> int:
+        return Words.checked_integer(value, width, signed) & WORD_MASK
+
+    @staticmethod
+    def checked_integer(value: object, width: int, signed: bool) -> int:
         if not isinstance(value, int) or isinstance(value, bool):
             raise TypeError(f"Expected int, got {type(value).__name__}")
 
@@ -39,7 +51,7 @@ class Words:
         if not low <= value <= high:
             raise PolyGlueError(PolyGlueStatus.INVALID_ARGUMENT)
 
-        return value & WORD_MASK
+        return value
 
     @staticmethod
     def decode_integer(word: int, width: int, signed: bool) -> int:
@@ -57,16 +69,25 @@ class Words:
 
         return 0, (1 << width) - 1
 
-    # A float32 must be exactly representable, so a value is never rounded silently.
     @staticmethod
     def encode_float(value: object, width: int) -> int:
+        number = Words.checked_float(value, width)
+
+        if width == 64:
+            return struct.unpack("<Q", struct.pack("<d", number))[0]
+
+        return struct.unpack("<I", struct.pack("<f", number))[0]
+
+    # A float32 must be exactly representable, so a value is never rounded silently.
+    @staticmethod
+    def checked_float(value: object, width: int) -> float:
         if not isinstance(value, float | int) or isinstance(value, bool):
             raise TypeError(f"Expected float, got {type(value).__name__}")
 
         number = float(value)
 
         if width == 64:
-            return struct.unpack("<Q", struct.pack("<d", number))[0]
+            return number
 
         try:
             packed = struct.pack("<f", number)
@@ -76,7 +97,7 @@ class Words:
         if not math.isnan(number) and struct.unpack("<f", packed)[0] != number:
             raise PolyGlueError(PolyGlueStatus.PRECISION_LOSS)
 
-        return struct.unpack("<I", packed)[0]
+        return number
 
     @staticmethod
     def decode_float(word: int, width: int) -> float:
@@ -178,3 +199,191 @@ class Words:
     @staticmethod
     def decode_uuid(high: int, low: int) -> uuid.UUID:
         return uuid.UUID(int=((high & WORD_MASK) << 64) | (low & WORD_MASK))
+
+    # A list or tuple crosses. Text, bytes and other iterables are rejected, so a string never turns into a list of characters.
+    @staticmethod
+    def sequence(value: object) -> list | tuple:
+        if not isinstance(value, list | tuple):
+            raise TypeError(f"Expected list or tuple, got {type(value).__name__}")
+
+        return value
+
+    # A scalar array crosses as its elements in native byte order. Each element is checked by the converter of its type before it is packed.
+    @staticmethod
+    def encode_array(value: object, convert: collections.abc.Callable[[object], int | float], code: str) -> bytes:
+        items = [convert(item) for item in Words.sequence(value)]
+
+        if len(items) * struct.calcsize(f"={code}") > MAX_VALUE_BYTES:
+            raise PolyGlueError(PolyGlueStatus.RESOURCE_EXHAUSTED)
+
+        return struct.pack(f"={len(items)}{code}", *items)
+
+    @staticmethod
+    def decode_array(data: bytes | None, code: str) -> tuple:
+        packed = Words.decode_bytes(data)
+        width = struct.calcsize(f"={code}")
+
+        if len(packed) % width != 0:
+            raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
+
+        return struct.unpack(f"={len(packed) // width}{code}", packed)
+
+    @staticmethod
+    def encode_text_list(value: object) -> bytes:
+        return Words.pack([Words.encode_text(item) for item in Words.sequence(value)])
+
+    @staticmethod
+    def decode_text_list(data: bytes | None) -> tuple[str, ...]:
+        return tuple(Words.decode_text(item) for item in Words.unpack(data))
+
+    @staticmethod
+    def encode_byte_list(value: object) -> bytes:
+        return Words.pack([Words.encode_bytes(item) for item in Words.sequence(value)])
+
+    @staticmethod
+    def decode_byte_list(data: bytes | None) -> tuple[bytes, ...]:
+        return Words.unpack(data)
+
+    # A packed list is a little-endian count, the end offset of every element and then the element bytes.
+    @staticmethod
+    def pack(items: list[bytes]) -> bytes:
+        table = [len(items)]
+        end = 0
+
+        for item in items:
+            end += len(item)
+            table.append(end)
+
+        if (len(table) * 8) + end > MAX_VALUE_BYTES:
+            raise PolyGlueError(PolyGlueStatus.RESOURCE_EXHAUSTED)
+
+        return struct.pack(f"<{len(table)}Q", *table) + b"".join(items)
+
+    @staticmethod
+    def unpack(data: bytes | None) -> tuple[bytes, ...]:
+        packed = Words.decode_bytes(data)
+
+        if len(packed) < 8:
+            raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
+
+        count = struct.unpack_from("<Q", packed)[0]
+        start = (count + 1) * 8
+
+        if start > len(packed):
+            raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
+
+        ends = struct.unpack_from(f"<{count}Q", packed, 8)
+        items = []
+        previous = 0
+
+        for end in ends:
+            if end < previous or start + end > len(packed):
+                raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
+
+            items.append(packed[start + previous : start + end])
+            previous = end
+
+        return tuple(items)
+
+    # A list of records, optionals or other composite elements packs, in the layout of polyglue::detail::RecordListWords, the count and then each element's words and the size and bytes of each of its byte slots, with an absent slot as the largest word.
+    @staticmethod
+    def pack_records(items: collections.abc.Iterable[object], width: int, slots: tuple[int, ...], write: collections.abc.Callable[[object, list[int], list[bytes | None]], None]) -> bytes:
+        elements = list(items)
+        packed = [struct.pack("<Q", len(elements))]
+        size = 8
+
+        for item in elements:
+            words = [0] * width
+            values: list[bytes | None] = [None] * (width if slots else 0)
+            write(item, words, values)
+            packed.append(struct.pack(f"<{width}Q", *(word & WORD_MASK for word in words)))
+            size += 8 * width
+
+            for slot in slots:
+                data = values[slot]
+                packed.append(struct.pack("<Q", WORD_MASK if data is None else len(data)))
+                packed.append(data or b"")
+                size += 8 + (0 if data is None else len(data))
+
+            if size > MAX_VALUE_BYTES:
+                raise PolyGlueError(PolyGlueStatus.RESOURCE_EXHAUSTED)
+
+        return b"".join(packed)
+
+    @staticmethod
+    def unpack_records(data: bytes | None, width: int, slots: tuple[int, ...], read: collections.abc.Callable[[list[int], list[bytes | None]], object]) -> list[object]:
+        packed = Words.decode_bytes(data)
+        position = 0
+
+        def next_word() -> int:
+            nonlocal position
+
+            if len(packed) - position < 8:
+                raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
+
+            position += 8
+            return struct.unpack_from("<Q", packed, position - 8)[0]
+
+        count = next_word()
+        smallest = 8 * (width + len(slots))
+        # An element of no words and no slots takes no bytes, so its count is bounded like the elements of any other list.
+        limit = (len(packed) - position) // smallest if smallest else MAX_VALUE_BYTES // 16
+
+        if count > limit:
+            raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
+
+        items = []
+
+        for _ in range(count):
+            words = [next_word() for _ in range(width)]
+            values: list[bytes | None] = [None] * (width if slots else 0)
+
+            for slot in slots:
+                size = next_word()
+
+                if size == WORD_MASK:
+                    continue
+
+                if size > len(packed) - position:
+                    raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
+
+                values[slot] = packed[position : position + size]
+                position += size
+
+            items.append(read(words, values))
+
+        return items
+
+    # A set crosses from any set, so a mutable set the caller changes later never reaches native code.
+    @staticmethod
+    def set_items(value: object) -> list[object]:
+        if not isinstance(value, collections.abc.Set):
+            raise TypeError(f"Expected set, got {type(value).__name__}")
+
+        return list(value)
+
+    @staticmethod
+    def map_items(value: object) -> list[tuple[object, object]]:
+        if not isinstance(value, collections.abc.Mapping):
+            raise TypeError(f"Expected mapping, got {type(value).__name__}")
+
+        return list(value.items())
+
+    # A key native code sends twice is an invalid descriptor, never a silently smaller set or map.
+    @staticmethod
+    def distinct_set(items: list[object]) -> frozenset:
+        keys = frozenset(items)
+
+        if len(keys) != len(items):
+            raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
+
+        return keys
+
+    @staticmethod
+    def distinct_map(entries: list[object]) -> types.MappingProxyType:
+        by_key = dict(entries)
+
+        if len(by_key) != len(entries):
+            raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
+
+        return types.MappingProxyType(by_key)

@@ -50,6 +50,23 @@ atelier::Booking atelier::Studio::postpone(Booking booking) {
     return booking;
 }
 
+// Sends the inventory through the Python printer and adds one element to every collection, so each kind crosses from Python to C++, into Python and back.
+atelier::Inventory atelier::Studio::restock(Inventory inventory) {
+    auto counted = polyglue::ServiceRegistry::get<Printer>()->recount(std::move(inventory));
+    counted.samples.push_back(7);
+    counted.switches.push_back(true);
+    counted.weights.push_back(0.5F);
+    counted.moods.push_back(Mood::Busy);
+    counted.labels.push_back("cpp");
+    counted.blobs.push_back({0, 255});
+    counted.points.push_back(Point{3, -4});
+    counted.marks = counted.marks.has_value() ? std::nullopt : std::optional<std::vector<int16_t>>{std::vector<int16_t>{-1}};
+    counted.tags.insert("cpp");
+    counted.stock["cpp"] = 1;
+    counted.shelves.push_back({"top", "bottom"});
+    return counted;
+}
+
 int32_t atelier::Studio::alive() {
     return CppStudio::alive();
 }

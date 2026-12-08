@@ -205,6 +205,9 @@ PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is 
 | `timestamp` | `polyglue_support.timestamp.PolyGlueTimestamp`, exact microseconds since 1970 in UTC. `from_datetime` takes an aware `datetime` and rejects a naive one, and `to_datetime` returns it in UTC |
 | `duration` | `polyglue_support.duration.PolyGlueDuration`, exact nanoseconds. `from_timedelta` converts a `timedelta`, and `to_timedelta` raises `ValueError` instead of rounding nanoseconds |
 | `uuid` | `uuid.UUID` |
+| `list<T>`, `array<T>` | `collections.abc.Sequence[T]`. A `list` or `tuple` goes in, a `tuple` comes back, and a `str` is not a list |
+| `set<T>` | `collections.abc.Set[T]`. Any set goes in, a `frozenset` comes back |
+| `map<K, V>` | `collections.abc.Mapping[K, V]`. Any mapping goes in, a read-only `types.MappingProxyType` comes back |
 | `record` | Frozen dataclass with slots |
 | `enum` | `enum.Enum` with `SCREAMING_SNAKE_CASE` members |
 | `flags` | `enum.IntFlag` that rejects undeclared bits |
@@ -215,7 +218,7 @@ Names follow PEP 8: methods, fields and parameters are snake_case, and enum memb
 
 ## Constants and Defaults
 
-A `const` becomes a `typing.Final` value of the package, such as `MAX_CANVASES` and `WELCOME`, with its exact value. A record field with a default keeps it as the dataclass default. A dataclass cannot put a field without a default after one with a default, so a record with defaults takes its fields by keyword.
+A `const` becomes a `typing.Final` value of the package, such as `MAX_CANVASES` and `WELCOME`, with its exact value. A list or array constant is a `tuple`, so it cannot change. A record field with a default keeps it as the dataclass default. A dataclass cannot put a field without a default after one with a default, so a record with defaults takes its fields by keyword.
 
 🐍 **Python · Use Constants and Defaults**
 
@@ -229,7 +232,7 @@ summary = Studio.summarize(Order(canvas="sea", count=MAX_CANVASES))
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Lists, arrays, sets and maps and `Result`.
+- `Result`.
 - Async operations, callbacks and streams.
 - Interface inheritance, interface references inside records or optionals, cancellation tokens and weak references.
 - Modules that import other modules.

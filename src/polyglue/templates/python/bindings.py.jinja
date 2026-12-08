@@ -22,6 +22,9 @@ return {{ profile.decode(operation.result, "0") }}
 {% if provides %}
 import abc
 {% endif %}
+{% if "collections" in hinted %}
+import collections.abc
+{% endif %}
 {% if plan.records %}
 import dataclasses
 {% endif %}
@@ -161,6 +164,26 @@ def polyglue_write_{{ record.type.c_name }}(value: object, words: list[int], val
 def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes | None], offset: int) -> {{ record.type.cpp_name }}:
     return {{ record.type.cpp_name }}({% for field, offset in profile.record_fields(record) %}{{ field.cpp_name }}={{ profile.decode(field.type, "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
+{% endfor %}
+{% for packed in plan.record_lists + plan.keyed %}
+{% set write, read, width, slots = profile.element_codec(packed) %}
+{% set gather = "polyglue_words.Words.sequence" if packed.record_element else "polyglue_words.Words.map_items" if packed.map_value else "polyglue_words.Words.set_items" %}
+{% set collect = "tuple" if packed.record_element else "polyglue_words.Words.distinct_map" if packed.map_value else "polyglue_words.Words.distinct_set" %}
+
+
+# A {{ "list" if packed.record_element else "map" if packed.map_value else "set" }} of {{ profile.bare_hint(packed) }} crosses as one packed byte value, each element through its word codec.
+def polyglue_write_{{ packed.c_name }}(value: object) -> bytes:
+    def write(item: object, words: list[int], values: list[bytes | None]) -> None:
+{{ write | indent(8, first=true) }}
+
+    return polyglue_words.Words.pack_records({{ gather }}(value), {{ width }}, ({% for slot in slots %}{{ slot }},{% if not loop.last %} {% endif %}{% endfor %}), write)
+
+
+def polyglue_read_{{ packed.c_name }}(data: bytes | None) -> {{ profile.type_hint(packed) }}:
+    def read(words: list[int], values: list[bytes | None]) -> object:
+        return {{ read }}
+
+    return {{ collect }}(polyglue_words.Words.unpack_records(data, {{ width }}, ({% for slot in slots %}{{ slot }},{% if not loop.last %} {% endif %}{% endfor %}), read))
 {% endfor %}
 {% for constant in plan.constants %}
 {% set note = notes.notes.get(constant.c_name) %}

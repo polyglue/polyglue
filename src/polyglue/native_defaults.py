@@ -206,6 +206,13 @@ def python_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
     if payload is None:
         return "None"
 
+    # A list or array is a tuple, so a constant or a shared default cannot change.
+    if isinstance(field.default, CollectionValue):
+        element = native_type.array_element or native_type.list_element
+        assert element is not None
+        items = [python_default(replace(field, type=element, default=value), members) for value in payload]
+        return f"({items[0]},)" if len(items) == 1 else f"({', '.join(items)})"
+
     # Generated Python writes double-quoted literals. Every byte is escaped, and JSON escapes are valid Python string escapes.
     if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
         assert isinstance(payload, bytes)

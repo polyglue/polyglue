@@ -5595,6 +5595,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 - 2026-12-07: Python generates constants as `typing.Final` values and record field defaults, with a record that has defaults taking its fields by keyword, proven by the constant and `Order` checks of `examples/python` in the Python bindings workflow.
 - 2026-12-07: Python maps `date` to `datetime.date`, `uuid` to `uuid.UUID` and `timestamp` and `duration` to the exact wrappers `PolyGlueTimestamp` and `PolyGlueDuration`, proven by the `Booking` checks of `examples/python` in the Python bindings workflow.
+- 2026-12-07: Python generates lists, arrays, sets and maps of every element kind, with tuple constants, proven by the `Inventory` checks of `examples/python`, which cross every collection from Python to C++, into a Python provider and back.
 
 #### Acceptance criteria
 
