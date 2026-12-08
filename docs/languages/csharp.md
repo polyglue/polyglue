@@ -451,6 +451,46 @@ await foreach (var payment in ticker.Payments(1000).WithCancellation(cancellatio
 }
 ```
 
+### 🌊 Produce Streams in C#
+
+An interface that C# implements returns a stream as an `IAsyncEnumerable<T>`, so a C# class produces one with an `async` iterator. PolyGlue asks the iterator for the next item only when the reader wants one, and it runs on .NET continuations, without a thread of its own.
+
+📄 **IDL · Describe an Auditor That C# Implements**
+
+```idl
+interface Auditor +cpp +csharp {
+    tally(count: int32): Stream<Amount>;
+}
+```
+
+🟪 **C# · Produce the Amounts**
+
+```csharp
+public sealed class CountingAuditor : Auditor
+{
+    public async IAsyncEnumerable<Amount> Tally(int count)
+    {
+        for (var step = 1; step <= count; step++)
+        {
+            await Task.Yield();
+            yield return new Amount(step, "EUR");
+        }
+    }
+}
+```
+
+🟦 **C++ · Read the Amounts**
+
+```cpp
+auto amounts = polyglue::ServiceRegistry::get<Auditor>()->tally(3).subscribe();
+
+while (const auto amount = amounts.next()) {
+    std::cout << amount->cents << amount->currency << "\n";
+}
+```
+
+An async operation returns a `Task<IAsyncEnumerable<T>>`. When the reader stops early, PolyGlue disposes your iterator, so its `finally` blocks run. An iterator that throws `PolyGlueException` ends the stream with that status, and any other exception ends it with `ProviderFailed`.
+
 ## Share Buffers
 
 `DataView`, `MutableDataView` and `DataRef` map to `PolyGlueData` from the `PolyGlue` namespace. It owns one reference to shared native bytes. A call lends the buffer, and C++ reads or writes the bytes in place without a copy. A returned `DataRef` is a new `PolyGlueData` that shares the same bytes.
@@ -573,9 +613,3 @@ A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, su
 ## Constants
 
 Constants are members of a generated class named after the module, such as `ShopConstants` for the module `shop`, with their exact values, including the `long.MinValue` extreme and the bits of every float. A list constant is an `IReadOnlyList<T>`, an optional one is nullable, and an array or bytes constant is a `ReadOnlySpan<T>`, so no code can change it.
-
-## Not available yet
-
-These fail with `NATIVE_UNSUPPORTED` when you generate C#:
-
-- C# implementations of operations that return a stream.

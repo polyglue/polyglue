@@ -292,6 +292,29 @@ std::string app::ledger::Ledger::auditAttachments() {
     return std::to_string(images.size()) + " " + std::to_string(images[1].bytes().at(0)) + " " + chosen.value().title + " " + std::to_string(chosen.value().image.size()) + " " + (empty.isSuccess() ? "chosen" : "refused");
 }
 
+// Reads every amount the C# auditor produces into a stream, and names the status of a stream that fails partway.
+std::string app::ledger::Ledger::tallied(std::int32_t count) {
+    auto amounts = polyglue::ServiceRegistry::get<Auditor>()->tally(count).subscribe();
+    std::string read;
+
+    try {
+        while (const auto amount = amounts.next()) {
+            read += std::to_string(amount->cents) + amount->currency + " ";
+        }
+    } catch (const polyglue::RuntimeError& error) {
+        return read + error.what();
+    }
+
+    return read + "end";
+}
+
+// Reads the first amount of a long stream and stops, which cancels the C# producer.
+std::string app::ledger::Ledger::tallyFirst() {
+    auto amounts = polyglue::ServiceRegistry::get<Auditor>()->tally(1000).subscribe();
+    const auto first = amounts.next();
+    return std::to_string(first.value().cents);
+}
+
 // Returns a record of the rates module, which ledger imports.
 app::rates::Rate app::ledger::Ledger::spot(std::string pair) {
     return app::rates::Rate{std::move(pair), 1800, app::rates::Quote::Spot};

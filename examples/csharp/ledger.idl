@@ -144,6 +144,7 @@ interface Auditor +cpp +csharp {
     archived(): DataRef;
     attach(attachment: Attachment, extra: optional<DataRef>): list<DataRef>;
     choose(images: list<DataRef>): Result<Attachment, Refusal>;
+    tally(count: int32): Stream<Amount>;
 }
 
 /// A C# accountant that C++ calls back for every matching entry.
@@ -183,6 +184,7 @@ interface Exchange +csharp {
     async hold(token: CancellationToken): bool;
     async convert(cents: int64): int64;
     async scan(image: DataRef): DataRef;
+    async ticks(count: int32): Stream<int32>;
 }
 
 /// An account of the ledger. Every savings account and loan is also an account.
@@ -272,6 +274,8 @@ interface Ledger +cpp {
     static framed(title: string): string;
     static auditReceipt(): string;
     static auditAttachments(): string;
+    static tallied(count: int32): string;
+    static tallyFirst(): string;
     static spot(pair: string): Rate;
     static convert(cents: int64, rate: Rate): int64;
     static quotes(rates: list<Rate>): list<Quote>;

@@ -161,7 +161,6 @@ def test_csharp_names_take_their_csharp_annotation(tmp_path):
     [
         ("interface Tool +cpp { name(): string; } interface Brush : Tool +cpp +csharp { paint(): string; }", "C# can implement Brush only when it can also implement every interface it inherits"),
         ("record Page<T> { items: list<T>; } specialize Page<int32> as Counts; specialize Page<int32> as Totals;", "C# names a generic instance after its specialize name, so Totals and Counts"),
-        ("interface Feed +cpp +csharp { ticks(): Stream<int32>; }", "C# cannot implement Feed.Ticks, because producing a stream in C# is not available yet"),
     ],
 )
 def test_csharp_rejects_what_it_cannot_generate_yet(tmp_path, source, message):

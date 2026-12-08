@@ -32,7 +32,7 @@ using {{ imported }};
 {% if not loop.first %}
 
 {% endif %}
-{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }});
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ profile.result_type(operation, interface) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }});
 {% endfor %}
 }
 {% else %}
@@ -65,7 +65,7 @@ using {{ imported }};
 {% for operation in profile.class_operations(interface) %}
 {% set declaring = profile.declaring(interface, operation) %}
 
-{{ notes.doc(declaring.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(declaring.c_name ~ "." ~ operation.c_name, "    ") }}    public {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ declaring.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "Owner") }});
+{{ notes.doc(declaring.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(declaring.c_name ~ "." ~ operation.c_name, "    ") }}    public {{ "async " if profile.awaits(interface, operation) }}{{ profile.result_type(operation, interface) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ "await " if profile.awaits(interface, operation) }}{{ declaring.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "Owner") }});
 {% endfor %}
 {% if not inherits %}
 

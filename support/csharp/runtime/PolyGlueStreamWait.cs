@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace PolyGlue;
 
-// One wait for a stream event. Native code retires the watch once, when an event is ready or the subscription goes away, and the reader then takes again.
+// One wait for a stream to make progress: an event for its reader or demand for its producer. Native code retires the watch once, when the stream can make progress or goes away, and the waiter then tries again.
 internal sealed class PolyGlueStreamWait : PolyGlueReady
 {
     private readonly TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);

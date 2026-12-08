@@ -8,7 +8,7 @@ namespace PolyGlue;
 // The entry points of the native C# bridge, linked into the same native library as the generated glue.
 internal static unsafe partial class PolyGlueBridge
 {
-    internal const uint Abi = 8;
+    internal const uint Abi = 9;
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_abi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -89,6 +89,18 @@ internal static unsafe partial class PolyGlueBridge
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint StreamRelease(PolyGlueToken* ticket);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_create")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint StreamCreate(uint capacity, PolyGlueToken* producer, PolyGlueToken* source);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_producer_watch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint StreamProducerWatch(PolyGlueToken* producer, nint key);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_end")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint StreamEnd(PolyGlueToken* producer, uint status);
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_values_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

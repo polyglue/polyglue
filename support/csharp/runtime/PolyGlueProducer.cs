@@ -1,0 +1,122 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+
+namespace PolyGlue;
+
+// Pumps the IAsyncEnumerable a C# implementation returned into a new native stream, whose source native code owns. The pump runs on .NET continuations without a thread of its own, asks for the next item only when the subscriber has demand, and stops when the subscriber cancels.
+internal static class PolyGlueProducer<T>
+{
+    private const uint Window = 16;
+
+    // Writes the source ticket that native code takes over, then starts the pump.
+    internal static unsafe void Produce(IAsyncEnumerable<T> items, PolyGlueOffer<T> offer, ulong* words, int offset)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var producer = PolyGlueOwner.Allocate();
+        PolyGlueToken source;
+        var status = PolyGlueBridge.StreamCreate(Window, producer, &source);
+
+        if (status != (uint)PolyGlueStatus.Ok)
+        {
+            NativeMemory.Free(producer);
+            throw PolyGlueException.From(status);
+        }
+
+        *(PolyGlueToken*)(words + offset) = source;
+        _ = Pump((nint)producer, items, offer);
+    }
+
+    // A cancelled subscriber already ended the stream, so only a producer that finished or failed ends it. A failure keeps the status of a PolyGlueException, and any other failure is a provider failure.
+    private static async Task Pump(nint producer, IAsyncEnumerable<T> items, PolyGlueOffer<T> offer)
+    {
+        var status = PolyGlueStatus.Ok;
+        var stopped = false;
+
+        try
+        {
+            await using var iterator = items.GetAsyncEnumerator();
+
+            while (true)
+            {
+                await Ready(producer).ConfigureAwait(false);
+
+                if (!await iterator.MoveNextAsync().ConfigureAwait(false))
+                {
+                    break;
+                }
+
+                var offered = Offer(producer, offer, iterator.Current);
+
+                while (offered == (uint)PolyGlueStatus.NotReady)
+                {
+                    await Ready(producer).ConfigureAwait(false);
+                    offered = Offer(producer, offer, iterator.Current);
+                }
+
+                if (offered == (uint)PolyGlueStatus.Cancelled)
+                {
+                    stopped = true;
+                    break;
+                }
+
+                if (offered != (uint)PolyGlueStatus.Ok)
+                {
+                    throw PolyGlueException.From(offered);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            status = PolyGlueStatus.Cancelled;
+        }
+        catch (PolyGlueException error)
+        {
+            status = error.ProviderStatus;
+        }
+        catch (Exception)
+        {
+            status = PolyGlueStatus.ProviderFailed;
+        }
+        finally
+        {
+            Finish(producer, stopped ? null : status);
+        }
+    }
+
+    // Completes when the producer has demand or its subscriber goes away. The notification may fire on any thread, before the watch returns too.
+    private static unsafe Task Ready(nint producer)
+    {
+        var wait = new PolyGlueStreamWait();
+        var status = PolyGlueBridge.StreamProducerWatch((PolyGlueToken*)producer, wait.Key);
+
+        if (status != (uint)PolyGlueStatus.Ok)
+        {
+            wait.Abandon();
+            throw PolyGlueException.From(status);
+        }
+
+        return wait.Task;
+    }
+
+    private static unsafe uint Offer(nint producer, PolyGlueOffer<T> offer, T item)
+    {
+        return offer((PolyGlueToken*)producer, item);
+    }
+
+    private static unsafe void Finish(nint producer, PolyGlueStatus? status)
+    {
+        var token = (PolyGlueToken*)producer;
+
+        if (status is { } ended)
+        {
+            _ = PolyGlueBridge.StreamEnd(token, (uint)ended);
+        }
+
+        _ = PolyGlueBridge.StreamRelease(token);
+        NativeMemory.Free(token);
+    }
+}

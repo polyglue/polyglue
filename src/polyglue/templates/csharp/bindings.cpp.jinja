@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, read_value, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import call_native, provide, decode_arguments %}
 {% from "native-async-provider.cpp.jinja" import provide_async with context %}
 {% macro base_table(owner, chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
@@ -286,4 +286,21 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 {{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false) | trim | indent(4, first=true) }}
     return deliver(state, words.data(), {{ "values.get()" if slots else "nullptr" }});
 }
+{% if stream.stream in profile.produced_streams(plan) %}
+
+// Offers one item a C# producer wrote into words. The stream copies the item and retains its references, which C# lends only for this call. A stream without room answers NOT_READY, and C# waits for the producer watch.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_offer_{{ stream.stream }}(const polyglue_token* producer, const std::uint64_t* item, const polyglue::detail::ByteValues* inputValues) {
+    if (producer == nullptr || item == nullptr || !polyglue::detail::ByteValues::matches(inputValues, {{ width if slots else 0 }})) {
+        return ::polyglue::Status::InvalidArgument;
+    }
+
+{% if packed %}
+    [[maybe_unused]] polyglue::detail::ListViews lists(inputValues);
+{% endif %}
+    {{ element.c_name | cpp_abi }} value{};
+{{ read_value(element, "value", "item", 0, "inputValues", "", "::polyglue::Status::InvalidArgument", jni=false, packed_lists=packed) | trim | indent(4, first=true) }}
+
+    return {{ stream.stream }}_offer(*producer, value);
+}
+{% endif %}
 {% endfor %}

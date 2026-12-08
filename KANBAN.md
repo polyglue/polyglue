@@ -5576,10 +5576,11 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: C# passes a `DataRef` inside records, optionals, lists and results in both directions. The shared provider glue now releases the owners a managed implementation transfers in a list or value of `DataRef`, which it leaked before, and `examples/csharp` proves it by writing to a buffer that C# owns alone again.
 - 2026-12-08: C# async operations take and return a `DataRef` in both directions. The C# async take now retains a `DataRef` result for C#, which before handed C# the operation's own token, and the shared async provider glue releases the owners a managed implementation transfers in a `DataRef` or a list of references. `examples/csharp` covers `Bank.DepositAsync` and `Exchange.ScanAsync`.
 - 2026-12-08: C# reads streams of interface references and `DataRef` buffers, retaining each one while its event lives. `examples/csharp` covers `Ticker.Accounts` and `Ticker.Scans`. Only C# stream producers remain.
+- 2026-12-08: C# implementations produce streams. An interface that C# implements returns a stream as an `IAsyncEnumerable<T>`, which the glue pumps into a new native stream without a thread, asking for each item only when the reader has demand and disposing the iterator when the reader stops. The C# bridge ABI is now 9. `examples/csharp` covers a C++ reader of `Auditor.Tally`, a failure, an early stop and an async `Exchange.TicksAsync` read from C# through native code. The "Not available yet" section of the C# guide is gone.
 
 #### Acceptance criteria
 
-- [ ] The "Not available yet" section of the C# guide is empty and removed.
+- [x] The "Not available yet" section of the C# guide is empty and removed.
 - [ ] Every feature is proven by the C# workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the C# implementation and usage of every feature.
 

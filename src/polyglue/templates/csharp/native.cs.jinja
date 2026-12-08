@@ -93,5 +93,11 @@ internal static unsafe partial class PolyGlueNative
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_take_{{ stream.stream }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint StreamTake{{ profile.pascal(stream.stream) }}(PolyGlueToken* subscription, delegate* unmanaged[Cdecl]<nint, ulong*, nint, uint> deliver, nint state, uint* kind, uint* terminal);
+{% if stream.stream in profile.produced_streams(plan) %}
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_offer_{{ stream.stream }}")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint StreamOffer{{ profile.pascal(stream.stream) }}(PolyGlueToken* producer, ulong* item, nint itemValues);
+{% endif %}
 {% endfor %}
 }

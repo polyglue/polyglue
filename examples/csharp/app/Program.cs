@@ -166,6 +166,15 @@ public static class Program
         GC.WaitForPendingFinalizers();
         CSharpExchange.Scanned!.Write([4]);
 
+        var ticks = new List<int>();
+
+        await foreach (var tick in await exchange.TicksAsync(3))
+        {
+            ticks.Add(tick);
+        }
+
+        Expect.True(ticks.SequenceEqual([10, 20, 30]), "An async C# implementation produces a stream that C# reads through native code");
+
         var refused = await Expect.ThrowsAsync<PolyGlueException>(() => exchange.ConvertAsync(-1));
         Expect.True(refused.Status == PolyGlueStatus.InvalidArgument && refused.Message.EndsWith("The C# implementation failed", StringComparison.Ordinal), "A failure of an async C# implementation keeps its status and carries its details");
 
@@ -363,6 +372,13 @@ public static class Program
 
         Expect.True(Ticker.Running() == 0, "Cancelling the loop's token stops its producer");
         ticker.Payees().Dispose();
+
+        ServiceRegistry.Set<Auditor>(new CountingAuditor());
+        Expect.True(Ledger.Tallied(3) == "1EUR 2EUR 3EUR end", "C++ reads every amount a C# implementation produces into a stream");
+        Expect.True(Ledger.Tallied(-1) == "1EUR INVALID_STATE", "A C# producer that fails ends the stream with the status of its PolyGlueException");
+        Expect.True(Ledger.TallyFirst() == "1", "C++ reads the first amount of a long C# stream");
+        await CountingAuditor.TallyStopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        ServiceRegistry.Clear<Auditor>();
     }
 
     // C++ reads and writes shared bytes in place, so a call copies nothing, and only filling and reading them from C# copies.

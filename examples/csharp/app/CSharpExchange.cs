@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Books;
@@ -58,6 +59,22 @@ public sealed class CSharpExchange : Exchange
         await Task.Yield();
         Scanned = PolyGlueData.Copy([(byte)image.Size]);
         return Scanned;
+    }
+
+    // Answers later with a stream of ticks, as a price feed would after it connects.
+    public async Task<IAsyncEnumerable<int>> TicksAsync(int count, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        return Ticks(count);
+    }
+
+    private static async IAsyncEnumerable<int> Ticks(int count)
+    {
+        for (var tick = 1; tick <= count; tick++)
+        {
+            await Task.Yield();
+            yield return tick * 10;
+        }
     }
 
     public async Task<long> ConvertAsync(long cents, CancellationToken cancellationToken)

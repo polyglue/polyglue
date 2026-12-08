@@ -39,7 +39,7 @@ class ReadyWatch {
 namespace csharp = polyglue::csharp;
 
 extern "C" POLYGLUE_CSHARP_EXPORT std::uint32_t POLYGLUE_CALL polyglue_csharp_abi() {
-    return 8;
+    return 9;
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Start start, csharp::Release release, csharp::Ready ready, csharp::Signal signal, csharp::Create create) {
@@ -359,4 +359,42 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_release(const polyglue_token* ticket) {
     return ticket == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_release(*ticket);
+}
+
+// Creates a stream for a C# producer in the process runtime and writes its producer and source tickets.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_create(std::uint32_t capacity, polyglue_token* producer, polyglue_token* source) {
+    polyglue::abi::Token context{};
+    const auto status = polyglue_runtime_context(&context);
+
+    if (status != polyglue::Status::Ok) {
+        return status;
+    }
+
+    return polyglue_stream_create(context, capacity, producer, source);
+}
+
+// Wakes .NET once when the producer has demand for an item, or when its subscriber goes away.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_producer_watch(const polyglue_token* producer, std::intptr_t key) {
+    if (producer == nullptr || key == 0) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    auto* watch = new (std::nothrow) csharp::ReadyWatch(key);
+
+    if (watch == nullptr) {
+        return polyglue::Status::ResourceExhausted;
+    }
+
+    polyglue::abi::Notification notification{watch, csharp::ReadyWatch::notify, csharp::ReadyWatch::destroy};
+    const auto status = polyglue_stream_producer_watch(*producer, &notification);
+
+    if (status != polyglue::Status::Ok) {
+        delete watch;
+    }
+
+    return status;
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_end(const polyglue_token* producer, polyglue_status status) {
+    return producer == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_end(*producer, status);
 }

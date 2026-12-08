@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Books;
 using PolyGlue;
 
@@ -87,6 +88,37 @@ public sealed class CountingAuditor : Auditor
     public IReadOnlyList<Account> Team(IReadOnlyList<Account> accounts)
     {
         return [.. accounts, new PettyAccount()];
+    }
+
+    // Completes when a reader stops a tally early, which disposes its iterator.
+    public static TaskCompletionSource TallyStopped { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    // Produces one amount per step as a reader asks for them. A negative count fails after the first amount.
+    public async IAsyncEnumerable<Amount> Tally(int count)
+    {
+        var produced = 0;
+
+        try
+        {
+            for (var step = 1; step <= System.Math.Max(count, 1); step++)
+            {
+                await Task.Yield();
+                produced = step;
+                yield return new Amount(step, "EUR");
+
+                if (count < 0)
+                {
+                    throw new PolyGlueException(PolyGlueStatus.InvalidState, "The tally lost its books");
+                }
+            }
+        }
+        finally
+        {
+            if (produced < count)
+            {
+                TallyStopped.TrySetResult();
+            }
+        }
     }
 
     // Keeps the branch's vault and drawer, which it retained, and adds a loan of its own that C++ receives.

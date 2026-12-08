@@ -21,7 +21,7 @@ internal sealed class {{ interface.cpp_name }}Proxy : {% if not interface.callba
     internal global::PolyGlue.PolyGlueOwner Owner => storedOwner;
 {% for operation in profile.operations(interface) %}
 
-    public {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ profile.declaring(interface, operation).cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "storedOwner") }});
+    public {{ "async " if profile.awaits(interface, operation) }}{{ profile.result_type(operation, interface) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ "await " if profile.awaits(interface, operation) }}{{ profile.declaring(interface, operation).cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "storedOwner") }});
 {% endfor %}
 
     public void Dispose()

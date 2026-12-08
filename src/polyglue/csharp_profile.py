@@ -204,25 +204,12 @@ class CsharpProfile:
         for interface in plan.interfaces:
             self.check_inheritance(interface)
 
-            for operation in (*interface.operations, *interface.statics):
-                self.check_stream(interface, operation)
-
         self.check_names(plan)
 
     # A C# interface can only extend C# interfaces, so C# implements a derived interface only when it can implement every interface it inherits.
     def check_inheritance(self, interface: NativeInterface) -> None:
         if self.provided(interface) and any(not self.provided(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"C# can implement {interface.cpp_name} only when it can also implement every interface it inherits", self.span)
-
-    # A C# implementation would need a stream producer.
-    def check_stream(self, interface: NativeInterface, operation: NativeOperation) -> None:
-        if operation.result.stream_element is None:
-            return
-
-        name = f"{interface.cpp_name}.{operation.cpp_name}"
-
-        if self.provided(interface) and operation in interface.operations:
-            raise SemanticError("NATIVE_UNSUPPORTED", f"C# cannot implement {name}, because producing a stream in C# is not available yet. Mark the interface with the language that implements it", self.span)
 
     # A variant case is a nested record named in PascalCase, such as Shape.Circle.
     @staticmethod
@@ -369,11 +356,25 @@ class CsharpProfile:
     def trailing_token(operation: NativeOperation) -> bool:
         return operation.async_contract is not None and CsharpProfile.declared_token(operation) is None
 
-    def result_type(self, operation: NativeOperation) -> str:
-        if operation.async_contract is not None:
-            return "global::System.Threading.Tasks.Task" if operation.result.c_name == "void" else f"global::System.Threading.Tasks.Task<{self.type(operation.result)}>"
+    # An interface that C# implements returns a stream as an IAsyncEnumerable, which a C# implementation produces and a native stream already is.
+    def result_type(self, operation: NativeOperation, interface: NativeInterface | None = None) -> str:
+        result = f"global::System.Collections.Generic.IAsyncEnumerable<{self.type(operation.result.stream_element)}>" if self.produced(interface, operation) else self.type(operation.result)
 
-        return self.type(operation.result)
+        if operation.async_contract is not None:
+            return "global::System.Threading.Tasks.Task" if operation.result.c_name == "void" else f"global::System.Threading.Tasks.Task<{result}>"
+
+        return result
+
+    def produced(self, interface: NativeInterface | None, operation: NativeOperation) -> bool:
+        return interface is not None and operation.result.stream_element is not None and self.provided(CsharpProfile.declaring(interface, operation))
+
+    # The streams that a C# implementation returns, which each get a native entry point that offers one item.
+    def produced_streams(self, plan: NativePlan) -> set[str]:
+        return {operation.result.stream for interface in plan.interfaces if self.provided(interface) for operation in interface.operations if operation.result.stream_element is not None}
+
+    # A native async stream becomes the IAsyncEnumerable of an interface that C# implements once its task completes, because a task of one type is not a task of another.
+    def awaits(self, interface: NativeInterface, operation: NativeOperation) -> bool:
+        return operation.async_contract is not None and self.produced(interface, operation)
 
     def native_name(self, operation: NativeOperation, kind: str = "Invoke") -> str:
         return kind + CsharpProfile.pascal(operation.function)
@@ -429,6 +430,14 @@ class CsharpProfile:
 
         if native_type.temporal:
             return f"{words}[{offset}] = PolyGlueWords.Encode{native_type.temporal.capitalize()}({value});"
+
+        # A C# implementation's stream is pumped into a new native stream, whose source native code takes over. Each item is offered through a call of its own, which lends the item's references while the stream copies or retains them.
+        if native_type.stream_element is not None:
+            element = native_type.stream_element
+            item = self.encode(element, "item", "call.Input", "0", "call.InputValues")
+            slots = "true" if self.layout.byte_slots(element) else "false"
+            offer = f"static (producer, item) => {{ using var call = new global::PolyGlue.PolyGlueCall({self.layout.width(element)}, {slots}, 0, false); {item} return PolyGlueNative.StreamOffer{CsharpProfile.pascal(native_type.stream)}(producer, call.Input, call.InputValues); }}"
+            return f"global::PolyGlue.PolyGlueProducer<{self.type(element)}>.Produce({value}, {offer}, {words}, {offset});"
 
         # A caller lends its shared bytes for the call, and a C# implementation hands native code an owner of the DataRef it returns.
         if native_type.buffer:
