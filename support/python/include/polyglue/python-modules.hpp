@@ -4,6 +4,7 @@
 #include <Python.h>
 
 #include <polyglue/python-cancellation.hpp>
+#include <polyglue/python-data.hpp>
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-job.hpp>
 #include <polyglue/python-ref.hpp>
@@ -41,7 +42,7 @@ class Modules {
     }
 
    private:
-    // The functions of the support runtime: cancellation sources and tokens, the jobs of async operations Python implements and stream subscriptions.
+    // The functions of the support runtime: cancellation sources and tokens, shared buffers, the jobs of async operations Python implements and stream subscriptions.
     static inline PyMethodDef methods[] = {
         {"cancel_source_create", Cancellation::sourceCreate, METH_NOARGS, nullptr},
         {"cancel_source_token", Cancellation::sourceToken, METH_O, nullptr},
@@ -52,6 +53,14 @@ class Modules {
         {"cancel_token_release", Cancellation::tokenRelease, METH_O, nullptr},
         {"cancel_link", Cancellation::link, METH_VARARGS, nullptr},
         {"cancel_observer_release", Cancellation::observerRelease, METH_O, nullptr},
+        {"data_allocate", Data::allocate, METH_O, nullptr},
+        {"data_copy", Data::copy, METH_O, nullptr},
+        {"data_size", Data::size, METH_O, nullptr},
+        {"data_slice", Data::slice, METH_VARARGS, nullptr},
+        {"data_read", Data::read, METH_O, nullptr},
+        {"data_write", Data::write, METH_VARARGS, nullptr},
+        {"data_copy_count", Data::copyCount, METH_NOARGS, nullptr},
+        {"data_release", Data::release, METH_O, nullptr},
         {"job_cancelled", Job::cancelled, METH_O, nullptr},
         {"job_finish", Job::finish, METH_VARARGS, nullptr},
         {"stream_subscribe", Streams::subscribe, METH_O, nullptr},

@@ -23,6 +23,7 @@ from atelier.api import (
     Booking,
     Brush,
     Courier,
+    Darkroom,
     Easel,
     Gallery,
     GripEmpty,
@@ -53,6 +54,7 @@ from atelier_app import PythonPrinter
 from atelier_courier import PythonCourier
 from framing.api import Frame, Hanger, Mat, Tone
 from polyglue_support.cancellation_source import CancellationSource
+from polyglue_support.data import PolyGlueData
 from polyglue_support.duration import PolyGlueDuration
 from polyglue_support.error import PolyGlueError
 from polyglue_support.failure import Failure
@@ -478,6 +480,30 @@ class AtelierChecks:
         unused = kiln.names()
         unused.release()
 
+    # C++ reads and writes shared bytes in place, so a call copies nothing, and only filling and reading them from Python copies.
+    @staticmethod
+    def buffers() -> None:
+        darkroom = Darkroom.create()
+        photo = PolyGlueData.copy(bytes([1, 2, 3, 250]))
+        copies, size = PolyGlueData.copy_count()
+        Check.require(darkroom.checksum(photo) == 256, "C++ reads a view of the shared bytes")
+        darkroom.invert(photo)
+        Check.require(PolyGlueData.copy_count() == (copies, size), "Views pass the shared bytes without a copy")
+        Check.require(photo.to_bytes() == bytes([254, 253, 252, 5]), "C++ writes the shared bytes in place")
+
+        photo.write(b"\x09", 1)
+        Check.fails(PolyGlueStatus.INVALID_ARGUMENT, lambda: photo.write(b"\x00\x00", 3), "A write past the end fails instead of being cut")
+        darkroom.keep(photo.slice(1, 2))
+        kept = darkroom.kept()
+        Check.require(kept.size == 2 and kept.to_bytes() == bytes([9, 252]), "A kept DataRef shares the bytes of its slice")
+        Check.fails(PolyGlueStatus.INVALID_STATE, lambda: photo.write(b"\x00"), "Shared bytes are read-only while another owner holds them")
+
+        blank = darkroom.blank(3)
+        Check.require(blank.to_bytes() == bytes(3), "C++ hands out new zero-filled storage")
+        blank.release()
+        Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: blank.size, "A released buffer is stale")
+        Check.rejects(lambda: darkroom.checksum(b"raw"), "A view takes a PolyGlueData, not bytes")
+
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod
     def times() -> None:
@@ -536,6 +562,7 @@ class AtelierChecks:
         AtelierChecks.callbacks()
         AtelierChecks.cancellation()
         AtelierChecks.asynchronous()
+        AtelierChecks.buffers()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

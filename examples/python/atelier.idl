@@ -77,6 +77,16 @@ interface Kiln +cpp {
     async glaze(count: int32): Stream<int32>;
 }
 
+/// A darkroom implemented in C++. It reads and writes the shared bytes Python lends in place and keeps a shared photo.
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    checksum(photo: DataView): uint32;
+    invert(photo: MutableDataView): void;
+    keep(photo: DataRef): void;
+    kept(): DataRef;
+    blank(size: int32): DataRef;
+}
+
 /// An engraver whose Python class does not exist, so its creation fails with a message that names the class.
 @python.implementation("atelier_app.MissingEngraver")
 interface Engraver +python {

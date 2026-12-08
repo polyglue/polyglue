@@ -5606,6 +5606,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: Python implements async operations with `async def` methods that run on the event loop the implementation was set on, proven by the `Courier` checks of `examples/python`, where C++ awaits Python coroutines from worker threads and a coroutine observes a declared token.
 - 2026-12-08: Python generates modules that import other modules, each in its own package, proven by the `Mat`, `Tone` and `Hanger` checks of `examples/python`, where atelier imports framing.
 - 2026-12-08: Python reads streams from synchronous and async operations as async iterators with one item of demand at a time, proven by the `Kiln` checks of `examples/python`, including a failed stream and a stream closed early that stops its C++ producer.
+- 2026-12-08: Python lends `PolyGlueData` buffers to C++ as views and receives `DataRef` results, proven by the `Darkroom` checks of `examples/python` with exact copy counts, a shared slice and the read-only rule for shared bytes.
 
 #### Acceptance criteria
 

@@ -76,6 +76,9 @@ from polyglue_support import async_job as polyglue_async_job
 {% if "cancellation" in hinted %}
 from polyglue_support import cancellation_token as polyglue_cancellation_token
 {% endif %}
+{% if "data" in hinted %}
+from polyglue_support import data as polyglue_data
+{% endif %}
 {% if notes.deprecates %}
 from polyglue_support import deprecation as polyglue_deprecation
 {% endif %}

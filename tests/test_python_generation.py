@@ -55,14 +55,16 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert 'raise TypeError("Studio is not implemented in Python, so Python cannot set its service")' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
     assert "    async def hold(self, token: polyglue_cancellation_token.CancellationToken) -> str:" in bindings
-    assert "    def fire(self, count: int) -> \"polyglue_stream.PolyGlueStream[Point]\":" in bindings
+    assert '    def fire(self, count: int) -> "polyglue_stream.PolyGlueStream[Point]":' in bindings
+    assert "    def invert(self, photo: polyglue_data.PolyGlueData) -> None:" in bindings
+    assert "polyglue::detail::DataLease::write(argument1, [&](polyglue_mutable_bytes_view view1) noexcept {" in extension
     assert "polyglue_async_job.AsyncJob.start(loop, job, implementation.deliver(polyglue_words.Words.decode_text(values[0])), encode_deliver)" in bindings
     assert "static polyglue_status finishProvideAtelierCourierDeliver(" in extension
     assert "def polyglue_write_atelier_shelf(value: object, words: list[int], values: list[bytes | None], offset: int, exchange: polyglue_exchange.Exchange, transfer: bool) -> None:" in bindings
     assert "words[offset + 1 : offset + 1 + 4] = (polyglue_transfer_atelier_tool if transfer else polyglue_lend_atelier_tool)(value.tool, exchange)" in bindings
     assert "call = polyglue_async_call.AsyncCall(lambda words, values: polyglue_words.Words.decode_text(values[0]), token)" in bindings
     assert (
-        "from .bindings import Booking, Brush, Caption, Courier, DEFAULT_MOOD, Easel, Engraver, FRAMES, Gallery, Grip, GripEmpty, GripHeld, Guest, Inventory, Kiln, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Point, PointPage, Printer, Profile, Progress, Reservation, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, STAMP, Store, Studio, Tool, WELCOME"
+        "from .bindings import Booking, Brush, Caption, Courier, Darkroom, DEFAULT_MOOD, Easel, Engraver, FRAMES, Gallery, Grip, GripEmpty, GripHeld, Guest, Inventory, Kiln, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Point, PointPage, Printer, Profile, Progress, Reservation, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, STAMP, Store, Studio, Tool, WELCOME"
         in api
     )
 
@@ -151,6 +153,9 @@ def test_python_package_cannot_take_the_name_of_the_app_binary(tmp_path):
         ("interface Clock +cpp { release(): void; }", "PYTHON_NAME_COLLISION", "Clock.release collides with a member of the generated Python proxy"),
         ("interface Hook +python { run(): void; } interface Feed +cpp { hooks(): Stream<Hook>; }", "NATIVE_UNSUPPORTED", "Python streams of interface references or buffers, as Feed.hooks returns, are not implemented yet"),
         ("interface Feed +python { ticks(): Stream<int32>; }", "NATIVE_UNSUPPORTED", "Python implementations of operations that return a stream are not implemented yet: Feed.ticks"),
+        ("interface Scanner +python { scan(photo: DataView): void; }", "NATIVE_UNSUPPORTED", "Python cannot implement Scanner.scan, because receiving a buffer in Python is not implemented. Mark the interface with the language that implements it"),
+        ("interface Scanner +cpp { async scan(photo: DataRef): void; }", "NATIVE_UNSUPPORTED", "Python passes buffers only in synchronous operations, and Scanner.scan is async"),
+        ("interface Scanner +cpp { scan(photo: optional<DataRef>): void; }", "NATIVE_UNSUPPORTED", "Python passes a buffer only directly, and Scanner.scan nests one in another value"),
         ("record Item { pass: int32; }", "PYTHON_NAME_COLLISION", "pass is a Python keyword"),
         ("interface Listener +python { heard(): void; } record ListenerProxy { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ListenerProxy collides"),
         ("variant Shape { Circle; } record ShapeCircle { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ShapeCircle collides"),

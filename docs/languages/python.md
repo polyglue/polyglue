@@ -268,6 +268,23 @@ async with kiln.fire(1000) as pieces:
     first = await anext(pieces)
 ```
 
+## Share Buffers
+
+`DataView`, `MutableDataView` and `DataRef` map to `polyglue_support.data.PolyGlueData`, which owns one reference to shared native bytes. A call lends the buffer, and C++ reads or writes the bytes in place without a copy. A returned `DataRef` is a new `PolyGlueData` that shares the same bytes.
+
+🐍 **Python · Invert a Photo**
+
+```python
+darkroom = Darkroom.create()
+photo = PolyGlueData.copy(bytes([1, 2, 3, 250]))
+darkroom.invert(photo)
+print(photo.to_bytes())
+```
+
+`PolyGlueData.copy()`, `to_bytes()` and `write()` are the only copies, and `PolyGlueData.copy_count()` counts them. `allocate(size)` makes zero-filled bytes and `slice(offset, length)` shares a range. Bytes that another owner also holds, such as a `DataRef` that C++ kept, are read-only, and `write()` fails with `INVALID_STATE`.
+
+The collector releases the bytes when nothing uses the `PolyGlueData`. Call `release()` to free a large buffer at once, for example after you send a photo.
+
 ## Import Another Module
 
 A module can import the declarations of another module it depends on. Each module keeps its own Python package, and the importing package uses the dependency's classes, so a `framing.api.Mat` passes straight to an atelier operation. The dependency sets `targets.cpp.include_prefix`, because the glue of the importing module includes its C header.
@@ -345,6 +362,7 @@ C++ waits for the result with `.get()`, so `Studio.send` runs on a worker thread
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Streams of interface references or buffers, and Python implementations of operations that return a stream.
+- Python implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.
 - Lists, sets and maps of interface references, or of values that hold them, and weak references.
 
 ## Next steps

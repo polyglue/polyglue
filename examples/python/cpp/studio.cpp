@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "cpp-brush.hpp"
+#include "cpp-darkroom.hpp"
 #include "cpp-easel.hpp"
 #include "cpp-gallery.hpp"
 #include "cpp-kiln.hpp"
@@ -195,6 +196,10 @@ std::string atelier::Studio::use(std::shared_ptr<Tool> tool) {
 
 std::string atelier::Studio::useService() {
     return use(polyglue::ServiceRegistry::get<Tool>());
+}
+
+std::shared_ptr<atelier::Darkroom> atelier::Darkroom::create() {
+    return std::make_shared<CppDarkroom>();
 }
 
 std::shared_ptr<atelier::Kiln> atelier::Kiln::create() {

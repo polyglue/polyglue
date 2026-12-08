@@ -141,12 +141,32 @@ class PythonProfile:
             if element is not None and interface.implementable_in("python"):
                 raise self.unsupported(f"Python implementations of operations that return a stream are not implemented yet: {interface.cpp_name}.{operation.cpp_name}")
 
+            self.check_buffers(interface, operation)
+
             for argument in operation.arguments:
                 self.check_name(argument.cpp_name)
                 self.check_value(argument.type)
 
             if operation.result.c_name != "void":
                 self.check_value(operation.result)
+
+    # Python lends buffers to native implementations in synchronous calls and receives a DataRef they return. A Python implementation would receive a view that must be revoked when its call returns, which is not implemented.
+    def check_buffers(self, interface: NativeInterface, operation: NativeOperation) -> None:
+        types = (operation.result, *(argument.type for argument in operation.arguments))
+
+        if not any(item.buffer or item.captures_buffers for item in types):
+            return
+
+        name = f"{interface.cpp_name}.{operation.cpp_name}"
+
+        if interface.implementable_in("python") and operation in interface.operations:
+            raise self.unsupported(f"Python cannot implement {name}, because receiving a buffer in Python is not implemented. Mark the interface with the language that implements it")
+
+        if operation.async_contract:
+            raise self.unsupported(f"Python passes buffers only in synchronous operations, and {name} is async")
+
+        if any(item.captures_buffers and not item.buffer for item in types):
+            raise self.unsupported(f"Python passes a buffer only directly, and {name} nests one in another value")
 
     def check_generated(self, name: str, names: set[str]) -> None:
         if name in names:
@@ -188,6 +208,7 @@ class PythonProfile:
         modules |= {"result"} if any(native_type.result_arguments for native_type in nested) else set()
         modules |= {"cancellation"} if any(native_type.cancellation for native_type in nested) else set()
         modules |= {"stream"} if plan.streams else set()
+        modules |= {"data"} if any(native_type.buffer for native_type in nested) else set()
         modules |= {"collections"} if any(interface.callback for interface in plan.interfaces) else set()
         return modules | ({"collections"} if any(PythonProfile.collection(native_type) for native_type in nested) else set())
 
@@ -264,6 +285,10 @@ class PythonProfile:
 
         if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
             return "bytes"
+
+        # A view borrows the storage of a PolyGlueData the caller owns for the call, and a DataRef owns shared native bytes.
+        if native_type.buffer:
+            return "polyglue_data.PolyGlueData"
 
         if native_type.interface or native_type.record or native_type.nominal:
             return self.named(native_type.interface or native_type.c_name, native_type.cpp_name)
@@ -343,6 +368,9 @@ class PythonProfile:
         if native_type.cancellation:
             return f"words[{offset} : {offset} + 4] = polyglue_cancellation_token.CancellationToken.lend({value})"
 
+        if native_type.buffer:
+            return f"words[{offset} : {offset} + 4] = polyglue_data.PolyGlueData.lend({value})"
+
         if native_type.record and native_type.captures_providers:
             transfer = {"lend": "False", "transfer": "True"}.get(mode, "transfer")
             return f"{self.named(native_type.c_name, f'polyglue_write_{native_type.c_name}')}({value}, words, values, {offset}, exchange, {transfer})"
@@ -404,6 +432,10 @@ class PythonProfile:
 
         if native_type.uuid:
             return f"polyglue_words.Words.decode_uuid(words[{offset}], words[{offset} + 1])"
+
+        # Python only calls operations with buffers, so a DataRef it receives is an owner token native code transferred to it.
+        if native_type.data_ref:
+            return f"polyglue_data.PolyGlueData(polyglue_token(words, {offset}), True)"
 
         # A Python implementation borrows the token native code lends for the call, and retain() keeps it.
         if native_type.cancellation:

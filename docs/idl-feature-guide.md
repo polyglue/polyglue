@@ -44,7 +44,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
-| [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | 🚫 |
+| [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 |
 | [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Documentation and deprecation](#-documentation-and-deprecation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
@@ -2977,7 +2977,13 @@ long sum = PhotoEditor.create().checksum(PolyGlueData.copyOf(new byte[] {1, 2, 3
 final sum = PhotoEditor.create().checksum(PolyGlueData.copyOf(Uint8List.fromList([1, 2, 3])));
 ```
 
-🚫 Not generated yet for 🟨 JS/TS, 🐍 Python and 🟪 C#.
+🐍 **Python · Check a Photo**
+
+```python
+total = PhotoEditor.create().checksum(PolyGlueData.copy(bytes([1, 2, 3])))
+```
+
+🚫 Not generated yet for 🟨 JS/TS and 🟪 C#.
 
 ## 🔤 Custom Names
 

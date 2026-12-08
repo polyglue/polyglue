@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <memory>
 #include <polyglue/byte-values.hpp>
+#include <polyglue/data-lease.hpp>
 {% if plan.has_async %}
 #include <polyglue/python-async-call.hpp>
 #include <polyglue/python-async-start.hpp>
@@ -333,14 +334,24 @@ class Module {
 {% if output_width %}
         {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% endif %}
+{% set views = operation.arguments | selectattr("type.scoped_view") | list %}
+{% if views %}
+        // A view borrows the storage of the PolyGlueData the Python caller lent, under a scoped lease that ends when the call returns.
+        const auto status = {% for arg in views %}{{ "return " if not loop.first }}polyglue::detail::DataLease::{{ "write" if arg.type.buffer == "mutable" else "read" }}(argument{{ operation.arguments.index(arg) + 1 }}, [&]({{ arg.type.c_name }} view{{ operation.arguments.index(arg) + 1 }}) noexcept {
+{{ "    " * (loop.index + 2) }}{% endfor %}return {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}{{ "view" if arg.type.scoped_view else "argument" }}{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
+{% for arg in views %}
+{{ "    " * (views | length - loop.index0 + 1) }}});
+{% endfor %}
+{% else %}
         const auto status = {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
+{% endif %}
 {% if output_width %}
 
         if (status != POLYGLUE_OK) {
             return status;
         }
 
-{% if operation.result.owned_name and not operation.result.interface and not operation.result.stream %}
+{% if operation.result.owned_name and not operation.result.interface and not operation.result.stream and not operation.result.data_ref %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
         const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
