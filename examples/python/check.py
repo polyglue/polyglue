@@ -29,6 +29,7 @@ from atelier.api import (
     GripHeld,
     Guest,
     Inventory,
+    Kiln,
     Mood,
     Order,
     PagePoint,
@@ -361,6 +362,7 @@ class AtelierChecks:
     def asynchronous() -> None:
         asyncio.run(AtelierChecks.awaited(Gallery.create()))
         asyncio.run(AtelierChecks.implemented())
+        asyncio.run(AtelierChecks.streamed())
         Check.fails(PolyGlueStatus.INVALID_STATE, lambda: ServiceRegistry.set(Courier, PythonCourier()), "An implementation with async operations is set inside a running event loop")
 
     @staticmethod
@@ -444,6 +446,37 @@ class AtelierChecks:
         token.release()
         source.release()
         ServiceRegistry.clear(Courier)
+
+    # Python iterates C++ streams with async for, one item at a time, and a stream closed early stops its producer.
+    @staticmethod
+    async def streamed() -> None:
+        kiln = Kiln.create()
+        Check.require([piece async for piece in kiln.fire(3)] == [Point(0, 0), Point(1, 2), Point(2, 4)], "A stream of records arrives in order")
+        Check.require([name async for name in kiln.names()] == ["vase", "", "\u00c9t\u00e9"], "A stream of text keeps empty and non-ASCII items")
+        Check.require([item async for item in await kiln.glaze(3)] == [0, 1, 2], "An async operation returns a stream")
+
+        try:
+            async for _ in kiln.cracked():
+                raise AssertionError("A cracked stream has no items")
+        except PolyGlueError as error:
+            Check.require(error.status is PolyGlueStatus.PROVIDER_FAILED, "A stream that ends with a failure raises its status")
+        else:
+            raise AssertionError("A stream that ends with a failure raises PolyGlueError")
+
+        pieces = kiln.fire(1000)
+        Check.require(await anext(pieces) == Point(0, 0), "The first item of a long stream arrives")
+        await pieces.aclose()
+
+        for _ in range(1000):
+            if Kiln.burning() == 0:
+                break
+
+            await asyncio.sleep(0.001)
+
+        Check.require(Kiln.burning() == 0, "A stream closed early stops its producer")
+        Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: pieces.subscribe(), "A closed stream cannot subscribe again")
+        unused = kiln.names()
+        unused.release()
 
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod

@@ -43,7 +43,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
-| [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
+| [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | 🚫 |
 | [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Documentation and deprecation](#-documentation-and-deprecation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -2891,11 +2891,20 @@ for await (const update of OrderFeed.create().updates(3)) {
 }
 ```
 
+🐍 **Python · Read the Order Updates**
+
+```python
+async for update in OrderFeed.create().updates(3):
+    print(update)
+```
+
+A Python stream is an async iterator that asks for one item at a time. Call `await updates.aclose()` to stop early, which also stops the producer.
+
 Keep the object that produces the stream alive while you read it, as `feed` does here.
 
 C reads a stream through `polyglue_stream` functions. The [C guide](languages/c.md) shows them.
 
-🚫 Not generated yet for 🅾️ Objective-C, 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🅾️ Objective-C and 🟪 C#.
 
 ## 🧱 Buffers
 

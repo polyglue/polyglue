@@ -66,6 +66,17 @@ interface Courier +python {
     async wait(token: CancellationToken): bool;
 }
 
+/// A kiln implemented in C++. Its worker threads fire pieces and stream them out as Python asks for them.
+interface Kiln +cpp {
+    static create(): Kiln;
+    /// The firing workers still running, so a check proves that a stream closed early stops its producer.
+    static burning(): int32;
+    fire(count: int32): Stream<Point>;
+    names(): Stream<string>;
+    cracked(): Stream<int32>;
+    async glaze(count: int32): Stream<int32>;
+}
+
 /// An engraver whose Python class does not exist, so its creation fails with a message that names the class.
 @python.implementation("atelier_app.MissingEngraver")
 interface Engraver +python {

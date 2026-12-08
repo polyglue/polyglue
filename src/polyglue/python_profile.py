@@ -132,6 +132,15 @@ class PythonProfile:
             if operation.cpp_name in RESERVED_MEMBERS:
                 raise SemanticError("PYTHON_NAME_COLLISION", f"{interface.cpp_name}.{operation.cpp_name} collides with a member of the generated Python proxy. Rename it with @python.name", self.span)
 
+            element = operation.result.stream_element
+
+            # A stream item is copied out of its event before the event is cleared, and a Python implementation would need a stream producer.
+            if element is not None and (element.captures_providers or element.buffer):
+                raise self.unsupported(f"Python streams of interface references or buffers, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented yet")
+
+            if element is not None and interface.implementable_in("python"):
+                raise self.unsupported(f"Python implementations of operations that return a stream are not implemented yet: {interface.cpp_name}.{operation.cpp_name}")
+
             for argument in operation.arguments:
                 self.check_name(argument.cpp_name)
                 self.check_value(argument.type)
@@ -178,13 +187,14 @@ class PythonProfile:
         modules |= {"uuid"} if any(native_type.uuid for native_type in nested) else set()
         modules |= {"result"} if any(native_type.result_arguments for native_type in nested) else set()
         modules |= {"cancellation"} if any(native_type.cancellation for native_type in nested) else set()
+        modules |= {"stream"} if plan.streams else set()
         modules |= {"collections"} if any(interface.callback for interface in plan.interfaces) else set()
         return modules | ({"collections"} if any(PythonProfile.collection(native_type) for native_type in nested) else set())
 
     # A type and every type it holds as an optional payload, a collection element, a key or a value.
     @staticmethod
     def nested_types(native_type: NativeType) -> list[NativeType]:
-        inner = [item for item in (native_type.optional_payload, *native_type.result_arguments, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value) if item is not None]
+        inner = [item for item in (native_type.optional_payload, native_type.stream_element, *native_type.result_arguments, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value) if item is not None]
         return [native_type, *(nested for item in inner for nested in PythonProfile.nested_types(item))]
 
     @staticmethod
@@ -221,6 +231,9 @@ class PythonProfile:
     def bare_hint(self, native_type: NativeType) -> str:
         if native_type.optional_payload is not None:
             return f"{self.bare_hint(native_type.optional_payload)} | None"
+
+        if native_type.stream_element is not None:
+            return f"polyglue_stream.PolyGlueStream[{self.bare_hint(native_type.stream_element)}]"
 
         if native_type.c_name == "void":
             return "None"
@@ -350,6 +363,9 @@ class PythonProfile:
 
     # The Python expression that reads one value at a word offset. A received reference is owned by a caller and borrowed by an implementation, and a record codec decides at run time through its owned argument.
     def decode(self, native_type: NativeType, offset: str, owned: bool | str = True) -> str:
+        if native_type.stream_element is not None:
+            return f"polyglue_stream.PolyGlueStream(polyglue_token(words, {offset}), polyglue_take_{native_type.stream})"
+
         if native_type.optional_payload is not None:
             payload = self.decode(native_type.optional_payload, f"{offset} + 1", owned)
             return f"(None if polyglue_words.Words.decode_tag(words[{offset}], 2) == 0 else {payload})"

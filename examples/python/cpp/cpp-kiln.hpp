@@ -1,0 +1,105 @@
+#ifndef ATELIER_CPP_KILN_HPP
+#define ATELIER_CPP_KILN_HPP
+
+#include <atomic>
+#include <cstdint>
+#include <atelier.hpp>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+namespace atelier {
+
+// Fires pieces on worker threads that wait for demand, so Python receives each piece only after it asked for it.
+class CppKiln final : public Kiln::Provider {
+   public:
+    using Fired = decltype(std::declval<Kiln::Provider&>().fire(0));
+    using Names = decltype(std::declval<Kiln::Provider&>().names());
+    using Cracked = decltype(std::declval<Kiln::Provider&>().cracked());
+
+    CppKiln() = default;
+    CppKiln(const CppKiln&) = delete;
+    CppKiln& operator=(const CppKiln&) = delete;
+
+    ~CppKiln() override {
+        for (auto& worker : storedWorkers) {
+            worker.join();
+        }
+    }
+
+    static std::int32_t burning() noexcept {
+        return storedBurning.load();
+    }
+
+    Fired fire(std::int32_t count) override {
+        auto [producer, source] = Fired::create(2);
+        ++storedBurning;
+        // clang-format off
+        start([count, producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < count; ++index) {
+                // A stream closed early cancels its subscription, so the next send fails and the worker stops.
+                if (producer.send(Point{index, index * 2}) != polyglue::Status::Ok) {
+                    --storedBurning;
+                    return;
+                }
+            }
+
+            (void)producer.end();
+            --storedBurning;
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+    Names names() override {
+        auto [producer, source] = Names::create(4);
+        // clang-format off
+        start([producer = std::move(producer)]() mutable {
+            for (const auto* name : {"vase", "", "\xc3\x89t\xc3\xa9"}) {
+                (void)producer.send(std::string(name));
+            }
+
+            (void)producer.end();
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+    // The kiln cracked, so the stream ends with a failure before any piece.
+    Cracked cracked() override {
+        auto [producer, source] = Cracked::create();
+        (void)producer.end(polyglue::Status::ProviderFailed);
+        return std::move(source);
+    }
+
+    void glaze(std::int32_t count, polyglue::Completion<Cracked> completion) override {
+        auto [producer, source] = Cracked::create(2);
+        // clang-format off
+        start([count, producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < count; ++index) {
+                (void)producer.send(index);
+            }
+
+            (void)producer.end();
+        });
+        // clang-format on
+        (void)completion.complete(std::move(source));
+    }
+
+   private:
+    template <typename Work>
+    void start(Work work) {
+        const std::scoped_lock lock(storedMutex);
+        storedWorkers.emplace_back(std::move(work));
+    }
+
+    std::mutex storedMutex;
+    std::vector<std::thread> storedWorkers;
+    static inline std::atomic<std::int32_t> storedBurning{0};
+};
+
+}  // namespace atelier
+
+#endif

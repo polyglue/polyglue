@@ -120,6 +120,55 @@ class Module {
 
         return Py_BuildValue("(IN)", static_cast<unsigned int>(status), words.release());
     }
+{% for stream in plan.streams %}
+{% set element = stream.stream_element %}
+{% set width = profile.layout.width(element) %}
+{% set slots = profile.layout.byte_slots(element) %}
+
+    // Takes the next event of a {{ element.cpp_name or element.c_name }} stream and hands Python a copy of its item, read through the event's views before the event is cleared. NOT_READY tells Python to watch and wait.
+    static PyObject* {{ ("take_" ~ stream.stream) | camel }}(PyObject*, PyObject* argument) noexcept {
+        polyglue_token subscription{};
+
+        if (!polyglue_python::Words::readToken(argument, subscription)) {
+            return nullptr;
+        }
+
+        std::array<std::uint64_t, {{ width }}> words{};
+{% if slots %}
+        const auto values = polyglue::detail::ByteValues::create({{ width }});
+
+        if (!values) {
+            return PyErr_NoMemory();
+        }
+
+{% endif %}
+        {{ stream.stream }}_event taken{};
+        auto status = {{ stream.stream }}_take(subscription, &taken);
+        std::uint32_t kind = 0;
+        std::uint32_t terminal = 0;
+        const std::unique_ptr<{{ stream.stream }}_event, decltype(&{{ stream.stream }}_event_clear)> owned(status == POLYGLUE_OK ? &taken : nullptr, {{ stream.stream }}_event_clear);
+
+        if (status == POLYGLUE_OK) {
+            kind = taken.kind;
+            terminal = taken.status;
+            const auto write = [&]() noexcept -> polyglue_status {
+{{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false) | trim | indent(16, first=true) }}
+                return POLYGLUE_OK;
+            };
+            status = kind == POLYGLUE_STREAM_ITEM ? write() : POLYGLUE_OK;
+        }
+
+        // The byte slots view the event, so Python copies them before the event is cleared.
+        auto pythonWords = polyglue_python::Words::write(words);
+        auto pythonValues = polyglue_python::Words::writeValues({{ "values.get()" if slots else "nullptr" }}, {{ width if slots else 0 }});
+
+        if (!pythonWords || !pythonValues) {
+            return nullptr;
+        }
+
+        return Py_BuildValue("(IIINN)", static_cast<unsigned int>(status), static_cast<unsigned int>(kind), static_cast<unsigned int>(terminal), pythonWords.release(), pythonValues.release());
+    }
+{% endfor %}
 {% for interface in plan.interfaces %}
 {% if interface.ancestors %}
 
@@ -291,7 +340,7 @@ class Module {
             return status;
         }
 
-{% if operation.result.owned_name and not operation.result.interface %}
+{% if operation.result.owned_name and not operation.result.interface and not operation.result.stream %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
         const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
@@ -323,6 +372,9 @@ class Module {
         {"contract", Module::contract, METH_NOARGS, nullptr},
         {"release", Module::release, METH_O, nullptr},
         {"retain", Module::retain, METH_O, nullptr},
+{% for stream in plan.streams %}
+        {"{{ "take_" ~ stream.stream }}", Module::{{ ("take_" ~ stream.stream) | camel }}, METH_O, nullptr},
+{% endfor %}
 {% for interface in plan.interfaces %}
 {% if interface.ancestors %}
         {"{{ "supports_" ~ interface.c_name }}", Module::{{ ("supports_" ~ interface.c_name) | camel }}, METH_O, nullptr},

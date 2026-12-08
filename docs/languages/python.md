@@ -246,6 +246,28 @@ shelf = Studio.stock(Shelf(label="top", tool=Studio.ruler(), spare=Studio.brush(
 print(shelf.tool.name())
 ```
 
+## Read Streams
+
+An operation that returns `Stream<T>` returns a `polyglue_support.stream.PolyGlueStream[T]`, an async iterator. It asks C++ for one item at a time, so the producer never runs ahead of Python. A stream that ends with a failure raises `PolyGlueError` with its status.
+
+🐍 **Python · Read Fired Pieces**
+
+```python
+kiln = Kiln.create()
+
+async for piece in kiln.fire(3):
+    print(piece)
+```
+
+Keep the object that produces the stream, `kiln` here, while you read it. To stop early, call `await stream.aclose()` or use `async with`. Stopping cancels the subscription, so the producer's next item fails and it stops. A stream subscribes once, and the collector releases a stream nobody finished.
+
+🐍 **Python · Stop a Stream Early**
+
+```python
+async with kiln.fire(1000) as pieces:
+    first = await anext(pieces)
+```
+
 ## Import Another Module
 
 A module can import the declarations of another module it depends on. Each module keeps its own Python package, and the importing package uses the dependency's classes, so a `framing.api.Mat` passes straight to an atelier operation. The dependency sets `targets.cpp.include_prefix`, because the glue of the importing module includes its C header.
@@ -322,7 +344,7 @@ C++ waits for the result with `.get()`, so `Studio.send` runs on a worker thread
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Streams.
+- Streams of interface references or buffers, and Python implementations of operations that return a stream.
 - Lists, sets and maps of interface references, or of values that hold them, and weak references.
 
 ## Next steps

@@ -7,6 +7,7 @@
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-job.hpp>
 #include <polyglue/python-ref.hpp>
+#include <polyglue/python-streams.hpp>
 #include <utility>
 #include <vector>
 
@@ -40,7 +41,7 @@ class Modules {
     }
 
    private:
-    // The functions of the support runtime: cancellation sources and tokens, and the jobs of async operations Python implements.
+    // The functions of the support runtime: cancellation sources and tokens, the jobs of async operations Python implements and stream subscriptions.
     static inline PyMethodDef methods[] = {
         {"cancel_source_create", Cancellation::sourceCreate, METH_NOARGS, nullptr},
         {"cancel_source_token", Cancellation::sourceToken, METH_O, nullptr},
@@ -53,6 +54,11 @@ class Modules {
         {"cancel_observer_release", Cancellation::observerRelease, METH_O, nullptr},
         {"job_cancelled", Job::cancelled, METH_O, nullptr},
         {"job_finish", Job::finish, METH_VARARGS, nullptr},
+        {"stream_subscribe", Streams::subscribe, METH_O, nullptr},
+        {"stream_request", Streams::request, METH_VARARGS, nullptr},
+        {"stream_watch", Streams::watch, METH_VARARGS, nullptr},
+        {"stream_cancel", Streams::cancel, METH_O, nullptr},
+        {"stream_release", Streams::release, METH_O, nullptr},
         {nullptr, nullptr, 0, nullptr},
     };
 

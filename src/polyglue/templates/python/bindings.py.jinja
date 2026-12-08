@@ -91,6 +91,9 @@ from polyglue_support import native_binary as polyglue_native_binary
 from polyglue_support import native_slot as polyglue_native_slot
 from polyglue_support import reference as polyglue_reference
 from polyglue_support import status as polyglue_status
+{% if "stream" in hinted %}
+from polyglue_support import stream as polyglue_stream
+{% endif %}
 {% if "result" in hinted %}
 from polyglue_support import success as polyglue_success
 {% endif %}
@@ -216,6 +219,14 @@ def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes 
 {% endif %}
 # The `specialize` name of {{ alias.type.cpp_name }}.
 {{ alias.cpp_name }} = {{ alias.type.cpp_name }}
+{% endfor %}
+{% for stream in plan.streams %}
+
+
+# Takes the next event of a stream of {{ profile.bare_hint(stream.stream_element) }}: its status, its kind, the terminal status of an end and the item of an item event.
+def polyglue_take_{{ stream.stream }}(subscription: polyglue_reference.Token) -> "tuple[int, int, int, {{ profile.bare_hint(stream.stream_element) }} | None]":
+    status, kind, terminal, words, values = polyglue_native().{{ "take_" ~ stream.stream }}(subscription)
+    return status, kind, terminal, ({{ profile.decode(stream.stream_element, "0") }} if status == polyglue_status.PolyGlueStatus.OK and kind == polyglue_stream.ITEM else None)
 {% endfor %}
 {% for packed in plan.record_lists + plan.keyed %}
 {% set write, read, width, slots = profile.element_codec(packed) %}
