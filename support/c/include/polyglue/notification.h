@@ -17,6 +17,14 @@ typedef struct polyglue_notification {
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using Notification = polyglue_notification;
+using Notify = polyglue_notify;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

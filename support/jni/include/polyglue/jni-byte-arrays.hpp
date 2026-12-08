@@ -20,7 +20,7 @@ class ByteArrays {
    public:
     class Snapshot {
        public:
-        polyglue_bytes_view view() const noexcept { return {static_cast<const std::uint8_t*>(storage.get()), storedSize}; }
+        abi::BytesView view() const noexcept { return {static_cast<const std::uint8_t*>(storage.get()), storedSize}; }
 
         // Values decoded from this snapshot, such as the elements of a list of records, stay alive as long as the snapshot.
         void keep(std::shared_ptr<void> value) { retained.push_back(std::move(value)); }
@@ -29,7 +29,7 @@ class ByteArrays {
         friend class ByteArrays;
         std::unique_ptr<void, decltype(&std::free)> storage{nullptr, std::free};
         std::uint64_t storedSize = 0;
-        std::vector<polyglue_bytes_view> elements;
+        std::vector<abi::BytesView> elements;
         std::vector<std::shared_ptr<void>> retained;
     };
 
@@ -65,11 +65,11 @@ class ByteArrays {
         return count == 0 ? array == nullptr : array != nullptr && env->GetArrayLength(array) == count;
     }
 
-    polyglue_status read(std::size_t slot, Snapshot& snapshot, polyglue_status invalid) noexcept {
+    Status read(std::size_t slot, Snapshot& snapshot, Status invalid) noexcept {
         jsize index = 0;
 
         if (!ByteArrays::slotIndex(slot, index)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         const auto object = storedEnv->GetObjectArrayElement(storedArray, index);
@@ -89,16 +89,16 @@ class ByteArrays {
     }
 
     template <typename Element>
-    polyglue_status readScalarArray(std::size_t slot, polyglue_scalar_kind kind, Snapshot& snapshot, polyglue_status invalid, polyglue_array_view& output) noexcept {
+    Status readScalarArray(std::size_t slot, abi::ScalarKind kind, Snapshot& snapshot, Status invalid, abi::ArrayView& output) noexcept {
         jsize index = 0;
 
         if (!ByteArrays::slotIndex(slot, index)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         const auto status = read(index, snapshot, invalid);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
@@ -110,48 +110,48 @@ class ByteArrays {
 
         output = {bytes.data, bytes.size / sizeof(Element)};
         const auto validated = polyglue_array_validate(kind, output);
-        return validated == POLYGLUE_INVALID_ARGUMENT ? invalid : validated;
+        return validated == Status::InvalidArgument ? invalid : validated;
     }
 
-    polyglue_status readList(std::size_t slot, polyglue_list_kind kind, Snapshot& snapshot, polyglue_status invalid, polyglue_list_view& output) noexcept {
+    Status readList(std::size_t slot, abi::ListKind kind, Snapshot& snapshot, Status invalid, abi::ListView& output) noexcept {
         jsize index = 0;
 
         if (!ByteArrays::slotIndex(slot, index)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         const auto status = read(index, snapshot, invalid);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         const auto unpacked = detail::ListViews::unpack(snapshot.view(), kind, transferred, snapshot.elements);
 
-        if (unpacked != POLYGLUE_OK) {
-            return unpacked == POLYGLUE_INVALID_ARGUMENT ? invalid : unpacked;
+        if (unpacked != Status::Ok) {
+            return unpacked == Status::InvalidArgument ? invalid : unpacked;
         }
 
         output = {snapshot.elements.data(), snapshot.elements.size()};
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
-    polyglue_status write(std::size_t slot, polyglue_bytes_view value) noexcept {
+    Status write(std::size_t slot, abi::BytesView value) noexcept {
         jsize index = 0;
 
         if (!ByteArrays::slotIndex(slot, index)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         const auto reserved = reserve(value.size);
-        return reserved == POLYGLUE_OK ? writeArray(index, value) : reserved;
+        return reserved == Status::Ok ? writeArray(index, value) : reserved;
     }
 
-    polyglue_status writeList(std::size_t slot, polyglue_list_kind kind, polyglue_list_view value) noexcept {
+    Status writeList(std::size_t slot, abi::ListKind kind, abi::ListView value) noexcept {
         jsize index = 0;
 
         if (!ByteArrays::slotIndex(slot, index)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         struct Target {
@@ -160,76 +160,76 @@ class ByteArrays {
         };
 
         Target target{*this, {}};
-        const auto allocate = [](void* cookie, std::uint64_t size, std::uint8_t** output) noexcept -> polyglue_status {
+        const auto allocate = [](void* cookie, std::uint64_t size, std::uint8_t** output) noexcept -> Status {
             auto& [arrays, snapshot] = *static_cast<Target*>(cookie);
             const auto reserved = arrays.reserve(size);
 
-            if (reserved != POLYGLUE_OK || size > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - arrays.transferred) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+            if (reserved != Status::Ok || size > abi::defaultMaxConversionBytes - arrays.transferred) {
+                return Status::ResourceExhausted;
             }
 
             snapshot.storage.reset(std::malloc(static_cast<std::size_t>(size)));
 
             if (!snapshot.storage) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return Status::ResourceExhausted;
             }
 
             snapshot.storedSize = size;
             *output = static_cast<std::uint8_t*>(snapshot.storage.get());
-            return POLYGLUE_OK;
+            return Status::Ok;
         };
         const auto status = polyglue_list_pack(kind, value, allocate, &target);
 
-        if (status != POLYGLUE_OK) {
-            return status == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : status;
+        if (status != Status::Ok) {
+            return status == Status::InvalidArgument ? Status::InvalidDescriptor : status;
         }
 
         return writeArray(index, target.snapshot.view());
     }
 
-    polyglue_status writeList(std::size_t slot, polyglue_list_kind kind, polyglue_token owner) noexcept {
+    Status writeList(std::size_t slot, abi::ListKind kind, abi::Token owner) noexcept {
         jsize index = 0;
 
         if (!ByteArrays::slotIndex(slot, index)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         return writeValue(index, kind, owner, polyglue_list_read_packed);
     }
 
-    polyglue_status write(std::size_t slot, polyglue_value_kind kind, polyglue_token owner) noexcept {
+    Status write(std::size_t slot, abi::ValueKind kind, abi::Token owner) noexcept {
         jsize index = 0;
 
         if (!ByteArrays::slotIndex(slot, index)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         return writeValue(index, kind, owner, polyglue_value_read);
     }
 
     template <typename Element>
-    polyglue_status writeScalarArray(std::size_t slot, polyglue_scalar_kind kind, polyglue_array_view value) noexcept {
+    Status writeScalarArray(std::size_t slot, abi::ScalarKind kind, abi::ArrayView value) noexcept {
         jsize index = 0;
 
         if (!ByteArrays::slotIndex(slot, index)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         const auto status = polyglue_array_validate(kind, value);
 
-        if (status != POLYGLUE_OK) {
-            return status == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : status;
+        if (status != Status::Ok) {
+            return status == Status::InvalidArgument ? Status::InvalidDescriptor : status;
         }
 
         return write(index, {static_cast<const std::uint8_t*>(value.data), value.count * sizeof(Element)});
     }
 
     template <typename Element>
-    polyglue_status writeScalarArray(std::size_t slot, polyglue_scalar_kind kind, polyglue_token owner) noexcept {
+    Status writeScalarArray(std::size_t slot, abi::ScalarKind kind, abi::Token owner) noexcept {
         jsize index = 0;
 
         if (!ByteArrays::slotIndex(slot, index)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         struct ReadTarget {
@@ -238,7 +238,7 @@ class ByteArrays {
         };
 
         ReadTarget target{*this, index};
-        const auto copy = [](void* cookie, polyglue_array_view value) noexcept -> polyglue_status {
+        const auto copy = [](void* cookie, abi::ArrayView value) noexcept -> Status {
             const auto& output = *static_cast<const ReadTarget*>(cookie);
             return output.target.write(output.index, {static_cast<const std::uint8_t*>(value.data), value.count * sizeof(Element)});
         };
@@ -246,11 +246,11 @@ class ByteArrays {
     }
 
    private:
-    polyglue_status writeArray(std::size_t slot, polyglue_bytes_view value) noexcept {
+    Status writeArray(std::size_t slot, abi::BytesView value) noexcept {
         jsize index = 0;
 
         if (!ByteArrays::slotIndex(slot, index)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         const auto count = static_cast<jsize>(value.size);
@@ -258,7 +258,7 @@ class ByteArrays {
 
         if (array == nullptr) {
             storedEnv->ExceptionClear();
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         if (count != 0) {
@@ -273,17 +273,17 @@ class ByteArrays {
 
         if (storedEnv->ExceptionCheck()) {
             storedEnv->ExceptionClear();
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
-    polyglue_status writeValue(std::size_t slot, polyglue_value_kind kind, polyglue_token owner, decltype(&polyglue_value_read) read) noexcept {
+    Status writeValue(std::size_t slot, abi::ValueKind kind, abi::Token owner, decltype(&polyglue_value_read) read) noexcept {
         jsize index = 0;
 
         if (!ByteArrays::slotIndex(slot, index)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         struct ReadTarget {
@@ -292,27 +292,27 @@ class ByteArrays {
         };
 
         ReadTarget target{*this, index};
-        const auto copy = [](void* cookie, polyglue_bytes_view value) noexcept -> polyglue_status {
+        const auto copy = [](void* cookie, abi::BytesView value) noexcept -> Status {
             const auto& output = *static_cast<const ReadTarget*>(cookie);
             return output.target.write(output.index, value);
         };
         return read(owner, kind, copy, &target);
     }
 
-    polyglue_status reserve(std::uint64_t size) noexcept {
-        if (size > POLYGLUE_DEFAULT_MAX_VALUE_BYTES || size > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - transferred) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+    Status reserve(std::uint64_t size) noexcept {
+        if (size > abi::defaultMaxValueBytes || size > abi::defaultMaxConversionBytes - transferred) {
+            return Status::ResourceExhausted;
         }
 
         transferred += size;
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
-    polyglue_status readArray(jbyteArray array, Snapshot& snapshot, polyglue_status invalid) noexcept {
+    Status readArray(jbyteArray array, Snapshot& snapshot, Status invalid) noexcept {
         const auto count = storedEnv->GetArrayLength(array);
         const auto reserved = reserve(static_cast<std::uint64_t>(count));
 
-        if (reserved != POLYGLUE_OK) {
+        if (reserved != Status::Ok) {
             return reserved;
         }
 
@@ -323,7 +323,7 @@ class ByteArrays {
             next.storage.reset(std::malloc(static_cast<std::size_t>(count)));
 
             if (!next.storage) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return Status::ResourceExhausted;
             }
 
             storedEnv->GetByteArrayRegion(array, 0, count, static_cast<jbyte*>(next.storage.get()));
@@ -335,7 +335,7 @@ class ByteArrays {
         }
 
         snapshot = std::move(next);
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     JNIEnv* storedEnv;

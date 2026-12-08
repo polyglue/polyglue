@@ -2,25 +2,25 @@
 #define POLYGLUE_STREAM_SIGNAL_HPP
 
 #include <polyglue/stream.h>
-#include <polyglue/status-code.hpp>
 
 #include <condition_variable>
 #include <memory>
 #include <mutex>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
 
 namespace polyglue::detail {
 
 // A stream wakeup is shared between the waiter and the runtime notification, so a late wakeup never touches freed memory.
 class StreamSignal {
    public:
-    using Watch = polyglue_status (*)(polyglue_token, polyglue_notification*);
+    using Watch = Status (*)(abi::Token, abi::Notification*);
 
-    static void wait(polyglue_token ticket, Watch watch) {
+    static void wait(abi::Token ticket, Watch watch) {
         auto signal = std::make_shared<StreamSignal>();
         auto owned = std::make_unique<std::shared_ptr<StreamSignal>>(signal);
-        polyglue_notification notification{owned.get(), wake, destroy};
-        const auto status = StatusCode::from(watch(ticket, &notification));
+        abi::Notification notification{owned.get(), wake, destroy};
+        const auto status = watch(ticket, &notification);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

@@ -50,7 +50,7 @@ def test_dart_dates_times_and_lists_of_records_cross_as_words_and_packed_byte_va
     assert "record_list_codec" not in interface
     assert "#include <polyglue/record-list-words.hpp>" in bridge
     assert "polyglue::detail::RecordListWords::read<studio_tag>(references, index, lists, invalid, 2, slots.data(), slots.size(), read, value.items, value.count);" in bridge
-    assert "const auto decoded = WordBridge::readStudioListTag(inputValues, 0, lists, POLYGLUE_INVALID_ARGUMENT, argument1);" in bridge
+    assert "const auto decoded = WordBridge::readStudioListTag(inputValues, 0, lists, ::polyglue::Status::InvalidArgument, argument1);" in bridge
     assert "const auto encoded = WordBridge::writeStudioListTag(value, outputValues, 0);" in bridge
     assert "const auto decoded = WordBridge::readStudioListTag(values, 0, lists, invalid, item);" in bridge
 

@@ -18,41 +18,41 @@ namespace polyglue::jni {
 class RecordLists {
    public:
     template <typename Element, typename Read>
-    static polyglue_status read(ByteArrays& references, std::size_t index, ByteArrays::Snapshot& snapshot, polyglue_status invalid, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Read read, const Element*& items, std::uint64_t& count) noexcept {
+    static Status read(ByteArrays& references, std::size_t index, ByteArrays::Snapshot& snapshot, Status invalid, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Read read, const Element*& items, std::uint64_t& count) noexcept {
         const auto status = references.read(index, snapshot, invalid);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         std::shared_ptr<void> owner;
         const auto decoded = polyglue::detail::RecordListWords::decode<Element>(snapshot.view(), invalid, width, slots, slotCount, read, owner, items, count);
 
-        if (decoded != POLYGLUE_OK) {
+        if (decoded != Status::Ok) {
             return decoded;
         }
 
         try {
             snapshot.keep(std::move(owner));
-            return POLYGLUE_OK;
+            return Status::Ok;
         } catch (const std::bad_alloc&) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
     }
 
     template <typename Write>
-    static polyglue_status write(ByteArrays& references, std::size_t index, std::uint64_t count, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Write write) noexcept {
+    static Status write(ByteArrays& references, std::size_t index, std::uint64_t count, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Write write) noexcept {
         try {
             std::vector<std::uint8_t> packed;
             const auto encoded = polyglue::detail::RecordListWords::encode(packed, count, width, slots, slotCount, write);
 
-            if (encoded != POLYGLUE_OK) {
+            if (encoded != Status::Ok) {
                 return encoded;
             }
 
             return references.write(index, {packed.data(), packed.size()});
         } catch (const std::bad_alloc&) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
     }
 };

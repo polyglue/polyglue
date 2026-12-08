@@ -15,9 +15,9 @@ class Attachment;
 // One async operation that native code started on a Dart implementation. It holds the arguments in call words until the isolate runs the implementation, then the result words until the operation completes.
 class Job {
    public:
-    using Finish = polyglue_status(POLYGLUE_CALL*)(Job& job, polyglue_status status) noexcept;
+    using Finish = Status(POLYGLUE_CALL*)(Job& job, Status status) noexcept;
 
-    static std::unique_ptr<Job> create(std::uint32_t operation, polyglue_token completion, polyglue_token execution, std::uint32_t inputWidth, bool inputSlots, std::uint32_t outputWidth, bool outputSlots, Finish finish) noexcept {
+    static std::unique_ptr<Job> create(std::uint32_t operation, abi::Token completion, abi::Token execution, std::uint32_t inputWidth, bool inputSlots, std::uint32_t outputWidth, bool outputSlots, Finish finish) noexcept {
         auto job = std::unique_ptr<Job>(new (std::nothrow) Job(operation, completion, execution, finish));
 
         if (!job) {
@@ -51,8 +51,8 @@ class Job {
     }
 
     // A failure the implementation reported keeps its status. A status no completion may carry becomes a provider failure.
-    static polyglue_status terminal(polyglue_status status) noexcept {
-        return status <= POLYGLUE_STATUS_LAST && status != POLYGLUE_DRAIN_PENDING && status != POLYGLUE_NOT_READY ? status : POLYGLUE_PROVIDER_FAILED;
+    static Status terminal(Status status) noexcept {
+        return status <= Status::MissingBinary && status != Status::DrainPending && status != Status::NotReady ? status : Status::ProviderFailed;
     }
 
     void bind(Attachment* attachment, std::uint32_t key) noexcept {
@@ -72,11 +72,11 @@ class Job {
         return storedOperation;
     }
 
-    polyglue_token completion() const noexcept {
+    abi::Token completion() const noexcept {
         return storedCompletion;
     }
 
-    polyglue_token execution() const noexcept {
+    abi::Token execution() const noexcept {
         return storedExecution;
     }
 
@@ -96,7 +96,7 @@ class Job {
         return storedOutputValues.get();
     }
 
-    polyglue_status finish(polyglue_status status) noexcept {
+    Status finish(Status status) noexcept {
         return storedFinish(*this, status);
     }
 
@@ -109,13 +109,13 @@ class Job {
     }
 
    private:
-    Job(std::uint32_t operation, polyglue_token completion, polyglue_token execution, Finish finish) noexcept : storedOperation(operation), storedCompletion(completion), storedExecution(execution), storedFinish(finish) {}
+    Job(std::uint32_t operation, abi::Token completion, abi::Token execution, Finish finish) noexcept : storedOperation(operation), storedCompletion(completion), storedExecution(execution), storedFinish(finish) {}
 
     Attachment* storedAttachment = nullptr;
     std::uint32_t storedKey = 0;
     std::uint32_t storedOperation;
-    polyglue_token storedCompletion;
-    polyglue_token storedExecution;
+    abi::Token storedCompletion;
+    abi::Token storedExecution;
     Finish storedFinish;
     std::unique_ptr<std::uint64_t[]> storedInput;
     std::unique_ptr<detail::ByteValues> storedInputValues;

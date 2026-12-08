@@ -4,7 +4,7 @@
 
 namespace polyglue {
 
-AsyncOperation::AsyncOperation(std::shared_ptr<Context> context, polyglue_contract_id contract) noexcept : context(std::move(context)), contract(contract) {
+AsyncOperation::AsyncOperation(std::shared_ptr<Context> context, abi::ContractId contract) noexcept : context(std::move(context)), contract(contract) {
     counted = this->context->reserve(ContextCounter::operations);
 }
 

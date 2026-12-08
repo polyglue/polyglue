@@ -7,22 +7,22 @@ namespace polyglue {
 // The table of the core that owns the process. A borrowed build has no core of its own, so every C ABI function forwards through this table.
 class BorrowedCore {
    public:
-    static const polyglue_bootstrap_table* table() noexcept {
+    static const abi::BootstrapTable* table() noexcept {
         return storedTable.load(std::memory_order_acquire);
     }
 
-    static polyglue_status borrow(const polyglue_bootstrap_table* table) noexcept {
+    static Status borrow(const abi::BootstrapTable* table) noexcept {
         if (table == nullptr) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
-        if (table->header.abiVersion != POLYGLUE_ABI_VERSION || table->header.structSize != sizeof(polyglue_bootstrap_table)) {
-            return POLYGLUE_INCOMPATIBLE_ABI;
+        if (table->header.abiVersion != abi::abiVersion || table->header.structSize != sizeof(abi::BootstrapTable)) {
+            return Status::IncompatibleAbi;
         }
 
-        const polyglue_bootstrap_table* expected = nullptr;
+        const abi::BootstrapTable* expected = nullptr;
         const auto stored = storedTable.compare_exchange_strong(expected, table, std::memory_order_acq_rel);
-        return stored || expected == table ? POLYGLUE_OK : POLYGLUE_INVALID_STATE;
+        return stored || expected == table ? Status::Ok : Status::InvalidState;
     }
 
     // The result of a call made before any table, so a value-returning function never reads a missing core.
@@ -32,7 +32,7 @@ class BorrowedCore {
     }
 
    private:
-    static inline std::atomic<const polyglue_bootstrap_table*> storedTable{nullptr};
+    static inline std::atomic<const abi::BootstrapTable*> storedTable{nullptr};
 };
 
 }  // namespace polyglue
@@ -47,14 +47,14 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_bootstrap(uint32_t, const poly
         *table = nullptr;
     }
 
-    return POLYGLUE_INVALID_STATE;
+    return polyglue::Status::InvalidState;
 }
 
 // clang-format off
 #define POLYGLUE_FORWARD_STATUS(function, member, parameters, arguments) \
     extern "C" polyglue_status POLYGLUE_CALL function parameters { \
         const auto* table = polyglue::BorrowedCore::table(); \
-        return table == nullptr ? POLYGLUE_INVALID_STATE : table->member arguments; \
+        return table == nullptr ? polyglue::Status::InvalidState : table->member arguments; \
     }
 #define POLYGLUE_FORWARD_VALUE(result, function, member, parameters, arguments) \
     extern "C" result POLYGLUE_CALL function parameters { \

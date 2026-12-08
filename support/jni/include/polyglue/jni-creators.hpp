@@ -17,7 +17,7 @@ class Creators {
     // One generated declaration, constructed while the app binary loads.
     class Declaration {
        public:
-        Declaration(polyglue_service_key key, std::uint32_t language, const char* implementation, const char* binding) noexcept;
+        Declaration(abi::ServiceKey key, std::uint32_t language, const char* implementation, const char* binding) noexcept;
     };
 
     static jint load(JavaVM* vm, JNIEnv* env) noexcept;
@@ -32,8 +32,8 @@ class Creators {
         jmethodID create = nullptr;
     };
 
-    static polyglue_status POLYGLUE_CALL createImplementation(void* host, polyglue_service_key key, polyglue_bytes_view implementation, polyglue_error_details** details);
-    static polyglue_status fail(polyglue_status status, const std::string& identity, const std::string& message, polyglue_error_details** details) noexcept;
+    static Status POLYGLUE_CALL createImplementation(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details);
+    static Status fail(Status status, const std::string& identity, const std::string& message, abi::ErrorDetails** details) noexcept;
     static std::string describe(JNIEnv* env, jthrowable error);
 
     static std::mutex& mutex() noexcept;

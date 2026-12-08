@@ -2,10 +2,10 @@
 #define POLYGLUE_SERVICE_KEY_READER_HPP
 
 #include <polyglue/service.h>
-#include <polyglue/status.hpp>
 
 #include <cstddef>
 #include <new>
+#include <polyglue/status.hpp>
 #include <string>
 
 #include "service-key.hpp"
@@ -15,10 +15,10 @@ namespace polyglue {
 // A service identity is a dotted name such as network.HttpClient, made of ASCII letters, digits and underscores.
 class ServiceKeyReader {
    public:
-    static Status read(const polyglue_service_key& input, ServiceKey& key) noexcept {
+    static Status read(const abi::ServiceKey& input, ServiceKey& key) noexcept {
         const auto& identity = input.identity;
 
-        if (identity.data == nullptr || identity.size == 0 || identity.size > POLYGLUE_MAX_SERVICE_IDENTITY_BYTES || input.tableSize < sizeof(polyglue_abi_header)) {
+        if (identity.data == nullptr || identity.size == 0 || identity.size > abi::maxServiceIdentityBytes || input.tableSize < sizeof(abi::AbiHeader)) {
             return Status::InvalidArgument;
         }
 

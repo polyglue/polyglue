@@ -3,7 +3,7 @@
 #include <polyglue/service.h>
 
 @implementation PolyGlueObjcCancellationSource {
-    polyglue_token storedSource;
+    polyglue::abi::Token storedSource;
     PolyGlueObjcCancellationToken *storedToken;
 }
 
@@ -13,17 +13,17 @@
         return nil;
     }
 
-    polyglue_token context{};
+    polyglue::abi::Token context{};
 
     if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error) || !polyglue::ObjcBridge::check(polyglue_cancel_source_create(context, &storedSource), error)) {
         return nil;
     }
 
-    polyglue_token token{};
+    polyglue::abi::Token token{};
 
     if (!polyglue::ObjcBridge::check(polyglue_cancel_source_token(storedSource, &token), error)) {
         (void)polyglue_cancel_source_release(storedSource);
-        storedSource = polyglue_token{};
+        storedSource = polyglue::abi::Token{};
         return nil;
     }
 

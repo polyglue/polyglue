@@ -15,9 +15,9 @@ class Token {
 
     constexpr Token(std::array<std::uint64_t, 2> origin, std::uint64_t context, std::uint64_t ticket) noexcept : origin(origin), context(context), ticket(ticket) {}
 
-    constexpr explicit Token(const polyglue_token& token) noexcept : origin{token.origin[0], token.origin[1]}, context(token.context), ticket(token.ticket) {}
+    constexpr explicit Token(const abi::Token& token) noexcept : origin{token.origin[0], token.origin[1]}, context(token.context), ticket(token.ticket) {}
 
-    constexpr polyglue_token abi() const noexcept {
+    constexpr abi::Token abi() const noexcept {
         return {{origin[0], origin[1]}, context, ticket};
     }
 

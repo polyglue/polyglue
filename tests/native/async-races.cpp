@@ -24,7 +24,7 @@ namespace polyglue::test {
 class AsyncRacesTest {
    public:
     struct Fixture {
-        polyglue_async_invocation admitted{};
+        abi::AsyncInvocation admitted{};
         std::atomic<unsigned> argumentDestroys{0};
         std::atomic<unsigned> resultDestroys{0};
         std::atomic<unsigned> providerDestroys{0};
@@ -32,16 +32,16 @@ class AsyncRacesTest {
     };
 
     struct Readiness {
-        polyglue_token operation;
+        abi::Token operation;
         polyglue::test::CallbackGate* gate = nullptr;
         unsigned signals = 0;
         unsigned destroys = 0;
-        polyglue_status observed = POLYGLUE_INTERNAL_ERROR;
-        polyglue_status terminal = POLYGLUE_INTERNAL_ERROR;
+        Status observed = Status::InternalError;
+        Status terminal = Status::InternalError;
     };
 
-    static constexpr polyglue_abi_header table{POLYGLUE_ABI_VERSION, sizeof(polyglue_abi_header)};
-    static constexpr polyglue_contract_id contract{{19}};
+    static constexpr abi::AbiHeader table{abi::abiVersion, sizeof(abi::AbiHeader)};
+    static constexpr abi::ContractId contract{{19}};
 
     static void POLYGLUE_CALL destroyArgs(void* value) {
         ++static_cast<Fixture*>(value)->argumentDestroys;
@@ -89,302 +89,302 @@ class AsyncRacesTest {
     }
 
     static void watchExecution(const Fixture& fixture, Stop& stop) {
-        polyglue_notification notification{&stop, stopped, destroyStop};
-        CHECK(polyglue_async_execution_watch(fixture.admitted.execution, &notification) == POLYGLUE_OK && notification.data == nullptr);
+        abi::Notification notification{&stop, stopped, destroyStop};
+        CHECK(polyglue_async_execution_watch(fixture.admitted.execution, &notification) == Status::Ok && notification.data == nullptr);
     }
 
-    static polyglue_status POLYGLUE_CALL admit(const polyglue_async_invocation* invocation) {
+    static Status POLYGLUE_CALL admit(const abi::AsyncInvocation* invocation) {
         auto& fixture = *static_cast<Fixture*>(invocation->cookie);
         CHECK(invocation->arguments == &fixture);
         fixture.admitted = *invocation;
         ++fixture.entries;
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
-    static polyglue_token prepare(polyglue_token context, Fixture& fixture) {
-        const polyglue_provider_descriptor descriptor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table, &fixture, destroyProvider};
-        polyglue_token provider{};
-        CHECK(polyglue_provider_create(context, &descriptor, &provider) == POLYGLUE_OK);
-        polyglue_async_payload arguments{&fixture, destroyArgs};
-        polyglue_token prepared{};
-        CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, admit, &arguments, &prepared) == POLYGLUE_OK);
-        CHECK(polyglue_provider_release(provider) == POLYGLUE_OK);
+    static abi::Token prepare(abi::Token context, Fixture& fixture) {
+        const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, &fixture, destroyProvider};
+        abi::Token provider{};
+        CHECK(polyglue_provider_create(context, &descriptor, &provider) == Status::Ok);
+        abi::AsyncPayload arguments{&fixture, destroyArgs};
+        abi::Token prepared{};
+        CHECK(polyglue_async_prepare(context, provider, contract, sizeof(table), contract, admit, &arguments, &prepared) == Status::Ok);
+        CHECK(polyglue_provider_release(provider) == Status::Ok);
         return prepared;
     }
 
     static void endExecution(Fixture& fixture) {
-        CHECK(polyglue_async_execution_end(fixture.admitted.execution) == POLYGLUE_OK);
-        CHECK(polyglue_async_execution_release(fixture.admitted.execution) == POLYGLUE_OK);
-        CHECK(polyglue_async_completion_release(fixture.admitted.completion) == POLYGLUE_OK);
+        CHECK(polyglue_async_execution_end(fixture.admitted.execution) == Status::Ok);
+        CHECK(polyglue_async_execution_release(fixture.admitted.execution) == Status::Ok);
+        CHECK(polyglue_async_completion_release(fixture.admitted.completion) == Status::Ok);
     }
 
     static void verifyCancelDuringMaterialization() {
         Fixture fixture;
-        polyglue_token context{};
-        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
+        abi::Token context{};
+        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
         const auto prepared = prepare(context, fixture);
-        polyglue_token operation{};
-        CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
-        polyglue_async_payload result{&fixture, destroyResult};
-        CHECK(polyglue_async_complete(fixture.admitted.completion, contract, POLYGLUE_OK, &result) == POLYGLUE_OK);
+        abi::Token operation{};
+        CHECK(polyglue_async_start(prepared, &operation) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(prepared) == Status::Ok);
+        abi::AsyncPayload result{&fixture, destroyResult};
+        CHECK(polyglue_async_complete(fixture.admitted.completion, contract, Status::Ok, &result) == Status::Ok);
 
         std::barrier gate(2);
         // clang-format off
         std::thread materializer([&] {
-            polyglue_async_delivery delivery{};
-            CHECK(polyglue_async_delivery_claim(operation, contract, &delivery) == POLYGLUE_OK && delivery.data == &fixture);
+            abi::AsyncDelivery delivery{};
+            CHECK(polyglue_async_delivery_claim(operation, contract, &delivery) == Status::Ok && delivery.data == &fixture);
             gate.arrive_and_wait();
             gate.arrive_and_wait();
             CHECK(static_cast<const Fixture*>(delivery.data)->resultDestroys == 0);
-            CHECK(polyglue_async_delivery_commit(delivery.owner, POLYGLUE_OK) == POLYGLUE_CANCELLED);
-            CHECK(polyglue_async_delivery_release(delivery.owner) == POLYGLUE_OK);
+            CHECK(polyglue_async_delivery_commit(delivery.owner, Status::Ok) == Status::Cancelled);
+            CHECK(polyglue_async_delivery_release(delivery.owner) == Status::Ok);
         });
         // clang-format on
 
         gate.arrive_and_wait();
-        CHECK(polyglue_async_cancel(operation) == POLYGLUE_OK);
-        polyglue_status terminal = 0;
-        CHECK(polyglue_async_observe(operation, &terminal) == POLYGLUE_OK && terminal == POLYGLUE_CANCELLED);
+        CHECK(polyglue_async_cancel(operation) == Status::Ok);
+        Status terminal = Status::Ok;
+        CHECK(polyglue_async_observe(operation, &terminal) == Status::Ok && terminal == Status::Cancelled);
         std::uint8_t cancelled = 0;
-        CHECK(polyglue_async_execution_cancelled(fixture.admitted.execution, &cancelled) == POLYGLUE_OK && cancelled == 1);
+        CHECK(polyglue_async_execution_cancelled(fixture.admitted.execution, &cancelled) == Status::Ok && cancelled == 1);
         CHECK(fixture.argumentDestroys == 0 && fixture.resultDestroys == 0 && fixture.providerDestroys == 0);
-        CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
+        CHECK(polyglue_context_close(context) == Status::DrainPending);
         gate.arrive_and_wait();
         materializer.join();
 
-        polyglue_async_payload late{&fixture, destroyResult};
-        CHECK(polyglue_async_complete(fixture.admitted.completion, contract, POLYGLUE_OK, &late) == POLYGLUE_CANCELLED && late.data == nullptr);
+        abi::AsyncPayload late{&fixture, destroyResult};
+        CHECK(polyglue_async_complete(fixture.admitted.completion, contract, Status::Ok, &late) == Status::Cancelled && late.data == nullptr);
         CHECK(fixture.resultDestroys == 2);
-        CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
-        CHECK(polyglue_context_release(context) == POLYGLUE_DRAIN_PENDING && fixture.argumentDestroys == 0);
+        CHECK(polyglue_async_operation_release(operation) == Status::Ok);
+        CHECK(polyglue_context_release(context) == Status::DrainPending && fixture.argumentDestroys == 0);
         endExecution(fixture);
         CHECK(fixture.argumentDestroys == 1 && fixture.providerDestroys == 1);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK(polyglue_context_release(context) == Status::Ok);
     }
 
     static void verifyObserverRelease() {
         Fixture fixture;
-        polyglue_token context{};
-        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
+        abi::Token context{};
+        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
         const auto prepared = prepare(context, fixture);
-        polyglue_token operation{};
-        CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
+        abi::Token operation{};
+        CHECK(polyglue_async_start(prepared, &operation) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(prepared) == Status::Ok);
         Readiness ready{operation};
-        polyglue_notification invalid{&ready, notify, nullptr};
-        CHECK(polyglue_async_watch(operation, &invalid) == POLYGLUE_INVALID_DESCRIPTOR && invalid.data == &ready);
-        polyglue_notification notification{&ready, notify, destroyNotification};
-        CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK && notification.data == nullptr);
-        polyglue_notification duplicate{&ready, notify, destroyNotification};
-        CHECK(polyglue_async_watch(operation, &duplicate) == POLYGLUE_INVALID_STATE && duplicate.data == &ready);
-        CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+        abi::Notification invalid{&ready, notify, nullptr};
+        CHECK(polyglue_async_watch(operation, &invalid) == Status::InvalidDescriptor && invalid.data == &ready);
+        abi::Notification notification{&ready, notify, destroyNotification};
+        CHECK(polyglue_async_watch(operation, &notification) == Status::Ok && notification.data == nullptr);
+        abi::Notification duplicate{&ready, notify, destroyNotification};
+        CHECK(polyglue_async_watch(operation, &duplicate) == Status::InvalidState && duplicate.data == &ready);
+        CHECK(polyglue_async_operation_release(operation) == Status::Ok);
         CHECK(ready.signals == 0 && ready.destroys == 1);
         std::uint8_t cancelled = 4;
-        CHECK(polyglue_async_execution_cancelled(fixture.admitted.execution, &cancelled) == POLYGLUE_OK && cancelled == 0);
-        polyglue_async_payload dropped{&fixture, destroyResult};
-        CHECK(polyglue_async_complete(fixture.admitted.completion, contract, POLYGLUE_OK, &dropped) == POLYGLUE_HOST_LOST && dropped.data == nullptr);
+        CHECK(polyglue_async_execution_cancelled(fixture.admitted.execution, &cancelled) == Status::Ok && cancelled == 0);
+        abi::AsyncPayload dropped{&fixture, destroyResult};
+        CHECK(polyglue_async_complete(fixture.admitted.completion, contract, Status::Ok, &dropped) == Status::HostLost && dropped.data == nullptr);
         CHECK(fixture.resultDestroys == 1 && fixture.argumentDestroys == 0);
         endExecution(fixture);
-        CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK(polyglue_context_close(context) == Status::Ok);
+        CHECK(polyglue_context_release(context) == Status::Ok);
     }
 
     // An implementation hears once when its caller cancels, when a cancellation token it observes is requested and when its context closes. Ending the execution drops an unrun watch.
     static void verifyExecutionWatch() {
-        polyglue_token context{};
-        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
+        abi::Token context{};
+        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
 
         Fixture cancelled;
         const auto prepared = prepare(context, cancelled);
-        polyglue_token operation{};
-        CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
+        abi::Token operation{};
+        CHECK(polyglue_async_start(prepared, &operation) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(prepared) == Status::Ok);
         Stop stop;
-        polyglue_notification invalid{&stop, stopped, nullptr};
-        CHECK(polyglue_async_execution_watch(cancelled.admitted.execution, &invalid) == POLYGLUE_INVALID_DESCRIPTOR && invalid.data == &stop);
+        abi::Notification invalid{&stop, stopped, nullptr};
+        CHECK(polyglue_async_execution_watch(cancelled.admitted.execution, &invalid) == Status::InvalidDescriptor && invalid.data == &stop);
         watchExecution(cancelled, stop);
-        polyglue_notification duplicate{&stop, stopped, destroyStop};
-        CHECK(polyglue_async_execution_watch(cancelled.admitted.execution, &duplicate) == POLYGLUE_INVALID_STATE && duplicate.data == &stop);
-        CHECK(polyglue_async_execution_watch(operation, &duplicate) == POLYGLUE_WRONG_HANDLE_KIND);
+        abi::Notification duplicate{&stop, stopped, destroyStop};
+        CHECK(polyglue_async_execution_watch(cancelled.admitted.execution, &duplicate) == Status::InvalidState && duplicate.data == &stop);
+        CHECK(polyglue_async_execution_watch(operation, &duplicate) == Status::WrongHandleKind);
         CHECK(stop.signals == 0 && stop.destroys == 0);
-        CHECK(polyglue_async_cancel(operation) == POLYGLUE_OK);
+        CHECK(polyglue_async_cancel(operation) == Status::Ok);
         CHECK(stop.signals == 1 && stop.destroys == 1);
         Stop late;
         watchExecution(cancelled, late);
         CHECK(late.signals == 1 && late.destroys == 1);
-        CHECK(polyglue_async_execution_end(cancelled.admitted.execution) == POLYGLUE_OK);
-        polyglue_notification ended{&stop, stopped, destroyStop};
-        CHECK(polyglue_async_execution_watch(cancelled.admitted.execution, &ended) == POLYGLUE_INVALID_STATE && ended.data == &stop);
-        CHECK(polyglue_async_execution_release(cancelled.admitted.execution) == POLYGLUE_OK);
-        CHECK(polyglue_async_completion_release(cancelled.admitted.completion) == POLYGLUE_OK);
-        CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+        CHECK(polyglue_async_execution_end(cancelled.admitted.execution) == Status::Ok);
+        abi::Notification ended{&stop, stopped, destroyStop};
+        CHECK(polyglue_async_execution_watch(cancelled.admitted.execution, &ended) == Status::InvalidState && ended.data == &stop);
+        CHECK(polyglue_async_execution_release(cancelled.admitted.execution) == Status::Ok);
+        CHECK(polyglue_async_completion_release(cancelled.admitted.completion) == Status::Ok);
+        CHECK(polyglue_async_operation_release(operation) == Status::Ok);
 
         Fixture finished;
         const auto unwatched = prepare(context, finished);
-        polyglue_token completed{};
-        CHECK(polyglue_async_start(unwatched, &completed) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(unwatched) == POLYGLUE_OK);
+        abi::Token completed{};
+        CHECK(polyglue_async_start(unwatched, &completed) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(unwatched) == Status::Ok);
         Stop dropped;
         watchExecution(finished, dropped);
         endExecution(finished);
         CHECK(dropped.signals == 0 && dropped.destroys == 1);
-        CHECK(polyglue_async_operation_release(completed) == POLYGLUE_OK);
+        CHECK(polyglue_async_operation_release(completed) == Status::Ok);
 
         Fixture observing;
-        polyglue_token source{};
-        polyglue_token token{};
-        CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK);
-        CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
+        abi::Token source{};
+        abi::Token token{};
+        CHECK(polyglue_cancel_source_create(context, &source) == Status::Ok);
+        CHECK(polyglue_cancel_source_token(source, &token) == Status::Ok);
         const auto observed = prepare(context, observing);
-        polyglue_token requested{};
-        CHECK(polyglue_async_start_observing(observed, token, &requested) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(observed) == POLYGLUE_OK);
+        abi::Token requested{};
+        CHECK(polyglue_async_start_observing(observed, token, &requested) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(observed) == Status::Ok);
         Stop request;
         watchExecution(observing, request);
-        CHECK(polyglue_cancel_source_request(source) == POLYGLUE_OK);
+        CHECK(polyglue_cancel_source_request(source) == Status::Ok);
         CHECK(request.signals == 1 && request.destroys == 1);
         endExecution(observing);
-        CHECK(polyglue_async_operation_release(requested) == POLYGLUE_OK);
-        CHECK(polyglue_cancel_token_release(token) == POLYGLUE_OK);
-        CHECK(polyglue_cancel_source_release(source) == POLYGLUE_OK);
+        CHECK(polyglue_async_operation_release(requested) == Status::Ok);
+        CHECK(polyglue_cancel_token_release(token) == Status::Ok);
+        CHECK(polyglue_cancel_source_release(source) == Status::Ok);
 
         Fixture closing;
         const auto open = prepare(context, closing);
-        polyglue_token running{};
-        CHECK(polyglue_async_start(open, &running) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(open) == POLYGLUE_OK);
+        abi::Token running{};
+        CHECK(polyglue_async_start(open, &running) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(open) == Status::Ok);
         Stop close;
         watchExecution(closing, close);
-        CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
+        CHECK(polyglue_context_close(context) == Status::DrainPending);
         CHECK(close.signals == 1 && close.destroys == 1);
         endExecution(closing);
-        CHECK(polyglue_async_operation_release(running) == POLYGLUE_OK);
-        CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK(polyglue_async_operation_release(running) == Status::Ok);
+        CHECK(polyglue_context_close(context) == Status::Ok);
+        CHECK(polyglue_context_release(context) == Status::Ok);
     }
 
     static void verifyNotificationReleaseRace() {
         Fixture fixture;
-        polyglue_token context{};
-        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
+        abi::Token context{};
+        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
         const auto prepared = prepare(context, fixture);
-        polyglue_token operation{};
-        CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
+        abi::Token operation{};
+        CHECK(polyglue_async_start(prepared, &operation) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(prepared) == Status::Ok);
         polyglue::test::CallbackGate gate;
         Readiness ready{operation, &gate};
-        polyglue_notification notification{&ready, notify, destroyNotification};
-        CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK);
+        abi::Notification notification{&ready, notify, destroyNotification};
+        CHECK(polyglue_async_watch(operation, &notification) == Status::Ok);
 
         // clang-format off
         std::thread producer([&] {
-            polyglue_async_payload result{&fixture, destroyResult};
-            CHECK(polyglue_async_complete(fixture.admitted.completion, contract, POLYGLUE_OK, &result) == POLYGLUE_OK);
+            abi::AsyncPayload result{&fixture, destroyResult};
+            CHECK(polyglue_async_complete(fixture.admitted.completion, contract, Status::Ok, &result) == Status::Ok);
         });
         // clang-format on
 
         gate.waitUntilEntered();
-        CHECK(ready.signals == 1 && ready.observed == POLYGLUE_NOT_READY);
-        CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+        CHECK(ready.signals == 1 && ready.observed == Status::NotReady);
+        CHECK(polyglue_async_operation_release(operation) == Status::Ok);
         endExecution(fixture);
-        CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-        CHECK(polyglue_context_release(context) == POLYGLUE_DRAIN_PENDING && ready.destroys == 0);
+        CHECK(polyglue_context_close(context) == Status::DrainPending);
+        CHECK(polyglue_context_release(context) == Status::DrainPending && ready.destroys == 0);
         gate.allowReturn();
         producer.join();
 
         CHECK(ready.signals == 1 && ready.destroys == 1);
         CHECK(fixture.resultDestroys == 1 && fixture.providerDestroys == 1);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK(polyglue_context_release(context) == Status::Ok);
     }
 
     static void verifyNotificationOnClose() {
         Fixture fixture;
-        polyglue_token context{};
-        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
+        abi::Token context{};
+        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
         const auto prepared = prepare(context, fixture);
-        polyglue_token operation{};
-        CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
+        abi::Token operation{};
+        CHECK(polyglue_async_start(prepared, &operation) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(prepared) == Status::Ok);
         Readiness ready{operation};
-        polyglue_notification notification{&ready, notify, destroyNotification};
-        CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK);
+        abi::Notification notification{&ready, notify, destroyNotification};
+        CHECK(polyglue_async_watch(operation, &notification) == Status::Ok);
 
-        CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-        CHECK(ready.signals == 1 && ready.destroys == 1 && ready.observed == POLYGLUE_OK && ready.terminal == POLYGLUE_CANCELLED);
+        CHECK(polyglue_context_close(context) == Status::DrainPending);
+        CHECK(ready.signals == 1 && ready.destroys == 1 && ready.observed == Status::Ok && ready.terminal == Status::Cancelled);
         notification = {&ready, notify, destroyNotification};
-        CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_CLOSED_CONTEXT && notification.data == &ready);
+        CHECK(polyglue_async_watch(operation, &notification) == Status::ClosedContext && notification.data == &ready);
         endExecution(fixture);
-        CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK(polyglue_async_operation_release(operation) == Status::Ok);
+        CHECK(polyglue_context_release(context) == Status::Ok);
     }
 
     static void verifyNotificationOnMissingCompletion() {
         Fixture fixture;
-        polyglue_token context{};
-        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
+        abi::Token context{};
+        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
         const auto prepared = prepare(context, fixture);
-        polyglue_token operation{};
-        CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
+        abi::Token operation{};
+        CHECK(polyglue_async_start(prepared, &operation) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(prepared) == Status::Ok);
         Readiness ready{operation};
-        polyglue_notification notification{&ready, notify, destroyNotification};
-        CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK);
+        abi::Notification notification{&ready, notify, destroyNotification};
+        CHECK(polyglue_async_watch(operation, &notification) == Status::Ok);
 
         endExecution(fixture);
-        CHECK(ready.signals == 1 && ready.destroys == 1 && ready.observed == POLYGLUE_NOT_READY);
-        polyglue_async_delivery delivery{};
-        CHECK(polyglue_async_delivery_claim(operation, contract, &delivery) == POLYGLUE_OK && delivery.status == POLYGLUE_PROVIDER_FAILED);
-        CHECK(polyglue_async_delivery_commit(delivery.owner, POLYGLUE_OK) == POLYGLUE_OK);
-        CHECK(polyglue_async_delivery_release(delivery.owner) == POLYGLUE_OK);
-        CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
-        CHECK(polyglue_context_close(context) == POLYGLUE_OK);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK(ready.signals == 1 && ready.destroys == 1 && ready.observed == Status::NotReady);
+        abi::AsyncDelivery delivery{};
+        CHECK(polyglue_async_delivery_claim(operation, contract, &delivery) == Status::Ok && delivery.status == Status::ProviderFailed);
+        CHECK(polyglue_async_delivery_commit(delivery.owner, Status::Ok) == Status::Ok);
+        CHECK(polyglue_async_delivery_release(delivery.owner) == Status::Ok);
+        CHECK(polyglue_async_operation_release(operation) == Status::Ok);
+        CHECK(polyglue_context_close(context) == Status::Ok);
+        CHECK(polyglue_context_release(context) == Status::Ok);
     }
 
     static void verifyDelayedCompletion() {
         Fixture fixture;
-        polyglue_token context{};
-        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
+        abi::Token context{};
+        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
         const auto prepared = prepare(context, fixture);
-        polyglue_token operation{};
-        CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
-        CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
-        polyglue_async_delivery delivery{};
-        CHECK(polyglue_async_delivery_claim(operation, contract, &delivery) == POLYGLUE_NOT_READY);
+        abi::Token operation{};
+        CHECK(polyglue_async_start(prepared, &operation) == Status::Ok);
+        CHECK(polyglue_async_prepared_release(prepared) == Status::Ok);
+        abi::AsyncDelivery delivery{};
+        CHECK(polyglue_async_delivery_claim(operation, contract, &delivery) == Status::NotReady);
         std::binary_semaphore wakeup(0);
-        polyglue_notification notification{&wakeup, wakeConsumer, noDestroy};
-        CHECK(polyglue_async_watch(operation, &notification) == POLYGLUE_OK);
+        abi::Notification notification{&wakeup, wakeConsumer, noDestroy};
+        CHECK(polyglue_async_watch(operation, &notification) == Status::Ok);
 
         // clang-format off
         std::thread producer([&] {
-            polyglue_async_payload result{&fixture, destroyResult};
-            CHECK(polyglue_async_complete(fixture.admitted.completion, contract, POLYGLUE_OK, &result) == POLYGLUE_OK);
+            abi::AsyncPayload result{&fixture, destroyResult};
+            CHECK(polyglue_async_complete(fixture.admitted.completion, contract, Status::Ok, &result) == Status::Ok);
             endExecution(fixture);
         });
         // clang-format on
         wakeup.acquire();
-        CHECK(polyglue_async_delivery_claim(operation, contract, &delivery) == POLYGLUE_OK && delivery.data == &fixture);
-        CHECK(polyglue_async_delivery_commit(delivery.owner, POLYGLUE_INTERNAL_ERROR) == POLYGLUE_OK);
+        CHECK(polyglue_async_delivery_claim(operation, contract, &delivery) == Status::Ok && delivery.data == &fixture);
+        CHECK(polyglue_async_delivery_commit(delivery.owner, Status::InternalError) == Status::Ok);
         producer.join();
         CHECK(fixture.argumentDestroys == 1 && fixture.providerDestroys == 1);
-        CHECK(polyglue_async_cancel(operation) == POLYGLUE_OK);
-        polyglue_status terminal = 0;
-        CHECK(polyglue_async_observe(operation, &terminal) == POLYGLUE_OK && terminal == POLYGLUE_INTERNAL_ERROR);
-        CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
-        CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING && fixture.resultDestroys == 0);
-        CHECK(polyglue_async_delivery_release(delivery.owner) == POLYGLUE_OK && fixture.resultDestroys == 1);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK(polyglue_async_cancel(operation) == Status::Ok);
+        Status terminal = Status::Ok;
+        CHECK(polyglue_async_observe(operation, &terminal) == Status::Ok && terminal == Status::InternalError);
+        CHECK(polyglue_async_operation_release(operation) == Status::Ok);
+        CHECK(polyglue_context_close(context) == Status::DrainPending && fixture.resultDestroys == 0);
+        CHECK(polyglue_async_delivery_release(delivery.owner) == Status::Ok && fixture.resultDestroys == 1);
+        CHECK(polyglue_context_release(context) == Status::Ok);
     }
 
     static void verifyCloseRace() {
         for (unsigned iteration = 0; iteration < 32; ++iteration) {
             Fixture fixture;
-            polyglue_token context{};
-            CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
+            abi::Token context{};
+            CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
             const auto prepared = prepare(context, fixture);
-            polyglue_token operation{};
-            polyglue_status started = POLYGLUE_INTERNAL_ERROR;
+            abi::Token operation{};
+            Status started = Status::InternalError;
             std::barrier gate(2);
             // clang-format off
             std::thread caller([&] {
@@ -393,20 +393,20 @@ class AsyncRacesTest {
             });
             // clang-format on
             gate.arrive_and_wait();
-            CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
+            CHECK(polyglue_context_close(context) == Status::DrainPending);
             caller.join();
 
-            if (started == POLYGLUE_OK) {
+            if (started == Status::Ok) {
                 CHECK(fixture.entries == 1 && operation.ticket != 0);
                 endExecution(fixture);
-                CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+                CHECK(polyglue_async_operation_release(operation) == Status::Ok);
             } else {
-                CHECK(started == POLYGLUE_CLOSED_CONTEXT && fixture.entries == 0 && operation.ticket == 0);
+                CHECK(started == Status::ClosedContext && fixture.entries == 0 && operation.ticket == 0);
             }
 
             CHECK(fixture.argumentDestroys == 1 && fixture.providerDestroys == 1);
-            CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
-            CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+            CHECK(polyglue_async_prepared_release(prepared) == Status::Ok);
+            CHECK(polyglue_context_release(context) == Status::Ok);
         }
     }
 };

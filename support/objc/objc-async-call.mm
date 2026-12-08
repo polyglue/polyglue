@@ -1,10 +1,10 @@
 #import <polyglue/objc-cancellation-private.h>
 
 @implementation PolyGlueObjcAsyncCall {
-    polyglue_token storedOperation;
+    polyglue::abi::Token storedOperation;
 }
 
-- (instancetype)initWithOperation:(polyglue_token)operation {
+- (instancetype)initWithOperation:(polyglue::abi::Token)operation {
     self = [super init];
     if (self != nil) {
         storedOperation = operation;

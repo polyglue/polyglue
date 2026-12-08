@@ -189,3 +189,15 @@ def lower_names(name: str, span: SourceSpan, *, type_name: bool = False, c_prefi
 
 def camel_from_snake(identifier: str) -> str:
     return NAME_WORDS.resolve(identifier, "camelCase")
+
+
+# The C ABI headers give each support type and constant a C++ name, such as ::polyglue::abi::Token for polyglue_token and ::polyglue::abi::listI32 for POLYGLUE_LIST_I32. Generated C++ uses those names, and a name of the module itself stays as it is.
+def cpp_abi_name(name: str) -> str:
+    if name.startswith("polyglue_"):
+        return "::polyglue::abi::" + "".join(part.capitalize() for part in name.removeprefix("polyglue_").split("_"))
+
+    if name.startswith("POLYGLUE_"):
+        first, *rest = name.removeprefix("POLYGLUE_").lower().split("_")
+        return "::polyglue::abi::" + first + "".join(part.capitalize() for part in rest)
+
+    return name

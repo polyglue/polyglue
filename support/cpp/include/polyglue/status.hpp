@@ -1,45 +1,7 @@
 #ifndef POLYGLUE_STATUS_HPP
 #define POLYGLUE_STATUS_HPP
 
-#include <cstdint>
-
-namespace polyglue {
-
-// Each value is the status code of the C ABI, which status-code.hpp checks at compile time.
-enum class Status : std::uint32_t {
-    Ok = 0,
-    InvalidArgument = 1,
-    InvalidDescriptor = 2,
-    InvalidOrigin = 3,
-    StaleHandle = 4,
-    WrongHandleKind = 5,
-    IncompatibleContract = 6,
-    IncompatibleAbi = 7,
-    ClosedContext = 8,
-    InvalidState = 9,
-    ResourceExhausted = 10,
-    DrainPending = 11,
-    InternalError = 12,
-    ProviderFailed = 13,
-    Cancelled = 14,
-    HostLost = 15,
-    NotReady = 16,
-    SchedulerRejected = 17,
-    ClosedAttachment = 18,
-    MissingService = 19,
-    MissingStaticBinding = 20,
-    DuplicateStaticBinding = 21,
-    UnsupportedCapability = 22,
-    UnavailablePlatform = 23,
-    WrongExecutor = 24,
-    UnsupportedSync = 25,
-    ReentrantWait = 26,
-    ConversionFailed = 27,
-    PrecisionLoss = 28,
-    DeadlineExceeded = 29,
-    MissingBinary = 30,
-};
-
-}  // namespace polyglue
+// The C ABI header defines polyglue::Status, so C and C++ code share one status type with the same values.
+#include <polyglue/abi.h>
 
 #endif

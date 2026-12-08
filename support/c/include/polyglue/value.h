@@ -43,6 +43,18 @@ static inline void polyglue_value_clear(polyglue_token* owner) {
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using BytesView = polyglue_bytes_view;
+using ValueReader = polyglue_value_reader;
+using ValueKind = polyglue_value_kind;
+inline constexpr auto valueBytes = POLYGLUE_VALUE_BYTES;
+inline constexpr auto valueUtf8 = POLYGLUE_VALUE_UTF8;
+inline constexpr auto defaultMaxValueBytes = POLYGLUE_DEFAULT_MAX_VALUE_BYTES;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

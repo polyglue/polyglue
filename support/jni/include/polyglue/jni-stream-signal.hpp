@@ -15,18 +15,18 @@ namespace polyglue::jni {
 // Wakes the Kotlin collector of a stream when its subscription has an event, by calling signal() on a Kotlin object that the notification keeps alive.
 class StreamSignal {
    public:
-    static polyglue_status watch(JNIEnv* env, polyglue_token subscription, jobject target) noexcept {
+    static Status watch(JNIEnv* env, abi::Token subscription, jobject target) noexcept {
         JavaVM* vm = nullptr;
 
         if (target == nullptr || env->GetJavaVM(&vm) != JNI_OK) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         const auto type = env->GetObjectClass(target);
 
         if (type == nullptr) {
             env->ExceptionClear();
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         const auto method = env->GetMethodID(type, "signal", "()V");
@@ -34,27 +34,27 @@ class StreamSignal {
 
         if (method == nullptr) {
             env->ExceptionClear();
-            return POLYGLUE_INCOMPATIBLE_CONTRACT;
+            return Status::IncompatibleContract;
         }
 
         const auto root = GlobalReferences::create(env, target);
 
         if (root == nullptr) {
             env->ExceptionClear();
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         auto* signal = new (std::nothrow) StreamSignal(vm, root, method);
 
         if (signal == nullptr) {
             GlobalReferences::release(env, root);
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
-        polyglue_notification notification{signal, notify, destroy};
+        abi::Notification notification{signal, notify, destroy};
         const auto status = polyglue_stream_watch(subscription, &notification);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             GlobalReferences::release(env, root);
             delete signal;
         }

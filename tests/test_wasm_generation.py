@@ -119,8 +119,8 @@ def test_wasm_values_use_typed_accessors_and_shared_c_descriptors(tmp_path):
     assert "return new globalThis.Uint8Array(this.#content)" in js
 
     bridge = (wasm / "demo-wasm.cpp").read_text(encoding="utf-8")
-    assert "references->copy(offset + 0, POLYGLUE_VALUE_BYTES, value.content)" in bridge
-    assert "references->copy(offset + 1, POLYGLUE_VALUE_UTF8, value.label)" in bridge
+    assert "references->copy(offset + 0, ::polyglue::abi::valueBytes, value.content)" in bridge
+    assert "references->copy(offset + 1, ::polyglue::abi::valueUtf8, value.label)" in bridge
 
 
 def test_wasm_optional_values_distinguish_null_omission_and_undefined(tmp_path):

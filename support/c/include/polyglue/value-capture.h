@@ -2,7 +2,6 @@
 #define POLYGLUE_VALUE_CAPTURE_H
 
 #include <polyglue/value.h>
-
 #include <string.h>
 
 #define POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES UINT64_C(268435456)
@@ -35,5 +34,14 @@ static inline polyglue_bytes_view polyglue_value_capture(polyglue_bytes_view vie
     const polyglue_bytes_view captured = {begin, view.size};
     return captured;
 }
+
+#ifdef __cplusplus
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+inline constexpr auto defaultMaxConversionBytes = POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES;
+
+}  // namespace polyglue::abi
+#endif
 
 #endif

@@ -1,11 +1,12 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import call_native, provide, decode_arguments %}
 {% from "native-async-provider.cpp.jinja" import provide_async with context %}
-{% macro base_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
+{% macro base_table(owner, chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% set packed = (plan.lists or plan.record_lists or plan.keyed) | length > 0 %}
 #include {{ profile.header }}
 
 #include <polyglue/float-word.hpp>
+#include <polyglue/status-code.hpp>
 #include <polyglue/uuid-abi.hpp>
 
 #include <array>
@@ -25,12 +26,10 @@
 #include <polyglue/record-list-words.hpp>
 {% endif %}
 
-namespace polyglue_csharp = polyglue::csharp;
-
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL {{ profile.contract_entry }}(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
     const auto supplied = std::array{first, second, third, fourth};
     const std::array<std::uint64_t, 4> expected = { {% for word in profile.contract %}{{ word }}ull{% if not loop.last %}, {% endif %}{% endfor %} };
-    return supplied == expected ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_CONTRACT;
+    return supplied == expected ? ::polyglue::Status::Ok : ::polyglue::Status::IncompatibleContract;
 }
 
 namespace {{ plan.namespace }}::detail {
@@ -57,13 +56,13 @@ class WordBridge {
 {% set label = profile.declaring(interface, operation).identity ~ "." ~ operation.logical_name %}
 {% set name = none if operation in interface.operations else ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel %}
 {% if operation.async_contract %}
-{{ provide_async(operation, loop.index0, label, "polyglue_csharp", "C#", packed_lists=packed, name=name) -}}
+{{ provide_async(operation, loop.index0, label, "polyglue::csharp", "C#", packed_lists=packed, name=name) -}}
 {% else %}
-{{ provide(operation, loop.index0, profile, "polyglue_csharp", label, packed_lists=packed, name=name) -}}
+{{ provide(operation, loop.index0, profile, "polyglue::csharp", label, packed_lists=packed, name=name) -}}
 {% endif %}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_csharp_table = {
-    {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+    {::polyglue::abi::abiVersion, sizeof({{ interface.c_name }}_table)},
 {% if interface.ancestors %}
     {{ base_table(interface, interface.ancestors) }},
 {% endif %}
@@ -86,7 +85,7 @@ namespace {{ plan.namespace }}::detail {
 
 // The implementations the IDL names in C#, declared while the app binary loads. C# binds its creator on its first PolyGlue call.
 {% for interface in created %}
-const polyglue_csharp::Declaration {{ (interface.c_name ~ "_creator") | camel }}{ {{- interface.c_name }}_service_key(), "{{ interface.implementation }}"};
+const polyglue::csharp::Declaration {{ (interface.c_name ~ "_creator") | camel }}{ {{- interface.c_name }}_service_key(), "{{ interface.implementation }}"};
 {% endfor %}
 
 }  // namespace {{ plan.namespace }}::detail
@@ -95,33 +94,33 @@ const polyglue_csharp::Declaration {{ (interface.c_name ~ "_creator") | camel }}
 {% for interface in plan.interfaces %}
 {% if profile.provided(interface) and not interface.callback %}
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_set_{{ interface.c_name }}(std::intptr_t key) {
-    return polyglue_csharp::Provider::set(key, WordBridge::{{ interface.c_name }}_csharp_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
+    return polyglue::csharp::Provider::set(key, WordBridge::{{ interface.c_name }}_csharp_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
 
 // Stores a reference C# already holds, which the slot retains.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_put_{{ interface.c_name }}(const polyglue_token* owner) {
-    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_set({{ interface.c_name }}_service_key(), *owner);
+    return owner == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_service_set({{ interface.c_name }}_service_key(), *owner);
 }
 
 {% endif %}
 {% if profile.provided(interface) %}
 // Binds a C# implementation that C# lends or hands to native code. The caller owns the returned reference.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_bind_{{ interface.c_name }}(std::intptr_t key, polyglue_token* owner) {
-    return polyglue_csharp::Provider::bind(key, owner, WordBridge::{{ interface.c_name }}_csharp_table, {{ interface.c_name }}_bind);
+    return polyglue::csharp::Provider::bind(key, owner, WordBridge::{{ interface.c_name }}_csharp_table, {{ interface.c_name }}_bind);
 }
 
 {% endif %}
 {% if interface.ancestors %}
 // Reports whether a reference C# received as a base interface also advertises {{ interface.cpp_name }}, so C# makes it the most derived type.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_supports_{{ interface.c_name }}(const polyglue_token* owner) {
-    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_supports(*owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
+    return owner == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_provider_supports(*owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
 }
 
 {% endif %}
 {% if not interface.pure_static and not interface.callback %}
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_get_{{ interface.c_name }}(polyglue_token* owner) {
     if (owner == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return ::polyglue::Status::InvalidArgument;
     }
 
     *owner = {};
@@ -133,7 +132,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_contains_{{ interface.c_name }}(std::uint8_t* present) {
-    return present == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_contains({{ interface.c_name }}_service_key(), present);
+    return present == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_service_contains({{ interface.c_name }}_service_key(), present);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_notify_{{ interface.c_name }}() {
@@ -141,7 +140,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_observe_{{ interface.c_name }}(std::intptr_t key, polyglue_token* observation) {
-    return polyglue_csharp::Observation::open({{ interface.c_name }}_service_key(), key, observation);
+    return polyglue::csharp::Observation::open({{ interface.c_name }}_service_key(), key, observation);
 }
 
 {% endif %}
@@ -154,14 +153,14 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 {% if operation.async_contract %}
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_start_{{ operation.function }}(const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, polyglue_token* pending) {
     if (owner == nullptr || pending == nullptr{% if input_width %} || arguments == nullptr{% endif %} || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return ::polyglue::Status::InvalidArgument;
     }
 
 {{ decode_arguments(operation, profile, packed_lists=packed) }}
-    polyglue_token context{};
+    ::polyglue::abi::Token context{};
     const auto runtime = polyglue_runtime_context(&context);
 
-    if (runtime != POLYGLUE_OK) {
+    if (runtime != ::polyglue::Status::Ok) {
         return runtime;
     }
 
@@ -169,19 +168,19 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 }
 
 // Hands the settled result to C#, which decodes it while the words and byte values live. A failure also returns the details its provider published.
-extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_take_{{ operation.function }}(const polyglue_token* pending, polyglue_csharp::Deliver deliver, std::intptr_t state, polyglue_error_details** details) {
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_take_{{ operation.function }}(const polyglue_token* pending, polyglue::csharp::Deliver deliver, std::intptr_t state, polyglue_error_details** details) {
     if (pending == nullptr || deliver == nullptr || details == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return ::polyglue::Status::InvalidArgument;
     }
 
     struct Receiver {
-        polyglue_csharp::Deliver deliver;
+        polyglue::csharp::Deliver deliver;
         std::intptr_t state;
     };
 
     Receiver receiver{deliver, state};
 
-    const auto materialize = [](void* cookie, polyglue_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> polyglue_status {
+    const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::Status {
         const auto* target = static_cast<const Receiver*>(cookie);
 {% if output_width %}
         std::array<std::uint64_t, {{ output_width }}> words{};
@@ -190,7 +189,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
         const auto values = polyglue::detail::ByteValues::create({{ output_width }});
 
         if (!values) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return ::polyglue::Status::ResourceExhausted;
         }
 
 {% endif %}
@@ -201,7 +200,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
         const auto delivered = target->deliver(target->state, words.data(), nullptr);
 
         // The operation keeps its own result, so C# adopts a retained reference, which is released here when it never reaches C#.
-        if (delivered != POLYGLUE_OK) {
+        if (delivered != ::polyglue::Status::Ok) {
 {{ release_value(operation.result, "words", 0, jni=false) | trim | indent(12, first=true) }}
         }
 
@@ -217,25 +216,25 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 {% else %}
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_invoke_{{ operation.function }}({% if receiver %}const polyglue_token* owner, {% endif %}const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, std::uint64_t* result, polyglue::detail::ByteValues* outputValues, polyglue_error_details** details) {
     if ({% if receiver %}owner == nullptr || {% endif %}{% if input_width %}arguments == nullptr || {% endif %}{% if output_width %}result == nullptr || {% endif %}!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return ::polyglue::Status::InvalidArgument;
     }
 
 {{ decode_arguments(operation, profile, packed_lists=packed) }}
 {% if output_width %}
-    {{ operation.result.owned_name or operation.result.c_name }} value{};
+    {{ (operation.result.owned_name or operation.result.c_name) | cpp_abi }} value{};
 {% else %}
     (void)result;
 {% endif %}
 {{ call_native(operation, receiver, output_width, "C#") | trim | indent(4, first=true) }}
 {% if output_width %}
 
-    if (status != POLYGLUE_OK) {
+    if (status != ::polyglue::Status::Ok) {
         return status;
     }
 
 {% if operation.result.owned_name and not operation.result.interface and not operation.result.data_ref and not operation.result.stream %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
-    const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
+    const std::unique_ptr<{{ operation.result.owned_name | cpp_abi }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
 {% if operation.result.interface %}
     // C# adopts the returned reference and releases it when its proxy is disposed or finalized.
@@ -253,25 +252,25 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 {% set width = profile.layout.width(element) %}
 {% set slots = profile.layout.byte_slots(element) %}
 
-// Takes the next event of a {{ element.cpp_name or element.c_name }} stream and hands C# its item while the event's views live. NOT_READY tells C# to watch and wait.
-extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_take_{{ stream.stream }}(const polyglue_token* subscription, polyglue_csharp::Deliver deliver, std::intptr_t state, std::uint32_t* kind, std::uint32_t* terminal) {
+// Takes the next event of a {{ element.cpp_name or element.c_name | cpp_abi }} stream and hands C# its item while the event's views live. NOT_READY tells C# to watch and wait.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_take_{{ stream.stream }}(const polyglue_token* subscription, polyglue::csharp::Deliver deliver, std::intptr_t state, std::uint32_t* kind, std::uint32_t* terminal) {
     if (subscription == nullptr || deliver == nullptr || kind == nullptr || terminal == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return ::polyglue::Status::InvalidArgument;
     }
 
     {{ stream.stream }}_event taken{};
     const auto status = {{ stream.stream }}_take(*subscription, &taken);
 
-    if (status != POLYGLUE_OK) {
+    if (status != ::polyglue::Status::Ok) {
         return status;
     }
 
     const std::unique_ptr<{{ stream.stream }}_event, decltype(&{{ stream.stream }}_event_clear)> owned(&taken, {{ stream.stream }}_event_clear);
     *kind = taken.kind;
-    *terminal = taken.status;
+    *terminal = ::polyglue::StatusCode::code(taken.status);
 
-    if (taken.kind != POLYGLUE_STREAM_ITEM) {
-        return POLYGLUE_OK;
+    if (taken.kind != ::polyglue::abi::streamItem) {
+        return ::polyglue::Status::Ok;
     }
 
     std::array<std::uint64_t, {{ width }}> words{};
@@ -279,7 +278,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     const auto values = polyglue::detail::ByteValues::create({{ width }});
 
     if (!values) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return ::polyglue::Status::ResourceExhausted;
     }
 
 {% endif %}

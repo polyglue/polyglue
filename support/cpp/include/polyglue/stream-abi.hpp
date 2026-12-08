@@ -14,12 +14,12 @@ class StreamAbi {
     StreamAbi() = delete;
 
     template <typename Source>
-    static Source adopt(polyglue_token* owner) noexcept {
+    static Source adopt(abi::Token* owner) noexcept {
         return Source(std::exchange(*owner, {}));
     }
 
     template <typename Source>
-    [[nodiscard]] static polyglue_token release(Source& source) noexcept {
+    [[nodiscard]] static abi::Token release(Source& source) noexcept {
         return std::exchange(source.storedSource, {});
     }
 };

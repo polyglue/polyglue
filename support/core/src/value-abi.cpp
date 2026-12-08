@@ -22,68 +22,68 @@ class ValueAbi {
     static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559);
     static_assert(sizeof(double) == 8 && std::numeric_limits<double>::is_iec559);
 
-    static polyglue_status validateShape(polyglue_bytes_view view) noexcept {
-        if (view.size > POLYGLUE_DEFAULT_MAX_VALUE_BYTES || view.size > std::numeric_limits<std::size_t>::max()) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+    static Status validateShape(abi::BytesView view) noexcept {
+        if (view.size > abi::defaultMaxValueBytes || view.size > std::numeric_limits<std::size_t>::max()) {
+            return Status::ResourceExhausted;
         }
 
         if (view.size != 0 && (view.data == nullptr || view.size - 1 > std::numeric_limits<std::uintptr_t>::max() - reinterpret_cast<std::uintptr_t>(view.data))) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
-    static std::pair<std::size_t, std::size_t> scalarLayout(polyglue_scalar_kind kind) noexcept {
-        if (kind >= POLYGLUE_LIST_BOOL && kind <= POLYGLUE_LIST_F64) {
-            kind -= POLYGLUE_LIST_BOOL - POLYGLUE_SCALAR_BOOL;
+    static std::pair<std::size_t, std::size_t> scalarLayout(abi::ScalarKind kind) noexcept {
+        if (kind >= abi::listBool && kind <= abi::listF64) {
+            kind -= abi::listBool - abi::scalarBool;
         }
 
         switch (kind) {
-            case POLYGLUE_SCALAR_BOOL:
-            case POLYGLUE_SCALAR_I8:
-            case POLYGLUE_SCALAR_U8:
+            case abi::scalarBool:
+            case abi::scalarI8:
+            case abi::scalarU8:
                 return {sizeof(std::uint8_t), alignof(std::uint8_t)};
-            case POLYGLUE_SCALAR_I16:
-            case POLYGLUE_SCALAR_U16:
+            case abi::scalarI16:
+            case abi::scalarU16:
                 return {sizeof(std::uint16_t), alignof(std::uint16_t)};
-            case POLYGLUE_SCALAR_I32:
-            case POLYGLUE_SCALAR_U32:
+            case abi::scalarI32:
+            case abi::scalarU32:
                 return {sizeof(std::uint32_t), alignof(std::uint32_t)};
-            case POLYGLUE_SCALAR_I64:
-            case POLYGLUE_SCALAR_U64:
+            case abi::scalarI64:
+            case abi::scalarU64:
                 return {sizeof(std::uint64_t), alignof(std::uint64_t)};
-            case POLYGLUE_SCALAR_F32:
+            case abi::scalarF32:
                 return {sizeof(float), alignof(float)};
-            case POLYGLUE_SCALAR_F64:
+            case abi::scalarF64:
                 return {sizeof(double), alignof(double)};
             default:
                 return {};
         }
     }
 
-    static polyglue_status arrayBytes(polyglue_scalar_kind kind, polyglue_array_view input, polyglue_bytes_view& bytes) noexcept {
+    static Status arrayBytes(abi::ScalarKind kind, abi::ArrayView input, abi::BytesView& bytes) noexcept {
         const auto [width, alignment] = scalarLayout(kind);
 
         if (width == 0) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
-        if (input.count > POLYGLUE_DEFAULT_MAX_VALUE_BYTES / width) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+        if (input.count > abi::defaultMaxValueBytes / width) {
+            return Status::ResourceExhausted;
         }
 
         if (input.count != 0 && reinterpret_cast<std::uintptr_t>(input.data) % alignment != 0) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         bytes = {static_cast<const std::uint8_t*>(input.data), input.count * width};
         return validateShape(bytes);
     }
 
-    static polyglue_status copyCheckedValue(polyglue_token scope, polyglue_value_kind kind, polyglue_bytes_view view, polyglue_token* owner) {
+    static Status copyCheckedValue(abi::Token scope, abi::ValueKind kind, abi::BytesView view, abi::Token* owner) {
         if (!polyglue::AbiBoundary::aligned(owner) || (view.size != 0 && polyglue::AbiBoundary::overlaps(owner, sizeof(*owner), view.data, static_cast<std::size_t>(view.size))) || !polyglue::AbiBoundary::emptyTokenOutput(owner)) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         const auto capture = [](const void* input, std::span<std::uint8_t> output) noexcept -> polyglue::Status {
@@ -101,16 +101,16 @@ class ValueAbi {
 
 using polyglue::ValueAbi;
 
-polyglue::Status polyglue::ValueValidation::validatePayload(polyglue_value_kind kind, polyglue_bytes_view view) noexcept {
+polyglue::Status polyglue::ValueValidation::validatePayload(polyglue::abi::ValueKind kind, polyglue::abi::BytesView view) noexcept {
     if (view.size == 0) {
         return polyglue::Status::Ok;
     }
 
-    if (kind == POLYGLUE_VALUE_UTF8) {
+    if (kind == polyglue::abi::valueUtf8) {
         return Utf8::valid({view.data, static_cast<std::size_t>(view.size)}) ? polyglue::Status::Ok : polyglue::Status::InvalidArgument;
     }
 
-    if ((kind == POLYGLUE_SCALAR_BOOL || kind == POLYGLUE_LIST_BOOL) && !std::all_of(view.data, view.data + view.size, [](std::uint8_t value) { return value <= 1; })) {
+    if ((kind == polyglue::abi::scalarBool || kind == polyglue::abi::listBool) && !std::all_of(view.data, view.data + view.size, [](std::uint8_t value) { return value <= 1; })) {
         return polyglue::Status::InvalidArgument;
     }
 
@@ -118,26 +118,26 @@ polyglue::Status polyglue::ValueValidation::validatePayload(polyglue_value_kind 
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_value_validate(polyglue_value_kind kind, polyglue_bytes_view view) {
-    if (kind != POLYGLUE_VALUE_UTF8 && kind != POLYGLUE_VALUE_BYTES) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (kind != polyglue::abi::valueUtf8 && kind != polyglue::abi::valueBytes) {
+        return polyglue::Status::InvalidArgument;
     }
 
     const auto status = ValueAbi::validateShape(view);
-    return status == POLYGLUE_OK ? polyglue::StatusCode::code(polyglue::ValueValidation::validatePayload(kind, view)) : status;
+    return status == polyglue::Status::Ok ? polyglue::ValueValidation::validatePayload(kind, view) : status;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_value_copy(polyglue_token scope, polyglue_value_kind kind, polyglue_bytes_view view, polyglue_token* owner) {
-    if (kind != POLYGLUE_VALUE_UTF8 && kind != POLYGLUE_VALUE_BYTES) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (kind != polyglue::abi::valueUtf8 && kind != polyglue::abi::valueBytes) {
+        return polyglue::Status::InvalidArgument;
     }
 
     const auto status = ValueAbi::validateShape(view);
-    return status == POLYGLUE_OK ? ValueAbi::copyCheckedValue(scope, kind, view, owner) : status;
+    return status == polyglue::Status::Ok ? ValueAbi::copyCheckedValue(scope, kind, view, owner) : status;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_value_read(polyglue_token owner, polyglue_value_kind kind, polyglue_value_reader reader, void* cookie) {
-    if (reader == nullptr || (kind != POLYGLUE_VALUE_UTF8 && kind != POLYGLUE_VALUE_BYTES)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (reader == nullptr || (kind != polyglue::abi::valueUtf8 && kind != polyglue::abi::valueBytes)) {
+        return polyglue::Status::InvalidArgument;
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::readValue, owner, kind, reader, cookie);
@@ -148,27 +148,27 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_value_release(polyglue_token o
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_array_validate(polyglue_scalar_kind kind, polyglue_array_view view) {
-    polyglue_bytes_view bytes{};
+    polyglue::abi::BytesView bytes{};
     const auto status = ValueAbi::arrayBytes(kind, view, bytes);
-    return status == POLYGLUE_OK ? polyglue::StatusCode::code(polyglue::ValueValidation::validatePayload(kind, bytes)) : status;
+    return status == polyglue::Status::Ok ? polyglue::ValueValidation::validatePayload(kind, bytes) : status;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_array_copy(polyglue_token scope, polyglue_scalar_kind kind, polyglue_array_view view, polyglue_token* owner) {
-    polyglue_bytes_view bytes{};
+    polyglue::abi::BytesView bytes{};
     const auto status = ValueAbi::arrayBytes(kind, view, bytes);
-    return status == POLYGLUE_OK ? ValueAbi::copyCheckedValue(scope, kind, bytes, owner) : status;
+    return status == polyglue::Status::Ok ? ValueAbi::copyCheckedValue(scope, kind, bytes, owner) : status;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_array_read(polyglue_token owner, polyglue_scalar_kind kind, polyglue_array_reader reader, void* cookie) {
     const auto width = ValueAbi::scalarLayout(kind).first;
 
     if (width == 0 || reader == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
-    using Read = std::tuple<polyglue_array_reader, void*, std::size_t>;
+    using Read = std::tuple<polyglue::abi::ArrayReader, void*, std::size_t>;
     Read state{reader, cookie, width};
-    const auto read = [](void* opaque, polyglue_bytes_view bytes) -> polyglue_status {
+    const auto read = [](void* opaque, polyglue::abi::BytesView bytes) -> polyglue::Status {
         const auto& [action, callbackCookie, elementWidth] = *static_cast<const Read*>(opaque);
         return action(callbackCookie, {bytes.data, bytes.size / elementWidth});
     };
@@ -179,19 +179,19 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_array_read(polyglue_token owne
 extern "C" polyglue_status POLYGLUE_CALL polyglue_array_measure(polyglue_scalar_kind kind, polyglue_array_view view, std::uint64_t* total) {
     const auto status = polyglue_array_validate(kind, view);
 
-    if (status != POLYGLUE_OK || view.count == 0) {
+    if (status != polyglue::Status::Ok || view.count == 0) {
         return status;
     }
 
     const auto [width, alignment] = ValueAbi::scalarLayout(kind);
     const auto reserve = view.count * width + alignment - 1;
 
-    if (*total > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES || reserve > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - *total) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+    if (*total > polyglue::abi::defaultMaxConversionBytes || reserve > polyglue::abi::defaultMaxConversionBytes - *total) {
+        return polyglue::Status::ResourceExhausted;
     }
 
     *total += reserve;
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }
 
 extern "C" polyglue_array_view POLYGLUE_CALL polyglue_array_capture(polyglue_scalar_kind kind, polyglue_array_view view, std::uint8_t** cursor) {

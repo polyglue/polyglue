@@ -61,6 +61,17 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_delivery_release(polyg
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using AsyncPayload = polyglue_async_payload;
+using AsyncInvocation = polyglue_async_invocation;
+using AsyncDelivery = polyglue_async_delivery;
+using AsyncDestroy = polyglue_async_destroy;
+using AsyncEntry = polyglue_async_entry;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

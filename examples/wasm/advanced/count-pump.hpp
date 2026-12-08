@@ -15,11 +15,11 @@ using Int64Stream = decltype(std::declval<Keeper&>().count(0));
 class CountPump {
    public:
     static Int64Stream start(int64_t limit) {
-        polyglue_token context{};
-        polyglue_token producer{};
-        polyglue_token source{};
+        polyglue::abi::Token context{};
+        polyglue::abi::Token producer{};
+        polyglue::abi::Token source{};
 
-        if (polyglue_runtime_context(&context) != POLYGLUE_OK || polyglue_stream_create(context, 4, &producer, &source) != POLYGLUE_OK) {
+        if (polyglue_runtime_context(&context) != polyglue::Status::Ok || polyglue_stream_create(context, 4, &producer, &source) != polyglue::Status::Ok) {
             throw polyglue::RuntimeError(polyglue::Status::ResourceExhausted);
         }
 
@@ -29,7 +29,7 @@ class CountPump {
     }
 
    private:
-    CountPump(polyglue_token producer, int64_t limit) noexcept : storedProducer(producer), storedLimit(limit) {}
+    CountPump(polyglue::abi::Token producer, int64_t limit) noexcept : storedProducer(producer), storedLimit(limit) {}
 
     static void POLYGLUE_CALL ready(void* data) noexcept {
         static_cast<CountPump*>(data)->offer();
@@ -38,9 +38,9 @@ class CountPump {
     static void POLYGLUE_CALL keep(void*) noexcept {}
 
     void arm() noexcept {
-        polyglue_notification notification{this, CountPump::ready, CountPump::keep};
+        polyglue::abi::Notification notification{this, CountPump::ready, CountPump::keep};
 
-        if (polyglue_stream_producer_watch(storedProducer, &notification) != POLYGLUE_OK) {
+        if (polyglue_stream_producer_watch(storedProducer, &notification) != polyglue::Status::Ok) {
             finish(false);
         }
     }
@@ -49,12 +49,12 @@ class CountPump {
         while (storedNext <= storedLimit) {
             const auto status = advanced_stream_int64_offer(storedProducer, storedNext);
 
-            if (status == POLYGLUE_NOT_READY) {
+            if (status == polyglue::Status::NotReady) {
                 arm();
                 return;
             }
 
-            if (status != POLYGLUE_OK) {
+            if (status != polyglue::Status::Ok) {
                 finish(false);
                 return;
             }
@@ -67,14 +67,14 @@ class CountPump {
 
     void finish(bool ended) noexcept {
         if (ended) {
-            (void)polyglue_stream_end(storedProducer, POLYGLUE_OK);
+            (void)polyglue_stream_end(storedProducer, polyglue::Status::Ok);
         }
 
         (void)polyglue_stream_release(storedProducer);
         delete this;
     }
 
-    polyglue_token storedProducer;
+    polyglue::abi::Token storedProducer;
     int64_t storedLimit;
     int64_t storedNext = 1;
 };

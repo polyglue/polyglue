@@ -4,7 +4,7 @@
 
 namespace polyglue {
 
-Provider::Provider(std::shared_ptr<Context> context, std::shared_ptr<Attachment> attachment, polyglue_provider_descriptor descriptor)
+Provider::Provider(std::shared_ptr<Context> context, std::shared_ptr<Attachment> attachment, abi::ProviderDescriptor descriptor)
     : storedContext(std::move(context)), storedAttachment(std::move(attachment)), storedDescriptor(descriptor) {
     if (descriptor.viewCount != 0) {
         storedViews.assign(descriptor.views, descriptor.views + descriptor.viewCount);
@@ -41,11 +41,11 @@ bool Provider::accept() noexcept {
     return true;
 }
 
-const polyglue_provider_descriptor& Provider::descriptor() const noexcept {
+const abi::ProviderDescriptor& Provider::descriptor() const noexcept {
     return storedDescriptor;
 }
 
-const std::vector<polyglue_provider_view>& Provider::views() const noexcept {
+const std::vector<abi::ProviderView>& Provider::views() const noexcept {
     return storedViews;
 }
 

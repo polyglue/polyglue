@@ -3,14 +3,14 @@
 #include <atomic>
 
 @implementation PolyGlueObjcAsyncExecution {
-    polyglue_token storedCompletion;
-    polyglue_token storedExecution;
-    polyglue_contract_id storedContract;
+    polyglue::abi::Token storedCompletion;
+    polyglue::abi::Token storedExecution;
+    polyglue::abi::ContractId storedContract;
     std::atomic<bool> storedClaimed;
     std::atomic<bool> storedFinished;
 }
 
-- (instancetype)initWithCompletion:(polyglue_token)completion execution:(polyglue_token)execution contract:(polyglue_contract_id)contract {
+- (instancetype)initWithCompletion:(polyglue::abi::Token)completion execution:(polyglue::abi::Token)execution contract:(polyglue::abi::ContractId)contract {
     self = [super init];
     if (self != nil) {
         storedCompletion = completion;
@@ -23,14 +23,14 @@
     return self;
 }
 
-- (polyglue_token)completion {
+- (polyglue::abi::Token)completion {
     return storedCompletion;
 }
 
 - (BOOL)isCancelled {
     uint8_t cancelled = 0;
     const auto status = polyglue_async_execution_cancelled(storedExecution, &cancelled);
-    return status != POLYGLUE_OK || cancelled != 0 ? YES : NO;
+    return status != polyglue::Status::Ok || cancelled != 0 ? YES : NO;
 }
 
 - (BOOL)claim {
@@ -50,8 +50,8 @@
 - (void)dealloc {
     // An implementation that drops its completion block without calling it still ends the operation, as a provider failure.
     if ([self claim]) {
-        polyglue_async_payload payload{};
-        (void)polyglue_async_complete(storedCompletion, storedContract, POLYGLUE_PROVIDER_FAILED, &payload);
+        polyglue::abi::AsyncPayload payload{};
+        (void)polyglue_async_complete(storedCompletion, storedContract, polyglue::Status::ProviderFailed, &payload);
     }
 
     [self finish];

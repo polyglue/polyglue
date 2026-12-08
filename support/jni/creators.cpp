@@ -7,10 +7,10 @@
 namespace polyglue::jni {
 
 // A declaration that cannot be recorded leaves the service without a declared implementation, so its first call fails with MissingService instead of creating something else.
-Creators::Declaration::Declaration(polyglue_service_key key, std::uint32_t language, const char* implementation, const char* binding) noexcept {
+Creators::Declaration::Declaration(abi::ServiceKey key, std::uint32_t language, const char* implementation, const char* binding) noexcept {
     const std::string_view name(implementation);
 
-    if (polyglue_service_declare(key, language, {reinterpret_cast<const std::uint8_t*>(name.data()), name.size()}) != POLYGLUE_OK) {
+    if (polyglue_service_declare(key, language, {reinterpret_cast<const std::uint8_t*>(name.data()), name.size()}) != Status::Ok) {
         return;
     }
 
@@ -47,14 +47,14 @@ jint Creators::load(JavaVM* vm, JNIEnv* env) noexcept {
         }
     }
 
-    if (polyglue_service_bind_creator(POLYGLUE_SERVICE_LANGUAGE_KOTLIN, vm, createImplementation) != POLYGLUE_OK || polyglue_service_bind_creator(POLYGLUE_SERVICE_LANGUAGE_JAVA, vm, createImplementation) != POLYGLUE_OK) {
+    if (polyglue_service_bind_creator(abi::serviceLanguageKotlin, vm, createImplementation) != Status::Ok || polyglue_service_bind_creator(abi::serviceLanguageJava, vm, createImplementation) != Status::Ok) {
         return JNI_ERR;
     }
 
     return JNI_VERSION_1_6;
 }
 
-polyglue_status POLYGLUE_CALL Creators::createImplementation(void* host, polyglue_service_key key, polyglue_bytes_view implementation, polyglue_error_details** details) {
+Status POLYGLUE_CALL Creators::createImplementation(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details) {
     try {
         const std::string identity(reinterpret_cast<const char*>(key.identity.data), static_cast<std::size_t>(key.identity.size));
         const std::string name(reinterpret_cast<const char*>(implementation.data), static_cast<std::size_t>(implementation.size));
@@ -73,7 +73,7 @@ polyglue_status POLYGLUE_CALL Creators::createImplementation(void* host, polyglu
         }
 
         if (type == nullptr) {
-            return fail(POLYGLUE_MISSING_SERVICE, identity, "The class " + name + " named for " + identity + " is not in the app, or its binding was not found when the app binary loaded", details);
+            return fail(Status::MissingService, identity, "The class " + name + " named for " + identity + " is not in the app, or its binding was not found when the app binary loaded", details);
         }
 
         // A thread without a JVM is attached for the creation and detached afterwards.
@@ -81,29 +81,29 @@ polyglue_status POLYGLUE_CALL Creators::createImplementation(void* host, polyglu
         const auto env = thread.environment();
 
         if (env == nullptr) {
-            return fail(POLYGLUE_NOT_READY, identity, "The JVM could not attach this thread to create " + name, details);
+            return fail(Status::NotReady, identity, "The JVM could not attach this thread to create " + name, details);
         }
 
         env->CallStaticVoidMethod(type, create);
         const auto error = env->ExceptionOccurred();
 
         if (error == nullptr) {
-            return POLYGLUE_OK;
+            return Status::Ok;
         }
 
         env->ExceptionClear();
         const auto message = "Creating " + name + " for " + identity + " failed: " + describe(env, error);
         env->DeleteLocalRef(error);
-        return fail(POLYGLUE_PROVIDER_FAILED, identity, message, details);
+        return fail(Status::ProviderFailed, identity, message, details);
     } catch (const std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return Status::ResourceExhausted;
     }
 }
 
-polyglue_status Creators::fail(polyglue_status status, const std::string& identity, const std::string& message, polyglue_error_details** details) noexcept {
-    const polyglue_bytes_view operation{reinterpret_cast<const std::uint8_t*>(identity.data()), identity.size()};
-    const polyglue_bytes_view phase{reinterpret_cast<const std::uint8_t*>("create"), 6};
-    const polyglue_bytes_view text{reinterpret_cast<const std::uint8_t*>(message.data()), message.size()};
+Status Creators::fail(Status status, const std::string& identity, const std::string& message, abi::ErrorDetails** details) noexcept {
+    const abi::BytesView operation{reinterpret_cast<const std::uint8_t*>(identity.data()), identity.size()};
+    const abi::BytesView phase{reinterpret_cast<const std::uint8_t*>("create"), 6};
+    const abi::BytesView text{reinterpret_cast<const std::uint8_t*>(message.data()), message.size()};
     polyglue_error_details_create(status, operation, phase, text, details);
     return status;
 }

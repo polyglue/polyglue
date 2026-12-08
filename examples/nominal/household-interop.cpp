@@ -5,8 +5,8 @@
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 
 #include "household.hpp"
 
@@ -26,22 +26,22 @@ class NativeConfiguration final : public Configuration {
 // Checks the current configuration service through the C++ API and through the C ABI.
 class ConfigurationChecks {
    public:
-    static polyglue_status verify() {
+    static polyglue::Status verify() {
         const auto configuration = polyglue::ServiceRegistry::get<Configuration>();
         const auto response = configuration->configure({{Availability::Default, Sharing::All}});
 
         if (response.settings.availability != Availability::Default || response.settings.sharing.bits() != 2147483649u || configuration->invalidResult() != Availability::Current) {
-            return POLYGLUE_INTERNAL_ERROR;
+            return polyglue::Status::InternalError;
         }
 
         if (configuration->select(Availability::Default, Sharing::All) != Availability::Default || configuration->select(Availability::Default, Sharing::None) != Availability::Current) {
-            return POLYGLUE_INTERNAL_ERROR;
+            return polyglue::Status::InternalError;
         }
 
-        polyglue_token owner{};
+        polyglue::abi::Token owner{};
         const auto found = polyglue_service_get(household_configuration_service_key(), &owner);
 
-        if (found != POLYGLUE_OK) {
+        if (found != polyglue::Status::Ok) {
             return found;
         }
 
@@ -50,8 +50,8 @@ class ConfigurationChecks {
         const auto rejected = household_configuration_configure(owner, input, &output, nullptr);
         const auto released = polyglue_provider_release(owner);
 
-        if (rejected != POLYGLUE_INVALID_ARGUMENT) {
-            return POLYGLUE_INTERNAL_ERROR;
+        if (rejected != polyglue::Status::InvalidArgument) {
+            return polyglue::Status::InternalError;
         }
 
         return released;
@@ -67,20 +67,20 @@ class Exports {
     }
 
     static polyglue::Status verifyConfigurationService() {
-        return polyglue::StatusCode::from(household::ConfigurationChecks::verify());
+        return household::ConfigurationChecks::verify();
     }
 };
 
 }  // namespace household
 
 extern "C" polyglue_status set_cpp_configuration_service(void) {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(household::Exports::setCppConfigurationService));
+    return polyglue::StatusGuard::run(household::Exports::setCppConfigurationService);
 }
 
 extern "C" polyglue_status verify_configuration_service(void) {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(household::Exports::verifyConfigurationService));
+    return polyglue::StatusGuard::run(household::Exports::verifyConfigurationService);
 }
 
 extern "C" polyglue_status get_configuration_service(polyglue_token* owner) {
-    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_get(household_configuration_service_key(), owner);
+    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_service_get(household_configuration_service_key(), owner);
 }

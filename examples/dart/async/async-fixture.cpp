@@ -1,11 +1,10 @@
 #include <cstdlib>
 #include <memory>
 #include <optional>
-#include <thread>
-#include <utility>
-
 #include <polyglue/dart-attachment.hpp>
 #include <polyglue/service-registry.hpp>
+#include <thread>
+#include <utility>
 
 #include "async-example.hpp"
 
@@ -36,16 +35,16 @@ class Messages final : public example::Messages::Provider {
         }
     }
 
-    polyglue_status finish() {
+    polyglue::Status finish() {
         if (!storedCompletion) {
-            return POLYGLUE_INVALID_STATE;
+            return polyglue::Status::InvalidState;
         }
 
-        polyglue_status result = POLYGLUE_INTERNAL_ERROR;
+        polyglue::Status result = polyglue::Status::InternalError;
 
         {
             const std::jthread worker([input = std::move(storedInput), completion = std::move(*storedCompletion), &result]() mutable {
-                result = polyglue::StatusCode::code(completion.complete(input));
+                result = completion.complete(input);
             });
         }
 
@@ -84,27 +83,27 @@ Messages* provider = nullptr;
 // Sets the C++ implementations as services and reports a failure as a status.
 class Services {
    public:
-    static polyglue_status setMessages() {
+    static polyglue::Status setMessages() {
         try {
             auto messages = std::make_shared<Messages>();
             polyglue::ServiceRegistry::set<example::Messages>(messages);
             provider = messages.get();
-            return POLYGLUE_OK;
+            return polyglue::Status::Ok;
         } catch (const polyglue::RuntimeError& error) {
-            return polyglue::StatusCode::code(error.status());
+            return error.status();
         } catch (...) {
-            return POLYGLUE_INTERNAL_ERROR;
+            return polyglue::Status::InternalError;
         }
     }
 
-    static polyglue_status setSensor() {
+    static polyglue::Status setSensor() {
         try {
             polyglue::ServiceRegistry::set<example::Sensor>(std::make_shared<Sensor>());
-            return POLYGLUE_OK;
+            return polyglue::Status::Ok;
         } catch (const polyglue::RuntimeError& error) {
-            return polyglue::StatusCode::code(error.status());
+            return error.status();
         } catch (...) {
-            return POLYGLUE_INTERNAL_ERROR;
+            return polyglue::Status::InternalError;
         }
     }
 };

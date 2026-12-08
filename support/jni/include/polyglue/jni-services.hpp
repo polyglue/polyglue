@@ -13,87 +13,87 @@ namespace polyglue::jni {
 // The JNI side of the generated Kotlin service functions. Each one works on the slot named by a generated key.
 class Services {
    public:
-    static polyglue_status context(JNIEnv* env, jlongArray output) noexcept {
+    static Status context(JNIEnv* env, jlongArray output) noexcept {
         if (!Values::matches<4>(env, output)) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
-        polyglue_token token{};
+        abi::Token token{};
         const auto status = polyglue_runtime_context(&token);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
-        return Values::writeToken(env, output, token) ? POLYGLUE_OK : POLYGLUE_INVALID_ARGUMENT;
+        return Values::writeToken(env, output, token) ? Status::Ok : Status::InvalidArgument;
     }
 
-    static polyglue_status set(JNIEnv* env, polyglue_service_key key, jlongArray owner) noexcept {
-        polyglue_token provider{};
-        return Values::readToken(env, owner, provider) ? polyglue_service_set(key, provider) : POLYGLUE_INVALID_ARGUMENT;
+    static Status set(JNIEnv* env, abi::ServiceKey key, jlongArray owner) noexcept {
+        abi::Token provider{};
+        return Values::readToken(env, owner, provider) ? polyglue_service_set(key, provider) : Status::InvalidArgument;
     }
 
-    static polyglue_status get(JNIEnv* env, polyglue_service_key key, jlongArray owner) noexcept {
+    static Status get(JNIEnv* env, abi::ServiceKey key, jlongArray owner) noexcept {
         if (!Values::matches<4>(env, owner)) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
-        polyglue_token token{};
+        abi::Token token{};
         const auto status = polyglue_service_get(key, &token);
-        return status == POLYGLUE_OK ? Values::publishOwner(env, owner, token) : status;
+        return status == Status::Ok ? Values::publishOwner(env, owner, token) : status;
     }
 
-    static polyglue_status contains(JNIEnv* env, polyglue_service_key key, jintArray present) noexcept {
+    static Status contains(JNIEnv* env, abi::ServiceKey key, jintArray present) noexcept {
         if (present == nullptr || env->GetArrayLength(present) != 1) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         std::uint8_t found = 0;
         const auto status = polyglue_service_contains(key, &found);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         const jint value = found;
         env->SetIntArrayRegion(present, 0, 1, &value);
-        return env->ExceptionCheck() ? POLYGLUE_INVALID_ARGUMENT : POLYGLUE_OK;
+        return env->ExceptionCheck() ? Status::InvalidArgument : Status::Ok;
     }
 
-    static polyglue_status observe(JNIEnv* env, polyglue_service_key key, jobject observer, jlongArray observation) noexcept {
-        polyglue_token scope{};
+    static Status observe(JNIEnv* env, abi::ServiceKey key, jobject observer, jlongArray observation) noexcept {
+        abi::Token scope{};
 
         if (!Values::matches<4>(env, observation)) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         auto status = polyglue_runtime_context(&scope);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
-        polyglue_notification notification{};
+        abi::Notification notification{};
         status = ServiceObserver::create(env, observer, notification);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
-        polyglue_token token{};
+        abi::Token token{};
         status = polyglue_service_observe(scope, key, &notification, &token);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             ServiceObserver::discard(notification);
             return status;
         }
 
         if (!Values::writeToken(env, observation, token)) {
             (void)polyglue_service_observation_close(token);
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 };
 

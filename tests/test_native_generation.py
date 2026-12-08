@@ -546,7 +546,7 @@ def test_objc_value_lists_use_foundation_types_and_scoped_native_storage(tmp_pat
     assert "options.switches = @[@YES, @NO, @YES];" in numeric
     assert "polyglue::ObjcScalarLists::equalFloats<float>" in numeric
     assert "polyglue::ObjcScalarLists::hashFloats<double>" in numeric
-    assert "read<uint64_t, false>(owner, POLYGLUE_LIST_U64)" in internal
+    assert "read<uint64_t, false>(owner, ::polyglue::abi::listU64)" in internal
 
 
 def test_kotlin_lists_use_collection_types_and_jni_byte_transport(tmp_path):
@@ -570,10 +570,10 @@ def test_kotlin_lists_use_collection_types_and_jni_byte_transport(tmp_path):
     assert "buffer.putLong(item.toLong())" in codecs
     assert "buffer.getLong().toULong()" in codecs
     bridge = (output / "arrays-kotlin.cpp").read_text(encoding="utf-8")
-    assert "readScalarArray<uint64_t>(offset + 1, POLYGLUE_LIST_U64" in bridge
-    assert "writeScalarArray<double>(0, POLYGLUE_LIST_F64" in bridge
-    assert "references.readList(offset + 1, POLYGLUE_LIST_BYTES" in bridge
-    assert "outputValues.writeList(0, POLYGLUE_LIST_UTF8" in bridge
+    assert "readScalarArray<uint64_t>(offset + 1, ::polyglue::abi::listU64" in bridge
+    assert "writeScalarArray<double>(0, ::polyglue::abi::listF64" in bridge
+    assert "references.readList(offset + 1, ::polyglue::abi::listBytes" in bridge
+    assert "outputValues.writeList(0, ::polyglue::abi::listUtf8" in bridge
 
 
 def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
@@ -599,10 +599,10 @@ def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
     assert "outputValues.readValueList(0, false)" in js
     assert 'inputValues.writeScalarList(0, polyglueArg1, "BigUint64Array", (item) => requireInteger(item, 64, false), PolyGlueStatus.InvalidArgument)' in js
     bridge = (output / "web-preferences-wasm.cpp").read_text(encoding="utf-8")
-    assert "inputValues->array<uint64_t>(0, POLYGLUE_LIST_U64, view)" in bridge
-    assert "outputValues->copyArray<uint64_t>(0, POLYGLUE_LIST_U64, value)" in bridge
-    assert "lists.read(0, POLYGLUE_LIST_UTF8, view)" in bridge
-    assert "outputValues->copyList(0, POLYGLUE_LIST_BYTES, value)" in bridge
+    assert "inputValues->array<uint64_t>(0, ::polyglue::abi::listU64, view)" in bridge
+    assert "outputValues->copyArray<uint64_t>(0, ::polyglue::abi::listU64, value)" in bridge
+    assert "lists.read(0, ::polyglue::abi::listUtf8, view)" in bridge
+    assert "outputValues->copyList(0, ::polyglue::abi::listBytes, value)" in bridge
 
 
 def test_dart_lists_use_native_types_in_records_calls_and_results(tmp_path):
@@ -624,8 +624,8 @@ def test_dart_lists_use_native_types_in_records_calls_and_results(tmp_path):
     assert "Future<Result<ListRecording, List<Uint8List>>> transfer(String label, ListRecording? input);" in api
     source = (output / "arrays-dart.cpp").read_text(encoding="utf-8")
     assert "polyglue::detail::ListViews lists(inputValues);" in source
-    assert "references->packList(offset + 1, POLYGLUE_LIST_BYTES, " in source
-    assert "outputValues->copyArray<uint8_t>(0, POLYGLUE_LIST_U8, value)" in source
+    assert "references->packList(offset + 1, ::polyglue::abi::listBytes, " in source
+    assert "outputValues->copyArray<uint8_t>(0, ::polyglue::abi::listU8, value)" in source
 
 
 def test_swift_scalar_lists_use_native_arrays_and_preserve_distinct_scalar_kinds(tmp_path):

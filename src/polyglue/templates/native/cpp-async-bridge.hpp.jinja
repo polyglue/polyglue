@@ -1,9 +1,9 @@
-extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.function }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
+extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.function }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
     auto& provider = *static_cast<polyglue_holder_{{ interface.c_name }}*>(cookie)->provider;
-    const auto submit = [](polyglue_token ticket, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
+    const auto submit = [](::polyglue::abi::Token ticket, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
 {% if operation.result.captures_list or operation.result.captures_providers %}
-        polyglue_error_details* details = nullptr;
-        polyglue_status failure;
+        ::polyglue::abi::ErrorDetails* details = nullptr;
+        ::polyglue::Status failure;
 
         try {
 {% if operation.result.captures_list %}
@@ -20,7 +20,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.fun
         }
 
         const auto status = details != nullptr ? {{ operation.async_prefix }}_fail_details(ticket, details) : {{ operation.async_prefix }}_fail(ticket, failure);
-        return status == POLYGLUE_OK ? failure : status;
+        return status == ::polyglue::Status::Ok ? failure : status;
 {% else %}
         return {{ operation.async_prefix }}_complete(ticket{% if operation.result.c_name != "void" %}, {{ to_c(operation.result, "*value") }}{% endif %});
 {% endif %}
@@ -40,5 +40,5 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.fun
         // The completion owner reports an unfinished provider call when execution ends.
     }
 
-    return POLYGLUE_OK;
+    return ::polyglue::Status::Ok;
 }

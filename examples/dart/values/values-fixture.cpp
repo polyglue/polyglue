@@ -14,14 +14,14 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_r
     const auto output = polyglue::detail::ByteValues::create(1);
 
     if (!input || !output) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return polyglue::Status::ResourceExhausted;
     }
 
     const std::array<std::uint8_t, 2> invalidUtf8{0xc0, 0x80};
-    polyglue_token owner{};
+    polyglue::abi::Token owner{};
     const auto found = get_value_store_service(&owner);
 
-    if (found != POLYGLUE_OK) {
+    if (found != polyglue::Status::Ok) {
         return found;
     }
 
@@ -32,8 +32,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_r
     const auto invalid = polyglue_dart_invoke_messages_store_text(attachment, &owner, &arguments, input.get(), &result, output.get(), nullptr);
     const auto released = polyglue_provider_release(owner);
 
-    if (borrowed != POLYGLUE_OK || missing != POLYGLUE_INVALID_ARGUMENT || invalid != POLYGLUE_INVALID_ARGUMENT || output->has(0)) {
-        return POLYGLUE_INTERNAL_ERROR;
+    if (borrowed != polyglue::Status::Ok || missing != polyglue::Status::InvalidArgument || invalid != polyglue::Status::InvalidArgument || output->has(0)) {
+        return polyglue::Status::InternalError;
     }
 
     return released;

@@ -17,7 +17,7 @@ class Notification {
         reset();
     }
 
-    void accept(polyglue_notification& notification) noexcept {
+    void accept(abi::Notification& notification) noexcept {
         storedValue = std::exchange(notification, {});
     }
 
@@ -42,7 +42,7 @@ class Notification {
     }
 
    private:
-    polyglue_notification storedValue{};
+    abi::Notification storedValue{};
 };
 
 }  // namespace polyglue

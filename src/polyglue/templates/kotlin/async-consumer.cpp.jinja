@@ -1,25 +1,25 @@
 
-static polyglue_status deliver_{{ operation.function }}(polyglue_jni::AsyncConsumer& consumer, JNIEnv* env, polyglue_token operation, polyglue_error_details** details) noexcept {
+static ::polyglue::Status deliver_{{ operation.function }}(polyglue::jni::AsyncConsumer& consumer, JNIEnv* env, ::polyglue::abi::Token operation, ::polyglue::abi::ErrorDetails** details) noexcept {
     struct Materializer {
-        polyglue_jni::AsyncConsumer& consumer;
+        polyglue::jni::AsyncConsumer& consumer;
         JNIEnv* env;
     };
 
     Materializer materializer{consumer, env};
-    const auto decode = [](void* cookie, polyglue_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> polyglue_status {
+    const auto decode = [](void* cookie, ::polyglue::abi::Token{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::Status {
         const auto& target = *static_cast<Materializer*>(cookie);
         std::array<jlong, {{ output_width }}> words{};
-        const auto copy = [&]([[maybe_unused]] polyglue_jni::ByteArrays& bytes) noexcept -> polyglue_status {
+        const auto copy = [&]([[maybe_unused]] polyglue::jni::ByteArrays& bytes) noexcept -> ::polyglue::Status {
 {% if output_width %}
 {{ write_value(operation.result, "value", "words.data()", 0, "bytes", retain=operation.result.interface) | trim | indent(12, first=true) }}
 {% endif %}
-            return POLYGLUE_OK;
+            return ::polyglue::Status::Ok;
         };
 {% if operation.result.interface %}
         const auto delivered = target.consumer.materialize(target.env, words, {{ output_refs }}, copy);
 
         // The operation keeps its own result, so Kotlin adopts a retained reference, which is released here when it never reaches Kotlin.
-        if (delivered != POLYGLUE_OK) {
+        if (delivered != ::polyglue::Status::Ok) {
 {{ release_value(operation.result, "words", 0) | trim | indent(12, first=true) }}
         }
 
@@ -31,27 +31,27 @@ static polyglue_status deliver_{{ operation.function }}(polyglue_jni::AsyncConsu
     return polyglue_private_{{ operation.async_prefix }}_deliver(operation, decode, &materializer, details);
 }
 
-static polyglue_status start_{{ operation.function }}(JNIEnv* env, polyglue_token context, polyglue_token owner, polyglue_token cancellation, jlongArray arguments, jobjectArray argumentBytes, jobject callback) noexcept {
+static ::polyglue::Status start_{{ operation.function }}(JNIEnv* env, ::polyglue::abi::Token context, ::polyglue::abi::Token owner, ::polyglue::abi::Token cancellation, jlongArray arguments, jobjectArray argumentBytes, jobject callback) noexcept {
     std::array<jlong, {{ input_width }}> input{};
 
-    if (!polyglue_jni::Values::read(env, arguments, input) || !polyglue_jni::ByteArrays::matches(env, argumentBytes, {{ input_refs }})) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (!polyglue::jni::Values::read(env, arguments, input) || !polyglue::jni::ByteArrays::matches(env, argumentBytes, {{ input_refs }})) {
+        return ::polyglue::Status::InvalidArgument;
     }
 
-{{ decode_arguments(fields, input_slots, input_width) }}    polyglue_jni::AsyncConsumer* consumer = nullptr;
-    const auto created = polyglue_jni::AsyncConsumer::create(env, callback, deliver_{{ operation.function }}, consumer);
+{{ decode_arguments(fields, input_slots, input_width) }}    polyglue::jni::AsyncConsumer* consumer = nullptr;
+    const auto created = polyglue::jni::AsyncConsumer::create(env, callback, deliver_{{ operation.function }}, consumer);
 
-    if (created != POLYGLUE_OK) {
+    if (created != ::polyglue::Status::Ok) {
         return created;
     }
 
-    polyglue_token operation{};
+    ::polyglue::abi::Token operation{};
     const auto started = {{ operation.async_prefix }}_observing(context, owner, cancellation{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
 
-    if (started != POLYGLUE_OK) {
-        polyglue_jni::AsyncConsumer::discard(env, consumer);
+    if (started != ::polyglue::Status::Ok) {
+        polyglue::jni::AsyncConsumer::discard(env, consumer);
         return started;
     }
 
-    return polyglue_jni::AsyncConsumer::watch(env, consumer, operation);
+    return polyglue::jni::AsyncConsumer::watch(env, consumer, operation);
 }

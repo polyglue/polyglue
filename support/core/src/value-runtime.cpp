@@ -4,7 +4,7 @@
 
 namespace polyglue {
 
-Status Runtime::captureValue(detail::Token scope, polyglue_value_kind kind, std::uint64_t size, ValueCapture capture, const void* input, detail::Token& owner) {
+Status Runtime::captureValue(detail::Token scope, abi::ValueKind kind, std::uint64_t size, ValueCapture capture, const void* input, detail::Token& owner) {
     std::shared_ptr<Provider> invocation;
     std::shared_ptr<AsyncOperation> delivery;
     std::shared_ptr<ValueBuffer> value;
@@ -84,7 +84,7 @@ Status Runtime::captureValue(detail::Token scope, polyglue_value_kind kind, std:
     return Status::Ok;
 }
 
-Status Runtime::readValue(detail::Token owner, polyglue_value_kind kind, polyglue_value_reader reader, void* cookie) {
+Status Runtime::readValue(detail::Token owner, abi::ValueKind kind, abi::ValueReader reader, void* cookie) {
     std::shared_ptr<ValueBuffer> value;
 
     {
@@ -100,7 +100,7 @@ Status Runtime::readValue(detail::Token owner, polyglue_value_kind kind, polyglu
         return Status::InvalidDescriptor;
     }
 
-    return StatusCode::from(reader(cookie, value->view()));
+    return reader(cookie, value->view());
 }
 
 Status Runtime::releaseValue(detail::Token owner) {

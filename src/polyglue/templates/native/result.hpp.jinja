@@ -2,8 +2,8 @@
 {% set type = qualified(result) %}
 {% set has_success = success.c_name != "void" %}
 template <>
-struct Conversion<{{ result.c_name }}> {
-    static {{ result.c_name }} toNative(const {{ type }}& value{% if result.captures_list %}, ::polyglue::detail::ListValue& listValues{% endif %}{% if result.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
+struct Conversion<{{ result.c_name | cpp_abi }}> {
+    static {{ result.c_name | cpp_abi }} toNative(const {{ type }}& value{% if result.captures_list %}, ::polyglue::detail::ListValue& listValues{% endif %}{% if result.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
         if (value.isSuccess()) {
             return {{ result.c_name }}_success({% if has_success %}{{ to_c(success, "value.value()") }}{% endif %});
         }
@@ -12,7 +12,7 @@ struct Conversion<{{ result.c_name }}> {
     }
 
     {% for owned in (false, true) %}
-    static {{ type }} {{ "fromOwned" if owned else "fromNative" }}(const {{ result.owned_name if owned else result.c_name }}& value) {
+    static {{ type }} {{ "fromOwned" if owned else "fromNative" }}(const {{ (result.owned_name if owned else result.c_name) | cpp_abi }}& value) {
         if (value.tag == 0) {
             return {{ type }}::success({% if has_success %}{{ from_c(success, "value.payload.success", owned=owned) }}{% endif %});
         }

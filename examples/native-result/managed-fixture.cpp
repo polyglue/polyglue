@@ -2,11 +2,11 @@
 
 #include <memory>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 
-#include "login-provider.hpp"
 #include "auth.hpp"
+#include "login-provider.hpp"
 
 namespace auth::sample {
 
@@ -47,9 +47,9 @@ class Exports {
 }  // namespace auth::sample
 
 extern "C" polyglue_status polyglue_result_fixture_set_service(void) {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(auth::sample::Exports::resultFixtureSetService));
+    return polyglue::StatusGuard::run(auth::sample::Exports::resultFixtureSetService);
 }
 
 extern "C" polyglue_status polyglue_result_fixture_verify_service(void) {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(auth::sample::Exports::resultFixtureVerifyService));
+    return polyglue::StatusGuard::run(auth::sample::Exports::resultFixtureVerifyService);
 }

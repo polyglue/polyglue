@@ -15,20 +15,20 @@ class ExecutorAffinityTest {
     static inline thread_local int allocationsBeforeFailure = -1;
 
 #define CHECK(condition)                                                                 \
-        do {                                                                                 \
-            if (!(condition)) {                                                              \
-                std::fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); \
-                std::abort();                                                                \
-            }                                                                                \
-        } while (0)
+    do {                                                                                 \
+        if (!(condition)) {                                                              \
+            std::fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); \
+            std::abort();                                                                \
+        }                                                                                \
+    } while (0)
 
     // A test scheduler owns accepted tasks and abandons every task it never ran when it is destroyed.
     struct Scheduler {
         std::thread::id thread = std::this_thread::get_id();
-        std::vector<polyglue_task> queued;
+        std::vector<abi::Task> queued;
         bool accepting = true;
         int destroys = 0;
-        polyglue_token other{};
+        abi::Token other{};
     };
 
     static inline int runs = 0;
@@ -38,15 +38,15 @@ class ExecutorAffinityTest {
         return static_cast<Scheduler*>(cookie)->thread == std::this_thread::get_id() ? 1 : 0;
     }
 
-    static polyglue_status POLYGLUE_CALL submit(void* cookie, polyglue_task task) {
+    static Status POLYGLUE_CALL submit(void* cookie, abi::Task task) {
         auto& scheduler = *static_cast<Scheduler*>(cookie);
 
         if (!scheduler.accepting) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         scheduler.queued.push_back(task);
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     static void POLYGLUE_CALL destroy(void* cookie) {
@@ -56,7 +56,7 @@ class ExecutorAffinityTest {
 
         // The runtime destroys executors outside its lock, so a destroy callback may call back into it.
         if (scheduler.other.ticket != 0) {
-            CHECK(polyglue_attachment_is_current(scheduler.other, polyglue_bytes_view{reinterpret_cast<const uint8_t*>(owner.data()), owner.size()}, &current) == POLYGLUE_OK);
+            CHECK(polyglue_attachment_is_current(scheduler.other, abi::BytesView{reinterpret_cast<const uint8_t*>(owner.data()), owner.size()}, &current) == Status::Ok);
         }
 
         for (const auto task : scheduler.queued) {
@@ -75,43 +75,43 @@ class ExecutorAffinityTest {
         ++abandons;
     }
 
-    static polyglue_executor executor(Scheduler& scheduler) {
-        return polyglue_executor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, &scheduler, isCurrent, submit, destroy};
+    static abi::Executor executor(Scheduler& scheduler) {
+        return abi::Executor{{abi::abiVersion, sizeof(abi::Executor)}, &scheduler, isCurrent, submit, destroy};
     }
 
-    static polyglue_bytes_view name(std::string_view text) {
-        return polyglue_bytes_view{reinterpret_cast<const uint8_t*>(text.data()), text.size()};
+    static abi::BytesView name(std::string_view text) {
+        return abi::BytesView{reinterpret_cast<const uint8_t*>(text.data()), text.size()};
     }
 
-    static constexpr polyglue_abi_header table{POLYGLUE_ABI_VERSION, sizeof(polyglue_abi_header)};
-    static constexpr polyglue_contract_id contract{{41}};
+    static constexpr abi::AbiHeader table{abi::abiVersion, sizeof(abi::AbiHeader)};
+    static constexpr abi::ContractId contract{{41}};
 
     static void POLYGLUE_CALL destroyProvider(void*) {}
 
     static void testWrongDomainSyncCallsFailBeforeEntry() {
         Scheduler owner;
         const auto ownerExecutor = executor(owner);
-        polyglue_token context{};
-        polyglue_token attachment{};
-        polyglue_token provider{};
-        polyglue_provider_call call{};
-        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
-        CHECK(polyglue_context_attach(context, &ownerExecutor, &attachment) == POLYGLUE_OK);
-        const polyglue_provider_descriptor descriptor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, contract, &table, nullptr, destroyProvider};
-        CHECK(polyglue_provider_create(attachment, &descriptor, &provider) == POLYGLUE_OK);
+        abi::Token context{};
+        abi::Token attachment{};
+        abi::Token provider{};
+        abi::ProviderCall call{};
+        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
+        CHECK(polyglue_context_attach(context, &ownerExecutor, &attachment) == Status::Ok);
+        const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, nullptr, destroyProvider};
+        CHECK(polyglue_provider_create(attachment, &descriptor, &provider) == Status::Ok);
 
         std::thread foreign([provider] {
-            polyglue_provider_call rejected{};
-            CHECK(polyglue_provider_enter(provider, contract, sizeof(table), &rejected, nullptr) == POLYGLUE_WRONG_EXECUTOR && rejected.pin.ticket == 0);
+            abi::ProviderCall rejected{};
+            CHECK(polyglue_provider_enter(provider, contract, sizeof(table), &rejected, nullptr) == Status::WrongExecutor && rejected.pin.ticket == 0);
         });
         foreign.join();
 
-        CHECK(polyglue_provider_enter(provider, contract, sizeof(table), &call, nullptr) == POLYGLUE_OK);
-        CHECK(polyglue_provider_leave(call.pin) == POLYGLUE_OK);
-        CHECK(polyglue_provider_release(provider) == POLYGLUE_OK);
-        CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-        CHECK(polyglue_attachment_release(attachment) == POLYGLUE_OK && owner.destroys == 1);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK(polyglue_provider_enter(provider, contract, sizeof(table), &call, nullptr) == Status::Ok);
+        CHECK(polyglue_provider_leave(call.pin) == Status::Ok);
+        CHECK(polyglue_provider_release(provider) == Status::Ok);
+        CHECK(polyglue_context_close(context) == Status::DrainPending);
+        CHECK(polyglue_attachment_release(attachment) == Status::Ok && owner.destroys == 1);
+        CHECK(polyglue_context_release(context) == Status::Ok);
     }
 
     static void testBindingsResolvePerAttachmentAndOwnAcceptedTasks() {
@@ -125,48 +125,48 @@ class ExecutorAffinityTest {
         const auto secondExecutor = executor(secondOwner);
         const auto workerExecutor = executor(worker);
         const auto refusingExecutor = executor(refusing);
-        polyglue_token context{};
-        polyglue_token first{};
-        polyglue_token second{};
+        abi::Token context{};
+        abi::Token first{};
+        abi::Token second{};
         uint8_t current = 9;
-        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
-        CHECK(polyglue_context_attach(context, &firstExecutor, &first) == POLYGLUE_OK);
-        CHECK(polyglue_context_attach(context, &secondExecutor, &second) == POLYGLUE_OK);
+        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
+        CHECK(polyglue_context_attach(context, &firstExecutor, &first) == Status::Ok);
+        CHECK(polyglue_context_attach(context, &secondExecutor, &second) == Status::Ok);
         worker.other = second;
 
-        CHECK(polyglue_attachment_is_current(first, name("owner"), &current) == POLYGLUE_OK && current == 1);
-        CHECK(polyglue_attachment_is_current(second, name("owner"), &current) == POLYGLUE_OK && current == 0);
-        CHECK(polyglue_attachment_is_current(first, name("main"), &current) == POLYGLUE_UNAVAILABLE_PLATFORM && current == 0);
-        CHECK(polyglue_attachment_bind_executor(first, name("main"), &workerExecutor) == POLYGLUE_OK);
-        CHECK(polyglue_attachment_is_current(first, name("main"), &current) == POLYGLUE_OK && current == 1);
-        CHECK(polyglue_attachment_is_current(second, name("main"), &current) == POLYGLUE_UNAVAILABLE_PLATFORM);
-        CHECK(polyglue_attachment_is_current(first, name("missing"), &current) == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(polyglue_attachment_bind_executor(first, name("main"), &workerExecutor) == POLYGLUE_INVALID_STATE);
-        CHECK(polyglue_attachment_bind_executor(first, name("owner"), &workerExecutor) == POLYGLUE_INVALID_STATE);
-        CHECK(polyglue_attachment_bind_executor(first, name("Main"), &workerExecutor) == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(polyglue_attachment_bind_executor(first, name("9lives"), &workerExecutor) == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(polyglue_attachment_bind_executor(first, polyglue_bytes_view{nullptr, 4}, &workerExecutor) == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(polyglue_attachment_bind_executor(second, name("io-pool_2"), &refusingExecutor) == POLYGLUE_OK);
+        CHECK(polyglue_attachment_is_current(first, name("owner"), &current) == Status::Ok && current == 1);
+        CHECK(polyglue_attachment_is_current(second, name("owner"), &current) == Status::Ok && current == 0);
+        CHECK(polyglue_attachment_is_current(first, name("main"), &current) == Status::UnavailablePlatform && current == 0);
+        CHECK(polyglue_attachment_bind_executor(first, name("main"), &workerExecutor) == Status::Ok);
+        CHECK(polyglue_attachment_is_current(first, name("main"), &current) == Status::Ok && current == 1);
+        CHECK(polyglue_attachment_is_current(second, name("main"), &current) == Status::UnavailablePlatform);
+        CHECK(polyglue_attachment_is_current(first, name("missing"), &current) == Status::InvalidArgument);
+        CHECK(polyglue_attachment_bind_executor(first, name("main"), &workerExecutor) == Status::InvalidState);
+        CHECK(polyglue_attachment_bind_executor(first, name("owner"), &workerExecutor) == Status::InvalidState);
+        CHECK(polyglue_attachment_bind_executor(first, name("Main"), &workerExecutor) == Status::InvalidArgument);
+        CHECK(polyglue_attachment_bind_executor(first, name("9lives"), &workerExecutor) == Status::InvalidArgument);
+        CHECK(polyglue_attachment_bind_executor(first, abi::BytesView{nullptr, 4}, &workerExecutor) == Status::InvalidArgument);
+        CHECK(polyglue_attachment_bind_executor(second, name("io-pool_2"), &refusingExecutor) == Status::Ok);
 
-        const polyglue_task task{nullptr, run, abandon};
-        CHECK(polyglue_attachment_submit(first, name("main"), task) == POLYGLUE_OK && worker.queued.size() == 1);
-        CHECK(polyglue_attachment_submit(first, name("main"), task) == POLYGLUE_OK && worker.queued.size() == 2);
+        const abi::Task task{nullptr, run, abandon};
+        CHECK(polyglue_attachment_submit(first, name("main"), task) == Status::Ok && worker.queued.size() == 1);
+        CHECK(polyglue_attachment_submit(first, name("main"), task) == Status::Ok && worker.queued.size() == 2);
         worker.queued.front().run(worker.queued.front().data);
         worker.queued.erase(worker.queued.begin());
-        CHECK(polyglue_attachment_submit(second, name("io-pool_2"), task) == POLYGLUE_SCHEDULER_REJECTED);
+        CHECK(polyglue_attachment_submit(second, name("io-pool_2"), task) == Status::SchedulerRejected);
         task.abandon(task.data);
-        CHECK(polyglue_attachment_submit(first, name("main"), polyglue_task{nullptr, nullptr, abandon}) == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(polyglue_attachment_submit(first, name("main"), abi::Task{nullptr, nullptr, abandon}) == Status::InvalidArgument);
 
-        CHECK(polyglue_attachment_close(first) == POLYGLUE_OK);
-        CHECK(polyglue_attachment_submit(first, name("main"), task) == POLYGLUE_CLOSED_ATTACHMENT);
-        CHECK(polyglue_attachment_bind_executor(first, name("late"), &workerExecutor) == POLYGLUE_CLOSED_ATTACHMENT);
-        CHECK(polyglue_attachment_release(first) == POLYGLUE_OK);
+        CHECK(polyglue_attachment_close(first) == Status::Ok);
+        CHECK(polyglue_attachment_submit(first, name("main"), task) == Status::ClosedAttachment);
+        CHECK(polyglue_attachment_bind_executor(first, name("late"), &workerExecutor) == Status::ClosedAttachment);
+        CHECK(polyglue_attachment_release(first) == Status::Ok);
         CHECK(firstOwner.destroys == 1 && worker.destroys == 1);
         CHECK(runs == 1 && abandons == 2);
 
-        CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-        CHECK(polyglue_attachment_release(second) == POLYGLUE_OK && secondOwner.destroys == 1 && refusing.destroys == 1);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK(polyglue_context_close(context) == Status::DrainPending);
+        CHECK(polyglue_attachment_release(second) == Status::Ok && secondOwner.destroys == 1 && refusing.destroys == 1);
+        CHECK(polyglue_context_release(context) == Status::Ok);
     }
 
     static void testInvalidExecutorsAndFailedBindsKeepCallerOwnership() {
@@ -174,31 +174,31 @@ class ExecutorAffinityTest {
         Scheduler named;
         const auto ownerExecutor = executor(owner);
         auto invalid = executor(owner);
-        polyglue_token context{};
-        polyglue_token attachment{};
-        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
+        abi::Token context{};
+        abi::Token attachment{};
+        CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
         invalid.submit = nullptr;
-        CHECK(polyglue_context_attach(context, &invalid, &attachment) == POLYGLUE_INVALID_DESCRIPTOR);
+        CHECK(polyglue_context_attach(context, &invalid, &attachment) == Status::InvalidDescriptor);
         invalid = executor(owner);
-        invalid.header.abiVersion = POLYGLUE_ABI_VERSION + 1;
-        CHECK(polyglue_context_attach(context, &invalid, &attachment) == POLYGLUE_INCOMPATIBLE_ABI);
-        CHECK(polyglue_context_attach(context, nullptr, &attachment) == POLYGLUE_INVALID_DESCRIPTOR);
-        CHECK(polyglue_context_attach(context, &ownerExecutor, &attachment) == POLYGLUE_OK);
+        invalid.header.abiVersion = abi::abiVersion + 1;
+        CHECK(polyglue_context_attach(context, &invalid, &attachment) == Status::IncompatibleAbi);
+        CHECK(polyglue_context_attach(context, nullptr, &attachment) == Status::InvalidDescriptor);
+        CHECK(polyglue_context_attach(context, &ownerExecutor, &attachment) == Status::Ok);
 
         const auto namedExecutor = executor(named);
-        polyglue_status bound = POLYGLUE_RESOURCE_EXHAUSTED;
+        Status bound = Status::ResourceExhausted;
 
-        for (int failure = 0; bound == POLYGLUE_RESOURCE_EXHAUSTED; ++failure) {
+        for (int failure = 0; bound == Status::ResourceExhausted; ++failure) {
             allocationsBeforeFailure = failure;
             bound = polyglue_attachment_bind_executor(attachment, name("background-renderer-pool"), &namedExecutor);
             allocationsBeforeFailure = -1;
-            CHECK(bound == POLYGLUE_OK || named.destroys == 0);
+            CHECK(bound == Status::Ok || named.destroys == 0);
         }
 
-        CHECK(bound == POLYGLUE_OK);
-        CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-        CHECK(polyglue_attachment_release(attachment) == POLYGLUE_OK && owner.destroys == 1 && named.destroys == 1);
-        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+        CHECK(bound == Status::Ok);
+        CHECK(polyglue_context_close(context) == Status::DrainPending);
+        CHECK(polyglue_attachment_release(attachment) == Status::Ok && owner.destroys == 1 && named.destroys == 1);
+        CHECK(polyglue_context_release(context) == Status::Ok);
     }
 };
 

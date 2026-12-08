@@ -1,3 +1,5 @@
+#include "telemetry.hpp"
+
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -5,8 +7,6 @@
 #include <thread>
 #include <utility>
 #include <vector>
-
-#include "telemetry.hpp"
 
 namespace app::telemetry::example {
 
@@ -114,7 +114,7 @@ class CppSensor final : public app::telemetry::Sensor {
                 }
             }
         } catch (const polyglue::RuntimeError& error) {
-            return static_cast<int32_t>(polyglue::StatusCode::code(error.status()));
+            return static_cast<int32_t>(error.status());
         }
     }
 

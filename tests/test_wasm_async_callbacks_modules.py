@@ -33,7 +33,7 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     assert "refuse(): globalThis.Promise<void>;" in types
     assert "deliver(parcel: Parcel): globalThis.Promise<string>;" in types
     assert 'extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_tasks_post_office_twice(std::uint32_t owner, std::uint32_t arguments, std::uint32_t inputHandle, std::uint32_t pending, std::uint32_t key) {' in cpp
-    assert "return started == POLYGLUE_OK ? polyglue_wasm::AsyncWatch::start(operation, pending, key) : started;" in cpp
+    assert "return started == ::polyglue::Status::Ok ? polyglue::wasm::AsyncWatch::start(operation, pending, key) : started;" in cpp
     assert "return polyglue_private_tasks_post_office_twice_deliver(token, materialize, &delivery, details);" in cpp
     assert "#include <polyglue/wasm-async.hpp>" in cpp
 
@@ -45,7 +45,7 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     assert 'bridge.serve(input.subarray(2, 10), "_polyglue_wasm_finish_tasks_courier_deliver", 1, true, () => provider.deliver(polyglueArgument1), (value, output, outputValues) => {' in js
     assert "std::memcpy(input.data() + 2, &completion, sizeof(completion));" in cpp
     assert "std::memcpy(input.data() + 6, &execution, sizeof(execution));" in cpp
-    assert 'extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_tasks_courier_deliver(std::uint32_t tokens, std::uint32_t status, std::uint32_t result, std::uint32_t outputHandle) {' in cpp
+    assert 'extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_tasks_courier_deliver(std::uint32_t tokens, std::uint32_t outcome, std::uint32_t result, std::uint32_t outputHandle) {' in cpp
     assert "(void)tasks_courier_deliver_complete(completion, value);" in cpp
     assert "(void)tasks_courier_check_complete(completion);" in cpp
     assert "(void)polyglue_async_completion_release(completion);" in cpp

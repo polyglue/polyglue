@@ -49,7 +49,7 @@ Status Runtime::setService(const ServiceKey& key, detail::Token provider) {
             return Status::ClosedAttachment;
         }
 
-        const polyglue_abi_header* table = nullptr;
+        const abi::AbiHeader* table = nullptr;
         status = selectView(*target, key.contract, key.tableSize, table);
 
         if (status != Status::Ok) {
@@ -152,7 +152,7 @@ Status Runtime::notifyService(const ServiceKey& key) {
     return Status::Ok;
 }
 
-Status Runtime::observeService(detail::Token scope, const ServiceKey& key, polyglue_notification& notification, detail::Token& observation) {
+Status Runtime::observeService(detail::Token scope, const ServiceKey& key, abi::Notification& notification, detail::Token& observation) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     std::shared_ptr<Attachment> attachment;
@@ -245,7 +245,7 @@ bool Runtime::isProcessContext(std::uint64_t context) const noexcept {
 }
 
 // A call through the empty slot of a service the IDL names an implementation for creates that implementation first. Only a call creates it, never a get or a contains, and the creator runs without the runtime lock.
-Status Runtime::createService(detail::Token owner, polyglue_error_details** details) {
+Status Runtime::createService(detail::Token owner, abi::ErrorDetails** details) {
     ServiceKey key;
 
     {
@@ -292,11 +292,11 @@ Status Runtime::createService(detail::Token owner, polyglue_error_details** deta
     return Status::InternalError;
 }
 
-void Runtime::publishCreation(polyglue_error_details** details, Status status, const std::string& identity, const std::string& message) {
-    const polyglue_bytes_view operation{reinterpret_cast<const std::uint8_t*>(identity.data()), identity.size()};
-    const polyglue_bytes_view phase{reinterpret_cast<const std::uint8_t*>("create"), 6};
-    const polyglue_bytes_view text{reinterpret_cast<const std::uint8_t*>(message.data()), message.size()};
-    polyglue_error_details_publish(details, StatusCode::code(status), operation, phase, text);
+void Runtime::publishCreation(abi::ErrorDetails** details, Status status, const std::string& identity, const std::string& message) {
+    const abi::BytesView operation{reinterpret_cast<const std::uint8_t*>(identity.data()), identity.size()};
+    const abi::BytesView phase{reinterpret_cast<const std::uint8_t*>("create"), 6};
+    const abi::BytesView text{reinterpret_cast<const std::uint8_t*>(message.data()), message.size()};
+    polyglue_error_details_publish(details, status, operation, phase, text);
 }
 
 Status Runtime::findCallable(detail::Token token, std::shared_ptr<Provider>& provider) const {

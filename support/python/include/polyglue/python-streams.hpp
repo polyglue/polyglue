@@ -12,6 +12,7 @@
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
+#include <polyglue/status-code.hpp>
 
 namespace polyglue::python {
 
@@ -20,20 +21,20 @@ class Streams {
    public:
     // Consumes the source ticket whether or not the subscription succeeds.
     static PyObject* subscribe(PyObject*, PyObject* argument) noexcept {
-        polyglue_token source{};
+        abi::Token source{};
 
         if (!Words::readToken(argument, source)) {
             return nullptr;
         }
 
-        polyglue_token subscription{};
+        abi::Token subscription{};
         auto status = polyglue_stream_subscribe(source, &subscription);
         const auto released = polyglue_stream_release(source);
 
-        if (status == POLYGLUE_OK && released != POLYGLUE_OK) {
+        if (status == Status::Ok && released != Status::Ok) {
             polyglue_stream_cancel(subscription);
             polyglue_stream_release(subscription);
-            subscription = polyglue_token{};
+            subscription = abi::Token{};
             status = released;
         }
 
@@ -49,54 +50,54 @@ class Streams {
     static PyObject* request(PyObject*, PyObject* arguments) noexcept {
         PyObject* words = nullptr;
         unsigned long long count = 0;
-        polyglue_token subscription{};
+        abi::Token subscription{};
 
         if (!PyArg_ParseTuple(arguments, "OK", &words, &count) || !Words::readToken(words, subscription)) {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_request(subscription, count));
+        return PyLong_FromUnsignedLong(StatusCode::code(polyglue_stream_request(subscription, count)));
     }
 
     // Calls the signal once when the subscription has an event. The notification keeps the signal alive and may fire on any thread, before the watch returns too.
     static PyObject* watch(PyObject*, PyObject* arguments) noexcept {
         PyObject* words = nullptr;
         PyObject* signal = nullptr;
-        polyglue_token subscription{};
+        abi::Token subscription{};
 
         if (!PyArg_ParseTuple(arguments, "OO", &words, &signal) || !Words::readToken(words, subscription)) {
             return nullptr;
         }
 
         Py_INCREF(signal);
-        polyglue_notification notification{signal, Streams::notify, Streams::forget};
+        abi::Notification notification{signal, Streams::notify, Streams::forget};
         const auto status = polyglue_stream_watch(subscription, &notification);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             Py_DECREF(signal);
         }
 
-        return PyLong_FromUnsignedLong(status);
+        return PyLong_FromUnsignedLong(StatusCode::code(status));
     }
 
     static PyObject* cancel(PyObject*, PyObject* argument) noexcept {
-        polyglue_token subscription{};
+        abi::Token subscription{};
 
         if (!Words::readToken(argument, subscription)) {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_cancel(subscription));
+        return PyLong_FromUnsignedLong(StatusCode::code(polyglue_stream_cancel(subscription)));
     }
 
     static PyObject* release(PyObject*, PyObject* argument) noexcept {
-        polyglue_token ticket{};
+        abi::Token ticket{};
 
         if (!Words::readToken(argument, ticket)) {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_stream_release(ticket));
+        return PyLong_FromUnsignedLong(StatusCode::code(polyglue_stream_release(ticket)));
     }
 
    private:

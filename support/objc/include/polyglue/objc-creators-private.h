@@ -14,13 +14,13 @@ class ObjcCreators {
     typedef BOOL (^Set)(id implementation, NSError *_Nullable *_Nullable error);
 
     // The generated glue declares each named class while the app binary loads. A declaration that cannot be recorded leaves the service without one, so its first call fails with MissingService.
-    static void declare(polyglue_service_key key, const char *implementation, polyglue_service_function create) noexcept;
+    static void declare(abi::ServiceKey key, const char *implementation, abi::ServiceFunction create) noexcept;
 
     // Looks the class up at run time, so the class lives in the app and the generated module never names it.
-    static polyglue_status create(polyglue_error_details *_Nullable *_Nullable details, const char *identity, const char *implementation, Protocol *protocol, Set set);
+    static Status create(abi::ErrorDetails *_Nullable *_Nullable details, const char *identity, const char *implementation, Protocol *protocol, Set set);
 
    private:
-    static polyglue_status fail(polyglue_status status, const char *identity, NSString *message, polyglue_error_details *_Nullable *_Nullable details);
+    static Status fail(Status status, const char *identity, NSString *message, abi::ErrorDetails *_Nullable *_Nullable details);
 };
 
 }  // namespace polyglue

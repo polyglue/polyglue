@@ -33,9 +33,9 @@ def test_kotlin_interfaces_inherit_natively_and_reach_every_inherited_operation(
     assert "if (value is polyglue.support.PolyGlueReference) {\n            return value.owner.transfer()" in named
 
     # The provider table embeds each base table, and the inherited operations use their own indices after the declared ones.
-    assert "{ {POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, { {POLYGLUE_ABI_VERSION, sizeof(zoo_named_table)}, provideZooDogZooNamedName, }, provideZooDogZooAnimalLegs, }," in glue
+    assert "{ {::polyglue::abi::abiVersion, sizeof(zoo_animal_table)}, { {::polyglue::abi::abiVersion, sizeof(zoo_named_table)}, provideZooDogZooNamedName, }, provideZooDogZooAnimalLegs, }," in glue
     assert "return provider->call(2, input, output" in glue
-    assert "case 2:\n            return polyglue_jni::Values::statusWord(JniBridge::consume_zoo_named_name(" in glue
+    assert "case 2:\n            return polyglue::jni::Values::statusWord(JniBridge::consume_zoo_named_name(" in glue
     assert "Java_app_zoo_DogBinding_nativeSupports" in glue and "polyglue_provider_supports(token, zoo_dog_contract(), sizeof(zoo_dog_table))" in glue
     assert "Java_app_zoo_NamedBinding_nativeSupports" not in glue
 

@@ -49,15 +49,15 @@ std::uint32_t ByteValueScope::create(std::uint32_t count) noexcept {
     }
 }
 
-polyglue_status ByteValueScope::release(std::uint32_t handle) noexcept {
+Status ByteValueScope::release(std::uint32_t handle) noexcept {
     const auto found = slots.find(handle);
 
     if (found == slots.end() || !found->second.owned) {
-        return POLYGLUE_STALE_HANDLE;
+        return Status::StaleHandle;
     }
 
     slots.erase(found);
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
 std::shared_ptr<detail::ByteValues> ByteValueScope::owning(std::uint32_t handle) noexcept {
@@ -91,13 +91,13 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_allocate(st
     auto* values = wasm::ByteValueScope::writable(handle);
 
     if (values == nullptr || !wasm::Values::valid(output, 8)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
-    polyglue_bytes_view view{};
+    polyglue::abi::BytesView view{};
     const auto status = values->allocate(index, size, view);
 
-    if (status == POLYGLUE_OK) {
+    if (status == polyglue::Status::Ok) {
         wasm::Values::writeView(output, view);
     }
 
@@ -108,9 +108,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_values_read(std::u
     const auto* values = wasm::ByteValueScope::readable(handle);
 
     if (values == nullptr || !values->has(index) || !wasm::Values::valid(output, 8)) {
-        return POLYGLUE_INVALID_DESCRIPTOR;
+        return polyglue::Status::InvalidDescriptor;
     }
 
     wasm::Values::writeView(output, values->view(index));
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }

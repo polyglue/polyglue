@@ -66,7 +66,7 @@ def test_wasm_lists_of_records_sets_and_maps_cross_packed_and_overloads_keep_the
     assert "readonly books: globalThis.ReadonlyArray<Book>;" in types and "readonly ratings: globalThis.ReadonlyMap<string, number>;" in types
     assert "merge(left: globalThis.ReadonlySet<bigint>, right: globalThis.ReadonlySet<bigint>): globalThis.ReadonlySet<bigint>;" in types
     assert "findByCode(code: number): string;" in types and "findByTitle(title: string): number;" in types and "find(" not in types
-    assert "static polyglue_status readChecksListBook(" in cpp and "static polyglue_status readChecksSetString(" in cpp
+    assert "static ::polyglue::Status readChecksListBook(" in cpp and "static ::polyglue::Status readChecksSetString(" in cpp
     assert "#include <polyglue/record-list-words.hpp>" in cpp
 
 

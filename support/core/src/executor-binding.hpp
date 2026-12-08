@@ -2,14 +2,15 @@
 #define POLYGLUE_EXECUTOR_BINDING_HPP
 
 #include <polyglue/executor.h>
-#include <polyglue/status-code.hpp>
+
+#include <polyglue/status.hpp>
 
 namespace polyglue {
 
 // A binding owns its executor only after publication, so a failed attach or bind leaves the executor with its caller.
 class ExecutorBinding {
    public:
-    explicit ExecutorBinding(polyglue_executor descriptor) noexcept : storedDescriptor(descriptor) {}
+    explicit ExecutorBinding(abi::Executor descriptor) noexcept : storedDescriptor(descriptor) {}
 
     ~ExecutorBinding() {
         if (storedAccepted && storedDescriptor.destroy != nullptr) {
@@ -22,10 +23,10 @@ class ExecutorBinding {
 
     void accept() noexcept { storedAccepted = true; }
     bool isCurrent() const noexcept { return storedDescriptor.isCurrent(storedDescriptor.cookie) != 0; }
-    Status submit(polyglue_task task) const noexcept { return StatusCode::from(storedDescriptor.submit(storedDescriptor.cookie, task)); }
+    Status submit(abi::Task task) const noexcept { return storedDescriptor.submit(storedDescriptor.cookie, task); }
 
    private:
-    polyglue_executor storedDescriptor;
+    abi::Executor storedDescriptor;
     bool storedAccepted = false;
 };
 

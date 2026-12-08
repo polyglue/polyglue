@@ -1,10 +1,10 @@
 #import <polyglue/objc-cancellation-private.h>
 
 @implementation PolyGlueObjcCancellationToken {
-    polyglue_token storedToken;
+    polyglue::abi::Token storedToken;
 }
 
-- (instancetype)initTakingToken:(polyglue_token)token {
+- (instancetype)initTakingToken:(polyglue::abi::Token)token {
     self = [super init];
     if (self != nil) {
         storedToken = token;
@@ -13,14 +13,14 @@
     return self;
 }
 
-- (polyglue_token)token {
+- (polyglue::abi::Token)token {
     return storedToken;
 }
 
 - (BOOL)isCancelled {
     uint8_t requested = 0;
     const auto status = polyglue_cancel_token_requested(storedToken, &requested);
-    return status != POLYGLUE_OK || requested != 0 ? YES : NO;
+    return status != polyglue::Status::Ok || requested != 0 ? YES : NO;
 }
 
 - (void)dealloc {
@@ -31,10 +31,10 @@
 
 namespace polyglue {
 
-PolyGlueObjcCancellationToken *ObjcCancellation::retain(polyglue_token token) {
-    polyglue_token retained{};
+PolyGlueObjcCancellationToken *ObjcCancellation::retain(abi::Token token) {
+    abi::Token retained{};
 
-    if (polyglue_cancel_token_retain(token, &retained) != POLYGLUE_OK) {
+    if (polyglue_cancel_token_retain(token, &retained) != Status::Ok) {
         return nil;
     }
 

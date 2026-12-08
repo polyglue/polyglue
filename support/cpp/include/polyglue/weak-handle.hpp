@@ -2,20 +2,20 @@
 #define POLYGLUE_WEAK_HANDLE_HPP
 
 #include <polyglue/abi.h>
-#include <polyglue/runtime-error.hpp>
-#include <polyglue/status-code.hpp>
 
 #include <exception>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
 
 namespace polyglue::detail {
 
 // Owns one weak ticket of the C ABI and releases it with the last copy of the reference that holds it.
 class WeakHandle {
    public:
-    explicit WeakHandle(polyglue_token weak) noexcept : storedWeak(weak) {}
+    explicit WeakHandle(abi::Token weak) noexcept : storedWeak(weak) {}
 
     ~WeakHandle() {
-        if (StatusCode::from(polyglue_weak_release(storedWeak)) != Status::Ok) {
+        if (polyglue_weak_release(storedWeak) != Status::Ok) {
             std::terminate();
         }
     }
@@ -23,10 +23,10 @@ class WeakHandle {
     WeakHandle(const WeakHandle&) = delete;
     WeakHandle& operator=(const WeakHandle&) = delete;
 
-    polyglue_token token() const noexcept { return storedWeak; }
+    abi::Token token() const noexcept { return storedWeak; }
 
    private:
-    polyglue_token storedWeak;
+    abi::Token storedWeak;
 };
 
 }  // namespace polyglue::detail

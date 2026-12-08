@@ -15,7 +15,7 @@ class WordReferences {
             return;
         }
 
-        const polyglue_token owner{{origin0, origin1}, context, ticket};
+        const abi::Token owner{{origin0, origin1}, context, ticket};
         (void)polyglue_provider_release(owner);
     }
 };

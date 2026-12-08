@@ -157,8 +157,8 @@ def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path)
     assert "private val polyglueBytes1 = `payload`.copyOf()" in model
     assert "get() = polyglueBytes1.copyOf()" in model
     assert "polyglue.support.encodeText(`label`, 1)" in binding
-    assert "references.write(offset + 0, POLYGLUE_VALUE_BYTES, value.payload)" in shim
-    assert "references.write(offset + 1, POLYGLUE_VALUE_UTF8, value.label)" in shim
+    assert "references.write(offset + 0, ::polyglue::abi::valueBytes, value.payload)" in shim
+    assert "references.write(offset + 1, ::polyglue::abi::valueUtf8, value.label)" in shim
 
 
 def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_path):
@@ -214,7 +214,7 @@ def test_kotlin_business_results_export_typed_branches_in_both_directions(tmp_pa
     assert "PolyGlueResult<Item, Rejection>" in interface
     assert "PolyGlueResult<kotlin.Unit, kotlin.String>" in interface
     assert "PolyGlueResult.Success(kotlin.Unit)" in results
-    assert "readDemoResult4ItemRejection(output.data(), 0, references, buffers.data(), POLYGLUE_INVALID_DESCRIPTOR, value)" in bridge
+    assert "readDemoResult4ItemRejection(output.data(), 0, references, buffers.data(), ::polyglue::Status::InvalidDescriptor, value)" in bridge
     assert "writeDemoResult4ItemRejection(value, words.data(), 0, bytes)" in bridge
     assert "writeDemoResult5Int32Int32(nativeResult, output.data(), 0, outputValues)" in bridge
     assert (kotlin / "support/kotlin/PolyGlueResult.kt").is_file()

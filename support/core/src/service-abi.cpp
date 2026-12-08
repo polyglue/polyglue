@@ -10,7 +10,7 @@
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_runtime_context(polyglue_token* context) {
     if (!polyglue::AbiBoundary::aligned(context)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *context = {};
@@ -22,7 +22,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_set(polyglue_service_k
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
     if (status != polyglue::Status::Ok) {
-        return polyglue::StatusCode::code(status);
+        return status;
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::setService, service, provider);
@@ -33,7 +33,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_clear(polyglue_service
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
     if (status != polyglue::Status::Ok) {
-        return polyglue::StatusCode::code(status);
+        return status;
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::clearService, service);
@@ -41,7 +41,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_clear(polyglue_service
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_get(polyglue_service_key key, polyglue_token* owner) {
     if (!polyglue::AbiBoundary::aligned(owner)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *owner = {};
@@ -49,7 +49,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_get(polyglue_service_k
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
     if (status != polyglue::Status::Ok) {
-        return polyglue::StatusCode::code(status);
+        return status;
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::getService, service, *owner);
@@ -57,7 +57,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_get(polyglue_service_k
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_contains(polyglue_service_key key, uint8_t* present) {
     if (!polyglue::AbiBoundary::aligned(present)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *present = 0;
@@ -65,7 +65,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_contains(polyglue_serv
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
     if (status != polyglue::Status::Ok) {
-        return polyglue::StatusCode::code(status);
+        return status;
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::containsService, service, *present);
@@ -76,7 +76,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_notify(polyglue_servic
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
     if (status != polyglue::Status::Ok) {
-        return polyglue::StatusCode::code(status);
+        return status;
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::notifyService, service);
@@ -84,18 +84,18 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_notify(polyglue_servic
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_observe(polyglue_token scope, polyglue_service_key key, polyglue_notification* notification, polyglue_token* observation) {
     if (!polyglue::AbiBoundary::aligned(observation) || polyglue::AbiBoundary::overlaps(observation, sizeof(*observation), notification, sizeof(*notification)) || !polyglue::AbiBoundary::emptyTokenOutput(observation)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     if (!polyglue::AbiBoundary::validNotification(notification)) {
-        return POLYGLUE_INVALID_DESCRIPTOR;
+        return polyglue::Status::InvalidDescriptor;
     }
 
     polyglue::ServiceKey service;
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
     if (status != polyglue::Status::Ok) {
-        return polyglue::StatusCode::code(status);
+        return status;
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::observeService, scope, service, *notification, *observation);
@@ -110,32 +110,32 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_declare(polyglue_servi
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_declare_function(polyglue_service_key key, uint32_t language, polyglue_bytes_view implementation, polyglue_service_function create) {
-    if (implementation.data == nullptr || implementation.size == 0 || implementation.size > POLYGLUE_MAX_SERVICE_IDENTITY_BYTES) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (implementation.data == nullptr || implementation.size == 0 || implementation.size > polyglue::abi::maxServiceIdentityBytes) {
+        return polyglue::Status::InvalidArgument;
     }
 
     polyglue::ServiceKey service;
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
     if (status != polyglue::Status::Ok) {
-        return polyglue::StatusCode::code(status);
+        return status;
     }
 
     try {
         std::string name(reinterpret_cast<const char*>(implementation.data), static_cast<std::size_t>(implementation.size));
-        return polyglue::StatusCode::code(polyglue::ServiceDeclarations::instance().declare(service, language, std::move(name), create));
+        return polyglue::ServiceDeclarations::instance().declare(service, language, std::move(name), create);
     } catch (const std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return polyglue::Status::ResourceExhausted;
     } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
+        return polyglue::Status::InternalError;
     }
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_service_bind_creator(uint32_t language, void* host, polyglue_service_creator create) {
     try {
-        return polyglue::StatusCode::code(polyglue::ServiceDeclarations::instance().bind(language, host, create));
+        return polyglue::ServiceDeclarations::instance().bind(language, host, create);
     } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
+        return polyglue::Status::InternalError;
     }
 }
 
@@ -144,12 +144,12 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_service_reset_creation(polyglu
     const auto status = polyglue::ServiceKeyReader::read(key, service);
 
     if (status != polyglue::Status::Ok) {
-        return polyglue::StatusCode::code(status);
+        return status;
     }
 
     try {
-        return polyglue::StatusCode::code(polyglue::ServiceDeclarations::instance().reset(service));
+        return polyglue::ServiceDeclarations::instance().reset(service);
     } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
+        return polyglue::Status::InternalError;
     }
 }

@@ -24,6 +24,87 @@ extern "C" {
 #endif
 
 #define POLYGLUE_ABI_VERSION 2u
+#ifdef __cplusplus
+}
+
+namespace polyglue {
+
+// The status of every C ABI call. C++ sees it as this scoped enum and C as its numeric code, with the same values and the same representation.
+enum class Status : uint32_t {
+    Ok = 0,
+    InvalidArgument = 1,
+    InvalidDescriptor = 2,
+    InvalidOrigin = 3,
+    StaleHandle = 4,
+    WrongHandleKind = 5,
+    IncompatibleContract = 6,
+    IncompatibleAbi = 7,
+    ClosedContext = 8,
+    InvalidState = 9,
+    ResourceExhausted = 10,
+    DrainPending = 11,
+    InternalError = 12,
+    ProviderFailed = 13,
+    Cancelled = 14,
+    HostLost = 15,
+    NotReady = 16,
+    SchedulerRejected = 17,
+    ClosedAttachment = 18,
+    MissingService = 19,
+    MissingStaticBinding = 20,
+    DuplicateStaticBinding = 21,
+    UnsupportedCapability = 22,
+    UnavailablePlatform = 23,
+    WrongExecutor = 24,
+    UnsupportedSync = 25,
+    ReentrantWait = 26,
+    ConversionFailed = 27,
+    PrecisionLoss = 28,
+    DeadlineExceeded = 29,
+    MissingBinary = 30,
+};
+
+}  // namespace polyglue
+
+typedef polyglue::Status polyglue_status;
+
+#define POLYGLUE_OK polyglue::Status::Ok
+#define POLYGLUE_INVALID_ARGUMENT polyglue::Status::InvalidArgument
+#define POLYGLUE_INVALID_DESCRIPTOR polyglue::Status::InvalidDescriptor
+#define POLYGLUE_INVALID_ORIGIN polyglue::Status::InvalidOrigin
+#define POLYGLUE_STALE_HANDLE polyglue::Status::StaleHandle
+#define POLYGLUE_WRONG_HANDLE_KIND polyglue::Status::WrongHandleKind
+#define POLYGLUE_INCOMPATIBLE_CONTRACT polyglue::Status::IncompatibleContract
+#define POLYGLUE_INCOMPATIBLE_ABI polyglue::Status::IncompatibleAbi
+#define POLYGLUE_CLOSED_CONTEXT polyglue::Status::ClosedContext
+#define POLYGLUE_INVALID_STATE polyglue::Status::InvalidState
+#define POLYGLUE_RESOURCE_EXHAUSTED polyglue::Status::ResourceExhausted
+#define POLYGLUE_DRAIN_PENDING polyglue::Status::DrainPending
+#define POLYGLUE_INTERNAL_ERROR polyglue::Status::InternalError
+#define POLYGLUE_PROVIDER_FAILED polyglue::Status::ProviderFailed
+#define POLYGLUE_CANCELLED polyglue::Status::Cancelled
+#define POLYGLUE_HOST_LOST polyglue::Status::HostLost
+#define POLYGLUE_NOT_READY polyglue::Status::NotReady
+#define POLYGLUE_SCHEDULER_REJECTED polyglue::Status::SchedulerRejected
+#define POLYGLUE_CLOSED_ATTACHMENT polyglue::Status::ClosedAttachment
+#define POLYGLUE_MISSING_SERVICE polyglue::Status::MissingService
+#define POLYGLUE_MISSING_STATIC_BINDING polyglue::Status::MissingStaticBinding
+#define POLYGLUE_DUPLICATE_STATIC_BINDING polyglue::Status::DuplicateStaticBinding
+#define POLYGLUE_UNSUPPORTED_CAPABILITY polyglue::Status::UnsupportedCapability
+#define POLYGLUE_UNAVAILABLE_PLATFORM polyglue::Status::UnavailablePlatform
+#define POLYGLUE_WRONG_EXECUTOR polyglue::Status::WrongExecutor
+#define POLYGLUE_UNSUPPORTED_SYNC polyglue::Status::UnsupportedSync
+#define POLYGLUE_REENTRANT_WAIT polyglue::Status::ReentrantWait
+#define POLYGLUE_CONVERSION_FAILED polyglue::Status::ConversionFailed
+#define POLYGLUE_PRECISION_LOSS polyglue::Status::PrecisionLoss
+#define POLYGLUE_DEADLINE_EXCEEDED polyglue::Status::DeadlineExceeded
+#define POLYGLUE_MISSING_BINARY polyglue::Status::MissingBinary
+#define POLYGLUE_STATUS_LAST polyglue::Status::MissingBinary
+
+extern "C" {
+#else
+typedef uint32_t polyglue_status;
+
 #define POLYGLUE_OK 0u
 #define POLYGLUE_INVALID_ARGUMENT 1u
 #define POLYGLUE_INVALID_DESCRIPTOR 2u
@@ -56,10 +137,10 @@ extern "C" {
 #define POLYGLUE_DEADLINE_EXCEEDED 29u
 #define POLYGLUE_MISSING_BINARY 30u
 #define POLYGLUE_STATUS_LAST 30u
+#endif
+
 #define POLYGLUE_LEASE_SCOPED 0u
 #define POLYGLUE_LEASE_ONE_SHOT 1u
-
-typedef uint32_t polyglue_status;
 
 typedef struct polyglue_abi_header {
     uint32_t abiVersion;
@@ -183,6 +264,26 @@ static inline void polyglue_weak_clear(polyglue_token* weak) {
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using AbiHeader = polyglue_abi_header;
+using Token = polyglue_token;
+using ContractId = polyglue_contract_id;
+using ProviderView = polyglue_provider_view;
+using ProviderDescriptor = polyglue_provider_descriptor;
+using ProviderCall = polyglue_provider_call;
+using Limit = polyglue_limit;
+using ContextOptions = polyglue_context_options;
+using DestroyProvider = polyglue_destroy_provider;
+using ErrorDetails = polyglue_error_details;
+inline constexpr auto abiVersion = POLYGLUE_ABI_VERSION;
+inline constexpr auto leaseScoped = POLYGLUE_LEASE_SCOPED;
+inline constexpr auto leaseOneShot = POLYGLUE_LEASE_ONE_SHOT;
+inline constexpr auto providerMaxViews = POLYGLUE_PROVIDER_MAX_VIEWS;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

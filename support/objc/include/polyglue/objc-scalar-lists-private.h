@@ -8,43 +8,43 @@ namespace polyglue {
 class ObjcScalarLists {
    public:
     template <typename Element, bool Boolean>
-    static NSArray<NSNumber *> *decode(polyglue_array_view view, polyglue_scalar_kind kind) {
+    static NSArray<NSNumber *> *decode(abi::ArrayView view, abi::ScalarKind kind) {
         const auto status = polyglue_array_validate(kind, view);
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(::polyglue::StatusCode::from(status == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status == Status::InvalidArgument ? Status::InvalidDescriptor : status);
         }
 
         return boxList<Element, Boolean>(view);
     }
 
     template <typename Element, bool Boolean>
-    static NSArray<NSNumber *> *read(polyglue_token owner, polyglue_scalar_kind kind) {
+    static NSArray<NSNumber *> *read(abi::Token owner, abi::ScalarKind kind) {
         return ObjcValues::readArray<NSArray<NSNumber *>, boxList<Element, Boolean>>(owner, kind);
     }
 
     template <typename Element, bool Boolean>
     static NSArray<NSNumber *> *snapshot(NSArray<NSNumber *> *values) {
         return ObjcValues::snapshotCollection([&] {
-            ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
+            ObjcValues capture(Status::InvalidArgument);
             return boxList<Element, Boolean>(capture.captureScalarList<Element, Boolean>(values));
         });
     }
 
     // An enum or flags list keeps only declared values, so an unknown element from native code is an invalid descriptor.
     template <typename Element, int (*Valid)(Element)>
-    static NSArray<NSNumber *> *decodeNominal(polyglue_array_view view, polyglue_scalar_kind kind) {
+    static NSArray<NSNumber *> *decodeNominal(abi::ArrayView view, abi::ScalarKind kind) {
         const auto status = polyglue_array_validate(kind, view);
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(::polyglue::StatusCode::from(status == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status == Status::InvalidArgument ? Status::InvalidDescriptor : status);
         }
 
         return boxNominal<Element, Valid>(view);
     }
 
     template <typename Element, int (*Valid)(Element)>
-    static NSArray<NSNumber *> *readNominal(polyglue_token owner, polyglue_scalar_kind kind) {
+    static NSArray<NSNumber *> *readNominal(abi::Token owner, abi::ScalarKind kind) {
         return ObjcValues::readArray<NSArray<NSNumber *>, boxNominal<Element, Valid>>(owner, kind);
     }
 
@@ -80,10 +80,10 @@ class ObjcScalarLists {
 
    private:
     template <typename Element, bool Boolean>
-    static NSArray<NSNumber *> *boxList(polyglue_array_view view) {
+    static NSArray<NSNumber *> *boxList(abi::ArrayView view) {
         constexpr auto bytesPerElement = sizeof(Element) + 2 * sizeof(NSNumber *);
 
-        if (view.count > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES / bytesPerElement) {
+        if (view.count > abi::defaultMaxConversionBytes / bytesPerElement) {
             throw RuntimeError(Status::ResourceExhausted);
         }
 
@@ -120,7 +120,7 @@ class ObjcScalarLists {
     }
 
     template <typename Element, int (*Valid)(Element)>
-    static NSArray<NSNumber *> *boxNominal(polyglue_array_view view) {
+    static NSArray<NSNumber *> *boxNominal(abi::ArrayView view) {
         const auto *values = static_cast<const Element *>(view.data);
 
         for (uint64_t index = 0; index < view.count; ++index) {

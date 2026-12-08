@@ -1,6 +1,6 @@
 #include <polyglue/abi.h>
-
 #include <polyglue/jni-load.h>
+
 #include <polyglue/jni-thread.hpp>
 
 namespace playback::flutter {
@@ -14,23 +14,23 @@ class PlaybackHost {
     static inline jmethodID setOwner = nullptr;
 
     // Calls one of the host's static setters, which return the C ABI status code.
-    static polyglue_status call(jmethodID method) noexcept {
+    static polyglue::Status call(jmethodID method) noexcept {
         if (vm == nullptr) {
-            return POLYGLUE_INVALID_STATE;
+            return polyglue::Status::InvalidState;
         }
 
         const polyglue::jni::Thread thread(vm);
         auto* env = thread.environment();
 
         if (env == nullptr) {
-            return POLYGLUE_PROVIDER_FAILED;
+            return polyglue::Status::ProviderFailed;
         }
 
-        auto status = static_cast<polyglue_status>(env->CallStaticIntMethod(host, method));
+        auto status = static_cast<polyglue::Status>(env->CallStaticIntMethod(host, method));
 
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
-            status = POLYGLUE_PROVIDER_FAILED;
+            status = polyglue::Status::ProviderFailed;
         }
 
         return status;

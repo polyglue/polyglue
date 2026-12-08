@@ -1,6 +1,6 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
 {% set packed = plan.lists or plan.record_lists or plan.keyed %}
-{% macro base_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
+{% macro base_table(owner, chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% from "native-word-operations.cpp.jinja" import call_native, provide, decode_arguments %}
 {% from "native-async-provider.cpp.jinja" import provide_async with context %}
 #define PY_SSIZE_T_CLEAN
@@ -9,6 +9,7 @@
 #include {{ profile.header }}
 
 #include <polyglue/float-word.hpp>
+#include <polyglue/status-code.hpp>
 #include <polyglue/error-details.h>
 #include <polyglue/uuid-abi.hpp>
 
@@ -39,8 +40,6 @@
 #include <polyglue/record-list-words.hpp>
 {% endif %}
 
-namespace polyglue_python = polyglue::python;
-
 namespace {{ plan.namespace }}::detail {
 
 // The Python glue of this module: the codecs between C values and Python words and the provider entry of every operation Python implements.
@@ -63,13 +62,13 @@ class WordBridge {
 {% for operation in profile.operations(interface) %}
 {# An inherited operation reaches the Python implementation through its own index after the operations the interface declares. #}
 {% if operation.async_contract %}
-{{ provide_async(operation, loop.index0, profile.operation_label(interface, operation), "polyglue_python", "Python", packed_lists=packed | length > 0, name=none if operation in interface.operations else ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel) -}}
+{{ provide_async(operation, loop.index0, profile.operation_label(interface, operation), "polyglue::python", "Python", packed_lists=packed | length > 0, name=none if operation in interface.operations else ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel) -}}
 {% else %}
-{{ provide(operation, loop.index0, profile, "polyglue_python", profile.operation_label(interface, operation), packed_lists=packed | length > 0, name=none if operation in interface.operations else ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel) -}}
+{{ provide(operation, loop.index0, profile, "polyglue::python", profile.operation_label(interface, operation), packed_lists=packed | length > 0, name=none if operation in interface.operations else ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel) -}}
 {% endif %}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_python_table = {
-    {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+    {::polyglue::abi::abiVersion, sizeof({{ interface.c_name }}_table)},
 {% if interface.ancestors %}
     {{ base_table(interface, interface.ancestors) }},
 {% endif %}
@@ -90,23 +89,23 @@ class Module {
     }
 
     static PyObject* release(PyObject*, PyObject* argument) noexcept {
-        polyglue_token token{};
+        ::polyglue::abi::Token token{};
 
-        if (!polyglue_python::Words::readToken(argument, token)) {
+        if (!polyglue::python::Words::readToken(argument, token)) {
             return nullptr;
         }
 
         auto* saved = PyEval_SaveThread();
         const auto status = polyglue_provider_release(token);
         PyEval_RestoreThread(saved);
-        return PyLong_FromUnsignedLong(status);
+        return PyLong_FromUnsignedLong(::polyglue::StatusCode::code(status));
     }
 
     static PyObject* retain(PyObject*, PyObject* argument) noexcept {
-        polyglue_token token{};
-        polyglue_token retained{};
+        ::polyglue::abi::Token token{};
+        ::polyglue::abi::Token retained{};
 
-        if (!polyglue_python::Words::readToken(argument, token)) {
+        if (!polyglue::python::Words::readToken(argument, token)) {
             return nullptr;
         }
 
@@ -114,8 +113,8 @@ class Module {
         return Module::tokenResult(status, retained);
     }
 
-    static PyObject* tokenResult(polyglue_status status, const polyglue_token& token) noexcept {
-        auto words = polyglue_python::Words::token(token);
+    static PyObject* tokenResult(::polyglue::Status status, const ::polyglue::abi::Token& token) noexcept {
+        auto words = polyglue::python::Words::token(token);
 
         if (!words) {
             return nullptr;
@@ -128,11 +127,11 @@ class Module {
 {% set width = profile.layout.width(element) %}
 {% set slots = profile.layout.byte_slots(element) %}
 
-    // Takes the next event of a {{ element.cpp_name or element.c_name }} stream and hands Python a copy of its item, read through the event's views before the event is cleared. NOT_READY tells Python to watch and wait.
+    // Takes the next event of a {{ element.cpp_name or element.c_name | cpp_abi }} stream and hands Python a copy of its item, read through the event's views before the event is cleared. NOT_READY tells Python to watch and wait.
     static PyObject* {{ ("take_" ~ stream.stream) | camel }}(PyObject*, PyObject* argument) noexcept {
-        polyglue_token subscription{};
+        ::polyglue::abi::Token subscription{};
 
-        if (!polyglue_python::Words::readToken(argument, subscription)) {
+        if (!polyglue::python::Words::readToken(argument, subscription)) {
             return nullptr;
         }
 
@@ -149,21 +148,21 @@ class Module {
         auto status = {{ stream.stream }}_take(subscription, &taken);
         std::uint32_t kind = 0;
         std::uint32_t terminal = 0;
-        const std::unique_ptr<{{ stream.stream }}_event, decltype(&{{ stream.stream }}_event_clear)> owned(status == POLYGLUE_OK ? &taken : nullptr, {{ stream.stream }}_event_clear);
+        const std::unique_ptr<{{ stream.stream }}_event, decltype(&{{ stream.stream }}_event_clear)> owned(status == ::polyglue::Status::Ok ? &taken : nullptr, {{ stream.stream }}_event_clear);
 
-        if (status == POLYGLUE_OK) {
+        if (status == ::polyglue::Status::Ok) {
             kind = taken.kind;
-            terminal = taken.status;
-            const auto write = [&]() noexcept -> polyglue_status {
+            terminal = ::polyglue::StatusCode::code(taken.status);
+            const auto write = [&]() noexcept -> ::polyglue::Status {
 {{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false) | trim | indent(16, first=true) }}
-                return POLYGLUE_OK;
+                return ::polyglue::Status::Ok;
             };
-            status = kind == POLYGLUE_STREAM_ITEM ? write() : POLYGLUE_OK;
+            status = kind == ::polyglue::abi::streamItem ? write() : ::polyglue::Status::Ok;
         }
 
         // The byte slots view the event, so Python copies them before the event is cleared.
-        auto pythonWords = polyglue_python::Words::write(words);
-        auto pythonValues = polyglue_python::Words::writeValues({{ "values.get()" if slots else "nullptr" }}, {{ width if slots else 0 }});
+        auto pythonWords = polyglue::python::Words::write(words);
+        auto pythonValues = polyglue::python::Words::writeValues({{ "values.get()" if slots else "nullptr" }}, {{ width if slots else 0 }});
 
         if (!pythonWords || !pythonValues) {
             return nullptr;
@@ -177,59 +176,59 @@ class Module {
 
     // Reports whether a received reference of a base interface also advertises {{ interface.cpp_name }}, so Python makes it the most derived proxy.
     static PyObject* {{ ("supports_" ~ interface.c_name) | camel }}(PyObject*, PyObject* argument) noexcept {
-        polyglue_token token{};
+        ::polyglue::abi::Token token{};
 
-        if (!polyglue_python::Words::readToken(argument, token)) {
+        if (!polyglue::python::Words::readToken(argument, token)) {
             return nullptr;
         }
 
         const auto status = polyglue_provider_supports(token, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
-        return PyBool_FromLong(status == POLYGLUE_OK ? 1 : 0);
+        return PyBool_FromLong(status == ::polyglue::Status::Ok ? 1 : 0);
     }
 {% endif %}
 {% if interface.implementable_in("python") %}
 
     static PyObject* {{ ("bind_" ~ interface.c_name) | camel }}(PyObject*, PyObject* dispatcher) noexcept {
-        polyglue_token owner{};
-        const auto status = polyglue_python::Provider::bind(dispatcher, WordBridge::{{ interface.c_name }}_python_table, {{ interface.c_name }}_bind, &owner);
+        ::polyglue::abi::Token owner{};
+        const auto status = polyglue::python::Provider::bind(dispatcher, WordBridge::{{ interface.c_name }}_python_table, {{ interface.c_name }}_bind, &owner);
         return Module::tokenResult(status, owner);
     }
 {% endif %}
 {% if interface.implementable_in("python") and not interface.callback %}
 
     static PyObject* {{ ("service_set_" ~ interface.c_name) | camel }}(PyObject*, PyObject* dispatcher) noexcept {
-        polyglue_token owner{};
-        const auto bound = polyglue_python::Provider::bind(dispatcher, WordBridge::{{ interface.c_name }}_python_table, {{ interface.c_name }}_bind, &owner);
+        ::polyglue::abi::Token owner{};
+        const auto bound = polyglue::python::Provider::bind(dispatcher, WordBridge::{{ interface.c_name }}_python_table, {{ interface.c_name }}_bind, &owner);
 
-        if (bound != POLYGLUE_OK) {
-            return PyLong_FromUnsignedLong(bound);
+        if (bound != ::polyglue::Status::Ok) {
+            return PyLong_FromUnsignedLong(::polyglue::StatusCode::code(bound));
         }
 
         const auto status = polyglue_service_set({{ interface.c_name }}_service_key(), owner);
         const auto released = polyglue_provider_release(owner);
-        return PyLong_FromUnsignedLong(status != POLYGLUE_OK ? status : released);
+        return PyLong_FromUnsignedLong(::polyglue::StatusCode::code(status != ::polyglue::Status::Ok ? status : released));
     }
 
     static PyObject* {{ ("service_put_" ~ interface.c_name) | camel }}(PyObject*, PyObject* argument) noexcept {
-        polyglue_token owner{};
+        ::polyglue::abi::Token owner{};
 
-        if (!polyglue_python::Words::readToken(argument, owner)) {
+        if (!polyglue::python::Words::readToken(argument, owner)) {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_service_set({{ interface.c_name }}_service_key(), owner));
+        return PyLong_FromUnsignedLong(::polyglue::StatusCode::code(polyglue_service_set({{ interface.c_name }}_service_key(), owner)));
     }
 {% endif %}
 {% if not interface.pure_static and not interface.callback %}
 
     static PyObject* {{ ("service_get_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
-        polyglue_token owner{};
+        ::polyglue::abi::Token owner{};
         const auto status = polyglue_service_get({{ interface.c_name }}_service_key(), &owner);
         return Module::tokenResult(status, owner);
     }
 
     static PyObject* {{ ("service_clear_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
-        return PyLong_FromUnsignedLong(polyglue_service_clear({{ interface.c_name }}_service_key()));
+        return PyLong_FromUnsignedLong(::polyglue::StatusCode::code(polyglue_service_clear({{ interface.c_name }}_service_key())));
     }
 
     static PyObject* {{ ("service_contains_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
@@ -247,9 +246,9 @@ class Module {
 {% if operation.async_contract %}
 
     // Hands the result of a finished {{ operation.cpp_name }} to its Python consumer. A returned reference is retained for Python and released here when it never reaches Python.
-    static polyglue_status {{ ("deliver_" ~ operation.function) | camel }}(polyglue_python::AsyncCall& call, polyglue_token operation, polyglue_error_details** details) noexcept {
-        const auto materialize = [](void* cookie, polyglue_token{% if output_width %}, {{ operation.result.c_name }} value{% endif %}) noexcept -> polyglue_status {
-            auto& target = *static_cast<polyglue_python::AsyncCall*>(cookie);
+    static ::polyglue::Status {{ ("deliver_" ~ operation.function) | camel }}(polyglue::python::AsyncCall& call, ::polyglue::abi::Token operation, ::polyglue::abi::ErrorDetails** details) noexcept {
+        const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::Status {
+            auto& target = *static_cast<polyglue::python::AsyncCall*>(cookie);
 {% if output_width %}
             std::array<std::uint64_t, {{ output_width }}> words{};
 {% endif %}
@@ -257,7 +256,7 @@ class Module {
             const auto values = polyglue::detail::ByteValues::create({{ output_width }});
 
             if (!values) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return ::polyglue::Status::ResourceExhausted;
             }
 
 {% endif %}
@@ -267,7 +266,7 @@ class Module {
             const auto delivered = target.materialize({% if output_width %}words{% else %}std::span<const std::uint64_t>{}{% endif %}, {{ "values.get()" if output_slots else "nullptr" }}, {{ output_width if output_slots else 0 }});
 {% if operation.result.interface %}
 
-            if (delivered != POLYGLUE_OK) {
+            if (delivered != ::polyglue::Status::Ok) {
 {{ release_value(operation.result, "words", 0, jni=false) | trim | indent(16, first=true) }}
             }
 {% endif %}
@@ -278,38 +277,38 @@ class Module {
         return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, &call, details);
     }
 
-    static polyglue_status {{ ("begin_" ~ operation.function) | camel }}(const polyglue_token* owner, [[maybe_unused]] const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, polyglue_token cancellation, polyglue_python::AsyncCall* call) noexcept {
+    static ::polyglue::Status {{ ("begin_" ~ operation.function) | camel }}(const ::polyglue::abi::Token* owner, [[maybe_unused]] const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, ::polyglue::abi::Token cancellation, polyglue::python::AsyncCall* call) noexcept {
         if (!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return ::polyglue::Status::InvalidArgument;
         }
 
 {{ decode_arguments(operation, profile, packed_lists=packed | length > 0) | indent(4, first=true) }}
-        polyglue_token context{};
+        ::polyglue::abi::Token context{};
         const auto runtime = polyglue_runtime_context(&context);
 
-        if (runtime != POLYGLUE_OK) {
+        if (runtime != ::polyglue::Status::Ok) {
             return runtime;
         }
 
-        polyglue_token operation{};
+        ::polyglue::abi::Token operation{};
         const auto started = {{ operation.async_prefix }}_observing(context, *owner, cancellation{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
 
-        if (started != POLYGLUE_OK) {
+        if (started != ::polyglue::Status::Ok) {
             return started;
         }
 
-        return polyglue_python::AsyncCall::watch(call, operation);
+        return polyglue::python::AsyncCall::watch(call, operation);
     }
 
     // Starts {{ operation.cpp_name }} for a Python coroutine. Native code runs without the interpreter lock, and the call belongs to the operation's notification once it is watched.
     static PyObject* {{ ("start_" ~ operation.function) | camel }}(PyObject*, PyObject* arguments) noexcept {
-        polyglue_python::AsyncStart start;
+        polyglue::python::AsyncStart start;
 
         if (!start.parse(arguments, true, {{ input_width }}, {{ input_width if input_slots else 0 }})) {
             return nullptr;
         }
 
-        auto* call = polyglue_python::AsyncCall::create(start.consumer(), Module::{{ ("deliver_" ~ operation.function) | camel }});
+        auto* call = polyglue::python::AsyncCall::create(start.consumer(), Module::{{ ("deliver_" ~ operation.function) | camel }});
 
         if (call == nullptr) {
             return nullptr;
@@ -319,33 +318,33 @@ class Module {
         const auto status = Module::{{ ("begin_" ~ operation.function) | camel }}(start.owner(), start.arguments(), start.inputValues(), start.cancellation(), call);
         PyEval_RestoreThread(saved);
 
-        if (status != POLYGLUE_OK) {
-            polyglue_python::AsyncCall::discard(call);
+        if (status != ::polyglue::Status::Ok) {
+            polyglue::python::AsyncCall::discard(call);
         }
 
-        return PyLong_FromUnsignedLong(status);
+        return PyLong_FromUnsignedLong(::polyglue::StatusCode::code(status));
     }
 {% else %}
 
-    static polyglue_status {{ ("run_" ~ operation.function) | camel }}({% if receiver %}const polyglue_token* owner, {% endif %}[[maybe_unused]] const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, [[maybe_unused]] std::uint64_t* result, polyglue::detail::ByteValues* outputValues, polyglue_error_details** details) noexcept {
+    static ::polyglue::Status {{ ("run_" ~ operation.function) | camel }}({% if receiver %}const ::polyglue::abi::Token* owner, {% endif %}[[maybe_unused]] const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, [[maybe_unused]] std::uint64_t* result, polyglue::detail::ByteValues* outputValues, ::polyglue::abi::ErrorDetails** details) noexcept {
         if (!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return ::polyglue::Status::InvalidArgument;
         }
 
 {{ decode_arguments(operation, profile, packed_lists=packed | length > 0) | indent(4, first=true) }}
 {% if output_width %}
-        {{ operation.result.owned_name or operation.result.c_name }} value{};
+        {{ (operation.result.owned_name or operation.result.c_name) | cpp_abi }} value{};
 {% endif %}
 {{ call_native(operation, receiver, output_width, "Python") | trim | indent(8, first=true) }}
 {% if output_width %}
 
-        if (status != POLYGLUE_OK) {
+        if (status != ::polyglue::Status::Ok) {
             return status;
         }
 
 {% if operation.result.owned_name and not operation.result.interface and not operation.result.stream and not operation.result.data_ref %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
-        const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
+        const std::unique_ptr<{{ operation.result.owned_name | cpp_abi }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
 {% if operation.result.interface %}
         // Python adopts the returned reference and releases it when its proxy is released or collected.
@@ -356,7 +355,7 @@ class Module {
     }
 
     static PyObject* {{ ("invoke_" ~ operation.function) | camel }}(PyObject*, PyObject* arguments) noexcept {
-        polyglue_python::Call call;
+        polyglue::python::Call call;
 
         if (!call.parse(arguments, {{ "true" if receiver else "false" }}, {{ input_width }}, {{ input_width if input_slots else 0 }}, {{ output_width }}, {{ output_width if output_slots else 0 }})) {
             return nullptr;
@@ -411,7 +410,7 @@ class Registration {
     static const bool added;
 };
 
-const bool Registration::added = polyglue_python::Modules::add("{{ profile.glue_module }}", &Module::definition);
+const bool Registration::added = polyglue::python::Modules::add("{{ profile.glue_module }}", &Module::definition);
 {% set created = plan.interfaces | selectattr("implementation") | list %}
 {% if created %}
 
@@ -419,14 +418,14 @@ const bool Registration::added = polyglue_python::Modules::add("{{ profile.glue_
 class Creation {
    public:
 {% for interface in created %}
-    static polyglue_status POLYGLUE_CALL {{ ("create_" ~ interface.c_name) | camel }}(polyglue_error_details** details) noexcept {
-        return polyglue_python::Creators::create("{{ interface.identity }}", "{{ interface.implementation }}", "{{ profile.package }}.bindings", "{{ interface.cpp_name }}", {{ "true" if interface.has_async else "false" }}, details);
+    static ::polyglue::Status POLYGLUE_CALL {{ ("create_" ~ interface.c_name) | camel }}(::polyglue::abi::ErrorDetails** details) noexcept {
+        return polyglue::python::Creators::create("{{ interface.identity }}", "{{ interface.implementation }}", "{{ profile.package }}.bindings", "{{ interface.cpp_name }}", {{ "true" if interface.has_async else "false" }}, details);
     }
 
 {% endfor %}
     static bool declare() noexcept {
 {% for interface in created %}
-        polyglue_python::Creators::declare({{ interface.c_name }}_service_key(), "{{ interface.implementation }}", Creation::{{ ("create_" ~ interface.c_name) | camel }});
+        polyglue::python::Creators::declare({{ interface.c_name }}_service_key(), "{{ interface.implementation }}", Creation::{{ ("create_" ~ interface.c_name) | camel }});
 {% endfor %}
         return true;
     }

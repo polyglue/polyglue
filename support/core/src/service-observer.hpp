@@ -17,7 +17,7 @@ class ServiceObserver {
     ServiceObserver(const ServiceObserver&) = delete;
     ServiceObserver& operator=(const ServiceObserver&) = delete;
 
-    void accept(polyglue_notification& notification) noexcept { storedNotification.accept(notification); }
+    void accept(abi::Notification& notification) noexcept { storedNotification.accept(notification); }
 
     const Attachment* host() const noexcept { return storedHost.get(); }
 

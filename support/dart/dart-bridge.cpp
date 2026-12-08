@@ -34,11 +34,11 @@ extern "C" POLYGLUE_DART_EXPORT dart::Attachment* POLYGLUE_CALL polyglue_dart_at
         return nullptr;
     }
 
-    const polyglue_executor executor{{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, attachment, dart::Attachment::isCurrent, dart::Attachment::submit, dart::Attachment::release};
-    polyglue_token context{};
-    polyglue_token scope{};
+    const polyglue::abi::Executor executor{{polyglue::abi::abiVersion, sizeof(polyglue::abi::Executor)}, attachment, dart::Attachment::isCurrent, dart::Attachment::submit, dart::Attachment::release};
+    polyglue::abi::Token context{};
+    polyglue::abi::Token scope{};
 
-    if (polyglue_runtime_context(&context) != POLYGLUE_OK || polyglue_context_attach(context, &executor, &scope) != POLYGLUE_OK) {
+    if (polyglue_runtime_context(&context) != polyglue::Status::Ok || polyglue_context_attach(context, &executor, &scope) != polyglue::Status::Ok) {
         delete attachment;
         return nullptr;
     }
@@ -49,12 +49,12 @@ extern "C" POLYGLUE_DART_EXPORT dart::Attachment* POLYGLUE_CALL polyglue_dart_at
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_close_services(dart::Attachment* attachment) {
     if (attachment == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     const auto status = polyglue_attachment_close(attachment->scope());
 
-    if (status != POLYGLUE_OK && status != POLYGLUE_DRAIN_PENDING) {
+    if (status != polyglue::Status::Ok && status != polyglue::Status::DrainPending) {
         return status;
     }
 
@@ -63,38 +63,38 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_clos
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_detach(dart::Attachment* attachment) {
     if (attachment == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     if (!attachment->drained()) {
-        return POLYGLUE_DRAIN_PENDING;
+        return polyglue::Status::DrainPending;
     }
 
     const auto scope = attachment->scope();
     const auto closed = polyglue_attachment_close(scope);
 
-    if (closed != POLYGLUE_OK) {
+    if (closed != polyglue::Status::Ok) {
         return closed;
     }
 
     const auto withdrawn = dart::Creators::withdraw(attachment);
 
-    if (withdrawn != POLYGLUE_OK) {
+    if (withdrawn != polyglue::Status::Ok) {
         return withdrawn;
     }
 
     const auto released = polyglue_attachment_release(scope);
 
-    if (released != POLYGLUE_OK) {
+    if (released != polyglue::Status::Ok) {
         return released;
     }
 
     delete attachment;
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_observation_close(const polyglue_token* observation) {
-    return observation == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_observation_close(*observation);
+    return observation == nullptr ? polyglue::Status::InvalidArgument : polyglue_service_observation_close(*observation);
 }
 
 extern "C" POLYGLUE_DART_EXPORT void* POLYGLUE_CALL polyglue_dart_allocate(std::size_t bytes) {
@@ -106,22 +106,22 @@ extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_free(void* stor
 }
 
 extern "C" POLYGLUE_DART_EXPORT std::size_t POLYGLUE_CALL polyglue_dart_token_size() {
-    return sizeof(polyglue_token);
+    return sizeof(polyglue::abi::Token);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_provider_release(const polyglue_token* owner) {
-    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_release(*owner);
+    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_release(*owner);
 }
 
 // A NativeFinalizer calls this when the collector drops a Dart reference that was never released. It runs during garbage collection or isolate shutdown, without the isolate, so it only releases the owner and frees its token. Nothing can receive the status there, and a Dart implementation the owner kept alive is only notified through its isolate's port.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_owner_finalize(void* token) {
-    auto* owner = static_cast<polyglue_token*>(token);
+    auto* owner = static_cast<polyglue::abi::Token*>(token);
     (void)polyglue_provider_release(*owner);
     std::free(token);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_provider_retain(const polyglue_token* borrowed, polyglue_token* retained) {
-    return borrowed == nullptr || retained == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_retain(*borrowed, retained);
+    return borrowed == nullptr || retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_retain(*borrowed, retained);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue::detail::ByteValues* POLYGLUE_CALL polyglue_dart_values_create(std::uint32_t count) {
@@ -133,16 +133,16 @@ extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_values_release(
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_values_allocate(polyglue::detail::ByteValues* values, std::uint32_t index, std::uint64_t size, polyglue_bytes_view* output) {
-    return values == nullptr || output == nullptr ? POLYGLUE_INVALID_ARGUMENT : values->allocate(index, size, *output);
+    return values == nullptr || output == nullptr ? polyglue::Status::InvalidArgument : values->allocate(index, size, *output);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_values_read(const polyglue::detail::ByteValues* values, std::uint32_t index, polyglue_bytes_view* output) {
     if (values == nullptr || output == nullptr || !values->has(index)) {
-        return POLYGLUE_INVALID_DESCRIPTOR;
+        return polyglue::Status::InvalidDescriptor;
     }
 
     *output = values->view(index);
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }
 
 namespace polyglue::dart {
@@ -167,26 +167,26 @@ struct AsyncNotification {
 class Watch {
    public:
     template <typename Arm>
-    static polyglue_status arm(Attachment* attachment, const polyglue_token* target, std::uint32_t key, Arm watch) {
+    static Status arm(Attachment* attachment, const abi::Token* target, std::uint32_t key, Arm watch) {
         if (attachment == nullptr || target == nullptr || key == 0) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         if (!attachment->onOwnerThread()) {
-            return POLYGLUE_INVALID_STATE;
+            return Status::InvalidState;
         }
 
         auto* pending = new (std::nothrow) AsyncNotification{attachment, key};
 
         if (pending == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         attachment->addPending();
-        polyglue_notification notification{pending, AsyncNotification::notify, AsyncNotification::destroy};
+        abi::Notification notification{pending, AsyncNotification::notify, AsyncNotification::destroy};
         const auto status = watch(*target, &notification);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             delete pending;
             attachment->discardPending();
         }
@@ -202,33 +202,33 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_asyn
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_async_release(const polyglue_token* operation) {
-    return operation == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_async_operation_release(*operation);
+    return operation == nullptr ? polyglue::Status::InvalidArgument : polyglue_async_operation_release(*operation);
 }
 
 // Subscribing consumes the source, so the source is released whether or not the subscription starts.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_subscribe(const polyglue_token* source, polyglue_token* subscription) {
     if (source == nullptr || subscription == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     const auto status = polyglue_stream_subscribe(*source, subscription);
     const auto released = polyglue_stream_release(*source);
 
-    if (status != POLYGLUE_OK) {
+    if (status != polyglue::Status::Ok) {
         return status;
     }
 
-    if (released != POLYGLUE_OK) {
+    if (released != polyglue::Status::Ok) {
         (void)polyglue_stream_cancel(*subscription);
         (void)polyglue_stream_release(*subscription);
         return released;
     }
 
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_request(const polyglue_token* subscription, std::uint64_t count) {
-    return subscription == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_stream_request(*subscription, count);
+    return subscription == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_request(*subscription, count);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_watch(dart::Attachment* attachment, const polyglue_token* subscription, std::uint32_t key) {
@@ -236,109 +236,109 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stre
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_cancel(const polyglue_token* subscription) {
-    return subscription == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_stream_cancel(*subscription);
+    return subscription == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_cancel(*subscription);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_release(const polyglue_token* ticket) {
-    return ticket == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_stream_release(*ticket);
+    return ticket == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_release(*ticket);
 }
 
 // A NativeFinalizer calls this when the collector drops a stream that Dart never listened to, so its producer stops. It runs without the isolate, so it only releases the source and frees its token.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_stream_finalize(void* token) {
-    (void)polyglue_stream_release(*static_cast<polyglue_token*>(token));
+    (void)polyglue_stream_release(*static_cast<polyglue::abi::Token*>(token));
     std::free(token);
 }
 
 // A cancellation source belongs to the process runtime, so Dart creates one without a context of its own.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_source_create(polyglue_token* source) {
     if (source == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
-    polyglue_token context{};
+    polyglue::abi::Token context{};
     const auto status = polyglue_runtime_context(&context);
-    return status != POLYGLUE_OK ? status : polyglue_cancel_source_create(context, source);
+    return status != polyglue::Status::Ok ? status : polyglue_cancel_source_create(context, source);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_source_token(const polyglue_token* source, polyglue_token* token) {
-    return source == nullptr || token == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_source_token(*source, token);
+    return source == nullptr || token == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_source_token(*source, token);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_source_request(const polyglue_token* source) {
-    return source == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_source_request(*source);
+    return source == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_source_request(*source);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_source_release(const polyglue_token* source) {
-    return source == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_source_release(*source);
+    return source == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_source_release(*source);
 }
 
 // A NativeFinalizer calls this when the collector drops a source Dart never released. Releasing a source never cancels it.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_cancel_source_finalize(void* source) {
-    (void)polyglue_cancel_source_release(*static_cast<polyglue_token*>(source));
+    (void)polyglue_cancel_source_release(*static_cast<polyglue::abi::Token*>(source));
     std::free(source);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_token_requested(const polyglue_token* token, std::uint8_t* requested) {
-    return token == nullptr || requested == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_token_requested(*token, requested);
+    return token == nullptr || requested == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_token_requested(*token, requested);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_token_release(const polyglue_token* token) {
-    return token == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_cancel_token_release(*token);
+    return token == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_token_release(*token);
 }
 
 // A NativeFinalizer calls this when the collector drops a token Dart never released.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_cancel_token_finalize(void* token) {
-    (void)polyglue_cancel_token_release(*static_cast<polyglue_token*>(token));
+    (void)polyglue_cancel_token_release(*static_cast<polyglue::abi::Token*>(token));
     std::free(token);
 }
 
 // Shared buffers belong to the process runtime, so Dart allocates and copies them without a context of its own.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_allocate(std::uint64_t size, polyglue_token* owner) {
     if (owner == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
-    polyglue_token context{};
+    polyglue::abi::Token context{};
     const auto status = polyglue_runtime_context(&context);
-    return status != POLYGLUE_OK ? status : polyglue_data_allocate(context, size, owner);
+    return status != polyglue::Status::Ok ? status : polyglue_data_allocate(context, size, owner);
 }
 
 // Copies bytes Dart lends for this call into new shared storage, so the Dart heap never backs a buffer.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_copy(const std::uint8_t* bytes, std::uint64_t size, polyglue_token* owner) {
     if (owner == nullptr || (bytes == nullptr && size != 0)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
-    polyglue_token context{};
+    polyglue::abi::Token context{};
     const auto status = polyglue_runtime_context(&context);
-    return status != POLYGLUE_OK ? status : polyglue_data_copy(context, polyglue_bytes_view{bytes, size}, owner);
+    return status != polyglue::Status::Ok ? status : polyglue_data_copy(context, polyglue::abi::BytesView{bytes, size}, owner);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_size(const polyglue_token* owner, std::uint64_t* size) {
-    return owner == nullptr || size == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_data_size(*owner, size);
+    return owner == nullptr || size == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_size(*owner, size);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_slice(const polyglue_token* owner, std::uint64_t offset, std::uint64_t length, polyglue_token* slice) {
-    return owner == nullptr || slice == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_data_slice(*owner, offset, length, slice);
+    return owner == nullptr || slice == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_slice(*owner, offset, length, slice);
 }
 
 // Copies the bytes into storage Dart allocated with the size it read first, under a scoped read lease. A size that changed in between fails instead of truncating.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_read(const polyglue_token* owner, std::uint8_t* target, std::uint64_t capacity) {
     if (owner == nullptr || (target == nullptr && capacity != 0)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     // clang-format off
-    return polyglue::detail::DataLease::read(*owner, [target, capacity](polyglue_bytes_view view) noexcept -> polyglue_status {
+    return polyglue::detail::DataLease::read(*owner, [target, capacity](polyglue::abi::BytesView view) noexcept -> polyglue::Status {
         if (view.size != capacity) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return polyglue::Status::InvalidArgument;
         }
 
         if (capacity != 0) {
             std::memcpy(target, view.data, static_cast<std::size_t>(capacity));
         }
 
-        return POLYGLUE_OK;
+        return polyglue::Status::Ok;
     });
     // clang-format on
 }
@@ -348,12 +348,12 @@ extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_data_copy_count
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_release(const polyglue_token* owner) {
-    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_data_release(*owner);
+    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_release(*owner);
 }
 
 // A NativeFinalizer calls this when the collector drops a buffer reference Dart never released.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_data_finalize(void* owner) {
-    (void)polyglue_data_release(*static_cast<polyglue_token*>(owner));
+    (void)polyglue_data_release(*static_cast<polyglue::abi::Token*>(owner));
     std::free(owner);
 }
 
@@ -373,7 +373,7 @@ struct JobView {
 class Jobs {
    public:
     // Completes the operation with the result the Dart implementation wrote, or fails it, then ends the implementation's execution.
-    static void finish(Job* job, polyglue_status status) noexcept {
+    static void finish(Job* job, Status status) noexcept {
         auto* attachment = job->attachment();
         const auto execution = job->execution();
         const auto completion = job->completion();
@@ -388,7 +388,7 @@ class Jobs {
     static bool cancelled(const Job* job) noexcept {
         std::uint8_t cancelled = 0;
         const auto status = polyglue_async_execution_cancelled(job->execution(), &cancelled);
-        return status != POLYGLUE_OK || cancelled != 0;
+        return status != Status::Ok || cancelled != 0;
     }
 };
 
@@ -397,7 +397,7 @@ class IsolateEnd {
    public:
     static void cleanUp(Attachment* attachment) noexcept {
         while (auto* job = attachment->takeJob()) {
-            Jobs::finish(job, POLYGLUE_CLOSED_CONTEXT);
+            Jobs::finish(job, Status::ClosedContext);
         }
 
         (void)polyglue_dart_close_services(attachment);
@@ -410,24 +410,24 @@ class IsolateEnd {
 // Takes the next queued async operation for this isolate. A caller that already cancelled it fails here, before Dart starts the work.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_job_next(dart::Attachment* attachment, dart::JobView* view) {
     if (attachment == nullptr || view == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     if (!attachment->onOwnerThread()) {
-        return POLYGLUE_INVALID_STATE;
+        return polyglue::Status::InvalidState;
     }
 
     while (auto* job = attachment->takeJob()) {
         if (dart::Jobs::cancelled(job)) {
-            dart::Jobs::finish(job, POLYGLUE_CANCELLED);
+            dart::Jobs::finish(job, polyglue::Status::Cancelled);
             continue;
         }
 
         *view = dart::JobView{job, job->key(), job->operation(), job->input(), job->inputValues(), job->output(), job->outputValues()};
-        return POLYGLUE_OK;
+        return polyglue::Status::Ok;
     }
 
-    return POLYGLUE_NOT_READY;
+    return polyglue::Status::NotReady;
 }
 
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_job_finish(dart::Job* job, polyglue_status status) {
@@ -451,12 +451,12 @@ extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_isolate_end(voi
 // Reads the operation (0), phase (1) or message (2) of the details a failed call published.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_error_details_read(const polyglue_error_details* details, std::uint32_t part, polyglue_bytes_view* view) {
     if (details == nullptr || view == nullptr || part > 2) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *view = part == 0 ? polyglue_error_details_operation(details) : part == 1 ? polyglue_error_details_phase(details)
                                                                               : polyglue_error_details_message(details);
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }
 
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_error_details_destroy(polyglue_error_details* details) {
@@ -465,5 +465,5 @@ extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_error_details_d
 
 // Publishes what a Dart implementation reported for its failure into the native caller's details.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_error_details_report(polyglue_error_details** details, polyglue_status status, const std::uint8_t* operation, std::uint64_t operationSize, const std::uint8_t* phase, std::uint64_t phaseSize, const std::uint8_t* message, std::uint64_t messageSize) {
-    polyglue_error_details_publish(details, status, polyglue_bytes_view{operation, operationSize}, polyglue_bytes_view{phase, phaseSize}, polyglue_bytes_view{message, messageSize});
+    polyglue_error_details_publish(details, status, polyglue::abi::BytesView{operation, operationSize}, polyglue::abi::BytesView{phase, phaseSize}, polyglue::abi::BytesView{message, messageSize});
 }

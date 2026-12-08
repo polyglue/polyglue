@@ -10,8 +10,8 @@ __attribute__((objc_subclassing_restricted))
 @interface PolyGlueObjcAsyncExecution : NSObject
 + (instancetype)new NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;
-- (instancetype)initWithCompletion:(polyglue_token)completion execution:(polyglue_token)execution contract:(polyglue_contract_id)contract;
-@property(nonatomic, readonly) polyglue_token completion;
+- (instancetype)initWithCompletion:(polyglue::abi::Token)completion execution:(polyglue::abi::Token)execution contract:(polyglue::abi::ContractId)contract;
+@property(nonatomic, readonly) polyglue::abi::Token completion;
 - (BOOL)isCancelled;
 - (BOOL)claim;
 - (void)finish;

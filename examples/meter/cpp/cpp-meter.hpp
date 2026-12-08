@@ -68,7 +68,7 @@ class CppMeter final : public Meter {
         int64_t result = observed * 1000 + steps * 100;
         result += poked ? 1 : 0;
         result += alive ? 2 : 0;
-        result += stale == POLYGLUE_STALE_HANDLE ? 4 : 0;
+        result += stale == static_cast<int32_t>(polyglue::Status::StaleHandle) ? 4 : 0;
         return result;
     }
 

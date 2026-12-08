@@ -27,20 +27,20 @@ namespace polyglue {
 template <>
 struct ObjcInterface<{{ interface.c_name }}_table> {
     static PolyGlueObjcProvider *_Nullable lend({{ object }}_Nullable value, NSError *_Nullable *_Nullable error);
-    static {{ object }}_Nullable adopt(polyglue_token owner);
-    static {{ object }}_Nullable retain(polyglue_token owner);
+    static {{ object }}_Nullable adopt(::polyglue::abi::Token owner);
+    static {{ object }}_Nullable retain(::polyglue::abi::Token owner);
 };
 {% endfor %}
 
 {% for array in profile.arrays(plan) %}
 template <>
-struct ObjcConversion<{{ array.c_name }}> {
-    static {{ profile.type(array) }}toObjc({{ array.c_name }} value);
-    static {{ profile.type(array) }}toObjc(polyglue_token owner);
-    static {{ array.c_name }} fromObjc({{ profile.type(array) }}value, ObjcValues& capture);
+struct ObjcConversion<{{ array.c_name | cpp_abi }}> {
+    static {{ profile.type(array) }}toObjc({{ array.c_name | cpp_abi }} value);
+    static {{ profile.type(array) }}toObjc(::polyglue::abi::Token owner);
+    static {{ array.c_name | cpp_abi }} fromObjc({{ profile.type(array) }}value, ObjcValues& capture);
 
    private:
-    static {{ profile.type(array) }}materialize(polyglue_array_view view);
+    static {{ profile.type(array) }}materialize(::polyglue::abi::ArrayView view);
 };
 
 {% endfor %}
@@ -50,27 +50,27 @@ struct ObjcConversion<{{ array.c_name }}> {
 {% set storage = element.c_name ~ ", " ~ ("true" if element.boolean else "false") %}
 {% set nominal = element.c_name ~ ", polyglue_private_valid_" ~ element.c_name %}
 template <>
-struct ObjcConversion<{{ list.c_name }}> {
-    static {{ profile.type(list) }}toObjc({{ list.c_name }} value) {
+struct ObjcConversion<{{ list.c_name | cpp_abi }}> {
+    static {{ profile.type(list) }}toObjc({{ list.c_name | cpp_abi }} value) {
 {% if element.nominal %}
-        return polyglue::ObjcScalarLists::decodeNominal<{{ nominal }}>(polyglue_private_view_{{ list.c_name }}(value), {{ list.value_kind }});
+        return polyglue::ObjcScalarLists::decodeNominal<{{ nominal }}>(polyglue_private_view_{{ list.c_name }}(value), {{ list.value_kind | cpp_abi }});
 {% else %}
-        return polyglue::ObjcScalarLists::decode<{{ storage }}>(polyglue_private_view_{{ list.c_name }}(value), {{ list.value_kind }});
+        return polyglue::ObjcScalarLists::decode<{{ storage }}>(polyglue_private_view_{{ list.c_name }}(value), {{ list.value_kind | cpp_abi }});
 {% endif %}
     }
 
-    static {{ profile.type(list) }}toObjc(polyglue_token owner) {
+    static {{ profile.type(list) }}toObjc(::polyglue::abi::Token owner) {
 {% if element.nominal %}
-        return polyglue::ObjcScalarLists::readNominal<{{ nominal }}>(owner, {{ list.value_kind }});
+        return polyglue::ObjcScalarLists::readNominal<{{ nominal }}>(owner, {{ list.value_kind | cpp_abi }});
 {% else %}
-        return polyglue::ObjcScalarLists::read<{{ storage }}>(owner, {{ list.value_kind }});
+        return polyglue::ObjcScalarLists::read<{{ storage }}>(owner, {{ list.value_kind | cpp_abi }});
 {% endif %}
     }
 
-    static {{ list.c_name }} fromObjc({{ profile.type(list) }}value, ObjcValues& capture) {
+    static {{ list.c_name | cpp_abi }} fromObjc({{ profile.type(list) }}value, ObjcValues& capture) {
 {% if element.nominal %}
         const auto view = capture.captureScalarList<{{ storage }}>(value);
-        capture.requireValues<{{ element.c_name }}>(view, polyglue_private_valid_{{ element.c_name }});
+        capture.requireValues<{{ element.c_name | cpp_abi }}>(view, polyglue_private_valid_{{ element.c_name }});
         return polyglue_private_array_{{ list.c_name }}(view);
 {% else %}
         return polyglue_private_array_{{ list.c_name }}(capture.captureScalarList<{{ storage }}>(value));
@@ -84,16 +84,16 @@ struct ObjcConversion<{{ list.c_name }}> {
 {% set element = "NSString" if list.value_kind == "POLYGLUE_LIST_UTF8" else "NSData" %}
 {% set decoder = "text" if list.value_kind == "POLYGLUE_LIST_UTF8" else "bytes" %}
 template <>
-struct ObjcConversion<{{ list.c_name }}> {
-    static {{ profile.type(list) }}toObjc({{ list.c_name }} value) {
-        return polyglue::ObjcValues::decodeList<{{ element }}, polyglue::ObjcValues::{{ decoder }}>(polyglue_private_view_{{ list.c_name }}(value), {{ list.value_kind }});
+struct ObjcConversion<{{ list.c_name | cpp_abi }}> {
+    static {{ profile.type(list) }}toObjc({{ list.c_name | cpp_abi }} value) {
+        return polyglue::ObjcValues::decodeList<{{ element }}, polyglue::ObjcValues::{{ decoder }}>(polyglue_private_view_{{ list.c_name }}(value), {{ list.value_kind | cpp_abi }});
     }
 
-    static {{ profile.type(list) }}toObjc(polyglue_token owner) {
-        return polyglue::ObjcValues::readList<{{ element }}, polyglue::ObjcValues::{{ decoder }}>(owner, {{ list.value_kind }});
+    static {{ profile.type(list) }}toObjc(::polyglue::abi::Token owner) {
+        return polyglue::ObjcValues::readList<{{ element }}, polyglue::ObjcValues::{{ decoder }}>(owner, {{ list.value_kind | cpp_abi }});
     }
 
-    static {{ list.c_name }} fromObjc({{ profile.type(list) }}value, ObjcValues& capture) {
+    static {{ list.c_name | cpp_abi }} fromObjc({{ profile.type(list) }}value, ObjcValues& capture) {
         return polyglue_private_list_{{ list.c_name }}(capture.captureList<{{ element }}>(value));
     }
 };
@@ -102,53 +102,53 @@ struct ObjcConversion<{{ list.c_name }}> {
 
 {% for record in plan.records %}
 template <>
-struct {{ notes.attribute(record.type.c_name) }}ObjcConversion<{{ record.type.c_name }}> {
-    static {{ profile.type(record.type) }} toObjc({{ record.type.c_name }} value);
+struct {{ notes.attribute(record.type.c_name) }}ObjcConversion<{{ record.type.c_name | cpp_abi }}> {
+    static {{ profile.type(record.type) }} toObjc({{ record.type.c_name | cpp_abi }} value);
 {% if record.type.owned_name %}
-    static {{ profile.type(record.type) }} toObjc({{ record.type.owned_name }} value);
+    static {{ profile.type(record.type) }} toObjc({{ record.type.owned_name | cpp_abi }} value);
 {% endif %}
-    static {{ record.type.c_name }} fromObjc({{ profile.type(record.type) }}value{% if record.type.owned_name %}, ObjcValues& capture{% endif %});
+    static {{ record.type.c_name | cpp_abi }} fromObjc({{ profile.type(record.type) }}value{% if record.type.owned_name %}, ObjcValues& capture{% endif %});
 };
 
 {% endfor %}
 
 {% for list in plan.record_lists %}
 template <>
-struct ObjcConversion<{{ list.c_name }}> {
-    static {{ profile.type(list) }}toObjc({{ list.c_name }} value);
-    static {{ profile.type(list) }}toObjc({{ list.owned_name }} value);
-    static {{ list.c_name }} fromObjc({{ profile.type(list) }}value, ObjcValues& capture);
+struct ObjcConversion<{{ list.c_name | cpp_abi }}> {
+    static {{ profile.type(list) }}toObjc({{ list.c_name | cpp_abi }} value);
+    static {{ profile.type(list) }}toObjc({{ list.owned_name | cpp_abi }} value);
+    static {{ list.c_name | cpp_abi }} fromObjc({{ profile.type(list) }}value, ObjcValues& capture);
 
    private:
     template <typename Value>
     static {{ profile.type(list) }}materialize(const Value& value);
-    static {{ list.record_element.c_name }} element(id value, ObjcValues& capture);
+    static {{ list.record_element.c_name | cpp_abi }} element(id value, ObjcValues& capture);
 };
 
 {% endfor %}
 {% for keyed in plan.keyed %}
 template <>
-struct ObjcConversion<{{ keyed.c_name }}> {
-    static {{ profile.type(keyed) }}toObjc({{ keyed.c_name }} value);
-    static {{ profile.type(keyed) }}toObjc({{ keyed.owned_name }} value);
-    static {{ keyed.c_name }} fromObjc({{ profile.type(keyed) }}value, ObjcValues& capture);
+struct ObjcConversion<{{ keyed.c_name | cpp_abi }}> {
+    static {{ profile.type(keyed) }}toObjc({{ keyed.c_name | cpp_abi }} value);
+    static {{ profile.type(keyed) }}toObjc({{ keyed.owned_name | cpp_abi }} value);
+    static {{ keyed.c_name | cpp_abi }} fromObjc({{ profile.type(keyed) }}value, ObjcValues& capture);
 
    private:
     template <typename Value>
     static {{ profile.type(keyed) }}materialize(const Value& value);
-    static {{ keyed.set_key.c_name }} key(id value, ObjcValues& capture);
+    static {{ keyed.set_key.c_name | cpp_abi }} key(id value, ObjcValues& capture);
 {% if keyed.map_value %}
-    static {{ keyed.map_value.c_name }} entryValue(id value, ObjcValues& capture);
+    static {{ keyed.map_value.c_name | cpp_abi }} entryValue(id value, ObjcValues& capture);
 {% endif %}
 };
 
 {% endfor %}
 {% for result in plan.results %}
 template <>
-struct ObjcConversion<{{ result.c_name }}> {
-    static {{ profile.type(result) }}toObjc({{ result.c_name }} value);
-    static {{ profile.type(result) }}toObjc({{ result.owned_name }} value);
-    static {{ result.c_name }} fromObjc({{ profile.type(result) }}value, ObjcValues& capture);
+struct ObjcConversion<{{ result.c_name | cpp_abi }}> {
+    static {{ profile.type(result) }}toObjc({{ result.c_name | cpp_abi }} value);
+    static {{ profile.type(result) }}toObjc({{ result.owned_name | cpp_abi }} value);
+    static {{ result.c_name | cpp_abi }} fromObjc({{ profile.type(result) }}value, ObjcValues& capture);
 
    private:
     template <typename Value>
@@ -159,7 +159,7 @@ struct ObjcConversion<{{ result.c_name }}> {
 {% for optional in plan.optionals %}
 {% set payload = optional.optional_payload %}
 template <>
-struct ObjcConversion<{{ optional.c_name }}> {
+struct ObjcConversion<{{ optional.c_name | cpp_abi }}> {
 {% for native in (optional.c_name, optional.owned_name) %}
     static {{ profile.parameter_type(optional) }} toObjc({{ native }} value) {
 {% if native == optional.owned_name %}
@@ -186,7 +186,7 @@ struct ObjcConversion<{{ optional.c_name }}> {
     }
 
 {% endfor %}
-    static {{ optional.c_name }} fromObjc({{ profile.parameter_type(optional) }} value, ObjcValues& capture) {
+    static {{ optional.c_name | cpp_abi }} fromObjc({{ profile.parameter_type(optional) }} value, ObjcValues& capture) {
         if (value == nil) {
             return {{ optional.c_name }}_none();
         }
@@ -196,7 +196,7 @@ struct ObjcConversion<{{ optional.c_name }}> {
 {% elif payload.temporal or payload.uuid %}
         capture.requireObject(value, [{{ profile.type(payload) | replace(" *", "") }} class]);
 {% endif %}
-        return {{ optional.c_name }}_some({% if profile.is_object(payload) %}{{ from_objc(payload, "value") }}{% elif payload.boolean %}capture.captureBoolean(value){% else %}capture.captureNumber<{{ payload.c_name }}>(value){% endif %});
+        return {{ optional.c_name }}_some({% if profile.is_object(payload) %}{{ from_objc(payload, "value") }}{% elif payload.boolean %}capture.captureBoolean(value){% else %}capture.captureNumber<{{ payload.c_name | cpp_abi }}>(value){% endif %});
     }
 };
 
@@ -204,7 +204,7 @@ struct ObjcConversion<{{ optional.c_name }}> {
 {% for list in plan.record_lists %}
 {% set element = list.record_element %}
 template <typename Value>
-inline {{ profile.type(list) }}ObjcConversion<{{ list.c_name }}>::materialize(const Value& value) {
+inline {{ profile.type(list) }}ObjcConversion<{{ list.c_name | cpp_abi }}>::materialize(const Value& value) {
     if (value.count != 0 && value.items == nullptr) {
         throw RuntimeError(Status::InvalidDescriptor);
     }
@@ -239,15 +239,15 @@ inline {{ profile.type(list) }}ObjcConversion<{{ list.c_name }}>::materialize(co
     return result;
 }
 
-inline {{ profile.type(list) }}ObjcConversion<{{ list.c_name }}>::toObjc({{ list.c_name }} value) {
+inline {{ profile.type(list) }}ObjcConversion<{{ list.c_name | cpp_abi }}>::toObjc({{ list.c_name | cpp_abi }} value) {
     return materialize(value);
 }
 
-inline {{ profile.type(list) }}ObjcConversion<{{ list.c_name }}>::toObjc({{ list.owned_name }} value) {
+inline {{ profile.type(list) }}ObjcConversion<{{ list.c_name | cpp_abi }}>::toObjc({{ list.owned_name | cpp_abi }} value) {
     return materialize(value);
 }
 
-inline {{ element.c_name }} ObjcConversion<{{ list.c_name }}>::element(id value, ObjcValues& capture) {
+inline {{ element.c_name | cpp_abi }} ObjcConversion<{{ list.c_name | cpp_abi }}>::element(id value, ObjcValues& capture) {
 {% if element.optional_payload %}
     {{ profile.parameter_type(element) }} payload = value == [NSNull null] ? nil : value;
     return {{ from_objc(element, "payload") }};
@@ -258,7 +258,7 @@ inline {{ element.c_name }} ObjcConversion<{{ list.c_name }}>::element(id value,
 {% else %}
 
     if (![value conformsToProtocol:@protocol({{ profile.name(element) }})]) {
-        throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
+        throw RuntimeError(capture.invalid());
     }
 {% endif %}
 
@@ -275,22 +275,22 @@ inline {{ element.c_name }} ObjcConversion<{{ list.c_name }}>::element(id value,
 {% endif %}
 }
 
-inline {{ list.c_name }} ObjcConversion<{{ list.c_name }}>::fromObjc({{ profile.type(list) }}value, ObjcValues& capture) {
+inline {{ list.c_name | cpp_abi }} ObjcConversion<{{ list.c_name | cpp_abi }}>::fromObjc({{ profile.type(list) }}value, ObjcValues& capture) {
     capture.requireObject(value, [NSArray class]);
     const auto count = static_cast<uint64_t>(value.count);
-    auto *items = capture.allocateItems<{{ element.c_name }}>(count);
+    auto *items = capture.allocateItems<{{ element.c_name | cpp_abi }}>(count);
     uint64_t index = 0;
 
     for (id item in value) {
         if (index == count) {
-            throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
+            throw RuntimeError(capture.invalid());
         }
 
         items[index++] = element(item, capture);
     }
 
     if (index != count) {
-        throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
+        throw RuntimeError(capture.invalid());
     }
 
     return { items, count };
@@ -301,13 +301,13 @@ inline {{ list.c_name }} ObjcConversion<{{ list.c_name }}>::fromObjc({{ profile.
 {% if profile.is_object(type) or type.list_element or type.array_element %}{{ to_objc(type, value, profile) }}{% elif type.boolean %}(({{ value }}) != 0 ? @YES : @NO){% elif type.nominal %}(polyglue_private_valid_{{ type.c_name }}({{ value }}) ? @({{ value }}) : throw RuntimeError(Status::InvalidDescriptor)){% else %}@({{ value }}){% endif %}
 {%- endmacro %}
 {% macro unboxed(type, value) -%}
-{% if type.boolean %}capture.captureBoolean({{ value }}){% elif type.nominal %}capture.captureNominal<{{ type.c_name }}>({{ value }}, polyglue_private_valid_{{ type.c_name }}){% elif type.float_width or type.c_name in ("int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t") %}capture.captureNumber<{{ type.c_name }}>({{ value }}){% else %}{{ from_objc(type, value) }}{% endif %}
+{% if type.boolean %}capture.captureBoolean({{ value }}){% elif type.nominal %}capture.captureNominal<{{ type.c_name | cpp_abi }}>({{ value }}, polyglue_private_valid_{{ type.c_name }}){% elif type.float_width or type.c_name in ("int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t") %}capture.captureNumber<{{ type.c_name | cpp_abi }}>({{ value }}){% else %}{{ from_objc(type, value) }}{% endif %}
 {%- endmacro %}
 {% macro require(type, value) -%}
 {% if type.record %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.temporal or type.uuid or profile.is_array(type) %}capture.requireObject({{ value }}, [{{ profile.type(type) | replace(" *", "") }} class]);{% elif type.interface and type.cpp_name in profile.call_only %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.interface %}capture.requireObject({{ value }}, [NSObject class]);
 
     if (![{{ value }} conformsToProtocol:@protocol({{ profile.name(type) }})]) {
-        throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
+        throw RuntimeError(capture.invalid());
     }{% endif %}
 {%- endmacro %}
 {% for keyed in plan.keyed %}
@@ -315,7 +315,7 @@ inline {{ list.c_name }} ObjcConversion<{{ list.c_name }}>::fromObjc({{ profile.
 {% set value = keyed.map_value %}
 // Keys arrive distinct after the C boundary check, so a key that lands twice means the descriptor changed after it.
 template <typename Value>
-inline {{ profile.type(keyed) }}ObjcConversion<{{ keyed.c_name }}>::materialize(const Value& value) {
+inline {{ profile.type(keyed) }}ObjcConversion<{{ keyed.c_name | cpp_abi }}>::materialize(const Value& value) {
     if (value.count != 0 && value.items == nullptr) {
         throw RuntimeError(Status::InvalidDescriptor);
     }
@@ -374,15 +374,15 @@ inline {{ profile.type(keyed) }}ObjcConversion<{{ keyed.c_name }}>::materialize(
     return result;
 }
 
-inline {{ profile.type(keyed) }}ObjcConversion<{{ keyed.c_name }}>::toObjc({{ keyed.c_name }} value) {
+inline {{ profile.type(keyed) }}ObjcConversion<{{ keyed.c_name | cpp_abi }}>::toObjc({{ keyed.c_name | cpp_abi }} value) {
     return materialize(value);
 }
 
-inline {{ profile.type(keyed) }}ObjcConversion<{{ keyed.c_name }}>::toObjc({{ keyed.owned_name }} value) {
+inline {{ profile.type(keyed) }}ObjcConversion<{{ keyed.c_name | cpp_abi }}>::toObjc({{ keyed.owned_name | cpp_abi }} value) {
     return materialize(value);
 }
 
-inline {{ key.c_name }} ObjcConversion<{{ keyed.c_name }}>::key(id value, ObjcValues& capture) {
+inline {{ key.c_name | cpp_abi }} ObjcConversion<{{ keyed.c_name | cpp_abi }}>::key(id value, ObjcValues& capture) {
 {% if key.value_kind %}
     capture.requireObject(value, [NSString class]);
     NSString *text = value;
@@ -396,7 +396,7 @@ inline {{ key.c_name }} ObjcConversion<{{ keyed.c_name }}>::key(id value, ObjcVa
 }
 
 {% if value %}
-inline {{ value.c_name }} ObjcConversion<{{ keyed.c_name }}>::entryValue(id value, ObjcValues& capture) {
+inline {{ value.c_name | cpp_abi }} ObjcConversion<{{ keyed.c_name | cpp_abi }}>::entryValue(id value, ObjcValues& capture) {
 {% if value.optional_payload %}
     {{ profile.parameter_type(value) }} payload = value == [NSNull null] ? nil : value;
     return {{ from_objc(value, "payload") }};
@@ -411,7 +411,7 @@ inline {{ value.c_name }} ObjcConversion<{{ keyed.c_name }}>::entryValue(id valu
 
 {% endif %}
 // Objective-C equality keeps exact string, number and enum keys apart, so the host collection already holds distinct canonical keys.
-inline {{ keyed.c_name }} ObjcConversion<{{ keyed.c_name }}>::fromObjc({{ profile.type(keyed) }}value, ObjcValues& capture) {
+inline {{ keyed.c_name | cpp_abi }} ObjcConversion<{{ keyed.c_name | cpp_abi }}>::fromObjc({{ profile.type(keyed) }}value, ObjcValues& capture) {
     capture.requireObject(value, [{{ "NSDictionary" if value else "NSSet" }} class]);
     const auto count = static_cast<uint64_t>(value.count);
     auto *items = capture.allocateItems<{{ keyed.c_name ~ "_entry" if value else key.c_name }}>(count);
@@ -419,7 +419,7 @@ inline {{ keyed.c_name }} ObjcConversion<{{ keyed.c_name }}>::fromObjc({{ profil
 
     for (id item in value) {
         if (index == count) {
-            throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
+            throw RuntimeError(capture.invalid());
         }
 
 {% if value %}
@@ -432,7 +432,7 @@ inline {{ keyed.c_name }} ObjcConversion<{{ keyed.c_name }}>::fromObjc({{ profil
     }
 
     if (index != count) {
-        throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
+        throw RuntimeError(capture.invalid());
     }
 
     return { items, count };
@@ -443,7 +443,7 @@ inline {{ keyed.c_name }} ObjcConversion<{{ keyed.c_name }}>::fromObjc({{ profil
 {% set success, failure = result.result_arguments %}
 {% set name = profile.prefix ~ profile.result_name(result) %}
 template <typename Value>
-inline {{ profile.type(result) }}ObjcConversion<{{ result.c_name }}>::materialize(const Value& value) {
+inline {{ profile.type(result) }}ObjcConversion<{{ result.c_name | cpp_abi }}>::materialize(const Value& value) {
     if (value.initialized != 1) {
         throw RuntimeError(Status::InvalidDescriptor);
     }
@@ -469,16 +469,16 @@ inline {{ profile.type(result) }}ObjcConversion<{{ result.c_name }}>::materializ
     return converted;
 }
 
-inline {{ profile.type(result) }}ObjcConversion<{{ result.c_name }}>::toObjc({{ result.c_name }} value) {
+inline {{ profile.type(result) }}ObjcConversion<{{ result.c_name | cpp_abi }}>::toObjc({{ result.c_name | cpp_abi }} value) {
     return materialize(value);
 }
 
-inline {{ profile.type(result) }}ObjcConversion<{{ result.c_name }}>::toObjc({{ result.owned_name }} value) {
+inline {{ profile.type(result) }}ObjcConversion<{{ result.c_name | cpp_abi }}>::toObjc({{ result.owned_name | cpp_abi }} value) {
     return materialize(value);
 }
 
 // A business failure travels as the result's failure branch, never as a runtime error.
-inline {{ result.c_name }} ObjcConversion<{{ result.c_name }}>::fromObjc({{ profile.type(result) }}value, ObjcValues& capture) {
+inline {{ result.c_name | cpp_abi }} ObjcConversion<{{ result.c_name | cpp_abi }}>::fromObjc({{ profile.type(result) }}value, ObjcValues& capture) {
     capture.requireExactObject(value, [{{ name }} class]);
 
     if (value.isSuccess) {
@@ -487,7 +487,7 @@ inline {{ result.c_name }} ObjcConversion<{{ result.c_name }}>::fromObjc({{ prof
 {% else %}
 {% if profile.is_object(success) and not success.optional_payload %}
         if (value.value == nil) {
-            throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
+            throw RuntimeError(capture.invalid());
         }
 
 {% endif %}
@@ -497,7 +497,7 @@ inline {{ result.c_name }} ObjcConversion<{{ result.c_name }}>::fromObjc({{ prof
 
 {% if profile.is_object(failure) and not failure.optional_payload %}
     if (value.error == nil) {
-        throw RuntimeError(::polyglue::StatusCode::from(capture.invalid()));
+        throw RuntimeError(capture.invalid());
     }
 
 {% endif %}

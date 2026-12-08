@@ -10,38 +10,38 @@
 using Storage = polyglue::detail::ScalarArray::Value<{{ element.cpp_name }}>;
 
 @interface {{ name }} ()
-- (instancetype)initWithNativeView:(polyglue_array_view)view;
-- (polyglue_array_view)nativeView;
+- (instancetype)initWithNativeView:(::polyglue::abi::ArrayView)view;
+- (::polyglue::abi::ArrayView)nativeView;
 @end
 
 @implementation {{ name }} {
     Storage storedValues;
 }
 
-- (instancetype)initWithValues:(const {{ element.c_name }} *)values count:(NSUInteger)count error:(NSError **)error {
+- (instancetype)initWithValues:(const {{ element.c_name | cpp_abi }} *)values count:(NSUInteger)count error:(NSError **)error {
     try {
         return [self initWithNativeView:{values, count}];
     } catch (const polyglue::RuntimeError& failure) {
-        polyglue::ObjcBridge::check(::polyglue::StatusCode::code(failure.status()), error);
+        polyglue::ObjcBridge::check(failure.status(), error);
     } catch (const std::bad_alloc&) {
-        polyglue::ObjcBridge::check(POLYGLUE_RESOURCE_EXHAUSTED, error);
+        polyglue::ObjcBridge::check(::polyglue::Status::ResourceExhausted, error);
     }
 
     return nil;
 }
 
-- (instancetype)initWithNativeView:(polyglue_array_view)view {
+- (instancetype)initWithNativeView:(::polyglue::abi::ArrayView)view {
     self = [super init];
 
     if (self == nil) {
-        throw polyglue::RuntimeError(polyglue::Status::ResourceExhausted);
+        throw polyglue::RuntimeError(::polyglue::Status::ResourceExhausted);
     }
 
     storedValues = polyglue::detail::ScalarArray::copy<{{ element.cpp_name }}>(view);
     return self;
 }
 
-- (polyglue_array_view)nativeView {
+- (::polyglue::abi::ArrayView)nativeView {
     return polyglue::detail::ScalarArray::view(storedValues);
 }
 
@@ -102,25 +102,25 @@ using Storage = polyglue::detail::ScalarArray::Value<{{ element.cpp_name }}>;
 
 namespace polyglue {
 
-{{ name }} *ObjcConversion<{{ array.c_name }}>::materialize(polyglue_array_view view) {
+{{ name }} *ObjcConversion<{{ array.c_name | cpp_abi }}>::materialize(::polyglue::abi::ArrayView view) {
     try {
         return [[{{ name }} alloc] initWithNativeView:view];
     } catch (const RuntimeError& failure) {
-        throw RuntimeError(::polyglue::StatusCode::from(failure.status() == ::polyglue::Status::InvalidArgument ? POLYGLUE_INVALID_DESCRIPTOR : ::polyglue::StatusCode::code(failure.status())));
+        throw RuntimeError(failure.status() == ::polyglue::Status::InvalidArgument ? ::polyglue::Status::InvalidDescriptor : failure.status());
     }
 }
 
-{{ name }} *ObjcConversion<{{ array.c_name }}>::toObjc({{ array.c_name }} value) {
+{{ name }} *ObjcConversion<{{ array.c_name | cpp_abi }}>::toObjc({{ array.c_name | cpp_abi }} value) {
     return materialize(polyglue_private_view_{{ array.c_name }}(value));
 }
 
-{{ name }} *ObjcConversion<{{ array.c_name }}>::toObjc(polyglue_token owner) {
-    return ObjcValues::readArray<{{ name }}, materialize>(owner, {{ array.value_kind }});
+{{ name }} *ObjcConversion<{{ array.c_name | cpp_abi }}>::toObjc(::polyglue::abi::Token owner) {
+    return ObjcValues::readArray<{{ name }}, materialize>(owner, {{ array.value_kind | cpp_abi }});
 }
 
-{{ array.c_name }} ObjcConversion<{{ array.c_name }}>::fromObjc({{ name }} *value, ObjcValues& capture) {
+{{ array.c_name | cpp_abi }} ObjcConversion<{{ array.c_name | cpp_abi }}>::fromObjc({{ name }} *value, ObjcValues& capture) {
     capture.requireExactObject(value, [{{ name }} class]);
-    return polyglue_private_array_{{ array.c_name }}(capture.keepArray(value, [value nativeView], sizeof({{ element.c_name }})));
+    return polyglue_private_array_{{ array.c_name }}(capture.keepArray(value, [value nativeView], sizeof({{ element.c_name | cpp_abi }})));
 }
 
 }  // namespace polyglue

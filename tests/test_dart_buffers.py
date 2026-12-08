@@ -27,9 +27,9 @@ def test_dart_lends_buffers_to_native_implementations(tmp_path):
     assert "    int checksum(PolyGlueData photo);" in adapter and "    void invert(PolyGlueData photo);" in adapter
     assert "_arg1.encode(input, 0);" in adapter and "PolyGlueData.adopt(output, 0)" in adapter
     assert "export 'package:polyglue_support/polyglue_data.dart';" in barrel
-    assert "#include <polyglue/data-lease.hpp>" in glue and "polyglue_token argument1{};" in glue
-    assert "polyglue::detail::DataLease::read(argument1, [&](polyglue_bytes_view view1) noexcept {" in glue
-    assert "polyglue::detail::DataLease::write(argument1, [&](polyglue_mutable_bytes_view view1) noexcept {" in glue
+    assert "#include <polyglue/data-lease.hpp>" in glue and "::polyglue::abi::Token argument1{};" in glue
+    assert "polyglue::detail::DataLease::read(argument1, [&](::polyglue::abi::BytesView view1) noexcept {" in glue
+    assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in glue
     assert "// Dart adopts the returned DataRef and releases it on release or when the collector drops it." in glue
 
 

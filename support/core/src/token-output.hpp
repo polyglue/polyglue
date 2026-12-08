@@ -2,6 +2,7 @@
 #define POLYGLUE_TOKEN_OUTPUT_HPP
 
 #include <polyglue/abi.h>
+
 #include <polyglue/token.hpp>
 
 namespace polyglue {
@@ -9,7 +10,7 @@ namespace polyglue {
 // A C token the runtime writes through a C++ token. The C token receives the result when the runtime call ends.
 class TokenOutput {
    public:
-    explicit TokenOutput(polyglue_token& target) noexcept : storedTarget(target), storedToken(target) {}
+    explicit TokenOutput(abi::Token& target) noexcept : storedTarget(target), storedToken(target) {}
 
     TokenOutput(const TokenOutput&) = delete;
     TokenOutput& operator=(const TokenOutput&) = delete;
@@ -25,7 +26,7 @@ class TokenOutput {
     }
 
    private:
-    polyglue_token& storedTarget;
+    abi::Token& storedTarget;
     detail::Token storedToken;
 };
 

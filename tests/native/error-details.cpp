@@ -16,6 +16,9 @@ class ErrorDetailsTest {
    public:
     static inline thread_local int allocationsBeforeFailure = -1;
 
+    // A code the C ABI does not define, such as a C caller could pass.
+    static constexpr Status beyondLast = static_cast<Status>(static_cast<std::uint32_t>(Status::MissingBinary) + 1);
+
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
         if (!(condition)) {                                                              \
@@ -24,104 +27,104 @@ class ErrorDetailsTest {
         }                                                                                \
     } while (0)
 
-    static polyglue_bytes_view view(std::string_view text) {
-        return polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
+    static abi::BytesView view(std::string_view text) {
+        return abi::BytesView{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
     }
 
-    static bool equal(polyglue_bytes_view actual, std::string_view expected) {
+    static bool equal(abi::BytesView actual, std::string_view expected) {
         return actual.size == expected.size() && (expected.empty() || std::memcmp(actual.data, expected.data(), expected.size()) == 0);
     }
 
     static void testEveryStatusHasOneSymbolicName() {
         std::set<std::string> names;
 
-        for (polyglue_status status = POLYGLUE_OK; status <= POLYGLUE_STATUS_LAST; ++status) {
-            const char* name = polyglue_status_name(status);
+        for (std::uint32_t code = 0; code <= static_cast<std::uint32_t>(Status::MissingBinary); ++code) {
+            const char* name = polyglue_status_name(static_cast<Status>(code));
             CHECK(name != nullptr && names.insert(name).second);
         }
 
-        CHECK(std::strcmp(polyglue_status_name(POLYGLUE_NOT_READY), "NOT_READY") == 0);
-        CHECK(std::strcmp(polyglue_status_name(POLYGLUE_DEADLINE_EXCEEDED), "DEADLINE_EXCEEDED") == 0);
-        CHECK(polyglue_status_name(POLYGLUE_STATUS_LAST + 1) == nullptr);
+        CHECK(std::strcmp(polyglue_status_name(Status::NotReady), "NOT_READY") == 0);
+        CHECK(std::strcmp(polyglue_status_name(Status::DeadlineExceeded), "DEADLINE_EXCEEDED") == 0);
+        CHECK(polyglue_status_name(beyondLast) == nullptr);
     }
 
     static void testDetailsCopyCodeOperationPhaseAndMessage() {
         const std::string message(128, 'm');
-        polyglue_error_details* details = nullptr;
-        CHECK(polyglue_error_details_create(POLYGLUE_CONVERSION_FAILED, view("demo.Store.save"), view("argument"), view(message), &details) == POLYGLUE_OK);
-        CHECK(details != nullptr && polyglue_error_details_code(details) == POLYGLUE_CONVERSION_FAILED);
+        abi::ErrorDetails* details = nullptr;
+        CHECK(polyglue_error_details_create(Status::ConversionFailed, view("demo.Store.save"), view("argument"), view(message), &details) == Status::Ok);
+        CHECK(details != nullptr && polyglue_error_details_code(details) == Status::ConversionFailed);
         CHECK(equal(polyglue_error_details_operation(details), "demo.Store.save") && equal(polyglue_error_details_phase(details), "argument") && equal(polyglue_error_details_message(details), message));
         polyglue_error_details_destroy(details);
         polyglue_error_details_destroy(nullptr);
     }
 
     static void testDetailsRejectInvalidInputWithoutOutput() {
-        const std::string longText(POLYGLUE_MAX_ERROR_DETAIL_BYTES + 1, 'x');
+        const std::string longText(abi::maxErrorDetailBytes + 1, 'x');
         const std::uint8_t invalidUtf8[] = {0xC0, 0x80};
-        const polyglue_bytes_view invalid{invalidUtf8, sizeof(invalidUtf8)};
-        const polyglue_bytes_view missing{nullptr, 1};
-        polyglue_error_details* details = nullptr;
+        const abi::BytesView invalid{invalidUtf8, sizeof(invalidUtf8)};
+        const abi::BytesView missing{nullptr, 1};
+        abi::ErrorDetails* details = nullptr;
 
-        CHECK(polyglue_error_details_create(POLYGLUE_OK, view("op"), view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(polyglue_error_details_create(POLYGLUE_STATUS_LAST + 1, view("op"), view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, invalid, view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), missing, view("message"), &details) == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), view("phase"), view(longText), &details) == POLYGLUE_INVALID_ARGUMENT);
-        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), view("phase"), view("message"), nullptr) == POLYGLUE_INVALID_ARGUMENT);
+        CHECK(polyglue_error_details_create(Status::Ok, view("op"), view("phase"), view("message"), &details) == Status::InvalidArgument);
+        CHECK(polyglue_error_details_create(beyondLast, view("op"), view("phase"), view("message"), &details) == Status::InvalidArgument);
+        CHECK(polyglue_error_details_create(Status::InternalError, invalid, view("phase"), view("message"), &details) == Status::InvalidArgument);
+        CHECK(polyglue_error_details_create(Status::InternalError, view("op"), missing, view("message"), &details) == Status::InvalidArgument);
+        CHECK(polyglue_error_details_create(Status::InternalError, view("op"), view("phase"), view(longText), &details) == Status::InvalidArgument);
+        CHECK(polyglue_error_details_create(Status::InternalError, view("op"), view("phase"), view("message"), nullptr) == Status::InvalidArgument);
         CHECK(details == nullptr);
 
-        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view(""), view(""), view(""), &details) == POLYGLUE_OK);
-        polyglue_error_details* occupied = details;
-        CHECK(polyglue_error_details_create(POLYGLUE_INTERNAL_ERROR, view("op"), view("phase"), view("message"), &details) == POLYGLUE_INVALID_ARGUMENT && details == occupied);
+        CHECK(polyglue_error_details_create(Status::InternalError, view(""), view(""), view(""), &details) == Status::Ok);
+        abi::ErrorDetails* occupied = details;
+        CHECK(polyglue_error_details_create(Status::InternalError, view("op"), view("phase"), view("message"), &details) == Status::InvalidArgument && details == occupied);
         polyglue_error_details_destroy(details);
     }
 
     static void testAllocationFailureKeepsTheStatusAndAllocatesNoDetails() {
         const std::string message(256, 'm');
-        polyglue_status created = POLYGLUE_RESOURCE_EXHAUSTED;
+        Status created = Status::ResourceExhausted;
 
-        for (int failure = 0; created == POLYGLUE_RESOURCE_EXHAUSTED; ++failure) {
-            polyglue_error_details* details = nullptr;
+        for (int failure = 0; created == Status::ResourceExhausted; ++failure) {
+            abi::ErrorDetails* details = nullptr;
             allocationsBeforeFailure = failure;
-            created = polyglue_error_details_create(POLYGLUE_PROVIDER_FAILED, view(message), view(message), view(message), &details);
-            const char* name = polyglue_status_name(POLYGLUE_RESOURCE_EXHAUSTED);
+            created = polyglue_error_details_create(Status::ProviderFailed, view(message), view(message), view(message), &details);
+            const char* name = polyglue_status_name(Status::ResourceExhausted);
             allocationsBeforeFailure = -1;
 
             CHECK(std::strcmp(name, "RESOURCE_EXHAUSTED") == 0);
-            CHECK(created == POLYGLUE_OK || (created == POLYGLUE_RESOURCE_EXHAUSTED && details == nullptr));
+            CHECK(created == Status::Ok || (created == Status::ResourceExhausted && details == nullptr));
             polyglue_error_details_destroy(details);
         }
     }
 
     // Publishing fills only an empty output, so the innermost failure of nested calls keeps its details.
     static void testPublishFillsOnlyAnEmptyOutput() {
-        polyglue_error_details_publish(nullptr, POLYGLUE_PROVIDER_FAILED, view("op"), view("phase"), view("message"));
+        polyglue_error_details_publish(nullptr, Status::ProviderFailed, view("op"), view("phase"), view("message"));
 
-        polyglue_error_details* details = nullptr;
-        polyglue_error_details_publish(&details, POLYGLUE_OK, view("op"), view("phase"), view("message"));
+        abi::ErrorDetails* details = nullptr;
+        polyglue_error_details_publish(&details, Status::Ok, view("op"), view("phase"), view("message"));
         CHECK(details == nullptr);
 
-        polyglue_error_details_publish(&details, POLYGLUE_PROVIDER_FAILED, view("demo.Store.load"), view("provider"), view("The disk is gone"));
-        polyglue_error_details* first = details;
-        polyglue_error_details_publish(&details, POLYGLUE_INTERNAL_ERROR, view("demo.Store.save"), view("call"), view("INTERNAL_ERROR"));
+        polyglue_error_details_publish(&details, Status::ProviderFailed, view("demo.Store.load"), view("provider"), view("The disk is gone"));
+        abi::ErrorDetails* first = details;
+        polyglue_error_details_publish(&details, Status::InternalError, view("demo.Store.save"), view("call"), view("INTERNAL_ERROR"));
 
-        CHECK(details == first && polyglue_error_details_code(details) == POLYGLUE_PROVIDER_FAILED);
+        CHECK(details == first && polyglue_error_details_code(details) == Status::ProviderFailed);
         CHECK(equal(polyglue_error_details_operation(details), "demo.Store.load") && equal(polyglue_error_details_phase(details), "provider") && equal(polyglue_error_details_message(details), "The disk is gone"));
         polyglue_error_details_destroy(details);
     }
 
     // A long message is cut at a UTF-8 boundary and invalid text becomes the status name, so a provider's own text always crosses safely.
     static void testPublishBoundsAndRepairsText() {
-        const std::string longMessage = std::string(POLYGLUE_MAX_ERROR_DETAIL_BYTES - 1, 'a') + "\xC3\xA9";
+        const std::string longMessage = std::string(abi::maxErrorDetailBytes - 1, 'a') + "\xC3\xA9";
         const std::uint8_t invalidUtf8[] = {0xC0, 0x80};
-        polyglue_error_details* details = nullptr;
+        abi::ErrorDetails* details = nullptr;
 
-        polyglue_error_details_publish(&details, POLYGLUE_PROVIDER_FAILED, view("op"), view("phase"), view(longMessage));
-        CHECK(details != nullptr && polyglue_error_details_message(details).size == POLYGLUE_MAX_ERROR_DETAIL_BYTES - 1);
+        polyglue_error_details_publish(&details, Status::ProviderFailed, view("op"), view("phase"), view(longMessage));
+        CHECK(details != nullptr && polyglue_error_details_message(details).size == abi::maxErrorDetailBytes - 1);
         polyglue_error_details_destroy(details);
 
         details = nullptr;
-        polyglue_error_details_publish(&details, POLYGLUE_PROVIDER_FAILED, view("op"), view("phase"), polyglue_bytes_view{invalidUtf8, sizeof(invalidUtf8)});
+        polyglue_error_details_publish(&details, Status::ProviderFailed, view("op"), view("phase"), abi::BytesView{invalidUtf8, sizeof(invalidUtf8)});
         CHECK(details != nullptr && equal(polyglue_error_details_message(details), "PROVIDER_FAILED"));
         polyglue_error_details_destroy(details);
     }
@@ -131,9 +134,9 @@ class ErrorDetailsTest {
         bool published = false;
 
         for (int failure = 0; !published; ++failure) {
-            polyglue_error_details* details = nullptr;
+            abi::ErrorDetails* details = nullptr;
             allocationsBeforeFailure = failure;
-            polyglue_error_details_publish(&details, POLYGLUE_PROVIDER_FAILED, view("demo.Store.load"), view("provider"), view("The disk is gone"));
+            polyglue_error_details_publish(&details, Status::ProviderFailed, view("demo.Store.load"), view("provider"), view("The disk is gone"));
             allocationsBeforeFailure = -1;
 
             published = details != nullptr;

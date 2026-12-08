@@ -5,7 +5,7 @@
 
 namespace polyglue {
 
-// Each counter names one kind of live object a context can limit, in the order of polyglue_context_options.
+// Each counter names one kind of live object a context can limit, in the order of abi::ContextOptions.
 enum class ContextCounter : std::size_t {
     providers,
     operations,

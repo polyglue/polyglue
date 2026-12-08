@@ -50,7 +50,7 @@ class AsyncStart {
         return Words::read(words, storedInput) && Words::readValues(values, storedInputValues.get(), inputSlots, storedKept);
     }
 
-    const polyglue_token* owner() const noexcept {
+    const abi::Token* owner() const noexcept {
         return &storedOwner;
     }
 
@@ -62,7 +62,7 @@ class AsyncStart {
         return storedInputValues.get();
     }
 
-    polyglue_token cancellation() const noexcept {
+    abi::Token cancellation() const noexcept {
         return storedCancellation;
     }
 
@@ -71,8 +71,8 @@ class AsyncStart {
     }
 
    private:
-    polyglue_token storedOwner{};
-    polyglue_token storedCancellation{};
+    abi::Token storedOwner{};
+    abi::Token storedCancellation{};
     PyObject* storedConsumer = nullptr;
     std::vector<std::uint64_t> storedInput;
     std::unique_ptr<detail::ByteValues> storedInputValues;

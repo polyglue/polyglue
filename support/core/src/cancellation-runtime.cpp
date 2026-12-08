@@ -68,7 +68,7 @@ Status Runtime::cancellationRequested(detail::Token token, std::uint8_t& request
     return status;
 }
 
-Status Runtime::subscribeCancellation(detail::Token token, polyglue_notification& notification, detail::Token& observer) {
+Status Runtime::subscribeCancellation(detail::Token token, abi::Notification& notification, detail::Token& observer) {
     std::shared_ptr<CancellationState> state;
     std::shared_ptr<CancellationObserver> registered;
     std::unique_lock lock(storedMutex);

@@ -11,22 +11,22 @@ namespace polyglue::jni {
 // Publishes a cancellation source or token that Kotlin then owns, and releases it with the right function when the array cannot hold it.
 class Cancellation {
    public:
-    static polyglue_status publishSource(JNIEnv* env, jlongArray output, polyglue_token source) noexcept {
+    static Status publishSource(JNIEnv* env, jlongArray output, abi::Token source) noexcept {
         if (Values::writeToken(env, output, source)) {
-            return POLYGLUE_OK;
+            return Status::Ok;
         }
 
         polyglue_cancel_source_release(source);
-        return POLYGLUE_INVALID_ARGUMENT;
+        return Status::InvalidArgument;
     }
 
-    static polyglue_status publishToken(JNIEnv* env, jlongArray output, polyglue_token token) noexcept {
+    static Status publishToken(JNIEnv* env, jlongArray output, abi::Token token) noexcept {
         if (Values::writeToken(env, output, token)) {
-            return POLYGLUE_OK;
+            return Status::Ok;
         }
 
         polyglue_cancel_token_release(token);
-        return POLYGLUE_INVALID_ARGUMENT;
+        return Status::InvalidArgument;
     }
 };
 

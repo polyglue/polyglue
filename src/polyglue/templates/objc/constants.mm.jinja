@@ -8,7 +8,7 @@
 {{ profile.type(constant.type) }}const {{ name }} = {{ profile.constant_object(constant.type, constant.default, plan.enum_member_names) }};
 {% elif profile.is_array(constant.type) %}
 {% if constant.default.payload %}
-static const {{ element.c_name }} {{ name[:1] | lower }}{{ name[1:] }}Values[] = { {% for item in constant.default.payload %}{{ profile.constant_value(element, item, plan.enum_member_names) }}{% if not loop.last %}, {% endif %}{% endfor %} };
+static const {{ element.c_name | cpp_abi }} {{ name[:1] | lower }}{{ name[1:] }}Values[] = { {% for item in constant.default.payload %}{{ profile.constant_value(element, item, plan.enum_member_names) }}{% if not loop.last %}, {% endif %}{% endfor %} };
 {{ profile.type(constant.type) }}const {{ name }} = [[{{ profile.name(constant.type) }} alloc] initWithValues:{{ name[:1] | lower }}{{ name[1:] }}Values count:{{ constant.default.payload | length }} error:nil];
 {% else %}
 {{ profile.type(constant.type) }}const {{ name }} = [[{{ profile.name(constant.type) }} alloc] initWithValues:nullptr count:0 error:nil];

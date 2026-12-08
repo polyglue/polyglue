@@ -2,14 +2,14 @@
 #define POLYGLUE_WEAK_REF_HPP
 
 #include <polyglue/abi.h>
-#include <polyglue/provider-proxy.hpp>
-#include <polyglue/runtime-error.hpp>
-#include <polyglue/status-code.hpp>
-#include <polyglue/weak-handle.hpp>
-#include <polyglue/weak-traits.hpp>
 
 #include <cstdint>
 #include <memory>
+#include <polyglue/provider-proxy.hpp>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
+#include <polyglue/weak-handle.hpp>
+#include <polyglue/weak-traits.hpp>
 #include <utility>
 
 namespace polyglue {
@@ -32,8 +32,8 @@ class WeakRef {
             throw RuntimeError(Status::InvalidArgument);
         }
 
-        polyglue_token weak{};
-        const auto status = StatusCode::from(polyglue_provider_weaken(proxy->token(), &weak));
+        abi::Token weak{};
+        const auto status = polyglue_provider_weaken(proxy->token(), &weak);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -49,9 +49,9 @@ class WeakRef {
             return nullptr;
         }
 
-        polyglue_token owner{};
+        abi::Token owner{};
         std::uint32_t present = 0;
-        const auto status = StatusCode::from(polyglue_weak_upgrade(storedHandle->token(), &owner, &present));
+        const auto status = polyglue_weak_upgrade(storedHandle->token(), &owner, &present);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -71,7 +71,7 @@ class WeakRef {
             throw;
         }
 
-        const auto released = StatusCode::from(polyglue_provider_release(owner));
+        const auto released = polyglue_provider_release(owner);
 
         if (released != Status::Ok) {
             throw RuntimeError(released);

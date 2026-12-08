@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <ledger.hpp>
 #include <polyglue/runtime-error.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <string>
 #include <utility>
 
@@ -47,7 +47,7 @@ class CppScheduler final : public Scheduler {
             (void)escaped(1, 1);
             return 0;
         } catch (const polyglue::RuntimeError& error) {
-            return static_cast<int32_t>(polyglue::StatusCode::code(error.status()));
+            return static_cast<int32_t>(error.status());
         }
     }
 

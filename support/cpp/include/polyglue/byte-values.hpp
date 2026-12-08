@@ -37,7 +37,7 @@ class ByteValues {
         return count == 0 ? values == nullptr : values != nullptr && values->slots.size() == count;
     }
 
-    polyglue_bytes_view view(std::size_t index) const noexcept {
+    abi::BytesView view(std::size_t index) const noexcept {
         return slots[index].view;
     }
 
@@ -45,21 +45,21 @@ class ByteValues {
         return storedSize;
     }
 
-    polyglue_status borrow(std::uint32_t index, polyglue_bytes_view value) noexcept {
+    Status borrow(std::uint32_t index, abi::BytesView value) noexcept {
         const auto status = reserve(index, value.size);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         publish(index, value);
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
-    polyglue_status allocate(std::uint32_t index, std::uint64_t size, polyglue_bytes_view& output) noexcept {
+    Status allocate(std::uint32_t index, std::uint64_t size, abi::BytesView& output) noexcept {
         const auto status = reserve(index, size);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
@@ -69,29 +69,29 @@ class ByteValues {
             storage.reset(std::calloc(static_cast<std::size_t>(size), 1));
 
             if (!storage) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return Status::ResourceExhausted;
             }
         }
 
         output = {static_cast<const std::uint8_t*>(storage.get()), size};
         publish(index, output);
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
-    polyglue_status copy(std::uint32_t index, polyglue_value_kind kind, polyglue_token owner) noexcept {
+    Status copy(std::uint32_t index, abi::ValueKind kind, abi::Token owner) noexcept {
         return copyValue(index, kind, owner, polyglue_value_read);
     }
 
-    polyglue_status packList(std::uint32_t index, polyglue_list_kind kind, polyglue_list_view value) noexcept {
+    Status packList(std::uint32_t index, abi::ListKind kind, abi::ListView value) noexcept {
         struct Target {
             ByteValues& values;
             std::uint32_t index;
         };
 
         Target target{*this, index};
-        const auto allocator = [](void* cookie, std::uint64_t size, std::uint8_t** output) noexcept -> polyglue_status {
+        const auto allocator = [](void* cookie, std::uint64_t size, std::uint8_t** output) noexcept -> Status {
             const auto& target = *static_cast<const Target*>(cookie);
-            polyglue_bytes_view bytes{};
+            abi::BytesView bytes{};
             const auto status = target.values.allocate(target.index, size, bytes);
             *output = const_cast<std::uint8_t*>(bytes.data);
             return status;
@@ -100,20 +100,20 @@ class ByteValues {
         return polyglue_list_pack(kind, value, allocator, &target);
     }
 
-    polyglue_status copyList(std::uint32_t index, polyglue_list_kind kind, polyglue_token owner) noexcept {
+    Status copyList(std::uint32_t index, abi::ListKind kind, abi::Token owner) noexcept {
         return copyValue(index, kind, owner, polyglue_list_read_packed);
     }
 
     template <typename Element>
-    polyglue_status array(std::uint32_t index, polyglue_scalar_kind kind, polyglue_array_view& output) const noexcept {
+    Status array(std::uint32_t index, abi::ScalarKind kind, abi::ArrayView& output) const noexcept {
         if (!has(index)) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         const auto bytes = view(index);
 
         if (bytes.size % sizeof(Element) != 0) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         output = {bytes.data, bytes.size / sizeof(Element)};
@@ -121,20 +121,20 @@ class ByteValues {
     }
 
     template <typename Element>
-    polyglue_status borrowArray(std::uint32_t index, polyglue_scalar_kind kind, polyglue_array_view value) noexcept {
+    Status borrowArray(std::uint32_t index, abi::ScalarKind kind, abi::ArrayView value) noexcept {
         const auto status = polyglue_array_validate(kind, value);
-        return status == POLYGLUE_OK ? borrow(index, arrayBytes<Element>(value)) : status;
+        return status == Status::Ok ? borrow(index, arrayBytes<Element>(value)) : status;
     }
 
     template <typename Element>
-    polyglue_status copyArray(std::uint32_t index, polyglue_scalar_kind kind, polyglue_token owner) noexcept {
+    Status copyArray(std::uint32_t index, abi::ScalarKind kind, abi::Token owner) noexcept {
         struct Target {
             ByteValues& values;
             std::uint32_t index;
         };
 
         Target target{*this, index};
-        const auto reader = [](void* cookie, polyglue_array_view value) noexcept -> polyglue_status {
+        const auto reader = [](void* cookie, abi::ArrayView value) noexcept -> Status {
             const auto& target = *static_cast<const Target*>(cookie);
             return target.values.copyBytes(target.index, arrayBytes<Element>(value));
         };
@@ -145,25 +145,25 @@ class ByteValues {
    private:
     struct Slot {
         std::unique_ptr<void, decltype(&std::free)> storage{nullptr, std::free};
-        polyglue_bytes_view view{};
+        abi::BytesView view{};
         bool present = false;
     };
 
     explicit ByteValues(std::uint32_t count) : slots(count) {}
 
     template <typename Element>
-    static polyglue_bytes_view arrayBytes(polyglue_array_view value) noexcept {
+    static abi::BytesView arrayBytes(abi::ArrayView value) noexcept {
         return {static_cast<const std::uint8_t*>(value.data), value.count * sizeof(Element)};
     }
 
-    polyglue_status copyValue(std::uint32_t index, polyglue_value_kind kind, polyglue_token owner, decltype(&polyglue_value_read) read) noexcept {
+    Status copyValue(std::uint32_t index, abi::ValueKind kind, abi::Token owner, decltype(&polyglue_value_read) read) noexcept {
         struct Target {
             ByteValues& values;
             std::uint32_t index;
         };
 
         Target target{*this, index};
-        const auto reader = [](void* cookie, polyglue_bytes_view value) noexcept -> polyglue_status {
+        const auto reader = [](void* cookie, abi::BytesView value) noexcept -> Status {
             const auto& target = *static_cast<const Target*>(cookie);
             return target.values.copyBytes(target.index, value);
         };
@@ -171,30 +171,30 @@ class ByteValues {
         return read(owner, kind, reader, &target);
     }
 
-    polyglue_status copyBytes(std::uint32_t index, polyglue_bytes_view value) noexcept {
-        polyglue_bytes_view output{};
+    Status copyBytes(std::uint32_t index, abi::BytesView value) noexcept {
+        abi::BytesView output{};
         const auto status = allocate(index, value.size, output);
 
-        if (status == POLYGLUE_OK && value.size != 0) {
+        if (status == Status::Ok && value.size != 0) {
             std::memcpy(slots[index].storage.get(), value.data, static_cast<std::size_t>(value.size));
         }
 
         return status;
     }
 
-    polyglue_status reserve(std::uint32_t index, std::uint64_t size) const noexcept {
+    Status reserve(std::uint32_t index, std::uint64_t size) const noexcept {
         if (index >= slots.size() || slots[index].present) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
-        if (size > POLYGLUE_DEFAULT_MAX_VALUE_BYTES || size > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - storedSize) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+        if (size > abi::defaultMaxValueBytes || size > abi::defaultMaxConversionBytes - storedSize) {
+            return Status::ResourceExhausted;
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
-    void publish(std::uint32_t index, polyglue_bytes_view view) noexcept {
+    void publish(std::uint32_t index, abi::BytesView view) noexcept {
         slots[index].view = view;
         slots[index].present = true;
         storedSize += view.size;

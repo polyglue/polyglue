@@ -1,10 +1,10 @@
 #ifndef ATELIER_CPP_EASEL_HPP
 #define ATELIER_CPP_EASEL_HPP
 
-#include <cstdint>
 #include <atelier.hpp>
+#include <cstdint>
 #include <polyglue/runtime-error.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <string>
 #include <utility>
 
@@ -47,7 +47,7 @@ class CppEasel final : public Easel {
             (void)escaped(1, 1);
             return 0;
         } catch (const polyglue::RuntimeError& error) {
-            return static_cast<int32_t>(polyglue::StatusCode::code(error.status()));
+            return static_cast<int32_t>(error.status());
         }
     }
 

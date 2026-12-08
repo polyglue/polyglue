@@ -1,12 +1,13 @@
 #include <polyglue/abi.h>
 
 #include <array>
+#include <cstddef>
 
 namespace polyglue {
 
 class StatusNames {
    public:
-    static constexpr std::array<const char*, POLYGLUE_STATUS_LAST + 1> names{
+    static constexpr std::array<const char*, static_cast<std::size_t>(Status::MissingBinary) + 1> names{
         "OK",
         "INVALID_ARGUMENT",
         "INVALID_DESCRIPTOR",
@@ -46,5 +47,5 @@ class StatusNames {
 using polyglue::StatusNames;
 
 extern "C" const char* POLYGLUE_CALL polyglue_status_name(polyglue_status status) {
-    return status <= POLYGLUE_STATUS_LAST ? StatusNames::names[status] : nullptr;
+    return status <= polyglue::Status::MissingBinary ? StatusNames::names[static_cast<std::size_t>(status)] : nullptr;
 }

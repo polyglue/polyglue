@@ -17,8 +17,8 @@ class Errors {
     static constexpr jsize slots = 3;
 
     // Publishes what a Kotlin implementation reported, naming this operation and the provider phase when Kotlin left them empty.
-    static void publish(JNIEnv* env, jobjectArray failure, polyglue_status status, polyglue_error_details** details, std::string_view operation) noexcept {
-        if (failure == nullptr || details == nullptr || status == POLYGLUE_OK) {
+    static void publish(JNIEnv* env, jobjectArray failure, Status status, abi::ErrorDetails** details, std::string_view operation) noexcept {
+        if (failure == nullptr || details == nullptr || status == Status::Ok) {
             return;
         }
 
@@ -31,8 +31,8 @@ class Errors {
     }
 
     // Raises a failed call in Kotlin with its details. Without details, or when the exception cannot be built, Kotlin raises the bare status itself.
-    static void raise(JNIEnv* env, polyglue_status status, polyglue_error_details* details) noexcept {
-        const std::unique_ptr<polyglue_error_details, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
+    static void raise(JNIEnv* env, Status status, abi::ErrorDetails* details) noexcept {
+        const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
 
         if (!owned || env->ExceptionCheck()) {
             return;
@@ -66,21 +66,22 @@ class Errors {
     }
 
     // Copies one part of the details into a new Java byte array: 0 is the operation, 1 the phase and 2 the message. Null details give a null array.
-    static jbyteArray part(JNIEnv* env, const polyglue_error_details* details, int index) noexcept {
+    static jbyteArray part(JNIEnv* env, const abi::ErrorDetails* details, int index) noexcept {
         if (details == nullptr) {
             return nullptr;
         }
 
-        const auto text = index == 0 ? polyglue_error_details_operation(details) : index == 1 ? polyglue_error_details_phase(details) : polyglue_error_details_message(details);
+        const auto text = index == 0 ? polyglue_error_details_operation(details) : index == 1 ? polyglue_error_details_phase(details)
+                                                                                              : polyglue_error_details_message(details);
         return bytes(env, text);
     }
 
    private:
-    static polyglue_bytes_view view(std::string_view text) noexcept {
-        return polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
+    static abi::BytesView view(std::string_view text) noexcept {
+        return abi::BytesView{reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
     }
 
-    static jbyteArray bytes(JNIEnv* env, polyglue_bytes_view text) noexcept {
+    static jbyteArray bytes(JNIEnv* env, abi::BytesView text) noexcept {
         const auto array = env->NewByteArray(static_cast<jsize>(text.size));
 
         if (array == nullptr) {

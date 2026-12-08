@@ -33,6 +33,13 @@ static inline polyglue_bytes_view polyglue_error_text(const char* text) {
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+inline constexpr auto maxErrorDetailBytes = POLYGLUE_MAX_ERROR_DETAIL_BYTES;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

@@ -6,8 +6,8 @@
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 #include <stdexcept>
 #include <thread>
 
@@ -91,9 +91,9 @@ class CalculatorService {
 }  // namespace calculator
 
 extern "C" polyglue_status set_cpp_calculator_service(void) {
-    return polyglue::StatusCode::code(calculator::CalculatorService::setService());
+    return calculator::CalculatorService::setService();
 }
 
 extern "C" polyglue_status verify_calculator_service(void) {
-    return polyglue::StatusCode::code(calculator::CalculatorService::verify());
+    return calculator::CalculatorService::verify();
 }

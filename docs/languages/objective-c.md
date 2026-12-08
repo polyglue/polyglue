@@ -267,7 +267,7 @@ class CalculatorCaller {
 };
 
 extern "C" polyglue_status call_calculator(void) {
-    return polyglue::StatusCode::code(CalculatorCaller::call());
+    return CalculatorCaller::call();
 }
 ```
 

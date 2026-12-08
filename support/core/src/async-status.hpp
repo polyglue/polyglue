@@ -2,14 +2,13 @@
 #define POLYGLUE_ASYNC_STATUS_HPP
 
 #include <polyglue/abi.h>
-#include <polyglue/status-code.hpp>
 
 namespace polyglue {
 
 class AsyncStatus {
    public:
-    static bool validOutcome(std::uint32_t code) noexcept {
-        return code <= StatusCode::code(Status::MissingBinary) && code != StatusCode::code(Status::NotReady) && code != StatusCode::code(Status::DrainPending);
+    static bool validOutcome(Status status) noexcept {
+        return status <= Status::MissingBinary && status != Status::NotReady && status != Status::DrainPending;
     }
 };
 

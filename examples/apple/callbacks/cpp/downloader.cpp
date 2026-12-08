@@ -49,7 +49,7 @@ int32_t CppDownloader::late() {
         (void)escaped(1, 1);
         return 0;
     } catch (const polyglue::RuntimeError& error) {
-        return static_cast<int32_t>(polyglue::StatusCode::code(error.status()));
+        return static_cast<int32_t>(error.status());
     }
 }
 

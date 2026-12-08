@@ -2,9 +2,9 @@
 #define POLYGLUE_STREAM_PRODUCER_HPP
 
 #include <polyglue/stream.h>
-#include <polyglue/status-code.hpp>
 
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
 #include <polyglue/stream-signal.hpp>
 #include <utility>
 
@@ -21,11 +21,11 @@ class StreamProducer {
 
     ~StreamProducer() {
         if (!polyglue_provider_is_empty(storedProducer)) {
-            (void)StatusCode::from(polyglue_stream_release(storedProducer));
+            (void)polyglue_stream_release(storedProducer);
         }
     }
 
-    Status offer(const T& value) { return StatusCode::from(Traits::offer(storedProducer, value)); }
+    Status offer(const T& value) { return Traits::offer(storedProducer, value); }
 
     // Waits for demand and capacity instead of dropping the item. Returns the status that ended the wait.
     Status send(const T& value) {
@@ -40,14 +40,14 @@ class StreamProducer {
         }
     }
 
-    Status end(Status status = Status::Ok) noexcept { return StatusCode::from(polyglue_stream_end(storedProducer, StatusCode::code(status))); }
+    Status end(Status status = Status::Ok) noexcept { return polyglue_stream_end(storedProducer, status); }
 
    private:
     friend class StreamSource<T, Traits>;
 
-    explicit StreamProducer(polyglue_token producer) noexcept : storedProducer(producer) {}
+    explicit StreamProducer(abi::Token producer) noexcept : storedProducer(producer) {}
 
-    polyglue_token storedProducer{};
+    abi::Token storedProducer{};
 };
 
 }  // namespace polyglue

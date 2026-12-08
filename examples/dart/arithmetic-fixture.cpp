@@ -1,7 +1,7 @@
 #include <polyglue/dart-attachment.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 #include <thread>
 
 #include "arithmetic.hpp"
@@ -27,5 +27,5 @@ class ForeignCall {
 
 // A thread the isolate did not start can never enter a Dart implementation synchronously.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_service_foreign_call() {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(arithmetic::dart::ForeignCall::run));
+    return polyglue::StatusGuard::run(arithmetic::dart::ForeignCall::run);
 }

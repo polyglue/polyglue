@@ -15,29 +15,29 @@ class Observation {
     explicit Observation(std::intptr_t key) noexcept : storedKey(key) {}
 
     // Opens an observation of one slot on the process runtime. A failure leaves the handle with .NET, which frees it.
-    static polyglue_status open(polyglue_service_key service, std::intptr_t key, polyglue_token* observation) noexcept {
+    static Status open(abi::ServiceKey service, std::intptr_t key, abi::Token* observation) noexcept {
         if (key == 0 || observation == nullptr) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
-        polyglue_token context{};
+        abi::Token context{};
         const auto runtime = polyglue_runtime_context(&context);
 
-        if (runtime != POLYGLUE_OK) {
+        if (runtime != Status::Ok) {
             return runtime;
         }
 
         auto* watch = new (std::nothrow) Observation(key);
 
         if (watch == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
-        polyglue_notification notification{watch, Observation::notify, Observation::destroy};
+        abi::Notification notification{watch, Observation::notify, Observation::destroy};
         *observation = {};
         const auto status = polyglue_service_observe(context, service, &notification, observation);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             delete watch;
         }
 

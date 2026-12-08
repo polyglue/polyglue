@@ -5,9 +5,9 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <tasks.hpp>
 #include <polyglue/service-registry.hpp>
 #include <string>
+#include <tasks.hpp>
 #include <utility>
 #include <vector>
 
@@ -82,7 +82,7 @@ class CppPostOffice final : public PostOffice::Provider {
             check.get();
             return 0;
         } catch (const polyglue::RuntimeError& error) {
-            return static_cast<int32_t>(polyglue::StatusCode::code(error.status()));
+            return static_cast<int32_t>(error.status());
         }
     }
 

@@ -59,10 +59,10 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "    def invert(self, photo: polyglue_data.PolyGlueData) -> None:" in bindings
     assert "def polyglue_write_atelier_list_tool(value: object, exchange: polyglue_exchange.Exchange, transfer: bool) -> bytes:" in bindings
     assert "// Each reference is retained for the managed side, which adopts it, and a failed list releases the references it already retained." in extension
-    assert 'return polyglue_python::Creators::create("atelier.Postman", "atelier_postman.PythonPostman", "atelier.bindings", "Postman", true, details);' in extension
-    assert "polyglue::detail::DataLease::write(argument1, [&](polyglue_mutable_bytes_view view1) noexcept {" in extension
+    assert 'return polyglue::python::Creators::create("atelier.Postman", "atelier_postman.PythonPostman", "atelier.bindings", "Postman", true, details);' in extension
+    assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in extension
     assert "polyglue_async_job.AsyncJob.start(loop, job, implementation.deliver(polyglue_words.Words.decode_text(values[0])), encode_deliver)" in bindings
-    assert "static polyglue_status finishProvideAtelierCourierDeliver(" in extension
+    assert "static ::polyglue::Status finishProvideAtelierCourierDeliver(" in extension
     assert "def polyglue_write_atelier_shelf(value: object, words: list[int], values: list[bytes | None], offset: int, exchange: polyglue_exchange.Exchange, transfer: bool) -> None:" in bindings
     assert "words[offset + 1 : offset + 1 + 4] = (polyglue_transfer_atelier_tool if transfer else polyglue_lend_atelier_tool)(value.tool, exchange)" in bindings
     assert "call = polyglue_async_call.AsyncCall(lambda words, values: polyglue_words.Words.decode_text(values[0]), token)" in bindings
@@ -103,13 +103,13 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "GuestProxy" not in api
 
     # The extension decodes on the interpreter lock, runs native code without it and binds Python providers through one dispatcher.
-    assert 'const bool Registration::added = polyglue_python::Modules::add("atelier", &Module::definition);' in extension and "PyMODINIT_FUNC" not in extension
+    assert 'const bool Registration::added = polyglue::python::Modules::add("atelier", &Module::definition);' in extension and "PyMODINIT_FUNC" not in extension
     assert 'return polyglue_native_binary.NativeBinary.module("atelier", POLYGLUE_CONTRACT)' in bindings
     assert 'NAME = "atelier_native"' in (bundle / "python/polyglue_support/binary.py").read_text(encoding="utf-8")
     assert 'PyMODINIT_FUNC PyInit_atelier_native() {\n    return ::polyglue::python::Modules::create("atelier_native");' in (bundle / "support/python/polyglue-binary.cpp").read_text(encoding="utf-8")
     assert 'polyglue_attach_binary(${target} atelier_native "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/support/python/polyglue-binary.cpp")' in integration
     assert "auto* saved = PyEval_SaveThread();" in extension
-    assert "polyglue_python::Provider::bind(dispatcher, WordBridge::atelier_guest_python_table, atelier_guest_bind, &owner)" in extension
+    assert "polyglue::python::Provider::bind(dispatcher, WordBridge::atelier_guest_python_table, atelier_guest_bind, &owner)" in extension
     assert '{"invoke_atelier_studio_create", Module::invokeAtelierStudioCreate, METH_VARARGS, nullptr},' in extension
     assert "service_set_atelier_studio" not in extension
 

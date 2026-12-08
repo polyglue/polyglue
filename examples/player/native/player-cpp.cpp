@@ -14,7 +14,7 @@ namespace player::example {
 class PlayerExample {
    public:
     static void run() {
-        check(player_core_start() == POLYGLUE_OK);
+        check(player_core_start() == polyglue::Status::Ok);
 
         const auto player = polyglue::ServiceRegistry::get<MediaPlayer>();
         std::atomic<int> signals{0};
@@ -34,15 +34,15 @@ class PlayerExample {
         // Another layer sets its own player, and every caller reaches it from the next call on.
         polyglue::ServiceRegistry::set<MediaPlayer>(std::make_shared<SilentPlayer>(60));
         check(signals.load() == 6 && !player->status().url);
-        check(player_core_play("file:///music/other.mp3") == POLYGLUE_OK);
+        check(player_core_play("file:///music/other.mp3") == polyglue::Status::Ok);
         status = player->status();
         check(status.playing && status.length == 60);
 
         double position = -1;
-        check(player_core_position(&position) == POLYGLUE_OK && position >= 0);
+        check(player_core_position(&position) == polyglue::Status::Ok && position >= 0);
 
         polyglue::ServiceRegistry::clear<MediaPlayer>();
-        check(failure([&player] { player->status(); }) == POLYGLUE_MISSING_SERVICE);
+        check(failure([&player] { player->status(); }) == polyglue::Status::MissingService);
         observation.close();
         std::puts("C++ media player passed");
     }
@@ -55,14 +55,14 @@ class PlayerExample {
         }
     }
 
-    static polyglue_status failure(auto&& action) {
+    static polyglue::Status failure(auto&& action) {
         try {
             action();
         } catch (const polyglue::RuntimeError& error) {
-            return polyglue::StatusCode::code(error.status());
+            return error.status();
         }
 
-        return POLYGLUE_OK;
+        return polyglue::Status::Ok;
     }
 };
 

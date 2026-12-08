@@ -26,20 +26,20 @@ class Provider {
     }
 
     // A failure that never reaches Dart names this operation, and a Dart failure publishes its own details through the dispatcher.
-    polyglue_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, polyglue_error_details** details, std::string_view operationName) const noexcept {
+    Status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, abi::ErrorDetails** details, std::string_view operationName) const noexcept {
         if (!Entry::admits(storedAttachment)) {
-            polyglue_error_details_publish(details, POLYGLUE_INVALID_STATE, polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()}, polyglue_error_text("entry"), polyglue_error_text("A Dart implementation runs only during a native call its isolate started"));
-            return POLYGLUE_INVALID_STATE;
+            polyglue_error_details_publish(details, Status::InvalidState, abi::BytesView{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()}, polyglue_error_text("entry"), polyglue_error_text("A Dart implementation runs only during a native call its isolate started"));
+            return Status::InvalidState;
         }
 
-        polyglue_error_details* reported = nullptr;
+        abi::ErrorDetails* reported = nullptr;
         const auto status = storedAttachment->invoke(storedKey, operation, input.data(), inputValues, output.data(), outputValues, &reported);
-        const std::unique_ptr<polyglue_error_details, decltype(&polyglue_error_details_destroy)> owned(reported, polyglue_error_details_destroy);
+        const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(reported, polyglue_error_details_destroy);
 
-        if (status != POLYGLUE_OK && owned) {
+        if (status != Status::Ok && owned) {
             const auto reportedOperation = polyglue_error_details_operation(owned.get());
             const auto reportedPhase = polyglue_error_details_phase(owned.get());
-            const auto name = reportedOperation.size != 0 ? reportedOperation : polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()};
+            const auto name = reportedOperation.size != 0 ? reportedOperation : abi::BytesView{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()};
             const auto phase = reportedPhase.size != 0 ? reportedPhase : polyglue_error_text("provider");
             polyglue_error_details_publish(details, status, name, phase, polyglue_error_details_message(owned.get()));
         }
@@ -48,43 +48,43 @@ class Provider {
     }
 
     template <typename Table, typename Bind>
-    static polyglue_status bind(Attachment* attachment, const polyglue_token* control, std::uint32_t key, polyglue_token* output, const Table& table, Bind bindNative) noexcept {
+    static Status bind(Attachment* attachment, const abi::Token* control, std::uint32_t key, abi::Token* output, const Table& table, Bind bindNative) noexcept {
         if (attachment == nullptr || control == nullptr || key == 0 || output == nullptr) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         if (!attachment->onOwnerThread()) {
-            return POLYGLUE_INVALID_STATE;
+            return Status::InvalidState;
         }
 
         auto* provider = new (std::nothrow) Provider(attachment, key);
 
         if (provider == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         attachment->addPending();
         const auto status = bindNative(*control, &table, provider, Provider::destroy, output);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             delete provider;
             attachment->discardPending();
             return status;
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     // Hands an async operation to the isolate. Native code may start it on any thread, so the Dart implementation runs later on the isolate's event loop.
-    polyglue_status enqueue(std::unique_ptr<Job> job) const noexcept {
+    Status enqueue(std::unique_ptr<Job> job) const noexcept {
         job->bind(storedAttachment, storedKey);
 
         if (!storedAttachment->enqueue(job.get())) {
-            return POLYGLUE_CLOSED_CONTEXT;
+            return Status::ClosedContext;
         }
 
         (void)job.release();
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
    private:

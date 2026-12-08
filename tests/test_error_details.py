@@ -47,14 +47,14 @@ def test_cpp_publishes_provider_failures_and_raises_the_details_it_receives(tmp_
     bindings = text(generate(tmp_path, "cpp") / "greetings.hpp")
 
     assert 'return ::polyglue::detail::ErrorDetailsAbi::fail(details, "greetings.Greeter.greet", ::std::current_exception());' in bindings
-    assert "throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(polyglueStatus), ::polyglue::detail::ErrorDetailsAbi::adopt(polyglueDetails));" in bindings
+    assert "throw ::polyglue::RuntimeError(polyglueStatus, ::polyglue::detail::ErrorDetailsAbi::adopt(polyglueDetails));" in bindings
 
 
 def test_managed_targets_carry_details_in_both_directions(tmp_path):
     kotlin = generate(tmp_path, "kotlin")
     jni = text(kotlin / "greetings-kotlin.cpp")
     binding = "\n".join(text(path) for path in (kotlin / "kotlin").rglob("*Binding.kt"))
-    assert "polyglue_jni::Errors::raise(env, status, details);" in jni
+    assert "polyglue::jni::Errors::raise(env, status, details);" in jni
     assert 'send, receive, nullptr, nullptr, details, "greetings.Listener.onGreeting");' in jni
     assert "error.record(failure)" in binding and "polyglue.support.PolyGlueRuntimeError.record(failure, error)" in binding
 

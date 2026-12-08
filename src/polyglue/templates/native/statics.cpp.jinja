@@ -2,7 +2,7 @@
 #include {{ cpp_header }}
 
 #include <polyglue/runtime.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <polyglue/token.hpp>
 {% if notes.deprecates %}
 
@@ -32,13 +32,13 @@ class {{ interface.cpp_name }}Provider {
     static void POLYGLUE_CALL release(void*) noexcept {}
 
     {{ interface.cpp_name }}Provider() noexcept {
-        static const {{ interface.c_name }}_table table{ {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)}{% for operation in interface.operations %}, polyglue_bridge_{{ operation.function }}{% endfor %} };
-        polyglue_token context{};
-        polyglue_token owner{};
-        storedStatus = ::polyglue::StatusCode::from(polyglue_runtime_context(&context));
+        static const {{ interface.c_name }}_table table{ {::polyglue::abi::abiVersion, sizeof({{ interface.c_name }}_table)}{% for operation in interface.operations %}, polyglue_bridge_{{ operation.function }}{% endfor %} };
+        ::polyglue::abi::Token context{};
+        ::polyglue::abi::Token owner{};
+        storedStatus = polyglue_runtime_context(&context);
 
         if (storedStatus == ::polyglue::Status::Ok) {
-            storedStatus = ::polyglue::StatusCode::from({{ interface.c_name }}_bind(context, &table, nullptr, {{ interface.cpp_name }}Provider::release, &owner));
+            storedStatus = {{ interface.c_name }}_bind(context, &table, nullptr, {{ interface.cpp_name }}Provider::release, &owner);
         }
 
         storedOwner = ::polyglue::detail::Token(owner);
@@ -52,13 +52,13 @@ class {{ interface.cpp_name }}Provider {
 
 extern "C" polyglue_status POLYGLUE_CALL {{ interface.c_name }}_provider(polyglue_token* owner) {
     if (owner == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return ::polyglue::Status::InvalidArgument;
     }
 
     ::polyglue::detail::Token result;
     const auto status = ::{{ plan.namespace }}::detail::{{ interface.cpp_name }}Provider::owner(result);
     *owner = result.abi();
-    return ::polyglue::StatusCode::code(status);
+    return status;
 }
 {% endfor %}
 {% if notes.deprecates %}

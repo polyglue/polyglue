@@ -44,7 +44,7 @@ def test_dart_binds_implementations_through_their_most_derived_interface(tmp_pat
 
     assert "abstract interface class Volunteer implements Visitor {" in volunteer
     assert "if (value is Volunteer) {\n            owner = exchange.bridge.bindProvider('polyglue_dart_bind_refuge_volunteer', dispatchVolunteer(value));" in visitor
-    assert "{ {POLYGLUE_ABI_VERSION, sizeof(refuge_visitor_table)}, provideRefugeVolunteerRefugeVisitorNickname }," in glue
+    assert "{ {::polyglue::abi::abiVersion, sizeof(refuge_visitor_table)}, provideRefugeVolunteerRefugeVisitorNickname }," in glue
     assert '"refuge.Visitor.nickname"' in glue
     assert "polyglue_dart_supports_refuge_dog(const polyglue_token* owner)" in glue and "polyglue_dart_supports_refuge_volunteer" not in glue
 

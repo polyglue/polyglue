@@ -3,10 +3,10 @@
 
 #include <polyglue/abi.h>
 #include <polyglue/time.h>
-#include <polyglue/status-code.hpp>
 
 #include <chrono>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
 
 namespace polyglue {
 
@@ -17,7 +17,7 @@ namespace detail {
 class Time {
    public:
     // A date converts through epoch days, so a calendar date never moves with the host time zone.
-    static std::chrono::year_month_day dateFromDays(polyglue_date days) {
+    static std::chrono::year_month_day dateFromDays(abi::Date days) {
         if (!polyglue_private_valid_polyglue_date(days)) {
             throw RuntimeError(Status::InvalidDescriptor);
         }
@@ -26,7 +26,7 @@ class Time {
     }
 
     // An impossible calendar date fails conversion. The C boundary checks the year range on each side of a call.
-    static polyglue_date daysFromDate(const std::chrono::year_month_day& date) {
+    static abi::Date daysFromDate(const std::chrono::year_month_day& date) {
         if (!date.ok()) {
             throw RuntimeError(Status::ConversionFailed);
         }

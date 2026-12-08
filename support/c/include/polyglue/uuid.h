@@ -14,6 +14,13 @@ typedef struct polyglue_uuid {
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using Uuid = polyglue_uuid;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

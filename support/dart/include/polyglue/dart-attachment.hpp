@@ -19,8 +19,8 @@
 
 namespace polyglue::dart {
 
-using Invoke = polyglue_status(POLYGLUE_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, std::uint64_t*, detail::ByteValues*, polyglue_error_details**);
-using Materialize = polyglue_status(POLYGLUE_CALL*)(const std::uint64_t*, const detail::ByteValues*);
+using Invoke = Status(POLYGLUE_CALL*)(std::uint32_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, std::uint64_t*, detail::ByteValues*, abi::ErrorDetails**);
+using Materialize = Status(POLYGLUE_CALL*)(const std::uint64_t*, const detail::ByteValues*);
 using Notify = void(POLYGLUE_CALL*)(std::uint32_t);
 
 class Attachment {
@@ -49,11 +49,11 @@ class Attachment {
     }
 
     // The isolate's attachment in the process runtime. Closing it clears the services this isolate set and closes its observations.
-    polyglue_token scope() const noexcept {
+    abi::Token scope() const noexcept {
         return storedScope;
     }
 
-    void adoptScope(polyglue_token scope) noexcept {
+    void adoptScope(abi::Token scope) noexcept {
         storedScope = scope;
     }
 
@@ -87,13 +87,13 @@ class Attachment {
     }
 
     // Native code never queues work onto a Dart isolate through the executor, so every submission is rejected.
-    static polyglue_status POLYGLUE_CALL submit(void*, polyglue_task) noexcept {
-        return POLYGLUE_SCHEDULER_REJECTED;
+    static Status POLYGLUE_CALL submit(void*, abi::Task) noexcept {
+        return Status::SchedulerRejected;
     }
 
     static void POLYGLUE_CALL release(void*) noexcept {}
 
-    polyglue_status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, std::uint64_t* output, detail::ByteValues* outputValues, polyglue_error_details** details) const noexcept {
+    Status invoke(std::uint32_t key, std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, std::uint64_t* output, detail::ByteValues* outputValues, abi::ErrorDetails** details) const noexcept {
         return storedInvoke(key, operation, input, inputValues, output, outputValues, details);
     }
 
@@ -142,7 +142,7 @@ class Attachment {
     Invoke storedInvoke;
     Notify storedNotify;
     std::thread::id storedOwner;
-    polyglue_token storedScope{};
+    abi::Token storedScope{};
     std::atomic<std::uint32_t> pending{0};
     std::atomic<std::uint32_t> storedPosting{0};
     bool storedEnded = false;

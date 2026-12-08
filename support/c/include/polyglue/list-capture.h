@@ -17,6 +17,13 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_read_packed(polyglue_to
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using ListPackedAllocator = polyglue_list_packed_allocator;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

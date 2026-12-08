@@ -1,8 +1,6 @@
 #ifndef KEYS_CPP_KEYS_HPP
 #define KEYS_CPP_KEYS_HPP
 
-#include "keys.hpp"
-
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -11,6 +9,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "keys.hpp"
 
 namespace app::keys {
 
@@ -99,13 +99,13 @@ class CppPantry final : public Pantry {
     // Every call checks its sets and maps at the C boundary, which rejects two equal keys before any language sees them.
     bool rejectsDuplicates() override {
         const char letter = 'a';
-        const polyglue_bytes_view twice[] = {{reinterpret_cast<const uint8_t*>(&letter), 1}, {reinterpret_cast<const uint8_t*>(&letter), 1}};
-        const polyglue_bytes_view distinct[] = {{reinterpret_cast<const uint8_t*>("a"), 1}, {reinterpret_cast<const uint8_t*>("b"), 1}};
+        const polyglue::abi::BytesView twice[] = {{reinterpret_cast<const uint8_t*>(&letter), 1}, {reinterpret_cast<const uint8_t*>(&letter), 1}};
+        const polyglue::abi::BytesView distinct[] = {{reinterpret_cast<const uint8_t*>("a"), 1}, {reinterpret_cast<const uint8_t*>("b"), 1}};
         uint64_t total = 0;
         const auto rejected = polyglue_private_check_keys_set_string(keys_set_string{twice, 2}, &total);
         total = 0;
         const auto accepted = polyglue_private_check_keys_set_string(keys_set_string{distinct, 2}, &total);
-        return rejected == POLYGLUE_INVALID_ARGUMENT && accepted == POLYGLUE_OK;
+        return rejected == polyglue::Status::InvalidArgument && accepted == polyglue::Status::Ok;
     }
 
     std::string find(int32_t id) override {

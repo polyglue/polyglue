@@ -1,41 +1,41 @@
-static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
+static ::polyglue::Status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, 0> output{};
-    const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] polyglue_jni::ByteArrays& references) noexcept -> polyglue_status {
-{{ send_arguments(fields) }}        return POLYGLUE_OK;
+    const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] polyglue::jni::ByteArrays& references) noexcept -> ::polyglue::Status {
+{{ send_arguments(fields) }}        return ::polyglue::Status::Ok;
     };
-    const auto receive = [](polyglue_jni::ByteArrays&) noexcept -> polyglue_status { return POLYGLUE_OK; };
-    const auto* provider = static_cast<const polyglue_jni::Provider*>(cookie);
+    const auto receive = [](polyglue::jni::ByteArrays&) noexcept -> ::polyglue::Status { return ::polyglue::Status::Ok; };
+    const auto* provider = static_cast<const polyglue::jni::Provider*>(cookie);
     return provider->call({{ operation_index }}, input, output, {{ input_refs }}, 0, send, receive, &completion, &execution);
 }
 
-static void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, polyglue_token completion, polyglue_status status, jlongArray result, jobjectArray resultBytes) noexcept {
-    if (status != POLYGLUE_OK) {
-        const auto terminal = status <= POLYGLUE_STATUS_LAST && status != POLYGLUE_DRAIN_PENDING && status != POLYGLUE_NOT_READY ? status : POLYGLUE_PROVIDER_FAILED;
+static void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, ::polyglue::abi::Token completion, ::polyglue::Status status, jlongArray result, jobjectArray resultBytes) noexcept {
+    if (status != ::polyglue::Status::Ok) {
+        const auto terminal = status <= ::polyglue::Status::MissingBinary && status != ::polyglue::Status::DrainPending && status != ::polyglue::Status::NotReady ? status : ::polyglue::Status::ProviderFailed;
         (void){{ operation.async_prefix }}_fail(completion, terminal);
         return;
     }
 
     std::array<jlong, {{ output_width }}> output{};
 {% if output_width %}
-    [[maybe_unused]] std::array<polyglue_jni::ByteArrays::Snapshot, {{ output_width if output_slots else 0 }}> buffers{};
-    {{ operation.result.c_name }} value{};
+    [[maybe_unused]] std::array<polyglue::jni::ByteArrays::Snapshot, {{ output_width if output_slots else 0 }}> buffers{};
+    {{ operation.result.c_name | cpp_abi }} value{};
 {% endif %}
-    const auto validate = [&]() noexcept -> polyglue_status {
-        if (!polyglue_jni::Values::read(env, result, output) || !polyglue_jni::ByteArrays::matches(env, resultBytes, {{ output_refs }})) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+    const auto validate = [&]() noexcept -> ::polyglue::Status {
+        if (!polyglue::jni::Values::read(env, result, output) || !polyglue::jni::ByteArrays::matches(env, resultBytes, {{ output_refs }})) {
+            return ::polyglue::Status::InvalidDescriptor;
         }
 {% if output_width %}
 
-        [[maybe_unused]] polyglue_jni::ByteArrays references(env, resultBytes);
-{{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "POLYGLUE_INVALID_DESCRIPTOR") | trim | indent(8, first=true) }}
+        [[maybe_unused]] polyglue::jni::ByteArrays references(env, resultBytes);
+{{ read_value(operation.result, "value", "output.data()", 0, "references", "buffers.data()", "::polyglue::Status::InvalidDescriptor") | trim | indent(8, first=true) }}
 {% endif %}
 
-        return POLYGLUE_OK;
+        return ::polyglue::Status::Ok;
     };
     const auto valid = validate();
 
-    if (valid == POLYGLUE_OK) {
+    if (valid == ::polyglue::Status::Ok) {
         (void){{ operation.async_prefix }}_complete(completion{% if output_width %}, value{% endif %});
     } else {
         (void){{ operation.async_prefix }}_fail(completion, valid);

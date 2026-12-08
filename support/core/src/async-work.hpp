@@ -10,10 +10,10 @@
 namespace polyglue {
 
 struct AsyncWork {
-    AsyncWork(std::shared_ptr<Provider> binding, polyglue_async_entry callback) noexcept : provider(std::move(binding)), entry(callback) {}
+    AsyncWork(std::shared_ptr<Provider> binding, abi::AsyncEntry callback) noexcept : provider(std::move(binding)), entry(callback) {}
 
     std::shared_ptr<Provider> provider;
-    polyglue_async_entry entry;
+    abi::AsyncEntry entry;
     AsyncPayload arguments;
 };
 

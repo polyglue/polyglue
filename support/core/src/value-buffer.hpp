@@ -13,20 +13,20 @@ namespace polyglue {
 
 class ValueBuffer {
    public:
-    ValueBuffer(std::shared_ptr<Context> context, polyglue_value_kind kind);
+    ValueBuffer(std::shared_ptr<Context> context, abi::ValueKind kind);
     ~ValueBuffer();
 
     ValueBuffer(const ValueBuffer&) = delete;
     ValueBuffer& operator=(const ValueBuffer&) = delete;
 
     std::span<std::uint8_t> allocate(std::uint64_t size);
-    polyglue_bytes_view view() const noexcept;
-    polyglue_value_kind kind() const noexcept { return storedKind; }
+    abi::BytesView view() const noexcept;
+    abi::ValueKind kind() const noexcept { return storedKind; }
     bool counted() const noexcept { return storedCounted; }
 
    private:
     const std::shared_ptr<Context> storedContext;
-    const polyglue_value_kind storedKind;
+    const abi::ValueKind storedKind;
     std::unique_ptr<std::uint8_t[]> storedStorage;
     std::uint64_t storedSize{};
     bool storedCounted = false;

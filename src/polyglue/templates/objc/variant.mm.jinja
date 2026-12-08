@@ -108,7 +108,7 @@ stored{{ case.cpp_name }}
 
 {% for native in (variant.type.c_name, variant.type.owned_name) if native %}
 // A tag native code does not declare is rejected, so a newer case never turns into a wrong one.
-{{ profile.type(variant.type) }}polyglue::ObjcConversion<{{ variant.type.c_name }}>::toObjc({{ native }} value) {
+{{ profile.type(variant.type) }}polyglue::ObjcConversion<{{ variant.type.c_name | cpp_abi }}>::toObjc({{ native }} value) {
 {% if native == variant.type.owned_name %}
     if (value.initialized != 1) {
         throw RuntimeError(Status::InvalidDescriptor);
@@ -130,11 +130,11 @@ stored{{ case.cpp_name }}
 }
 
 {% endfor %}
-{{ variant.type.c_name }} polyglue::ObjcConversion<{{ variant.type.c_name }}>::fromObjc({{ profile.type(variant.type) }}value{% if variant.type.owned_name %}, polyglue::ObjcValues& capture{% endif %}) {
+{{ variant.type.c_name | cpp_abi }} polyglue::ObjcConversion<{{ variant.type.c_name | cpp_abi }}>::fromObjc({{ profile.type(variant.type) }}value{% if variant.type.owned_name %}, polyglue::ObjcValues& capture{% endif %}) {
 {% if variant.type.owned_name %}
     capture.requireExactObject(value, [{{ name }} class]);
 {% endif %}
-    {{ variant.type.c_name }} result{};
+    {{ variant.type.c_name | cpp_abi }} result{};
     result.tag = static_cast<uint32_t>(value.tag);
 {% if payloads %}
 

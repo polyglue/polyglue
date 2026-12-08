@@ -30,7 +30,7 @@ def test_dart_sets_and_maps_cross_as_packed_keys_and_entries_and_reject_repeated
     assert "distinctMap(values.readRecords(offset + 4, RecordListCodec<MapEntry<int, Sample>>(4, const [1, 2, 3], " in shelf
     assert "writeSample(polyglueItem.value, polyglueWords, 1, polyglueValues, invalid);" in shelf
     assert "sameResultValue(groups, other.groups)" in shelf and "resultValueHash(colors)" in shelf
-    assert "polyglue::detail::RecordListWords::read<polyglue_bytes_view>(references, index, lists, invalid, 1, slots.data(), slots.size(), read, value.items, value.count);" in bridge
+    assert "polyglue::detail::RecordListWords::read<::polyglue::abi::BytesView>(references, index, lists, invalid, 1, slots.data(), slots.size(), read, value.items, value.count);" in bridge
     assert "polyglue::detail::RecordListWords::read<keyed_map_6_string_int32_entry>(references, index, lists, invalid, 2, slots.data(), slots.size(), read, value.items, value.count);" in bridge
     assert "const auto decoded = WordBridge::readKeyedSetUint64(references, offset + 2, lists, invalid, value.ids);" in bridge
 

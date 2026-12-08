@@ -4,11 +4,11 @@
 #include <polyglue/async.h>
 #include <polyglue/executor.h>
 #include <polyglue/notification.h>
-#include <polyglue/status-code.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <new>
+#include <polyglue/status.hpp>
 #include <string>
 
 #include "abi-argument.hpp"
@@ -24,19 +24,19 @@ class AbiBoundary {
         return pointer != nullptr && reinterpret_cast<std::uintptr_t>(pointer) % alignof(T) == 0;
     }
 
-    static bool emptyToken(const polyglue_token& token) noexcept {
+    static bool emptyToken(const abi::Token& token) noexcept {
         return token.origin[0] == 0 && token.origin[1] == 0 && token.context == 0 && token.ticket == 0;
     }
 
-    static bool emptyTokenOutput(const polyglue_token* output) noexcept {
+    static bool emptyTokenOutput(const abi::Token* output) noexcept {
         return aligned(output) && emptyToken(*output);
     }
 
-    static bool validNotification(const polyglue_notification* notification) noexcept {
+    static bool validNotification(const abi::Notification* notification) noexcept {
         return aligned(notification) && notification->data != nullptr && notification->notify != nullptr && notification->destroy != nullptr;
     }
 
-    static bool validPayload(const polyglue_async_payload* payload) noexcept {
+    static bool validPayload(const abi::AsyncPayload* payload) noexcept {
         return aligned(payload) && ((payload->data == nullptr) == (payload->destroy == nullptr));
     }
 
@@ -51,35 +51,35 @@ class AbiBoundary {
         return leftAddress - rightAddress < rightSize;
     }
 
-    static polyglue_status validExecutor(const polyglue_executor* executor) noexcept {
+    static Status validExecutor(const abi::Executor* executor) noexcept {
         if (!aligned(executor) || executor->header.structSize != sizeof(*executor) || executor->isCurrent == nullptr || executor->submit == nullptr) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
-        return executor->header.abiVersion == POLYGLUE_ABI_VERSION ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_ABI;
+        return executor->header.abiVersion == abi::abiVersion ? Status::Ok : Status::IncompatibleAbi;
     }
 
     // Absent options leave every counter unbounded. A set limit is a positive count, so a zero maximum, a flag other than zero or one or reserved bits is a malformed descriptor.
-    static polyglue_status contextLimits(const polyglue_context_options* options, ContextLimits& limits) noexcept {
+    static Status contextLimits(const abi::ContextOptions* options, ContextLimits& limits) noexcept {
         if (options == nullptr) {
-            return POLYGLUE_OK;
+            return Status::Ok;
         }
 
         if (!aligned(options) || options->header.structSize != sizeof(*options)) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
-        if (options->header.abiVersion != POLYGLUE_ABI_VERSION) {
-            return POLYGLUE_INCOMPATIBLE_ABI;
+        if (options->header.abiVersion != abi::abiVersion) {
+            return Status::IncompatibleAbi;
         }
 
-        const polyglue_limit* const entries[] = {&options->providers, &options->operations, &options->cancellations, &options->values, &options->references, &options->attachments, &options->streams, &options->data};
+        const abi::Limit* const entries[] = {&options->providers, &options->operations, &options->cancellations, &options->values, &options->references, &options->attachments, &options->streams, &options->data};
 
         for (std::size_t index = 0; index < ContextLimits::count; ++index) {
             const auto& entry = *entries[index];
 
             if (entry.isSet > 1 || entry.reserved != 0 || (entry.isSet == 1 && entry.maximum == 0)) {
-                return POLYGLUE_INVALID_DESCRIPTOR;
+                return Status::InvalidDescriptor;
             }
 
             if (entry.isSet == 1) {
@@ -87,13 +87,13 @@ class AbiBoundary {
             }
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     // Executor names are short lowercase identifiers, and the owner executor is always bound at attach.
-    static polyglue_status executorName(polyglue_bytes_view name, std::string& key) noexcept {
-        if (name.data == nullptr || name.size == 0 || name.size > POLYGLUE_MAX_EXECUTOR_NAME_BYTES) {
-            return POLYGLUE_INVALID_ARGUMENT;
+    static Status executorName(abi::BytesView name, std::string& key) noexcept {
+        if (name.data == nullptr || name.size == 0 || name.size > abi::maxExecutorNameBytes) {
+            return Status::InvalidArgument;
         }
 
         for (uint64_t index = 0; index < name.size; ++index) {
@@ -102,45 +102,45 @@ class AbiBoundary {
             const auto tail = byte == '_' || byte == '-' || (byte >= '0' && byte <= '9');
 
             if (!lower && (index == 0 || !tail)) {
-                return POLYGLUE_INVALID_ARGUMENT;
+                return Status::InvalidArgument;
             }
         }
 
         try {
             key.assign(reinterpret_cast<const char*>(name.data), static_cast<std::size_t>(name.size));
         } catch (const std::bad_alloc&) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     template <typename Action, typename... Args>
-    static polyglue_status callRuntime(Action action, Args&&... args) noexcept {
+    static Status callRuntime(Action action, Args&&... args) noexcept {
         try {
-            return StatusCode::code((Runtime::instance().*action)(AbiArgument::forward(static_cast<Args&&>(args))...));
+            return (Runtime::instance().*action)(AbiArgument::forward(static_cast<Args&&>(args))...);
         } catch (const std::bad_alloc&) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         } catch (...) {
-            return POLYGLUE_INTERNAL_ERROR;
+            return Status::InternalError;
         }
     }
 
     template <typename Operation>
-    static polyglue_status withStream(polyglue_token token, TicketKind kind, Operation operation) noexcept {
+    static Status withStream(abi::Token token, TicketKind kind, Operation operation) noexcept {
         std::shared_ptr<Stream> stream;
         const auto status = callRuntime(&Runtime::findStream, token, kind, stream);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         try {
-            return StatusCode::code(operation(*stream));
+            return operation(*stream);
         } catch (const std::bad_alloc&) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         } catch (...) {
-            return POLYGLUE_INTERNAL_ERROR;
+            return Status::InternalError;
         }
     }
 };

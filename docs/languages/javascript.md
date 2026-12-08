@@ -233,7 +233,7 @@ class StoreCheck {
 };
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status use_javascript_store() {
-    return polyglue::StatusCode::code(StoreCheck::verify());
+    return StoreCheck::verify();
 }
 ```
 

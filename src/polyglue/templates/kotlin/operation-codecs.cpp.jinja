@@ -6,11 +6,11 @@
 {% endmacro %}
 {% macro decode_arguments(fields, slots, width) %}
 {% if fields %}
-    [[maybe_unused]] polyglue_jni::ByteArrays references(env, argumentBytes);
-    [[maybe_unused]] std::array<polyglue_jni::ByteArrays::Snapshot, {{ width if slots else 0 }}> buffers{};
+    [[maybe_unused]] polyglue::jni::ByteArrays references(env, argumentBytes);
+    [[maybe_unused]] std::array<polyglue::jni::ByteArrays::Snapshot, {{ width if slots else 0 }}> buffers{};
 {% for arg, offset in fields %}
-    {{ "polyglue_token" if arg.type.scoped_view else arg.type.c_name }} argument{{ loop.index }}{};
-{{ read_value(arg.type, "argument" ~ loop.index, "input.data()", offset, "references", "buffers.data()", "POLYGLUE_INVALID_ARGUMENT") | trim | indent(4, first=true) }}
+    {{ "::polyglue::abi::Token" if arg.type.scoped_view else arg.type.c_name | cpp_abi }} argument{{ loop.index }}{};
+{{ read_value(arg.type, "argument" ~ loop.index, "input.data()", offset, "references", "buffers.data()", "::polyglue::Status::InvalidArgument") | trim | indent(4, first=true) }}
 {% endfor %}
 
 {% endif %}

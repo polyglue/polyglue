@@ -6,8 +6,8 @@
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 
 #include "async-example.hpp"
 
@@ -100,11 +100,11 @@ using app::async_example::fixture::Sensor;
 namespace example = app::async_example;
 
 extern "C" polyglue_status polyglue_async_fixture_set_sensor(void) {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(app::async_example::fixture::Exports::asyncFixtureSetSensor));
+    return polyglue::StatusGuard::run(app::async_example::fixture::Exports::asyncFixtureSetSensor);
 }
 
 extern "C" polyglue_status polyglue_async_fixture_set_messages(void) {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(app::async_example::fixture::Exports::asyncFixtureSetMessages));
+    return polyglue::StatusGuard::run(app::async_example::fixture::Exports::asyncFixtureSetMessages);
 }
 
 extern "C" std::uint8_t polyglue_async_fixture_echo_pending() {
@@ -119,12 +119,12 @@ extern "C" polyglue_status polyglue_async_fixture_finish_echo() {
         const std::lock_guard lock(mutex);
 
         if (!pending) {
-            return polyglue::StatusCode::code(polyglue::Status::InvalidState);
+            return polyglue::Status::InvalidState;
         }
 
         finished.emplace(std::move(*pending));
         pending.reset();
     }
 
-    return polyglue::StatusCode::code(finished->completion.complete(finished->input));
+    return finished->completion.complete(finished->input);
 }

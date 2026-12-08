@@ -38,7 +38,7 @@ def test_dart_emits_native_package_with_exact_types_and_shared_abi(tmp_path):
     assert "void reset();" in interface
     bridge = (dart / "sample-tools-dart.cpp").read_text(encoding="utf-8")
     assert "polyglue_dart_check_contract_sample_tools(std::uint64_t first" in bridge
-    assert "const polyglue_dart::Entry entry(attachment);" in bridge
+    assert "const polyglue::dart::Entry entry(attachment);" in bridge
 
     manifest = json.loads((dart / "polyglue-manifest.json").read_text(encoding="utf-8"))
     assert "support/dart/dart-target.cmake" in manifest["files"]
@@ -123,8 +123,8 @@ def test_dart_values_share_the_c_abi_and_keep_binary_fields_independent(tmp_path
     assert "Uint8List get value => Uint8List.fromList(_value)" in record
     assert "String text(String value)" in interface
     assert "Uint8List raw(Uint8List value)" in interface
-    assert "references->copy(offset + 0, POLYGLUE_VALUE_BYTES, value.value)" in shim
-    assert "references->copy(offset + 1, POLYGLUE_VALUE_UTF8, value.label)" in shim
+    assert "references->copy(offset + 0, ::polyglue::abi::valueBytes, value.value)" in shim
+    assert "references->copy(offset + 1, ::polyglue::abi::valueUtf8, value.label)" in shim
 
 
 def test_dart_async_consumers_use_the_shared_native_contract(tmp_path):
@@ -177,7 +177,7 @@ def test_dart_result_preserves_native_tags_for_both_binding_directions(tmp_path)
     assert "output[0] = 1" in adapter
     assert "switch (output[0])" in adapter
     assert "writeDemoSession(value.payload.success, words, offset + 1, references)" in bridge
-    assert "references->copy(offset + 1, POLYGLUE_VALUE_BYTES, value.payload.success)" in bridge
+    assert "references->copy(offset + 1, ::polyglue::abi::valueBytes, value.payload.success)" in bridge
 
 
 def test_dart_result_tag_counts_against_the_bridge_limit(tmp_path):

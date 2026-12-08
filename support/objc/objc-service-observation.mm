@@ -46,10 +46,10 @@ __attribute__((objc_subclassing_restricted))
 @end
 
 @implementation PolyGlueObjcServiceObservation {
-    polyglue_token storedObservation;
+    polyglue::abi::Token storedObservation;
 }
 
-- (instancetype)initTakingObservation:(polyglue_token)observation {
+- (instancetype)initTakingObservation:(polyglue::abi::Token)observation {
     self = [super init];
 
     if (self != nil) {
@@ -59,8 +59,8 @@ __attribute__((objc_subclassing_restricted))
     return self;
 }
 
-+ (instancetype)observeService:(polyglue_service_key)key queue:(dispatch_queue_t)queue handler:(void (^)(void))handler error:(NSError **)error {
-    polyglue_token context{};
++ (instancetype)observeService:(polyglue::abi::ServiceKey)key queue:(dispatch_queue_t)queue handler:(void (^)(void))handler error:(NSError **)error {
+    polyglue::abi::Token context{};
 
     if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
         return nil;
@@ -68,8 +68,8 @@ __attribute__((objc_subclassing_restricted))
 
     PolyGlueObjcServiceObservation *observation = [self alloc];
     void *cookie = (__bridge_retained void *)[[PolyGlueObjcServiceSignal alloc] initWithQueue:queue handler:handler];
-    polyglue_notification notification{cookie, [](void *data) { [PolyGlueObjcServiceSignal dispatch:data]; }, [](void *data) { [PolyGlueObjcServiceSignal destroy:data]; }};
-    polyglue_token token{};
+    polyglue::abi::Notification notification{cookie, [](void *data) { [PolyGlueObjcServiceSignal dispatch:data]; }, [](void *data) { [PolyGlueObjcServiceSignal destroy:data]; }};
+    polyglue::abi::Token token{};
 
     if (!polyglue::ObjcBridge::check(polyglue_service_observe(context, key, &notification, &token), error)) {
         [PolyGlueObjcServiceSignal destroy:cookie];
@@ -80,14 +80,14 @@ __attribute__((objc_subclassing_restricted))
 }
 
 - (void)close {
-    polyglue_token observation{};
+    polyglue::abi::Token observation{};
 
     @synchronized(self) {
         observation = storedObservation;
         storedObservation = {};
     }
 
-    if (observation.ticket != 0 && polyglue_service_observation_close(observation) != POLYGLUE_OK) {
+    if (observation.ticket != 0 && polyglue_service_observation_close(observation) != polyglue::Status::Ok) {
         std::abort();
     }
 }

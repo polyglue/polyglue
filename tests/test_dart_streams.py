@@ -23,7 +23,7 @@ def test_dart_listens_to_streams_that_native_operations_return(tmp_path):
     glue = (bundle / "kennel-dart.cpp").read_text(encoding="utf-8")
     adapter = (bundle / "dart/lib/src/kennel_kennel_adapter.dart").read_text(encoding="utf-8")
 
-    assert 'extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_kennel_stream_walk(const polyglue_token* subscription, std::uint32_t* event, polyglue_dart::Materialize decode) {' in glue
+    assert 'extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_kennel_stream_walk(const polyglue_token* subscription, std::uint32_t* event, polyglue::dart::Materialize decode) {' in glue
     assert "const std::unique_ptr<kennel_stream_walk_event, decltype(&kennel_stream_walk_event_clear)> owned(&taken, kennel_stream_walk_event_clear);" in glue
     assert "// Dart owns the returned stream source from here, and listening to the stream consumes it." in glue
     assert "_bridge.readStream(output, 'polyglue_dart_take_kennel_stream_walk', (item, itemValues) => readWalk(item, 0, itemValues))" in adapter

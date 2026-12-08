@@ -2,12 +2,12 @@
 #define POLYGLUE_STREAM_HPP
 
 #include <polyglue/stream.h>
-#include <polyglue/status-code.hpp>
 
 #include <cstdint>
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <polyglue/status.hpp>
 #include <utility>
 #include <vector>
 
@@ -71,7 +71,7 @@ class Stream {
         return Status::Ok;
     }
 
-    Status offer(polyglue_async_payload& item) {
+    Status offer(abi::AsyncPayload& item) {
         Notification ready;
 
         {
@@ -100,7 +100,7 @@ class Stream {
 
     Status end(Status status) {
         Notification ready;
-        std::deque<polyglue_async_payload> released;
+        std::deque<abi::AsyncPayload> released;
 
         {
             const std::lock_guard lock(storedMutex);
@@ -130,7 +130,7 @@ class Stream {
         return Status::Ok;
     }
 
-    Status take(polyglue_stream_event& event) {
+    Status take(abi::StreamEvent& event) {
         Notification ready;
         Status status = Status::Ok;
 
@@ -142,12 +142,12 @@ class Stream {
             }
 
             if (!storedQueue.empty()) {
-                event = {POLYGLUE_STREAM_ITEM, StatusCode::code(Status::Ok), storedQueue.front()};
+                event = {abi::streamItem, Status::Ok, storedQueue.front()};
                 storedQueue.pop_front();
                 ready.swap(producerReady);
             } else if (ended && !storedDelivered) {
                 storedDelivered = true;
-                event = {POLYGLUE_STREAM_END, StatusCode::code(storedTerminal), {}};
+                event = {abi::streamEnd, storedTerminal, {}};
             } else {
                 status = storedDelivered ? Status::InvalidState : Status::NotReady;
             }
@@ -160,7 +160,7 @@ class Stream {
     Status cancel() {
         Notification ready;
         Notification dropped;
-        std::deque<polyglue_async_payload> released;
+        std::deque<abi::AsyncPayload> released;
 
         {
             const std::lock_guard lock(storedMutex);
@@ -182,11 +182,11 @@ class Stream {
     }
 
     // A watch fires once. It fires at once when progress is already possible, otherwise on the next change.
-    Status watchConsumer(polyglue_notification& notification) {
+    Status watchConsumer(abi::Notification& notification) {
         return watch(notification, consumerReady, [this] { return storedCancelled || !storedQueue.empty() || (ended && !storedDelivered); });
     }
 
-    Status watchProducer(polyglue_notification& notification) {
+    Status watchProducer(abi::Notification& notification) {
         return watch(notification, producerReady, [this] { return storedCancelled || (subscribed && storedDemand > 0 && storedQueue.size() < storedCapacity); });
     }
 
@@ -211,7 +211,7 @@ class Stream {
 
    private:
     template <typename Ready>
-    Status watch(polyglue_notification& notification, Notification& slot, Ready readyNow) {
+    Status watch(abi::Notification& notification, Notification& slot, Ready readyNow) {
         Notification fire;
 
         {
@@ -232,7 +232,7 @@ class Stream {
         return Status::Ok;
     }
 
-    static void release(std::deque<polyglue_async_payload>& items) noexcept {
+    static void release(std::deque<abi::AsyncPayload>& items) noexcept {
         for (auto& item : items) {
             if (item.destroy != nullptr) {
                 item.destroy(item.data);
@@ -244,7 +244,7 @@ class Stream {
 
     std::shared_ptr<Context> storedContext;
     std::mutex storedMutex;
-    std::deque<polyglue_async_payload> storedQueue;
+    std::deque<abi::AsyncPayload> storedQueue;
     const std::uint32_t storedCapacity;
     bool storedCounted = false;
     std::uint64_t storedDemand = 0;

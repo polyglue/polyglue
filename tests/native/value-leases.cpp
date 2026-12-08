@@ -17,11 +17,11 @@ class ValueLeasesTest {
         }
     }
 
-    static polyglue_status POLYGLUE_CALL read(void* cookie, polyglue_bytes_view view) {
+    static Status POLYGLUE_CALL read(void* cookie, abi::BytesView view) {
         auto& gate = *static_cast<polyglue::test::CallbackGate*>(cookie);
         gate.holdCallback();
         check(view.size == 2 && view.data[0] == 0 && view.data[1] == 255);
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 };
 
@@ -30,25 +30,25 @@ class ValueLeasesTest {
 using polyglue::test::ValueLeasesTest;
 
 int main() {
-    polyglue_token context{};
-    polyglue_token owner{};
+    polyglue::abi::Token context{};
+    polyglue::abi::Token owner{};
     const std::array<std::uint8_t, 2> input{0, 255};
-    ValueLeasesTest::check(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
-    ValueLeasesTest::check(polyglue_value_copy(context, POLYGLUE_VALUE_BYTES, {input.data(), input.size()}, &owner) == POLYGLUE_OK);
+    ValueLeasesTest::check(polyglue_context_open(nullptr, &context) == polyglue::Status::Ok);
+    ValueLeasesTest::check(polyglue_value_copy(context, polyglue::abi::valueBytes, {input.data(), input.size()}, &owner) == polyglue::Status::Ok);
 
     polyglue::test::CallbackGate gate;
     // clang-format off
     std::thread reader([&] {
-        ValueLeasesTest::check(polyglue_value_read(owner, POLYGLUE_VALUE_BYTES, ValueLeasesTest::read, &gate) == POLYGLUE_OK);
+        ValueLeasesTest::check(polyglue_value_read(owner, polyglue::abi::valueBytes, ValueLeasesTest::read, &gate) == polyglue::Status::Ok);
     });
     // clang-format on
 
     gate.waitUntilEntered();
-    ValueLeasesTest::check(polyglue_value_release(owner) == POLYGLUE_OK);
-    ValueLeasesTest::check(polyglue_value_read(owner, POLYGLUE_VALUE_BYTES, ValueLeasesTest::read, &gate) == POLYGLUE_STALE_HANDLE);
-    ValueLeasesTest::check(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
-    ValueLeasesTest::check(polyglue_context_release(context) == POLYGLUE_DRAIN_PENDING);
+    ValueLeasesTest::check(polyglue_value_release(owner) == polyglue::Status::Ok);
+    ValueLeasesTest::check(polyglue_value_read(owner, polyglue::abi::valueBytes, ValueLeasesTest::read, &gate) == polyglue::Status::StaleHandle);
+    ValueLeasesTest::check(polyglue_context_close(context) == polyglue::Status::DrainPending);
+    ValueLeasesTest::check(polyglue_context_release(context) == polyglue::Status::DrainPending);
     gate.allowReturn();
     reader.join();
-    ValueLeasesTest::check(polyglue_context_release(context) == POLYGLUE_OK);
+    ValueLeasesTest::check(polyglue_context_release(context) == polyglue::Status::Ok);
 }

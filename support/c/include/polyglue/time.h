@@ -23,6 +23,17 @@ static inline int polyglue_private_valid_polyglue_date(polyglue_date days) {
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using Date = polyglue_date;
+using Timestamp = polyglue_timestamp;
+using Duration = polyglue_duration;
+inline constexpr auto dateMin = POLYGLUE_DATE_MIN;
+inline constexpr auto dateMax = POLYGLUE_DATE_MAX;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

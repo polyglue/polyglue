@@ -33,12 +33,12 @@ class {{ notes.deprecated(definition.type.c_name) }}{{ name }} {
 };
 
 {% for member in definition.members %}
-inline constexpr {{ name }} {{ name }}::{{ member.cpp_name }} = {{ name }}::fromBits({{ member.c_name }});
+inline constexpr {{ name }} {{ name }}::{{ member.cpp_name }} = {{ name }}::fromBits({{ member.c_name | cpp_abi }});
 {% endfor %}
 {% else %}
 enum class {{ notes.deprecated(definition.type.c_name) }}{{ name }} : int32_t {
 {% for member in definition.members %}
-{{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    {{ member.cpp_name }} = {{ member.c_name }},
+{{ notes.doc(definition.type.c_name ~ "." ~ member.c_name, "    ") }}    {{ member.cpp_name }} = {{ member.c_name | cpp_abi }},
 {% endfor %}
 };
 {% endif %}

@@ -2,13 +2,13 @@
 #define POLYGLUE_PYTHON_CANCELLATION_HPP
 
 #include <Python.h>
-
 #include <polyglue/cancellation.h>
-#include <polyglue/python-words.hpp>
 #include <polyglue/service.h>
 
 #include <cstdint>
 #include <new>
+#include <polyglue/python-words.hpp>
+#include <polyglue/status-code.hpp>
 
 namespace polyglue::python {
 
@@ -16,11 +16,11 @@ namespace polyglue::python {
 class Cancellation {
    public:
     static PyObject* sourceCreate(PyObject*, PyObject*) noexcept {
-        polyglue_token context{};
-        polyglue_token source{};
+        abi::Token context{};
+        abi::Token source{};
         auto status = polyglue_runtime_context(&context);
 
-        if (status == POLYGLUE_OK) {
+        if (status == Status::Ok) {
             status = polyglue_cancel_source_create(context, &source);
         }
 
@@ -28,8 +28,8 @@ class Cancellation {
     }
 
     static PyObject* sourceToken(PyObject*, PyObject* argument) noexcept {
-        polyglue_token source{};
-        polyglue_token token{};
+        abi::Token source{};
+        abi::Token token{};
 
         if (!Words::readToken(argument, source)) {
             return nullptr;
@@ -47,7 +47,7 @@ class Cancellation {
     }
 
     static PyObject* tokenRequested(PyObject*, PyObject* argument) noexcept {
-        polyglue_token token{};
+        abi::Token token{};
         std::uint8_t requested = 0;
 
         if (!Words::readToken(argument, token)) {
@@ -59,8 +59,8 @@ class Cancellation {
     }
 
     static PyObject* tokenRetain(PyObject*, PyObject* argument) noexcept {
-        polyglue_token token{};
-        polyglue_token retained{};
+        abi::Token token{};
+        abi::Token retained{};
 
         if (!Words::readToken(argument, token)) {
             return nullptr;
@@ -77,24 +77,24 @@ class Cancellation {
     static PyObject* link(PyObject*, PyObject* arguments) noexcept {
         PyObject* declaredWords = nullptr;
         PyObject* sourceWords = nullptr;
-        polyglue_token declared{};
-        polyglue_token source{};
+        abi::Token declared{};
+        abi::Token source{};
 
         if (!PyArg_ParseTuple(arguments, "OO", &declaredWords, &sourceWords) || !Words::readToken(declaredWords, declared) || !Words::readToken(sourceWords, source)) {
             return nullptr;
         }
 
-        auto* target = new (std::nothrow) polyglue_token(source);
+        auto* target = new (std::nothrow) abi::Token(source);
 
         if (target == nullptr) {
             return PyErr_NoMemory();
         }
 
-        polyglue_notification notification{target, Cancellation::request, Cancellation::forget};
-        polyglue_token observer{};
+        abi::Notification notification{target, Cancellation::request, Cancellation::forget};
+        abi::Token observer{};
         const auto status = polyglue_cancel_token_subscribe(declared, &notification, &observer);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             delete target;
         }
 
@@ -108,24 +108,24 @@ class Cancellation {
    private:
     // A source released after its call ended reports a stale handle, which needs no action.
     static void POLYGLUE_CALL request(void* cookie) noexcept {
-        polyglue_cancel_source_request(*static_cast<polyglue_token*>(cookie));
+        polyglue_cancel_source_request(*static_cast<abi::Token*>(cookie));
     }
 
     static void POLYGLUE_CALL forget(void* cookie) noexcept {
-        delete static_cast<polyglue_token*>(cookie);
+        delete static_cast<abi::Token*>(cookie);
     }
 
-    static PyObject* apply(PyObject* argument, polyglue_status(POLYGLUE_CALL* action)(polyglue_token)) noexcept {
-        polyglue_token token{};
+    static PyObject* apply(PyObject* argument, Status(POLYGLUE_CALL* action)(abi::Token)) noexcept {
+        abi::Token token{};
 
         if (!Words::readToken(argument, token)) {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(action(token));
+        return PyLong_FromUnsignedLong(StatusCode::code(action(token)));
     }
 
-    static PyObject* tokenResult(polyglue_status status, const polyglue_token& token) noexcept {
+    static PyObject* tokenResult(Status status, const abi::Token& token) noexcept {
         auto words = Words::token(token);
 
         if (!words) {

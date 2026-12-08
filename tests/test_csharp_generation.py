@@ -39,7 +39,7 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     assert 'extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_take_' in glue
     scanner = (tmp_path / "csharp/ScannerBinding.cs").read_text(encoding="utf-8")
     assert "call.Lend(receipt, call.Input, 0);" in scanner and "return global::PolyGlue.PolyGlueData.Adopt(call.Output, 0);" in scanner
-    assert "polyglue::detail::DataLease::write(argument1, [&](polyglue_mutable_bytes_view view1) noexcept {" in glue
+    assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in glue
     assert "AccountantBinding.Lend(accountant, call, call.Input, 0);" in binding and "PolyGlueException.Check(status, details);" in binding
     assert "Task<Amount> SettleAsync(int delay, global::System.Threading.CancellationToken cancellationToken = default)" in bank
     assert "public global::System.Threading.Tasks.Task CloseAsync(" in bank

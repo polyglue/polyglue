@@ -19,7 +19,7 @@ inline {{ signature_owned }} {
 }
 {% else %}
 template <>
-struct Conversion<{{ record.type.c_name }}> {
+struct Conversion<{{ record.type.c_name | cpp_abi }}> {
 {% if mode == "declare" %}
     static {{ signature_to }};
     static {{ signature_from }};

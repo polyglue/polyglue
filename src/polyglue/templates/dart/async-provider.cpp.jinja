@@ -5,9 +5,9 @@
 {% set input_bytes = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_bytes = profile.layout.byte_slots(operation.result) %}
 // Completes the operation with the result words the Dart implementation wrote, or fails it with the status the implementation reported.
-static polyglue_status POLYGLUE_CALL {{ ("finish_" ~ operation.function) | camel }}(polyglue_dart::Job& job, polyglue_status status) noexcept {
-    if (status != POLYGLUE_OK) {
-        return {{ operation.async_prefix }}_fail(job.completion(), polyglue_dart::Job::terminal(status));
+static ::polyglue::Status POLYGLUE_CALL {{ ("finish_" ~ operation.function) | camel }}(polyglue::dart::Job& job, ::polyglue::Status status) noexcept {
+    if (status != ::polyglue::Status::Ok) {
+        return {{ operation.async_prefix }}_fail(job.completion(), polyglue::dart::Job::terminal(status));
     }
 {% if output %}
 
@@ -15,14 +15,14 @@ static polyglue_status POLYGLUE_CALL {{ ("finish_" ~ operation.function) | camel
 {% if packed_lists %}
     [[maybe_unused]] polyglue::detail::ListViews lists(outputValues);
 {% endif %}
-    {{ operation.result.c_name }} value{};
-    const auto read = [&]() noexcept -> polyglue_status {
-{{ read_value(operation.result, "value", "job.output()", 0, "outputValues", "", "POLYGLUE_INVALID_DESCRIPTOR", jni=false, packed_lists=packed_lists) | trim | indent(8, first=true) }}
-        return POLYGLUE_OK;
+    {{ operation.result.c_name | cpp_abi }} value{};
+    const auto read = [&]() noexcept -> ::polyglue::Status {
+{{ read_value(operation.result, "value", "job.output()", 0, "outputValues", "", "::polyglue::Status::InvalidDescriptor", jni=false, packed_lists=packed_lists) | trim | indent(8, first=true) }}
+        return ::polyglue::Status::Ok;
     };
     const auto decoded = read();
 
-    if (decoded != POLYGLUE_OK) {
+    if (decoded != ::polyglue::Status::Ok) {
         return {{ operation.async_prefix }}_fail(job.completion(), decoded);
     }
 
@@ -31,7 +31,7 @@ static polyglue_status POLYGLUE_CALL {{ ("finish_" ~ operation.function) | camel
 
     // Completing retains the result for the caller, so the owner token the Dart implementation transferred is released here.
     const auto released = polyglue_provider_release(value);
-    return completed != POLYGLUE_OK ? completed : released;
+    return completed != ::polyglue::Status::Ok ? completed : released;
 {% elif operation.result.captures_providers %}
 
     // Completing retains the references in the result for the caller, so the owner tokens the Dart implementation transferred are released here.
@@ -47,11 +47,11 @@ static polyglue_status POLYGLUE_CALL {{ ("finish_" ~ operation.function) | camel
 }
 
 // Queues the operation for the Dart implementation, which runs on the isolate's event loop. The arguments stay valid until the execution ends, so the call words borrow them.
-static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
-    auto job = polyglue_dart::Job::create({{ index }}, completion, execution, {{ input }}, {{ "true" if input_bytes else "false" }}, {{ output }}, {{ "true" if output_bytes else "false" }}, {{ ("finish_" ~ operation.function) | camel }});
+static ::polyglue::Status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
+    auto job = polyglue::dart::Job::create({{ index }}, completion, execution, {{ input }}, {{ "true" if input_bytes else "false" }}, {{ output }}, {{ "true" if output_bytes else "false" }}, {{ ("finish_" ~ operation.function) | camel }});
 
     if (!job) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return ::polyglue::Status::ResourceExhausted;
     }
 
 {% if input_bytes %}
@@ -63,7 +63,7 @@ static polyglue_status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | came
 {% if operation.result.result_arguments or operation.result.optional_payload %}
     job->output()[0] = 2;
 {% endif %}
-    return static_cast<const polyglue_dart::Provider*>(cookie)->enqueue(std::move(job));
+    return static_cast<const polyglue::dart::Provider*>(cookie)->enqueue(std::move(job));
 }
 
 {% endmacro %}

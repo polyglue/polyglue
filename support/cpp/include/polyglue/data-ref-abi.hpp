@@ -12,9 +12,9 @@ class DataRefAbi {
    public:
     DataRefAbi() = delete;
 
-    static DataRef retain(polyglue_token owner) { return DataRef::retain(owner); }
+    static DataRef retain(abi::Token owner) { return DataRef::retain(owner); }
 
-    static polyglue_token token(const DataRef& value) noexcept { return value.storedToken; }
+    static abi::Token token(const DataRef& value) noexcept { return value.storedToken; }
 };
 
 }  // namespace polyglue::detail

@@ -3,8 +3,6 @@
 
 #include "../nominal/household-interop.h"
 
-namespace polyglue_jni = polyglue::jni;
-
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_household_ConfigurationBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
 
 namespace polyglue::example {
@@ -18,51 +16,51 @@ class RejectedNominalWords {
         const auto output = env->NewLongArray(2);
 
         if (owner == nullptr || input == nullptr || output == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return polyglue::jni::Values::statusWord(Status::ResourceExhausted);
         }
 
-        polyglue_token token{};
+        abi::Token token{};
         const auto found = get_configuration_service(&token);
 
-        if (found != POLYGLUE_OK) {
-            return polyglue_jni::Values::statusWord(found);
+        if (found != Status::Ok) {
+            return polyglue::jni::Values::statusWord(found);
         }
 
         const auto checked = check(env, token, owner, input, output);
         const auto released = polyglue_provider_release(token);
-        return polyglue_jni::Values::statusWord(checked == POLYGLUE_OK ? released : checked);
+        return polyglue::jni::Values::statusWord(checked == Status::Ok ? released : checked);
     }
 
    private:
-    static polyglue_status check(JNIEnv* env, const polyglue_token& token, jlongArray owner, jlongArray input, jlongArray output) {
-        if (!polyglue_jni::Values::writeToken(env, owner, token)) {
-            return POLYGLUE_INTERNAL_ERROR;
+    static Status check(JNIEnv* env, const abi::Token& token, jlongArray owner, jlongArray input, jlongArray output) {
+        if (!polyglue::jni::Values::writeToken(env, owner, token)) {
+            return Status::InternalError;
         }
 
         const std::array<jlong, 2> malformedEnum{0x100000007ll, 0};
 
-        if (!polyglue_jni::Values::write(env, input, malformedEnum) || Java_polyglue_example_household_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, nullptr, output, nullptr) != POLYGLUE_INVALID_ARGUMENT) {
-            return POLYGLUE_INTERNAL_ERROR;
+        if (!polyglue::jni::Values::write(env, input, malformedEnum) || Java_polyglue_example_household_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, nullptr, output, nullptr) != polyglue::jni::Values::statusWord(Status::InvalidArgument)) {
+            return Status::InternalError;
         }
 
         const std::array<jlong, 2> malformedFlags{7, 0x100000001ll};
 
-        if (!polyglue_jni::Values::write(env, input, malformedFlags) || Java_polyglue_example_household_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, nullptr, output, nullptr) != POLYGLUE_INVALID_ARGUMENT) {
-            return POLYGLUE_INTERNAL_ERROR;
+        if (!polyglue::jni::Values::write(env, input, malformedFlags) || Java_polyglue_example_household_ConfigurationBinding_nativeInvoke(env, nullptr, owner, 0, input, nullptr, output, nullptr) != polyglue::jni::Values::statusWord(Status::InvalidArgument)) {
+            return Status::InternalError;
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 };
 
 }  // namespace polyglue::example
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_CalculatorInstrumentation_setCppConfiguration(JNIEnv*, jobject) {
-    return polyglue_jni::Values::statusWord(set_cpp_configuration_service());
+    return polyglue::jni::Values::statusWord(set_cpp_configuration_service());
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_CalculatorInstrumentation_verifyConfigurationService(JNIEnv*, jobject) {
-    return polyglue_jni::Values::statusWord(verify_configuration_service());
+    return polyglue::jni::Values::statusWord(verify_configuration_service());
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_CalculatorInstrumentation_verifyRejectedNominalWords(JNIEnv* env, jobject) {

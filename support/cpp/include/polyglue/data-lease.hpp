@@ -9,38 +9,38 @@ namespace polyglue::detail {
 class DataLease {
    public:
     template <typename Call>
-    static polyglue_status read(polyglue_token owner, Call&& call) noexcept {
-        State<Call> state{&call, POLYGLUE_OK};
+    static Status read(abi::Token owner, Call&& call) noexcept {
+        State<Call> state{&call, Status::Ok};
         const auto leased = polyglue_data_read(owner, DataLease::enterRead<Call>, &state);
-        return leased == POLYGLUE_OK ? state.status : leased;
+        return leased == Status::Ok ? state.status : leased;
     }
 
     template <typename Call>
-    static polyglue_status write(polyglue_token owner, Call&& call) noexcept {
-        State<Call> state{&call, POLYGLUE_OK};
+    static Status write(abi::Token owner, Call&& call) noexcept {
+        State<Call> state{&call, Status::Ok};
         const auto leased = polyglue_data_write(owner, DataLease::enterWrite<Call>, &state);
-        return leased == POLYGLUE_OK ? state.status : leased;
+        return leased == Status::Ok ? state.status : leased;
     }
 
    private:
     template <typename Call>
     struct State {
         Call* call;
-        polyglue_status status;
+        Status status;
     };
 
     template <typename Call>
-    static polyglue_status POLYGLUE_CALL enterRead(void* cookie, polyglue_bytes_view view) {
+    static Status POLYGLUE_CALL enterRead(void* cookie, abi::BytesView view) {
         auto& state = *static_cast<State<Call>*>(cookie);
         state.status = (*state.call)(view);
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     template <typename Call>
-    static polyglue_status POLYGLUE_CALL enterWrite(void* cookie, polyglue_mutable_bytes_view view) {
+    static Status POLYGLUE_CALL enterWrite(void* cookie, abi::MutableBytesView view) {
         auto& state = *static_cast<State<Call>*>(cookie);
         state.status = (*state.call)(view);
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 };
 

@@ -16,7 +16,7 @@ class AsyncAbi {
     AsyncAbi() = delete;
 
     template <typename T>
-    static Completion<T> completion(polyglue_token completion, polyglue_token execution, typename Completion<T>::Submit submit, typename Completion<T>::Fail fail, typename Completion<T>::FailDetails failDetails, std::string_view operation) noexcept {
+    static Completion<T> completion(abi::Token completion, abi::Token execution, typename Completion<T>::Submit submit, typename Completion<T>::Fail fail, typename Completion<T>::FailDetails failDetails, std::string_view operation) noexcept {
         return Completion<T>(completion, execution, submit, fail, failDetails, operation);
     }
 

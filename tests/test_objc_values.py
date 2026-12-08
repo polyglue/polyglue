@@ -87,7 +87,7 @@ def test_objc_lists_of_records_references_and_enums_validate_every_element(tmp_p
     assert "if (![value conformsToProtocol:@protocol(ShopReader)])" in conversions
     assert "[items addObject:item == nil ? [NSNull null] : item];" in conversions
     assert "capture.requireValues<shop_shelf>(view, polyglue_private_valid_shop_shelf);" in conversions
-    assert "polyglue::ObjcScalarLists::readNominal<shop_tag, polyglue_private_valid_shop_tag>(owner, POLYGLUE_LIST_U32)" in conversions
+    assert "polyglue::ObjcScalarLists::readNominal<shop_tag, polyglue_private_valid_shop_tag>(owner, ::polyglue::abi::listU32)" in conversions
 
 
 def test_objc_constants_keep_exact_values_and_immutable_collections(tmp_path):

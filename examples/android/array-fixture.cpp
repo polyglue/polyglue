@@ -8,8 +8,6 @@
 #include "../native-arrays/array-provider.h"
 #include "kotlin-list-provider.h"
 
-namespace polyglue_jni = polyglue::jni;
-
 extern "C" JNIEXPORT jint JNICALL Java_arrays_StoreBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
 extern "C" JNIEXPORT jint JNICALL Java_arrays_ListStoreBinding_nativeInvoke(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobjectArray, jlongArray, jobjectArray);
 
@@ -20,23 +18,23 @@ using PackedCall = jint (*)(JNIEnv*, jobject, jlongArray, jint, jlongArray, jobj
 // Sends packed words straight to the generated JNI call of the current service, so the checks can feed it malformed input.
 class PackedCalls {
    public:
-    static jint invoke(JNIEnv* env, polyglue_service_key key, PackedCall call, jint operation, jlongArray input, jobjectArray inputBytes, jlongArray output, jobjectArray outputBytes) {
+    static jint invoke(JNIEnv* env, abi::ServiceKey key, PackedCall call, jint operation, jlongArray input, jobjectArray inputBytes, jlongArray output, jobjectArray outputBytes) {
         const auto owner = env->NewLongArray(4);
 
         if (owner == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
-        polyglue_token token{};
+        abi::Token token{};
         const auto found = polyglue_service_get(key, &token);
 
-        if (found != POLYGLUE_OK) {
-            return polyglue_jni::Values::statusWord(found);
+        if (found != Status::Ok) {
+            return polyglue::jni::Values::statusWord(found);
         }
 
-        const auto status = polyglue_jni::Values::writeToken(env, owner, token) ? call(env, nullptr, owner, operation, input, inputBytes, output, outputBytes) : polyglue_jni::Values::statusWord(POLYGLUE_INTERNAL_ERROR);
+        const auto status = polyglue::jni::Values::writeToken(env, owner, token) ? call(env, nullptr, owner, operation, input, inputBytes, output, outputBytes) : polyglue::jni::Values::statusWord(Status::InternalError);
         const auto released = polyglue_provider_release(token);
-        return released == POLYGLUE_OK ? status : polyglue_jni::Values::statusWord(released);
+        return released == Status::Ok ? status : polyglue::jni::Values::statusWord(released);
     }
 };
 
@@ -76,17 +74,17 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativePacked
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativeSetCpp(JNIEnv*, jobject) {
-    return polyglue_jni::Values::statusWord(polyglue_fixture_array_set_service());
+    return polyglue::jni::Values::statusWord(polyglue_fixture_array_set_service());
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_ArrayChecks_nativeSetCppLists(JNIEnv*, jobject) {
     try {
         polyglue::ServiceRegistry::set<arrays::ListStore>(std::make_shared<KotlinListProvider>());
-        return POLYGLUE_OK;
+        return polyglue::jni::Values::statusWord(polyglue::Status::Ok);
     } catch (const polyglue::RuntimeError& error) {
-        return polyglue_jni::Values::statusWord(polyglue::StatusCode::code(error.status()));
+        return polyglue::jni::Values::statusWord(error.status());
     } catch (const std::bad_alloc&) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return polyglue::jni::Values::statusWord(polyglue::Status::ResourceExhausted);
     }
 }
 

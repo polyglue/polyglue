@@ -68,6 +68,25 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_service_reset_creation(polyg
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using ServiceKey = polyglue_service_key;
+using ServiceLanguage = polyglue_service_language;
+using ServiceCreator = polyglue_service_creator;
+using ServiceFunction = polyglue_service_function;
+inline constexpr auto maxServiceIdentityBytes = POLYGLUE_MAX_SERVICE_IDENTITY_BYTES;
+inline constexpr auto serviceLanguageKotlin = POLYGLUE_SERVICE_LANGUAGE_KOTLIN;
+inline constexpr auto serviceLanguageJava = POLYGLUE_SERVICE_LANGUAGE_JAVA;
+inline constexpr auto serviceLanguageSwift = POLYGLUE_SERVICE_LANGUAGE_SWIFT;
+inline constexpr auto serviceLanguageObjc = POLYGLUE_SERVICE_LANGUAGE_OBJC;
+inline constexpr auto serviceLanguageDart = POLYGLUE_SERVICE_LANGUAGE_DART;
+inline constexpr auto serviceLanguageJavascript = POLYGLUE_SERVICE_LANGUAGE_JAVASCRIPT;
+inline constexpr auto serviceLanguagePython = POLYGLUE_SERVICE_LANGUAGE_PYTHON;
+inline constexpr auto serviceLanguageCsharp = POLYGLUE_SERVICE_LANGUAGE_CSHARP;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

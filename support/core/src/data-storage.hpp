@@ -19,7 +19,7 @@ class DataStorage {
    public:
     DataStorage(std::shared_ptr<Context> context, std::vector<std::uint8_t> bytes) noexcept : storedContext(std::move(context)), owned(std::move(bytes)), storedData(owned.data()), storedSize(owned.size()) { storedCounted = storedContext->reserve(ContextCounter::data); }
 
-    DataStorage(std::shared_ptr<Context> context, std::uint8_t* data, std::uint64_t size, polyglue_data_deleter deleter, void* cookie) noexcept : storedContext(std::move(context)), storedData(data), storedSize(size), storedDeleter(deleter), storedCookie(cookie) { storedCounted = storedContext->reserve(ContextCounter::data); }
+    DataStorage(std::shared_ptr<Context> context, std::uint8_t* data, std::uint64_t size, abi::DataDeleter deleter, void* cookie) noexcept : storedContext(std::move(context)), storedData(data), storedSize(size), storedDeleter(deleter), storedCookie(cookie) { storedCounted = storedContext->reserve(ContextCounter::data); }
 
     ~DataStorage() {
         if (storedAccepted && storedDeleter != nullptr) {
@@ -48,7 +48,7 @@ class DataStorage {
     std::vector<std::uint8_t> owned;
     std::uint8_t* storedData;
     std::uint64_t storedSize;
-    polyglue_data_deleter storedDeleter = nullptr;
+    abi::DataDeleter storedDeleter = nullptr;
     void* storedCookie = nullptr;
     bool storedAccepted = false;
     bool storedCounted = false;

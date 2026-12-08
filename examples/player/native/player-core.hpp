@@ -10,11 +10,11 @@ namespace player::example {
 // The C++ core sets a working player at startup and controls whichever player is the current service.
 class PlayerCore {
    public:
-    static polyglue_status start();
-    static polyglue_status play(const std::string& url);
-    static polyglue_status position(double& seconds);
-    static polyglue_status deviceNameIs(const std::string& expected);
-    static polyglue_status recorderFailure(const std::string& explanation);
+    static polyglue::Status start();
+    static polyglue::Status play(const std::string& url);
+    static polyglue::Status position(double& seconds);
+    static polyglue::Status deviceNameIs(const std::string& expected);
+    static polyglue::Status recorderFailure(const std::string& explanation);
 };
 
 }  // namespace player::example

@@ -23,7 +23,7 @@ class Values {
         return static_cast<Integer>(value);
     }
 
-    static jint statusWord(polyglue_status status) noexcept {
+    static jint statusWord(Status status) noexcept {
         return std::bit_cast<jint>(status);
     }
 
@@ -58,7 +58,7 @@ class Values {
         return !env->ExceptionCheck();
     }
 
-    static bool readToken(JNIEnv* env, jlongArray array, polyglue_token& token) noexcept {
+    static bool readToken(JNIEnv* env, jlongArray array, abi::Token& token) noexcept {
         std::array<jlong, 4> words{};
 
         if (!read(env, array, words)) {
@@ -69,18 +69,18 @@ class Values {
         return true;
     }
 
-    static bool writeToken(JNIEnv* env, jlongArray array, polyglue_token token) noexcept {
+    static bool writeToken(JNIEnv* env, jlongArray array, abi::Token token) noexcept {
         const auto words = std::array{encode(token.origin[0]), encode(token.origin[1]), encode(token.context), encode(token.ticket)};
         return write(env, array, words);
     }
 
-    static polyglue_status publishOwner(JNIEnv* env, jlongArray output, polyglue_token owner) noexcept {
+    static Status publishOwner(JNIEnv* env, jlongArray output, abi::Token owner) noexcept {
         if (writeToken(env, output, owner)) {
-            return POLYGLUE_OK;
+            return Status::Ok;
         }
 
         polyglue_provider_release(owner);
-        return POLYGLUE_INVALID_ARGUMENT;
+        return Status::InvalidArgument;
     }
 };
 

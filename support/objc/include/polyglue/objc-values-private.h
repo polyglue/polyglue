@@ -25,17 +25,17 @@ namespace polyglue {
 
 class ObjcValues {
    public:
-    explicit ObjcValues(polyglue_status invalid) : storedInvalid(invalid) {}
+    explicit ObjcValues(Status invalid) : storedInvalid(invalid) {}
 
     void requireObject(id value, Class type) const {
         if (![value isKindOfClass:type]) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
     }
 
     void requireExactObject(id value, Class type) const {
         if (object_getClass(value) != type) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
     }
 
@@ -43,7 +43,7 @@ class ObjcValues {
         requireObject(number, [NSNumber class]);
 
         if (CFGetTypeID((__bridge CFTypeRef)number) != CFBooleanGetTypeID()) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
 
         return number.boolValue ? 1 : 0;
@@ -54,21 +54,21 @@ class ObjcValues {
         requireObject(number, [NSNumber class]);
 
         if (CFGetTypeID((__bridge CFTypeRef)number) == CFBooleanGetTypeID() || [number isKindOfClass:[NSDecimalNumber class]]) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
 
         const char kind = number.objCType[0];
 
         if constexpr (std::is_floating_point_v<Value>) {
             if (kind != 'f' && kind != 'd') {
-                throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+                throw RuntimeError(storedInvalid);
             }
 
             const auto value = number.doubleValue;
             const auto maximum = std::numeric_limits<Value>::max();
 
             if (std::isfinite(value) && (value > maximum || value < -maximum)) {
-                throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+                throw RuntimeError(storedInvalid);
             }
 
             return static_cast<Value>(value);
@@ -87,31 +87,31 @@ class ObjcValues {
                 case 'Q':
                     return narrowInteger<Value>(number.unsignedLongLongValue);
                 default:
-                    throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+                    throw RuntimeError(storedInvalid);
             }
         }
     }
 
     // Keeps a lent provider alive for the call and returns its owner, for a reference nested in a record or optional.
-    polyglue_token lend(PolyGlueObjcProvider *provider) {
+    abi::Token lend(PolyGlueObjcProvider *provider) {
         if (provider == nil) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
 
         keepObject(provider);
-        polyglue_token owner{};
+        abi::Token owner{};
         const auto status = [provider readOwner:&owner];
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(::polyglue::StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         return owner;
     }
 
-    polyglue_bytes_view capture(NSString *text, uint64_t limit = POLYGLUE_DEFAULT_MAX_VALUE_BYTES) {
+    abi::BytesView capture(NSString *text, uint64_t limit = abi::defaultMaxValueBytes) {
         if (![text isKindOfClass:[NSString class]]) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
 
         __attribute__((objc_precise_lifetime)) NSString *stable = [text copy];
@@ -121,7 +121,7 @@ class ObjcValues {
         const auto measured = CFStringGetBytes(value, range, kCFStringEncodingUTF8, 0, false, nullptr, 0, &length);
 
         if (measured != range.length) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
 
         if (static_cast<uint64_t>(length) > limit) {
@@ -140,16 +140,16 @@ class ObjcValues {
             const auto converted = CFStringGetBytes(value, range, kCFStringEncodingUTF8, 0, false, static_cast<UInt8 *>(data.mutableBytes), length, &used);
 
             if (converted != range.length || used != length) {
-                throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+                throw RuntimeError(storedInvalid);
             }
         }
 
         return keep(data);
     }
 
-    polyglue_bytes_view capture(NSData *data, uint64_t limit = POLYGLUE_DEFAULT_MAX_VALUE_BYTES) {
+    abi::BytesView capture(NSData *data, uint64_t limit = abi::defaultMaxValueBytes) {
         if (![data isKindOfClass:[NSData class]]) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
 
         const auto length = data.length;
@@ -163,23 +163,23 @@ class ObjcValues {
     }
 
     template <typename Element>
-    polyglue_list_view captureList(NSArray *values) {
+    abi::ListView captureList(NSArray *values) {
         requireObject(values, [NSArray class]);
         const auto count = values.count;
         uint64_t remaining = 0;
         const auto status = polyglue_list_payload_limit(count, &remaining);
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(::polyglue::StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
-        reserve(count * sizeof(polyglue_bytes_view));
-        std::vector<polyglue_bytes_view> items;
+        reserve(count * sizeof(abi::BytesView));
+        std::vector<abi::BytesView> items;
         items.reserve(count);
 
         for (id element in values) {
             if (items.size() == count) {
-                throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+                throw RuntimeError(storedInvalid);
             }
 
             Element *value = element;
@@ -194,21 +194,21 @@ class ObjcValues {
         }
 
         if (items.size() != count) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
 
         lists.push_back(std::move(items));
         return {lists.back().data(), count};
     }
 
-    polyglue_array_view keepArray(id value, polyglue_array_view view, size_t width) {
+    abi::ArrayView keepArray(id value, abi::ArrayView view, size_t width) {
         reserve(view.count * width);
         keepObject(value);
         return view;
     }
 
     template <typename Element, bool Boolean>
-    polyglue_array_view captureScalarList(NSArray<NSNumber *> *values) {
+    abi::ArrayView captureScalarList(NSArray<NSNumber *> *values) {
         requireObject(values, [NSArray class]);
         const auto count = values.count;
         auto *items = allocateScalars<Element>(count);
@@ -216,7 +216,7 @@ class ObjcValues {
 
         for (NSNumber *number in values) {
             if (index == count) {
-                throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+                throw RuntimeError(storedInvalid);
             }
 
             if constexpr (Boolean) {
@@ -227,7 +227,7 @@ class ObjcValues {
         }
 
         if (index != count) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
 
         return {items, count};
@@ -235,12 +235,12 @@ class ObjcValues {
 
     // Every element of an enum or flags list must be a declared value.
     template <typename Element>
-    void requireValues(polyglue_array_view view, int (*valid)(Element)) const {
+    void requireValues(abi::ArrayView view, int (*valid)(Element)) const {
         const auto *values = static_cast<const Element *>(view.data);
 
         for (uint64_t index = 0; index < view.count; ++index) {
             if (!valid(values[index])) {
-                throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+                throw RuntimeError(storedInvalid);
             }
         }
     }
@@ -251,7 +251,7 @@ class ObjcValues {
         const auto value = captureNumber<Element>(number);
 
         if (!valid(value)) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
 
         return value;
@@ -263,23 +263,23 @@ class ObjcValues {
         return allocateScalars<Element>(count);
     }
 
-    polyglue_status invalid() const {
+    Status invalid() const {
         return storedInvalid;
     }
 
     // NSUUID stores the same 16 network-order bytes as the C ABI, so a uuid copies byte for byte.
-    static NSUUID *uuid(polyglue_uuid value) {
+    static NSUUID *uuid(abi::Uuid value) {
         return [[NSUUID alloc] initWithUUIDBytes:value.bytes];
     }
 
-    static polyglue_uuid uuid(NSUUID *value) {
-        polyglue_uuid result{};
+    static abi::Uuid uuid(NSUUID *value) {
+        abi::Uuid result{};
         [value getUUIDBytes:result.bytes];
         return result;
     }
 
-    static NSString *text(polyglue_bytes_view view) {
-        check(view, POLYGLUE_VALUE_UTF8);
+    static NSString *text(abi::BytesView view) {
+        check(view, abi::valueUtf8);
 
         if (view.size == 0) {
             return @"";
@@ -297,8 +297,8 @@ class ObjcValues {
         return decodeText(view);
     }
 
-    static NSData *bytes(polyglue_bytes_view view) {
-        check(view, POLYGLUE_VALUE_BYTES);
+    static NSData *bytes(abi::BytesView view) {
+        check(view, abi::valueBytes);
         NSData *data = [[NSData alloc] initWithBytes:view.data length:static_cast<NSUInteger>(view.size)];
 
         if (data == nil) {
@@ -308,34 +308,34 @@ class ObjcValues {
         return data;
     }
 
-    static NSString *text(polyglue_token owner) {
-        return read<NSString, polyglue_bytes_view, text, polyglue_value_read>(owner, POLYGLUE_VALUE_UTF8);
+    static NSString *text(abi::Token owner) {
+        return read<NSString, abi::BytesView, text, polyglue_value_read>(owner, abi::valueUtf8);
     }
 
-    static NSData *bytes(polyglue_token owner) {
-        return read<NSData, polyglue_bytes_view, bytes, polyglue_value_read>(owner, POLYGLUE_VALUE_BYTES);
+    static NSData *bytes(abi::Token owner) {
+        return read<NSData, abi::BytesView, bytes, polyglue_value_read>(owner, abi::valueBytes);
     }
 
-    template <typename Element, Element *(*Decode)(polyglue_bytes_view)>
-    static NSArray *decodeList(polyglue_list_view value, polyglue_list_kind kind) {
+    template <typename Element, Element *(*Decode)(abi::BytesView)>
+    static NSArray *decodeList(abi::ListView value, abi::ListKind kind) {
         const auto status = polyglue_list_validate(kind, value);
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(::polyglue::StatusCode::from(status == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status == Status::InvalidArgument ? Status::InvalidDescriptor : status);
         }
 
         return materializeList(value.count, [&](uint64_t index) { return Decode(value.elements[index]); });
     }
 
-    template <typename Element, Element *(*Decode)(polyglue_bytes_view)>
-    static NSArray *readList(polyglue_token owner, polyglue_list_kind kind) {
-        return read<NSArray, const polyglue_list_access *, decodeListAccess<Element, Decode>, polyglue_list_read>(owner, kind);
+    template <typename Element, Element *(*Decode)(abi::BytesView)>
+    static NSArray *readList(abi::Token owner, abi::ListKind kind) {
+        return read<NSArray, const abi::ListAccess *, decodeListAccess<Element, Decode>, polyglue_list_read>(owner, kind);
     }
 
-    template <typename Element, Element *(*Decode)(polyglue_bytes_view)>
-    static NSArray *snapshotList(NSArray *value, polyglue_list_kind kind) {
+    template <typename Element, Element *(*Decode)(abi::BytesView)>
+    static NSArray *snapshotList(NSArray *value, abi::ListKind kind) {
         return snapshotCollection([&] {
-            ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
+            ObjcValues capture(Status::InvalidArgument);
             return decodeList<Element, Decode>(capture.captureList<Element>(value), kind);
         });
     }
@@ -346,7 +346,7 @@ class ObjcValues {
             return snapshot();
         } catch (const RuntimeError &error) {
             NSExceptionName name = error.status() == polyglue::Status::ResourceExhausted ? NSMallocException : NSInvalidArgumentException;
-            [NSException raise:name format:@"Invalid list value (status %u)", polyglue::StatusCode::code(error.status())];
+            [NSException raise:name format:@"Invalid list value (status %u)", error.status()];
         } catch (const std::bad_alloc &) {
             [NSException raise:NSMallocException format:@"Could not copy the list"];
         }
@@ -354,15 +354,15 @@ class ObjcValues {
         __builtin_unreachable();
     }
 
-    template <typename Object, Object *(*Decode)(polyglue_array_view)>
-    static Object *readArray(polyglue_token owner, polyglue_scalar_kind kind) {
-        return read<Object, polyglue_array_view, Decode, polyglue_array_read>(owner, kind);
+    template <typename Object, Object *(*Decode)(abi::ArrayView)>
+    static Object *readArray(abi::Token owner, abi::ScalarKind kind) {
+        return read<Object, abi::ArrayView, Decode, polyglue_array_read>(owner, kind);
     }
 
    private:
     template <typename Element>
     Element *allocateScalars(uint64_t count) {
-        if (count > POLYGLUE_DEFAULT_MAX_VALUE_BYTES / sizeof(Element)) {
+        if (count > abi::defaultMaxValueBytes / sizeof(Element)) {
             throw RuntimeError(Status::ResourceExhausted);
         }
 
@@ -405,14 +405,14 @@ class ObjcValues {
         return result;
     }
 
-    template <typename Element, Element *(*Decode)(polyglue_bytes_view)>
-    static NSArray *decodeListAccess(const polyglue_list_access *access) {
+    template <typename Element, Element *(*Decode)(abi::BytesView)>
+    static NSArray *decodeListAccess(const abi::ListAccess *access) {
         return materializeList(polyglue_list_count(access), [&](uint64_t index) {
-            polyglue_bytes_view value{};
+            abi::BytesView value{};
             const auto status = polyglue_list_get(access, index, &value);
 
-            if (status != POLYGLUE_OK) {
-                throw RuntimeError(::polyglue::StatusCode::from(status));
+            if (status != Status::Ok) {
+                throw RuntimeError(status);
             }
 
             return Decode(value);
@@ -422,13 +422,13 @@ class ObjcValues {
     template <typename Value, typename Source>
     Value narrowInteger(Source value) const {
         if (!std::in_range<Value>(value)) {
-            throw RuntimeError(::polyglue::StatusCode::from(storedInvalid));
+            throw RuntimeError(storedInvalid);
         }
 
         return static_cast<Value>(value);
     }
 
-    static NSString *decodeText(polyglue_bytes_view view) {
+    static NSString *decodeText(abi::BytesView view) {
         const auto text = CFStringCreateWithBytes(kCFAllocatorDefault, view.data, static_cast<CFIndex>(view.size), kCFStringEncodingUTF8, false);
 
         if (text == nullptr) {
@@ -438,55 +438,55 @@ class ObjcValues {
         return CFBridgingRelease(text);
     }
 
-    static void check(polyglue_bytes_view view, polyglue_value_kind kind) {
+    static void check(abi::BytesView view, abi::ValueKind kind) {
         const auto status = polyglue_value_validate(kind, view);
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(::polyglue::StatusCode::from(status == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status == Status::InvalidArgument ? Status::InvalidDescriptor : status);
         }
     }
 
     template <typename Object, typename View, Object *(*Decode)(View), auto Read>
-    static Object *read(polyglue_token owner, uint32_t kind) {
+    static Object *read(abi::Token owner, uint32_t kind) {
         struct Result {
             Object *value = nil;
         };
 
         Result result;
-        const auto reader = [](void *cookie, View view) noexcept -> polyglue_status {
+        const auto reader = [](void *cookie, View view) noexcept -> Status {
             try {
                 @try {
                     static_cast<Result *>(cookie)->value = Decode(view);
-                    return POLYGLUE_OK;
+                    return Status::Ok;
                 } @catch (id) {
-                    return POLYGLUE_RESOURCE_EXHAUSTED;
+                    return Status::ResourceExhausted;
                 }
             } catch (const RuntimeError &error) {
-                return polyglue::StatusCode::code(error.status());
+                return error.status();
             } catch (const std::bad_alloc &) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return Status::ResourceExhausted;
             } catch (...) {
-                return POLYGLUE_INTERNAL_ERROR;
+                return Status::InternalError;
             }
         };
         const auto status = Read(owner, kind, reader, &result);
 
-        if (status != POLYGLUE_OK) {
-            throw RuntimeError(::polyglue::StatusCode::from(status));
+        if (status != Status::Ok) {
+            throw RuntimeError(status);
         }
 
         return result.value;
     }
 
     void reserve(uint64_t length) {
-        if (length > POLYGLUE_DEFAULT_MAX_VALUE_BYTES || length > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - captured) {
+        if (length > abi::defaultMaxValueBytes || length > abi::defaultMaxConversionBytes - captured) {
             throw RuntimeError(Status::ResourceExhausted);
         }
 
         captured += length;
     }
 
-    polyglue_bytes_view keep(NSData *data) {
+    abi::BytesView keep(NSData *data) {
         keepObject(data);
         return {static_cast<const uint8_t *>(data.bytes), data.length};
     }
@@ -507,10 +507,10 @@ class ObjcValues {
         [storedStorage addObject:data];
     }
 
-    const polyglue_status storedInvalid;
+    const Status storedInvalid;
     uint64_t captured = 0;
     NSMutableArray *storedStorage = nil;
-    std::vector<std::vector<polyglue_bytes_view>> lists;
+    std::vector<std::vector<abi::BytesView>> lists;
     std::vector<std::unique_ptr<void, decltype(&std::free)>> scalars;
 };
 

@@ -2,9 +2,9 @@
 #define POLYGLUE_PROVIDER_SCOPE_HPP
 
 #include <polyglue/abi.h>
-#include <polyglue/status-code.hpp>
 
 #include <exception>
+#include <polyglue/status.hpp>
 #include <vector>
 
 namespace polyglue::detail {
@@ -12,11 +12,11 @@ namespace polyglue::detail {
 // A provider scope owns the provider tickets exported for one call and releases them when the call ends.
 class ProviderScope {
    public:
-    explicit ProviderScope(polyglue_token reference) noexcept : storedReference(reference) {}
+    explicit ProviderScope(abi::Token reference) noexcept : storedReference(reference) {}
 
     ~ProviderScope() {
         for (const auto owner : owners) {
-            if (StatusCode::from(polyglue_provider_release(owner)) != Status::Ok) {
+            if (polyglue_provider_release(owner) != Status::Ok) {
                 std::terminate();
             }
         }
@@ -25,13 +25,13 @@ class ProviderScope {
     ProviderScope(const ProviderScope&) = delete;
     ProviderScope& operator=(const ProviderScope&) = delete;
 
-    polyglue_token reference() const noexcept { return storedReference; }
+    abi::Token reference() const noexcept { return storedReference; }
 
-    polyglue_token adopt(polyglue_token owner) {
+    abi::Token adopt(abi::Token owner) {
         try {
             owners.push_back(owner);
         } catch (...) {
-            (void)StatusCode::from(polyglue_provider_release(owner));
+            (void)polyglue_provider_release(owner);
             throw;
         }
 
@@ -39,8 +39,8 @@ class ProviderScope {
     }
 
    private:
-    polyglue_token storedReference;
-    std::vector<polyglue_token> owners;
+    abi::Token storedReference;
+    std::vector<abi::Token> owners;
 };
 
 }  // namespace polyglue::detail

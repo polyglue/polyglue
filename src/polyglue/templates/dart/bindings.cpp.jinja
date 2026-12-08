@@ -1,10 +1,11 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 {% from "dart/async-provider.cpp.jinja" import provide_async %}
-{% macro base_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ profile.provide_name(owner, operation) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
+{% macro base_table(owner, chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ profile.provide_name(owner, operation) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 #include {{ profile.header }}
 
 #include <polyglue/float-word.hpp>
+#include <polyglue/status-code.hpp>
 #include <polyglue/uuid-abi.hpp>
 
 #include <array>
@@ -30,12 +31,10 @@
 #include <polyglue/record-list-words.hpp>
 {% endif %}
 
-namespace polyglue_dart = polyglue::dart;
-
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL {{ profile.contract_entry }}(std::uint64_t first, std::uint64_t second, std::uint64_t third, std::uint64_t fourth) {
     const auto supplied = std::array{first, second, third, fourth};
     const std::array<std::uint64_t, 4> expected = { {% for word in profile.contract %}{{ word }}ull{% if not loop.last %}, {% endif %}{% endfor %} };
-    return supplied == expected ? POLYGLUE_OK : POLYGLUE_INCOMPATIBLE_CONTRACT;
+    return supplied == expected ? ::polyglue::Status::Ok : ::polyglue::Status::IncompatibleContract;
 }
 
 namespace {{ plan.namespace }}::detail {
@@ -62,11 +61,11 @@ class WordBridge {
 {{ provide_async(operation, loop.index0, profile, packed_lists=profile.packed_lists(profile.glue)) -}}
 {% else %}
 {# An inherited operation reaches the Dart implementation through its own index after the operations the interface declares. #}
-{{ provide(operation, loop.index0, profile, "polyglue_dart", profile.operation_label(interface, operation), packed_lists=profile.packed_lists(profile.glue), name=profile.provide_name(interface, operation)) -}}
+{{ provide(operation, loop.index0, profile, "polyglue::dart", profile.operation_label(interface, operation), packed_lists=profile.packed_lists(profile.glue), name=profile.provide_name(interface, operation)) -}}
 {% endif %}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_table = {
-    {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+    {::polyglue::abi::abiVersion, sizeof({{ interface.c_name }}_table)},
 {% if interface.ancestors %}
     {{ base_table(interface, interface.ancestors) }},
 {% endif %}
@@ -83,7 +82,7 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_dart_tab
 
 // The implementations the IDL names, declared while the app binary loads. The first call through an empty service slot sets the provider the first Dart isolate that used this module offered.
 {% for interface in created %}
-const polyglue_dart::Creators::Declaration {{ (interface.c_name ~ "_creator") | camel }}{ {{- interface.c_name }}_service_key(), "{{ interface.implementation }}"};
+const polyglue::dart::Creators::Declaration {{ (interface.c_name ~ "_creator") | camel }}{ {{- interface.c_name }}_service_key(), "{{ interface.implementation }}"};
 {% endfor %}
 {% endif %}
 
@@ -93,27 +92,27 @@ using ::{{ plan.namespace }}::detail::WordBridge;
 
 {% for interface in plan.interfaces %}
 {% if interface.implementable_in("dart") and not interface.callback %}
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_set_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key) {
-    return polyglue_dart::Services::set(attachment, key, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_set_{{ interface.c_name }}(polyglue::dart::Attachment* attachment, std::uint32_t key) {
+    return polyglue::dart::Services::set(attachment, key, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
 {% if interface.implementation %}
 
 // Offers the provider of {{ interface.implementation }} when this isolate first uses the module, so the first call through the empty slot reaches it.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_offer_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key) {
-    return polyglue_dart::Creators::offer(attachment, key, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_offer_{{ interface.c_name }}(polyglue::dart::Attachment* attachment, std::uint32_t key) {
+    return polyglue::dart::Creators::offer(attachment, key, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
 {% endif %}
 
 {% endif %}
 {% if not interface.has_async and interface.implementable_in("dart") %}
 // Binds a Dart implementation that Dart lends to native code as an argument. The caller owns the returned reference.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key, polyglue_token* owner) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind_{{ interface.c_name }}(polyglue::dart::Attachment* attachment, std::uint32_t key, polyglue_token* owner) {
     if (attachment == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return ::polyglue::Status::InvalidArgument;
     }
 
     const auto scope = attachment->scope();
-    return polyglue_dart::Provider::bind(attachment, &scope, key, owner, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind);
+    return polyglue::dart::Provider::bind(attachment, &scope, key, owner, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind);
 }
 
 {% endif %}
@@ -121,7 +120,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind
 // Reports whether a received reference of a base interface also advertises {{ interface.cpp_name }}, so Dart makes it the most derived proxy.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_supports_{{ interface.c_name }}(const polyglue_token* owner) {
     if (owner == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return ::polyglue::Status::InvalidArgument;
     }
 
     return polyglue_provider_supports(*owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
@@ -130,7 +129,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_supp
 {% endif %}
 {% if not interface.pure_static and not interface.callback %}
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_get_{{ interface.c_name }}(polyglue_token* owner) {
-    return polyglue_dart::Services::get({{ interface.c_name }}_service_key(), owner);
+    return polyglue::dart::Services::get({{ interface.c_name }}_service_key(), owner);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_clear_{{ interface.c_name }}() {
@@ -138,15 +137,15 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_contains_{{ interface.c_name }}(std::uint8_t* present) {
-    return polyglue_dart::Services::contains({{ interface.c_name }}_service_key(), present);
+    return polyglue::dart::Services::contains({{ interface.c_name }}_service_key(), present);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_notify_{{ interface.c_name }}() {
     return polyglue_service_notify({{ interface.c_name }}_service_key());
 }
 
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_observe_{{ interface.c_name }}(polyglue_dart::Attachment* attachment, std::uint32_t key, polyglue_token* observation) {
-    return polyglue_dart::Services::observe(attachment, key, {{ interface.c_name }}_service_key(), observation);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_observe_{{ interface.c_name }}(polyglue::dart::Attachment* attachment, std::uint32_t key, polyglue_token* observation) {
+    return polyglue::dart::Services::observe(attachment, key, {{ interface.c_name }}_service_key(), observation);
 }
 {% endif %}
 
@@ -159,22 +158,22 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_serv
 {% if operation.async_contract %}
 {% include "dart/async.cpp.jinja" %}
 {% else %}
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue_dart::Attachment* attachment, {% if receiver %}const polyglue_token* owner, {% endif %}const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, std::uint64_t* result, polyglue::detail::ByteValues* outputValues, polyglue_error_details** details) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invoke_{{ operation.function }}(polyglue::dart::Attachment* attachment, {% if receiver %}const polyglue_token* owner, {% endif %}const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, std::uint64_t* result, polyglue::detail::ByteValues* outputValues, polyglue_error_details** details) {
     if ({% if receiver %}owner == nullptr || {% endif %}{% if input_width %}arguments == nullptr || {% endif %}{% if output_width %}result == nullptr || {% endif %}!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }}) || !polyglue::detail::ByteValues::matches(outputValues, {{ output_width if output_slots else 0 }})) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return ::polyglue::Status::InvalidArgument;
     }
 
 {{ decode_arguments(operation, profile, packed_lists=profile.packed_lists(profile.glue)) }}
 {% if output_width %}
-    {{ operation.result.owned_name or operation.result.c_name }} value{};
+    {{ (operation.result.owned_name or operation.result.c_name) | cpp_abi }} value{};
 {% else %}
     (void)result;
 {% endif %}
-    const polyglue_dart::Entry entry(attachment);
+    const polyglue::dart::Entry entry(attachment);
 {% set views = operation.arguments | selectattr("type.scoped_view") | list %}
 {% if views %}
     // A view borrows the storage of the DataRef the Dart caller lent, under a scoped lease that ends when the call returns.
-    const auto status = {% for arg in views %}{{ "return " if not loop.first }}polyglue::detail::DataLease::{{ "write" if arg.type.buffer == "mutable" else "read" }}(argument{{ operation.arguments.index(arg) + 1 }}, [&]({{ arg.type.c_name }} view{{ operation.arguments.index(arg) + 1 }}) noexcept {
+    const auto status = {% for arg in views %}{{ "return " if not loop.first }}polyglue::detail::DataLease::{{ "write" if arg.type.buffer == "mutable" else "read" }}(argument{{ operation.arguments.index(arg) + 1 }}, [&]({{ arg.type.c_name | cpp_abi }} view{{ operation.arguments.index(arg) + 1 }}) noexcept {
 {{ "    " * (loop.index + 1) }}{% endfor %}return {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}{{ "view" if arg.type.scoped_view else "argument" }}{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
 {% for arg in views %}
 {{ "    " * (views | length - loop.index0) }}});
@@ -184,7 +183,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
 {% endif %}
 {% if output_width %}
 
-    if (status != POLYGLUE_OK) {
+    if (status != ::polyglue::Status::Ok) {
         return status;
     }
 
@@ -194,7 +193,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
     // Dart adopts the returned DataRef and releases it on release or when the collector drops it.
 {% elif operation.result.owned_name and not operation.result.interface %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
-    const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
+    const std::unique_ptr<{{ operation.result.owned_name | cpp_abi }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
 {% if operation.result.interface %}
     // Dart adopts the returned reference and releases it on release or when the collector drops its proxy.
@@ -212,25 +211,25 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
 {% set width = profile.layout.width(element) %}
 {% set slots = profile.layout.byte_slots(element) %}
 
-// Takes the next event of a {{ element.cpp_name or element.c_name }} stream and hands Dart a copy of its item, read through the event's views before the event is cleared. NOT_READY tells Dart to watch and wait.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ stream.stream }}(const polyglue_token* subscription, std::uint32_t* event, polyglue_dart::Materialize decode) {
+// Takes the next event of a {{ element.cpp_name or element.c_name | cpp_abi }} stream and hands Dart a copy of its item, read through the event's views before the event is cleared. NOT_READY tells Dart to watch and wait.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ stream.stream }}(const polyglue_token* subscription, std::uint32_t* event, polyglue::dart::Materialize decode) {
     if (subscription == nullptr || event == nullptr || decode == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return ::polyglue::Status::InvalidArgument;
     }
 
     {{ stream.stream }}_event taken{};
     const auto status = {{ stream.stream }}_take(*subscription, &taken);
 
-    if (status != POLYGLUE_OK) {
+    if (status != ::polyglue::Status::Ok) {
         return status;
     }
 
     const std::unique_ptr<{{ stream.stream }}_event, decltype(&{{ stream.stream }}_event_clear)> owned(&taken, {{ stream.stream }}_event_clear);
     event[0] = taken.kind;
-    event[1] = taken.status;
+    event[1] = ::polyglue::StatusCode::code(taken.status);
 
-    if (taken.kind != POLYGLUE_STREAM_ITEM) {
-        return POLYGLUE_OK;
+    if (taken.kind != ::polyglue::abi::streamItem) {
+        return ::polyglue::Status::Ok;
     }
 
     std::array<std::uint64_t, {{ width }}> words{};
@@ -238,17 +237,17 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
     const auto values = polyglue::detail::ByteValues::create({{ width }});
 
     if (!values) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return ::polyglue::Status::ResourceExhausted;
     }
 
 {% endif %}
-    const auto write = [&]() noexcept -> polyglue_status {
+    const auto write = [&]() noexcept -> ::polyglue::Status {
 {{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false) | trim | indent(8, first=true) }}
-        return POLYGLUE_OK;
+        return ::polyglue::Status::Ok;
     };
     const auto written = write();
 
-    if (written != POLYGLUE_OK) {
+    if (written != ::polyglue::Status::Ok) {
         return written;
     }
 

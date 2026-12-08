@@ -6,9 +6,9 @@
 {% set signature_owned = qualified(list) ~ " " ~ scope ~ "fromOwned(const " ~ list.owned_name ~ "& value)" %}
 {% macro to_body() %}
 {{ indent }}    // clang-format off
-{{ indent }}    const auto view = listValues.viewNominal<{{ element.c_name }}>(value, [&](const {{ qualified(element) }}& item) { return {{ to_c(element, "item") }}; });
+{{ indent }}    const auto view = listValues.viewNominal<{{ element.c_name | cpp_abi }}>(value, [&](const {{ qualified(element) }}& item) { return {{ to_c(element, "item") }}; });
 {{ indent }}    // clang-format on
-{{ indent }}    return {static_cast<const {{ element.c_name }}*>(view.data), view.count};
+{{ indent }}    return {static_cast<const {{ element.c_name | cpp_abi }}*>(view.data), view.count};
 {% endmacro %}
 {% macro copy_body(owned) %}
 {{ indent }}    {{ qualified(list) }} result;
@@ -31,7 +31,7 @@ inline {{ signature_owned }} {
 {{ copy_body(true) }}}
 {% else %}
 template <>
-struct Conversion<{{ list.c_name }}> {
+struct Conversion<{{ list.c_name | cpp_abi }}> {
 {% if mode == "declare" %}
     static {{ signature_to }};
     static {{ signature_from }};

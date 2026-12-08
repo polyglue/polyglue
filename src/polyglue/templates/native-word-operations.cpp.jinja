@@ -8,15 +8,15 @@
 {% endif %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {# A view arrives as the owner token of the DataRef the caller lent, and the call opens a lease on it. #}
-    {{ "polyglue_token" if arg.type.scoped_view else arg.type.c_name }} argument{{ loop.index }}{};
-{{ read_value(arg.type, "argument" ~ loop.index, words, offset, "inputValues", "", "POLYGLUE_INVALID_ARGUMENT", jni=false, packed_lists=packed_lists) | trim | indent(4, first=true) }}
+    {{ "::polyglue::abi::Token" if arg.type.scoped_view else arg.type.c_name | cpp_abi }} argument{{ loop.index }}{};
+{{ read_value(arg.type, "argument" ~ loop.index, words, offset, "inputValues", "", "::polyglue::Status::InvalidArgument", jni=false, packed_lists=packed_lists) | trim | indent(4, first=true) }}
 {% endfor %}
 {% endmacro %}
 {% macro call_native(operation, receiver, output_width, language) %}
 {% set views = operation.arguments | selectattr("type.scoped_view") | list %}
 {% if views %}
 // A view borrows the storage of the buffer the {{ language }} caller lent, under a scoped lease that ends when the call returns.
-const auto status = {% for arg in views %}{{ "return " if not loop.first }}polyglue::detail::DataLease::{{ "write" if arg.type.buffer == "mutable" else "read" }}(argument{{ operation.arguments.index(arg) + 1 }}, [&]({{ arg.type.c_name }} view{{ operation.arguments.index(arg) + 1 }}) noexcept {
+const auto status = {% for arg in views %}{{ "return " if not loop.first }}polyglue::detail::DataLease::{{ "write" if arg.type.buffer == "mutable" else "read" }}(argument{{ operation.arguments.index(arg) + 1 }}, [&]({{ arg.type.c_name | cpp_abi }} view{{ operation.arguments.index(arg) + 1 }}) noexcept {
 {{ "    " * loop.index }}{% endfor %}return {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}{{ "view" if arg.type.scoped_view else "argument" }}{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
 {% for arg in views %}
 {{ "    " * (views | length - loop.index0 - 1) }}});
@@ -30,14 +30,14 @@ const auto status = {{ operation.function }}({% if receiver %}*owner, {% endif %
 {% set output = profile.layout.width(operation.result) %}
 {% set input_bytes = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_bytes = profile.layout.byte_slots(operation.result) %}
-static polyglue_status POLYGLUE_CALL {{ name or ("provide_" ~ operation.function) | camel }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void* resultCookie{% elif output %}, {{ operation.result.c_name }}* result{% endif %}, polyglue_error_details** details) noexcept {
+static ::polyglue::Status POLYGLUE_CALL {{ name or ("provide_" ~ operation.function) | camel }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void* resultCookie{% elif output %}, {{ operation.result.c_name | cpp_abi }}* result{% endif %}, ::polyglue::abi::ErrorDetails** details) noexcept {
     std::array<std::uint64_t, {{ input }}> input{};
     std::array<std::uint64_t, {{ output }}> output{};
 {% if input_bytes %}
     const auto inputValues = polyglue::detail::ByteValues::create({{ input }});
 
     if (!inputValues) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return ::polyglue::Status::ResourceExhausted;
     }
 
 {% endif %}
@@ -45,7 +45,7 @@ static polyglue_status POLYGLUE_CALL {{ name or ("provide_" ~ operation.function
     const auto outputValues = polyglue::detail::ByteValues::create({{ output }});
 
     if (!outputValues) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return ::polyglue::Status::ResourceExhausted;
     }
 
 {% endif %}
@@ -59,24 +59,24 @@ static polyglue_status POLYGLUE_CALL {{ name or ("provide_" ~ operation.function
     const auto status = provider->call({{ index }}, input, output, {{ "inputValues.get()" if input_bytes else "nullptr" }}, {{ "outputValues.get()" if output_bytes else "nullptr" }}, details, "{{ label }}");
 {% if output %}
 
-    if (status != POLYGLUE_OK) {
+    if (status != ::polyglue::Status::Ok) {
         return status;
     }
 
 {% if operation.result.owned_name %}
-    {{ operation.result.c_name }} value{};
+    {{ operation.result.c_name | cpp_abi }} value{};
 {% endif %}
 {% if packed_lists %}
     [[maybe_unused]] polyglue::detail::ListViews lists({{ "outputValues.get()" if output_bytes else "nullptr" }});
 {% endif %}
-{{ read_value(operation.result, "value" if operation.result.owned_name else "*result", "output.data()", 0, "outputValues.get()" if output_bytes else "nullptr", "", "POLYGLUE_INVALID_DESCRIPTOR", jni=false, packed_lists=packed_lists) | trim | indent(4, first=true) }}
+{{ read_value(operation.result, "value" if operation.result.owned_name else "*result", "output.data()", 0, "outputValues.get()" if output_bytes else "nullptr", "", "::polyglue::Status::InvalidDescriptor", jni=false, packed_lists=packed_lists) | trim | indent(4, first=true) }}
 {% endif %}
 {% if operation.result.interface %}
 
     // The managed implementation transferred an owner token for its result, and the caller retains what it keeps during submit.
     const auto submitted = submit(resultCookie, value);
     const auto released = polyglue_provider_release(value);
-    return submitted != POLYGLUE_OK ? submitted : released;
+    return submitted != ::polyglue::Status::Ok ? submitted : released;
 {% elif operation.result.record_element and operation.result.record_element.interface %}
 
     // The managed implementation transferred an owner token for each reference in its list, and the caller retains what it keeps during submit.

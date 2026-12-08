@@ -1,9 +1,9 @@
-#include "cpp-packer.hpp"
-
 #include <memory>
 #include <polyglue/runtime-error.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <utility>
+
+#include "cpp-packer.hpp"
 
 namespace app::courier {
 
@@ -51,7 +51,7 @@ int32_t CppPacker::stale() {
         (void)storedEscaped(1, 1);
         return 0;
     } catch (const polyglue::RuntimeError& error) {
-        return static_cast<int32_t>(polyglue::StatusCode::code(error.status()));
+        return static_cast<int32_t>(error.status());
     }
 }
 

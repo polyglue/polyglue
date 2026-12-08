@@ -11,6 +11,7 @@
 #include <polyglue/data-lease.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
+#include <polyglue/status-code.hpp>
 
 namespace polyglue::python {
 
@@ -24,10 +25,10 @@ class Data {
             return nullptr;
         }
 
-        polyglue_token context{};
-        polyglue_token owner{};
+        abi::Token context{};
+        abi::Token owner{};
         auto status = polyglue_runtime_context(&context);
-        status = status == POLYGLUE_OK ? polyglue_data_allocate(context, size, &owner) : status;
+        status = status == Status::Ok ? polyglue_data_allocate(context, size, &owner) : status;
         return Data::tokenResult(status, owner);
     }
 
@@ -39,16 +40,16 @@ class Data {
             return nullptr;
         }
 
-        polyglue_token context{};
-        polyglue_token owner{};
+        abi::Token context{};
+        abi::Token owner{};
         auto status = polyglue_runtime_context(&context);
-        status = status == POLYGLUE_OK ? polyglue_data_copy(context, polyglue_bytes_view{static_cast<const std::uint8_t*>(buffer.buf), static_cast<std::uint64_t>(buffer.len)}, &owner) : status;
+        status = status == Status::Ok ? polyglue_data_copy(context, abi::BytesView{static_cast<const std::uint8_t*>(buffer.buf), static_cast<std::uint64_t>(buffer.len)}, &owner) : status;
         PyBuffer_Release(&buffer);
         return Data::tokenResult(status, owner);
     }
 
     static PyObject* size(PyObject*, PyObject* argument) noexcept {
-        polyglue_token owner{};
+        abi::Token owner{};
 
         if (!Words::readToken(argument, owner)) {
             return nullptr;
@@ -63,19 +64,19 @@ class Data {
         PyObject* words = nullptr;
         unsigned long long offset = 0;
         unsigned long long length = 0;
-        polyglue_token owner{};
+        abi::Token owner{};
 
         if (!PyArg_ParseTuple(arguments, "OKK", &words, &offset, &length) || !Words::readToken(words, owner)) {
             return nullptr;
         }
 
-        polyglue_token slice{};
+        abi::Token slice{};
         return Data::tokenResult(polyglue_data_slice(owner, offset, length, &slice), slice);
     }
 
     // Copies the shared bytes out under a read lease.
     static PyObject* read(PyObject*, PyObject* argument) noexcept {
-        polyglue_token owner{};
+        abi::Token owner{};
 
         if (!Words::readToken(argument, owner)) {
             return nullptr;
@@ -83,13 +84,13 @@ class Data {
 
         Ref bytes;
         // clang-format off
-        const auto status = detail::DataLease::read(owner, [&bytes](polyglue_bytes_view view) noexcept -> polyglue_status {
+        const auto status = detail::DataLease::read(owner, [&bytes](abi::BytesView view) noexcept -> Status {
             bytes = Ref::steal(PyBytes_FromStringAndSize(reinterpret_cast<const char*>(view.data), static_cast<Py_ssize_t>(view.size)));
-            return bytes ? POLYGLUE_OK : POLYGLUE_RESOURCE_EXHAUSTED;
+            return bytes ? Status::Ok : Status::ResourceExhausted;
         });
         // clang-format on
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             PyErr_Clear();
             return Py_BuildValue("(IO)", static_cast<unsigned int>(status), Py_None);
         }
@@ -102,7 +103,7 @@ class Data {
         PyObject* words = nullptr;
         unsigned long long offset = 0;
         Py_buffer buffer{};
-        polyglue_token owner{};
+        abi::Token owner{};
 
         if (!PyArg_ParseTuple(arguments, "OKy*", &words, &offset, &buffer)) {
             return nullptr;
@@ -115,20 +116,20 @@ class Data {
 
         const auto length = static_cast<std::uint64_t>(buffer.len);
         // clang-format off
-        const auto status = detail::DataLease::write(owner, [&buffer, offset, length](polyglue_mutable_bytes_view view) noexcept -> polyglue_status {
+        const auto status = detail::DataLease::write(owner, [&buffer, offset, length](abi::MutableBytesView view) noexcept -> Status {
             if (offset > view.size || length > view.size - offset) {
-                return POLYGLUE_INVALID_ARGUMENT;
+                return Status::InvalidArgument;
             }
 
             if (length != 0) {
                 std::memcpy(view.data + offset, buffer.buf, static_cast<std::size_t>(length));
             }
 
-            return POLYGLUE_OK;
+            return Status::Ok;
         });
         // clang-format on
         PyBuffer_Release(&buffer);
-        return PyLong_FromUnsignedLong(status);
+        return PyLong_FromUnsignedLong(StatusCode::code(status));
     }
 
     static PyObject* copyCount(PyObject*, PyObject*) noexcept {
@@ -139,17 +140,17 @@ class Data {
     }
 
     static PyObject* release(PyObject*, PyObject* argument) noexcept {
-        polyglue_token owner{};
+        abi::Token owner{};
 
         if (!Words::readToken(argument, owner)) {
             return nullptr;
         }
 
-        return PyLong_FromUnsignedLong(polyglue_data_release(owner));
+        return PyLong_FromUnsignedLong(StatusCode::code(polyglue_data_release(owner)));
     }
 
    private:
-    static PyObject* tokenResult(polyglue_status status, const polyglue_token& token) noexcept {
+    static PyObject* tokenResult(Status status, const abi::Token& token) noexcept {
         auto words = Words::token(token);
 
         if (!words) {

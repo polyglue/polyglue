@@ -21,7 +21,7 @@ from polyglue.native_constants import c_scalar, c_string, cpp_scalar
 from polyglue.native_defaults import cpp_default, swift_default
 from polyglue.native_dependency import NativeDependency
 from polyglue.native_lowering import lower_native
-from polyglue.native_names import camel_from_snake, hides_standard_header, module_file_stem, valid_cpp_namespace
+from polyglue.native_names import camel_from_snake, cpp_abi_name, hides_standard_header, module_file_stem, valid_cpp_namespace
 from polyglue.native_plan import NativePlan
 from polyglue.note_renderer import NoteRenderer
 from polyglue.objc_profile import ObjcProfile
@@ -310,6 +310,7 @@ class Compiler:
         loader = TemplateLoader(manifest.templates.get(target), span)
         environment = Environment(loader=loader, undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
         environment.filters["camel"] = camel_from_snake
+        environment.filters["cpp_abi"] = cpp_abi_name
 
         try:
             files = self.render(target, plan, profile, manifest, dependencies, environment)

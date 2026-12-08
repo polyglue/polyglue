@@ -58,7 +58,7 @@ Status Runtime::releaseContext(detail::Token control) {
     return Status::Ok;
 }
 
-Status Runtime::create(detail::Token scope, const polyglue_provider_descriptor& descriptor, detail::Token& owner) {
+Status Runtime::create(detail::Token scope, const abi::ProviderDescriptor& descriptor, detail::Token& owner) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     std::shared_ptr<Attachment> attachment;
@@ -178,7 +178,7 @@ Status Runtime::releaseReference(detail::Token reference) {
     return Status::Ok;
 }
 
-Status Runtime::attach(detail::Token scope, const polyglue_executor& owner, detail::Token& attachment) {
+Status Runtime::attach(detail::Token scope, const abi::Executor& owner, detail::Token& attachment) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     const auto status = findAdmission(scope, context);
@@ -211,7 +211,7 @@ Status Runtime::attach(detail::Token scope, const polyglue_executor& owner, deta
     return Status::Ok;
 }
 
-Status Runtime::bindExecutor(detail::Token token, const std::string& name, const polyglue_executor& executor) {
+Status Runtime::bindExecutor(detail::Token token, const std::string& name, const abi::Executor& executor) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Attachment> attachment;
     const auto status = findAttachment(token, attachment);
@@ -381,7 +381,7 @@ Status Runtime::lease(detail::Token owner, std::uint32_t flags, detail::Token& l
         return Status::ResourceExhausted;
     }
 
-    storedTickets.emplace(token.ticket, Ticket{token.context, provider, flags == POLYGLUE_LEASE_ONE_SHOT});
+    storedTickets.emplace(token.ticket, Ticket{token.context, provider, flags == abi::leaseOneShot});
     lease = token;
     return Status::Ok;
 }
@@ -540,7 +540,7 @@ Status Runtime::forget(detail::Token weak) {
     return Status::Ok;
 }
 
-Status Runtime::enter(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call, polyglue_error_details** details) {
+Status Runtime::enter(detail::Token owner, abi::ContractId contract, std::uint32_t tableSize, abi::ProviderCall& call, abi::ErrorDetails** details) {
     const auto created = createService(owner, details);
 
     if (created != Status::Ok) {
@@ -581,7 +581,7 @@ Status Runtime::enter(detail::Token owner, polyglue_contract_id contract, std::u
     }
 }
 
-Status Runtime::admit(detail::Token owner, const std::shared_ptr<Provider>& provider, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_provider_call& call) {
+Status Runtime::admit(detail::Token owner, const std::shared_ptr<Provider>& provider, abi::ContractId contract, std::uint32_t tableSize, abi::ProviderCall& call) {
     if (contexts.at(owner.context)->closing) {
         return Status::ClosedContext;
     }
@@ -602,7 +602,7 @@ Status Runtime::admit(detail::Token owner, const std::shared_ptr<Provider>& prov
     }
 
     const auto& descriptor = provider->descriptor();
-    const polyglue_abi_header* table = nullptr;
+    const abi::AbiHeader* table = nullptr;
     const auto compatible = selectView(*provider, contract, tableSize, table);
 
     if (compatible != Status::Ok) {
@@ -630,7 +630,7 @@ Status Runtime::admit(detail::Token owner, const std::shared_ptr<Provider>& prov
 }
 
 // A support check never enters the provider, so it needs no executor and consumes no one-shot lease.
-Status Runtime::supports(detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize) {
+Status Runtime::supports(detail::Token owner, abi::ContractId contract, std::uint32_t tableSize) {
     const auto created = createService(owner, nullptr);
 
     if (created != Status::Ok) {
@@ -645,11 +645,11 @@ Status Runtime::supports(detail::Token owner, polyglue_contract_id contract, std
         return status;
     }
 
-    const polyglue_abi_header* table = nullptr;
+    const abi::AbiHeader* table = nullptr;
     return selectView(*provider, contract, tableSize, table);
 }
 
-Status Runtime::selectView(const Provider& provider, polyglue_contract_id contract, std::uint32_t tableSize, const polyglue_abi_header*& table) {
+Status Runtime::selectView(const Provider& provider, abi::ContractId contract, std::uint32_t tableSize, const abi::AbiHeader*& table) {
     const auto primary = validateContract(provider, contract, tableSize);
 
     if (primary != Status::IncompatibleContract) {
@@ -667,7 +667,7 @@ Status Runtime::selectView(const Provider& provider, polyglue_contract_id contra
     return Status::IncompatibleContract;
 }
 
-Status Runtime::validateContract(const Provider& provider, polyglue_contract_id contract, std::uint32_t tableSize) {
+Status Runtime::validateContract(const Provider& provider, abi::ContractId contract, std::uint32_t tableSize) {
     const auto& descriptor = provider.descriptor();
 
     if (!std::equal(std::begin(contract.digest), std::end(contract.digest), std::begin(descriptor.contract.digest))) {

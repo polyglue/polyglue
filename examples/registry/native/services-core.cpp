@@ -4,28 +4,28 @@
 #include <polyglue/service-registry.hpp>
 
 #include "cpp-translator.hpp"
-#include "services.hpp"
 #include "services-core.h"
+#include "services.hpp"
 
 namespace services::example {
 
-polyglue_status ServicesCore::start() {
+polyglue::Status ServicesCore::start() {
     try {
         polyglue::ServiceRegistry::set<Translator>(std::make_shared<CppTranslator>());
-        return POLYGLUE_OK;
+        return polyglue::Status::Ok;
     } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
+        return error.status();
     }
 }
 
-polyglue_status ServicesCore::playMedia(const std::string& url) {
+polyglue::Status ServicesCore::playMedia(const std::string& url) {
     try {
         const auto player = polyglue::ServiceRegistry::get<MediaPlayer>();
         player->play(url).get();
         player->pause().get();
-        return POLYGLUE_OK;
+        return polyglue::Status::Ok;
     } catch (const polyglue::RuntimeError& error) {
-        return polyglue::StatusCode::code(error.status());
+        return error.status();
     }
 }
 
@@ -37,7 +37,7 @@ extern "C" polyglue_status services_start(void) {
 
 extern "C" polyglue_status services_play_media(const char* url) {
     if (url == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return services::example::ServicesCore::playMedia(url);

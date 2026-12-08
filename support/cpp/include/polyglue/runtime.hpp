@@ -2,9 +2,9 @@
 #define POLYGLUE_RUNTIME_HPP
 
 #include <polyglue/service.h>
-#include <polyglue/status-code.hpp>
 
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
 
 namespace polyglue::detail {
 
@@ -13,9 +13,9 @@ class Runtime {
    public:
     Runtime() = delete;
 
-    static polyglue_token context() {
-        polyglue_token token{};
-        const auto status = StatusCode::from(polyglue_runtime_context(&token));
+    static abi::Token context() {
+        abi::Token token{};
+        const auto status = polyglue_runtime_context(&token);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);

@@ -18,7 +18,7 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 {{ sync_entry(invoke, profile, block, block_call(invoke, profile), interface.identity) }}
 
     static inline const {{ interface.c_name }}_table table = {
-        {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+        {::polyglue::abi::abiVersion, sizeof({{ interface.c_name }}_table)},
         {{ ("provide_" ~ invoke.function) | camel }},
     };
 };
@@ -26,18 +26,18 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 // A block becomes a provider bound for as long as its owner lives. Native code keeps its own reference when it retains the callback.
 PolyGlueObjcProvider *ObjcCallback<{{ interface.c_name }}_table>::lend({{ block }} value, NSError **error) {
     if (value == nil) {
-        polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
+        polyglue::ObjcBridge::check(::polyglue::Status::InvalidArgument, error);
         return nil;
     }
 
-    polyglue_token context{};
+    ::polyglue::abi::Token context{};
 
     if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
         return nil;
     }
 
     auto *cookie = (__bridge_retained void *)[value copy];
-    polyglue_token token{};
+    ::polyglue::abi::Token token{};
     const auto status = {{ interface.c_name }}_bind(context, &polyglue::ObjcTable<{{ interface.c_name }}_table>::table, cookie, polyglue::ObjcBridge::destroyProvider, &token);
 
     if (!polyglue::ObjcBridge::check(status, error)) {
@@ -49,13 +49,13 @@ PolyGlueObjcProvider *ObjcCallback<{{ interface.c_name }}_table>::lend({{ block 
 }
 
 // A retained callback keeps its own owner for the block, and a scoped or one-shot callback calls through the lease native code revokes when it ends.
-{{ block }} ObjcCallback<{{ interface.c_name }}_table>::wrap(polyglue_token lease, bool retained) {
+{{ block }} ObjcCallback<{{ interface.c_name }}_table>::wrap(::polyglue::abi::Token lease, bool retained) {
     PolyGlueObjcProvider *storedOwner = nil;
 
     if (retained) {
-        polyglue_token kept{};
+        ::polyglue::abi::Token kept{};
 
-        if (polyglue_provider_retain(lease, &kept) != POLYGLUE_OK) {
+        if (polyglue_provider_retain(lease, &kept) != ::polyglue::Status::Ok) {
             return nil;
         }
 

@@ -3,10 +3,10 @@
 #include <polyglue/service.h>
 
 @implementation PolyGlueObjcData {
-    polyglue_token storedToken;
+    polyglue::abi::Token storedToken;
 }
 
-- (instancetype)initTakingToken:(polyglue_token)token {
+- (instancetype)initTakingToken:(polyglue::abi::Token)token {
     self = [super init];
     if (self != nil) {
         storedToken = token;
@@ -16,8 +16,8 @@
 }
 
 + (instancetype)dataWithLength:(NSUInteger)length error:(NSError**)error {
-    polyglue_token context{};
-    polyglue_token owner{};
+    polyglue::abi::Token context{};
+    polyglue::abi::Token owner{};
 
     if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error) || !polyglue::ObjcBridge::check(polyglue_data_allocate(context, length, &owner), error)) {
         return nil;
@@ -27,9 +27,9 @@
 }
 
 + (instancetype)dataWithBytesOfData:(NSData*)data error:(NSError**)error {
-    polyglue_token context{};
-    polyglue_token owner{};
-    const polyglue_bytes_view view{static_cast<const uint8_t*>(data.bytes), data.length};
+    polyglue::abi::Token context{};
+    polyglue::abi::Token owner{};
+    const polyglue::abi::BytesView view{static_cast<const uint8_t*>(data.bytes), data.length};
 
     if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error) || !polyglue::ObjcBridge::check(polyglue_data_copy(context, view, &owner), error)) {
         return nil;
@@ -42,17 +42,17 @@
     polyglue_data_copy_count(copies, bytes);
 }
 
-- (polyglue_token)token {
+- (polyglue::abi::Token)token {
     return storedToken;
 }
 
 - (NSUInteger)length {
     uint64_t size = 0;
-    return polyglue_data_size(storedToken, &size) == POLYGLUE_OK ? static_cast<NSUInteger>(size) : 0;
+    return polyglue_data_size(storedToken, &size) == polyglue::Status::Ok ? static_cast<NSUInteger>(size) : 0;
 }
 
 - (instancetype)sliceWithOffset:(NSUInteger)offset length:(NSUInteger)length error:(NSError**)error {
-    polyglue_token slice{};
+    polyglue::abi::Token slice{};
 
     if (!polyglue::ObjcBridge::check(polyglue_data_slice(storedToken, offset, length, &slice), error)) {
         return nil;
@@ -72,7 +72,11 @@
 - (NSData*)bytesWithError:(NSError**)error {
     __block NSData* copied = nil;
 
-    if (![self readBytes:^(const uint8_t* bytes, NSUInteger length) { copied = [NSData dataWithBytes:bytes length:length]; } error:error]) {
+    if (![self
+            readBytes:^(const uint8_t* bytes, NSUInteger length) {
+              copied = [NSData dataWithBytes:bytes length:length];
+            }
+                error:error]) {
         return nil;
     }
 
@@ -87,31 +91,31 @@
 
 namespace polyglue {
 
-PolyGlueObjcData* ObjcData::retain(polyglue_token token) {
-    polyglue_token retained{};
+PolyGlueObjcData* ObjcData::retain(abi::Token token) {
+    abi::Token retained{};
 
-    if (polyglue_data_retain(token, &retained) != POLYGLUE_OK) {
+    if (polyglue_data_retain(token, &retained) != Status::Ok) {
         return nil;
     }
 
     return [[PolyGlueObjcData alloc] initTakingToken:retained];
 }
 
-PolyGlueObjcData* ObjcData::adopt(polyglue_token token) {
+PolyGlueObjcData* ObjcData::adopt(abi::Token token) {
     return [[PolyGlueObjcData alloc] initTakingToken:token];
 }
 
 // A block runs inside the runtime's lease. The C reader calls back with the cookie, so the block never escapes the call.
-polyglue_status POLYGLUE_CALL ObjcData::read(void* cookie, polyglue_bytes_view view) {
+Status POLYGLUE_CALL ObjcData::read(void* cookie, abi::BytesView view) {
     const auto reader = (__bridge void (^)(const uint8_t*, NSUInteger))cookie;
     reader(view.data, static_cast<NSUInteger>(view.size));
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
-polyglue_status POLYGLUE_CALL ObjcData::write(void* cookie, polyglue_mutable_bytes_view view) {
+Status POLYGLUE_CALL ObjcData::write(void* cookie, abi::MutableBytesView view) {
     const auto writer = (__bridge void (^)(uint8_t*, NSUInteger))cookie;
     writer(view.data, static_cast<NSUInteger>(view.size));
-    return POLYGLUE_OK;
+    return Status::Ok;
 }
 
 }  // namespace polyglue

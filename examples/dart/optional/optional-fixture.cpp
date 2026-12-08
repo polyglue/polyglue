@@ -3,8 +3,8 @@
 #include <optional>
 #include <polyglue/dart-entry.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 #include <string>
 #include <vector>
 
@@ -63,17 +63,17 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_s
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_settings() {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(preferences::fixture::Exports::fixtureSetSettings));
+    return polyglue::StatusGuard::run(preferences::fixture::Exports::fixtureSetSettings);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_settings(polyglue::dart::Attachment* attachment) {
     // clang-format off
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run([&] { return preferences::fixture::Exports::fixtureVerifySettings(attachment); }));
+    return polyglue::StatusGuard::run([&] { return preferences::fixture::Exports::fixtureVerifySettings(attachment); });
     // clang-format on
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_selection(polyglue::dart::Attachment* attachment) {
     // clang-format off
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run([&] { return preferences::fixture::Exports::fixtureVerifySelection(attachment); }));
+    return polyglue::StatusGuard::run([&] { return preferences::fixture::Exports::fixtureVerifySelection(attachment); });
     // clang-format on
 }

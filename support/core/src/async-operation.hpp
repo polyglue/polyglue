@@ -16,7 +16,7 @@ namespace polyglue {
 
 class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
    public:
-    AsyncOperation(std::shared_ptr<Context> context, polyglue_contract_id contract) noexcept;
+    AsyncOperation(std::shared_ptr<Context> context, abi::ContractId contract) noexcept;
     ~AsyncOperation();
 
     AsyncOperation(const AsyncOperation&) = delete;
@@ -28,7 +28,7 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     bool stop_requested() const noexcept;
 
     const std::shared_ptr<Context> context;
-    const polyglue_contract_id contract;
+    const abi::ContractId contract;
     std::shared_ptr<AsyncWork> work;
     std::shared_ptr<CancellationState> cancellation;
     std::shared_ptr<CancellationObserver> cancellationObserver;

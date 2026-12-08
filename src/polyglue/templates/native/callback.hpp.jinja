@@ -1,5 +1,5 @@
 {% set invoke = callback.operations[0] %}
-extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.function }}(void* cookie{% for arg in invoke.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}{% if invoke.result.owned_name %}, {{ invoke.function }}_submit submit, void* resultCookie{% elif invoke.result.c_name != "void" %}, {{ invoke.result.c_name }}* result{% endif %}, polyglue_error_details** details) noexcept {
+extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.function }}(void* cookie{% for arg in invoke.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}{% if invoke.result.owned_name %}, {{ invoke.function }}_submit submit, void* resultCookie{% elif invoke.result.c_name != "void" %}, {{ invoke.result.c_name | cpp_abi }}* result{% endif %}, polyglue_error_details** details) noexcept {
     const auto& function = static_cast<polyglue_holder_{{ callback.c_name }}*>(cookie)->function;
 
     try {
@@ -12,11 +12,11 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.functi
         return submit(resultCookie, {{ to_c(invoke.result, "value") }});
 {% else %}
         *result = {{ to_c(invoke.result, "value") }};
-        return POLYGLUE_OK;
+        return ::polyglue::Status::Ok;
 {% endif %}
 {% else %}
         function({% for arg in invoke.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
-        return POLYGLUE_OK;
+        return ::polyglue::Status::Ok;
 {% endif %}
     } catch (...) {
         return ::polyglue::detail::ErrorDetailsAbi::fail(details, "{{ callback.identity }}", ::std::current_exception());
@@ -29,36 +29,36 @@ extern "C" inline void POLYGLUE_CALL polyglue_destroy_{{ callback.c_name }}(void
 
 inline const {{ callback.c_name }}_table& Bridge<{{ callback.c_name }}_table>::table() noexcept {
     static const {{ callback.c_name }}_table table = {
-        {POLYGLUE_ABI_VERSION, sizeof({{ callback.c_name }}_table)},
+        {::polyglue::abi::abiVersion, sizeof({{ callback.c_name }}_table)},
         polyglue_bridge_{{ invoke.function }},
     };
     return table;
 }
 
-inline {{ qualified(invoke.result) }} Bridge<{{ callback.c_name }}_table>::call(polyglue_token owner{% for arg in invoke.arguments %}, {{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% endfor %}) {
+inline {{ qualified(invoke.result) }} Bridge<{{ callback.c_name }}_table>::call(::polyglue::abi::Token owner{% for arg in invoke.arguments %}, {{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% endfor %}) {
 {% if invoke.result.c_name != "void" %}
-    {{ invoke.result.owned_name or invoke.result.c_name }} polyglueResult{};
+    {{ (invoke.result.owned_name or invoke.result.c_name) | cpp_abi }} polyglueResult{};
 {% endif %}
 {% if invoke.arguments | selectattr("type.captures_list") | list %}
     ::polyglue::detail::ListValue listValues;
 {% endif %}
-    polyglue_error_details* polyglueDetails = nullptr;
+    ::polyglue::abi::ErrorDetails* polyglueDetails = nullptr;
     const auto polyglueStatus = {{ invoke.function }}(owner{% for arg in invoke.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if invoke.result.c_name != "void" %}, &polyglueResult{% endif %}, &polyglueDetails);
 
-    if (polyglueStatus != POLYGLUE_OK) {
-        throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(polyglueStatus), ::polyglue::detail::ErrorDetailsAbi::adopt(polyglueDetails));
+    if (polyglueStatus != ::polyglue::Status::Ok) {
+        throw ::polyglue::RuntimeError(polyglueStatus, ::polyglue::detail::ErrorDetailsAbi::adopt(polyglueDetails));
     }
 {% if invoke.result.c_name != "void" %}
 
 {% if invoke.result.owned_name %}
-    const ::std::unique_ptr<{{ invoke.result.owned_name }}, decltype(&{{ release(invoke.result) }})> owned(&polyglueResult, {{ release(invoke.result) }});
+    const ::std::unique_ptr<{{ invoke.result.owned_name | cpp_abi }}, decltype(&{{ release(invoke.result) }})> owned(&polyglueResult, {{ release(invoke.result) }});
 {% endif %}
     return {{ from_c(invoke.result, "polyglueResult", owned=true) }};
 {% endif %}
 }
 
 // A scoped or one-shot callback keeps only the lease it received, so a copy never extends its scope.
-inline ::{{ plan.namespace }}::{{ callback.cpp_name }} Bridge<{{ callback.c_name }}_table>::fromOwner(polyglue_token owner, bool retained) {
+inline ::{{ plan.namespace }}::{{ callback.cpp_name }} Bridge<{{ callback.c_name }}_table>::fromOwner(::polyglue::abi::Token owner, bool retained) {
     if (!retained) {
         // clang-format off
         return [owner]({% for arg in invoke.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) { return call(owner{% for arg in invoke.arguments %}, ::std::move(polyglueArg{{ loop.index }}){% endfor %}); };
@@ -71,17 +71,17 @@ inline ::{{ plan.namespace }}::{{ callback.cpp_name }} Bridge<{{ callback.c_name
     // clang-format on
 }
 
-inline polyglue_token Bridge<{{ callback.c_name }}_table>::toOwner(::polyglue::detail::ProviderScope& providers, const ::{{ plan.namespace }}::{{ callback.cpp_name }}& value) {
+inline ::polyglue::abi::Token Bridge<{{ callback.c_name }}_table>::toOwner(::polyglue::detail::ProviderScope& providers, const ::{{ plan.namespace }}::{{ callback.cpp_name }}& value) {
     if (!value) {
         throw ::polyglue::RuntimeError(::polyglue::Status::InvalidArgument);
     }
 
     auto holder = ::std::make_unique<polyglue_holder_{{ callback.c_name }}>(value);
-    polyglue_token owner{};
+    ::polyglue::abi::Token owner{};
     const auto status = {{ callback.c_name }}_bind(providers.reference(), &table(), holder.get(), polyglue_destroy_{{ callback.c_name }}, &owner);
 
-    if (status != POLYGLUE_OK) {
-        throw ::polyglue::RuntimeError(::polyglue::StatusCode::from(status));
+    if (status != ::polyglue::Status::Ok) {
+        throw ::polyglue::RuntimeError(status);
     }
 
     (void)holder.release();

@@ -14,7 +14,7 @@ class AsyncWatch {
     explicit AsyncWatch(std::uint32_t key) noexcept : storedKey(key) {}
 
     // Publishes the operation token to JavaScript and watches it. A failed watch releases the operation, so JavaScript never owns an unwatched one.
-    static polyglue_status start(polyglue_token operation, std::uint32_t pending, std::uint32_t key) noexcept;
+    static Status start(abi::Token operation, std::uint32_t pending, std::uint32_t key) noexcept;
 
     static void POLYGLUE_CALL notify(void*) noexcept {}
 

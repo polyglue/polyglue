@@ -1,12 +1,12 @@
 #ifndef ATELIER_CPP_STUDIO_HPP
 #define ATELIER_CPP_STUDIO_HPP
 
+#include <atelier.hpp>
 #include <atomic>
 #include <cstdint>
 #include <memory>
-#include <atelier.hpp>
 #include <polyglue/runtime-error.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <string>
 #include <utility>
 #include <variant>
@@ -75,7 +75,7 @@ class CppStudio final : public Studio {
     }
 
     int32_t fail(int32_t code) override {
-        throw polyglue::RuntimeError(polyglue::StatusCode::from(static_cast<std::uint32_t>(code)));
+        throw polyglue::RuntimeError(static_cast<std::uint32_t>(code));
     }
 
    private:

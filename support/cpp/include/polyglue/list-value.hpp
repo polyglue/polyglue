@@ -4,12 +4,12 @@
 #include <polyglue/array.h>
 #include <polyglue/list-capture.h>
 #include <polyglue/value-capture.h>
-#include <polyglue/status-code.hpp>
 
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
 #include <new>
+#include <polyglue/status.hpp>
 #include <polyglue/value.hpp>
 #include <string>
 #include <type_traits>
@@ -21,14 +21,14 @@ namespace polyglue::detail {
 class ListValue {
    public:
     template <typename Element>
-    polyglue_list_view view(const std::vector<Element>& values) {
+    abi::ListView view(const std::vector<Element>& values) {
         static_assert(supported<Element>);
 
         if (values.empty()) {
             return {};
         }
 
-        reserve(values.size(), sizeof(polyglue_bytes_view));
+        reserve(values.size(), sizeof(abi::BytesView));
         auto& descriptors = buffers.emplace_back();
         descriptors.reserve(values.size());
 
@@ -39,7 +39,7 @@ class ListValue {
         return {descriptors.data(), descriptors.size()};
     }
 
-    polyglue_array_view view(const std::vector<bool>& values) {
+    abi::ArrayView view(const std::vector<bool>& values) {
         if (values.empty()) {
             return {};
         }
@@ -57,7 +57,7 @@ class ListValue {
 
     // Encodes any sized range, such as a vector, a set or a map, into one owned element array.
     template <typename Storage, typename Values, typename Encode>
-    polyglue_array_view viewNominal(const Values& values, Encode encode) {
+    abi::ArrayView viewNominal(const Values& values, Encode encode) {
         if (values.empty()) {
             return {};
         }
@@ -81,8 +81,8 @@ class ListValue {
     }
 
     template <typename Storage, typename Element, auto Decode>
-    static std::vector<Element> copyNominal(polyglue_array_view view, polyglue_scalar_kind kind) {
-        const auto status = StatusCode::from(polyglue_array_validate(kind, view));
+    static std::vector<Element> copyNominal(abi::ArrayView view, abi::ScalarKind kind) {
+        const auto status = polyglue_array_validate(kind, view);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -92,21 +92,21 @@ class ListValue {
     }
 
     template <typename Storage, typename Element, auto Decode>
-    static std::vector<Element> copyNominal(polyglue_token owner, polyglue_scalar_kind kind) {
+    static std::vector<Element> copyNominal(abi::Token owner, abi::ScalarKind kind) {
         std::vector<Element> result;
-        const auto reader = [](void* cookie, polyglue_array_view view) noexcept -> polyglue_status {
+        const auto reader = [](void* cookie, abi::ArrayView view) noexcept -> Status {
             try {
                 *static_cast<std::vector<Element>*>(cookie) = materializeNominal<Storage, Element, Decode>(view);
-                return StatusCode::code(Status::Ok);
+                return Status::Ok;
             } catch (const RuntimeError& error) {
-                return StatusCode::code(error.status());
+                return error.status();
             } catch (const std::bad_alloc&) {
-                return StatusCode::code(Status::ResourceExhausted);
+                return Status::ResourceExhausted;
             } catch (...) {
-                return StatusCode::code(Status::InternalError);
+                return Status::InternalError;
             }
         };
-        const auto status = StatusCode::from(polyglue_array_read(owner, kind, reader, &result));
+        const auto status = polyglue_array_read(owner, kind, reader, &result);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -116,8 +116,8 @@ class ListValue {
     }
 
     template <typename Element>
-    static std::vector<Element> copy(polyglue_list_view view) {
-        const auto status = StatusCode::from(polyglue_list_validate(kind<Element>(), view));
+    static std::vector<Element> copy(abi::ListView view) {
+        const auto status = polyglue_list_validate(kind<Element>(), view);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -134,33 +134,33 @@ class ListValue {
     }
 
     template <typename Element>
-    static std::vector<Element> copy(polyglue_token owner) {
+    static std::vector<Element> copy(abi::Token owner) {
         std::vector<Element> result;
-        const auto read = [](void* cookie, const polyglue_list_access* access) noexcept -> polyglue_status {
+        const auto read = [](void* cookie, const abi::ListAccess* access) noexcept -> Status {
             try {
                 auto& output = *static_cast<std::vector<Element>*>(cookie);
                 const auto count = polyglue_list_count(access);
                 output.reserve(static_cast<std::size_t>(count));
 
                 for (std::uint64_t index = 0; index < count; ++index) {
-                    polyglue_bytes_view item{};
-                    const auto status = StatusCode::from(polyglue_list_get(access, index, &item));
+                    abi::BytesView item{};
+                    const auto status = polyglue_list_get(access, index, &item);
 
                     if (status != Status::Ok) {
-                        return StatusCode::code(status);
+                        return status;
                     }
 
                     output.push_back(element<Element>(item));
                 }
 
-                return StatusCode::code(Status::Ok);
+                return Status::Ok;
             } catch (const std::bad_alloc&) {
-                return StatusCode::code(Status::ResourceExhausted);
+                return Status::ResourceExhausted;
             } catch (...) {
-                return StatusCode::code(Status::InvalidDescriptor);
+                return Status::InvalidDescriptor;
             }
         };
-        const auto status = StatusCode::from(polyglue_list_read(owner, kind<Element>(), read, &result));
+        const auto status = polyglue_list_read(owner, kind<Element>(), read, &result);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -171,7 +171,7 @@ class ListValue {
 
    private:
     template <typename Storage, typename Element, auto Decode>
-    static std::vector<Element> materializeNominal(polyglue_array_view view) {
+    static std::vector<Element> materializeNominal(abi::ArrayView view) {
         const auto* input = static_cast<const Storage*>(view.data);
         std::vector<Element> output;
         output.reserve(static_cast<std::size_t>(view.count));
@@ -184,7 +184,7 @@ class ListValue {
     }
 
     void reserve(std::size_t count, std::size_t width) {
-        if (count > POLYGLUE_DEFAULT_MAX_VALUE_BYTES / width || count > (POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - storedBytes) / width) {
+        if (count > abi::defaultMaxValueBytes / width || count > (abi::defaultMaxConversionBytes - storedBytes) / width) {
             throw RuntimeError(Status::ResourceExhausted);
         }
 
@@ -195,13 +195,13 @@ class ListValue {
     static constexpr bool supported = std::is_same_v<Element, std::string> || std::is_same_v<Element, std::vector<std::uint8_t>>;
 
     template <typename Element>
-    static consteval polyglue_list_kind kind() {
+    static consteval abi::ListKind kind() {
         static_assert(supported<Element>);
-        return std::is_same_v<Element, std::string> ? POLYGLUE_LIST_UTF8 : POLYGLUE_LIST_BYTES;
+        return std::is_same_v<Element, std::string> ? abi::listUtf8 : abi::listBytes;
     }
 
     template <typename Element>
-    static Element element(polyglue_bytes_view item) {
+    static Element element(abi::BytesView item) {
         if constexpr (std::is_same_v<Element, std::string>) {
             return Value::text(item);
         } else {
@@ -209,7 +209,7 @@ class ListValue {
         }
     }
 
-    std::vector<std::vector<polyglue_bytes_view>> buffers;
+    std::vector<std::vector<abi::BytesView>> buffers;
     std::vector<std::vector<std::uint8_t>> booleanBuffers;
     std::vector<std::unique_ptr<void, decltype(&std::free)>> nominalBuffers;
     std::uint64_t storedBytes{};

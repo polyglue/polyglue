@@ -2,7 +2,6 @@
 #define POLYGLUE_SERVICE_REGISTRY_HPP
 
 #include <polyglue/service.h>
-#include <polyglue/status-code.hpp>
 
 #include <exception>
 #include <functional>
@@ -11,6 +10,7 @@
 #include <polyglue/runtime.hpp>
 #include <polyglue/service-observation.hpp>
 #include <polyglue/service-traits.hpp>
+#include <polyglue/status.hpp>
 #include <utility>
 
 namespace polyglue {
@@ -23,8 +23,8 @@ class ServiceRegistry {
     template <typename Interface>
     static void set(const std::shared_ptr<typename detail::ServiceTraits<Interface>::Implementation>& implementation) {
         const auto owner = detail::ServiceTraits<Interface>::bind(detail::Runtime::context(), implementation);
-        const auto status = StatusCode::from(polyglue_service_set(detail::ServiceTraits<Interface>::key(), owner));
-        const auto released = StatusCode::from(polyglue_provider_release(owner));
+        const auto status = polyglue_service_set(detail::ServiceTraits<Interface>::key(), owner);
+        const auto released = polyglue_provider_release(owner);
         check(status);
         check(released);
     }
@@ -32,37 +32,37 @@ class ServiceRegistry {
     // The service reaches the current implementation at every call, so it can be obtained before any layer sets it.
     template <typename Interface>
     static std::shared_ptr<Interface> get() {
-        polyglue_token owner{};
-        check(StatusCode::from(polyglue_service_get(detail::ServiceTraits<Interface>::key(), &owner)));
+        abi::Token owner{};
+        check(polyglue_service_get(detail::ServiceTraits<Interface>::key(), &owner));
         std::shared_ptr<Interface> service;
 
         try {
             service = detail::ServiceTraits<Interface>::reference(owner);
         } catch (...) {
-            (void)StatusCode::from(polyglue_provider_release(owner));
+            (void)polyglue_provider_release(owner);
             throw;
         }
 
-        check(StatusCode::from(polyglue_provider_release(owner)));
+        check(polyglue_provider_release(owner));
         return service;
     }
 
     template <typename Interface>
     static void clear() {
-        check(StatusCode::from(polyglue_service_clear(detail::ServiceTraits<Interface>::key())));
+        check(polyglue_service_clear(detail::ServiceTraits<Interface>::key()));
     }
 
     template <typename Interface>
     static bool contains() {
         std::uint8_t present = 0;
-        check(StatusCode::from(polyglue_service_contains(detail::ServiceTraits<Interface>::key(), &present)));
+        check(polyglue_service_contains(detail::ServiceTraits<Interface>::key(), &present));
         return present != 0;
     }
 
     // Tells every observer that the service's data changed. Observers read the new values through the service's methods.
     template <typename Interface>
     static void notify() {
-        check(StatusCode::from(polyglue_service_notify(detail::ServiceTraits<Interface>::key())));
+        check(polyglue_service_notify(detail::ServiceTraits<Interface>::key()));
     }
 
     // The handler runs on the thread that changed the service, after every set, clear and notify, and never twice at the same time.
@@ -73,9 +73,9 @@ class ServiceRegistry {
         }
 
         auto owned = std::make_unique<std::function<void()>>(std::move(handler));
-        polyglue_notification notification{owned.get(), dispatch, destroy};
-        polyglue_token observation{};
-        check(StatusCode::from(polyglue_service_observe(detail::Runtime::context(), detail::ServiceTraits<Interface>::key(), &notification, &observation)));
+        abi::Notification notification{owned.get(), dispatch, destroy};
+        abi::Token observation{};
+        check(polyglue_service_observe(detail::Runtime::context(), detail::ServiceTraits<Interface>::key(), &notification, &observation));
         (void)owned.release();
         return ServiceObservation(observation);
     }

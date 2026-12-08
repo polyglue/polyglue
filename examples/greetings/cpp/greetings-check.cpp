@@ -1,6 +1,6 @@
 #include <cstdlib>
-#include <memory>
 #include <greetings.hpp>
+#include <memory>
 #include <string>
 
 namespace app::greetings::check {
@@ -39,8 +39,8 @@ class GreetingsCheck {
 
     // Other languages reach the same factory through its C function, and the object comes back as an interface value.
     static void callThroughC() {
-        polyglue_token owner{};
-        require(greetings_greeter_create(polyglue_bytes_view{reinterpret_cast<const uint8_t*>("Hi"), 2}, &owner, nullptr) == POLYGLUE_OK);
+        polyglue::abi::Token owner{};
+        require(greetings_greeter_create(polyglue::abi::BytesView{reinterpret_cast<const uint8_t*>("Hi"), 2}, &owner, nullptr) == polyglue::Status::Ok);
         const auto greeter = detail::Bridge<greetings_greeter_table>::fromOwner(owner);
         require(greeter->greet("Caio").text == "Hi, Caio");
     }

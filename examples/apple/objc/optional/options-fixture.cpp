@@ -7,8 +7,8 @@
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 #include <string>
 #include <vector>
 
@@ -142,9 +142,9 @@ class Exports {
 using objc_options::fixture::NativeOptions;
 
 extern "C" polyglue_status polyglue_fixture_set_options(void) {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(objc_options::fixture::Exports::fixtureSetOptions));
+    return polyglue::StatusGuard::run(objc_options::fixture::Exports::fixtureSetOptions);
 }
 
 extern "C" polyglue_status polyglue_fixture_verify_options(void) {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(objc_options::fixture::Exports::fixtureVerifyOptions));
+    return polyglue::StatusGuard::run(objc_options::fixture::Exports::fixtureVerifyOptions);
 }

@@ -28,7 +28,7 @@ def test_wasm_variants_are_frozen_tagged_objects_and_a_discriminated_union(tmp_p
     assert "    this.shape = polyglueRequireShape(polyglueField5);" in js
     assert 'export type Shape = { readonly tag: "Circle"; readonly value: number } | { readonly tag: "Label"; readonly value: string } | { readonly tag: "Badge"; readonly value: Failure } | { readonly tag: "Point" };' in types
     assert '    Point(): globalThis.Extract<Shape, { readonly tag: "Point" }>;' in types
-    assert "static polyglue_status readChecksShape(" in glue
+    assert "static ::polyglue::Status readChecksShape(" in glue
 
 
 def test_wasm_variants_carry_interface_references_through_the_call_exchange(tmp_path):

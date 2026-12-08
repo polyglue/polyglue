@@ -2,12 +2,12 @@
 #define POLYGLUE_SCALAR_ARRAY_HPP
 
 #include <polyglue/array.h>
-#include <polyglue/status-code.hpp>
 
 #include <cstdint>
 #include <new>
 #include <polyglue/bool-array.hpp>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
 #include <type_traits>
 #include <vector>
 
@@ -19,15 +19,15 @@ class ScalarArray {
     using Value = std::conditional_t<std::is_same_v<Element, bool> && !List, BoolArray, std::vector<Element>>;
 
     template <typename Element>
-    static polyglue_array_view view(const std::vector<Element>& input) noexcept {
+    static abi::ArrayView view(const std::vector<Element>& input) noexcept {
         return {input.data(), input.size()};
     }
 
-    static polyglue_array_view view(const BoolArray& input) noexcept { return view(input.storedBytes); }
+    static abi::ArrayView view(const BoolArray& input) noexcept { return view(input.storedBytes); }
 
     template <typename Element, bool List = false>
-    static Value<Element, List> copy(polyglue_array_view source) {
-        const auto status = StatusCode::from(polyglue_array_validate(sequenceKind<Element, List>(), source));
+    static Value<Element, List> copy(abi::ArrayView source) {
+        const auto status = polyglue_array_validate(sequenceKind<Element, List>(), source);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -37,19 +37,19 @@ class ScalarArray {
     }
 
     template <typename Element, bool List = false>
-    static Value<Element, List> copy(polyglue_token owner) {
+    static Value<Element, List> copy(abi::Token owner) {
         Value<Element, List> result;
-        const auto reader = [](void* cookie, polyglue_array_view source) noexcept -> polyglue_status {
+        const auto reader = [](void* cookie, abi::ArrayView source) noexcept -> Status {
             try {
                 *static_cast<Value<Element, List>*>(cookie) = materialize<Element, List>(source);
-                return StatusCode::code(Status::Ok);
+                return Status::Ok;
             } catch (const std::bad_alloc&) {
-                return StatusCode::code(Status::ResourceExhausted);
+                return Status::ResourceExhausted;
             } catch (...) {
-                return StatusCode::code(Status::InvalidDescriptor);
+                return Status::InvalidDescriptor;
             }
         };
-        const auto status = StatusCode::from(polyglue_array_read(owner, sequenceKind<Element, List>(), reader, &result));
+        const auto status = polyglue_array_read(owner, sequenceKind<Element, List>(), reader, &result);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -60,40 +60,40 @@ class ScalarArray {
 
    private:
     template <typename Element, bool List>
-    static consteval polyglue_scalar_kind sequenceKind() {
-        return kind<Element>() + (List ? POLYGLUE_LIST_BOOL - POLYGLUE_SCALAR_BOOL : 0);
+    static consteval abi::ScalarKind sequenceKind() {
+        return kind<Element>() + (List ? abi::listBool - abi::scalarBool : 0);
     }
 
     template <typename Element>
-    static consteval polyglue_scalar_kind kind() {
+    static consteval abi::ScalarKind kind() {
         if constexpr (std::is_same_v<Element, bool>) {
-            return POLYGLUE_SCALAR_BOOL;
+            return abi::scalarBool;
         } else if constexpr (std::is_same_v<Element, std::int8_t>) {
-            return POLYGLUE_SCALAR_I8;
+            return abi::scalarI8;
         } else if constexpr (std::is_same_v<Element, std::uint8_t>) {
-            return POLYGLUE_SCALAR_U8;
+            return abi::scalarU8;
         } else if constexpr (std::is_same_v<Element, std::int16_t>) {
-            return POLYGLUE_SCALAR_I16;
+            return abi::scalarI16;
         } else if constexpr (std::is_same_v<Element, std::uint16_t>) {
-            return POLYGLUE_SCALAR_U16;
+            return abi::scalarU16;
         } else if constexpr (std::is_same_v<Element, std::int32_t>) {
-            return POLYGLUE_SCALAR_I32;
+            return abi::scalarI32;
         } else if constexpr (std::is_same_v<Element, std::uint32_t>) {
-            return POLYGLUE_SCALAR_U32;
+            return abi::scalarU32;
         } else if constexpr (std::is_same_v<Element, std::int64_t>) {
-            return POLYGLUE_SCALAR_I64;
+            return abi::scalarI64;
         } else if constexpr (std::is_same_v<Element, std::uint64_t>) {
-            return POLYGLUE_SCALAR_U64;
+            return abi::scalarU64;
         } else if constexpr (std::is_same_v<Element, float>) {
-            return POLYGLUE_SCALAR_F32;
+            return abi::scalarF32;
         } else {
             static_assert(std::is_same_v<Element, double>);
-            return POLYGLUE_SCALAR_F64;
+            return abi::scalarF64;
         }
     }
 
     template <typename Element, bool List>
-    static Value<Element, List> materialize(polyglue_array_view source) {
+    static Value<Element, List> materialize(abi::ArrayView source) {
         if (source.count == 0) {
             return {};
         }

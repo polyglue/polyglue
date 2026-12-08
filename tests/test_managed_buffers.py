@@ -50,8 +50,8 @@ def test_objc_views_pass_the_bytes_of_ns_data_and_a_data_ref_is_an_owner_object(
     assert "#import <polyglue/objc-data.h>" in header
     assert "- (nullable PolyGlueObjcData *)process:(int32_t)arg1 data:(NSData *)arg2 error:" in header
     assert "- (BOOL)processInPlace:(NSMutableData *)arg1 error:" in header
-    assert "polyglue_bytes_view{static_cast<const uint8_t *>((arg2).bytes), (arg2).length}" in source
-    assert "polyglue_mutable_bytes_view{static_cast<uint8_t *>((arg1).mutableBytes), (arg1).length}" in source
+    assert "::polyglue::abi::BytesView{static_cast<const uint8_t *>((arg2).bytes), (arg2).length}" in source
+    assert "::polyglue::abi::MutableBytesView{static_cast<uint8_t *>((arg1).mutableBytes), (arg1).length}" in source
     assert "polyglue::ObjcData::adopt(result)" in source
     assert "data:polyglue::ObjcData::retain(value.data)" in record
     assert "polyglue::ObjcValues&) {" in record
@@ -67,13 +67,13 @@ def test_kotlin_views_lend_a_data_ref_under_a_scoped_lease_in_the_jni_glue(tmp_p
     assert "polyglueExchange.held.add(`data`)" in binding
     assert "polyglueExchange.held.add(`frame`)" in binding
     assert "polyglueExchange.held.add(`width`)" not in binding
-    assert "polyglue::detail::DataLease::read(argument2, [&](polyglue_bytes_view view2) noexcept {" in glue
-    assert "polyglue::detail::DataLease::write(argument1, [&](polyglue_mutable_bytes_view view1) noexcept {" in glue
-    assert "return polyglue::detail::DataLease::write(argument2, [&](polyglue_mutable_bytes_view view2) noexcept {" in glue
+    assert "polyglue::detail::DataLease::read(argument2, [&](::polyglue::abi::BytesView view2) noexcept {" in glue
+    assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in glue
+    assert "return polyglue::detail::DataLease::write(argument2, [&](::polyglue::abi::MutableBytesView view2) noexcept {" in glue
     assert "return shop_processor_both(owner, view1, view2, &details);" in glue
     assert "polyglue_data_release(nativeResult);" in glue
     assert "const auto kept = polyglue_data_retain(value.data, &retained);" in glue
-    assert "polyglue_data_release(polyglue_token{" in glue
+    assert "polyglue_data_release(::polyglue::abi::Token{" in glue
 
 
 @pytest.mark.parametrize(

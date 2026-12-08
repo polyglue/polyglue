@@ -22,8 +22,8 @@ class ServiceDeclarations {
    public:
     static ServiceDeclarations& instance();
 
-    Status declare(const ServiceKey& key, std::uint32_t language, std::string implementation, polyglue_service_function function);
-    Status bind(std::uint32_t language, void* host, polyglue_service_creator create);
+    Status declare(const ServiceKey& key, std::uint32_t language, std::string implementation, abi::ServiceFunction function);
+    Status bind(std::uint32_t language, void* host, abi::ServiceCreator create);
 
     // Runs the creator of a declared service whose slot is empty. Created reports whether a creator ran and returned Ok, so the caller can check that it filled the slot. A failure fills message with what happened and what to do.
     Status create(const ServiceKey& key, bool& created, std::string& message);
@@ -46,7 +46,7 @@ class ServiceDeclarations {
         std::uint32_t language = 0;
         std::string implementation;
         // A creator linked into the app binary, which replaces the creator a host binds for the language.
-        polyglue_service_function function = nullptr;
+        abi::ServiceFunction function = nullptr;
     };
 
     struct Service {
@@ -62,7 +62,7 @@ class ServiceDeclarations {
 
     struct Creator {
         void* host = nullptr;
-        polyglue_service_creator create = nullptr;
+        abi::ServiceCreator create = nullptr;
     };
 
     static bool knownLanguage(std::uint32_t language) noexcept;

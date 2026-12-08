@@ -10,8 +10,8 @@ namespace services::example {
 // The C++ core sets its own services at startup and uses the services other layers set.
 class ServicesCore {
    public:
-    static polyglue_status start();
-    static polyglue_status playMedia(const std::string& url);
+    static polyglue::Status start();
+    static polyglue::Status playMedia(const std::string& url);
 };
 
 }  // namespace services::example

@@ -73,7 +73,7 @@ def test_callbacks_are_block_types_lent_and_wrapped_by_lifetime(tmp_path):
     assert "provider(arg1, arg2, &error)" in progress_source
     assert "if (storedOwner != nil && !polyglue::ObjcBridge::check([storedOwner readOwner:&owner], error)) {" in progress_source
     assert "demo_progress_bind(context, &polyglue::ObjcTable<demo_progress_table>::table, cookie, polyglue::ObjcBridge::destroyProvider, &token);" in progress_source
-    assert "static DemoProgress _Nullable wrap(polyglue_token lease, bool retained);" in private
+    assert "static DemoProgress _Nullable wrap(::polyglue::abi::Token lease, bool retained);" in private
     assert '#import "demo-progress.h"' in (objc / "demo-tasks.h").read_text(encoding="utf-8")
     assert "ObjcInterface<demo_progress_table>" not in (objc / "records-private.h").read_text(encoding="utf-8")
 

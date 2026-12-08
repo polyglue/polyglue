@@ -7,7 +7,7 @@
 
 namespace polyglue {
 
-Status Runtime::validateAsyncBinding(detail::Token control, detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize) {
+Status Runtime::validateAsyncBinding(detail::Token control, detail::Token owner, abi::ContractId contract, std::uint32_t tableSize) {
     const auto created = createService(owner, nullptr);
 
     if (created != Status::Ok) {
@@ -20,7 +20,7 @@ Status Runtime::validateAsyncBinding(detail::Token control, detail::Token owner,
     return findAsyncBinding(control, owner, contract, tableSize, context, provider);
 }
 
-Status Runtime::findAsyncBinding(detail::Token control, detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const {
+Status Runtime::findAsyncBinding(detail::Token control, detail::Token owner, abi::ContractId contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const {
     const auto foundContext = findAdmission(control, context);
 
     if (foundContext != Status::Ok) {
@@ -45,7 +45,7 @@ Status Runtime::findAsyncBinding(detail::Token control, detail::Token owner, pol
     return validateContract(*provider, contract, tableSize);
 }
 
-Status Runtime::prepare(detail::Token control, detail::Token owner, polyglue_contract_id contract, std::uint32_t tableSize, polyglue_contract_id operationContract, polyglue_async_entry entry, polyglue_async_payload& arguments, detail::Token& prepared) {
+Status Runtime::prepare(detail::Token control, detail::Token owner, abi::ContractId contract, std::uint32_t tableSize, abi::ContractId operationContract, abi::AsyncEntry entry, abi::AsyncPayload& arguments, detail::Token& prepared) {
     const auto created = createService(owner, nullptr);
 
     if (created != Status::Ok) {
@@ -85,7 +85,7 @@ Status Runtime::prepare(detail::Token control, detail::Token owner, polyglue_con
 Status Runtime::start(detail::Token prepared, const detail::Token* token, TokenOutput operation) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
-    polyglue_async_invocation invocation{};
+    abi::AsyncInvocation invocation{};
 
     {
         const std::lock_guard lock(storedMutex);
@@ -178,14 +178,14 @@ Status Runtime::start(detail::Token prepared, const detail::Token* token, TokenO
     Status launched = Status::ProviderFailed;
 
     try {
-        launched = StatusCode::from(work->entry(&invocation));
+        launched = work->entry(&invocation);
     } catch (...) {
         launched = Status::ProviderFailed;
     }
 
     if (launched != Status::Ok) {
-        polyglue_async_payload empty{};
-        const auto failure = AsyncStatus::validOutcome(StatusCode::code(launched)) ? launched : Status::ProviderFailed;
+        abi::AsyncPayload empty{};
+        const auto failure = AsyncStatus::validOutcome(launched) ? launched : Status::ProviderFailed;
         const detail::Token completion(invocation.completion);
         const detail::Token execution(invocation.execution);
         complete(completion, state->contract, failure, empty);
@@ -344,7 +344,7 @@ Status Runtime::observe(detail::Token operation, Status& terminal) {
     return Status::Ok;
 }
 
-Status Runtime::watch(detail::Token operation, polyglue_notification& notification) {
+Status Runtime::watch(detail::Token operation, abi::Notification& notification) {
     std::shared_ptr<AsyncOperation> state;
     Notification ready;
     std::unique_lock lock(storedMutex);
@@ -374,7 +374,7 @@ Status Runtime::watch(detail::Token operation, polyglue_notification& notificati
     return Status::Ok;
 }
 
-Status Runtime::complete(detail::Token completion, polyglue_contract_id operationContract, Status status, polyglue_async_payload& payload) {
+Status Runtime::complete(detail::Token completion, abi::ContractId operationContract, Status status, abi::AsyncPayload& payload) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload incoming;
     Notification ready;
@@ -471,7 +471,7 @@ Status Runtime::executionEnd(detail::Token execution) {
 }
 
 // Notifies the implementation once when its caller cancels or the context closes, outside the runtime lock. A stop that already happened notifies at once, and ending the execution drops the notification unrun.
-Status Runtime::watchExecution(detail::Token execution, polyglue_notification& notification) {
+Status Runtime::watchExecution(detail::Token execution, abi::Notification& notification) {
     std::shared_ptr<AsyncOperation> state;
     Notification stopped;
     std::unique_lock lock(storedMutex);
@@ -496,7 +496,7 @@ Status Runtime::watchExecution(detail::Token execution, polyglue_notification& n
     return Status::Ok;
 }
 
-Status Runtime::claimDelivery(detail::Token operation, polyglue_contract_id operationContract, polyglue_async_delivery& delivery) {
+Status Runtime::claimDelivery(detail::Token operation, abi::ContractId operationContract, abi::AsyncDelivery& delivery) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<AsyncOperation> state;
     const auto found = findAsync(operation, TicketKind::operation, state);
@@ -524,7 +524,7 @@ Status Runtime::claimDelivery(detail::Token operation, polyglue_contract_id oper
     auto& ticket = asyncTickets.at(state->delivery.ticket);
     ticket.reserved = false;
     state->claimed = true;
-    delivery = {state->delivery.abi(), StatusCode::code(*state->canonical), state->payload.data()};
+    delivery = {state->delivery.abi(), *state->canonical, state->payload.data()};
     return Status::Ok;
 }
 

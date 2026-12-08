@@ -27,7 +27,7 @@ def test_kotlin_sets_and_maps_cross_as_packed_entries_and_reject_repeated_keys(t
     assert "bytes[1] = polyglueWrite_demo_set_uint64(entry.value, failure)" in keyed
     assert "return java.util.Collections.unmodifiableMap(items)" in keyed and "return java.util.Collections.unmodifiableSet(items)" in keyed
     assert "        reader.words()\n        val bytes = reader.bytes()" in keyed
-    assert "return polyglue_jni::RecordLists::read<demo_map_6_string_set_uint64_entry>(references, index, snapshot, invalid, 2, slots.data(), slots.size(), read, value.items, value.count);" in shim
+    assert "return polyglue::jni::RecordLists::read<demo_map_6_string_set_uint64_entry>(references, index, snapshot, invalid, 2, slots.data(), slots.size(), read, value.items, value.count);" in shim
     assert "const auto decoded = WordBridge::readDemoSetUint64(values, 1, lists, invalid, item.value);" in shim
     assert "#include <polyglue/jni-record-lists.hpp>" in shim
 

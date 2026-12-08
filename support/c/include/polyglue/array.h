@@ -46,6 +46,37 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_array_read(polyglue_token ow
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using ArrayView = polyglue_array_view;
+using ArrayReader = polyglue_array_reader;
+using ScalarKind = polyglue_scalar_kind;
+inline constexpr auto scalarBool = POLYGLUE_SCALAR_BOOL;
+inline constexpr auto scalarI8 = POLYGLUE_SCALAR_I8;
+inline constexpr auto scalarU8 = POLYGLUE_SCALAR_U8;
+inline constexpr auto scalarI16 = POLYGLUE_SCALAR_I16;
+inline constexpr auto scalarU16 = POLYGLUE_SCALAR_U16;
+inline constexpr auto scalarI32 = POLYGLUE_SCALAR_I32;
+inline constexpr auto scalarU32 = POLYGLUE_SCALAR_U32;
+inline constexpr auto scalarI64 = POLYGLUE_SCALAR_I64;
+inline constexpr auto scalarU64 = POLYGLUE_SCALAR_U64;
+inline constexpr auto scalarF32 = POLYGLUE_SCALAR_F32;
+inline constexpr auto scalarF64 = POLYGLUE_SCALAR_F64;
+inline constexpr auto listBool = POLYGLUE_LIST_BOOL;
+inline constexpr auto listI8 = POLYGLUE_LIST_I8;
+inline constexpr auto listU8 = POLYGLUE_LIST_U8;
+inline constexpr auto listI16 = POLYGLUE_LIST_I16;
+inline constexpr auto listU16 = POLYGLUE_LIST_U16;
+inline constexpr auto listI32 = POLYGLUE_LIST_I32;
+inline constexpr auto listU32 = POLYGLUE_LIST_U32;
+inline constexpr auto listI64 = POLYGLUE_LIST_I64;
+inline constexpr auto listU64 = POLYGLUE_LIST_U64;
+inline constexpr auto listF32 = POLYGLUE_LIST_F32;
+inline constexpr auto listF64 = POLYGLUE_LIST_F64;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

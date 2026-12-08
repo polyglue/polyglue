@@ -10,17 +10,17 @@ namespace polyglue::jni {
 // Requests a coroutine's cancellation source when a declared token is cancelled, so a Kotlin async call ends for either reason.
 class CancellationLink {
    public:
-    static polyglue_status link(polyglue_token declared, polyglue_token source, polyglue_token& observer) noexcept {
-        auto* target = new (std::nothrow) polyglue_token(source);
+    static Status link(abi::Token declared, abi::Token source, abi::Token& observer) noexcept {
+        auto* target = new (std::nothrow) abi::Token(source);
 
         if (target == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
-        polyglue_notification notification{target, notify, destroy};
+        abi::Notification notification{target, notify, destroy};
         const auto status = polyglue_cancel_token_subscribe(declared, &notification, &observer);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             delete target;
         }
 
@@ -30,11 +30,11 @@ class CancellationLink {
    private:
     // A source released after its call ended reports a stale handle, which needs no action.
     static void POLYGLUE_CALL notify(void* cookie) noexcept {
-        polyglue_cancel_source_request(*static_cast<polyglue_token*>(cookie));
+        polyglue_cancel_source_request(*static_cast<abi::Token*>(cookie));
     }
 
     static void POLYGLUE_CALL destroy(void* cookie) noexcept {
-        delete static_cast<polyglue_token*>(cookie);
+        delete static_cast<abi::Token*>(cookie);
     }
 };
 

@@ -14,7 +14,7 @@
 namespace polyglue::wasm {
 
 static_assert(sizeof(void*) == 4 && std::endian::native == std::endian::little);
-static_assert(sizeof(polyglue_token) == 32 && offsetof(polyglue_token, context) == 16 && offsetof(polyglue_token, ticket) == 24);
+static_assert(sizeof(abi::Token) == 32 && offsetof(abi::Token, context) == 16 && offsetof(abi::Token, ticket) == 24);
 
 // Linear memory offsets come from JavaScript, so every read and write checks its bounds against the current heap first.
 class Values {
@@ -24,7 +24,7 @@ class Values {
         return offset != 0 && offset % alignof(std::uint64_t) == 0 && offset <= memory && size <= memory - offset;
     }
 
-    static bool readToken(std::uint32_t offset, polyglue_token& result) noexcept {
+    static bool readToken(std::uint32_t offset, abi::Token& result) noexcept {
         if (!valid(offset, sizeof(result))) {
             return false;
         }
@@ -33,7 +33,7 @@ class Values {
         return true;
     }
 
-    static void writeToken(std::uint32_t offset, const polyglue_token& value) noexcept {
+    static void writeToken(std::uint32_t offset, const abi::Token& value) noexcept {
         std::memcpy(reinterpret_cast<void*>(offset), &value, sizeof(value));
     }
 
@@ -57,7 +57,7 @@ class Values {
         }
     }
 
-    static void writeView(std::uint32_t output, polyglue_bytes_view view) noexcept {
+    static void writeView(std::uint32_t output, abi::BytesView view) noexcept {
         const std::uint32_t descriptor[] = {static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(view.data)), static_cast<std::uint32_t>(view.size)};
         std::memcpy(reinterpret_cast<void*>(output), descriptor, sizeof(descriptor));
     }

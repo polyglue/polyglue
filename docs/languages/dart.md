@@ -235,7 +235,7 @@ The native function opens a `polyglue::dart::Entry` with the attachment and then
 ```cpp
 #include <polyglue/dart-entry.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <polyglue/status-guard.hpp>
 
 #include "messages.hpp"
@@ -249,7 +249,7 @@ class StoreCheck {
 };
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify(polyglue::dart::Attachment* attachment) {
-    return polyglue::StatusCode::code(StoreCheck::verify(attachment));
+    return StoreCheck::verify(attachment);
 }
 ```
 

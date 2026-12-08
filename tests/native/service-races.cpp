@@ -15,8 +15,8 @@ namespace polyglue::tests {
 class ServiceRaces {
    public:
     struct Table {
-        polyglue_abi_header header;
-        polyglue_status(POLYGLUE_CALL* name)(void* cookie, std::int32_t* out);
+        abi::AbiHeader header;
+        Status(POLYGLUE_CALL* name)(void* cookie, std::int32_t* out);
     };
 
     struct Device {
@@ -31,8 +31,8 @@ class ServiceRaces {
     };
 
     void run() {
-        check(polyglue_runtime_context(&context) == POLYGLUE_OK);
-        check(polyglue_service_get(key(), &reference) == POLYGLUE_OK);
+        check(polyglue_runtime_context(&context) == Status::Ok);
+        check(polyglue_service_get(key(), &reference) == Status::Ok);
 
         std::vector<std::thread> workers;
 
@@ -49,8 +49,8 @@ class ServiceRaces {
             worker.join();
         }
 
-        check(polyglue_service_clear(key()) == POLYGLUE_OK);
-        check(polyglue_provider_release(reference) == POLYGLUE_OK);
+        check(polyglue_service_clear(key()) == Status::Ok);
+        check(polyglue_provider_release(reference) == Status::Ok);
         check(devices[0].destroyed.load() == rounds / 2 && devices[1].destroyed.load() == rounds / 2);
     }
 
@@ -64,9 +64,9 @@ class ServiceRaces {
         }
     }
 
-    static polyglue_status POLYGLUE_CALL read(void* cookie, std::int32_t* out) {
+    static Status POLYGLUE_CALL read(void* cookie, std::int32_t* out) {
         *out = static_cast<Device*>(cookie)->name;
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     static void POLYGLUE_CALL destroy(void* cookie) {
@@ -86,7 +86,7 @@ class ServiceRaces {
         watcher->destroyed.fetch_add(1);
     }
 
-    static polyglue_service_key key() {
+    static abi::ServiceKey key() {
         static const std::uint8_t identity[] = "devices.RacingService";
         return {{identity, sizeof(identity) - 1}, {{1}}, sizeof(Table)};
     }
@@ -94,49 +94,49 @@ class ServiceRaces {
     void churn() {
         for (int round = 0; round < rounds; ++round) {
             auto& device = devices[round % 2];
-            const polyglue_provider_descriptor descriptor = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_provider_descriptor)}, {{1}}, &table.header, &device, destroy, 0, nullptr};
-            polyglue_token owner{};
-            check(polyglue_provider_create(context, &descriptor, &owner) == POLYGLUE_OK);
-            check(polyglue_service_set(key(), owner) == POLYGLUE_OK);
-            check(polyglue_provider_release(owner) == POLYGLUE_OK);
+            const abi::ProviderDescriptor descriptor = {{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, {{1}}, &table.header, &device, destroy, 0, nullptr};
+            abi::Token owner{};
+            check(polyglue_provider_create(context, &descriptor, &owner) == Status::Ok);
+            check(polyglue_service_set(key(), owner) == Status::Ok);
+            check(polyglue_provider_release(owner) == Status::Ok);
 
             if (round % 5 == 0) {
-                check(polyglue_service_clear(key()) == POLYGLUE_OK);
+                check(polyglue_service_clear(key()) == Status::Ok);
             }
         }
     }
 
     void call() {
         while (!stopping.load(std::memory_order_acquire)) {
-            polyglue_provider_call entered{};
+            abi::ProviderCall entered{};
             const auto status = polyglue_provider_enter(reference, {{1}}, sizeof(Table), &entered, nullptr);
 
-            if (status == POLYGLUE_MISSING_SERVICE) {
+            if (status == Status::MissingService) {
                 continue;
             }
 
-            check(status == POLYGLUE_OK);
+            check(status == Status::Ok);
             std::int32_t name = 0;
-            check(static_cast<const Table*>(static_cast<const void*>(entered.table))->name(entered.cookie, &name) == POLYGLUE_OK);
+            check(static_cast<const Table*>(static_cast<const void*>(entered.table))->name(entered.cookie, &name) == Status::Ok);
             check(name == 1 || name == 2);
-            check(polyglue_provider_leave(entered.pin) == POLYGLUE_OK);
+            check(polyglue_provider_leave(entered.pin) == Status::Ok);
         }
     }
 
     void notify() {
         while (!stopping.load(std::memory_order_acquire)) {
-            check(polyglue_service_notify(key()) == POLYGLUE_OK);
+            check(polyglue_service_notify(key()) == Status::Ok);
         }
     }
 
     void observe() {
         while (!stopping.load(std::memory_order_acquire)) {
             Watcher watcher;
-            polyglue_notification notification{&watcher, signaled, released};
-            polyglue_token observation{};
-            check(polyglue_service_observe(context, key(), &notification, &observation) == POLYGLUE_OK);
+            abi::Notification notification{&watcher, signaled, released};
+            abi::Token observation{};
+            check(polyglue_service_observe(context, key(), &notification, &observation) == Status::Ok);
             std::this_thread::yield();
-            check(polyglue_service_observation_close(observation) == POLYGLUE_OK);
+            check(polyglue_service_observation_close(observation) == Status::Ok);
 
             // Destroy may run on a signaling thread after close returns, so the watcher must outlive it.
             while (watcher.destroyed.load() == 0) {
@@ -147,10 +147,10 @@ class ServiceRaces {
         }
     }
 
-    const Table table{{POLYGLUE_ABI_VERSION, sizeof(Table)}, read};
+    const Table table{{abi::abiVersion, sizeof(Table)}, read};
     Device devices[2]{{1}, {2}};
-    polyglue_token context{};
-    polyglue_token reference{};
+    abi::Token context{};
+    abi::Token reference{};
     std::atomic<bool> stopping{false};
 };
 

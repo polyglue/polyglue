@@ -14,6 +14,7 @@
 #include <polyglue/python-job.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
+#include <polyglue/status-code.hpp>
 #include <span>
 #include <string_view>
 
@@ -39,12 +40,12 @@ class Provider {
         delete provider;
     }
 
-    polyglue_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, polyglue_error_details** details, std::string_view operationName) const noexcept {
-        const polyglue_bytes_view name{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()};
+    Status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, abi::ErrorDetails** details, std::string_view operationName) const noexcept {
+        const abi::BytesView name{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()};
 
         if (!Interpreter::running()) {
-            polyglue_error_details_publish(details, POLYGLUE_INVALID_STATE, name, polyglue_error_text("entry"), polyglue_error_text("The Python interpreter is not running"));
-            return POLYGLUE_INVALID_STATE;
+            polyglue_error_details_publish(details, Status::InvalidState, name, polyglue_error_text("entry"), polyglue_error_text("The Python interpreter is not running"));
+            return Status::InvalidState;
         }
 
         const Gil gil;
@@ -53,7 +54,7 @@ class Provider {
 
         if (!words || !values) {
             PyErr_Clear();
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         auto returned = Ref::steal(PyObject_CallFunction(storedDispatcher, "(IOO)", static_cast<unsigned int>(operation), words.get(), values.get()));
@@ -67,22 +68,22 @@ class Provider {
 
         if (!PyArg_ParseTuple(returned.get(), "OO", &outputWords, &outputBytes) || !Words::read(outputWords, output) || !Words::copyValues(outputBytes, outputValues, static_cast<std::uint32_t>(output.size()))) {
             PyErr_Clear();
-            polyglue_error_details_publish(details, POLYGLUE_PROVIDER_FAILED, name, polyglue_error_text("result"), polyglue_error_text("The Python implementation returned a value of the wrong type"));
-            return POLYGLUE_PROVIDER_FAILED;
+            polyglue_error_details_publish(details, Status::ProviderFailed, name, polyglue_error_text("result"), polyglue_error_text("The Python implementation returned a value of the wrong type"));
+            return Status::ProviderFailed;
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     // Hands an async operation to the Python dispatcher with its argument words and its job, and the dispatcher schedules the implementation on its event loop. Once the job is in its capsule the operation is Python's, so a dispatcher failure fails the operation and the entry still succeeds.
-    polyglue_status start(std::uint32_t operation, std::span<const std::uint64_t> input, const detail::ByteValues* inputValues, Job* job) const noexcept {
+    Status start(std::uint32_t operation, std::span<const std::uint64_t> input, const detail::ByteValues* inputValues, Job* job) const noexcept {
         if (job == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         if (!Interpreter::running()) {
             delete job;
-            return POLYGLUE_INVALID_STATE;
+            return Status::InvalidState;
         }
 
         const Gil gil;
@@ -92,46 +93,46 @@ class Provider {
         if (!words || !values) {
             PyErr_Clear();
             delete job;
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         const auto name = job->operationName();
         auto capsule = Job::capsule(job);
 
         if (!capsule) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         auto returned = Ref::steal(PyObject_CallFunction(storedDispatcher, "(IOOO)", static_cast<unsigned int>(operation), words.get(), values.get(), capsule.get()));
 
         if (!returned) {
-            polyglue_error_details* details = nullptr;
+            abi::ErrorDetails* details = nullptr;
             const auto status = Provider::failure(&details, name);
             Job::fail(capsule.get(), status, details);
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     template <typename Table, typename Bind>
-    static polyglue_status bind(PyObject* dispatcher, const Table& table, Bind bindNative, polyglue_token* owner) noexcept {
-        polyglue_token context{};
+    static Status bind(PyObject* dispatcher, const Table& table, Bind bindNative, abi::Token* owner) noexcept {
+        abi::Token context{};
         const auto opened = polyglue_runtime_context(&context);
 
-        if (opened != POLYGLUE_OK) {
+        if (opened != Status::Ok) {
             return opened;
         }
 
         auto* provider = new (std::nothrow) Provider(dispatcher);
 
         if (provider == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         Py_INCREF(dispatcher);
         const auto status = bindNative(context, &table, provider, Provider::destroy, owner);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             Py_DECREF(dispatcher);
             delete provider;
         }
@@ -141,17 +142,17 @@ class Provider {
 
    private:
     // A PolyGlueError keeps its status. Any other exception becomes a provider failure, because Python exceptions never cross the C ABI. The exception text becomes the message of the details.
-    static polyglue_status failure(polyglue_error_details** details, polyglue_bytes_view name) noexcept {
+    static Status failure(abi::ErrorDetails** details, abi::BytesView name) noexcept {
         auto* raised = PyErr_GetRaisedException();
         auto exception = Ref::steal(raised);
-        auto status = POLYGLUE_PROVIDER_FAILED;
+        auto status = Status::ProviderFailed;
 
         if (exception && PyObject_HasAttrString(exception.get(), "status") != 0) {
             auto value = Ref::steal(PyObject_GetAttrString(exception.get(), "status"));
             const auto code = value ? PyLong_AsLong(value.get()) : -1;
 
-            if (code > 0 && code <= POLYGLUE_STATUS_LAST) {
-                status = static_cast<polyglue_status>(code);
+            if (code > 0 && code <= StatusCode::code(Status::MissingBinary)) {
+                status = static_cast<Status>(code);
             }
         }
 
@@ -161,7 +162,7 @@ class Provider {
             const char* message = text ? PyUnicode_AsUTF8AndSize(text.get(), &size) : nullptr;
 
             if (message != nullptr) {
-                polyglue_error_details_publish(details, status, name, polyglue_error_text("provider"), polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(message), static_cast<std::uint64_t>(size)});
+                polyglue_error_details_publish(details, status, name, polyglue_error_text("provider"), abi::BytesView{reinterpret_cast<const std::uint8_t*>(message), static_cast<std::uint64_t>(size)});
             }
         }
 

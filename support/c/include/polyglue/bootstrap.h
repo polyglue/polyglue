@@ -43,6 +43,13 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_borrow(const polyglue_bootst
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using BootstrapTable = polyglue_bootstrap_table;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

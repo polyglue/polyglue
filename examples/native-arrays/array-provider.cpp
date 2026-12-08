@@ -6,8 +6,8 @@
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 #include <string>
 #include <vector>
 
@@ -66,7 +66,7 @@ class Exports {
 }  // namespace arrays::fixture
 
 extern "C" polyglue_status polyglue_fixture_array_set_service(void) {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(arrays::fixture::Exports::fixtureArraySetService));
+    return polyglue::StatusGuard::run(arrays::fixture::Exports::fixtureArraySetService);
 }
 
 extern "C" int polyglue_fixture_array_check_service(void) {

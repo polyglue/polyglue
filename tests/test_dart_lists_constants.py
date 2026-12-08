@@ -32,8 +32,8 @@ def test_dart_enum_and_flags_lists_convert_every_element_through_the_declared_ty
     assert f"values.readArray(offset + 1 + 1, {grants})" in record
     assert f"inputValues.writeArray(0, {availabilities}, _arg1, PolyGlueStatus.invalidArgument);" in adapter
     assert f"outputValues.readArray(0, {grants})" in adapter
-    assert "references->array<catalog_availability>(offset + 0, POLYGLUE_LIST_I32, view)" in bridge
-    assert "inputValues->array<catalog_sharing>(0, POLYGLUE_LIST_U32, view)" in bridge
+    assert "references->array<catalog_availability>(offset + 0, ::polyglue::abi::listI32, view)" in bridge
+    assert "inputValues->array<catalog_sharing>(0, ::polyglue::abi::listU32, view)" in bridge
 
 
 def test_dart_constants_are_compile_time_values_or_frozen_finals(tmp_path):

@@ -6,8 +6,8 @@
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 #include <string>
 #include <vector>
 
@@ -98,9 +98,9 @@ class Exports {
 }  // namespace preferences::fixture
 
 extern "C" polyglue_status polyglue_optional_fixture_set_service(void) {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(preferences::fixture::Exports::optionalFixtureSetService));
+    return polyglue::StatusGuard::run(preferences::fixture::Exports::optionalFixtureSetService);
 }
 
 extern "C" polyglue_status polyglue_optional_fixture_verify_service(void) {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(preferences::fixture::Exports::optionalFixtureVerifyService));
+    return polyglue::StatusGuard::run(preferences::fixture::Exports::optionalFixtureVerifyService);
 }

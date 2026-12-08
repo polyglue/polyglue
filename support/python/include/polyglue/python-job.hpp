@@ -12,6 +12,7 @@
 #include <polyglue/byte-values.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
+#include <polyglue/status-code.hpp>
 #include <string_view>
 #include <vector>
 
@@ -20,12 +21,12 @@ namespace polyglue::python {
 // One async operation native code started on a Python implementation. A capsule owns it once Python receives it, and it ends exactly once: when Python finishes it, or with HOST_LOST when Python drops it unfinished.
 class Job {
    public:
-    using Finish = polyglue_status (*)(Job& job, polyglue_status status, polyglue_error_details* details) noexcept;
+    using Finish = Status (*)(Job& job, Status status, abi::ErrorDetails* details) noexcept;
 
     Job(const Job&) = delete;
     Job& operator=(const Job&) = delete;
 
-    static Job* create(polyglue_token completion, polyglue_token execution, std::uint32_t outputWidth, std::uint32_t outputSlots, Finish finish, std::string_view operation) noexcept {
+    static Job* create(abi::Token completion, abi::Token execution, std::uint32_t outputWidth, std::uint32_t outputSlots, Finish finish, std::string_view operation) noexcept {
         auto job = std::unique_ptr<Job>(new (std::nothrow) Job(completion, execution, finish, operation));
 
         if (!job) {
@@ -51,8 +52,8 @@ class Job {
     }
 
     // A failure the implementation reported keeps its status. A status no completion may carry becomes a provider failure.
-    static polyglue_status terminal(polyglue_status status) noexcept {
-        return status > POLYGLUE_OK && status <= POLYGLUE_STATUS_LAST && status != POLYGLUE_DRAIN_PENDING && status != POLYGLUE_NOT_READY ? status : POLYGLUE_PROVIDER_FAILED;
+    static Status terminal(Status status) noexcept {
+        return status > Status::Ok && status <= Status::MissingBinary && status != Status::DrainPending && status != Status::NotReady ? status : Status::ProviderFailed;
     }
 
     // Hands the job to a capsule, which owns it from here. Without a capsule the job is deleted unended, and the provider entry reports the failure, so the runtime keeps the operation.
@@ -68,12 +69,12 @@ class Job {
     }
 
     // Ends a job Python never received, because its dispatcher failed, with the failure the dispatcher reported.
-    static void fail(PyObject* capsule, polyglue_status status, polyglue_error_details* details) noexcept {
+    static void fail(PyObject* capsule, Status status, abi::ErrorDetails* details) noexcept {
         (void)Job::from(capsule)->end(Job::terminal(status), details);
     }
 
-    polyglue_bytes_view operationName() const noexcept {
-        return polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(storedOperation.data()), storedOperation.size()};
+    abi::BytesView operationName() const noexcept {
+        return abi::BytesView{reinterpret_cast<const std::uint8_t*>(storedOperation.data()), storedOperation.size()};
     }
 
     static Job* from(PyObject* capsule) noexcept {
@@ -90,7 +91,7 @@ class Job {
 
         std::uint8_t cancelled = 0;
         const auto status = polyglue_async_execution_cancelled(job->storedExecution, &cancelled);
-        return PyBool_FromLong(status != POLYGLUE_OK || cancelled != 0 ? 1 : 0);
+        return PyBool_FromLong(status != Status::Ok || cancelled != 0 ? 1 : 0);
     }
 
     // Finishes the job with the outcome Python reports: a status, the result words and byte slots on success, and the message of a failure. Native code completes the operation without the interpreter lock.
@@ -111,14 +112,14 @@ class Job {
             return nullptr;
         }
 
-        auto status = static_cast<polyglue_status>(code);
-        polyglue_error_details* details = nullptr;
+        auto status = static_cast<Status>(code);
+        abi::ErrorDetails* details = nullptr;
 
-        if (status == POLYGLUE_OK && (!Words::read(words, job->storedOutput) || !Words::readValues(values, job->storedOutputValues.get(), job->storedOutputSlots, job->storedKept))) {
+        if (status == Status::Ok && (!Words::read(words, job->storedOutput) || !Words::readValues(values, job->storedOutputValues.get(), job->storedOutputSlots, job->storedKept))) {
             PyErr_Clear();
-            status = POLYGLUE_PROVIDER_FAILED;
+            status = Status::ProviderFailed;
             polyglue_error_details_publish(&details, status, job->operationName(), polyglue_error_text("result"), polyglue_error_text("The Python implementation returned a value of the wrong type"));
-        } else if (status != POLYGLUE_OK) {
+        } else if (status != Status::Ok) {
             status = Job::terminal(status);
             Py_ssize_t size = 0;
             const char* text = message != Py_None ? PyUnicode_AsUTF8AndSize(message, &size) : nullptr;
@@ -126,17 +127,17 @@ class Job {
             if (text == nullptr) {
                 PyErr_Clear();
             } else {
-                polyglue_error_details_publish(&details, status, job->operationName(), polyglue_error_text("provider"), polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(text), static_cast<std::uint64_t>(size)});
+                polyglue_error_details_publish(&details, status, job->operationName(), polyglue_error_text("provider"), abi::BytesView{reinterpret_cast<const std::uint8_t*>(text), static_cast<std::uint64_t>(size)});
             }
         }
 
         auto* saved = PyEval_SaveThread();
         const auto ended = job->end(status, details);
         PyEval_RestoreThread(saved);
-        return PyLong_FromUnsignedLong(ended);
+        return PyLong_FromUnsignedLong(StatusCode::code(ended));
     }
 
-    polyglue_token completion() const noexcept {
+    abi::Token completion() const noexcept {
         return storedCompletion;
     }
 
@@ -149,13 +150,13 @@ class Job {
     }
 
    private:
-    Job(polyglue_token completion, polyglue_token execution, Finish finish, std::string_view operation) noexcept : storedCompletion(completion), storedExecution(execution), storedFinish(finish), storedOperation(operation) {}
+    Job(abi::Token completion, abi::Token execution, Finish finish, std::string_view operation) noexcept : storedCompletion(completion), storedExecution(execution), storedFinish(finish), storedOperation(operation) {}
 
     // Completes or fails the operation once and ends the implementation's execution. A second end only releases its details.
-    polyglue_status end(polyglue_status status, polyglue_error_details* details) noexcept {
+    Status end(Status status, abi::ErrorDetails* details) noexcept {
         if (storedEnded) {
             polyglue_error_details_destroy(details);
-            return POLYGLUE_INVALID_STATE;
+            return Status::InvalidState;
         }
 
         storedEnded = true;
@@ -175,14 +176,14 @@ class Job {
             return;
         }
 
-        (void)job->end(POLYGLUE_HOST_LOST, nullptr);
+        (void)job->end(Status::HostLost, nullptr);
         delete job;
     }
 
     static constexpr const char* name = "polyglue.job";
 
-    polyglue_token storedCompletion;
-    polyglue_token storedExecution;
+    abi::Token storedCompletion;
+    abi::Token storedExecution;
     Finish storedFinish;
     std::string_view storedOperation;
     std::vector<std::uint64_t> storedOutput;

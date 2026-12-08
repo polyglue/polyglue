@@ -56,7 +56,7 @@ class Call {
         return Words::read(words, storedInput) && Words::readValues(values, storedInputValues.get(), inputSlots, storedKept);
     }
 
-    const polyglue_token* owner() const noexcept {
+    const abi::Token* owner() const noexcept {
         return &storedOwner;
     }
 
@@ -76,13 +76,13 @@ class Call {
         return storedOutputValues.get();
     }
 
-    polyglue_error_details** details() noexcept {
+    abi::ErrorDetails** details() noexcept {
         return &storedDetails;
     }
 
     // Returns the status, the result words, the result byte slots and the message of the details, so the generated Python code raises the typed error.
-    PyObject* finish(polyglue_status status) noexcept {
-        const std::unique_ptr<polyglue_error_details, decltype(&polyglue_error_details_destroy)> details(std::exchange(storedDetails, nullptr), polyglue_error_details_destroy);
+    PyObject* finish(Status status) noexcept {
+        const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> details(std::exchange(storedDetails, nullptr), polyglue_error_details_destroy);
         auto words = Words::write(storedOutput);
         auto values = Words::writeValues(storedOutputValues.get(), storedOutputSlots);
         auto message = Ref::borrow(Py_None);
@@ -108,14 +108,14 @@ class Call {
     }
 
    private:
-    polyglue_token storedOwner{};
+    abi::Token storedOwner{};
     std::vector<std::uint64_t> storedInput;
     std::vector<std::uint64_t> storedOutput;
     std::unique_ptr<detail::ByteValues> storedInputValues;
     std::unique_ptr<detail::ByteValues> storedOutputValues;
     std::vector<Ref> storedKept;
     std::uint32_t storedOutputSlots = 0;
-    polyglue_error_details* storedDetails = nullptr;
+    abi::ErrorDetails* storedDetails = nullptr;
 };
 
 }  // namespace polyglue::python

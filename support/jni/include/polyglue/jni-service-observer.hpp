@@ -13,17 +13,17 @@ namespace polyglue::jni {
 // Forwards the change signals of a service slot to a Kotlin observer on whatever thread changed the slot.
 class ServiceObserver {
    public:
-    static polyglue_status create(JNIEnv* env, jobject observer, polyglue_notification& notification) noexcept {
+    static Status create(JNIEnv* env, jobject observer, abi::Notification& notification) noexcept {
         JavaVM* vm = nullptr;
 
         if (observer == nullptr || env->GetJavaVM(&vm) != JNI_OK) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         const auto type = env->GetObjectClass(observer);
 
         if (type == nullptr) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         const auto signal = env->GetMethodID(type, "signal", "()V");
@@ -31,28 +31,28 @@ class ServiceObserver {
 
         if (signal == nullptr) {
             env->ExceptionClear();
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         const auto root = GlobalReferences::create(env, observer);
 
         if (root == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         auto* created = new (std::nothrow) ServiceObserver(vm, root, signal);
 
         if (created == nullptr) {
             GlobalReferences::release(env, root);
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         notification = {created, dispatch, destroy};
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     // Releases an observer the runtime never accepted.
-    static void discard(polyglue_notification& notification) noexcept { destroy(notification.data); }
+    static void discard(abi::Notification& notification) noexcept { destroy(notification.data); }
 
    private:
     ServiceObserver(JavaVM* vm, jobject root, jmethodID signal) noexcept : storedVm(vm), storedRoot(root), storedSignal(signal) {}

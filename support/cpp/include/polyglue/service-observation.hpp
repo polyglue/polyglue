@@ -2,9 +2,9 @@
 #define POLYGLUE_SERVICE_OBSERVATION_HPP
 
 #include <polyglue/service.h>
-#include <polyglue/status-code.hpp>
 
 #include <exception>
+#include <polyglue/status.hpp>
 #include <utility>
 
 namespace polyglue {
@@ -16,12 +16,12 @@ class ServiceObservation {
    public:
     ~ServiceObservation() { close(); }
 
-    ServiceObservation(ServiceObservation&& other) noexcept : storedHandle(std::exchange(other.storedHandle, polyglue_token{})) {}
+    ServiceObservation(ServiceObservation&& other) noexcept : storedHandle(std::exchange(other.storedHandle, abi::Token{})) {}
 
     ServiceObservation& operator=(ServiceObservation&& other) noexcept {
         if (this != &other) {
             close();
-            storedHandle = std::exchange(other.storedHandle, polyglue_token{});
+            storedHandle = std::exchange(other.storedHandle, abi::Token{});
         }
 
         return *this;
@@ -36,7 +36,7 @@ class ServiceObservation {
             return;
         }
 
-        const auto status = StatusCode::from(polyglue_service_observation_close(std::exchange(storedHandle, polyglue_token{})));
+        const auto status = polyglue_service_observation_close(std::exchange(storedHandle, abi::Token{}));
 
         if (status != Status::Ok) {
             std::terminate();
@@ -46,9 +46,9 @@ class ServiceObservation {
    private:
     friend class ServiceRegistry;
 
-    explicit ServiceObservation(polyglue_token handle) noexcept : storedHandle(handle) {}
+    explicit ServiceObservation(abi::Token handle) noexcept : storedHandle(handle) {}
 
-    polyglue_token storedHandle;
+    abi::Token storedHandle;
 };
 
 }  // namespace polyglue

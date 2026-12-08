@@ -1,7 +1,7 @@
     {{ result_type(operation) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
 {% set captures_lists = operation.arguments | selectattr("type.captures_list") | list %}
 {% set captures_providers = operation.arguments | selectattr("type.captures_providers") | list %}
-        const auto start = [&](polyglue_token* operation){% if not captures_lists and not captures_providers %} noexcept{% endif %} {
+        const auto start = [&](::polyglue::abi::Token* operation){% if not captures_lists and not captures_providers %} noexcept{% endif %} {
 {% if captures_lists %}
             ::polyglue::detail::ListValue listValues;
 {% endif %}
@@ -10,20 +10,20 @@
 {% endif %}
             return {{ operation.function }}(storedContext.token(), storedReference.token(){% for arg in operation.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}, operation);
         };
-        const auto take = [](polyglue_token operation, {% if operation.result.c_name == "void" %}void*{% else %}::std::optional<{{ qualified(operation.result) }}>* output{% endif %}, polyglue_error_details** details) noexcept {
+        const auto take = [](::polyglue::abi::Token operation, {% if operation.result.c_name == "void" %}void*{% else %}::std::optional<{{ qualified(operation.result) }}>* output{% endif %}, ::polyglue::abi::ErrorDetails** details) noexcept {
 {% if operation.result.c_name == "void" %}
             return {{ operation.async_prefix }}_take(operation, details);
 {% else %}
-            const auto materialize = [](void* cookie, polyglue_token, {{ operation.result.c_name }} value) noexcept -> polyglue_status {
+            const auto materialize = [](void* cookie, ::polyglue::abi::Token, {{ operation.result.c_name | cpp_abi }} value) noexcept -> ::polyglue::Status {
                 try {
                     static_cast<::std::optional<{{ qualified(operation.result) }}>*>(cookie)->emplace({{ from_c(operation.result, "value") }});
-                    return POLYGLUE_OK;
+                    return ::polyglue::Status::Ok;
                 } catch (const ::polyglue::RuntimeError& error) {
-                    return ::polyglue::StatusCode::code(error.status());
+                    return error.status();
                 } catch (const ::std::bad_alloc&) {
-                    return POLYGLUE_RESOURCE_EXHAUSTED;
+                    return ::polyglue::Status::ResourceExhausted;
                 } catch (...) {
-                    return POLYGLUE_INVALID_DESCRIPTOR;
+                    return ::polyglue::Status::InvalidDescriptor;
                 }
             };
             return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, output, details);

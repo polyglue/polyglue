@@ -5,7 +5,6 @@
 
 #include <exception>
 #include <polyglue/error-details.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status.hpp>
 #include <utility>
 
@@ -31,7 +30,7 @@ class RuntimeError final : public std::exception {
             return storedDetails.message().c_str();
         }
 
-        const char* name = polyglue_status_name(StatusCode::code(storedStatus));
+        const char* name = polyglue_status_name(storedStatus);
         return name != nullptr ? name : "UNKNOWN_STATUS";
     }
 

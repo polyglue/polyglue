@@ -5,7 +5,7 @@
 
 namespace polyglue {
 
-ValueBuffer::ValueBuffer(std::shared_ptr<Context> context, polyglue_value_kind kind) : storedContext(std::move(context)), storedKind(kind) {
+ValueBuffer::ValueBuffer(std::shared_ptr<Context> context, abi::ValueKind kind) : storedContext(std::move(context)), storedKind(kind) {
     storedCounted = storedContext->reserve(ContextCounter::values);
 }
 
@@ -28,7 +28,7 @@ std::span<std::uint8_t> ValueBuffer::allocate(std::uint64_t size) {
     return {storedStorage.get(), static_cast<std::size_t>(size)};
 }
 
-polyglue_bytes_view ValueBuffer::view() const noexcept {
+abi::BytesView ValueBuffer::view() const noexcept {
     return {storedStorage.get(), storedSize};
 }
 

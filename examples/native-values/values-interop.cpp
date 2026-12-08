@@ -6,8 +6,8 @@
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 #include <string>
 #include <vector>
 
@@ -80,13 +80,13 @@ class StoreService {
 }  // namespace messages::interop
 
 extern "C" polyglue_status set_cpp_value_store_service(void) {
-    return polyglue::StatusCode::code(messages::interop::StoreService::setService());
+    return messages::interop::StoreService::setService();
 }
 
 extern "C" polyglue_status verify_value_store_service(void) {
-    return polyglue::StatusCode::code(messages::interop::StoreService::verify());
+    return messages::interop::StoreService::verify();
 }
 
 extern "C" polyglue_status get_value_store_service(polyglue_token* owner) {
-    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_get(messages_store_service_key(), owner);
+    return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_service_get(messages_store_service_key(), owner);
 }

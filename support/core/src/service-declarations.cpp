@@ -1,6 +1,6 @@
 #include "service-declarations.hpp"
 
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 #include <utility>
 
 namespace polyglue {
@@ -10,7 +10,7 @@ ServiceDeclarations& ServiceDeclarations::instance() {
     return declarations;
 }
 
-Status ServiceDeclarations::declare(const ServiceKey& key, std::uint32_t language, std::string implementation, polyglue_service_function function) {
+Status ServiceDeclarations::declare(const ServiceKey& key, std::uint32_t language, std::string implementation, abi::ServiceFunction function) {
     if (!knownLanguage(language) || implementation.empty()) {
         return Status::InvalidArgument;
     }
@@ -34,7 +34,7 @@ Status ServiceDeclarations::declare(const ServiceKey& key, std::uint32_t languag
     return Status::Ok;
 }
 
-Status ServiceDeclarations::bind(std::uint32_t language, void* host, polyglue_service_creator create) {
+Status ServiceDeclarations::bind(std::uint32_t language, void* host, abi::ServiceCreator create) {
     if (!knownLanguage(language) || create == nullptr) {
         return Status::InvalidArgument;
     }
@@ -106,15 +106,15 @@ Status ServiceDeclarations::create(const ServiceKey& key, bool& created, std::st
     service.creator = std::this_thread::get_id();
     lock.unlock();
 
-    const polyglue_service_key abiKey{{reinterpret_cast<const std::uint8_t*>(key.identity.data()), key.identity.size()}, key.contract, key.tableSize};
-    const polyglue_bytes_view implementation{reinterpret_cast<const std::uint8_t*>(declaration.implementation.data()), declaration.implementation.size()};
-    polyglue_error_details* details = nullptr;
-    const auto reported = StatusCode::from(declaration.function != nullptr ? declaration.function(&details) : create(host, abiKey, implementation, &details));
+    const abi::ServiceKey abiKey{{reinterpret_cast<const std::uint8_t*>(key.identity.data()), key.identity.size()}, key.contract, key.tableSize};
+    const abi::BytesView implementation{reinterpret_cast<const std::uint8_t*>(declaration.implementation.data()), declaration.implementation.size()};
+    abi::ErrorDetails* details = nullptr;
+    const auto reported = declaration.function != nullptr ? declaration.function(&details) : create(host, abiKey, implementation, &details);
     std::string failure;
 
     if (reported != Status::Ok) {
-        const auto text = details == nullptr ? polyglue_bytes_view{nullptr, 0} : polyglue_error_details_message(details);
-        failure = text.size == 0 ? "Creating " + describe(key.identity, declaration) + " failed with " + polyglue_status_name(StatusCode::code(reported)) : std::string(reinterpret_cast<const char*>(text.data), static_cast<std::size_t>(text.size));
+        const auto text = details == nullptr ? abi::BytesView{nullptr, 0} : polyglue_error_details_message(details);
+        failure = text.size == 0 ? "Creating " + describe(key.identity, declaration) + " failed with " + polyglue_status_name(reported) : std::string(reinterpret_cast<const char*>(text.data), static_cast<std::size_t>(text.size));
     }
 
     polyglue_error_details_destroy(details);
@@ -169,24 +169,24 @@ void ServiceDeclarations::settle(const std::string& identity) {
 }
 
 bool ServiceDeclarations::knownLanguage(std::uint32_t language) noexcept {
-    return language >= POLYGLUE_SERVICE_LANGUAGE_KOTLIN && language <= POLYGLUE_SERVICE_LANGUAGE_CSHARP;
+    return language >= abi::serviceLanguageKotlin && language <= abi::serviceLanguageCsharp;
 }
 
 std::string ServiceDeclarations::languageName(std::uint32_t language) {
     switch (language) {
-        case POLYGLUE_SERVICE_LANGUAGE_KOTLIN:
+        case abi::serviceLanguageKotlin:
             return "Kotlin";
-        case POLYGLUE_SERVICE_LANGUAGE_JAVA:
+        case abi::serviceLanguageJava:
             return "Java";
-        case POLYGLUE_SERVICE_LANGUAGE_SWIFT:
+        case abi::serviceLanguageSwift:
             return "Swift";
-        case POLYGLUE_SERVICE_LANGUAGE_OBJC:
+        case abi::serviceLanguageObjc:
             return "Objective-C";
-        case POLYGLUE_SERVICE_LANGUAGE_DART:
+        case abi::serviceLanguageDart:
             return "Dart";
-        case POLYGLUE_SERVICE_LANGUAGE_JAVASCRIPT:
+        case abi::serviceLanguageJavascript:
             return "JavaScript";
-        case POLYGLUE_SERVICE_LANGUAGE_PYTHON:
+        case abi::serviceLanguagePython:
             return "Python";
         default:
             return "C#";
@@ -195,15 +195,15 @@ std::string ServiceDeclarations::languageName(std::uint32_t language) {
 
 // Each host binds its creator when it loads the app binary, so the advice names what that host must do first.
 std::string ServiceDeclarations::unboundAdvice(std::uint32_t language) {
-    if (language == POLYGLUE_SERVICE_LANGUAGE_KOTLIN || language == POLYGLUE_SERVICE_LANGUAGE_JAVA) {
+    if (language == abi::serviceLanguageKotlin || language == abi::serviceLanguageJava) {
         return "The JVM binds the creator when it loads the app binary, so load it from the JVM with System.loadLibrary before the first call, or set the service in its slot";
     }
 
-    if (language == POLYGLUE_SERVICE_LANGUAGE_CSHARP) {
+    if (language == abi::serviceLanguageCsharp) {
         return "C# binds the creator on its first PolyGlue call, so make a PolyGlue call from C# before native code uses this service, or set the service in its slot";
     }
 
-    if (language == POLYGLUE_SERVICE_LANGUAGE_DART) {
+    if (language == abi::serviceLanguageDart) {
         return "Dart binds the creator when an isolate first uses the module, so use the module from Dart before native code calls this service, or set the service in its slot";
     }
 

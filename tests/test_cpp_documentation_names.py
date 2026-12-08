@@ -26,6 +26,6 @@ def test_cpp_snippets_use_cpp_names_and_keep_c_names_on_the_extern_c_line():
 
 
 def test_the_scan_flags_a_c_status_inside_cpp_code_but_not_on_an_extern_c_line():
-    snippet = '```cpp\nextern "C" polyglue_status exported(void) {\n    return polyglue::StatusCode::code(Setup::start());\n}\npolyglue_status leaked = POLYGLUE_OK;\n```\n```c\npolyglue_status c_code = POLYGLUE_OK;\n```\n'
+    snippet = '```cpp\nextern "C" polyglue_status exported(void) {\n    return Setup::start();\n}\npolyglue_status leaked = POLYGLUE_OK;\n```\n```c\npolyglue_status c_code = POLYGLUE_OK;\n```\n'
 
     assert cpp_lines_with_c_names(snippet) == ["polyglue_status leaked = POLYGLUE_OK;"]

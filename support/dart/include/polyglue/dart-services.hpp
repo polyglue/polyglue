@@ -35,45 +35,45 @@ class ServiceSignal {
 class Services {
    public:
     template <typename Table, typename Bind>
-    static polyglue_status set(Attachment* attachment, std::uint32_t key, const Table& table, Bind bindNative, polyglue_service_key service) noexcept {
+    static Status set(Attachment* attachment, std::uint32_t key, const Table& table, Bind bindNative, abi::ServiceKey service) noexcept {
         if (attachment == nullptr) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         const auto scope = attachment->scope();
-        polyglue_token owner{};
+        abi::Token owner{};
         const auto bound = Provider::bind(attachment, &scope, key, &owner, table, bindNative);
 
-        if (bound != POLYGLUE_OK) {
+        if (bound != Status::Ok) {
             return bound;
         }
 
         const auto status = polyglue_service_set(service, owner);
         const auto released = polyglue_provider_release(owner);
-        return status != POLYGLUE_OK ? status : released;
+        return status != Status::Ok ? status : released;
     }
 
-    static polyglue_status observe(Attachment* attachment, std::uint32_t key, polyglue_service_key service, polyglue_token* observation) noexcept {
+    static Status observe(Attachment* attachment, std::uint32_t key, abi::ServiceKey service, abi::Token* observation) noexcept {
         if (attachment == nullptr || key == 0 || observation == nullptr) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         if (!attachment->onOwnerThread()) {
-            return POLYGLUE_INVALID_STATE;
+            return Status::InvalidState;
         }
 
         auto* signal = new (std::nothrow) ServiceSignal(attachment, key);
 
         if (signal == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         attachment->addPending();
-        polyglue_notification notification{signal, ServiceSignal::dispatch, ServiceSignal::destroy};
+        abi::Notification notification{signal, ServiceSignal::dispatch, ServiceSignal::destroy};
         *observation = {};
         const auto status = polyglue_service_observe(attachment->scope(), service, &notification, observation);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             delete signal;
             attachment->discardPending();
         }
@@ -81,13 +81,13 @@ class Services {
         return status;
     }
 
-    static polyglue_status contains(polyglue_service_key service, std::uint8_t* present) noexcept {
-        return present == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_contains(service, present);
+    static Status contains(abi::ServiceKey service, std::uint8_t* present) noexcept {
+        return present == nullptr ? Status::InvalidArgument : polyglue_service_contains(service, present);
     }
 
-    static polyglue_status get(polyglue_service_key service, polyglue_token* owner) noexcept {
+    static Status get(abi::ServiceKey service, abi::Token* owner) noexcept {
         if (owner == nullptr) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         *owner = {};

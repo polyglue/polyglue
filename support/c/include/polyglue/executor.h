@@ -30,6 +30,15 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_submit(polyglue_t
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using Task = polyglue_task;
+using Executor = polyglue_executor;
+inline constexpr auto maxExecutorNameBytes = POLYGLUE_MAX_EXECUTOR_NAME_BYTES;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

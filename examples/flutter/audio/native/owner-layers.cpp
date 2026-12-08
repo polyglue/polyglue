@@ -1,7 +1,7 @@
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
+#include <polyglue/status.hpp>
 
 #include "cpp-playback-owner.hpp"
 
@@ -10,14 +10,14 @@ namespace playback::flutter {
 // Sets the C++ layer in the shared playback owner slot and reports the C ABI status, because Dart calls it through FFI.
 class OwnerLayers {
    public:
-    static polyglue_status setCpp() noexcept {
+    static polyglue::Status setCpp() noexcept {
         try {
             polyglue::ServiceRegistry::set<::playback::PlaybackOwner>(std::make_shared<CppPlaybackOwner>());
-            return POLYGLUE_OK;
+            return polyglue::Status::Ok;
         } catch (const polyglue::RuntimeError& error) {
-            return polyglue::StatusCode::code(error.status());
+            return error.status();
         } catch (...) {
-            return POLYGLUE_PROVIDER_FAILED;
+            return polyglue::Status::ProviderFailed;
         }
     }
 };

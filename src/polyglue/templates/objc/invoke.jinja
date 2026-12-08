@@ -6,21 +6,21 @@
 {% set object_arguments = (operation.arguments | map(attribute="type") | selectattr("record") | list) + (operation.arguments | map(attribute="type") | selectattr("interface") | list) + (operation.arguments | map(attribute="type") | selectattr("temporal") | list) + (operation.arguments | map(attribute="type") | selectattr("uuid") | list) + (operation.arguments | map(attribute="type") | selectattr("cancellation") | list) + (operation.arguments | map(attribute="type") | selectattr("buffer") | list) %}
 {% if object_arguments or captured_args or (not object_result and operation.result.c_name != "void") %}
 if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) and not arg.type.optional_payload %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}{{ "result == nullptr" if not object_result and operation.result.c_name != "void" else "false" }}) {
-    polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
+    polyglue::ObjcBridge::check(::polyglue::Status::InvalidArgument, error);
     return {{ failure }};
 }
 {% endif %}
 {% if receiver == "lease" %}
 
 // A retained callback reads the owner it keeps, and a scoped or one-shot one calls through the lease it received.
-polyglue_token owner = lease;
+::polyglue::abi::Token owner = lease;
 
 if (storedOwner != nil && !polyglue::ObjcBridge::check([storedOwner readOwner:&owner], error)) {
     return {{ failure }};
 }
 {% elif receiver %}
 
-polyglue_token owner{};
+::polyglue::abi::Token owner{};
 const auto status = [storedOwner readOwner:&owner];
 
 if (!polyglue::ObjcBridge::check(status, error)) {
@@ -36,7 +36,7 @@ if (lent{{ loop.index }} == nil) {
     return {{ failure }};
 }
 
-polyglue_token lentOwner{{ loop.index }}{};
+::polyglue::abi::Token lentOwner{{ loop.index }}{};
 
 if (!polyglue::ObjcBridge::check([lent{{ loop.index }} readOwner:&lentOwner{{ loop.index }}], error)) {
     return {{ failure }};
@@ -45,19 +45,19 @@ if (!polyglue::ObjcBridge::check([lent{{ loop.index }} readOwner:&lentOwner{{ lo
 {% endfor %}
 {% if operation.result.optional_payload %}
 
-{{ operation.result.owned_name }} nativeResult{};
+{{ operation.result.owned_name | cpp_abi }} nativeResult{};
 {% elif object_result %}
 
-{{ operation.result.owned_name or operation.result.c_name }} result{};
+{{ (operation.result.owned_name or operation.result.c_name) | cpp_abi }} result{};
 {% elif operation.result.boolean or operation.result.nominal %}
 
-{{ operation.result.c_name }} nativeResult{};
+{{ operation.result.c_name | cpp_abi }} nativeResult{};
 {% endif %}
 {% if captured_args %}
 {% if operation.arguments | selectattr("type.interface") | list and not object_result and not operation.result.optional_payload and not operation.result.boolean and not operation.result.nominal %}
 
 {% endif %}
-polyglue::ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
+polyglue::ObjcValues capture(::polyglue::Status::InvalidArgument);
 {% endif %}
 {% set parts = namespace(items=(["owner"] if receiver else [])) %}
 {% for arg in operation.arguments %}
@@ -71,7 +71,7 @@ polyglue::ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
 {% set parts.items = parts.items + ["result"] %}
 {% endif %}
 {% set parts.items = parts.items + ["&details"] %}
-polyglue_error_details *details = nullptr;
+::polyglue::abi::ErrorDetails *details = nullptr;
 const auto invoked = {{ operation.function }}({{ parts.items | join(", ") }});
 {% if operation.result.data_ref %}
 return polyglue::ObjcBridge::check(invoked, details, error) ? polyglue::ObjcData::adopt(result) : nil;
@@ -85,7 +85,7 @@ if (!polyglue::ObjcBridge::check(invoked, details, error)) {
 }
 
 {% set native = "nativeResult" if operation.result.optional_payload else "result" %}
-const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&{{ native }}, {{ release }});
+const std::unique_ptr<{{ operation.result.owned_name | cpp_abi }}, decltype(&{{ release }})> owned(&{{ native }}, {{ release }});
 {% if operation.result.optional_payload %}
 *result = {{ to_objc(operation.result, native, profile) }};
 return YES;
@@ -113,12 +113,12 @@ return polyglue::ObjcBridge::check(invoked, details, error);
         @try {
 {{ invoke(operation, profile, captured_args, receiver) | trim | indent(12, first=true) }}
         } @catch (id) {
-            polyglue::ObjcBridge::check(POLYGLUE_PROVIDER_FAILED, error);
+            polyglue::ObjcBridge::check(::polyglue::Status::ProviderFailed, error);
         }
     } catch (const polyglue::RuntimeError& failure) {
-        polyglue::ObjcBridge::check(::polyglue::StatusCode::code(failure.status()), error);
+        polyglue::ObjcBridge::check(failure.status(), error);
     } catch (const std::bad_alloc&) {
-        polyglue::ObjcBridge::check(POLYGLUE_RESOURCE_EXHAUSTED, error);
+        polyglue::ObjcBridge::check(::polyglue::Status::ResourceExhausted, error);
     }
 
     return {{ "nil" if profile.returns_object(operation.result) else "NO" }};

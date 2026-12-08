@@ -24,7 +24,7 @@ def test_kotlin_enum_and_flags_lists_validate_every_element(tmp_path):
     assert "buffer.putInt(item.rawValue.toInt())" in arrays
     assert "Mode.fromRawValue(buffer.getInt())" in arrays
     assert "Access.fromBits(buffer.getInt().toUInt())" in arrays
-    assert "references.readScalarArray<demo_mode>(offset + 0, POLYGLUE_LIST_I32" in shim
+    assert "references.readScalarArray<demo_mode>(offset + 0, ::polyglue::abi::listI32" in shim
 
 
 def test_kotlin_constants_are_immutable_and_exact(tmp_path):
@@ -63,7 +63,7 @@ def test_kotlin_lists_of_records_references_and_optionals_cross_as_packed_bytes(
     assert "        reader.words()\n        val bytes = reader.bytes()\n        items.add(polyglueRead_demo_list_int32(bytes?.get(0)))" in lists
     assert "#include <polyglue/jni-record-lists.hpp>" in shim
     assert "class WordBridge {" in shim
-    assert "polyglue_jni::RecordLists::read<demo_tag>(references, index, snapshot, invalid, 5, slots.data(), slots.size(), read, value.items, value.count)" in shim
+    assert "polyglue::jni::RecordLists::read<demo_tag>(references, index, snapshot, invalid, 5, slots.data(), slots.size(), read, value.items, value.count)" in shim
     assert "const auto kept = polyglue_provider_retain(value.items[at], &token);" in shim
     assert "polyglue_provider_release(value.items[index]);" in shim
     assert shim.count("RecordLists::write(") >= 2

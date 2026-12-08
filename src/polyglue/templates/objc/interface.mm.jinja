@@ -60,7 +60,7 @@
         return nil;
     }
 
-    polyglue_token owner{};
+    ::polyglue::abi::Token owner{};
 
     if (!polyglue::ObjcBridge::check([((id<PolyGlueObjcOwned>)value).polyglueOwner readOwner:&owner], error)) {
         return nil;
@@ -68,14 +68,14 @@
 
     const auto supported = polyglue_provider_supports(owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
 
-    if (supported == POLYGLUE_INCOMPATIBLE_CONTRACT || !polyglue::ObjcBridge::check(supported, error)) {
+    if (supported == ::polyglue::Status::IncompatibleContract || !polyglue::ObjcBridge::check(supported, error)) {
         return nil;
     }
 
     return polyglue::ObjcInterface<{{ interface.c_name }}_table>::retain(owner);
 }
 {% endmacro %}
-{% macro table_value(chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}{% if chain | length > 1 %}, {{ table_value(chain[1:]) }}{% endif %}{% for operation in chain[0].operations %}, {{ ("provide_" ~ operation.function) | camel }}{% endfor %} }{% endmacro %}
+{% macro table_value(chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}{% if chain | length > 1 %}, {{ table_value(chain[1:]) }}{% endif %}{% for operation in chain[0].operations %}, {{ ("provide_" ~ operation.function) | camel }}{% endfor %} }{% endmacro %}
 {% if not call_only %}
 namespace polyglue {
 
@@ -112,15 +112,15 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% for operation in async_operations %}
 {% set result = operation.result %}
 {% set has_result = result.c_name != "void" %}
-{% set result_type = result.owned_name or result.c_name %}
+{% set result_type = (result.owned_name or result.c_name) | cpp_abi %}
     using {{ profile.completion_type(operation) }} = {{ profile.completion_block(operation) }};
 
-    {{ notes.attribute(note_key(operation) | string) }}static void POLYGLUE_CALL {{ ("deliver_" ~ operation.function) | camel }}(void *user, polyglue_status status{% if has_result %}, {{ result_type }} *result{% endif %}, const polyglue_error_details *details) {
+    {{ notes.attribute(note_key(operation) | string) }}static void POLYGLUE_CALL {{ ("deliver_" ~ operation.function) | camel }}(void *user, ::polyglue::Status status{% if has_result %}, {{ result_type }} *result{% endif %}, const ::polyglue::abi::ErrorDetails *details) {
         @autoreleasepool {
             {{ profile.completion_type(operation) }} completion = (__bridge_transfer {{ profile.completion_type(operation) }})user;
             NSError *error = nil;
             // The completion borrows the details, and the error keeps a copy of the operation, phase and message.
-            polyglue_error_details *published = nullptr;
+            ::polyglue::abi::ErrorDetails *published = nullptr;
             polyglue_error_details_copy(details, &published);
 {% if has_result %}
             {{ profile.type(result) }} value{};
@@ -131,7 +131,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% else %}
 {% if result.owned_name %}
 {% set release = "polyglue_value_clear" if result.value_kind else result.owned_name ~ "_clear" %}
-                const std::unique_ptr<{{ result.owned_name }}, decltype(&{{ release }})> owned(result, {{ release }});
+                const std::unique_ptr<{{ result.owned_name | cpp_abi }}, decltype(&{{ release }})> owned(result, {{ release }});
 {% endif %}
 
                 try {
@@ -146,12 +146,12 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
                         value = *result;
 {% endif %}
                     } @catch (id) {
-                        polyglue::ObjcBridge::check(POLYGLUE_INVALID_DESCRIPTOR, &error);
+                        polyglue::ObjcBridge::check(::polyglue::Status::InvalidDescriptor, &error);
                     }
                 } catch (const polyglue::RuntimeError& failure) {
-                    polyglue::ObjcBridge::check(::polyglue::StatusCode::code(failure.status()), &error);
+                    polyglue::ObjcBridge::check(failure.status(), &error);
                 } catch (const std::bad_alloc&) {
-                    polyglue::ObjcBridge::check(POLYGLUE_RESOURCE_EXHAUSTED, &error);
+                    polyglue::ObjcBridge::check(::polyglue::Status::ResourceExhausted, &error);
                 }
 {% endif %}
             }
@@ -165,47 +165,47 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
         }
     }
 
-    {{ notes.attribute(note_key(operation) | string) }}static BOOL {{ ("start_" ~ operation.function) | camel }}(PolyGlueObjcProvider *storedOwner{% for arg in operation.arguments %}, {{ profile.parameter_type(arg.type) }} arg{{ loop.index }}{% endfor %}, {{ profile.completion_type(operation) }} completion, polyglue_token *_Nullable operation, NSError *_Nullable *_Nullable error) {
+    {{ notes.attribute(note_key(operation) | string) }}static BOOL {{ ("start_" ~ operation.function) | camel }}(PolyGlueObjcProvider *storedOwner{% for arg in operation.arguments %}, {{ profile.parameter_type(arg.type) }} arg{{ loop.index }}{% endfor %}, {{ profile.completion_type(operation) }} completion, ::polyglue::abi::Token *_Nullable operation, NSError *_Nullable *_Nullable error) {
         try {
             @try {
 {% if profile.requires_objects(operation) %}
                 if ({% for arg in operation.arguments %}{% if profile.is_object(arg.type) and not arg.type.optional_payload %}arg{{ loop.index }} == nil || {% endif %}{% endfor %}false) {
-                    return polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
+                    return polyglue::ObjcBridge::check(::polyglue::Status::InvalidArgument, error);
                 }
 
 {% endif %}
-                polyglue_token owner{};
+                ::polyglue::abi::Token owner{};
 
                 if (!polyglue::ObjcBridge::check([storedOwner readOwner:&owner], error)) {
                     return NO;
                 }
 
-                polyglue_token context{};
+                ::polyglue::abi::Token context{};
 
                 if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
                     return NO;
                 }
 {% if operation.arguments | selectattr("type.owned_name") | list %}
 
-                polyglue::ObjcValues capture(POLYGLUE_INVALID_ARGUMENT);
+                polyglue::ObjcValues capture(::polyglue::Status::InvalidArgument);
 {% endif %}
                 void *user = (__bridge_retained void *)completion;
                 const auto status = {{ operation.async_prefix }}_start_completion_tracked(context, owner{% for arg in operation.arguments %}, {{ from_objc(arg.type, "arg" ~ loop.index) }}{% endfor %}, {{ ("deliver_" ~ operation.function) | camel }}, user, operation);
 
                 // A rejected start never runs the completion, so the block reference returns here.
-                if (status != POLYGLUE_OK) {
+                if (status != ::polyglue::Status::Ok) {
                     id rejected = (__bridge_transfer id)user;
                     (void)rejected;
                 }
 
                 return polyglue::ObjcBridge::check(status, error);
             } @catch (id) {
-                return polyglue::ObjcBridge::check(POLYGLUE_PROVIDER_FAILED, error);
+                return polyglue::ObjcBridge::check(::polyglue::Status::ProviderFailed, error);
             }
         } catch (const polyglue::RuntimeError& failure) {
-            return polyglue::ObjcBridge::check(::polyglue::StatusCode::code(failure.status()), error);
+            return polyglue::ObjcBridge::check(failure.status(), error);
         } catch (const std::bad_alloc&) {
-            return polyglue::ObjcBridge::check(POLYGLUE_RESOURCE_EXHAUSTED, error);
+            return polyglue::ObjcBridge::check(::polyglue::Status::ResourceExhausted, error);
         }
     }
 {% if not loop.last %}
@@ -263,7 +263,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {{ start_method(operation, profile) }} {{ notes.attribute(note_key(operation) | string) }}{
     {{ profile.completion_block(operation, "deliver") }} = [completion copy];
     NSError *error = nil;
-    polyglue_token operation{};
+    ::polyglue::abi::Token operation{};
 
     if (!polyglue::ObjcAsync<{{ interface.c_name }}_table>::{{ ("start_" ~ operation.function) | camel }}(storedOwner{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, deliver, &operation, &error)) {
 {% if operation.result.c_name != "void" %}
@@ -302,7 +302,7 @@ namespace polyglue {
 
 PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ object }}value, NSError **error) {
     if (value == nil) {
-        polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
+        polyglue::ObjcBridge::check(::polyglue::Status::InvalidArgument, error);
         return nil;
     }
 {% if call_only %}
@@ -322,14 +322,14 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
     }
 {% endfor %}
 
-    polyglue_token context{};
+    ::polyglue::abi::Token context{};
 
     if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
         return nil;
     }
 
     auto *cookie = (__bridge_retained void *)value;
-    polyglue_token token{};
+    ::polyglue::abi::Token token{};
     const auto status = {{ interface.c_name }}_bind(context, &polyglue::ObjcTable<{{ interface.c_name }}_table>::table, cookie, polyglue::ObjcBridge::destroyProvider, &token);
 
     if (!polyglue::ObjcBridge::check(status, error)) {
@@ -341,16 +341,16 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 {% endif %}
 }
 
-{{ object }}ObjcInterface<{{ interface.c_name }}_table>::adopt(polyglue_token owner) {
+{{ object }}ObjcInterface<{{ interface.c_name }}_table>::adopt(::polyglue::abi::Token owner) {
     PolyGlueObjcProvider *provider = [[PolyGlueObjcProvider alloc] initTakingOwner:owner];
     return [[{{ proxy }} alloc] initWithPolyglueOwner:provider];
 }
 
 // Native code lends an argument only for the call, so the proxy an Objective-C implementation receives retains its own reference.
-{{ object }}ObjcInterface<{{ interface.c_name }}_table>::retain(polyglue_token owner) {
-    polyglue_token retained{};
+{{ object }}ObjcInterface<{{ interface.c_name }}_table>::retain(::polyglue::abi::Token owner) {
+    ::polyglue::abi::Token retained{};
 
-    if (polyglue_provider_retain(owner, &retained) != POLYGLUE_OK) {
+    if (polyglue_provider_retain(owner, &retained) != ::polyglue::Status::Ok) {
         return nil;
     }
 
@@ -363,18 +363,18 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 {% if not call_only %}
 
 + (BOOL)set:(id<{{ name }}>)implementation error:(NSError **)error {
-    polyglue_token context{};
+    ::polyglue::abi::Token context{};
 
     if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
         return NO;
     }
 
     if (implementation == nil) {
-        return polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
+        return polyglue::ObjcBridge::check(::polyglue::Status::InvalidArgument, error);
     }
 
     auto *cookie = (__bridge_retained void *)implementation;
-    polyglue_token token{};
+    ::polyglue::abi::Token token{};
     const auto status = {{ interface.c_name }}_bind(context, &polyglue::ObjcTable<{{ interface.c_name }}_table>::table, cookie, polyglue::ObjcBridge::destroyProvider, &token);
 
     if (!polyglue::ObjcBridge::check(status, error)) {
@@ -393,7 +393,7 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 {% endif %}
 
 + ({{ object | trim }})getWithError:(NSError **)error {
-    polyglue_token token{};
+    ::polyglue::abi::Token token{};
 
     if (!polyglue::ObjcBridge::check(polyglue_service_get({{ interface.c_name }}_service_key(), &token), error)) {
         return nil;
@@ -417,7 +417,7 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 
 + (PolyGlueObjcServiceObservation *)observeOnQueue:(dispatch_queue_t)queue handler:(void (^)(void))handler error:(NSError **)error {
     if (queue == nil || handler == nil) {
-        polyglue::ObjcBridge::check(POLYGLUE_INVALID_ARGUMENT, error);
+        polyglue::ObjcBridge::check(::polyglue::Status::InvalidArgument, error);
         return nil;
     }
 
@@ -438,7 +438,7 @@ class {{ name }}Creator {
     }
 
    private:
-    static polyglue_status POLYGLUE_CALL create(polyglue_error_details **details) {
+    static ::polyglue::Status POLYGLUE_CALL create(::polyglue::abi::ErrorDetails **details) {
         return ObjcCreators::create(details, "{{ interface.identity }}", "{{ interface.implementation }}", @protocol({{ name }}), ^BOOL(id implementation, NSError **error) {
             return [{{ name }}Service set:implementation error:error];
         });

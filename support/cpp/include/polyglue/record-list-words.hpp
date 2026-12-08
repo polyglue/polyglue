@@ -23,7 +23,7 @@ class RecordListWords {
 
     // Reads the packed list in a byte value of a word call. The decoded elements and the bytes they borrow stay alive with the call's list views.
     template <typename Element, typename Read>
-    static polyglue_status read(const ByteValues* values, std::uint32_t index, ListViews& lists, polyglue_status invalid, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Read read, const Element*& items, std::uint64_t& count) noexcept {
+    static Status read(const ByteValues* values, std::uint32_t index, ListViews& lists, Status invalid, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Read read, const Element*& items, std::uint64_t& count) noexcept {
         if (values == nullptr || !values->has(index)) {
             return invalid;
         }
@@ -31,7 +31,7 @@ class RecordListWords {
         std::shared_ptr<void> owner;
         const auto status = decode<Element>(values->view(index), invalid, width, slots, slotCount, read, owner, items, count);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
@@ -40,44 +40,44 @@ class RecordListWords {
 
     // Packs a list into a byte value of a word call.
     template <typename Write>
-    static polyglue_status write(ByteValues* values, std::uint32_t index, std::uint64_t count, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Write write) noexcept {
+    static Status write(ByteValues* values, std::uint32_t index, std::uint64_t count, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Write write) noexcept {
         if (values == nullptr) {
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
         try {
             std::vector<std::uint8_t> packed;
             const auto encoded = encode(packed, count, width, slots, slotCount, write);
 
-            if (encoded != POLYGLUE_OK) {
+            if (encoded != Status::Ok) {
                 return encoded;
             }
 
-            polyglue_bytes_view output{};
+            abi::BytesView output{};
             const auto allocated = values->allocate(index, packed.size(), output);
 
-            if (allocated == POLYGLUE_OK && !packed.empty()) {
+            if (allocated == Status::Ok && !packed.empty()) {
                 std::memcpy(const_cast<std::uint8_t*>(output.data), packed.data(), packed.size());
             }
 
             return allocated;
         } catch (const std::bad_alloc&) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
     }
 
     // Decodes a packed list into elements that owner keeps alive together with their byte values.
     template <typename Element, typename Read>
-    static polyglue_status decode(polyglue_bytes_view packed, polyglue_status invalid, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Read read, std::shared_ptr<void>& owner, const Element*& items, std::uint64_t& count) noexcept {
+    static Status decode(abi::BytesView packed, Status invalid, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Read read, std::shared_ptr<void>& owner, const Element*& items, std::uint64_t& count) noexcept {
         try {
             return decodeElements<Element>(packed, invalid, width, slots, slotCount, read, owner, items, count);
         } catch (const std::bad_alloc&) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
     }
 
     template <typename Write>
-    static polyglue_status encode(std::vector<std::uint8_t>& packed, std::uint64_t count, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Write write) {
+    static Status encode(std::vector<std::uint8_t>& packed, std::uint64_t count, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Write write) {
         std::vector<std::uint64_t> words(width);
         append(packed, count);
 
@@ -86,12 +86,12 @@ class RecordListWords {
             auto values = slotCount == 0 ? nullptr : ByteValues::create(width);
 
             if (slotCount != 0 && !values) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return Status::ResourceExhausted;
             }
 
             const auto encoded = write(index, words.data(), values.get());
 
-            if (encoded != POLYGLUE_OK) {
+            if (encoded != Status::Ok) {
                 return encoded;
             }
 
@@ -110,12 +110,12 @@ class RecordListWords {
                 packed.insert(packed.end(), bytes.data, bytes.data + bytes.size);
             }
 
-            if (packed.size() > POLYGLUE_DEFAULT_MAX_VALUE_BYTES) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+            if (packed.size() > abi::defaultMaxValueBytes) {
+                return Status::ResourceExhausted;
             }
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
    private:
@@ -128,7 +128,7 @@ class RecordListWords {
 
     class Cursor {
        public:
-        explicit Cursor(polyglue_bytes_view bytes) noexcept : storedData(bytes.data), storedRemaining(bytes.size) {}
+        explicit Cursor(abi::BytesView bytes) noexcept : storedData(bytes.data), storedRemaining(bytes.size) {}
 
         bool word(std::uint64_t& value) noexcept {
             if (storedRemaining < 8) {
@@ -145,7 +145,7 @@ class RecordListWords {
             return true;
         }
 
-        bool bytes(std::uint64_t size, polyglue_bytes_view& value) noexcept {
+        bool bytes(std::uint64_t size, abi::BytesView& value) noexcept {
             if (size > storedRemaining) {
                 return false;
             }
@@ -170,7 +170,7 @@ class RecordListWords {
     };
 
     template <typename Element, typename Read>
-    static polyglue_status decodeElements(polyglue_bytes_view packed, polyglue_status invalid, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Read read, std::shared_ptr<void>& owner, const Element*& items, std::uint64_t& count) {
+    static Status decodeElements(abi::BytesView packed, Status invalid, std::uint32_t width, const std::uint32_t* slots, std::size_t slotCount, Read read, std::shared_ptr<void>& owner, const Element*& items, std::uint64_t& count) {
         Cursor cursor(packed);
         std::uint64_t total = 0;
 
@@ -192,12 +192,12 @@ class RecordListWords {
             auto values = slotCount == 0 ? nullptr : ByteValues::create(width);
 
             if (slotCount != 0 && !values) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+                return Status::ResourceExhausted;
             }
 
             for (std::size_t slot = 0; slot < slotCount; ++slot) {
                 std::uint64_t size = 0;
-                polyglue_bytes_view bytes{};
+                abi::BytesView bytes{};
 
                 if (!cursor.word(size)) {
                     return invalid;
@@ -212,11 +212,11 @@ class RecordListWords {
                 }
 
                 // A slot starts at any byte offset in the packed value, so it gets its own allocation and an array inside it keeps the alignment of its element type.
-                polyglue_bytes_view copy{};
+                abi::BytesView copy{};
                 const auto allocated = values->allocate(slots[slot], size, copy);
 
-                if (allocated != POLYGLUE_OK) {
-                    return allocated == POLYGLUE_RESOURCE_EXHAUSTED ? allocated : invalid;
+                if (allocated != Status::Ok) {
+                    return allocated == Status::ResourceExhausted ? allocated : invalid;
                 }
 
                 if (size != 0) {
@@ -227,7 +227,7 @@ class RecordListWords {
             auto lists = std::make_unique<ListViews>(values.get());
             const auto decoded = read(words.data(), static_cast<const ByteValues*>(values.get()), *lists, invalid, storage->items[static_cast<std::size_t>(index)]);
 
-            if (decoded != POLYGLUE_OK) {
+            if (decoded != Status::Ok) {
                 return decoded;
             }
 
@@ -242,7 +242,7 @@ class RecordListWords {
         items = total == 0 ? nullptr : storage->items.data();
         count = total;
         owner = std::move(storage);
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     static void append(std::vector<std::uint8_t>& packed, std::uint64_t word) {

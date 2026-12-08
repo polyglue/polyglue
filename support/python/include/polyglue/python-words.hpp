@@ -57,7 +57,7 @@ class Words {
         return list;
     }
 
-    static bool readToken(PyObject* tuple, polyglue_token& token) noexcept {
+    static bool readToken(PyObject* tuple, abi::Token& token) noexcept {
         std::uint64_t words[4]{};
 
         if (!PyTuple_Check(tuple) || PyTuple_GET_SIZE(tuple) != 4) {
@@ -79,7 +79,7 @@ class Words {
         return true;
     }
 
-    static Ref token(const polyglue_token& token) noexcept {
+    static Ref token(const abi::Token& token) noexcept {
         return Ref::steal(Py_BuildValue("(KKKK)", static_cast<unsigned long long>(token.origin[0]), static_cast<unsigned long long>(token.origin[1]), static_cast<unsigned long long>(token.context), static_cast<unsigned long long>(token.ticket)));
     }
 
@@ -112,9 +112,9 @@ class Words {
                 return false;
             }
 
-            const polyglue_bytes_view view{reinterpret_cast<const std::uint8_t*>(data), static_cast<std::uint64_t>(size)};
+            const abi::BytesView view{reinterpret_cast<const std::uint8_t*>(data), static_cast<std::uint64_t>(size)};
 
-            if (values->borrow(index, view) != POLYGLUE_OK) {
+            if (values->borrow(index, view) != Status::Ok) {
                 PyErr_SetString(PyExc_ValueError, "A PolyGlue byte slot exceeds the value limits");
                 return false;
             }
@@ -145,9 +145,9 @@ class Words {
                 return false;
             }
 
-            polyglue_bytes_view output{};
+            abi::BytesView output{};
 
-            if (values->allocate(index, static_cast<std::uint64_t>(size), output) != POLYGLUE_OK) {
+            if (values->allocate(index, static_cast<std::uint64_t>(size), output) != Status::Ok) {
                 PyErr_SetString(PyExc_ValueError, "A PolyGlue byte slot exceeds the value limits");
                 return false;
             }

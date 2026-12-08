@@ -1,13 +1,13 @@
 #pragma once
 
-#import <polyglue/objc-data.h>
 #include <polyglue/data.h>
+#import <polyglue/objc-data.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
 @interface PolyGlueObjcData ()
-- (instancetype)initTakingToken:(polyglue_token)token;
-- (polyglue_token)token;
+- (instancetype)initTakingToken:(polyglue::abi::Token)token;
+- (polyglue::abi::Token)token;
 @end
 
 namespace polyglue {
@@ -15,10 +15,10 @@ namespace polyglue {
 // A DataRef crosses as the C token of a data object. A borrowed token is retained, and an owned result is adopted.
 class ObjcData {
    public:
-    static PolyGlueObjcData *_Nullable retain(polyglue_token token);
-    static PolyGlueObjcData *adopt(polyglue_token token);
-    static polyglue_status POLYGLUE_CALL read(void *cookie, polyglue_bytes_view view);
-    static polyglue_status POLYGLUE_CALL write(void *cookie, polyglue_mutable_bytes_view view);
+    static PolyGlueObjcData *_Nullable retain(abi::Token token);
+    static PolyGlueObjcData *adopt(abi::Token token);
+    static Status POLYGLUE_CALL read(void *cookie, abi::BytesView view);
+    static Status POLYGLUE_CALL write(void *cookie, abi::MutableBytesView view);
 };
 
 }  // namespace polyglue

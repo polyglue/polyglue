@@ -32,9 +32,9 @@ def test_dart_async_providers_queue_native_operations_for_the_isolate_event_loop
     assert "case 2:\n                await provider.rest();\n                return;" in start
     assert "case 3:" not in start
     assert "polyglueModuleBridge.setService('polyglue_dart_service_set_courier_warehouse', dispatchWarehouse(provider), startWarehouse(provider));" in library
-    assert "auto job = polyglue_dart::Job::create(0, completion, execution, 1, true, 2, true, finishCourierWarehouseFetch);" in bridge
-    assert "return static_cast<const polyglue_dart::Provider*>(cookie)->enqueue(std::move(job));" in bridge
-    assert "return courier_warehouse_fetch_fail(job.completion(), polyglue_dart::Job::terminal(status));" in bridge
+    assert "auto job = polyglue::dart::Job::create(0, completion, execution, 1, true, 2, true, finishCourierWarehouseFetch);" in bridge
+    assert "return static_cast<const polyglue::dart::Provider*>(cookie)->enqueue(std::move(job));" in bridge
+    assert "return courier_warehouse_fetch_fail(job.completion(), polyglue::dart::Job::terminal(status));" in bridge
     assert "const auto completed = courier_warehouse_fetch_complete(job.completion(), value);" in bridge
     assert "return courier_warehouse_rest_complete(job.completion());" in bridge
     assert "polyglue_dart_service_set_courier_warehouse" in bridge
@@ -48,7 +48,7 @@ def test_dart_async_providers_release_transferred_results_and_mark_tagged_result
     bridge = (tmp_path / "dart/demo-dart.cpp").read_text(encoding="utf-8")
 
     assert "final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);\n                final value = await provider.open();\n                polyglueWriteTicket(polyglueExchange, value, output, 0);" in adapter
-    assert "const auto released = polyglue_provider_release(value);\n        return completed != POLYGLUE_OK ? completed : released;" in bridge
+    assert "const auto released = polyglue_provider_release(value);\n        return completed != ::polyglue::Status::Ok ? completed : released;" in bridge
     assert bridge.count("job->output()[0] = 2;") == 2
 
 

@@ -1,12 +1,11 @@
 #ifndef POLYGLUE_EXAMPLE_CPP_CATALOG_HPP
 #define POLYGLUE_EXAMPLE_CPP_CATALOG_HPP
 
-#include <polyglue/runtime-error.hpp>
-#include <polyglue/status-code.hpp>
-
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
 #include <vector>
 
 #include "catalog.hpp"
@@ -46,7 +45,7 @@ class CppCatalog final : public Catalog {
         try {
             return source->count({undeclared});
         } catch (const polyglue::RuntimeError& error) {
-            return -static_cast<int32_t>(polyglue::StatusCode::code(error.status()));
+            return -static_cast<int32_t>(error.status());
         }
     }
 };

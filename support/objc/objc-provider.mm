@@ -4,10 +4,10 @@
 #include <cstdlib>
 
 @implementation PolyGlueObjcProvider {
-    polyglue_token storedOwner;
+    polyglue::abi::Token storedOwner;
 }
 
-- (instancetype)initTakingOwner:(polyglue_token)owner {
+- (instancetype)initTakingOwner:(polyglue::abi::Token)owner {
     self = [super init];
     if (self != nil) {
         storedOwner = owner;
@@ -16,28 +16,28 @@
     return self;
 }
 
-- (polyglue_status)readOwner:(polyglue_token *)owner {
+- (polyglue::Status)readOwner:(polyglue::abi::Token *)owner {
     @synchronized(self) {
         *owner = storedOwner;
     }
 
-    return owner->ticket == 0 ? POLYGLUE_STALE_HANDLE : POLYGLUE_OK;
+    return owner->ticket == 0 ? polyglue::Status::StaleHandle : polyglue::Status::Ok;
 }
 
-- (polyglue_status)releaseOwner {
-    polyglue_token owner{};
+- (polyglue::Status)releaseOwner {
+    polyglue::abi::Token owner{};
     @synchronized(self) {
         owner = storedOwner;
         storedOwner = {};
     }
 
-    return owner.ticket == 0 ? POLYGLUE_OK : polyglue_provider_release(owner);
+    return owner.ticket == 0 ? polyglue::Status::Ok : polyglue_provider_release(owner);
 }
 
 - (void)dealloc {
     const auto status = [self releaseOwner];
 
-    if (status != POLYGLUE_OK) {
+    if (status != polyglue::Status::Ok) {
         std::abort();
     }
 }

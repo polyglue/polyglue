@@ -126,7 +126,7 @@ def test_objc_call_only_interfaces_are_classes_with_static_operations(tmp_path):
     assert "@protocol GreetingsListener <NSObject>" in listener and "+ (BOOL)set:(id<GreetingsListener>)implementation" in listener
     assert "greetings_listener_bind(context, &polyglue::ObjcTable<greetings_listener_table>::table" in listener_source
     assert "@interface GreetingsGreeter ()" in private and "@interface GreetingsListener ()" not in private
-    assert "static id<GreetingsListener> _Nullable adopt(polyglue_token owner);" in (objc / "records-private.h").read_text(encoding="utf-8")
+    assert "static id<GreetingsListener> _Nullable adopt(::polyglue::abi::Token owner);" in (objc / "records-private.h").read_text(encoding="utf-8")
     assert 'exclude header "interfaces-private.h"' in (objc / "module.modulemap").read_text(encoding="utf-8")
 
 
@@ -195,7 +195,7 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert "    announce(listener: Listener, name: string): number;" in types
     assert "polyglue_wasm_static_greetings_greeter_create(std::uint32_t arguments, std::uint32_t result, std::uint32_t inputHandle, std::uint32_t outputHandle, polyglue_error_details** details) {" in glue
     assert "const auto status = greetings_greeter_create(argument1, &value, details);" in glue
-    assert "polyglue_wasm::Services::lend(key, WordBridge::greetings_listener_wasm_table, greetings_listener_bind, output);" in glue
+    assert "polyglue::wasm::Services::lend(key, WordBridge::greetings_listener_wasm_table, greetings_listener_bind, output);" in glue
     assert "polyglue_wasm_service_set_greetings_greeter" not in glue and "greetings_greeter_wasm_table" not in glue
 
 

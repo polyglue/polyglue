@@ -27,7 +27,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_provider_release(s
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_provider_retain(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket, polyglue_token* retained) {
-    return retained == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_retain({{originLow, originHigh}, context, ticket}, retained);
+    return retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_retain({{originLow, originHigh}, context, ticket}, retained);
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_observation_close(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
@@ -53,5 +53,5 @@ extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_error_details_destroy(polyglu
 
 // Publishes what a JavaScript implementation reported for its failure into the native caller's details.
 extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_error_details_report(polyglue_error_details** details, polyglue_status status, const std::uint8_t* phase, std::uint32_t phaseSize, const std::uint8_t* message, std::uint32_t messageSize) {
-    polyglue_error_details_publish(details, status, polyglue_bytes_view{nullptr, 0}, polyglue_bytes_view{phase, phaseSize}, polyglue_bytes_view{message, messageSize});
+    polyglue_error_details_publish(details, status, polyglue::abi::BytesView{nullptr, 0}, polyglue::abi::BytesView{phase, phaseSize}, polyglue::abi::BytesView{message, messageSize});
 }

@@ -13,41 +13,41 @@ namespace polyglue::jni {
 
 class AsyncConsumer {
    public:
-    using Deliver = polyglue_status (*)(AsyncConsumer&, JNIEnv*, polyglue_token, polyglue_error_details**) noexcept;
+    using Deliver = Status (*)(AsyncConsumer&, JNIEnv*, abi::Token, abi::ErrorDetails**) noexcept;
 
-    static polyglue_status create(JNIEnv* env, jobject consumer, Deliver deliver, AsyncConsumer*& result) noexcept;
-    static polyglue_status drain(JNIEnv* env) noexcept;
+    static Status create(JNIEnv* env, jobject consumer, Deliver deliver, AsyncConsumer*& result) noexcept;
+    static Status drain(JNIEnv* env) noexcept;
     static void discard(JNIEnv* env, AsyncConsumer* consumer) noexcept;
-    static polyglue_status watch(JNIEnv* env, AsyncConsumer* consumer, polyglue_token operation) noexcept;
+    static Status watch(JNIEnv* env, AsyncConsumer* consumer, abi::Token operation) noexcept;
 
     template <std::size_t Width, typename Copy>
-    polyglue_status materialize(JNIEnv* env, const std::array<jlong, Width>& words, jsize byteSlots, Copy copy) noexcept {
+    Status materialize(JNIEnv* env, const std::array<jlong, Width>& words, jsize byteSlots, Copy copy) noexcept {
         const auto values = env->NewLongArray(static_cast<jsize>(Width));
 
         if (values == nullptr) {
             env->ExceptionClear();
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         const auto bytes = ByteArrays::create(env, byteSlots);
-        polyglue_status status = POLYGLUE_RESOURCE_EXHAUSTED;
+        Status status = Status::ResourceExhausted;
 
         if (byteSlots == 0 || bytes != nullptr) {
             ByteArrays output(env, bytes);
             status = copy(output);
 
-            if (status == POLYGLUE_OK) {
+            if (status == Status::Ok) {
                 if (Values::write(env, values, words)) {
-                    status = static_cast<polyglue_status>(env->CallIntMethod(storedRoot, storedMaterialize, values, bytes));
+                    status = static_cast<Status>(env->CallIntMethod(storedRoot, storedMaterialize, values, bytes));
                 } else {
-                    status = POLYGLUE_RESOURCE_EXHAUSTED;
+                    status = Status::ResourceExhausted;
                 }
             }
         }
 
         if (env->ExceptionCheck()) {
             env->ExceptionClear();
-            status = POLYGLUE_RESOURCE_EXHAUSTED;
+            status = Status::ResourceExhausted;
         }
 
         env->DeleteLocalRef(bytes);
@@ -68,7 +68,7 @@ class AsyncConsumer {
     jmethodID storedMaterialize;
     jmethodID storedComplete;
     Deliver storedDeliver;
-    polyglue_token storedOperation{};
+    abi::Token storedOperation{};
     bool notified = false;
     AsyncConsumer* storedNext = nullptr;
     inline static std::atomic<AsyncConsumer*> deferred{nullptr};

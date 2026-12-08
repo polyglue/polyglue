@@ -15,15 +15,15 @@ class Creation {
     // One generated declaration, constructed while the app binary loads. A declaration that cannot be recorded leaves its service without one, so its first call fails with MissingService.
     class Declaration {
        public:
-        Declaration(polyglue_service_key key, std::uint32_t language, const char* implementation) noexcept;
+        Declaration(abi::ServiceKey key, std::uint32_t language, const char* implementation) noexcept;
     };
 
-    static polyglue_status bind() noexcept;
+    static Status bind() noexcept;
 
    private:
-    static polyglue_status POLYGLUE_CALL createJavaScript(void* host, polyglue_service_key key, polyglue_bytes_view implementation, polyglue_error_details** details);
+    static Status POLYGLUE_CALL createJavaScript(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details);
 
-    static polyglue_status POLYGLUE_CALL createDart(void* host, polyglue_service_key key, polyglue_bytes_view implementation, polyglue_error_details** details);
+    static Status POLYGLUE_CALL createDart(void* host, abi::ServiceKey key, abi::BytesView implementation, abi::ErrorDetails** details);
 };
 
 }  // namespace polyglue::wasm

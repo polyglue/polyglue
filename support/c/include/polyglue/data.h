@@ -39,6 +39,17 @@ static inline void polyglue_data_clear(polyglue_token* owner) {
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using MutableBytesView = polyglue_mutable_bytes_view;
+using DataDeleter = polyglue_data_deleter;
+using DataReader = polyglue_data_reader;
+using DataWriter = polyglue_data_writer;
+inline constexpr auto maxOwnedBufferBytes = POLYGLUE_MAX_OWNED_BUFFER_BYTES;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

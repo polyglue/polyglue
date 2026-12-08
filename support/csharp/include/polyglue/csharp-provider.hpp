@@ -25,11 +25,11 @@ class Provider {
     }
 
     // A failure of the C# implementation names this operation in the error details the caller reads.
-    polyglue_status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, polyglue_error_details** details, std::string_view operationName) const noexcept {
+    Status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, abi::ErrorDetails** details, std::string_view operationName) const noexcept {
         const auto status = Host::dispatch(storedKey, operation, input.data(), inputValues, output.data(), outputValues);
 
-        if (status != POLYGLUE_OK) {
-            const polyglue_bytes_view name{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()};
+        if (status != Status::Ok) {
+            const abi::BytesView name{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()};
             polyglue_error_details_publish(details, status, name, polyglue_error_text("provider"), polyglue_error_text("The C# implementation failed"));
         }
 
@@ -37,41 +37,41 @@ class Provider {
     }
 
     // Hands an async operation to the C# implementation. A job C# did not take ends here, with CANCELLED when the caller already cancelled it, so the operation always settles.
-    polyglue_status start(std::uint32_t operation, std::span<const std::uint64_t> input, const detail::ByteValues* inputValues, Job* job) const noexcept {
+    Status start(std::uint32_t operation, std::span<const std::uint64_t> input, const detail::ByteValues* inputValues, Job* job) const noexcept {
         if (job == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         if (job->cancelled()) {
-            (void)Job::end(job, POLYGLUE_CANCELLED);
-            return POLYGLUE_OK;
+            (void)Job::end(job, Status::Cancelled);
+            return Status::Ok;
         }
 
         const auto started = Host::start(storedKey, operation, input.data(), inputValues, job);
 
-        if (started != POLYGLUE_OK) {
+        if (started != Status::Ok) {
             (void)Job::end(job, started);
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
     // Binds a managed implementation on the process runtime. Native code owns the key from here on, so every failure frees the managed handle too.
     template <typename Table, typename Bind>
-    static polyglue_status bind(std::intptr_t key, polyglue_token* output, const Table& table, Bind bindNative) noexcept {
+    static Status bind(std::intptr_t key, abi::Token* output, const Table& table, Bind bindNative) noexcept {
         if (key == 0) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         if (output == nullptr) {
             Host::release(key);
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
-        polyglue_token context{};
+        abi::Token context{};
         const auto runtime = polyglue_runtime_context(&context);
 
-        if (runtime != POLYGLUE_OK) {
+        if (runtime != Status::Ok) {
             Host::release(key);
             return runtime;
         }
@@ -80,13 +80,13 @@ class Provider {
 
         if (provider == nullptr) {
             Host::release(key);
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         *output = {};
         const auto status = bindNative(context, &table, provider, Provider::destroy, output);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             delete provider;
             Host::release(key);
         }
@@ -96,17 +96,17 @@ class Provider {
 
     // Puts a managed implementation in a service slot. The slot keeps its own reference, so the bound owner is released here.
     template <typename Table, typename Bind>
-    static polyglue_status set(std::intptr_t key, const Table& table, Bind bindNative, polyglue_service_key service) noexcept {
-        polyglue_token owner{};
+    static Status set(std::intptr_t key, const Table& table, Bind bindNative, abi::ServiceKey service) noexcept {
+        abi::Token owner{};
         const auto bound = bind(key, &owner, table, bindNative);
 
-        if (bound != POLYGLUE_OK) {
+        if (bound != Status::Ok) {
             return bound;
         }
 
         const auto status = polyglue_service_set(service, owner);
         const auto released = polyglue_provider_release(owner);
-        return status != POLYGLUE_OK ? status : released;
+        return status != Status::Ok ? status : released;
     }
 
    private:

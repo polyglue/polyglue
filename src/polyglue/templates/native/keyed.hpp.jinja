@@ -1,9 +1,9 @@
 {% set key = keyed.set_key %}
 {% set value = keyed.map_value %}
-{% set item = keyed.c_name ~ "_entry" if value else key.c_name %}
+{% set item = keyed.c_name ~ "_entry" if value else key.c_name | cpp_abi %}
 template <>
-struct Conversion<{{ keyed.c_name }}> {
-    static {{ keyed.c_name }} toNative(const {{ qualified(keyed) }}& value, ::polyglue::detail::ListValue& listValues{% if keyed.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
+struct Conversion<{{ keyed.c_name | cpp_abi }}> {
+    static {{ keyed.c_name | cpp_abi }} toNative(const {{ qualified(keyed) }}& value, ::polyglue::detail::ListValue& listValues{% if keyed.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
         // clang-format off
     {% if value %}
         const auto view = listValues.viewNominal<{{ item }}>(value, [&](const auto& entry) { return {{ item }}{ {{ to_c(key, "entry.first") }}, {{ to_c(value, "entry.second") }} }; });
@@ -16,7 +16,7 @@ struct Conversion<{{ keyed.c_name }}> {
 
     {% for owned in (false, true) %}
     // A duplicate key cannot pass the C boundary check, so a failed insertion means the descriptor changed after it.
-    static {{ qualified(keyed) }} {{ "fromOwned" if owned else "fromNative" }}(const {{ keyed.owned_name if owned else keyed.c_name }}& value) {
+    static {{ qualified(keyed) }} {{ "fromOwned" if owned else "fromNative" }}(const {{ (keyed.owned_name if owned else keyed.c_name) | cpp_abi }}& value) {
         {{ qualified(keyed) }} result;
 
         for (uint64_t index = 0; index < value.count; ++index) {

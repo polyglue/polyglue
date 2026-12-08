@@ -33,12 +33,12 @@ def test_kotlin_and_java_bindings_create_the_named_class_and_declare_it_in_the_j
     binding = text(kotlin, "ClockBinding.kt")
     glue = text(kotlin, "shop-kotlin.cpp")
     assert "    @JvmStatic\n    fun createImplementation() {\n        val implementation = app.KotlinClock()\n        set(implementation, implementation)\n" in binding
-    assert 'const polyglue_jni::Creators::Declaration shopClockCreator{shop_clock_service_key(), POLYGLUE_SERVICE_LANGUAGE_KOTLIN, "app.KotlinClock", "app/shop/ClockBinding"};' in glue
+    assert 'const polyglue::jni::Creators::Declaration shopClockCreator{shop_clock_service_key(), ::polyglue::abi::serviceLanguageKotlin, "app.KotlinClock", "app/shop/ClockBinding"};' in glue
 
     source = SOURCE.replace('@kotlin.implementation("app.KotlinClock")\n', "").replace("    async later(by: int64): int64;\n", "")
     java = generate(tmp_path / "java", source, "java")
     assert "    static void createImplementation() {\n        new ClockBinding().set(new app.JavaLedger());\n" in text(java, "ClockBinding.java")
-    assert 'POLYGLUE_SERVICE_LANGUAGE_JAVA, "app.JavaLedger", "app/shop/ClockBinding"};' in text(java, "shop-java.cpp")
+    assert '::polyglue::abi::serviceLanguageJava, "app.JavaLedger", "app/shop/ClockBinding"};' in text(java, "shop-java.cpp")
 
     plain = generate(tmp_path / "plain", source.replace('@java.implementation("app.JavaLedger")\n', ""), "java")
     assert "createImplementation" not in text(plain, "ClockBinding.java") and "Creators::Declaration" not in text(plain, "shop-java.cpp")
@@ -64,15 +64,15 @@ def test_csharp_and_python_bindings_create_the_named_class_on_first_use(tmp_path
     services = text(csharp, "PolyGlueServices.cs")
     assert "#pragma warning disable CA2255" in services and "[global::System.Runtime.CompilerServices.ModuleInitializer]" in services
     assert 'PolyGlueCreators.Declare("shop.Clock", "App.ShopClock", static () => ServiceRegistry.Set<Clock>(new global::App.ShopClock()));' in services and "PolyGlueSlot<Clock>.Service = ClockService.Instance;" in services
-    assert 'const polyglue_csharp::Declaration shopClockCreator{shop_clock_service_key(), "App.ShopClock"};' in text(csharp, "shop-csharp.cpp")
+    assert 'const polyglue::csharp::Declaration shopClockCreator{shop_clock_service_key(), "App.ShopClock"};' in text(csharp, "shop-csharp.cpp")
 
     plain = generate(tmp_path / "plain", "interface Clock { now(): int64; }\n", "csharp")
     assert "PolyGlueCreators" not in text(plain, "PolyGlueServices.cs") and "Declaration" not in text(plain, "shop-csharp.cpp")
 
     python = generate(tmp_path / "python", '@python.implementation("app.services.ShopClock")\ninterface Clock { now(): int64; }\n', "python")
     glue = text(python, "shop-python.cpp")
-    assert 'return polyglue_python::Creators::create("shop.Clock", "app.services.ShopClock", "shop.bindings", "Clock", false, details);' in glue
-    assert 'polyglue_python::Creators::declare(shop_clock_service_key(), "app.services.ShopClock", Creation::createShopClock);' in glue and "const bool Creation::declared = Creation::declare();" in glue
+    assert 'return polyglue::python::Creators::create("shop.Clock", "app.services.ShopClock", "shop.bindings", "Clock", false, details);' in glue
+    assert 'polyglue::python::Creators::declare(shop_clock_service_key(), "app.services.ShopClock", Creation::createShopClock);' in glue and "const bool Creation::declared = Creation::declare();" in glue
 
 
 def app_package(tmp_path) -> None:
@@ -98,7 +98,7 @@ def test_javascript_and_dart_bindings_create_the_named_class_on_first_use(tmp_pa
     module = text(tmp_path / "javascript/wasm", "shop.mjs")
     assert 'import * as polyglueImplementations from "./shop-services.mjs";' in module
     assert 'declareCreator("shop.Clock", () => ServiceRegistry.set(Clock, new (implementationClass(polyglueImplementations, "./shop-services.mjs", "JsClock", "shop.Clock"))()));' in module
-    assert 'const polyglue_wasm::Creation::Declaration shopClockCreator{shop_clock_service_key(), POLYGLUE_SERVICE_LANGUAGE_JAVASCRIPT, "JsClock"};' in text(tmp_path / "javascript/wasm", "shop-wasm.cpp")
+    assert 'const polyglue::wasm::Creation::Declaration shopClockCreator{shop_clock_service_key(), ::polyglue::abi::serviceLanguageJavascript, "JsClock"};' in text(tmp_path / "javascript/wasm", "shop-wasm.cpp")
 
     source = '@dart.implementation("DartClock")\ninterface Clock { now(): int64; async later(by: int64): int64; }\n'
     dart = web_module(tmp_path / "dart", source, "  dart: {implementations: app/lib/services.dart}\n")
@@ -108,7 +108,7 @@ def test_javascript_and_dart_bindings_create_the_named_class_on_first_use(tmp_pa
     assert "    bridge.offerService<Clock>('polyglue_dart_service_offer_shop_clock', 'shop.Clock', 'DartClock', polyglue_implementations.DartClock.new, dispatchClock, startClock);" in registry
     assert "  shop_app:\n    path: ../../app\n" in (tmp_path / "dart/out/dart/pubspec.yaml").read_text(encoding="utf-8")
     glue = text(tmp_path / "dart/out", "shop-dart.cpp")
-    assert 'const polyglue_dart::Creators::Declaration shopClockCreator{shop_clock_service_key(), "DartClock"};' in glue and "polyglue_dart::Creators::offer(attachment, key," in glue
+    assert 'const polyglue::dart::Creators::Declaration shopClockCreator{shop_clock_service_key(), "DartClock"};' in glue and "polyglue::dart::Creators::offer(attachment, key," in glue
 
     # Dart Web runs on the WebAssembly instance, so the web glue declares the Dart class and the web module declares how Dart creates it.
     web = web_module(tmp_path / "web", source.replace(" async later(by: int64): int64;", ""), "  dart: {implementations: app/lib/services.dart, web: true}\n  wasm: {}\n")
@@ -116,7 +116,7 @@ def test_javascript_and_dart_bindings_create_the_named_class_on_first_use(tmp_pa
     registry = (tmp_path / "web/dart/dart/lib/src/web/service_registry.dart").read_text(encoding="utf-8")
     assert "        bridge.declareCreator('shop.Clock', () => ServiceRegistry.set<Clock>(polyglue_implementations.DartClock()));" in registry
     web.generate("wasm", tmp_path / "web/wasm")
-    assert 'POLYGLUE_SERVICE_LANGUAGE_DART, "DartClock"};' in text(tmp_path / "web/wasm", "shop-wasm.cpp")
+    assert '::polyglue::abi::serviceLanguageDart, "DartClock"};' in text(tmp_path / "web/wasm", "shop-wasm.cpp")
 
 
 def test_javascript_and_dart_implementations_need_their_library(tmp_path):

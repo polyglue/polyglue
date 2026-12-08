@@ -12,7 +12,7 @@ namespace polyglue {
 
 struct ServiceKey {
     std::string identity;
-    polyglue_contract_id contract{};
+    abi::ContractId contract{};
     std::uint32_t tableSize = 0;
 
     bool sameContract(const ServiceKey& other) const noexcept {

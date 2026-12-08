@@ -8,7 +8,7 @@ using polyglue::TicketKind;
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_source_create(polyglue_token context, polyglue_token* source) {
     if (!AbiBoundary::emptyTokenOutput(source)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return AbiBoundary::callRuntime(&Runtime::createCancellation, context, *source);
@@ -16,7 +16,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_source_create(polyglue_
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_source_token(polyglue_token source, polyglue_token* token) {
     if (!AbiBoundary::emptyTokenOutput(token)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return AbiBoundary::callRuntime(&Runtime::retainCancellation, source, TicketKind::cancelSource, *token);
@@ -32,7 +32,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_source_release(polyglue
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_retain(polyglue_token token, polyglue_token* retained) {
     if (!AbiBoundary::emptyTokenOutput(retained)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return AbiBoundary::callRuntime(&Runtime::retainCancellation, token, TicketKind::cancelToken, *retained);
@@ -40,7 +40,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_retain(polyglue_t
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_requested(polyglue_token token, uint8_t* requested) {
     if (!AbiBoundary::aligned(requested)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *requested = 0;
@@ -49,11 +49,11 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_requested(polyglu
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_cancel_token_subscribe(polyglue_token token, polyglue_notification* notification, polyglue_token* observer) {
     if (!AbiBoundary::aligned(observer) || AbiBoundary::overlaps(observer, sizeof(*observer), notification, sizeof(*notification)) || !AbiBoundary::emptyTokenOutput(observer)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     if (!AbiBoundary::validNotification(notification)) {
-        return POLYGLUE_INVALID_DESCRIPTOR;
+        return polyglue::Status::InvalidDescriptor;
     }
 
     return AbiBoundary::callRuntime(&Runtime::subscribeCancellation, token, *notification, *observer);

@@ -2,7 +2,6 @@
 #define POLYGLUE_ASYNC_FUTURE_HPP
 
 #include <polyglue/async.h>
-#include <polyglue/status-code.hpp>
 
 #include <atomic>
 #include <coroutine>
@@ -12,6 +11,7 @@
 #include <optional>
 #include <polyglue/error-details-abi.hpp>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
 #include <type_traits>
 #include <utility>
 
@@ -54,7 +54,7 @@ class Future {
             return Status::InvalidState;
         }
 
-        const auto status = StatusCode::from(polyglue_async_cancel(operation));
+        const auto status = polyglue_async_cancel(operation);
         return status == Status::StaleHandle ? Status::InvalidState : status;
     }
 
@@ -81,14 +81,14 @@ class Future {
     T get() {
         wait();
 
-        polyglue_error_details* details = nullptr;
+        abi::ErrorDetails* details = nullptr;
 
         if constexpr (std::is_void_v<T>) {
-            const auto status = StatusCode::from(storedTake(operation, nullptr, &details));
+            const auto status = storedTake(operation, nullptr, &details);
             finish(status, details);
         } else {
             Output result;
-            const auto status = StatusCode::from(storedTake(operation, &result, &details));
+            const auto status = storedTake(operation, &result, &details);
             finish(status, details);
 
             if (!result) {
@@ -102,22 +102,22 @@ class Future {
    private:
     friend class detail::AsyncAbi;
 
-    using Take = polyglue_status (*)(polyglue_token, Output*, polyglue_error_details**) noexcept;
+    using Take = Status (*)(abi::Token, Output*, abi::ErrorDetails**) noexcept;
 
     template <typename Start>
     static Future start(Start&& start, Take take) {
         auto signal = std::make_shared<Signal>();
         auto watched = std::make_unique<std::shared_ptr<Signal>>(signal);
         Future future(signal, take);
-        const auto started = StatusCode::from(start(&future.operation));
+        const auto started = start(&future.operation);
 
         if (started != Status::Ok) {
             throw RuntimeError(started);
         }
 
         future.storedOwned = true;
-        polyglue_notification watch{watched.release(), wake, destroy};
-        const auto registered = StatusCode::from(polyglue_async_watch(future.operation, &watch));
+        abi::Notification watch{watched.release(), wake, destroy};
+        const auto registered = polyglue_async_watch(future.operation, &watch);
 
         if (registered != Status::Ok) {
             watched.reset(static_cast<std::shared_ptr<Signal>*>(watch.data));
@@ -188,14 +188,14 @@ class Future {
 
     void reset() noexcept {
         if (storedOwned.exchange(false)) {
-            StatusCode::from(polyglue_async_operation_release(operation));
+            polyglue_async_operation_release(operation);
         }
 
         storedReady = {};
     }
 
     // A failed operation throws the details its provider published, which name the operation, its phase and a safe message.
-    void finish(Status status, polyglue_error_details* details) {
+    void finish(Status status, abi::ErrorDetails* details) {
         auto adopted = detail::ErrorDetailsAbi::adopt(details);
         reset();
 
@@ -204,7 +204,7 @@ class Future {
         }
     }
 
-    polyglue_token operation{};
+    abi::Token operation{};
     std::shared_ptr<Signal> storedSignal;
     std::future<void> storedReady;
     Take storedTake;

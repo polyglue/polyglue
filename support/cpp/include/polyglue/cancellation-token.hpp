@@ -3,10 +3,10 @@
 
 #include <polyglue/abi.h>
 #include <polyglue/cancellation.h>
-#include <polyglue/status-code.hpp>
 
 #include <cstdint>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
 #include <utility>
 
 namespace polyglue {
@@ -31,13 +31,13 @@ class CancellationToken {
 
     ~CancellationToken() {
         if (!polyglue_provider_is_empty(storedToken)) {
-            (void)StatusCode::from(polyglue_cancel_token_release(storedToken));
+            (void)polyglue_cancel_token_release(storedToken);
         }
     }
 
     bool requested() const {
         std::uint8_t requested = 0;
-        const auto status = StatusCode::from(polyglue_cancel_token_requested(storedToken, &requested));
+        const auto status = polyglue_cancel_token_requested(storedToken, &requested);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -49,11 +49,11 @@ class CancellationToken {
    private:
     friend class detail::CancellationAbi;
 
-    explicit CancellationToken(polyglue_token token) noexcept : storedToken(token) {}
+    explicit CancellationToken(abi::Token token) noexcept : storedToken(token) {}
 
-    static CancellationToken retain(polyglue_token token) {
-        polyglue_token retained{};
-        const auto status = StatusCode::from(polyglue_cancel_token_retain(token, &retained));
+    static CancellationToken retain(abi::Token token) {
+        abi::Token retained{};
+        const auto status = polyglue_cancel_token_retain(token, &retained);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -62,7 +62,7 @@ class CancellationToken {
         return CancellationToken(retained);
     }
 
-    polyglue_token storedToken{};
+    abi::Token storedToken{};
 };
 
 }  // namespace polyglue

@@ -17,14 +17,14 @@ using polyglue::TicketKind;
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_context_open(const polyglue_context_options* options, polyglue_token* control) {
     if (!AbiBoundary::aligned(control)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *control = {};
     polyglue::ContextLimits limits;
     const auto checked = AbiBoundary::contextLimits(options, limits);
 
-    if (checked != POLYGLUE_OK) {
+    if (checked != polyglue::Status::Ok) {
         return checked;
     }
 
@@ -41,7 +41,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_context_release(polyglue_token
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_context_reference(polyglue_token ticket, polyglue_token* reference) {
     if (!AbiBoundary::aligned(reference)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *reference = {};
@@ -58,13 +58,13 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_context_await_closed(polyglue_
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_context_attach(polyglue_token scope, const polyglue_executor* owner, polyglue_token* attachment) {
     if (!AbiBoundary::aligned(attachment)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *attachment = {};
     const auto valid = AbiBoundary::validExecutor(owner);
 
-    if (valid != POLYGLUE_OK) {
+    if (valid != polyglue::Status::Ok) {
         return valid;
     }
 
@@ -75,13 +75,13 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_attachment_bind_executor(polyg
     std::string key;
     const auto named = AbiBoundary::executorName(name, key);
 
-    if (named != POLYGLUE_OK) {
+    if (named != polyglue::Status::Ok) {
         return named;
     }
 
     const auto valid = AbiBoundary::validExecutor(executor);
 
-    if (valid != POLYGLUE_OK) {
+    if (valid != polyglue::Status::Ok) {
         return valid;
     }
 
@@ -90,49 +90,49 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_attachment_bind_executor(polyg
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_attachment_is_current(polyglue_token attachment, polyglue_bytes_view name, uint8_t* current) {
     if (current == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *current = 0;
     std::string key;
     const auto named = AbiBoundary::executorName(name, key);
 
-    if (named != POLYGLUE_OK) {
+    if (named != polyglue::Status::Ok) {
         return named;
     }
 
     std::shared_ptr<polyglue::ExecutorBinding> executor;
     const auto status = AbiBoundary::callRuntime(&Runtime::resolveExecutor, attachment, key, executor);
 
-    if (status != POLYGLUE_OK) {
+    if (status != polyglue::Status::Ok) {
         return status;
     }
 
     *current = executor->isCurrent() ? 1 : 0;
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_attachment_submit(polyglue_token attachment, polyglue_bytes_view name, polyglue_task task) {
     if (task.run == nullptr || task.abandon == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     std::string key;
     const auto named = AbiBoundary::executorName(name, key);
 
-    if (named != POLYGLUE_OK) {
+    if (named != polyglue::Status::Ok) {
         return named;
     }
 
     std::shared_ptr<polyglue::ExecutorBinding> executor;
     const auto status = AbiBoundary::callRuntime(&Runtime::resolveExecutor, attachment, key, executor);
 
-    if (status != POLYGLUE_OK) {
+    if (status != polyglue::Status::Ok) {
         return status;
     }
 
     // A rejected task stays with the caller, so any scheduler failure maps to one rejection status.
-    return executor->submit(task) == polyglue::Status::Ok ? POLYGLUE_OK : POLYGLUE_SCHEDULER_REJECTED;
+    return executor->submit(task) == polyglue::Status::Ok ? polyglue::Status::Ok : polyglue::Status::SchedulerRejected;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_attachment_close(polyglue_token attachment) {
@@ -149,41 +149,41 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_attachment_release(polyglue_to
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_create(polyglue_token scope, const polyglue_provider_descriptor* descriptor, polyglue_token* owner) {
     if (!AbiBoundary::aligned(owner) || AbiBoundary::overlaps(owner, sizeof(*owner), descriptor, sizeof(*descriptor))) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
-    if (!AbiBoundary::aligned(descriptor) || descriptor->header.structSize != sizeof(*descriptor) || !AbiBoundary::aligned(descriptor->table) || descriptor->table->structSize < sizeof(polyglue_abi_header) || descriptor->destroy == nullptr) {
+    if (!AbiBoundary::aligned(descriptor) || descriptor->header.structSize != sizeof(*descriptor) || !AbiBoundary::aligned(descriptor->table) || descriptor->table->structSize < sizeof(polyglue::abi::AbiHeader) || descriptor->destroy == nullptr) {
         *owner = {};
-        return POLYGLUE_INVALID_DESCRIPTOR;
+        return polyglue::Status::InvalidDescriptor;
     }
 
-    if (descriptor->viewCount > POLYGLUE_PROVIDER_MAX_VIEWS || (descriptor->viewCount != 0 && !AbiBoundary::aligned(descriptor->views))) {
+    if (descriptor->viewCount > polyglue::abi::providerMaxViews || (descriptor->viewCount != 0 && !AbiBoundary::aligned(descriptor->views))) {
         *owner = {};
-        return POLYGLUE_INVALID_DESCRIPTOR;
+        return polyglue::Status::InvalidDescriptor;
     }
 
     for (std::uint32_t index = 0; index < descriptor->viewCount; ++index) {
         const auto* table = descriptor->views[index].table;
 
-        if (!AbiBoundary::aligned(table) || table->structSize < sizeof(polyglue_abi_header)) {
+        if (!AbiBoundary::aligned(table) || table->structSize < sizeof(polyglue::abi::AbiHeader)) {
             *owner = {};
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return polyglue::Status::InvalidDescriptor;
         }
 
-        if (table->abiVersion != POLYGLUE_ABI_VERSION) {
+        if (table->abiVersion != polyglue::abi::abiVersion) {
             *owner = {};
-            return POLYGLUE_INCOMPATIBLE_ABI;
+            return polyglue::Status::IncompatibleAbi;
         }
     }
 
     if (AbiBoundary::overlaps(owner, sizeof(*owner), descriptor->table, descriptor->table->structSize)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *owner = {};
 
-    if (descriptor->header.abiVersion != POLYGLUE_ABI_VERSION || descriptor->table->abiVersion != POLYGLUE_ABI_VERSION) {
-        return POLYGLUE_INCOMPATIBLE_ABI;
+    if (descriptor->header.abiVersion != polyglue::abi::abiVersion || descriptor->table->abiVersion != polyglue::abi::abiVersion) {
+        return polyglue::Status::IncompatibleAbi;
     }
 
     return AbiBoundary::callRuntime(&Runtime::create, scope, *descriptor, *owner);
@@ -191,7 +191,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_create(polyglue_token
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_retain(polyglue_token owner, polyglue_token* retained) {
     if (!AbiBoundary::aligned(retained)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *retained = {};
@@ -204,7 +204,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_release(polyglue_toke
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_weaken(polyglue_token owner, polyglue_token* weak) {
     if (!AbiBoundary::aligned(weak)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *weak = {};
@@ -213,7 +213,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_weaken(polyglue_token
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_weak_upgrade(polyglue_token weak, polyglue_token* owner, uint32_t* present) {
     if (!AbiBoundary::aligned(owner) || !AbiBoundary::aligned(present)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *owner = {};
@@ -223,7 +223,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_weak_upgrade(polyglue_token we
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_weak_retain(polyglue_token weak, polyglue_token* retained) {
     if (!AbiBoundary::aligned(retained)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *retained = {};
@@ -235,8 +235,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_weak_release(polyglue_token we
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_lease(polyglue_token owner, uint32_t flags, polyglue_token* lease) {
-    if (!AbiBoundary::aligned(lease) || flags > POLYGLUE_LEASE_ONE_SHOT) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (!AbiBoundary::aligned(lease) || flags > polyglue::abi::leaseOneShot) {
+        return polyglue::Status::InvalidArgument;
     }
 
     *lease = {};
@@ -249,7 +249,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_revoke(polyglue_token
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_enter(polyglue_token owner, polyglue_contract_id contract, uint32_t tableSize, polyglue_provider_call* call, polyglue_error_details** details) {
     if (!AbiBoundary::aligned(call) || (details != nullptr && !AbiBoundary::aligned(details))) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *call = {};
@@ -265,8 +265,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_leave(polyglue_token 
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_create(polyglue_token scope, uint32_t capacity, polyglue_token* producer, polyglue_token* source) {
-    if (!AbiBoundary::emptyTokenOutput(producer) || !AbiBoundary::emptyTokenOutput(source) || producer == source || capacity == 0 || capacity > POLYGLUE_STREAM_MAX_CAPACITY) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (!AbiBoundary::emptyTokenOutput(producer) || !AbiBoundary::emptyTokenOutput(source) || producer == source || capacity == 0 || capacity > polyglue::abi::streamMaxCapacity) {
+        return polyglue::Status::InvalidArgument;
     }
 
     return AbiBoundary::callRuntime(&Runtime::createStream, scope, capacity, *producer, *source);
@@ -274,7 +274,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_create(polyglue_token s
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_subscribe(polyglue_token source, polyglue_token* subscription) {
     if (!AbiBoundary::emptyTokenOutput(subscription)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return AbiBoundary::callRuntime(&Runtime::subscribeStream, source, *subscription);
@@ -282,7 +282,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_subscribe(polyglue_toke
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_request(polyglue_token subscription, uint64_t count) {
     if (count == 0) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return AbiBoundary::withStream(subscription, TicketKind::streamSubscription, [count](polyglue::Stream& stream) { return stream.request(count); });
@@ -290,7 +290,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_request(polyglue_token 
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_watch(polyglue_token subscription, polyglue_notification* notification) {
     if (!polyglue::AbiBoundary::validNotification(notification)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return AbiBoundary::withStream(subscription, TicketKind::streamSubscription, [notification](polyglue::Stream& stream) { return stream.watchConsumer(*notification); });
@@ -298,7 +298,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_watch(polyglue_token su
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_take(polyglue_token subscription, polyglue_stream_event* event) {
     if (!AbiBoundary::aligned(event)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     *event = {};
@@ -311,7 +311,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_cancel(polyglue_token s
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_offer(polyglue_token producer, polyglue_async_payload* item) {
     if (!AbiBoundary::aligned(item) || (item->data != nullptr && item->destroy == nullptr)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return AbiBoundary::withStream(producer, TicketKind::streamProducer, [item](polyglue::Stream& stream) { return stream.offer(*item); });
@@ -319,18 +319,18 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_offer(polyglue_token pr
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_producer_watch(polyglue_token producer, polyglue_notification* notification) {
     if (!polyglue::AbiBoundary::validNotification(notification)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return AbiBoundary::withStream(producer, TicketKind::streamProducer, [notification](polyglue::Stream& stream) { return stream.watchProducer(*notification); });
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_end(polyglue_token producer, polyglue_status status) {
-    if (status > POLYGLUE_STATUS_LAST || status == POLYGLUE_NOT_READY || status == POLYGLUE_DRAIN_PENDING) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (status > polyglue::Status::MissingBinary || status == polyglue::Status::NotReady || status == polyglue::Status::DrainPending) {
+        return polyglue::Status::InvalidArgument;
     }
 
-    return AbiBoundary::withStream(producer, TicketKind::streamProducer, [status](polyglue::Stream& stream) { return stream.end(polyglue::StatusCode::from(status)); });
+    return AbiBoundary::withStream(producer, TicketKind::streamProducer, [status](polyglue::Stream& stream) { return stream.end(status); });
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_release(polyglue_token ticket) {
@@ -345,11 +345,11 @@ class DataAbi {
     static inline std::atomic<uint64_t> copies{0};
     static inline std::atomic<uint64_t> copiedBytes{0};
 
-    static polyglue_status publish(polyglue_token scope, const std::function<std::shared_ptr<DataStorage>(std::shared_ptr<Context>)>& build, polyglue_token* owner) noexcept {
+    static Status publish(abi::Token scope, const std::function<std::shared_ptr<DataStorage>(std::shared_ptr<Context>)>& build, abi::Token* owner) noexcept {
         std::shared_ptr<Context> context;
         auto status = AbiBoundary::callRuntime(&Runtime::admitData, scope, context);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
@@ -358,7 +358,7 @@ class DataAbi {
         try {
             storage = build(std::move(context));
         } catch (const std::bad_alloc&) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         return AbiBoundary::callRuntime(&Runtime::createData, scope, std::move(storage), *owner);
@@ -370,21 +370,21 @@ class DataAbi {
 using polyglue::DataAbi;
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_data_allocate(polyglue_token scope, uint64_t size, polyglue_token* owner) {
-    if (!AbiBoundary::emptyTokenOutput(owner) || size > POLYGLUE_MAX_OWNED_BUFFER_BYTES) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (!AbiBoundary::emptyTokenOutput(owner) || size > polyglue::abi::maxOwnedBufferBytes) {
+        return polyglue::Status::InvalidArgument;
     }
 
     return DataAbi::publish(scope, [size](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), std::vector<uint8_t>(static_cast<std::size_t>(size))); }, owner);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_data_copy(polyglue_token scope, polyglue_bytes_view bytes, polyglue_token* owner) {
-    if (!AbiBoundary::emptyTokenOutput(owner) || bytes.size > POLYGLUE_MAX_OWNED_BUFFER_BYTES || (bytes.size != 0 && bytes.data == nullptr)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (!AbiBoundary::emptyTokenOutput(owner) || bytes.size > polyglue::abi::maxOwnedBufferBytes || (bytes.size != 0 && bytes.data == nullptr)) {
+        return polyglue::Status::InvalidArgument;
     }
 
     const auto status = DataAbi::publish(scope, [bytes](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), std::vector<uint8_t>(bytes.data, bytes.data + bytes.size)); }, owner);
 
-    if (status == POLYGLUE_OK) {
+    if (status == polyglue::Status::Ok) {
         DataAbi::copies.fetch_add(1, std::memory_order_relaxed);
         DataAbi::copiedBytes.fetch_add(bytes.size, std::memory_order_relaxed);
     }
@@ -393,8 +393,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_data_copy(polyglue_token scope
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_data_adopt(polyglue_token scope, uint8_t* data, uint64_t size, polyglue_data_deleter deleter, void* cookie, polyglue_token* owner) {
-    if (!AbiBoundary::emptyTokenOutput(owner) || deleter == nullptr || size > POLYGLUE_MAX_OWNED_BUFFER_BYTES || (size != 0 && data == nullptr)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (!AbiBoundary::emptyTokenOutput(owner) || deleter == nullptr || size > polyglue::abi::maxOwnedBufferBytes || (size != 0 && data == nullptr)) {
+        return polyglue::Status::InvalidArgument;
     }
 
     return DataAbi::publish(scope, [=](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), data, size, deleter, cookie); }, owner);
@@ -402,7 +402,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_data_adopt(polyglue_token scop
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_data_slice(polyglue_token owner, uint64_t offset, uint64_t length, polyglue_token* slice) {
     if (!AbiBoundary::emptyTokenOutput(slice)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return AbiBoundary::callRuntime(&Runtime::deriveData, owner, offset, length, false, *slice);
@@ -410,7 +410,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_data_slice(polyglue_token owne
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_data_retain(polyglue_token owner, polyglue_token* retained) {
     if (!AbiBoundary::emptyTokenOutput(retained)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return AbiBoundary::callRuntime(&Runtime::deriveData, owner, uint64_t{0}, uint64_t{0}, true, *retained);
@@ -422,46 +422,46 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_data_release(polyglue_token ow
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_data_size(polyglue_token owner, uint64_t* size) {
     if (!AbiBoundary::aligned(size)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     polyglue::DataTicket ticket;
     const auto status = AbiBoundary::callRuntime(&Runtime::findData, owner, ticket);
-    *size = status == POLYGLUE_OK ? ticket.length : 0;
+    *size = status == polyglue::Status::Ok ? ticket.length : 0;
     return status;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_data_read(polyglue_token owner, polyglue_data_reader reader, void* cookie) {
     if (reader == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     polyglue::DataTicket ticket;
     const auto status = AbiBoundary::callRuntime(&Runtime::beginDataAccess, owner, false, ticket);
 
-    if (status != POLYGLUE_OK) {
+    if (status != polyglue::Status::Ok) {
         return status;
     }
 
     // The lease keeps the storage and range alive while the reader runs outside every runtime lock.
-    const auto read = reader(cookie, polyglue_bytes_view{ticket.storage->data() + ticket.offset, ticket.length});
+    const auto read = reader(cookie, polyglue::abi::BytesView{ticket.storage->data() + ticket.offset, ticket.length});
     Runtime::instance().endDataAccess(ticket, false);
     return read;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_data_write(polyglue_token owner, polyglue_data_writer writer, void* cookie) {
     if (writer == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     polyglue::DataTicket ticket;
     const auto status = AbiBoundary::callRuntime(&Runtime::beginDataAccess, owner, true, ticket);
 
-    if (status != POLYGLUE_OK) {
+    if (status != polyglue::Status::Ok) {
         return status;
     }
 
-    const auto written = writer(cookie, polyglue_mutable_bytes_view{ticket.storage->data() + ticket.offset, ticket.length});
+    const auto written = writer(cookie, polyglue::abi::MutableBytesView{ticket.storage->data() + ticket.offset, ticket.length});
     Runtime::instance().endDataAccess(ticket, true);
     return written;
 }

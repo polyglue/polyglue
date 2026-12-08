@@ -29,6 +29,18 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_list_get(const polyglue_list
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using ListView = polyglue_list_view;
+using ListReader = polyglue_list_reader;
+using ListKind = polyglue_list_kind;
+using ListAccess = polyglue_list_access;
+inline constexpr auto listUtf8 = POLYGLUE_LIST_UTF8;
+inline constexpr auto listBytes = POLYGLUE_LIST_BYTES;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

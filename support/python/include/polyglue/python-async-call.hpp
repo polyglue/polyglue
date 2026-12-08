@@ -15,6 +15,7 @@
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
+#include <polyglue/status-code.hpp>
 #include <span>
 #include <vector>
 
@@ -23,7 +24,7 @@ namespace polyglue::python {
 // One async call Python awaits. It holds the Python consumer of the call, and the thread that retires the operation delivers its result and its status to it under the interpreter lock.
 class AsyncCall {
    public:
-    using Deliver = polyglue_status (*)(AsyncCall& call, polyglue_token operation, polyglue_error_details** details) noexcept;
+    using Deliver = Status (*)(AsyncCall& call, abi::Token operation, abi::ErrorDetails** details) noexcept;
 
     AsyncCall(const AsyncCall&) = delete;
     AsyncCall& operator=(const AsyncCall&) = delete;
@@ -48,12 +49,12 @@ class AsyncCall {
     }
 
     // Hands the call to the operation's notification, which owns it from here. A failed watch releases the operation and leaves the call to the caller.
-    static polyglue_status watch(AsyncCall* call, polyglue_token operation) noexcept {
+    static Status watch(AsyncCall* call, abi::Token operation) noexcept {
         call->storedOperation = operation;
-        polyglue_notification notification{call, AsyncCall::notify, AsyncCall::destroy};
+        abi::Notification notification{call, AsyncCall::notify, AsyncCall::destroy};
         const auto status = polyglue_async_watch(operation, &notification);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             polyglue_async_operation_release(operation);
         }
 
@@ -61,24 +62,24 @@ class AsyncCall {
     }
 
     // Converts the result words and byte slots to Python and lets the consumer decode them. It runs inside the delivery, which holds the interpreter lock.
-    polyglue_status materialize(std::span<const std::uint64_t> words, const detail::ByteValues* values, std::uint32_t slots) noexcept {
+    Status materialize(std::span<const std::uint64_t> words, const detail::ByteValues* values, std::uint32_t slots) noexcept {
         auto pythonWords = Words::write(words);
         auto pythonValues = Words::writeValues(values, slots);
 
         if (!pythonWords || !pythonValues) {
             PyErr_Clear();
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         auto returned = Ref::steal(PyObject_CallMethod(storedConsumer, "materialize", "(OO)", pythonWords.get(), pythonValues.get()));
         const auto code = returned ? PyLong_AsLong(returned.get()) : -1;
 
-        if (code < 0 || code > POLYGLUE_STATUS_LAST) {
+        if (code < 0 || code > StatusCode::code(Status::MissingBinary)) {
             PyErr_Clear();
-            return POLYGLUE_INVALID_DESCRIPTOR;
+            return Status::InvalidDescriptor;
         }
 
-        return static_cast<polyglue_status>(code);
+        return static_cast<Status>(code);
     }
 
    private:
@@ -111,10 +112,10 @@ class AsyncCall {
             return;
         }
 
-        polyglue_error_details* details = nullptr;
+        abi::ErrorDetails* details = nullptr;
         const auto status = storedDeliver(*this, storedOperation, &details);
         const auto released = polyglue_async_operation_release(storedOperation);
-        const std::unique_ptr<polyglue_error_details, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
+        const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(details, polyglue_error_details_destroy);
         auto message = Ref::borrow(Py_None);
 
         if (owned) {
@@ -128,7 +129,7 @@ class AsyncCall {
             message = Ref::borrow(Py_None);
         }
 
-        const auto completed = Ref::steal(PyObject_CallMethod(storedConsumer, "complete", "(IO)", static_cast<unsigned int>(released == POLYGLUE_OK ? status : released), message.get()));
+        const auto completed = Ref::steal(PyObject_CallMethod(storedConsumer, "complete", "(IO)", static_cast<unsigned int>(released == Status::Ok ? status : released), message.get()));
 
         if (!completed) {
             PyErr_Clear();
@@ -137,7 +138,7 @@ class AsyncCall {
 
     PyObject* storedConsumer;
     Deliver storedDeliver;
-    polyglue_token storedOperation{};
+    abi::Token storedOperation{};
     std::atomic<bool> storedNotified{false};
 };
 

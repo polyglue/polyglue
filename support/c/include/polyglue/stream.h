@@ -46,6 +46,17 @@ static inline void polyglue_stream_clear(polyglue_token* ticket) {
 
 #ifdef __cplusplus
 }
+
+// The C++ names of this header's types and constants.
+namespace polyglue::abi {
+
+using StreamEvent = polyglue_stream_event;
+inline constexpr auto streamDefaultCapacity = POLYGLUE_STREAM_DEFAULT_CAPACITY;
+inline constexpr auto streamMaxCapacity = POLYGLUE_STREAM_MAX_CAPACITY;
+inline constexpr auto streamItem = POLYGLUE_STREAM_ITEM;
+inline constexpr auto streamEnd = POLYGLUE_STREAM_END;
+
+}  // namespace polyglue::abi
 #endif
 
 #endif

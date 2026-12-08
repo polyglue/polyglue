@@ -2,11 +2,11 @@
 #define POLYGLUE_STREAM_SOURCE_HPP
 
 #include <polyglue/stream.h>
-#include <polyglue/status-code.hpp>
 
 #include <cstdint>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/runtime.hpp>
+#include <polyglue/status.hpp>
 #include <polyglue/stream-producer.hpp>
 #include <polyglue/stream-subscription.hpp>
 #include <utility>
@@ -39,13 +39,13 @@ class StreamSource {
     ~StreamSource() { reset(); }
 
     // A new stream belongs to the process runtime, like every service. The default capacity is the C ABI default.
-    static std::pair<StreamProducer<T, Traits>, StreamSource> create() { return open(POLYGLUE_STREAM_DEFAULT_CAPACITY); }
+    static std::pair<StreamProducer<T, Traits>, StreamSource> create() { return open(abi::streamDefaultCapacity); }
 
     static std::pair<StreamProducer<T, Traits>, StreamSource> create(std::uint32_t capacity) { return open(capacity); }
 
     StreamSubscription<T, Traits> subscribe() {
-        polyglue_token subscription{};
-        const auto status = StatusCode::from(polyglue_stream_subscribe(storedSource, &subscription));
+        abi::Token subscription{};
+        const auto status = polyglue_stream_subscribe(storedSource, &subscription);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -57,12 +57,12 @@ class StreamSource {
    private:
     friend class detail::StreamAbi;
 
-    explicit StreamSource(polyglue_token source) noexcept : storedSource(source) {}
+    explicit StreamSource(abi::Token source) noexcept : storedSource(source) {}
 
     static std::pair<StreamProducer<T, Traits>, StreamSource> open(std::uint32_t capacity) {
-        polyglue_token producer{};
-        polyglue_token source{};
-        const auto status = StatusCode::from(polyglue_stream_create(detail::Runtime::context(), capacity, &producer, &source));
+        abi::Token producer{};
+        abi::Token source{};
+        const auto status = polyglue_stream_create(detail::Runtime::context(), capacity, &producer, &source);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -73,11 +73,11 @@ class StreamSource {
 
     void reset() noexcept {
         if (!polyglue_provider_is_empty(storedSource)) {
-            (void)StatusCode::from(polyglue_stream_release(std::exchange(storedSource, {})));
+            (void)polyglue_stream_release(std::exchange(storedSource, {}));
         }
     }
 
-    polyglue_token storedSource{};
+    abi::Token storedSource{};
 };
 
 }  // namespace polyglue

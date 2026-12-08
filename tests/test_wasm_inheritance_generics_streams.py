@@ -25,7 +25,7 @@ def test_wasm_derived_interfaces_call_inherited_operations_and_cast_down_through
     js, types, cpp = generate(EXAMPLES / "native-inheritance/module.yaml", tmp_path / "bundle")
 
     # A derived provider table embeds its base tables, and its own entries dispatch from the root interface's operations to its own.
-    assert "{ {POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, { {POLYGLUE_ABI_VERSION, sizeof(zoo_resident_table)}, provideZooDogZooResidentName }, provideZooDogZooAnimalLegs }," in cpp
+    assert "{ {::polyglue::abi::abiVersion, sizeof(zoo_animal_table)}, { {::polyglue::abi::abiVersion, sizeof(zoo_resident_table)}, provideZooDogZooResidentName }, provideZooDogZooAnimalLegs }," in cpp
     assert "return polyglue_provider_supports(token, zoo_dog_contract(), sizeof(zoo_dog_table));" in cpp
     assert 'export const Dog = globalThis.Object.freeze({\n    name: "Dog",\n    cast: (value) => polyglueCastDog(value),\n    [polyglueServiceKey]: globalThis.Object.freeze({ name: "Dog", suffix: "zoo_dog", dispatch: polyglueDispatchDog, proxy: polyglueProxyDog, bridge: polyglueModuleBridge }),\n});' in js
     assert 'return owner.bridge.supports("_polyglue_wasm_supports_zoo_dog", owner.retained) ? polyglueProxyDog(owner.bridge, owner.retained) : null;' in js
@@ -57,7 +57,7 @@ def test_wasm_cancellation_tokens_are_abort_signals_in_both_directions(tmp_path)
     assert "polyglueExchange.bridge.observeCancellation(input.subarray(1, 1 + 4), polyglueExchange.lent)" in js
     # The declared token also cancels the caller's async operation.
     assert "const auto started = downloads_downloader_download_observing(context, token, argument2, argument1, argument2, &operation);" in cpp
-    assert "argument2 = polyglue_token{" in cpp
+    assert "argument2 = ::polyglue::abi::Token{" in cpp
 
 
 def test_wasm_streams_are_async_iterables_backed_by_typed_take_and_offer_exports(tmp_path):

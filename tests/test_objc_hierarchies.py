@@ -30,9 +30,9 @@ def test_implementable_interfaces_inherit_protocols_embed_base_tables_and_lend_t
     assert "@protocol DemoAnimal <DemoNamed>" in animal
     assert "@protocol DemoDog <DemoAnimal>" in dog
     assert "+ (nullable id<DemoDog>)cast:(id<DemoNamed>)value error:(NSError * _Nullable * _Nullable)error __attribute__((swift_error(nonnull_error))) NS_SWIFT_NAME(cast(_:));" in dog
-    named_table = "{ {POLYGLUE_ABI_VERSION, sizeof(demo_named_table)}, provideDemoNamedName }"
-    animal_table = f"{{ {{POLYGLUE_ABI_VERSION, sizeof(demo_animal_table)}}, {named_table}, provideDemoAnimalLegs }}"
-    assert f"table = {{ {{POLYGLUE_ABI_VERSION, sizeof(demo_dog_table)}}, {animal_table}, provideDemoDogBark }};" in dog_source
+    named_table = "{ {::polyglue::abi::abiVersion, sizeof(demo_named_table)}, provideDemoNamedName }"
+    animal_table = f"{{ {{::polyglue::abi::abiVersion, sizeof(demo_animal_table)}}, {named_table}, provideDemoAnimalLegs }}"
+    assert f"table = {{ {{::polyglue::abi::abiVersion, sizeof(demo_dog_table)}}, {animal_table}, provideDemoDogBark }};" in dog_source
     assert "@interface POLYGLUE_Private_demo_dog : NSObject <DemoDog, PolyGlueObjcOwned>" in dog_source
     assert "demo_named_name(owner" in dog_source
     assert "polyglue_provider_supports(owner, demo_dog_contract(), sizeof(demo_dog_table))" in dog_source

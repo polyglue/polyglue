@@ -1,7 +1,7 @@
 {% set payload = optional.optional_payload %}
 template <>
-struct Conversion<{{ optional.c_name }}> {
-    static {{ optional.c_name }} toNative(const {{ qualified(optional) }}& value{% if optional.captures_list %}, ::polyglue::detail::ListValue& listValues{% endif %}{% if optional.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
+struct Conversion<{{ optional.c_name | cpp_abi }}> {
+    static {{ optional.c_name | cpp_abi }} toNative(const {{ qualified(optional) }}& value{% if optional.captures_list %}, ::polyglue::detail::ListValue& listValues{% endif %}{% if optional.captures_providers %}, ::polyglue::detail::ProviderScope& providers{% endif %}) {
         if (!value) {
             return {{ optional.c_name }}_none();
         }
@@ -10,7 +10,7 @@ struct Conversion<{{ optional.c_name }}> {
     }
 
     {% for owned in (false, true) %}
-    static {{ qualified(optional) }} {{ "fromOwned" if owned else "fromNative" }}(const {{ optional.owned_name if owned else optional.c_name }}& value) {
+    static {{ qualified(optional) }} {{ "fromOwned" if owned else "fromNative" }}(const {{ (optional.owned_name if owned else optional.c_name) | cpp_abi }}& value) {
         if (value.present == 0) {
             return ::std::nullopt;
         }

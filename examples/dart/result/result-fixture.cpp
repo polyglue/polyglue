@@ -1,10 +1,10 @@
 #include <polyglue/dart-entry.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 
-#include "login-provider.hpp"
 #include "auth.hpp"
+#include "login-provider.hpp"
 
 namespace fixture {
 
@@ -34,11 +34,11 @@ class Exports {
 }  // namespace fixture
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_login() {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(fixture::Exports::fixtureSetLogin));
+    return polyglue::StatusGuard::run(fixture::Exports::fixtureSetLogin);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_proof(polyglue::dart::Attachment* attachment) {
     // clang-format off
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run([&] { return fixture::Exports::fixtureVerifyProof(attachment); }));
+    return polyglue::StatusGuard::run([&] { return fixture::Exports::fixtureVerifyProof(attachment); });
     // clang-format on
 }

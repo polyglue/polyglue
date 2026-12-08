@@ -3,14 +3,12 @@
 
 #include "../native-async/managed-fixture.h"
 
-namespace polyglue_jni = polyglue::jni;
-
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AsyncChecks_setCppSensor(JNIEnv*, jobject) {
-    return polyglue_jni::Values::statusWord(polyglue_async_fixture_set_sensor());
+    return polyglue::jni::Values::statusWord(polyglue_async_fixture_set_sensor());
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AsyncChecks_setCppMessages(JNIEnv*, jobject) {
-    return polyglue_jni::Values::statusWord(polyglue_async_fixture_set_messages());
+    return polyglue::jni::Values::statusWord(polyglue_async_fixture_set_messages());
 }
 
 extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_example_AsyncChecks_nativeEchoPending(JNIEnv*, jobject) {
@@ -18,8 +16,8 @@ extern "C" JNIEXPORT jboolean JNICALL Java_polyglue_example_AsyncChecks_nativeEc
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AsyncChecks_nativeFinishEcho(JNIEnv*, jobject) {
-    polyglue_status status = POLYGLUE_INTERNAL_ERROR;
+    polyglue::Status status = polyglue::Status::InternalError;
     std::thread worker([&] { status = polyglue_async_fixture_finish_echo(); });
     worker.join();
-    return polyglue_jni::Values::statusWord(status);
+    return polyglue::jni::Values::statusWord(status);
 }

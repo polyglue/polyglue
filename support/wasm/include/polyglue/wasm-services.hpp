@@ -27,114 +27,114 @@ class ServiceSignal {
 class Services {
    public:
     template <typename Table, typename Bind>
-    static polyglue_status set(std::uint32_t key, const Table& table, Bind attach, polyglue_service_key service) noexcept {
-        polyglue_token owner{};
+    static Status set(std::uint32_t key, const Table& table, Bind attach, abi::ServiceKey service) noexcept {
+        abi::Token owner{};
         auto status = bind(key, table, attach, owner);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         status = polyglue_service_set(service, owner);
         const auto released = polyglue_provider_release(owner);
-        return status != POLYGLUE_OK ? status : released;
+        return status != Status::Ok ? status : released;
     }
 
     // Binds a JavaScript implementation that a call passes as an interface argument. JavaScript owns the returned reference and releases it when the call ends.
     template <typename Table, typename Bind>
-    static polyglue_status lend(std::uint32_t key, const Table& table, Bind attach, std::uint32_t output) noexcept {
-        if (!Values::valid(output, sizeof(polyglue_token))) {
-            return POLYGLUE_INVALID_ARGUMENT;
+    static Status lend(std::uint32_t key, const Table& table, Bind attach, std::uint32_t output) noexcept {
+        if (!Values::valid(output, sizeof(abi::Token))) {
+            return Status::InvalidArgument;
         }
 
-        polyglue_token owner{};
+        abi::Token owner{};
         const auto status = bind(key, table, attach, owner);
 
-        if (status == POLYGLUE_OK) {
+        if (status == Status::Ok) {
             Values::writeToken(output, owner);
         }
 
         return status;
     }
 
-    static polyglue_status get(polyglue_service_key service, std::uint32_t output) noexcept {
-        if (!Values::valid(output, sizeof(polyglue_token))) {
-            return POLYGLUE_INVALID_ARGUMENT;
+    static Status get(abi::ServiceKey service, std::uint32_t output) noexcept {
+        if (!Values::valid(output, sizeof(abi::Token))) {
+            return Status::InvalidArgument;
         }
 
-        polyglue_token owner{};
+        abi::Token owner{};
         const auto status = polyglue_service_get(service, &owner);
 
-        if (status == POLYGLUE_OK) {
+        if (status == Status::Ok) {
             Values::writeToken(output, owner);
         }
 
         return status;
     }
 
-    static polyglue_status contains(polyglue_service_key service, std::uint32_t output) noexcept {
+    static Status contains(abi::ServiceKey service, std::uint32_t output) noexcept {
         if (!Values::valid(output, sizeof(std::uint8_t))) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         return polyglue_service_contains(service, reinterpret_cast<std::uint8_t*>(static_cast<std::uintptr_t>(output)));
     }
 
-    static polyglue_status observe(std::uint32_t key, polyglue_service_key service, std::uint32_t output) noexcept {
-        polyglue_token context{};
+    static Status observe(std::uint32_t key, abi::ServiceKey service, std::uint32_t output) noexcept {
+        abi::Token context{};
 
-        if (key == 0 || !Values::valid(output, sizeof(polyglue_token))) {
-            return POLYGLUE_INVALID_ARGUMENT;
+        if (key == 0 || !Values::valid(output, sizeof(abi::Token))) {
+            return Status::InvalidArgument;
         }
 
         auto status = polyglue_runtime_context(&context);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         auto* signal = new (std::nothrow) ServiceSignal(key);
 
         if (signal == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
-        polyglue_notification notification{signal, ServiceSignal::dispatch, ServiceSignal::destroy};
-        polyglue_token observation{};
+        abi::Notification notification{signal, ServiceSignal::dispatch, ServiceSignal::destroy};
+        abi::Token observation{};
         status = polyglue_service_observe(context, service, &notification, &observation);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             delete signal;
             return status;
         }
 
         Values::writeToken(output, observation);
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
    private:
     template <typename Table, typename Bind>
-    static polyglue_status bind(std::uint32_t key, const Table& table, Bind attach, polyglue_token& owner) noexcept {
-        polyglue_token context{};
+    static Status bind(std::uint32_t key, const Table& table, Bind attach, abi::Token& owner) noexcept {
+        abi::Token context{};
         const auto status = polyglue_runtime_context(&context);
 
-        if (status != POLYGLUE_OK) {
+        if (status != Status::Ok) {
             return status;
         }
 
         if (key == 0) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return Status::InvalidArgument;
         }
 
         auto* provider = new (std::nothrow) Provider(key);
 
         if (provider == nullptr) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
         const auto attached = attach(context, &table, provider, Provider::destroy, &owner);
 
-        if (attached != POLYGLUE_OK) {
+        if (attached != Status::Ok) {
             delete provider;
         }
 

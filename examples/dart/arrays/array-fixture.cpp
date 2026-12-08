@@ -4,13 +4,13 @@
 #include <new>
 #include <polyglue/dart-entry.hpp>
 #include <polyglue/service-registry.hpp>
-#include <polyglue/status-code.hpp>
 #include <polyglue/status-guard.hpp>
+#include <polyglue/status.hpp>
 #include <vector>
 
 #include "array-provider.h"
-#include "list-provider.h"
 #include "arrays.hpp"
+#include "list-provider.h"
 
 namespace dart = polyglue::dart;
 
@@ -64,11 +64,11 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_s
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_set_lists() {
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run(fixture::Exports::fixtureSetLists));
+    return polyglue::StatusGuard::run(fixture::Exports::fixtureSetLists);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_verify_arrays(dart::Attachment* attachment) {
     // clang-format off
-    return polyglue::StatusCode::code(polyglue::StatusGuard::run([&] { return fixture::Exports::fixtureVerifyArrays(attachment); }));
+    return polyglue::StatusGuard::run([&] { return fixture::Exports::fixtureVerifyArrays(attachment); });
     // clang-format on
 }

@@ -10,10 +10,10 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
 
 // Sends oversized enum and flags words through the Dart call of the current configuration service.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_reject_words(dart::Attachment* attachment) {
-    polyglue_token owner{};
+    polyglue::abi::Token owner{};
     const auto found = get_configuration_service(&owner);
 
-    if (found != POLYGLUE_OK) {
+    if (found != polyglue::Status::Ok) {
         return found;
     }
 
@@ -24,8 +24,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_r
     const auto flagsStatus = polyglue_dart_invoke_household_configuration_select(attachment, &owner, invalidFlags.data(), nullptr, &result, nullptr, nullptr);
     const auto released = polyglue_provider_release(owner);
 
-    if (enumStatus != POLYGLUE_INVALID_ARGUMENT || flagsStatus != POLYGLUE_INVALID_ARGUMENT || result != 99) {
-        return POLYGLUE_INTERNAL_ERROR;
+    if (enumStatus != polyglue::Status::InvalidArgument || flagsStatus != polyglue::Status::InvalidArgument || result != 99) {
+        return polyglue::Status::InternalError;
     }
 
     return released;

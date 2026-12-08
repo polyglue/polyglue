@@ -46,8 +46,8 @@ class ByteSlot {
         return storedBytes == nullptr || storedSize == 0;
     }
 
-    polyglue_bytes_view view() const noexcept {
-        return polyglue_bytes_view{reinterpret_cast<const std::uint8_t*>(storedBytes), static_cast<std::uint64_t>(storedBytes == nullptr ? 0 : storedSize)};
+    abi::BytesView view() const noexcept {
+        return abi::BytesView{reinterpret_cast<const std::uint8_t*>(storedBytes), static_cast<std::uint64_t>(storedBytes == nullptr ? 0 : storedSize)};
     }
 
    private:

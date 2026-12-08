@@ -12,7 +12,7 @@
 #include "value-validation.hpp"
 
 struct polyglue_list_access {
-    polyglue_bytes_view packed;
+    polyglue::abi::BytesView packed;
     std::uint64_t count;
 };
 
@@ -24,15 +24,15 @@ class ListAbi {
     static constexpr std::size_t word = sizeof(std::uint64_t);
 
     static std::uint64_t payloadLimit(std::uint64_t count) noexcept {
-        return count <= POLYGLUE_DEFAULT_MAX_VALUE_BYTES / sizeof(polyglue_bytes_view) ? POLYGLUE_DEFAULT_MAX_VALUE_BYTES - (count + 1) * word : 0;
+        return count <= abi::defaultMaxValueBytes / sizeof(abi::BytesView) ? abi::defaultMaxValueBytes - (count + 1) * word : 0;
     }
 
-    static polyglue_value_kind elementKind(polyglue_list_kind kind) noexcept {
+    static abi::ValueKind elementKind(abi::ListKind kind) noexcept {
         switch (kind) {
-            case POLYGLUE_LIST_UTF8:
-                return POLYGLUE_VALUE_UTF8;
-            case POLYGLUE_LIST_BYTES:
-                return POLYGLUE_VALUE_BYTES;
+            case abi::listUtf8:
+                return abi::valueUtf8;
+            case abi::listBytes:
+                return abi::valueBytes;
             default:
                 return 0;
         }
@@ -64,20 +64,20 @@ class ListAbi {
         }
     }
 
-    static polyglue_status measure(polyglue_list_view view, polyglue_value_kind kind, const polyglue_token* owner, std::uint64_t& size) noexcept {
+    static Status measure(abi::ListView view, abi::ValueKind kind, const abi::Token* owner, std::uint64_t& size) noexcept {
         if (payloadLimit(view.count) == 0) {
-            return POLYGLUE_RESOURCE_EXHAUSTED;
+            return Status::ResourceExhausted;
         }
 
-        const auto descriptors = static_cast<std::size_t>(view.count * sizeof(polyglue_bytes_view));
+        const auto descriptors = static_cast<std::size_t>(view.count * sizeof(abi::BytesView));
 
         if (descriptors != 0) {
             if (!polyglue::AbiBoundary::aligned(view.elements) || descriptors - 1 > std::numeric_limits<std::uintptr_t>::max() - reinterpret_cast<std::uintptr_t>(view.elements)) {
-                return POLYGLUE_INVALID_ARGUMENT;
+                return Status::InvalidArgument;
             }
 
             if (owner != nullptr && polyglue::AbiBoundary::overlaps(owner, sizeof(*owner), view.elements, descriptors)) {
-                return POLYGLUE_INVALID_ARGUMENT;
+                return Status::InvalidArgument;
             }
         }
 
@@ -85,31 +85,31 @@ class ListAbi {
 
         for (std::uint64_t index = 0; index < view.count; ++index) {
             const auto item = view.elements[index];
-            const auto status = polyglue_value_validate(POLYGLUE_VALUE_BYTES, item);
+            const auto status = polyglue_value_validate(abi::valueBytes, item);
 
-            if (status != POLYGLUE_OK) {
+            if (status != Status::Ok) {
                 return status;
             }
 
             if (owner != nullptr && item.size != 0 && polyglue::AbiBoundary::overlaps(owner, sizeof(*owner), item.data, static_cast<std::size_t>(item.size))) {
-                return POLYGLUE_INVALID_ARGUMENT;
+                return Status::InvalidArgument;
             }
 
-            if (item.size > POLYGLUE_DEFAULT_MAX_VALUE_BYTES - size) {
-                return POLYGLUE_RESOURCE_EXHAUSTED;
+            if (item.size > abi::defaultMaxValueBytes - size) {
+                return Status::ResourceExhausted;
             }
 
-            if (kind == POLYGLUE_VALUE_UTF8 && polyglue::ValueValidation::validatePayload(kind, item) != polyglue::Status::Ok) {
-                return POLYGLUE_INVALID_ARGUMENT;
+            if (kind == abi::valueUtf8 && polyglue::ValueValidation::validatePayload(kind, item) != polyglue::Status::Ok) {
+                return Status::InvalidArgument;
             }
 
             size += item.size;
         }
 
-        return POLYGLUE_OK;
+        return Status::Ok;
     }
 
-    static polyglue_status pack(polyglue_list_view view, polyglue_value_kind element, std::span<std::uint8_t> output) noexcept {
+    static Status pack(abi::ListView view, abi::ValueKind element, std::span<std::uint8_t> output) noexcept {
         const auto tableSize = (view.count + 1) * word;
         const auto payload = output.subspan(tableSize);
         std::uint64_t end = 0;
@@ -119,7 +119,7 @@ class ListAbi {
             const auto item = view.elements[index];
 
             if (item.size > payload.size() - end) {
-                return POLYGLUE_INVALID_ARGUMENT;
+                return Status::InvalidArgument;
             }
 
             if (item.size != 0) {
@@ -128,7 +128,7 @@ class ListAbi {
                 const auto status = polyglue::ValueValidation::validatePayload(element, {data, item.size});
 
                 if (status != polyglue::Status::Ok) {
-                    return polyglue::StatusCode::code(status);
+                    return status;
                 }
             }
 
@@ -136,7 +136,7 @@ class ListAbi {
             writeWord(output.data() + (index + 1) * word, end);
         }
 
-        return end == payload.size() ? POLYGLUE_OK : POLYGLUE_INVALID_ARGUMENT;
+        return end == payload.size() ? Status::Ok : Status::InvalidArgument;
     }
 };
 
@@ -146,48 +146,48 @@ using polyglue::ListAbi;
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_payload_limit(std::uint64_t count, std::uint64_t* limit) {
     if (!polyglue::AbiBoundary::aligned(limit)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     const auto available = ListAbi::payloadLimit(count);
 
     if (available == 0) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+        return polyglue::Status::ResourceExhausted;
     }
 
     *limit = available;
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_validate(polyglue_list_kind kind, polyglue_list_view view) {
     const auto element = ListAbi::elementKind(kind);
     std::uint64_t size = 0;
-    return element == 0 ? POLYGLUE_INVALID_ARGUMENT : ListAbi::measure(view, element, nullptr, size);
+    return element == 0 ? polyglue::Status::InvalidArgument : ListAbi::measure(view, element, nullptr, size);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_copy(polyglue_token scope, polyglue_list_kind kind, polyglue_list_view view, polyglue_token* owner) {
     const auto element = ListAbi::elementKind(kind);
 
     if (element == 0 || !polyglue::AbiBoundary::emptyTokenOutput(owner)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     std::uint64_t size = 0;
-    const auto measured = ListAbi::measure(view, POLYGLUE_VALUE_BYTES, owner, size);
+    const auto measured = ListAbi::measure(view, polyglue::abi::valueBytes, owner, size);
 
-    if (measured != POLYGLUE_OK) {
+    if (measured != polyglue::Status::Ok) {
         return measured;
     }
 
     struct Input {
-        polyglue_list_view view;
-        polyglue_value_kind element;
+        polyglue::abi::ListView view;
+        polyglue::abi::ValueKind element;
     };
 
     const Input input{view, element};
     const auto capture = [](const void* opaque, std::span<std::uint8_t> output) noexcept -> polyglue::Status {
         const auto& [view, element] = *static_cast<const Input*>(opaque);
-        return polyglue::StatusCode::from(ListAbi::pack(view, element, output));
+        return ListAbi::pack(view, element, output);
     };
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::captureValue, scope, kind, size, capture, &input, *owner);
@@ -195,18 +195,18 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_copy(polyglue_token scope
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_read(polyglue_token owner, polyglue_list_kind kind, polyglue_list_reader reader, void* cookie) {
     if (reader == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     struct Reader {
-        polyglue_list_reader read;
+        polyglue::abi::ListReader read;
         void* cookie;
     };
 
     Reader readerState{reader, cookie};
-    const auto scoped = [](void* opaque, polyglue_bytes_view bytes) -> polyglue_status {
+    const auto scoped = [](void* opaque, polyglue::abi::BytesView bytes) -> polyglue::Status {
         const auto& [read, cookie] = *static_cast<const Reader*>(opaque);
-        const polyglue_list_access access{bytes, ListAbi::readWord(bytes.data)};
+        const polyglue::abi::ListAccess access{bytes, ListAbi::readWord(bytes.data)};
         return read(cookie, &access);
     };
 
@@ -215,7 +215,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_read(polyglue_token owner
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_read_packed(polyglue_token owner, polyglue_list_kind kind, polyglue_value_reader reader, void* cookie) {
     if (reader == nullptr || ListAbi::elementKind(kind) == 0) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     return polyglue::AbiBoundary::callRuntime(&polyglue::Runtime::readValue, owner, kind, reader, cookie);
@@ -225,43 +225,43 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_pack(polyglue_list_kind k
     const auto element = ListAbi::elementKind(kind);
 
     if (element == 0 || allocate == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     std::uint64_t size = 0;
-    const auto measured = ListAbi::measure(view, POLYGLUE_VALUE_BYTES, nullptr, size);
+    const auto measured = ListAbi::measure(view, polyglue::abi::valueBytes, nullptr, size);
 
-    if (measured != POLYGLUE_OK) {
+    if (measured != polyglue::Status::Ok) {
         return measured;
     }
 
     std::uint8_t* output = nullptr;
     const auto status = allocate(cookie, size, &output);
 
-    if (status != POLYGLUE_OK) {
+    if (status != polyglue::Status::Ok) {
         return status;
     }
 
-    return output == nullptr ? POLYGLUE_INVALID_ARGUMENT : ListAbi::pack(view, element, {output, static_cast<std::size_t>(size)});
+    return output == nullptr ? polyglue::Status::InvalidArgument : ListAbi::pack(view, element, {output, static_cast<std::size_t>(size)});
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_unpack(polyglue_list_kind kind, polyglue_bytes_view bytes, polyglue_list_reader reader, void* cookie) {
     const auto element = ListAbi::elementKind(kind);
 
-    if (reader == nullptr || element == 0 || bytes.size < ListAbi::word || polyglue_value_validate(POLYGLUE_VALUE_BYTES, bytes) != POLYGLUE_OK) {
-        return POLYGLUE_INVALID_ARGUMENT;
+    if (reader == nullptr || element == 0 || bytes.size < ListAbi::word || polyglue_value_validate(polyglue::abi::valueBytes, bytes) != polyglue::Status::Ok) {
+        return polyglue::Status::InvalidArgument;
     }
 
     const auto count = ListAbi::readWord(bytes.data);
 
     if (ListAbi::payloadLimit(count) == 0) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     const auto tableSize = (count + 1) * ListAbi::word;
 
     if (tableSize > bytes.size) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     const auto payloadSize = bytes.size - tableSize;
@@ -271,17 +271,17 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_list_unpack(polyglue_list_kind
         const auto end = ListAbi::readWord(bytes.data + (index + 1) * ListAbi::word);
 
         if (end < start || end > payloadSize || polyglue::ValueValidation::validatePayload(element, {bytes.data + tableSize + start, end - start}) != polyglue::Status::Ok) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return polyglue::Status::InvalidArgument;
         }
 
         start = end;
     }
 
     if (start != payloadSize) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
-    const polyglue_list_access access{bytes, count};
+    const polyglue::abi::ListAccess access{bytes, count};
     return reader(cookie, &access);
 }
 
@@ -291,45 +291,45 @@ extern "C" std::uint64_t POLYGLUE_CALL polyglue_list_count(const polyglue_list_a
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_get(const polyglue_list_access* access, std::uint64_t index, polyglue_bytes_view* item) {
     if (access == nullptr || index >= access->count || !polyglue::AbiBoundary::aligned(item)) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     const auto packed = access->packed;
 
     if (polyglue::AbiBoundary::overlaps(item, sizeof(*item), access, sizeof(*access)) || polyglue::AbiBoundary::overlaps(item, sizeof(*item), packed.data, static_cast<std::size_t>(packed.size))) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     const auto start = index == 0 ? 0 : ListAbi::readWord(packed.data + index * ListAbi::word);
     const auto end = ListAbi::readWord(packed.data + (index + 1) * ListAbi::word);
     const auto tableSize = (access->count + 1) * ListAbi::word;
     *item = {start == end ? nullptr : packed.data + tableSize + start, end - start};
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_list_measure(polyglue_list_kind kind, polyglue_list_view view, std::uint64_t* total) {
     const auto element = ListAbi::elementKind(kind);
 
     if (element == 0) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::Status::InvalidArgument;
     }
 
     std::uint64_t size = 0;
     const auto status = ListAbi::measure(view, element, nullptr, size);
 
-    if (status != POLYGLUE_OK || view.count == 0) {
+    if (status != polyglue::Status::Ok || view.count == 0) {
         return status;
     }
 
     const auto bytes = size - (view.count + 1) * ListAbi::word;
-    const auto reserve = view.count * sizeof(polyglue_bytes_view) + alignof(polyglue_bytes_view) - 1 + bytes;
+    const auto reserve = view.count * sizeof(polyglue::abi::BytesView) + alignof(polyglue::abi::BytesView) - 1 + bytes;
 
-    if (*total > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES || reserve > POLYGLUE_DEFAULT_MAX_CONVERSION_BYTES - *total) {
-        return POLYGLUE_RESOURCE_EXHAUSTED;
+    if (*total > polyglue::abi::defaultMaxConversionBytes || reserve > polyglue::abi::defaultMaxConversionBytes - *total) {
+        return polyglue::Status::ResourceExhausted;
     }
 
     *total += reserve;
-    return POLYGLUE_OK;
+    return polyglue::Status::Ok;
 }
 
 extern "C" polyglue_list_view POLYGLUE_CALL polyglue_list_capture(polyglue_list_view view, std::uint8_t** cursor) {
@@ -337,9 +337,9 @@ extern "C" polyglue_list_view POLYGLUE_CALL polyglue_list_capture(polyglue_list_
         return {};
     }
 
-    constexpr auto alignment = alignof(polyglue_bytes_view);
+    constexpr auto alignment = alignof(polyglue::abi::BytesView);
     const auto remainder = reinterpret_cast<std::uintptr_t>(*cursor) % alignment;
-    auto* const elements = reinterpret_cast<polyglue_bytes_view*>(*cursor + (alignment - remainder) % alignment);
+    auto* const elements = reinterpret_cast<polyglue::abi::BytesView*>(*cursor + (alignment - remainder) % alignment);
     *cursor = reinterpret_cast<std::uint8_t*>(elements + view.count);
 
     for (std::uint64_t index = 0; index < view.count; ++index) {

@@ -2,11 +2,11 @@
 #define POLYGLUE_STREAM_SUBSCRIPTION_HPP
 
 #include <polyglue/stream.h>
-#include <polyglue/status-code.hpp>
 
 #include <cstdint>
 #include <optional>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
 #include <polyglue/stream-signal.hpp>
 #include <utility>
 
@@ -33,7 +33,7 @@ class StreamSubscription {
     ~StreamSubscription() { reset(); }
 
     void request(std::uint64_t count) {
-        const auto status = StatusCode::from(polyglue_stream_request(storedSubscription, count));
+        const auto status = polyglue_stream_request(storedSubscription, count);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -44,7 +44,7 @@ class StreamSubscription {
     }
 
     void cancel() {
-        const auto status = StatusCode::from(polyglue_stream_cancel(storedSubscription));
+        const auto status = polyglue_stream_cancel(storedSubscription);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -59,7 +59,7 @@ class StreamSubscription {
 
         for (;;) {
             typename Traits::Event event{};
-            const auto status = StatusCode::from(Traits::take(storedSubscription, &event));
+            const auto status = Traits::take(storedSubscription, &event);
 
             if (status == Status::NotReady) {
                 detail::StreamSignal::wait(storedSubscription, polyglue_stream_watch);
@@ -73,7 +73,7 @@ class StreamSubscription {
             // An owned element stays in the event until it is copied, and the guard releases it on every path.
             const EventGuard guard{event};
 
-            if (event.kind == POLYGLUE_STREAM_ITEM) {
+            if (event.kind == abi::streamItem) {
                 if (outstandingDemand != 0) {
                     --outstandingDemand;
                 }
@@ -81,8 +81,8 @@ class StreamSubscription {
                 return Traits::value(event);
             }
 
-            if (StatusCode::from(event.status) != Status::Ok) {
-                throw RuntimeError(StatusCode::from(event.status));
+            if (event.status != Status::Ok) {
+                throw RuntimeError(event.status);
             }
 
             return std::nullopt;
@@ -98,15 +98,15 @@ class StreamSubscription {
         ~EventGuard() { Traits::clear(event); }
     };
 
-    explicit StreamSubscription(polyglue_token subscription) noexcept : storedSubscription(subscription) {}
+    explicit StreamSubscription(abi::Token subscription) noexcept : storedSubscription(subscription) {}
 
     void reset() noexcept {
         if (!polyglue_provider_is_empty(storedSubscription)) {
-            (void)StatusCode::from(polyglue_stream_release(std::exchange(storedSubscription, {})));
+            (void)polyglue_stream_release(std::exchange(storedSubscription, {}));
         }
     }
 
-    polyglue_token storedSubscription{};
+    abi::Token storedSubscription{};
     std::uint64_t outstandingDemand = 0;
 };
 

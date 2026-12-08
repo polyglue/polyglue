@@ -2,12 +2,12 @@
 #define POLYGLUE_WEAK_REF_ABI_HPP
 
 #include <polyglue/abi.h>
-#include <polyglue/runtime-error.hpp>
-#include <polyglue/status-code.hpp>
-#include <polyglue/weak-handle.hpp>
-#include <polyglue/weak-ref.hpp>
 
 #include <memory>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
+#include <polyglue/weak-handle.hpp>
+#include <polyglue/weak-ref.hpp>
 
 namespace polyglue::detail {
 
@@ -15,9 +15,9 @@ namespace polyglue::detail {
 class WeakRefAbi {
    public:
     template <typename T>
-    static WeakRef<T> retain(polyglue_token weak) {
-        polyglue_token copy{};
-        const auto status = StatusCode::from(polyglue_weak_retain(weak, &copy));
+    static WeakRef<T> retain(abi::Token weak) {
+        abi::Token copy{};
+        const auto status = polyglue_weak_retain(weak, &copy);
 
         if (status != Status::Ok) {
             throw RuntimeError(status);
@@ -27,7 +27,7 @@ class WeakRefAbi {
     }
 
     template <typename T>
-    static polyglue_token token(const WeakRef<T>& value) {
+    static abi::Token token(const WeakRef<T>& value) {
         if (!value.storedHandle) {
             throw RuntimeError(Status::InvalidArgument);
         }

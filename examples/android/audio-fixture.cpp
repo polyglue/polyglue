@@ -7,7 +7,7 @@
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayback(JNIEnv* env, jobject, jbyteArray pathBytes) {
     if (pathBytes == nullptr) {
-        return POLYGLUE_INVALID_ARGUMENT;
+        return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
     try {
@@ -15,10 +15,10 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayba
         env->GetByteArrayRegion(pathBytes, 0, static_cast<jsize>(path.size()), reinterpret_cast<jbyte*>(path.data()));
 
         if (env->ExceptionCheck()) {
-            return POLYGLUE_INVALID_ARGUMENT;
+            return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
         }
 
-        polyglue_status status = POLYGLUE_INTERNAL_ERROR;
+        polyglue::Status status = polyglue::Status::InternalError;
 
         {
             // clang-format off
@@ -27,11 +27,11 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayba
                     const auto player = polyglue::ServiceRegistry::get<playback::AudioPlayer>();
                     player->play(std::move(path)).get();
                     player->pause().get();
-                    status = POLYGLUE_OK;
+                    status = polyglue::Status::Ok;
                 } catch (const polyglue::RuntimeError& error) {
-                    status = polyglue::StatusCode::code(error.status());
+                    status = error.status();
                 } catch (...) {
-                    status = POLYGLUE_INTERNAL_ERROR;
+                    status = polyglue::Status::InternalError;
                 }
             });
             // clang-format on
@@ -39,6 +39,6 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_example_AudioChecks_verifyPlayba
 
         return polyglue::jni::Values::statusWord(status);
     } catch (...) {
-        return POLYGLUE_INTERNAL_ERROR;
+        return polyglue::jni::Values::statusWord(polyglue::Status::InternalError);
     }
 }

@@ -33,7 +33,7 @@ def test_kotlin_refers_to_dependency_declarations_through_their_own_package_and_
     assert "`app`.`pantry`.ScaleBinding.write(`scale`, polyglueExchange)" in binding
     assert "return `app`.`pantry`.ScaleBinding.read(polyglueResult, 0, polyglueExchange)" in binding
     assert "items.add(`app`.`pantry`.polyglueReadItem(words, 0, bytes))" in lists
-    assert "static polyglue_status readPantryItem(" in glue
+    assert "static ::polyglue::Status readPantryItem(" in glue
     assert body(glue).startswith('#include "kitchen.h"')
     assert "#include <app/pantry/pantry.h>" in header
     assert not (output / "kotlin/app/kitchen/Item.kt").exists()
