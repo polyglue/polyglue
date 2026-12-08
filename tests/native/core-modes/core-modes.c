@@ -16,9 +16,21 @@ int main(int argc, char** argv) {
     polyglue_token copy = POLYGLUE_TOKEN_INIT;
 
     CHECK(argc == 2);
+
+#ifdef POLYGLUE_TEST_BORROWED
+    // A borrowed library has no core, so it fails until the program hands it the table of the core it owns.
+    const polyglue_bootstrap_table* table = 0;
+    const polyglue_bootstrap_table* other = 0;
+    CHECK(first_open(&context, &owner) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_bootstrap(POLYGLUE_ABI_VERSION + 1u, &table) == POLYGLUE_INCOMPATIBLE_ABI && table == 0);
+    CHECK(polyglue_bootstrap(POLYGLUE_ABI_VERSION, &table) == POLYGLUE_OK && table != 0);
+    CHECK(first_attach(table) == POLYGLUE_OK && first_attach(table) == POLYGLUE_OK && second_attach(table) == POLYGLUE_OK);
+    CHECK(polyglue_bootstrap(POLYGLUE_ABI_VERSION, &other) == POLYGLUE_OK && other == table);
+#endif
+
     CHECK(first_open(&context, &owner) == POLYGLUE_OK);
 
-    if (strcmp(argv[1], "shared") == 0) {
+    if (strcmp(argv[1], "shared") == 0 || strcmp(argv[1], "borrowed") == 0) {
         CHECK(second_retain(owner, &copy) == POLYGLUE_OK && copy.ticket != 0);
         CHECK(second_release(copy) == POLYGLUE_OK);
     } else {

@@ -220,12 +220,14 @@ jobs:
 
       - name: Core modes
         run: |
-          for mode in embedded shared; do
+          for mode in embedded shared borrowed; do
             cmake -S tests/native/core-modes -B "build/core-modes-$mode" -DPOLYGLUE_TEST_CORE_MODE="$mode" -DCMAKE_BUILD_TYPE=Release
             cmake --build "build/core-modes-$mode" --parallel
             ctest --test-dir "build/core-modes-$mode" --output-on-failure --output-junit junit.xml
           done
           ! nm -D --defined-only build/core-modes-embedded/libcore-mode-first.so | grep -q ' polyglue_'
+          ! nm -D --defined-only build/core-modes-borrowed/libcore-mode-first.so | grep -q ' polyglue_'
+          nm -D --defined-only build/core-modes-shared/polyglue-support/libpolyglue-runtime.so | grep -q ' polyglue_bootstrap$'
 
       - name: Record evidence
         if: ${{ !cancelled() }}

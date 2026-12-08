@@ -33,9 +33,9 @@ function(polyglue_attach_support target)
         set(mode embedded)
     endif()
 
-    # Embedded links the static core into the final image, so separate images keep isolated cores. Shared links the one shared core the consumer builds with POLYGLUE_SHARED.
-    if(NOT mode MATCHES "^(embedded|shared)$")
-        message(FATAL_ERROR "polyglue_attach_support: POLYGLUE_CORE_MODE ${mode} is not available. Use embedded or shared")
+    # Embedded links the static core into the final image, so separate images keep isolated cores. Shared links the one shared core the consumer builds with POLYGLUE_SHARED. Borrowed links forwarders to the table of the core that owns the process, and an owner image of the same build links polyglue::owner.
+    if(NOT mode MATCHES "^(embedded|shared|borrowed)$")
+        message(FATAL_ERROR "polyglue_attach_support: POLYGLUE_CORE_MODE ${mode} is not available. Use embedded, shared or borrowed")
     endif()
 
     get_property(root GLOBAL PROPERTY POLYGLUE_SUPPORT_ROOT)
@@ -43,19 +43,17 @@ function(polyglue_attach_support target)
     if(NOT TARGET polyglue-runtime)
         if(mode STREQUAL "shared")
             set(POLYGLUE_SHARED ON)
+        elseif(mode STREQUAL "borrowed")
+            set(POLYGLUE_BORROWED ON)
         endif()
 
         add_subdirectory("${root}" "${CMAKE_BINARY_DIR}/polyglue-support")
     endif()
 
-    get_target_property(runtimeType polyglue-runtime TYPE)
+    get_target_property(coreMode polyglue-runtime POLYGLUE_CORE_MODE)
 
-    if(mode STREQUAL "embedded" AND NOT runtimeType STREQUAL "STATIC_LIBRARY")
-        message(FATAL_ERROR "polyglue_attach_support: ${target} asks for the embedded core, but this build already has the shared core")
-    endif()
-
-    if(mode STREQUAL "shared" AND NOT runtimeType STREQUAL "SHARED_LIBRARY")
-        message(FATAL_ERROR "polyglue_attach_support: ${target} asks for the shared core, but this build already has the embedded core")
+    if(NOT mode STREQUAL coreMode)
+        message(FATAL_ERROR "polyglue_attach_support: ${target} asks for the ${mode} core, but this build already has the ${coreMode} core")
     endif()
 
     get_target_property(attached ${target} POLYGLUE_ATTACHED_COMPONENTS)

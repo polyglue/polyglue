@@ -38,3 +38,10 @@ polyglue_status first_close(polyglue_token context, polyglue_token owner) {
 
     return polyglue_context_release(context);
 }
+
+#ifdef POLYGLUE_TEST_BORROWED
+// Hands this library's forwarders the table of the core the program owns.
+polyglue_status first_attach(const polyglue_bootstrap_table* table) {
+    return polyglue_borrow(table);
+}
+#endif
