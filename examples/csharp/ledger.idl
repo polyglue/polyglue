@@ -128,6 +128,10 @@ interface Auditor +cpp +csharp {
     frame(title: string, caption: Caption): string;
     follow(@ownership("retained") progress: Progress): void;
     peek(progress: Progress): void;
+    weigh(receipt: DataView): uint32;
+    mark(receipt: MutableDataView): void;
+    archive(receipt: DataRef): void;
+    archived(): DataRef;
 }
 
 /// A C# accountant that C++ calls back for every matching entry.
@@ -253,6 +257,7 @@ interface Ledger +cpp {
     static roster(accounts: list<Account>, named: map<string, Account>): string;
     static rosterTeam(): string;
     static framed(title: string): string;
+    static auditReceipt(): string;
     static spot(pair: string): Rate;
     static convert(cents: int64, rate: Rate): int64;
     static quotes(rates: list<Rate>): list<Quote>;

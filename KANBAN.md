@@ -5652,6 +5652,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: C# callbacks are delegates in both directions, with scoped, retained and one-shot lifetimes. A scoped C++ function kept past its call fails with StaleHandle. `examples/csharp` covers them with a C++ `Scheduler` and the C# auditor.
 - 2026-12-08: C# callers share buffers through `PolyGlueData`, a public `IDisposable` over a `SafeHandle`. Views pass under scoped leases without a copy, and a returned `DataRef` is adopted. The C# bridge ABI is now 6. `examples/csharp` covers them with a C++ `Scanner`.
 - 2026-12-08: C# reads streams as `PolyGlueStream<T>`, an `IAsyncEnumerable<T>` that requests one item at a time and waits on a native watch without a thread. Leaving the loop or cancelling its token stops the producer. The C# bridge ABI is now 7. `examples/csharp` covers records, text, failures, async streams and cancellation with a C++ `Ticker`.
+- 2026-12-08: C# implementations receive buffers. The core gained `polyglue_data_lend` and `polyglue_data_revoke`, so the glue lends each `DataView` and `MutableDataView` for the call and revokes it when the call returns, and a kept `PolyGlueData` then reports StaleHandle. A received `DataRef` is retained and a returned one is transferred. The C# bridge ABI is now 8. `examples/csharp` covers them with the C# auditor, and two native tests check the loan, including a revoke that waits for a read on another thread.
 
 #### Acceptance criteria
 

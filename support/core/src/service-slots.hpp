@@ -2,10 +2,10 @@
 #define POLYGLUE_SERVICE_SLOTS_HPP
 
 #include <polyglue/abi.h>
-#include <polyglue/status.hpp>
 
 #include <list>
 #include <memory>
+#include <polyglue/status.hpp>
 #include <string>
 #include <unordered_map>
 #include <vector>

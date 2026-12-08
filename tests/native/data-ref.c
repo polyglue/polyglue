@@ -97,6 +97,26 @@ int main(void) {
     CHECK(polyglue_data_read(access.other, inspect, &access) == POLYGLUE_OK);
     CHECK(access.deleted == 0 && deletions == 1 && access.seen[2] == 'c');
 
+    // A loan reaches the lender's bytes only until it is revoked, through its own owner and through every owner derived from it.
+    uint8_t lentBytes[3] = {7, 8, 9};
+    polyglue_token lent = POLYGLUE_TOKEN_INIT;
+    polyglue_token derived = POLYGLUE_TOKEN_INIT;
+    access.other = (polyglue_token){0};
+    CHECK(polyglue_data_lend(context, lentBytes, 3, 2, &lent) == POLYGLUE_INVALID_ARGUMENT && polyglue_data_lend(context, NULL, 3, 0, &lent) == POLYGLUE_INVALID_ARGUMENT);
+    CHECK(polyglue_data_lend(context, lentBytes, 3, 0, &lent) == POLYGLUE_OK);
+    access.owner = lent;
+    CHECK(polyglue_data_write(lent, fill, &access) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_data_retain(lent, &derived) == POLYGLUE_OK && polyglue_data_read(derived, inspect, &access) == POLYGLUE_OK && access.seen[2] == 9);
+    CHECK(polyglue_data_release(lent) == POLYGLUE_INVALID_STATE && polyglue_data_revoke(derived) == POLYGLUE_INVALID_STATE);
+    CHECK(polyglue_data_revoke(lent) == POLYGLUE_OK && polyglue_data_revoke(lent) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_data_read(derived, inspect, &access) == POLYGLUE_STALE_HANDLE && polyglue_data_size(derived, &size) == POLYGLUE_STALE_HANDLE && polyglue_data_slice(derived, 0, 1, &invalid) == POLYGLUE_STALE_HANDLE);
+    CHECK(polyglue_data_release(derived) == POLYGLUE_OK);
+    lent = (polyglue_token){0};
+    CHECK(polyglue_data_lend(context, lentBytes, 3, 1, &lent) == POLYGLUE_OK);
+    access.owner = lent;
+    CHECK(polyglue_data_write(lent, fill, &access) == POLYGLUE_OK && lentBytes[0] == 1 && lentBytes[2] == 3);
+    CHECK(polyglue_data_revoke(lent) == POLYGLUE_OK);
+
     polyglue_data_copy_count(&copies, &bytes);
     const polyglue_bytes_view text = {(const uint8_t*)"hello", 5};
     CHECK(polyglue_data_copy(context, text, &copied) == POLYGLUE_OK);

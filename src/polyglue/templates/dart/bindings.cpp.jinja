@@ -15,6 +15,7 @@
 #include <polyglue/byte-values.hpp>
 {% if profile.uses_buffers(plan) %}
 #include <polyglue/data-lease.hpp>
+#include <polyglue/data-loan.hpp>
 {% endif %}
 {% set created = plan.interfaces | selectattr("implementation") | list %}
 {% if created %}

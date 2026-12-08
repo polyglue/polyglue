@@ -39,7 +39,7 @@ class ReadyWatch {
 namespace csharp = polyglue::csharp;
 
 extern "C" POLYGLUE_CSHARP_EXPORT std::uint32_t POLYGLUE_CALL polyglue_csharp_abi() {
-    return 7;
+    return 8;
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Start start, csharp::Release release, csharp::Ready ready, csharp::Signal signal, csharp::Create create) {
@@ -297,6 +297,10 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
 extern "C" POLYGLUE_CSHARP_EXPORT void POLYGLUE_CALL polyglue_csharp_data_copy_count(std::uint64_t* copies, std::uint64_t* bytes) {
     polyglue_data_copy_count(copies, bytes);
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_retain(const polyglue_token* borrowed, polyglue_token* retained) {
+    return borrowed == nullptr || retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_retain(*borrowed, retained);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_release(const polyglue_token* owner) {

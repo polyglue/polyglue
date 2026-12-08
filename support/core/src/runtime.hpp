@@ -6,6 +6,7 @@
 #include <polyglue/value.h>
 
 #include <array>
+#include <condition_variable>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -55,6 +56,7 @@ class Runtime {
     Status beginDataAccess(detail::Token owner, bool write, DataTicket& ticket);
     void endDataAccess(const DataTicket& ticket, bool write);
     Status releaseData(detail::Token owner);
+    Status revokeData(detail::Token owner);
     Status admitData(detail::Token scope, std::shared_ptr<Context>& context);
     Status attach(detail::Token scope, const abi::Executor& owner, detail::Token& attachment);
     Status bindExecutor(detail::Token attachment, const std::string& name, const abi::Executor& executor);
@@ -142,6 +144,7 @@ class Runtime {
 
     const std::array<std::uint64_t, 2> storedOrigin;
     std::mutex storedMutex;
+    std::condition_variable storedDataDrained;
     std::uint64_t serial = 0;
     std::unordered_map<std::uint64_t, std::shared_ptr<Context>> contexts;
     std::unordered_map<std::uint64_t, Ticket> storedTickets;

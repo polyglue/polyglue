@@ -369,6 +369,12 @@ public static class Program
         blank.Dispose();
         Expect.Throws<ObjectDisposedException>(() => _ = blank.Size);
         Expect.Throws<ArgumentNullException>(() => scanner.Checksum(null!));
+
+        ServiceRegistry.Set<Auditor>(new CountingAuditor());
+        Expect.True(Ledger.AuditReceipt() == "256 7 4 7", "A C# implementation reads and writes the bytes C++ lends and keeps a DataRef C++ hands it");
+        var revoked = Expect.Throws<PolyGlueException>(() => _ = CountingAuditor.Weighed!.Size);
+        Expect.True(revoked.Status == PolyGlueStatus.StaleHandle, "A view lent to a C# implementation ends with its call");
+        ServiceRegistry.Clear<Auditor>();
     }
 
     private static void VerifyImports()

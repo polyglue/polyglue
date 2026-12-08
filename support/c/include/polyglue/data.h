@@ -21,6 +21,9 @@ typedef polyglue_status(POLYGLUE_CALL* polyglue_data_writer)(void* cookie, polyg
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_allocate(polyglue_token scope, uint64_t size, polyglue_token* owner);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_copy(polyglue_token scope, polyglue_bytes_view bytes, polyglue_token* owner);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_adopt(polyglue_token scope, uint8_t* data, uint64_t size, polyglue_data_deleter deleter, void* cookie, polyglue_token* owner);
+/* Lends bytes the caller owns for one call, read-only or writable. The caller revokes the owner before the call returns, and every owner derived from it then reports POLYGLUE_STALE_HANDLE. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_lend(polyglue_token scope, uint8_t* data, uint64_t size, uint8_t writable, polyglue_token* owner);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_revoke(polyglue_token owner);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_slice(polyglue_token owner, uint64_t offset, uint64_t length, polyglue_token* slice);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_retain(polyglue_token owner, polyglue_token* retained);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_data_release(polyglue_token owner);

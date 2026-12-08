@@ -49,8 +49,19 @@ static ::polyglue::Status POLYGLUE_CALL {{ name or ("provide_" ~ operation.funct
     }
 
 {% endif %}
+{% for arg in operation.arguments %}
+{% if arg.type.scoped_view %}
+    // The managed implementation reaches the bytes of this view through a loan that ends with the call.
+    const polyglue::detail::DataLoan loan{{ loop.index }}(arg{{ loop.index }});
+
+    if (loan{{ loop.index }}.status() != ::polyglue::Status::Ok) {
+        return loan{{ loop.index }}.status();
+    }
+
+{% endif %}
+{% endfor %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-{{ write_value(arg.type, "arg" ~ loop.index, "input.data()", offset, "inputValues.get()" if input_bytes else "nullptr", jni=false) | trim | indent(4, first=true) }}
+{{ write_value(arg.type, ("loan" ~ loop.index ~ ".owner()") if arg.type.scoped_view else ("arg" ~ loop.index), "input.data()", offset, "inputValues.get()" if input_bytes else "nullptr", jni=false) | trim | indent(4, first=true) }}
 {% endfor %}
 {% if operation.result.result_arguments or operation.result.optional_payload %}
     output[0] = 2;
@@ -76,6 +87,12 @@ static ::polyglue::Status POLYGLUE_CALL {{ name or ("provide_" ~ operation.funct
     // The managed implementation transferred an owner token for its result, and the caller retains what it keeps during submit.
     const auto submitted = submit(resultCookie, value);
     const auto released = polyglue_provider_release(value);
+    return submitted != ::polyglue::Status::Ok ? submitted : released;
+{% elif operation.result.data_ref %}
+
+    // The managed implementation transferred an owner of its shared bytes, and the caller retains what it keeps during submit.
+    const auto submitted = submit(resultCookie, value);
+    const auto released = polyglue_data_release(value);
     return submitted != ::polyglue::Status::Ok ? submitted : released;
 {% elif operation.result.record_element and operation.result.record_element.interface %}
 

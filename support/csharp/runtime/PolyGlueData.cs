@@ -140,6 +140,35 @@ public sealed unsafe class PolyGlueData : IDisposable
         return new PolyGlueData(PolyGlueDataHandle.Adopt(words, offset));
     }
 
+    // Borrows the bytes a native caller lent a C# implementation for its call. The loan ends when the call returns, and every later use throws StaleHandle.
+    internal static PolyGlueData Borrow(ulong* words, int offset)
+    {
+        return new PolyGlueData(PolyGlueDataHandle.Borrow(words, offset));
+    }
+
+    // Retains a DataRef a native caller lent a C# implementation, so the implementation may keep it after its call.
+    internal static PolyGlueData Retain(ulong* words, int offset)
+    {
+        var token = PolyGlueOwner.Allocate();
+        return new PolyGlueData(PolyGlueDataHandle.Take(token, PolyGlueBridge.DataRetain((PolyGlueToken*)(words + offset), token)));
+    }
+
+    // Hands native code a new owner of the bytes a C# implementation returns, which native code releases.
+    internal static void Transfer(PolyGlueData data, ulong* words, int offset)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var token = data.Enter();
+
+        try
+        {
+            Check(PolyGlueBridge.DataRetain(token, (PolyGlueToken*)(words + offset)));
+        }
+        finally
+        {
+            data.storedHandle.DangerousRelease();
+        }
+    }
+
     // Leases the reference until the caller releases it, so a concurrent Dispose cannot release it meanwhile. A disposed buffer throws ObjectDisposedException.
     private PolyGlueToken* Enter()
     {

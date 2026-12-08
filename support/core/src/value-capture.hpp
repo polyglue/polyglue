@@ -2,9 +2,9 @@
 #define POLYGLUE_RUNTIME_VALUE_CAPTURE_HPP
 
 #include <polyglue/abi.h>
-#include <polyglue/status.hpp>
 
 #include <cstdint>
+#include <polyglue/status.hpp>
 #include <span>
 
 namespace polyglue {

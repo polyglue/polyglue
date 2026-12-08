@@ -486,6 +486,48 @@ using var receipt = PolyGlueData.Copy(image);
 scanner.Invert(receipt);
 ```
 
+### 🧾 Receive Buffers in a C# Implementation
+
+A C# implementation receives a `DataView` or `MutableDataView` as a `PolyGlueData` that reads or writes the caller's bytes in place. The caller lends the bytes only for the call, so a `PolyGlueData` kept after the call fails with `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, which it may keep, and a `DataRef` it returns shares its bytes with the caller.
+
+📄 **IDL · Describe a Receipt Auditor**
+
+```idl
+interface Auditor +cpp +csharp {
+    weigh(receipt: DataView): uint32;
+    mark(receipt: MutableDataView): void;
+    archive(receipt: DataRef): void;
+    archived(): DataRef;
+}
+```
+
+🟪 **C# · Implement the Auditor**
+
+```csharp
+public sealed class ReceiptAuditor : Auditor
+{
+    private PolyGlueData? storedArchived;
+
+    public uint Weigh(PolyGlueData receipt) => (uint)receipt.ToArray().Sum(item => item);
+
+    public void Mark(PolyGlueData receipt) => receipt.Write([7]);
+
+    public void Archive(PolyGlueData receipt) => storedArchived = receipt;
+
+    public PolyGlueData Archived() => storedArchived ?? PolyGlueData.Allocate(0);
+}
+```
+
+🟦 **C++ · Lend a Receipt to the Auditor**
+
+```cpp
+const auto auditor = polyglue::ServiceRegistry::get<Auditor>();
+std::vector<std::uint8_t> receipt{1, 2, 3, 250};
+const auto weight = auditor->weigh(receipt);
+auditor->mark(receipt);
+auditor->archive(polyglue::DataRef::copy(receipt));
+```
+
 ## Import Another Module
 
 A module can use the records, enums and interfaces of another module of the app. Every module keeps its own namespace, and all of them compile into one native library and one .NET assembly with one copy of the `support/csharp/runtime` folder.
@@ -535,4 +577,4 @@ Constants are members of a generated class named after the module, such as `Shop
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
 - Streams of interface references or buffers, and C# implementations of operations that return a stream.
-- C# implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.
+- Buffers in async operations and a `DataRef` inside another value.

@@ -215,7 +215,7 @@ class CsharpProfile:
         if self.provided(interface) and any(not self.provided(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"C# can implement {interface.cpp_name} only when it can also implement every interface it inherits", self.span)
 
-    # C# lends buffers to native implementations in synchronous calls and adopts a DataRef they return. A C# implementation would receive a view that must be revoked when its call returns, which is not implemented.
+    # Buffers cross directly in synchronous calls. A C# implementation borrows a view under a loan its call revokes, and a DataRef owner crosses each way.
     def check_buffers(self, interface: NativeInterface, operation: NativeOperation) -> None:
         types = (operation.result, *(argument.type for argument in operation.arguments))
 
@@ -223,9 +223,6 @@ class CsharpProfile:
             return
 
         name = f"{interface.cpp_name}.{operation.cpp_name}"
-
-        if self.provided(interface) and operation in interface.operations:
-            raise SemanticError("NATIVE_UNSUPPORTED", f"C# cannot implement {name}, because receiving a buffer in C# is not available yet. Mark the interface with the language that implements it", self.span)
 
         if operation.async_contract:
             raise SemanticError("NATIVE_UNSUPPORTED", f"C# passes buffers only in synchronous operations, and {name} is async", self.span)
@@ -449,8 +446,9 @@ class CsharpProfile:
         if native_type.temporal:
             return f"{words}[{offset}] = PolyGlueWords.Encode{native_type.temporal.capitalize()}({value});"
 
+        # A caller lends its shared bytes for the call, and a C# implementation hands native code an owner of the DataRef it returns.
         if native_type.buffer:
-            return f"{call}.Lend({value}, {words}, {offset});"
+            return f"global::PolyGlue.PolyGlueData.Transfer({value}, {words}, {offset});" if transfer else f"{call}.Lend({value}, {words}, {offset});"
 
         # A caller's .NET token is linked to a native source that the call lends.
         if native_type.cancellation:
@@ -523,9 +521,12 @@ class CsharpProfile:
             take = f"static (subscription, state, kind, terminal) => PolyGlueNative.StreamTake{CsharpProfile.pascal(native_type.stream)}(subscription, &global::PolyGlue.PolyGlueHost.Deliver, state, kind, terminal)"
             return f"global::PolyGlue.PolyGlueStream<{self.type(native_type.stream_element)}>.Adopt({words}, {offset}, static (items, itemValues) => {item}, {take})"
 
-        # C# only calls operations with buffers, so a DataRef it receives is an owner native code transferred to it.
+        # A caller adopts the DataRef a native call returned. A C# implementation borrows a view only for its call and retains a DataRef it may keep.
+        if native_type.scoped_view:
+            return f"global::PolyGlue.PolyGlueData.Borrow({words}, {offset})"
+
         if native_type.data_ref:
-            return f"global::PolyGlue.PolyGlueData.Adopt({words}, {offset})"
+            return f"global::PolyGlue.PolyGlueData.{'Retain' if retain else 'Adopt'}({words}, {offset})"
 
         # A caller takes over a reference a native call returned, and a C# implementation retains one lent for its call.
         if native_type.interface:

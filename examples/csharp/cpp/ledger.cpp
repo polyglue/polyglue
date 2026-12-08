@@ -1,8 +1,10 @@
 #include <chrono>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/cancellation-source.hpp>
+#include <polyglue/data-ref.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
 #include <string>
@@ -266,6 +268,17 @@ std::string app::ledger::Ledger::framed(std::string title) {
     auditor->follow([](int32_t done, int32_t total) { return done == total; });
     auditor->peek([](int32_t, int32_t) { return true; });
     return auditor->frame(std::move(title), [](std::string text) { return "<" + text + ">"; });
+}
+
+// Lends a receipt to the C# auditor, which reads and marks its bytes in place during each call, and archives a shared copy that it hands back.
+std::string app::ledger::Ledger::auditReceipt() {
+    const auto auditor = polyglue::ServiceRegistry::get<Auditor>();
+    std::vector<std::uint8_t> receipt{1, 2, 3, 250};
+    const auto weight = auditor->weigh(receipt);
+    auditor->mark(receipt);
+    auditor->archive(polyglue::DataRef::copy(receipt));
+    const auto archived = auditor->archived().bytes();
+    return std::to_string(weight) + " " + std::to_string(receipt[0]) + " " + std::to_string(archived.size()) + " " + std::to_string(archived[0]);
 }
 
 // Returns a record of the rates module, which ledger imports.

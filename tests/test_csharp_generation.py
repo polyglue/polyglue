@@ -39,6 +39,9 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     scanner = (tmp_path / "csharp/ScannerBinding.cs").read_text(encoding="utf-8")
     assert "call.Lend(receipt, call.Input, 0);" in scanner and "return global::PolyGlue.PolyGlueData.Adopt(call.Output, 0);" in scanner
     assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in glue
+    auditor = (tmp_path / "csharp/AuditorDispatcher.cs").read_text(encoding="utf-8")
+    assert "global::PolyGlue.PolyGlueData.Borrow(input, 0)" in auditor and "global::PolyGlue.PolyGlueData.Retain(input, 0)" in auditor and "global::PolyGlue.PolyGlueData.Transfer(value, output, 0);" in auditor
+    assert "const polyglue::detail::DataLoan loan1(arg1);" in glue and "const auto released = polyglue_data_release(value);" in glue
     assert "AccountantBinding.Lend(accountant, call, call.Input, 0);" in binding and "PolyGlueException.Check(status, details);" in binding
     assert "Task<Amount> SettleAsync(int delay, global::System.Threading.CancellationToken cancellationToken = default)" in bank
     assert "public global::System.Threading.Tasks.Task CloseAsync(" in bank
@@ -158,7 +161,6 @@ def test_csharp_names_take_their_csharp_annotation(tmp_path):
     [
         ("interface Tool +cpp { name(): string; } interface Brush : Tool +cpp +csharp { paint(): string; }", "C# can implement Brush only when it can also implement every interface it inherits"),
         ("record Page<T> { items: list<T>; } specialize Page<int32> as Counts; specialize Page<int32> as Totals;", "C# names a generic instance after its specialize name, so Totals and Counts"),
-        ("interface Lens +cpp +csharp { look(photo: DataView): void; }", "C# cannot implement Lens.Look, because receiving a buffer in C# is not available yet"),
         ("interface Lens +cpp { async look(photo: DataRef): void; }", "C# passes buffers only in synchronous operations, and Lens.LookAsync is async"),
         ("interface Lens +cpp { look(photo: optional<DataRef>): void; }", "C# passes a buffer only directly, and Lens.Look nests one in another value"),
         ("interface Lens +cpp { focus(): int32; } interface Feed +cpp { lenses(): Stream<Lens>; }", "C# streams of interface references or buffers, as Feed.Lenses returns, are not available yet"),

@@ -400,6 +400,18 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_data_adopt(polyglue_token scop
     return DataAbi::publish(scope, [=](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), data, size, deleter, cookie); }, owner);
 }
 
+extern "C" polyglue_status POLYGLUE_CALL polyglue_data_lend(polyglue_token scope, uint8_t* data, uint64_t size, uint8_t writable, polyglue_token* owner) {
+    if (!AbiBoundary::emptyTokenOutput(owner) || writable > 1 || (size != 0 && data == nullptr)) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    return DataAbi::publish(scope, [=](std::shared_ptr<polyglue::Context> context) { return std::make_shared<polyglue::DataStorage>(std::move(context), data, size, writable == 1); }, owner);
+}
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_data_revoke(polyglue_token owner) {
+    return AbiBoundary::callRuntime(&Runtime::revokeData, owner);
+}
+
 extern "C" polyglue_status POLYGLUE_CALL polyglue_data_slice(polyglue_token owner, uint64_t offset, uint64_t length, polyglue_token* slice) {
     if (!AbiBoundary::emptyTokenOutput(slice)) {
         return polyglue::Status::InvalidArgument;

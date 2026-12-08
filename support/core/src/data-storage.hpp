@@ -21,6 +21,9 @@ class DataStorage {
 
     DataStorage(std::shared_ptr<Context> context, std::uint8_t* data, std::uint64_t size, abi::DataDeleter deleter, void* cookie) noexcept : storedContext(std::move(context)), storedData(data), storedSize(size), storedDeleter(deleter), storedCookie(cookie) { storedCounted = storedContext->reserve(ContextCounter::data); }
 
+    // Lent storage names bytes a caller owns for one call. It has no deleter, and revoking it ends every access through any of its owners.
+    DataStorage(std::shared_ptr<Context> context, std::uint8_t* data, std::uint64_t size, bool writable) noexcept : storedContext(std::move(context)), storedData(data), storedSize(size), storedLent(true), storedWritable(writable) { storedCounted = storedContext->reserve(ContextCounter::data); }
+
     ~DataStorage() {
         if (storedAccepted && storedDeleter != nullptr) {
             storedDeleter(storedCookie, storedData, storedSize);
@@ -39,9 +42,12 @@ class DataStorage {
     bool counted() const noexcept { return storedCounted; }
     std::uint8_t* data() const noexcept { return storedData; }
     std::uint64_t size() const noexcept { return storedSize; }
+    bool lent() const noexcept { return storedLent; }
+    bool writable() const noexcept { return storedWritable; }
     std::atomic<std::uint64_t> owners{0};
     std::atomic<std::uint64_t> leases{0};
     bool writing = false;
+    bool revoked = false;
 
    private:
     std::shared_ptr<Context> storedContext;
@@ -52,14 +58,17 @@ class DataStorage {
     void* storedCookie = nullptr;
     bool storedAccepted = false;
     bool storedCounted = false;
+    bool storedLent = false;
+    bool storedWritable = true;
 };
 
-// An owner ticket names a range of storage. Only the ticket that created writable storage may write, and only while it is the sole owner.
+// An owner ticket names a range of storage. Only the ticket that created writable storage may write, and only while it is the sole owner. The ticket that lent storage ends only by revoking it.
 struct DataTicket {
     std::shared_ptr<DataStorage> storage;
     std::uint64_t offset;
     std::uint64_t length;
     bool writable;
+    bool lending = false;
 };
 
 }  // namespace polyglue

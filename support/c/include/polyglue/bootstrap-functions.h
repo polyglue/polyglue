@@ -91,6 +91,8 @@
     STATUS(polyglue_data_allocate, dataAllocate, (polyglue_token scope, uint64_t size, polyglue_token* owner), (scope, size, owner)) \
     STATUS(polyglue_data_copy, dataCopy, (polyglue_token scope, polyglue_bytes_view bytes, polyglue_token* owner), (scope, bytes, owner)) \
     STATUS(polyglue_data_adopt, dataAdopt, (polyglue_token scope, uint8_t* data, uint64_t size, polyglue_data_deleter deleter, void* cookie, polyglue_token* owner), (scope, data, size, deleter, cookie, owner)) \
+    STATUS(polyglue_data_lend, dataLend, (polyglue_token scope, uint8_t* data, uint64_t size, uint8_t writable, polyglue_token* owner), (scope, data, size, writable, owner)) \
+    STATUS(polyglue_data_revoke, dataRevoke, (polyglue_token owner), (owner)) \
     STATUS(polyglue_data_slice, dataSlice, (polyglue_token owner, uint64_t offset, uint64_t length, polyglue_token* slice), (owner, offset, length, slice)) \
     STATUS(polyglue_data_retain, dataRetain, (polyglue_token owner, polyglue_token* retained), (owner, retained)) \
     STATUS(polyglue_data_release, dataRelease, (polyglue_token owner), (owner)) \

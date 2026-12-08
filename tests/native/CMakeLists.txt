@@ -60,7 +60,12 @@ set_target_properties(value-leases PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUI
 target_link_libraries(value-leases PRIVATE polyglue::runtime Threads::Threads)
 add_test(NAME value-leases COMMAND value-leases)
 
-set_tests_properties(provider-lifetime concurrent-close async-inline async-races async-allocations cancellation value-buffer array-buffer list-buffer value-leases PROPERTIES TIMEOUT 10)
+add_executable(data-loan data-loan.cpp)
+set_target_properties(data-loan PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(data-loan PRIVATE polyglue::runtime Threads::Threads)
+add_test(NAME data-loan COMMAND data-loan)
+
+set_tests_properties(provider-lifetime concurrent-close async-inline async-races async-allocations cancellation value-buffer array-buffer list-buffer value-leases data-loan PROPERTIES TIMEOUT 10)
 
 add_executable(error-details error-details.cpp)
 set_target_properties(error-details PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)

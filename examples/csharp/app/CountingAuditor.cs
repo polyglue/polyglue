@@ -41,6 +41,32 @@ public sealed class CountingAuditor : Auditor
         Peeked = progress;
     }
 
+    // The receipt C++ lent for one call, kept past that call, and the shared receipt it archived.
+    public static PolyGlueData? Weighed { get; private set; }
+
+    private PolyGlueData? storedArchived;
+
+    public uint Weigh(PolyGlueData receipt)
+    {
+        Weighed = receipt;
+        return (uint)receipt.ToArray().Sum(item => item);
+    }
+
+    public void Mark(PolyGlueData receipt)
+    {
+        receipt.Write([7]);
+    }
+
+    public void Archive(PolyGlueData receipt)
+    {
+        storedArchived = receipt;
+    }
+
+    public PolyGlueData Archived()
+    {
+        return storedArchived ?? PolyGlueData.Allocate(0);
+    }
+
     // Keeps the accounts C++ lends, which it retained, and adds one of its own that C++ receives.
     public IReadOnlyList<Account> Team(IReadOnlyList<Account> accounts)
     {

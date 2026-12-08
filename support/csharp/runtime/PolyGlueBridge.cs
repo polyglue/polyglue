@@ -8,7 +8,7 @@ namespace PolyGlue;
 // The entry points of the native C# bridge, linked into the same native library as the generated glue.
 internal static unsafe partial class PolyGlueBridge
 {
-    internal const uint Abi = 7;
+    internal const uint Abi = 8;
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_abi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -57,6 +57,10 @@ internal static unsafe partial class PolyGlueBridge
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_write")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint DataWrite(PolyGlueToken* owner, ulong offset, byte* source, ulong size);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_retain")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint DataRetain(PolyGlueToken* borrowed, PolyGlueToken* retained);
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
