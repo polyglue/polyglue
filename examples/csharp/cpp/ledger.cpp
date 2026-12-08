@@ -120,6 +120,17 @@ int32_t app::ledger::Ledger::countNames(Page<std::string> page) {
     return page.total;
 }
 
+// Sums the amounts, which C# calls as Balance because the IDL names it with @csharp.name.
+int64_t app::ledger::Ledger::total(std::vector<Amount> amounts) {
+    int64_t sum = 0;
+
+    for (const auto &amount : amounts) {
+        sum += amount.cents;
+    }
+
+    return sum;
+}
+
 std::shared_ptr<app::ledger::Bank> app::ledger::Bank::create() {
     return Bank::wrap(std::make_shared<CppBank>());
 }

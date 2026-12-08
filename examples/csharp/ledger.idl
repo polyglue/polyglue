@@ -52,6 +52,7 @@ specialize Page<Amount> as AmountPage;
 
 /// Why a transfer was refused, returned as a value instead of an error.
 enum Refusal {
+    @csharp.name("Frozen")
     Closed = 0,
     Overdrawn = 1,
 }
@@ -120,6 +121,8 @@ interface Ledger +cpp {
     static methods(methods: list<Method>): list<Method>;
     static statement(count: int32): AmountPage;
     static countNames(page: Page<string>): int32;
+    @csharp.name("Balance")
+    static total(@csharp.name("entries") amounts: list<Amount>): int64;
     holder(): string;
     add(entry: Entry): int32;
     total(): Amount;

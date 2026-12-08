@@ -45,7 +45,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 |
-| [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
+| [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Documentation and deprecation](#-documentation-and-deprecation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ## 🧱 The Model in One Minute
@@ -3048,6 +3048,7 @@ interface Aisle +cpp {
     @javascript.name("labelAt")
     @typescript.name("labelAt")
     @python.name("label_at")
+    @csharp.name("LabelAt")
     label(index: int32): string;
 }
 ```
@@ -3103,7 +3104,13 @@ const label = Aisle.create().labelAt(0);
 label = Aisle.create().label_at(0)
 ```
 
-🚫 `@csharp.name` is not generated yet. C# uses the default PascalCase name `Label`. C and C++ keep the IDL name, and `@c.name` and `@cpp.name` rename them.
+🟪 **C# · Read a Label**
+
+```csharp
+var label = Aisle.Create().LabelAt(0);
+```
+
+`@csharp.name` also renames C# records, fields, enums, enum members, variant cases, interfaces and parameters. C and C++ keep the IDL name, and `@c.name` and `@cpp.name` rename them.
 
 ## 📝 Documentation and Deprecation
 

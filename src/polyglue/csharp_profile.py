@@ -165,7 +165,7 @@ class CsharpProfile:
 
     @staticmethod
     def parameter(field: NativeField) -> str:
-        return CsharpProfile.escape(NAME_WORDS.resolve(field.logical_name, "camelCase"))
+        return CsharpProfile.escape(NAME_WORDS.resolve(field.cpp_name, "camelCase"))
 
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", f"{message} is not available in C# yet", self.span)

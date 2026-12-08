@@ -111,7 +111,7 @@ public static class Program
         Expect.True(Ledger.Settle(PolyGlueResult<PolyGlueUnit, string>.Success(PolyGlueUnit.Value)) == "settled" && Ledger.Settle(PolyGlueResult<PolyGlueUnit, string>.Failure("no funds")) == "failed: no funds", "A Result argument crosses with a void success");
 
         var reviewed = Ledger.Review(new Transfer(PolyGlueResult<string, Refusal>.Success("sent"), [PolyGlueResult<int, string>.Failure("first")], null));
-        Expect.True(reviewed.Outcome == PolyGlueResult<string, Refusal>.Failure(Refusal.Overdrawn) && reviewed.Pending == PolyGlueResult<PolyGlueUnit, Refusal>.Failure(Refusal.Closed), "Results in fields and optionals cross both ways");
+        Expect.True(reviewed.Outcome == PolyGlueResult<string, Refusal>.Failure(Refusal.Overdrawn) && reviewed.Pending == PolyGlueResult<PolyGlueUnit, Refusal>.Failure(Refusal.Frozen), "Results in fields and optionals cross both ways");
         Expect.True(reviewed.History.SequenceEqual([PolyGlueResult<int, string>.Failure("first"), PolyGlueResult<int, string>.Success(1), PolyGlueResult<int, string>.Failure("late")]), "A list of results crosses both ways");
         Expect.True(Expect.Throws<InvalidOperationException>(() => _ = reviewed.Outcome.Value) is not null && reviewed.Outcome.Error == Refusal.Overdrawn, "A failure has an error and no value");
 
@@ -139,6 +139,7 @@ public static class Program
         var page = Ledger.Statement(2);
         Expect.True(page.Total == 20 && page.Items.SequenceEqual([new Amount(0, "EUR"), new Amount(1, "EUR")]), "A named generic instance crosses from C++");
         Expect.True(Ledger.CountNames(new PageString(["rent", "tax"], 1)) == 8, "An unnamed generic instance crosses from C#");
+        Expect.True(Ledger.Balance(entries: [new Amount(5, "EUR"), new Amount(7, "EUR")]) == 12, "An operation and a parameter take their @csharp.name");
     }
 
     // The IDL names the C# teller, so the first call from C++ creates it once, before C# ever uses its service.

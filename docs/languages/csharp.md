@@ -304,4 +304,4 @@ These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 - Lists, sets and maps of interface references, and list constants.
 - Callbacks, streams, buffers, interface inheritance and imports from other modules.
 - C# implementations of async operations, and interface references inside records or optionals.
-- `@csharp.name` and observing service slots.
+- Observing service slots.

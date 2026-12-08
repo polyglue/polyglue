@@ -137,6 +137,17 @@ const Ratio: float64 = -0.0;
     assert "public static readonly double Ratio = global::System.BitConverter.UInt64BitsToDouble(0x8000000000000000UL);" in constants
 
 
+
+def test_csharp_names_take_their_csharp_annotation(tmp_path):
+    source = '@csharp.name("Shelf") record Box { @csharp.name("Size") count: int32; } enum Feeling { @csharp.name("Glad") Happy = 0 } @csharp.name("Meter") interface Gauge +cpp { @csharp.name("Measure") static plot(@csharp.name("amount") count: int32, box: Box, feeling: Feeling): Box; }'
+    Compiler.from_file(project(tmp_path / "names", source)).generate("csharp", tmp_path / "out")
+    shelf = (tmp_path / "out/csharp/Shelf.cs").read_text(encoding="utf-8")
+    meter = (tmp_path / "out/csharp/Meter.cs").read_text(encoding="utf-8")
+    feeling = (tmp_path / "out/csharp/Feeling.cs").read_text(encoding="utf-8")
+
+    assert "public Shelf(int size)" in shelf and "public int Size { get; }" in shelf and "Glad = 0," in feeling
+    assert "public static Shelf Measure(int amount, Shelf box, Feeling feeling)" in meter
+
 @pytest.mark.parametrize(
     ("source", "message"),
     [
