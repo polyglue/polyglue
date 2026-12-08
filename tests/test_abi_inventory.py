@@ -1,5 +1,7 @@
 import ctypes
 import json
+import re
+from pathlib import Path
 
 from polyglue.compiler import Compiler
 
@@ -35,7 +37,7 @@ def test_inventory_records_width_alignment_offset_ownership_and_tags(tmp_path):
     inventory, header = generated_inventory(tmp_path)
     types = {entry["name"]: entry for entry in inventory["types"]}
 
-    assert inventory["status"] == "planned"
+    assert inventory["status"] == "frozen"
     assert [profile["name"] for profile in inventory["profiles"]] == ["p64", "p32"]
     assert types["demo_state"]["tags"] == [-2, 1]
     assert types["demo_rights"]["mask"] == [5]
@@ -81,3 +83,16 @@ def test_host_ffi_layouts_match_the_inventory(tmp_path):
         host[entry["name"]] = structure
         assert (ctypes.sizeof(structure), ctypes.alignment(structure)) == (layout["size"], layout["alignment"]), entry["name"]
         assert [getattr(structure, field["name"]).offset for field in layout["fields"]] == [field["offset"] for field in layout["fields"]], entry["name"]
+
+
+def test_inventory_uses_the_frozen_support_layouts_of_the_abi_header(tmp_path):
+    inventory, _ = generated_inventory(tmp_path)
+    include = Path(__file__).resolve().parents[1] / "support" / "c" / "include" / "polyglue"
+    version = int(re.search(r"#define POLYGLUE_ABI_VERSION (\d+)u", (include / "abi.h").read_text(encoding="utf-8")).group(1))
+    p64, _, p32 = (include / "abi-layout.h").read_text(encoding="utf-8").partition("#elif UINTPTR_MAX == UINT32_MAX")
+    frozen = {profile: {name: (int(size), int(alignment)) for name, size, alignment in re.findall(r"sizeof\((\w+)\) == (\d+) && POLYGLUE_ALIGNOF\(\w+\) == (\d+)", block)} for profile, block in (("p64", p64), ("p32", p32))}
+    support = [(profile, field) for entry in inventory["types"] for profile, layout in entry["layouts"].items() for field in layout["fields"] if field["type"] in frozen[profile]]
+
+    assert inventory["abiVersion"] == version
+    assert {field["type"] for _, field in support} >= {"polyglue_bytes_view", "polyglue_token"}
+    assert all((field["size"], field["alignment"]) == frozen[profile][field["type"]] for profile, field in support)

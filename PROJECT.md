@@ -2586,7 +2586,32 @@ Status: every C entry point uses `POLYGLUE_API` and `POLYGLUE_CALL`. `POLYGLUE_S
 
 The freeze gate is a checked-in header, a layout inventory, compiled C and C++ and a real foreign FFI round trip. Other targets use the frozen or a separately proven profile.
 
-Status: every generated bundle writes `polyglue-abi.json` with the planned `p64` and `p32` layouts of each generated C type, and the C header asserts each size, alignment and field offset at compile time. A Python `ctypes` test checks the inventory against the host C ABI. Literal frozen values, the checked-in header and the version 1 freeze remain open.
+Status: ABI version 2 is frozen. The checked-in header `polyglue/abi-layout.h` asserts the size, alignment and every field offset of each support struct for two profiles, and the core and the borrowed forwarders include it, so a host whose layout differs fails to compile. The `p64` profile covers 64-bit hosts, such as x86_64 and arm64 on Linux, Android, Apple platforms and Windows. The `p32` profile covers 32-bit hosts whose 64-bit integers are 8-byte aligned: armv7, wasm32 and Windows x86. The 32-bit x86 System V ABI of Linux and Android aligns 64-bit integers to 4 bytes, so it is rejected. Clang checked the header for all of these targets. A token is 32 bytes: two 64-bit origin words, the context and the ticket, with zero meaning empty. Status values are 0 to 30 as listed in section 11.6, and C++ sees them as `polyglue::Status`. Every generated bundle writes `polyglue-abi.json` with `"status": "frozen"`, the ABI version and the `p64` and `p32` layouts of each generated C type, its C header asserts the same values at compile time, a Python `ctypes` test checks the inventory against the host C ABI, and another test checks the support types in the inventory against `abi-layout.h`.
+
+| Support struct | p64 size | p64 alignment | p32 size | p32 alignment |
+| --- | --- | --- | --- | --- |
+| `polyglue_abi_header` | 8 | 4 | 8 | 4 |
+| `polyglue_array_view` | 16 | 8 | 16 | 8 |
+| `polyglue_async_delivery` | 48 | 8 | 40 | 8 |
+| `polyglue_async_invocation` | 88 | 8 | 80 | 8 |
+| `polyglue_async_payload` | 16 | 8 | 8 | 4 |
+| `polyglue_bootstrap_table` | 928 | 8 | 468 | 4 |
+| `polyglue_bytes_view` | 16 | 8 | 16 | 8 |
+| `polyglue_context_options` | 136 | 8 | 136 | 8 |
+| `polyglue_contract_id` | 32 | 1 | 32 | 1 |
+| `polyglue_executor` | 40 | 8 | 24 | 4 |
+| `polyglue_limit` | 16 | 8 | 16 | 8 |
+| `polyglue_list_view` | 16 | 8 | 16 | 8 |
+| `polyglue_mutable_bytes_view` | 16 | 8 | 16 | 8 |
+| `polyglue_notification` | 24 | 8 | 12 | 4 |
+| `polyglue_provider_call` | 48 | 8 | 40 | 8 |
+| `polyglue_provider_descriptor` | 80 | 8 | 60 | 4 |
+| `polyglue_provider_view` | 40 | 8 | 36 | 4 |
+| `polyglue_service_key` | 56 | 8 | 56 | 8 |
+| `polyglue_stream_event` | 24 | 8 | 16 | 4 |
+| `polyglue_task` | 24 | 8 | 12 | 4 |
+| `polyglue_token` | 32 | 8 | 32 | 8 |
+| `polyglue_uuid` | 16 | 1 | 16 | 1 |
 
 ### 11.10 Operational ABI inventory
 

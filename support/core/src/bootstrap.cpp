@@ -1,3 +1,4 @@
+#include <polyglue/abi-layout.h>
 #include <polyglue/bootstrap.h>
 
 namespace polyglue {

@@ -9,6 +9,8 @@ from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 
+# The support structs of this ABI version are frozen in polyglue/abi-layout.h for the p64 and p32 profiles.
+ABI_VERSION = 2
 PROFILES = (AbiProfile("p64", 8, "UINTPTR_MAX == UINT64_MAX"), AbiProfile("p32", 4, "UINTPTR_MAX == UINT32_MAX"))
 SCALARS = {"uint8_t": 1, "int8_t": 1, "uint16_t": 2, "int16_t": 2, "uint32_t": 4, "int32_t": 4, "uint64_t": 8, "int64_t": 8, "float": 4, "double": 8}
 POINTER = "*"
@@ -93,7 +95,7 @@ class AbiInventory:
     def document(self) -> bytes:
         profiles = [{"name": profile.name, "pointer_size": profile.pointer_size} for profile in PROFILES]
         types = [self.entry_document(abi_type) for abi_type in self.types]
-        return (json.dumps({"format": 1, "status": "planned", "profiles": profiles, "types": types}, indent=2) + "\n").encode("utf-8")
+        return (json.dumps({"format": 1, "status": "frozen", "abiVersion": ABI_VERSION, "profiles": profiles, "types": types}, indent=2) + "\n").encode("utf-8")
 
     def entry_document(self, abi_type: AbiType) -> dict[str, object]:
         entry: dict[str, object] = {"name": abi_type.name, "kind": abi_type.kind, "ownership": abi_type.ownership}
