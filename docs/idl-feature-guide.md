@@ -41,7 +41,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 | 🚫 | 🚫 |
@@ -2567,7 +2567,7 @@ interface Listing +cpp {
 }
 ```
 
-Each instance becomes its own type named from its arguments: `Page<Product>` in 🟦 C++, `PageProduct` in 🍎 Swift, 🤖 Kotlin, 🎯 Dart and 🟨 JS/TS, and `ShopPageProduct` in 🅾️ Objective-C. `ProductPage` is an alias of that type.
+Each instance becomes its own type named from its arguments: `Page<Product>` in 🟦 C++, `PageProduct` in 🍎 Swift, 🤖 Kotlin, 🎯 Dart and 🟨 JS/TS, and `ShopPageProduct` in 🅾️ Objective-C. `ProductPage` is an alias of that type. ☕ Java has no type aliases, so there the instance is the class `ProductPage` itself, and an instance without a `specialize` name is `PageProduct`.
 
 🟦 **C++ · Implement the Listing**
 
@@ -2602,6 +2602,12 @@ ShopPageProduct *page = [[ShopListing createWithError:&error] firstPageWithError
 val page: PageProduct = Listing.create().firstPage()
 ```
 
+☕ **Java · Read the First Page**
+
+```java
+ProductPage page = Listing.create().firstPage();
+```
+
 🎯 **Dart · Read the First Page**
 
 ```dart
@@ -2616,7 +2622,7 @@ const page = Listing.create().firstPage();
 
 C reads the page as a generated `shop_page_product` struct.
 
-🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🐍 Python and 🟪 C#.
 
 ## 🛑 Cancellation
 

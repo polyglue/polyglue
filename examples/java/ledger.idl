@@ -133,6 +133,14 @@ record Inventory {
     shelves: map<string, list<int32>>;
 }
 
+/// A page of any item with the number of items in every page.
+record Page<T> {
+    items: list<T>;
+    total: int32;
+}
+
+specialize Page<Member> as MemberPage;
+
 /// The statistics are implemented in C++. Java passes arrays and lists and receives them back.
 interface Statistics +cpp {
     static create(): Statistics;
@@ -145,6 +153,8 @@ interface Statistics +cpp {
     unique(values: set<int64>): set<int64>;
     settle(payment: Payment): Result<Payment, Decline>;
     cancel(id: int32): Result<void, string>;
+    echoPage(page: Page<string>): Page<string>;
+    countMembers(page: MemberPage): int32;
 }
 
 /// The public constants Java reads, with every literal kind it maps.

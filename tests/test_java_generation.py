@@ -149,7 +149,7 @@ def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(t
 @pytest.mark.parametrize(
     ("source", "message"),
     [
-        ("record Box<T> { value: T; } specialize Box<int32> as IntBox;", "Java specialization aliases"),
+        ("record Box<T> { value: T; } specialize Box<int32> as IntBox; specialize Box<int32> as Count;", "IntBox and Count cannot name the same instance"),
         ("interface Shelf +cpp { size(): int32; } interface Store +cpp { load(): list<Shelf>; }", "Java containers of references"),
         ("interface Shelf +cpp { size(): int32; } interface Store +cpp { send(values: map<string, Shelf>): void; }", "Java containers of references"),
     ],
@@ -299,3 +299,13 @@ def test_java_generates_interface_inheritance(tmp_path):
     assert "int status = nativeSupports(borrowed);" in dog_binding and "public java.lang.String name() {" in dog_binding and "nativeInvoke(storedOwner.borrow(), 1, " in dog_binding
     assert "if (value instanceof Volunteer derived) {\n            return VolunteerBinding.write(derived, exchange);" in visitor_binding
     assert "case 1: {\n                        final java.lang.String polyglueValue = polyglueProvider.nickname();" in volunteer_binding
+
+
+# Java has no type aliases, so an instance with a specialize name is the class of that name, and an instance without one is named after its C name.
+def test_java_names_generic_instances_after_their_specialize_names(tmp_path):
+    source = "record Page<T> { items: list<T>; total: int32; } specialize Page<int32> as Numbers; interface Store +cpp { load(page: Page<string>): Numbers; }"
+    output, _ = generate(tmp_path, source)
+    binding = (output / "java/app/ledger/StoreBinding.java").read_text(encoding="utf-8")
+
+    assert (output / "java/app/ledger/Numbers.java").is_file() and (output / "java/app/ledger/PageString.java").is_file() and not (output / "java/app/ledger/PageInt32.java").exists()
+    assert "public Numbers load(PageString page) {" in binding

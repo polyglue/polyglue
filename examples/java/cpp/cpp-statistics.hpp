@@ -71,6 +71,14 @@ class CppStatistics final : public Statistics {
         return polyglue::Result<Payment, Decline>::success(std::move(payment));
     }
 
+    Page<std::string> echoPage(Page<std::string> page) override {
+        return page;
+    }
+
+    int32_t countMembers(MemberPage page) override {
+        return static_cast<int32_t>(page.items.size()) * 100 + page.total;
+    }
+
     polyglue::Result<void, std::string> cancel(int32_t id) override {
         if (id < 0) {
             return polyglue::Result<void, std::string>::failure("unknown payment");

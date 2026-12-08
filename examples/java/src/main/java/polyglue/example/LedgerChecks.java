@@ -26,9 +26,11 @@ import polyglue.example.ledger.Inventory;
 import polyglue.example.ledger.Ledger;
 import polyglue.example.ledger.LedgerConstants;
 import polyglue.example.ledger.Member;
+import polyglue.example.ledger.MemberPage;
 import polyglue.example.ledger.Label;
 import polyglue.example.ledger.Notifier;
 import polyglue.example.ledger.Packer;
+import polyglue.example.ledger.PageString;
 import polyglue.example.ledger.Payment;
 import polyglue.example.ledger.Progress;
 import polyglue.example.ledger.Readings;
@@ -159,6 +161,10 @@ public final class LedgerChecks {
         check(statistics.cancel(-1) instanceof PolyGlueResult.Failure<Void, String> failed && "unknown payment".equals(failed.error()), "A text error comes back");
         check(status(() -> statistics.settle(new Payment.Points(4294967296L))) == PolyGlueStatus.InvalidArgument, "A variant value outside its range is rejected");
         check(Checks.verifyCashier(new JavaCashier()) == 1, "C++ reads the business results a Java cashier returns");
+
+        PageString names = new PageString(List.of("a", "b"), 9);
+        check(statistics.echoPage(names).equals(names), "A generic record instance without a specialize name round-trips");
+        check(statistics.countMembers(new MemberPage(List.of(member("Ana", (short) 1, NOW)), 3)) == 103, "A generic record instance takes the class name of its specialize name");
     }
 
     // Java lambdas reach C++ with each lifetime, and a Java sorter calls the scoped C++ lambdas it receives.

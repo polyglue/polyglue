@@ -58,7 +58,8 @@ class JavaProfile(KotlinProfile):
     language = "java"
 
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, header: str | None = None) -> None:
-        plan = InstanceNaming.plan(plan)
+        self.check_aliases(plan, span)
+        plan = InstanceNaming.plan(plan, self.alias_names(plan))
         self.check_plan(plan, span)
         self.check_names(plan, span)
         super().__init__(plan, span, package=package, min_sdk=JAVA_TIME_SDK, header=header)
@@ -67,9 +68,6 @@ class JavaProfile(KotlinProfile):
     # The first Java backend covers values, interfaces and service slots. The other declarations fail before any output instead of producing code that cannot compile.
     @staticmethod
     def check_plan(plan: NativePlan, span: SourceSpan) -> None:
-        if plan.aliases:
-            raise SemanticError("NATIVE_UNSUPPORTED", "Java specialization aliases are not implemented yet", span)
-
         for record in plan.records:
             for field in record.fields:
                 JavaProfile.check_type(field.type, f"{record.type.cpp_name}.{field.cpp_name}", span)
@@ -81,6 +79,21 @@ class JavaProfile(KotlinProfile):
 
                 for argument in operation.arguments:
                     JavaProfile.check_type(argument.type, place, span)
+
+    # Java has no type aliases, so a generic instance with a specialize name is the class of that name, such as ProductPage for Page<Product>.
+    @staticmethod
+    def alias_names(plan: NativePlan) -> dict[str, str]:
+        return {alias.type.c_name: alias.cpp_name for alias in plan.aliases}
+
+    @staticmethod
+    def check_aliases(plan: NativePlan, span: SourceSpan) -> None:
+        named: dict[str, str] = {}
+
+        for alias in plan.aliases:
+            earlier = named.setdefault(alias.type.c_name, alias.cpp_name)
+
+            if earlier != alias.cpp_name:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Java names a generic instance after its specialize name, so {alias.cpp_name} and {earlier} cannot name the same instance", span)
 
     # Java passes scalar arrays, lists, sets and maps of values, records and nested containers. A container of references or buffers and other kinds fail before any output.
     @staticmethod
@@ -144,7 +157,7 @@ class JavaProfile(KotlinProfile):
         names.add(name)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
-        plan = InstanceNaming.plan(plan)
+        plan = InstanceNaming.plan(plan, self.alias_names(plan))
         directory = "java/" + self.package.replace(".", "/")
         members = plan.enum_member_names
         files = {f"{module_file_stem(plan.module)}-java.cpp": environment.get_template("kotlin/bindings.cpp.jinja").render(plan=plan, profile=self).encode("utf-8")}

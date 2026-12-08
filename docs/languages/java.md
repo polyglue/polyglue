@@ -83,6 +83,7 @@ The JNI support defines `JNI_OnLoad`. If your library defines its own, set the C
 | `record` | A final class with a constructor, accessors, `equals`, `hashCode` and `toString` |
 | `enum` | A Java enum with `rawValue()` and `fromRawValue` |
 | `flags` | A final class with constants, `or`, `and`, `xor`, `inverted`, `contains` and `fromBits` |
+| Generic `record` | One final class per instance, named after its `specialize` name, such as `ProductPage`, or after its arguments, such as `PageProduct`. One instance can have only one `specialize` name in Java |
 | `variant` | An abstract sealed class with one nested final class per case, such as `new Discount.Percent(15.0)`, and an `INSTANCE` for a case without a value |
 | `Result<T, E>` | `polyglue.support.PolyGlueResult<T, E>`, either a `Success` with `value()` or a `Failure` with `error()`. `Result<void, E>` succeeds with `PolyGlueResult.success(null)` |
 | `interface` | A Java interface, or an abstract class when Java may only call it. A derived interface extends its base, and `Derived.cast(base)` returns the same object as the derived interface, or `null` when it does not offer it |
@@ -257,7 +258,7 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
 - Lists, sets and maps that hold interface references or buffers.
 - Streams, buffers, `WeakRef` and `CancellationToken`.
-- Generic specialization aliases and imports from other modules.
+- Imports from other modules.
 - References to interfaces with async operations that Java implements. An interface Java only calls crosses as a reference.
 - Service observation.
 
