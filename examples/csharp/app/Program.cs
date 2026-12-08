@@ -20,6 +20,7 @@ public static class Program
         VerifyVariants();
         VerifyGenerics();
         await VerifyCancellation();
+        VerifyInheritance();
         VerifyServices();
         VerifyCreated();
         await VerifyBankAsync();
@@ -160,6 +161,27 @@ public static class Program
         holding.Cancel();
         Expect.True(bank.HeldCancelled(), "Cancelling the declared .NET token cancels the native token C++ holds");
         Expect.True(await Expect.ThrowsAsync<OperationCanceledException>(() => held) is not null, "Cancelling the declared token also cancels the async operation");
+    }
+
+    // A derived interface extends its base in C#, a received reference becomes the most derived type its provider supports, and C# objects bind as the most derived interface they implement.
+    private static void VerifyInheritance()
+    {
+        var loan = Ledger.Loan();
+        Expect.True(loan is Loan { } held && held.Owed() == 500 && loan.Name() == "loan", "A C++ loan received as an account is the Loan class");
+        var savings = Ledger.Savings();
+        Expect.True(savings.Name() == "cpp savings" && savings.Earn(5) == 10, "A C++ savings account answers its own and its inherited calls");
+        Expect.True(Ledger.Describe(savings) == "cpp savings earned 200" && Ledger.Describe(loan) == "loan", "A received reference passed back as an account keeps its provider");
+        Expect.True(Ledger.Describe(new CSharpSavings()) == "csharp savings earned 300" && Ledger.Describe(new PettyAccount()) == "petty", "A C# savings account passed as an account casts down in C++");
+
+        ServiceRegistry.Set<Account>(new CSharpSavings());
+        Expect.True(Ledger.DescribeService() == "csharp savings earned 300", "A C# savings account stored in the account slot casts down in C++");
+        ServiceRegistry.Set<Account>(savings);
+        Expect.True(Ledger.DescribeService() == "cpp savings earned 200", "A received savings account stored in the account slot keeps its provider");
+        ServiceRegistry.Clear<Account>();
+
+        var till = Ledger.Till();
+        Expect.True(till is Till opened && opened.Open() == "open" && till.Count() == 3, "A C++ till received as a drawer is the Till class");
+        Expect.True(Drawer.Create() is not Till && Drawer.Create().Count() == 2 && Till.Install().Open() == "open", "A plain drawer stays a drawer, and each class keeps its own factory");
     }
 
     // The IDL names the C# teller, so the first call from C++ creates it once, before C# ever uses its service.

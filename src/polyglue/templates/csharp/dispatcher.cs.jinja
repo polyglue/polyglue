@@ -15,7 +15,7 @@ internal sealed unsafe class {{ interface.cpp_name }}Dispatcher : PolyGlueDispat
 
         switch (operation)
         {
-{% for operation in interface.operations %}
+{% for operation in profile.operations(interface) %}
             case {{ loop.index0 }}:
             {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}

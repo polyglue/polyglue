@@ -1342,7 +1342,6 @@ def test_interface_inheritance_orders_bases_and_advertises_views(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("interface Parent { id(): int32; } interface Child : Parent { run(): void; }", "csharp", "Interface inheritance is not implemented for this target yet"),
         ("interface Parent { id(): int32; } interface Child : Parent { async run(): void; }", "cpp", "Inheritance of interfaces with async operations is not implemented"),
         ("interface Parent { id(): int32; } interface Child : Parent { Id(): int32; }", "cpp", "An operation that overloads an inherited operation is not implemented"),
     ],

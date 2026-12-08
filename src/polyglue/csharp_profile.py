@@ -187,10 +187,17 @@ class CsharpProfile:
             if interface.callback:
                 raise self.unsupported(f"Callback {interface.cpp_name}")
 
+            self.check_inheritance(interface)
+
             for operation in (*interface.operations, *interface.statics):
                 self.check_operation(interface, operation)
 
         self.check_names(plan)
+
+    # A C# interface can only extend C# interfaces, so C# implements a derived interface only when it can implement every interface it inherits.
+    def check_inheritance(self, interface: NativeInterface) -> None:
+        if self.provided(interface) and any(not self.provided(ancestor) for ancestor in interface.ancestors):
+            raise SemanticError("NATIVE_UNSUPPORTED", f"C# can implement {interface.cpp_name} only when it can also implement every interface it inherits", self.span)
 
     def check_operation(self, interface: NativeInterface, operation: NativeOperation) -> None:
         label = f"Operation {interface.cpp_name}.{operation.cpp_name}"
@@ -575,3 +582,30 @@ class CsharpProfile:
 
     def provided(self, interface: NativeInterface) -> bool:
         return interface.implementable_in("csharp")
+
+    # The C# type that holds a native reference of an interface: its proxy when C# may implement it, or else its class.
+    def holder(self, interface: NativeInterface) -> str:
+        return f"{interface.cpp_name}Proxy" if self.provided(interface) else interface.cpp_name
+
+    # The operations a provider of an interface answers: its own, then those it inherits, nearest base first.
+    @staticmethod
+    def operations(interface: NativeInterface) -> tuple[NativeOperation, ...]:
+        return interface.operations + tuple(operation for ancestor in interface.ancestors for operation in ancestor.operations)
+
+    # The operations a class declares itself. A class over a base class inherits that base's calls, and any other class declares every call it answers.
+    def class_operations(self, interface: NativeInterface) -> tuple[NativeOperation, ...]:
+        if interface.ancestors and not self.provided(interface.ancestors[0]):
+            return interface.operations
+
+        return CsharpProfile.operations(interface)
+
+    # The interface that declares an operation, whose binding makes the call.
+    @staticmethod
+    def declaring(interface: NativeInterface, operation: NativeOperation) -> NativeInterface:
+        return next(owner for owner in (interface, *interface.ancestors) if operation in owner.operations)
+
+    # The interfaces of the module that derive from an interface, deepest first, so a received reference becomes the most derived type its provider advertises and a C# object binds as the most derived interface it implements.
+    @staticmethod
+    def derived(plan: NativePlan, interface: NativeInterface) -> list[NativeInterface]:
+        derived = [other for other in plan.interfaces if any(ancestor.c_name == interface.c_name for ancestor in other.ancestors)]
+        return sorted(derived, key=lambda other: (-len(other.ancestors), other.cpp_name))

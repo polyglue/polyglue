@@ -14,9 +14,9 @@ internal sealed class {{ interface.cpp_name }}Proxy : {{ interface.cpp_name }}, 
     }
 
     internal global::PolyGlue.PolyGlueOwner Owner => storedOwner;
-{% for operation in interface.operations %}
+{% for operation in profile.operations(interface) %}
 
-    public {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ interface.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "storedOwner") }});
+    public {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ profile.declaring(interface, operation).cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "storedOwner") }});
 {% endfor %}
 
     public void Dispose()

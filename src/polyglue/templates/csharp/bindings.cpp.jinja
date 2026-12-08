@@ -1,5 +1,6 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
+{% macro base_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% set packed = (plan.lists or plan.record_lists or plan.keyed) | length > 0 %}
 #include {{ profile.header }}
 
@@ -48,11 +49,15 @@ class WordBridge {
 
 {% endfor %}
 {% for interface in plan.interfaces if profile.provided(interface) %}
-{% for operation in interface.operations %}
-{{ provide(operation, loop.index0, profile, "polyglue_csharp", interface.identity ~ "." ~ operation.logical_name, packed_lists=packed) -}}
+{% for operation in profile.operations(interface) %}
+{# An inherited operation reaches the C# implementation through its own index after the operations the interface declares, and keeps the identity of the interface that declares it. #}
+{{ provide(operation, loop.index0, profile, "polyglue_csharp", profile.declaring(interface, operation).identity ~ "." ~ operation.logical_name, packed_lists=packed, name=none if operation in interface.operations else ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel) -}}
 {% endfor %}
 static inline const {{ interface.c_name }}_table {{ interface.c_name }}_csharp_table = {
     {POLYGLUE_ABI_VERSION, sizeof({{ interface.c_name }}_table)},
+{% if interface.ancestors %}
+    {{ base_table(interface, interface.ancestors) }},
+{% endif %}
 {% for operation in interface.operations %}
     {{ ("provide_" ~ operation.function) | camel }},
 {% endfor %}
@@ -84,9 +89,21 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     return polyglue_csharp::Provider::set(key, WordBridge::{{ interface.c_name }}_csharp_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
 
+// Stores a reference C# already holds, which the slot retains.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_put_{{ interface.c_name }}(const polyglue_token* owner) {
+    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_set({{ interface.c_name }}_service_key(), *owner);
+}
+
 // Binds a C# implementation that C# lends or hands to native code. The caller owns the returned reference.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_bind_{{ interface.c_name }}(std::intptr_t key, polyglue_token* owner) {
     return polyglue_csharp::Provider::bind(key, owner, WordBridge::{{ interface.c_name }}_csharp_table, {{ interface.c_name }}_bind);
+}
+
+{% endif %}
+{% if interface.ancestors %}
+// Reports whether a reference C# received as a base interface also advertises {{ interface.cpp_name }}, so C# makes it the most derived type.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_supports_{{ interface.c_name }}(const polyglue_token* owner) {
+    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_provider_supports(*owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table));
 }
 
 {% endif %}

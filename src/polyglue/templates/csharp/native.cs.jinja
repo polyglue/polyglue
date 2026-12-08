@@ -29,9 +29,19 @@ internal static unsafe partial class PolyGlueNative
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint ServiceSet{{ name }}(nint key);
 
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_service_put_{{ interface.c_name }}")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint ServicePut{{ name }}(PolyGlueToken* owner);
+
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_bind_{{ interface.c_name }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint Bind{{ name }}(nint key, PolyGlueToken* owner);
+{% endif %}
+{% if interface.ancestors %}
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_supports_{{ interface.c_name }}")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint Supports{{ name }}(PolyGlueToken* owner);
 {% endif %}
 {% if not interface.pure_static %}
 

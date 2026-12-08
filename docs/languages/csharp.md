@@ -303,6 +303,6 @@ Constants are members of a generated class named after the module, such as `Shop
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
 - Lists, sets and maps of interface references, and list constants.
-- Callbacks, streams, buffers, interface inheritance and imports from other modules.
+- Callbacks, streams, buffers and imports from other modules.
 - C# implementations of async operations, and interface references inside records or optionals.
 - Observing service slots.

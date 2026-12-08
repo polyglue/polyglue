@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "cpp-accounts.hpp"
 #include "cpp-bank.hpp"
 #include "cpp-ledger.hpp"
 
@@ -158,6 +159,40 @@ bool app::ledger::Ledger::guard() {
     const auto cancelled = polyglue::ServiceRegistry::get<Guard>()->watch(source.token());
     canceller.join();
     return cancelled;
+}
+
+std::shared_ptr<app::ledger::Account> app::ledger::Ledger::loan() {
+    return std::make_shared<CppLoan>();
+}
+
+std::shared_ptr<app::ledger::Savings> app::ledger::Ledger::savings() {
+    return std::make_shared<CppSavings>();
+}
+
+// Casts an account down to savings, so a C# savings account passed as an account keeps its derived view.
+std::string app::ledger::Ledger::describe(std::shared_ptr<Account> account) {
+    if (auto savings = Savings::cast(account)) {
+        return savings->name() + " earned " + std::to_string(savings->earn(100));
+    }
+
+    return account->name();
+}
+
+std::string app::ledger::Ledger::describeService() {
+    return describe(polyglue::ServiceRegistry::get<Account>());
+}
+
+// Returns a till as a drawer, so C# receives the most derived class its provider supports.
+std::shared_ptr<app::ledger::Drawer> app::ledger::Ledger::till() {
+    return Till::install();
+}
+
+std::shared_ptr<app::ledger::Drawer> app::ledger::Drawer::create() {
+    return std::make_shared<CppDrawer>(2);
+}
+
+std::shared_ptr<app::ledger::Till> app::ledger::Till::install() {
+    return std::make_shared<CppTill>();
 }
 
 std::shared_ptr<app::ledger::Bank> app::ledger::Bank::create() {

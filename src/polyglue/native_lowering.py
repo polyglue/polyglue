@@ -54,7 +54,6 @@ RECORD_BUFFER_TARGETS = {"c", "cpp", "java", "kotlin", "objc", "swift"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
 STREAM_TARGETS = {"c", "cpp", "dart", "java", "kotlin", "python", "swift", "wasm"}
-INHERITANCE_TARGETS = {"c", "cpp", "dart", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
 # Each target that creates an implementation the IDL names, with the annotation namespace of its language.
 CREATOR_TARGETS = {"kotlin": "kotlin", "java": "java", "objc": "objc", "swift": "swift", "csharp": "csharp", "python": "python", "dart": "dart", "wasm": "javascript"}
@@ -767,9 +766,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
     if body.base is not None:
         base = scope.resolve(body.base.name, body.base.span)
-
-        if target not in INHERITANCE_TARGETS:
-            raise unsupported("Interface inheritance is not implemented for this target yet", declaration.span)
 
         if base[:-1] != identity[:-1]:
             raise unsupported("Inheriting an interface of another module is not implemented", body.base.span)

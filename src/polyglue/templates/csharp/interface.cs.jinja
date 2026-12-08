@@ -14,7 +14,7 @@ namespace {{ profile.namespace }};
 {% endfor %}
 }
 {% elif profile.provided(interface) %}
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public interface {{ interface.cpp_name }} : global::PolyGlue.PolyGlueImplementable
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public interface {{ interface.cpp_name }} : {{ interface.ancestors[0].cpp_name if interface.ancestors else "global::PolyGlue.PolyGlueImplementable" }}
 {
 {% for operation in interface.statics %}
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    public static {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ interface.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation) }});
@@ -28,8 +28,18 @@ namespace {{ profile.namespace }};
 {% endfor %}
 }
 {% else %}
+{% set base = interface.ancestors[0] if interface.ancestors else none %}
+{% set inherits = base is not none and not profile.provided(base) %}
+{% set sealed = "" if profile.derived(plan, interface) else "sealed " %}
 // Implemented only in other languages, so C# calls it through this class and never implements it. Disposing it releases the native reference.
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public sealed class {{ interface.cpp_name }} : global::System.IDisposable
+{% if inherits %}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public {{ sealed }}class {{ interface.cpp_name }} : {{ base.cpp_name }}
+{
+    internal {{ interface.cpp_name }}(global::PolyGlue.PolyGlueOwner owner) : base(owner)
+    {
+    }
+{% else %}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public {{ sealed }}class {{ interface.cpp_name }} : {% if base is not none %}{{ base.cpp_name }}, {% endif %}global::System.IDisposable
 {
     private readonly global::PolyGlue.PolyGlueOwner storedOwner;
 
@@ -39,18 +49,22 @@ namespace {{ profile.namespace }};
     }
 
     internal global::PolyGlue.PolyGlueOwner Owner => storedOwner;
+{% endif %}
 {% for operation in interface.statics %}
 
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    public static {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ interface.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation) }});
 {% endfor %}
-{% for operation in interface.operations %}
+{% for operation in profile.class_operations(interface) %}
+{% set declaring = profile.declaring(interface, operation) %}
 
-{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    public {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ interface.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "storedOwner") }});
+{{ notes.doc(declaring.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(declaring.c_name ~ "." ~ operation.c_name, "    ") }}    public {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ declaring.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation, "Owner") }});
 {% endfor %}
+{% if not inherits %}
 
     public void Dispose()
     {
         storedOwner.Dispose();
     }
+{% endif %}
 }
 {% endif %}

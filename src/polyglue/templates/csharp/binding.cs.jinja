@@ -73,12 +73,14 @@ internal static unsafe class {{ interface.cpp_name }}Binding
     {
         global::System.ArgumentNullException.ThrowIfNull(value);
 {% if profile.provided(interface) %}
+{% for holder in [interface] + profile.derived(plan, interface) %}
 
-        if (value is {{ proxy }} proxy)
+        if (value is {{ profile.holder(holder) }} held{{ loop.index }})
         {
-            call.Borrow(proxy.Owner, words, offset);
+            call.Borrow(held{{ loop.index }}.Owner, words, offset);
             return;
         }
+{% endfor %}
 
         call.Own(Bind(value), words, offset);
 {% else %}
@@ -88,12 +90,25 @@ internal static unsafe class {{ interface.cpp_name }}Binding
 
     internal static {{ interface.cpp_name }} Adopt(ulong* words, int offset)
     {
-        return new {{ proxy }}(PolyGlueOwner.Adopt(words, offset));
+        return Wrap(PolyGlueOwner.Adopt(words, offset));
     }
 
     internal static {{ interface.cpp_name }} Retain(ulong* words, int offset)
     {
-        return new {{ proxy }}(PolyGlueOwner.Retain(words, offset));
+        return Wrap(PolyGlueOwner.Retain(words, offset));
+    }
+
+    // A received reference becomes the most derived type its provider supports, so C# can cast it to that interface.
+    internal static {{ interface.cpp_name }} Wrap(PolyGlueOwner owner)
+    {
+{% for derived in profile.derived(plan, interface) %}
+        if (PolyGlueNative.{{ "Supports" ~ profile.pascal(derived.c_name) }}(owner.Token) == (uint)PolyGlueStatus.Ok)
+        {
+            return new {{ profile.holder(derived) }}(owner);
+        }
+
+{% endfor %}
+        return new {{ proxy }}(owner);
     }
 
     // An implementation hands native code an owner of its result, which native code releases.
@@ -101,12 +116,14 @@ internal static unsafe class {{ interface.cpp_name }}Binding
     {
         global::System.ArgumentNullException.ThrowIfNull(value);
 {% if profile.provided(interface) %}
+{% for holder in [interface] + profile.derived(plan, interface) %}
 
-        if (value is {{ proxy }} proxy)
+        if (value is {{ profile.holder(holder) }} held{{ loop.index }})
         {
-            proxy.Owner.Retained().Transfer(words, offset);
+            held{{ loop.index }}.Owner.Retained().Transfer(words, offset);
             return;
         }
+{% endfor %}
 
         Bind(value).Transfer(words, offset);
 {% else %}
@@ -115,8 +132,16 @@ internal static unsafe class {{ interface.cpp_name }}Binding
     }
 {% if profile.provided(interface) %}
 
+    // A C# object binds as the most derived interface it implements, so every operation it answers reaches native code.
     internal static PolyGlueOwner Bind({{ interface.cpp_name }} value)
     {
+{% for derived in profile.derived(plan, interface) if profile.provided(derived) %}
+        if (value is {{ derived.cpp_name }} derived{{ loop.index }})
+        {
+            return {{ derived.cpp_name }}Binding.Bind(derived{{ loop.index }});
+        }
+
+{% endfor %}
         var key = PolyGlueProvider.Allocate(value, {{ interface.cpp_name }}Dispatcher.Instance);
         var token = PolyGlueOwner.Allocate();
         var status = PolyGlueNative.{{ "Bind" ~ profile.pascal(interface.c_name) }}(key, token);

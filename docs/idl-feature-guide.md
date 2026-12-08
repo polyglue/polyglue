@@ -40,7 +40,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
-| [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
+| [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
@@ -2649,9 +2649,16 @@ if isinstance(payment, CardPayment):
     print(payment.last_digits())
 ```
 
-A cast returns the same object, or nothing when the object does not offer the derived interface. In 🍎 Swift, 🎯 Dart and 🐍 Python a received object already has its most derived type, so the language's own `as?`, `is` or `isinstance` casts it.
+🟪 **C# · Cast a Payment Back to a Card Payment**
 
-🚫 Not generated yet for 🟪 C#.
+```csharp
+if (payment is CardPayment card)
+{
+    Console.WriteLine(card.LastDigits());
+}
+```
+
+A cast returns the same object, or nothing when the object does not offer the derived interface. In 🍎 Swift, 🎯 Dart, 🐍 Python and 🟪 C# a received object already has its most derived type, so the language's own `as?`, `is` or `isinstance` casts it. A C# class that only calls an interface extends the class of its base, and a C# interface extends its base interface.
 
 ## 🧩 Generic Records
 

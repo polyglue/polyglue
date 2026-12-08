@@ -156,6 +156,7 @@ def test_csharp_names_take_their_csharp_annotation(tmp_path):
         ("interface Job +csharp { async run(): int32; }", "a C# implementation of an async operation"),
         ("interface Job +cpp { other(): optional<Job>; }", "an optional interface reference"),
         ("interface Job +cpp { name(): string; } record Holder { job: Job; }", "an interface reference inside a value"),
+        ("interface Tool +cpp { name(): string; } interface Brush : Tool +cpp +csharp { paint(): string; }", "C# can implement Brush only when it can also implement every interface it inherits"),
         ("record Page<T> { items: list<T>; } specialize Page<int32> as Counts; specialize Page<int32> as Totals;", "C# names a generic instance after its specialize name, so Totals and Counts"),
     ],
 )
