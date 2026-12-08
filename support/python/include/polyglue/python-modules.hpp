@@ -5,6 +5,7 @@
 
 #include <polyglue/python-cancellation.hpp>
 #include <polyglue/python-interpreter.hpp>
+#include <polyglue/python-job.hpp>
 #include <polyglue/python-ref.hpp>
 #include <utility>
 #include <vector>
@@ -20,7 +21,7 @@ class Modules {
     }
 
     static PyObject* create(const char* binary) noexcept {
-        static PyModuleDef definition = {PyModuleDef_HEAD_INIT, binary, nullptr, 0, Cancellation::methods, nullptr, nullptr, nullptr, nullptr};
+        static PyModuleDef definition = {PyModuleDef_HEAD_INIT, binary, nullptr, 0, Modules::methods, nullptr, nullptr, nullptr, nullptr};
         auto module = Ref::steal(PyModule_Create(&definition));
 
         if (!module || !Interpreter::watch()) {
@@ -39,6 +40,22 @@ class Modules {
     }
 
    private:
+    // The functions of the support runtime: cancellation sources and tokens, and the jobs of async operations Python implements.
+    static inline PyMethodDef methods[] = {
+        {"cancel_source_create", Cancellation::sourceCreate, METH_NOARGS, nullptr},
+        {"cancel_source_token", Cancellation::sourceToken, METH_O, nullptr},
+        {"cancel_source_request", Cancellation::sourceRequest, METH_O, nullptr},
+        {"cancel_source_release", Cancellation::sourceRelease, METH_O, nullptr},
+        {"cancel_token_requested", Cancellation::tokenRequested, METH_O, nullptr},
+        {"cancel_token_retain", Cancellation::tokenRetain, METH_O, nullptr},
+        {"cancel_token_release", Cancellation::tokenRelease, METH_O, nullptr},
+        {"cancel_link", Cancellation::link, METH_VARARGS, nullptr},
+        {"cancel_observer_release", Cancellation::observerRelease, METH_O, nullptr},
+        {"job_cancelled", Job::cancelled, METH_O, nullptr},
+        {"job_finish", Job::finish, METH_VARARGS, nullptr},
+        {nullptr, nullptr, 0, nullptr},
+    };
+
     static std::vector<std::pair<const char*, PyModuleDef*>>& registered() {
         static std::vector<std::pair<const char*, PyModuleDef*>> modules;
         return modules;

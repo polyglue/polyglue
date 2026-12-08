@@ -105,19 +105,6 @@ class Cancellation {
         return Cancellation::apply(argument, polyglue_cancel_observer_release);
     }
 
-    static inline PyMethodDef methods[] = {
-        {"cancel_source_create", Cancellation::sourceCreate, METH_NOARGS, nullptr},
-        {"cancel_source_token", Cancellation::sourceToken, METH_O, nullptr},
-        {"cancel_source_request", Cancellation::sourceRequest, METH_O, nullptr},
-        {"cancel_source_release", Cancellation::sourceRelease, METH_O, nullptr},
-        {"cancel_token_requested", Cancellation::tokenRequested, METH_O, nullptr},
-        {"cancel_token_retain", Cancellation::tokenRetain, METH_O, nullptr},
-        {"cancel_token_release", Cancellation::tokenRelease, METH_O, nullptr},
-        {"cancel_link", Cancellation::link, METH_VARARGS, nullptr},
-        {"cancel_observer_release", Cancellation::observerRelease, METH_O, nullptr},
-        {nullptr, nullptr, 0, nullptr},
-    };
-
    private:
     // A source released after its call ended reports a stale handle, which needs no action.
     static void POLYGLUE_CALL request(void* cookie) noexcept {

@@ -5603,6 +5603,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: Python passes `CancellationToken` parameters through `CancellationSource` in both directions, proven by the `Easel.paint` and `Studio.counted` checks of `examples/python`, where a Python callback cancels a C++ loop and a retained token observes C++ cancellation after the call.
 - 2026-12-08: Python calls async operations as `async def` methods that the thread finishing the C++ work settles on the caller's event loop, with task and declared token cancellation, proven by the `Gallery` checks of `examples/python`.
 - 2026-12-08: Python passes interface references inside records, variants, optionals and `Result` values in both directions, proven by the `Shelf`, `Grip` and `Studio.arrange` checks of `examples/python`.
+- 2026-12-08: Python implements async operations with `async def` methods that run on the event loop the implementation was set on, proven by the `Courier` checks of `examples/python`, where C++ awaits Python coroutines from worker threads and a coroutine observes a declared token.
 
 #### Acceptance criteria
 

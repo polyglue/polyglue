@@ -101,9 +101,6 @@ class PythonProfile:
             raise self.unsupported(f"Python can implement {interface.cpp_name} only when it can also implement every interface it inherits")
 
         for operation in (*interface.operations, *interface.statics):
-            if operation.async_contract is not None and interface.implementable_in("python"):
-                raise self.unsupported(f"Python implementations of async operations are not implemented yet: {interface.cpp_name}.{operation.cpp_name}")
-
             self.check_name(operation.cpp_name)
 
             if operation.cpp_name in RESERVED_MEMBERS:
@@ -140,6 +137,11 @@ class PythonProfile:
 
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", message, self.span)
+
+    # Python implements an async operation, so the package runs its coroutines through the async job support.
+    @staticmethod
+    def provides_async(plan: NativePlan) -> bool:
+        return any(interface.implementable_in("python") and interface.has_async for interface in plan.interfaces)
 
     # The declared CancellationToken argument of an async operation, which the call links to its own source, so either one cancels it.
     @staticmethod

@@ -32,7 +32,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Service slots](#-service-slots) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Create a service on first use](#-create-a-service-on-first-use) | 🚫 | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Async calls](#-async-an-http-request) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Async implementations](#-implement-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
+| [Async implementations](#-implement-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
@@ -1566,7 +1566,7 @@ Any language can implement an async operation too. Here the shop asks the delive
 
 ```idl
 /// Asks the delivery company when an order arrives.
-interface DeliveryEstimator +cpp +c +swift +objc +kotlin +java +dart +js {
+interface DeliveryEstimator +cpp +c +swift +objc +kotlin +java +dart +js +python {
     async estimate(): string;
 }
 ```
@@ -1665,7 +1665,17 @@ ServiceRegistry.set(DeliveryEstimator, { estimate: async () => "Tomorrow" });
 
 🐍 **Python · Implement the Delivery Estimator**
 
-🚫 Python implementations of async operations are not generated yet. Python can call them, as the HTTP example shows.
+```python
+class PythonDeliveryEstimator(DeliveryEstimator):
+    async def estimate(self) -> str:
+        return "Tomorrow"
+
+
+async def main() -> None:
+    ServiceRegistry.set(DeliveryEstimator, PythonDeliveryEstimator())
+```
+
+Set it inside a running event loop. Its coroutines run on that loop, whichever thread starts them, so a caller in another language must not block that loop's thread while it waits.
 
 🟪 **C# · Implement the Delivery Estimator**
 

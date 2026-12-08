@@ -56,6 +56,14 @@ interface Printer +python {
     shelve(shelf: Shelf): Shelf;
 }
 
+/// A courier implemented in Python, whose deliveries C++ and Python await while its coroutines run on the event loop it was set on.
+interface Courier +python {
+    async deliver(parcel: string): string;
+    async weigh(parcel: string): int32;
+    async lend(name: string): Tool;
+    async wait(token: CancellationToken): bool;
+}
+
 /// An engraver whose Python class does not exist, so its creation fails with a message that names the class.
 @python.implementation("atelier_app.MissingEngraver")
 interface Engraver +python {
@@ -206,6 +214,8 @@ interface Studio +cpp {
     static grip(held: bool): Grip;
     static draw(open: bool): Result<Tool, SeatError>;
     static arrange(): string;
+    static send(parcel: string): string;
+    static weigh(parcel: string): string;
     static useService(): string;
     static framed(title: string): string;
     static counted(limit: int32, cancel: bool): int32;

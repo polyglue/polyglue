@@ -70,6 +70,9 @@ from collections.abc import Callable
 {% if plan.has_async %}
 from polyglue_support import async_call as polyglue_async_call
 {% endif %}
+{% if profile.provides_async(plan) %}
+from polyglue_support import async_job as polyglue_async_job
+{% endif %}
 {% if "cancellation" in hinted %}
 from polyglue_support import cancellation_token as polyglue_cancellation_token
 {% endif %}
@@ -341,10 +344,33 @@ class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, {{ base.cpp_name ~
 {% endfor %}
 
 
+{% if interface.has_async %}
+# Native code may start an async operation from any thread, so its coroutine runs on the event loop that was running when the implementation was set.
+def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None], object], tuple[list[int], list[bytes | None]] | None]:
+    loop = polyglue_async_job.AsyncJob.loop()
+
+    def dispatch(operation: int, words: list[int], values: list[bytes | None], job: object = None) -> tuple[list[int], list[bytes | None]] | None:
+{% else %}
 def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None]], tuple[list[int], list[bytes | None]]]:
     def dispatch(operation: int, words: list[int], values: list[bytes | None]) -> tuple[list[int], list[bytes | None]]:
+{% endif %}
         exchange = polyglue_exchange.Exchange(polyglue_native().release)
 {% for operation in profile.operations(interface) %}
+{% if operation.async_contract %}
+
+        if operation == {{ loop.index0 }}:
+            def {{ ("encode_" ~ operation.cpp_name) }}({{ "result" if operation.result.c_name != "void" else "_" }}: object) -> tuple[list[int], list[bytes | None]]:
+                exchange = polyglue_exchange.Exchange(polyglue_native().release)
+                words: list[int] = [0] * {{ profile.width(operation.result) }}
+                values: list[bytes | None] = [None] * {{ profile.width(operation.result) if profile.slots(operation.result) else 0 }}
+{% if operation.result.c_name != "void" %}
+{{ profile.encode(operation.result, "result", "0", "transfer") | indent(16, first=true) }}
+{% endif %}
+                return words, values
+
+            polyglue_async_job.AsyncJob.start(loop, job, implementation.{{ operation.cpp_name }}({% for argument, offset in profile.fields(operation) %}{{ profile.decode(argument.type, offset | string, false) }}{% if not loop.last %}, {% endif %}{% endfor %}), {{ ("encode_" ~ operation.cpp_name) }})
+            return None
+{% else %}
 
         if operation == {{ loop.index0 }}:
             {{ "result = " if operation.result.c_name != "void" else "" }}implementation.{{ operation.cpp_name }}({% for argument, offset in profile.fields(operation) %}{{ profile.decode(argument.type, offset | string, false) }}{% if not loop.last %}, {% endif %}{% endfor %})
@@ -354,6 +380,7 @@ def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_na
 {{ profile.encode(operation.result, "result", "0", "transfer") | indent(12, first=true) }}
 {% endif %}
             return words, values
+{% endif %}
 {% endfor %}
 
         exchange.close()

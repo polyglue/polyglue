@@ -55,11 +55,13 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert 'raise TypeError("Studio is not implemented in Python, so Python cannot set its service")' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
     assert "    async def hold(self, token: polyglue_cancellation_token.CancellationToken) -> str:" in bindings
+    assert "polyglue_async_job.AsyncJob.start(loop, job, implementation.deliver(polyglue_words.Words.decode_text(values[0])), encode_deliver)" in bindings
+    assert "static polyglue_status finishProvideAtelierCourierDeliver(" in extension
     assert "def polyglue_write_atelier_shelf(value: object, words: list[int], values: list[bytes | None], offset: int, exchange: polyglue_exchange.Exchange, transfer: bool) -> None:" in bindings
     assert "words[offset + 1 : offset + 1 + 4] = (polyglue_transfer_atelier_tool if transfer else polyglue_lend_atelier_tool)(value.tool, exchange)" in bindings
     assert "call = polyglue_async_call.AsyncCall(lambda words, values: polyglue_words.Words.decode_text(values[0]), token)" in bindings
     assert (
-        "from .bindings import Booking, Brush, Caption, DEFAULT_MOOD, Easel, Engraver, FRAMES, Gallery, Grip, GripEmpty, GripHeld, Guest, Inventory, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Point, PointPage, Printer, Profile, Progress, Reservation, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, STAMP, Store, Studio, Tool, WELCOME"
+        "from .bindings import Booking, Brush, Caption, Courier, DEFAULT_MOOD, Easel, Engraver, FRAMES, Gallery, Grip, GripEmpty, GripHeld, Guest, Inventory, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Point, PointPage, Printer, Profile, Progress, Reservation, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, STAMP, Store, Studio, Tool, WELCOME"
         in api
     )
 
@@ -145,7 +147,6 @@ def test_python_package_cannot_take_the_name_of_the_app_binary(tmp_path):
     ("source", "code", "message"),
     [
         ("interface Animal +cpp { name(): string; } interface Dog : Animal +python { bark(): string; }", "NATIVE_UNSUPPORTED", "Python can implement Dog only when it can also implement every interface it inherits"),
-        ("interface Clock +python { async now(): int64; }", "NATIVE_UNSUPPORTED", "Python implementations of async operations are not implemented yet: Clock.now"),
         ("interface Clock +cpp { release(): void; }", "PYTHON_NAME_COLLISION", "Clock.release collides with a member of the generated Python proxy"),
         ("record Item { pass: int32; }", "PYTHON_NAME_COLLISION", "pass is a Python keyword"),
         ("interface Listener +python { heard(): void; } record ListenerProxy { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ListenerProxy collides"),

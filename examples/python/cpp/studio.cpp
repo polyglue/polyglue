@@ -148,6 +148,22 @@ std::string atelier::Studio::arrange() {
     return shelf.label + "," + shelf.tool->name() + "," + (shelf.spare ? (*shelf.spare)->paint("blue") : "none");
 }
 
+// Waits on a worker thread for the Python courier, whose coroutine runs on the event loop of the Python thread that set it.
+std::string atelier::Studio::send(std::string parcel) {
+    const auto courier = polyglue::ServiceRegistry::get<Courier>();
+    const auto delivered = courier->deliver(std::move(parcel)).get();
+    return delivered + "," + courier->lend("chisel").get()->name();
+}
+
+// Reports the status and message of a failed Python coroutine.
+std::string atelier::Studio::weigh(std::string parcel) {
+    try {
+        return std::to_string(polyglue::ServiceRegistry::get<Courier>()->weigh(std::move(parcel)).get());
+    } catch (const polyglue::RuntimeError& error) {
+        return std::to_string(static_cast<int>(error.status())) + " " + std::string(error.details().message());
+    }
+}
+
 // Casts a tool down to a brush, so a Python brush passed as a tool keeps its derived view.
 std::string atelier::Studio::use(std::shared_ptr<Tool> tool) {
     if (auto brush = Brush::cast(tool)) {

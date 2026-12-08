@@ -22,6 +22,7 @@ from atelier.api import (
     WELCOME,
     Booking,
     Brush,
+    Courier,
     Easel,
     Gallery,
     GripEmpty,
@@ -48,6 +49,7 @@ from atelier.api import (
     Tool,
 )
 from atelier_app import PythonPrinter
+from atelier_courier import PythonCourier
 from framing.api import Frame
 from polyglue_support.cancellation_source import CancellationSource
 from polyglue_support.duration import PolyGlueDuration
@@ -358,6 +360,8 @@ class AtelierChecks:
     @staticmethod
     def asynchronous() -> None:
         asyncio.run(AtelierChecks.awaited(Gallery.create()))
+        asyncio.run(AtelierChecks.implemented())
+        Check.fails(PolyGlueStatus.INVALID_STATE, lambda: ServiceRegistry.set(Courier, PythonCourier()), "An implementation with async operations is set inside a running event loop")
 
     @staticmethod
     async def awaited(gallery: Gallery) -> None:
@@ -406,6 +410,40 @@ class AtelierChecks:
 
         token.release()
         source.release()
+
+    # C++ and Python await a Python implementation whose coroutines run on the loop that set it. C++ waits on worker threads, so the loop stays free to run them.
+    @staticmethod
+    async def implemented() -> None:
+        ServiceRegistry.set(Courier, PythonCourier())
+        Check.require(await asyncio.to_thread(Studio.send, "box") == "box delivered,pencil", "C++ awaits Python coroutines, including one that hands over a Python implementation")
+        Check.require(await asyncio.to_thread(Studio.weigh, "box") == "1 PolyGlue status INVALID_ARGUMENT (1): box is too heavy", "A coroutine's PolyGlueError reaches C++ with its status and message")
+
+        courier = ServiceRegistry.get(Courier)
+        Check.require(await courier.deliver("letter") == "letter delivered", "Python awaits its own implementation through the service slot")
+
+        source = CancellationSource()
+        token = source.token()
+        waiting = asyncio.create_task(courier.wait(token))
+        await asyncio.sleep(0.01)
+        source.cancel()
+
+        try:
+            await waiting
+        except PolyGlueError as error:
+            Check.require(error.status is PolyGlueStatus.CANCELLED, "A cancelled declared token ends the await with CANCELLED")
+        else:
+            raise AssertionError("A cancelled declared token raises PolyGlueError")
+
+        for _ in range(1000):
+            if PythonCourier.stopped:
+                break
+
+            await asyncio.sleep(0.001)
+
+        Check.require(PythonCourier.stopped, "The Python coroutine observes the token it received")
+        token.release()
+        source.release()
+        ServiceRegistry.clear(Courier)
 
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod

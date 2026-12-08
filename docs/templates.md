@@ -266,6 +266,7 @@ Every template can also use these helpers:
 | `objc/variant.h.jinja` | `objc` | One file per variant | `profile`, `variant` |
 | `objc/variant.mm.jinja` | `objc` | One file per variant | `profile`, `variant` |
 | `python/api.py.jinja` | `python` | One file per module | `plan`, `profile` |
+| `python/async-provider.cpp.jinja` | `python` | Partial | The including template's variables |
 | `python/bindings.cpp.jinja` | `python` | One file per module | `plan`, `profile` |
 | `python/bindings.py.jinja` | `python` | One file per module | `plan`, `profile` |
 | `swift/arrays.swift.jinja` | `swift` | Partial | The including template's variables |

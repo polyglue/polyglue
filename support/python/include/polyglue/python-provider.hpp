@@ -11,6 +11,7 @@
 #include <polyglue/byte-values.hpp>
 #include <polyglue/python-gil.hpp>
 #include <polyglue/python-interpreter.hpp>
+#include <polyglue/python-job.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-words.hpp>
 #include <span>
@@ -68,6 +69,45 @@ class Provider {
             PyErr_Clear();
             polyglue_error_details_publish(details, POLYGLUE_PROVIDER_FAILED, name, polyglue_error_text("result"), polyglue_error_text("The Python implementation returned a value of the wrong type"));
             return POLYGLUE_PROVIDER_FAILED;
+        }
+
+        return POLYGLUE_OK;
+    }
+
+    // Hands an async operation to the Python dispatcher with its argument words and its job, and the dispatcher schedules the implementation on its event loop. Once the job is in its capsule the operation is Python's, so a dispatcher failure fails the operation and the entry still succeeds.
+    polyglue_status start(std::uint32_t operation, std::span<const std::uint64_t> input, const detail::ByteValues* inputValues, Job* job) const noexcept {
+        if (job == nullptr) {
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+        if (!Interpreter::running()) {
+            delete job;
+            return POLYGLUE_INVALID_STATE;
+        }
+
+        const Gil gil;
+        auto words = Words::write(input);
+        auto values = Words::writeValues(inputValues, static_cast<std::uint32_t>(input.size()));
+
+        if (!words || !values) {
+            PyErr_Clear();
+            delete job;
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+        const auto name = job->operationName();
+        auto capsule = Job::capsule(job);
+
+        if (!capsule) {
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+        auto returned = Ref::steal(PyObject_CallFunction(storedDispatcher, "(IOOO)", static_cast<unsigned int>(operation), words.get(), values.get(), capsule.get()));
+
+        if (!returned) {
+            polyglue_error_details* details = nullptr;
+            const auto status = Provider::failure(&details, name);
+            Job::fail(capsule.get(), status, details);
         }
 
         return POLYGLUE_OK;

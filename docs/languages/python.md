@@ -269,11 +269,37 @@ asyncio.run(main())
 
 A failure raises `PolyGlueError` with its status and message. Cancelling the task ends the await at once with `asyncio.CancelledError` and asks C++ to cancel the work. A declared `CancellationToken` argument also cancels the call, and C++ can read it to stop its work.
 
+## Implement Async Operations
+
+A Python class implements an `async` operation with an `async def` method. Set it in its service slot inside a running event loop. Its coroutines run on that loop, whichever thread starts them. A `PolyGlueError` keeps its status, and any other exception reaches the caller as `PROVIDER_FAILED`.
+
+🐍 **Python · Implement a Courier**
+
+```python
+import asyncio
+
+from atelier.api import Courier, Studio
+from polyglue_support.services import ServiceRegistry
+
+
+class PythonCourier(Courier):
+    async def deliver(self, parcel: str) -> str:
+        await asyncio.sleep(0)
+        return f"{parcel} delivered"
+
+
+async def main() -> None:
+    ServiceRegistry.set(Courier, PythonCourier())
+    print(await asyncio.to_thread(Studio.send, "box"))
+```
+
+C++ waits for the result with `.get()`, so `Studio.send` runs on a worker thread through `asyncio.to_thread`. Blocking the loop's own thread would stop the coroutine it waits for. Setting the implementation outside a running loop fails with `INVALID_STATE`, and an `@python.implementation` class cannot have async operations yet.
+
 ## Not available yet
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Python implementations of async operations, and streams.
+- Streams.
 - Lists, sets and maps of interface references, or of values that hold them, and weak references.
 - Modules that import other modules.
 
