@@ -91,18 +91,19 @@ class JavaProfile(KotlinProfile):
                 for argument in operation.arguments:
                     JavaProfile.check_type(argument.type, place, span)
 
-    # Java passes scalar arrays and lists of values, records and nested lists. A list of references or buffers and other containers fail before any output.
+    # Java passes scalar arrays, lists, sets and maps of values, records and nested containers. A container of references or buffers and other kinds fail before any output.
     @staticmethod
     def check_type(native_type: NativeType, place: str, span: SourceSpan) -> None:
         payload = native_type.optional_payload or native_type
-        containers = (payload.set_key, payload.stream_element, payload.weak_target)
-        referenced = payload.record_element is not None and (payload.captures_providers or payload.captures_buffers)
+        containers = (payload.stream_element, payload.weak_target)
+        parts = tuple(part for part in (payload.record_element, payload.map_value) if part is not None)
+        referenced = (parts or payload.set_key is not None) and (payload.captures_providers or payload.captures_buffers)
 
         if any(item is not None for item in containers) or payload.result_arguments or referenced:
-            raise SemanticError("NATIVE_UNSUPPORTED", f"Java lists of references, sets, maps, results, streams and weak references, as {place} uses, are not implemented yet", span)
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Java containers of references, results, streams and weak references, as {place} uses, are not implemented yet", span)
 
-        if payload.record_element is not None:
-            JavaProfile.check_type(payload.record_element, place, span)
+        for part in parts:
+            JavaProfile.check_type(part, place, span)
 
     # Java has no keyword escape, so a declaration named like a keyword cannot be emitted, and an operation named like a member of java.lang.Object would override it.
     @staticmethod
@@ -163,7 +164,7 @@ class JavaProfile(KotlinProfile):
         for record in plan.records:
             files[f"{directory}/{record.type.cpp_name}.java"] = environment.get_template("java/record.java.jinja").render(record=record, profile=self).encode("utf-8")
 
-        if plan.records or plan.optionals or plan.arrays or self.record_lists(plan):
+        if plan.records or plan.optionals or plan.arrays or plan.keyed or self.record_lists(plan):
             files[f"{directory}/PolyGlueCodecs.java"] = environment.get_template("java/codecs.java.jinja").render(plan=plan, profile=self).encode("utf-8")
 
         for interface in plan.interfaces:
@@ -192,6 +193,12 @@ class JavaProfile(KotlinProfile):
 
         if native_type.record_element is not None:
             return f"java.util.List<{self.boxed(native_type.record_element)}>"
+
+        if native_type.map_value is not None:
+            return f"java.util.Map<{self.boxed(native_type.set_key)}, {self.boxed(native_type.map_value)}>"
+
+        if native_type.set_key is not None:
+            return f"java.util.Set<{self.boxed(native_type.set_key)}>"
 
         if native_type.value_kind:
             return "java.lang.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "byte[]"
@@ -256,7 +263,7 @@ class JavaProfile(KotlinProfile):
     def array_width(element: NativeType) -> int:
         return 1 if element.boolean else 4 if element.nominal else ARRAY_WIDTHS[element.c_name]
 
-    # A record keeps its own copy of mutable values: bytes and arrays are cloned and lists are copied into unmodifiable lists.
+    # A record keeps its own copy of mutable values: bytes and arrays are cloned and containers are deep copied into unmodifiable ones.
     def copy(self, native_type: NativeType, value: str) -> str:
         payload = native_type.optional_payload or native_type
         copied = f"polyglue.support.ValueLists.copy({value})" if self.listed(payload) else f"{value}.clone()" if self.cloned(payload) else value
@@ -306,7 +313,17 @@ class JavaProfile(KotlinProfile):
 
     @staticmethod
     def listed(payload: NativeType) -> bool:
-        return payload.list_element is not None or payload.record_element is not None or (payload.array_element is not None and payload.identity[0] == "list")
+        return payload.list_element is not None or payload.record_element is not None or payload.set_key is not None or (payload.array_element is not None and payload.identity[0] == "list")
+
+    # Whether a value holds an array that a caller could change, so a record accessor returns a copy of it.
+    @staticmethod
+    def mutable(native_type: NativeType) -> bool:
+        payload = native_type.optional_payload or native_type
+
+        if JavaProfile.cloned(payload) or payload.value_kind == "POLYGLUE_LIST_BYTES":
+            return True
+
+        return any(JavaProfile.mutable(part) for part in (payload.record_element, payload.map_value) if part is not None)
 
     # A field holds bytes or a value that is never null, so a record checks it once and keeps its own copy of bytes.
     @staticmethod
@@ -331,7 +348,7 @@ class JavaProfile(KotlinProfile):
         if native_type.float_width:
             return f"java.lang.Float.intBitsToFloat((int) {word})" if native_type.float_width == 32 else f"java.lang.Double.longBitsToDouble({word})"
 
-        if native_type.array_element is not None or native_type.record_element is not None:
+        if native_type.array_element is not None or native_type.record_element is not None or native_type.set_key is not None:
             return f"PolyGlueCodecs.{self.codec('read', native_type)}(polyglue.support.Values.slot({references}, {offset}))"
 
         if native_type.list_element is not None:
@@ -385,7 +402,7 @@ class JavaProfile(KotlinProfile):
         if native_type.float_width:
             return f"{word} = java.lang.Float.floatToRawIntBits({value}) & 0xFFFFFFFFL;" if native_type.float_width == 32 else f"{word} = java.lang.Double.doubleToRawLongBits({value});"
 
-        if native_type.array_element is not None or native_type.record_element is not None:
+        if native_type.array_element is not None or native_type.record_element is not None or native_type.set_key is not None:
             return f"{references}[{offset}] = PolyGlueCodecs.{self.codec('write', native_type)}({value}, {failure});"
 
         if native_type.list_element is not None:

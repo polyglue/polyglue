@@ -15,10 +15,9 @@
 {% endfor %}
     }
 {% for field in record.fields %}
-{% set payload = field.type.optional_payload or field.type %}
 
 {{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    public {{ profile.type(field.type) }} {{ field.cpp_name }}() {
-{% if profile.cloned(payload) %}
+{% if profile.mutable(field.type) %}
         return {{ profile.copy(field.type, profile.stored(field.cpp_name)) }};
 {% else %}
         return {{ profile.stored(field.cpp_name) }};

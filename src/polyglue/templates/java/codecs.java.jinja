@@ -75,10 +75,12 @@ final class PolyGlueCodecs {
         polyglue.support.RecordListWriter writer = new polyglue.support.RecordListWriter(items.size(), {{ slot_array }});
 
         for ({{ profile.boxed(element) }} item : items) {
+{% if element.optional_payload is none %}
             if (item == null) {
                 throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.of(failure));
             }
 
+{% endif %}
             long[] words = new long[{{ width }}];
             byte[][] bytes = {% if slots %}new byte[{{ width }}][]{% else %}null{% endif %};
             {{ profile.encode(element, "item", "words", 0, "bytes", "failure") }}
@@ -101,6 +103,95 @@ final class PolyGlueCodecs {
         reader.finish();
         return java.util.Collections.unmodifiableList(items);
     }
+{% endfor %}
+{% for keyed in plan.keyed %}
+{% set key = keyed.set_key %}
+{% set value = keyed.map_value %}
+{% set width = profile.layout.entry_width(keyed) %}
+{% set key_width = profile.layout.width(key) %}
+{% set slots = profile.layout.entry_slots(keyed) %}
+{% set slot_array = "new int[] {" ~ (slots | join(", ")) ~ "}" %}
+{% if value %}
+
+    // A map crosses as a packed list of entries, each its key followed by its value.
+    static byte[] {{ profile.codec("write", keyed) }}({{ profile.type(keyed) }} value, int failure) {
+        {{ profile.type(keyed) }} entries = polyglue.support.Values.require(value);
+        polyglue.support.RecordListWriter writer = new polyglue.support.RecordListWriter(entries.size(), {{ slot_array }});
+
+        for (java.util.Map.Entry<{{ profile.boxed(key) }}, {{ profile.boxed(value) }}> entry : entries.entrySet()) {
+            if (entry.getKey() == null{% if value.optional_payload is none %} || entry.getValue() == null{% endif %}) {
+                throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.of(failure));
+            }
+
+            long[] words = new long[{{ width }}];
+            byte[][] bytes = {% if slots %}new byte[{{ width }}][]{% else %}null{% endif %};
+            {{ profile.encode(key, "entry.getKey()", "words", 0, "bytes", "failure") }}
+            {{ profile.encode(value, "entry.getValue()", "words", key_width, "bytes", "failure") }}
+            writer.element(words, bytes, failure);
+        }
+
+        return writer.toByteArray();
+    }
+
+    // Native code may send the same key twice, which a Java map cannot hold, so a repeated key fails instead of replacing the earlier entry.
+    static {{ profile.type(keyed) }} {{ profile.codec("read", keyed) }}(byte[] value) {
+        polyglue.support.RecordListReader reader = new polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }});
+        java.util.Map<{{ profile.boxed(key) }}, {{ profile.boxed(value) }}> entries = new java.util.LinkedHashMap<>();
+
+        for (int index = 0; index < reader.count(); ++index) {
+            long[] words = reader.words();
+            byte[][] bytes = reader.bytes();
+            {{ profile.boxed(key) }} key = {{ profile.decode(key, "words", 0, "bytes") }};
+
+            if (entries.containsKey(key)) {
+                throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor);
+            }
+
+            entries.put(key, {{ profile.decode(value, "words", key_width, "bytes") }});
+        }
+
+        reader.finish();
+        return java.util.Collections.unmodifiableMap(entries);
+    }
+{% else %}
+
+    // A set crosses as a packed list of its keys.
+    static byte[] {{ profile.codec("write", keyed) }}({{ profile.type(keyed) }} value, int failure) {
+        {{ profile.type(keyed) }} items = polyglue.support.Values.require(value);
+        polyglue.support.RecordListWriter writer = new polyglue.support.RecordListWriter(items.size(), {{ slot_array }});
+
+        for ({{ profile.boxed(key) }} item : items) {
+            if (item == null) {
+                throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.of(failure));
+            }
+
+            long[] words = new long[{{ width }}];
+            byte[][] bytes = {% if slots %}new byte[{{ width }}][]{% else %}null{% endif %};
+            {{ profile.encode(key, "item", "words", 0, "bytes", "failure") }}
+            writer.element(words, bytes, failure);
+        }
+
+        return writer.toByteArray();
+    }
+
+    // Native code may send the same key twice, which a Java set cannot hold, so a repeated key fails instead of merging.
+    static {{ profile.type(keyed) }} {{ profile.codec("read", keyed) }}(byte[] value) {
+        polyglue.support.RecordListReader reader = new polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }});
+        java.util.Set<{{ profile.boxed(key) }}> items = new java.util.LinkedHashSet<>();
+
+        for (int index = 0; index < reader.count(); ++index) {
+            long[] words = reader.words();
+            byte[][] bytes = reader.bytes();
+
+            if (!items.add({{ profile.decode(key, "words", 0, "bytes") }})) {
+                throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor);
+            }
+        }
+
+        reader.finish();
+        return java.util.Collections.unmodifiableSet(items);
+    }
+{% endif %}
 {% endfor %}
 {% for optional in plan.optionals %}
 {% set payload = optional.optional_payload %}

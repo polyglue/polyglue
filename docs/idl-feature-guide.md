@@ -34,7 +34,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Async calls](#-async-an-http-request) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | [Async implementations](#-implement-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 |
 | [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
@@ -1978,6 +1978,12 @@ NSDictionary<NSString *, NSNumber *> *stock = [[ShopInventory createWithError:&e
 val stock: Map<String, Int> = Inventory.create().stock()
 ```
 
+☕ **Java · Read the Stock**
+
+```java
+Map<String, Integer> stock = Inventory.create().stock();
+```
+
 🎯 **Dart · Read the Stock**
 
 ```dart
@@ -1992,7 +1998,7 @@ const stock: ReadonlyMap<string, number> = Inventory.create().stock();
 
 Swift keys text by its exact UTF-8 bytes with `PolyGlueTextKey`, so `é` and `e` plus a combining accent stay two keys.
 
-🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🐍 Python and 🟪 C#.
 
 ## 🎭 Variants
 

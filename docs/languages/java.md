@@ -78,7 +78,8 @@ The JNI support defines `JNI_OnLoad`. If your library defines its own, set the C
 | `uuid` | `java.util.UUID` |
 | `optional<T>` | The boxed type of `T`, where `null` means absent |
 | `array<T>` | A Java array, such as `int[]`, with unsigned elements widened and checked, `BigInteger[]` for `uint64` and `boolean[]` for `bool` |
-| `list<T>` | An unmodifiable `java.util.List` of the boxed element, which rejects `null` elements |
+| `list<T>` | An unmodifiable `java.util.List` of the boxed element, where only an `optional` element may be `null` |
+| `set<K>`, `map<K, V>` | An unmodifiable `java.util.Set` or `java.util.Map` in native key order, where only an `optional` value may be `null` |
 | `record` | A final class with a constructor, accessors, `equals`, `hashCode` and `toString` |
 | `enum` | A Java enum with `rawValue()` and `fromRawValue` |
 | `flags` | A final class with constants, `or`, `and`, `xor`, `inverted`, `contains` and `fromBits` |
@@ -230,8 +231,8 @@ A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStat
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- Sets, maps, `Result`, variants and constants.
-- Lists that hold interface references or buffers.
+- `Result`, variants and constants.
+- Lists, sets and maps that hold interface references or buffers.
 - Record field defaults, because Java has no default arguments.
 - Callbacks, streams, buffers, `WeakRef` and `CancellationToken`.
 - Interface inheritance, generic specialization aliases and imports from other modules.

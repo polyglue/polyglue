@@ -2,6 +2,8 @@
 #define POLYGLUE_EXAMPLE_CPP_STATISTICS_HPP
 
 #include <cstdint>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -38,6 +40,24 @@ class CppStatistics final : public Statistics {
         }
 
         return counts;
+    }
+
+    Inventory count(Inventory inventory) override {
+        return inventory;
+    }
+
+    std::map<std::string, uint32_t> tally(std::vector<std::string> words) override {
+        std::map<std::string, uint32_t> counts;
+
+        for (const auto& word : words) {
+            ++counts[word];
+        }
+
+        return counts;
+    }
+
+    std::set<int64_t> unique(std::set<int64_t> values) override {
+        return values;
     }
 };
 

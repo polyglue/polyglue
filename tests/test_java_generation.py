@@ -153,12 +153,11 @@ def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(t
         ("record Box<T> { value: T; } specialize Box<int32> as IntBox;", "Java specialization aliases"),
         ("variant Shape { Dot; }", "Java variants"),
         ("record Point { x: int32 = 1; }", "field defaults"),
-        ("interface Shelf +cpp { size(): int32; } interface Store +cpp { load(): list<Shelf>; }", "Java lists of references"),
-        ("interface Store +cpp { load(): list<optional<set<int32>>>; }", "Java lists of references"),
-        ("interface Store +cpp { load(): Result<int32, int32>; }", "Java lists of references"),
+        ("interface Shelf +cpp { size(): int32; } interface Store +cpp { load(): list<Shelf>; }", "Java containers of references"),
+        ("interface Store +cpp { load(): Result<int32, int32>; }", "Java containers of references"),
         ("callback Done(value: int32): void;", "Java callbacks such as Done"),
         ("callback Done(value: int32): void; interface Store +cpp { run(done: Done): void; }", "Java callbacks such as Done"),
-        ("interface Store +cpp { send(name: string, values: set<int32>): void; }", "Java lists of references"),
+        ("interface Shelf +cpp { size(): int32; } interface Store +cpp { send(values: map<string, Shelf>): void; }", "Java containers of references"),
     ],
 )
 def test_java_rejects_declarations_it_does_not_generate_yet(tmp_path, source, message):
@@ -229,3 +228,17 @@ def test_java_generates_arrays_and_lists(tmp_path):
     assert "polyglue.support.RecordListWriter writer" in codecs and "items.add(Access.fromBits(buffer.getInt()));" in codecs
     assert "storedMarks = marks == null ? null : polyglue.support.ValueLists.copy(marks);" in batch and "return storedPicture == null ? null : storedPicture.clone();" in batch
     assert "polyglue.support.ValueLists.encodeTextList(" in binding and "PolyGlueCodecs.readLedgerArrayUint8(" in binding
+    assert 'storedPoints = polyglue.support.ValueLists.copy(java.util.Objects.requireNonNull(points, "points"));' in batch and "return storedPoints;" in batch and "return polyglue.support.ValueLists.copy(storedBlobs);" in batch
+
+
+# A set and a map cross as packed entries, and a repeated key from native code fails instead of replacing an entry. An optional map value may be null.
+def test_java_generates_sets_and_maps(tmp_path):
+    source = "enum Tier { Basic = 0, } record Stock { tags: set<string>; levels: map<uint16, optional<int64>>; pictures: map<Tier, list<bytes>>; } interface Store +cpp { load(ids: set<int64>): map<string, uint32>; }"
+    output, _ = generate(tmp_path, source)
+    stock = (output / "java/app/ledger/Stock.java").read_text(encoding="utf-8")
+    codecs = (output / "java/app/ledger/PolyGlueCodecs.java").read_text(encoding="utf-8")
+
+    assert "public Stock(java.util.Set<java.lang.String> tags, java.util.Map<java.lang.Integer, java.lang.Long> levels, java.util.Map<Tier, java.util.List<byte[]>> pictures) {" in stock
+    assert "return storedTags;" in stock and "return polyglue.support.ValueLists.copy(storedPictures);" in stock
+    assert "if (entry.getKey() == null) {" in codecs and "if (entry.getKey() == null || entry.getValue() == null) {" in codecs
+    assert "if (entries.containsKey(key)) {" in codecs and "if (!items.add(" in codecs

@@ -102,6 +102,15 @@ record Readings {
     members: list<Member>;
 }
 
+/// A stock count with every set and map kind Java maps.
+record Inventory {
+    tags: set<string>;
+    stock: map<string, int32>;
+    pictures: map<Tier, bytes>;
+    levels: map<uint16, optional<int64>>;
+    shelves: map<string, list<int32>>;
+}
+
 /// The statistics are implemented in C++. Java passes arrays and lists and receives them back.
 interface Statistics +cpp {
     static create(): Statistics;
@@ -109,4 +118,7 @@ interface Statistics +cpp {
     sum(values: array<int64>): int64;
     reversed(values: list<string>): list<string>;
     shares(values: list<Sharing>): array<uint8>;
+    count(inventory: Inventory): Inventory;
+    tally(words: list<string>): map<string, uint32>;
+    unique(values: set<int64>): set<int64>;
 }

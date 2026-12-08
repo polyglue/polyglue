@@ -5,7 +5,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -14,6 +17,7 @@ import java.util.concurrent.TimeoutException;
 import polyglue.example.ledger.Bank;
 import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clock;
+import polyglue.example.ledger.Inventory;
 import polyglue.example.ledger.Ledger;
 import polyglue.example.ledger.Member;
 import polyglue.example.ledger.Notifier;
@@ -37,6 +41,7 @@ public final class LedgerChecks {
         try {
             verifyValues();
             verifyCollections();
+            verifyKeyed();
             verifyReferences();
             verifyRelease();
             verifyServices();
@@ -82,6 +87,27 @@ public final class LedgerChecks {
         check(statistics.reversed(List.of("x", "y", "z")).equals(List.of("z", "y", "x")), "A list of text comes back from C++");
         check(Arrays.equals(statistics.shares(List.of(Sharing.Read, Sharing.Audit)), new short[] {255, 255}), "A list of flags crosses and an unsigned array comes back");
         check(status(() -> statistics.echo(new Readings(samples, new boolean[0], new double[0], new long[] {4294967296L}, List.of(), List.of(), List.of(), List.of(), null, List.of(), List.of()))) == PolyGlueStatus.InvalidArgument, "An unsigned element outside its range is rejected");
+    }
+
+    // Sets and maps of every key and value kind make a round trip, and native code reads them as its own ordered containers.
+    private static void verifyKeyed() {
+        Statistics statistics = Statistics.create();
+        Map<Integer, Long> levels = new HashMap<>();
+        levels.put(65535, -1L);
+        levels.put(0, null);
+        Inventory inventory = new Inventory(Set.of("fruit", "fresh"), Map.of("apple", 3, "pear", -1), Map.of(Tier.Gold, new byte[] {7}), levels, Map.of("top", List.of(1, 2)));
+
+        Inventory counted = statistics.count(inventory);
+        check(counted.equals(inventory) && counted.hashCode() == inventory.hashCode(), "A record with every set and map kind round-trips exactly");
+        check(counted.levels().containsKey(0) && counted.levels().get(0) == null && counted.levels().get(65535) == -1L, "A map keeps an absent optional value and the full unsigned key range");
+        check(counted.pictures().get(Tier.Gold)[0] == 7, "A map of bytes comes back");
+        check(statistics.tally(List.of("a", "b", "a")).equals(Map.of("a", 2L, "b", 1L)), "C++ returns a map with unsigned values");
+        check(statistics.unique(Set.of(Long.MIN_VALUE, 0L, Long.MAX_VALUE)).equals(Set.of(Long.MIN_VALUE, 0L, Long.MAX_VALUE)), "A set of extreme values round-trips");
+
+        Map<String, Integer> broken = new HashMap<>();
+        broken.put("apple", null);
+        check(status(() -> statistics.count(new Inventory(Set.of(), broken, Map.of(), Map.of(), Map.of()))) == PolyGlueStatus.InvalidArgument, "A missing map value is rejected");
+        check(status(() -> statistics.count(new Inventory(Set.of(), Map.of(), Map.of(), Map.of(65536, 1L), Map.of()))) == PolyGlueStatus.InvalidArgument, "An unsigned key outside its range is rejected");
     }
 
     private static void verifyReferences() {
