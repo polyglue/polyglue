@@ -120,7 +120,7 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     assert "private static native int nativeBind" not in binding
 
     clock = (package / "ClockBinding.java").read_text(encoding="utf-8")
-    assert "return polyglue.support.AsyncProvider.dispatch(execution, () -> provider.later(by), value -> {" in clock
+    assert "return polyglue.support.AsyncProvider.dispatch(polyglueExecution, () -> polyglueProvider.later(by), polyglueValue -> {" in clock
     assert "polyglue.support.ServiceRegistry.setProvider(context -> bind(implementation, context), owner -> nativeSet(owner));" in clock
     assert "private static native void nativeFinish(" in clock
 
@@ -151,8 +151,6 @@ def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(t
     [
         ("record Box<T> { value: T; } specialize Box<int32> as IntBox;", "Java specialization aliases"),
         ("interface Shelf +cpp { size(): int32; } interface Store +cpp { load(): list<Shelf>; }", "Java containers of references"),
-        ("callback Done(value: int32): void;", "Java callbacks such as Done"),
-        ("callback Done(value: int32): void; interface Store +cpp { run(done: Done): void; }", "Java callbacks such as Done"),
         ("interface Shelf +cpp { size(): int32; } interface Store +cpp { send(values: map<string, Shelf>): void; }", "Java containers of references"),
     ],
 )
@@ -269,3 +267,18 @@ def test_java_generates_variants_and_results(tmp_path):
     assert "return Shape.Dot.INSTANCE;" in codecs and "if (value instanceof Shape.Blob item) {" in codecs
     assert "return polyglue.support.PolyGlueResult.success(null);" in codecs and "if (value instanceof polyglue.support.PolyGlueResult.Success) {" in codecs
     assert "polyglue.support.PolyGlueResult<java.lang.Long, Fault> take(int id);" in sink
+
+
+# A callback is a functional interface. A Java lambda is lent to native code, and a received callback is a lease or, when retained, kept until the collector frees it. Generated locals never collide with argument names.
+def test_java_generates_callbacks(tmp_path):
+    source = 'callback Label(value: string): string; interface Packer +cpp { keep(@ownership("retained") label: Label): void; } interface Sorter +java { name(label: Label, input: string, provider: int32): string; async later(value: int32): int32; }'
+    output, _ = generate(tmp_path, source)
+    label = (output / "java/app/ledger/Label.java").read_text(encoding="utf-8")
+    callback = (output / "java/app/ledger/LabelBinding.java").read_text(encoding="utf-8")
+    sorter = (output / "java/app/ledger/SorterBinding.java").read_text(encoding="utf-8")
+    packer = (output / "java/app/ledger/PackerBinding.java").read_text(encoding="utf-8")
+
+    assert "@FunctionalInterface\npublic interface Label {\n    java.lang.String invoke(java.lang.String value);" in label
+    assert "final java.lang.String polyglueValue = polyglueProvider.invoke(value);" in callback and "static Label retain(long[] words, int offset) {" in callback
+    assert "LabelBinding.lease(polyglueInput, 0)" in sorter and "polyglueProvider.name(label, input, provider)" in sorter
+    assert "polyglue.support.Values.writeReference(LabelBinding.lend(label, polyglueExchange), polyglueInput, 0);" in packer

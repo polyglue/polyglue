@@ -71,43 +71,43 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
 {% if implementable %}
 {% set sync_results = interface.operations | rejectattr("async_contract") | rejectattr("result.c_name", "eq", "void") | list %}
 
-    private static polyglue.support.PolyGlueProvider bind({{ interface.cpp_name }} provider, polyglue.support.PolyGlueContext context) {
-        polyglue.support.Values.require(provider);
-        polyglue.support.PolyGlueCallback callback = (operation, input, inputBytes, output, outputBytes, completion, execution, failure) -> {
+    private static polyglue.support.PolyGlueProvider bind({{ interface.cpp_name }} polyglueProvider, polyglue.support.PolyGlueContext polyglueContext) {
+        polyglue.support.Values.require(polyglueProvider);
+        polyglue.support.PolyGlueCallback polyglueCallback = (polyglueOperation, polyglueInput, polyglueInputBytes, polyglueOutput, polyglueOutputBytes, polyglueCompletion, polyglueExecution, polyglueFailure) -> {
             try {
                 polyglue.support.PolyGlueExchange polyglueProvided = polyglue.support.PolyGlueExchange.implementation();
 
-                switch (operation) {
+                switch (polyglueOperation) {
 {% for operation in interface.operations %}
                     case {{ loop.index0 }}: {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-                        final {{ profile.type(arg.type) }} {{ arg.cpp_name }} = {{ profile.decode(arg.type, "input", offset, "inputBytes", "polyglueProvided") }};
+                        final {{ profile.type(arg.type) }} {{ arg.cpp_name }} = {{ profile.decode(arg.type, "polyglueInput", offset, "polyglueInputBytes", "polyglueProvided") }};
 {% endfor %}
 {% if operation.async_contract %}
-                        if (completion == null || execution == null) {
+                        if (polyglueCompletion == null || polyglueExecution == null) {
                             return 1;
                         }
 
-                        final long[] words = new long[{{ profile.layout.width(operation.result) }}];
-                        final byte[][] bytes = {% if profile.layout.byte_slots(operation.result) %}new byte[{{ profile.layout.width(operation.result) }}][]{% else %}null{% endif %};
-                        return polyglue.support.AsyncProvider.dispatch(execution, () -> provider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }}), value -> {
+                        final long[] polyglueWords = new long[{{ profile.layout.width(operation.result) }}];
+                        final byte[][] polyglueBytes = {% if profile.layout.byte_slots(operation.result) %}new byte[{{ profile.layout.width(operation.result) }}][]{% else %}null{% endif %};
+                        return polyglue.support.AsyncProvider.dispatch(polyglueExecution, () -> polyglueProvider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }}), polyglueValue -> {
 {% if operation.result.c_name != "void" %}
-                            {{ profile.encode(operation.result, "value", "words", 0, "bytes", "2", "polyglueProvided") }}
+                            {{ profile.encode(operation.result, "polyglueValue", "polyglueWords", 0, "polyglueBytes", "2", "polyglueProvided") }}
 {% endif %}
-                        }, status -> nativeFinish({{ loop.index0 }}, completion, execution, status, words, bytes));
+                        }, polyglueStatus -> nativeFinish({{ loop.index0 }}, polyglueCompletion, polyglueExecution, polyglueStatus, polyglueWords, polyglueBytes));
 {% else %}
 {% if operation.result.c_name != "void" %}
-                        final {{ profile.type(operation.result) }} value = provider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
+                        final {{ profile.type(operation.result) }} polyglueValue = polyglueProvider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
 {% if profile.layout.byte_slots(operation.result) %}
 
-                        if (outputBytes == null) {
+                        if (polyglueOutputBytes == null) {
                             return 2;
                         }
 
 {% endif %}
-                        {{ profile.encode(operation.result, "value", "output", 0, "outputBytes", "2", "polyglueProvided") }}
+                        {{ profile.encode(operation.result, "polyglueValue", "polyglueOutput", 0, "polyglueOutputBytes", "2", "polyglueProvided") }}
 {% else %}
-                        provider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
+                        polyglueProvider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
 {% endif %}
                         return 0;
 {% endif %}
@@ -116,15 +116,15 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
                     default:
                         return 1;
                 }
-            } catch (polyglue.support.PolyGlueRuntimeError error) {
-                error.record(failure);
-                return error.status().code();
-            } catch (java.lang.Exception error) {
-                polyglue.support.PolyGlueRuntimeError.record(failure, error);
+            } catch (polyglue.support.PolyGlueRuntimeError polyglueError) {
+                polyglueError.record(polyglueFailure);
+                return polyglueError.status().code();
+            } catch (java.lang.Exception polyglueError) {
+                polyglue.support.PolyGlueRuntimeError.record(polyglueFailure, polyglueError);
                 return polyglue.support.PolyGlueStatus.ProviderFailed.code();
             }
         };
-        return polyglue.support.PolyGlueProvider.acquire(owner -> nativeBind(context.token(), callback, owner));
+        return polyglue.support.PolyGlueProvider.acquire(polyglueOwner -> nativeBind(polyglueContext.token(), polyglueCallback, polyglueOwner));
     }
 {% endif %}
 {% if not interface.pure_static %}

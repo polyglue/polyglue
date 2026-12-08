@@ -2,10 +2,15 @@
 #include <polyglue/service-registry.hpp>
 
 #include "cpp-ledger.hpp"
+#include "cpp-packer.hpp"
 #include "cpp-statistics.hpp"
 
 std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string owner) {
     return std::make_shared<CppLedger>(std::move(owner));
+}
+
+std::shared_ptr<app::ledger::Packer> app::ledger::Packer::create() {
+    return std::make_shared<CppPacker>();
 }
 
 std::shared_ptr<app::ledger::Statistics> app::ledger::Statistics::create() {

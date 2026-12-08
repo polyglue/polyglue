@@ -75,9 +75,6 @@ class JavaProfile(KotlinProfile):
                 JavaProfile.check_type(field.type, f"{record.type.cpp_name}.{field.cpp_name}", span)
 
         for interface in plan.interfaces:
-            if interface.callback:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Java callbacks such as {interface.cpp_name} are not implemented yet", span)
-
             for operation in interface.operations + interface.statics:
                 place = f"{interface.cpp_name}.{operation.cpp_name}"
                 JavaProfile.check_type(operation.result, place, span)
@@ -167,8 +164,10 @@ class JavaProfile(KotlinProfile):
             files[f"{directory}/PolyGlueCodecs.java"] = environment.get_template("java/codecs.java.jinja").render(plan=plan, profile=self).encode("utf-8")
 
         for interface in plan.interfaces:
-            files[f"{directory}/{interface.cpp_name}.java"] = environment.get_template("java/interface.java.jinja").render(interface=interface, profile=self).encode("utf-8")
-            files[f"{directory}/{self.binding(interface)}.java"] = environment.get_template("java/binding.java.jinja").render(interface=interface, profile=self).encode("utf-8")
+            kind = "callback" if interface.callback else "interface"
+            binding = "callback-binding" if interface.callback else "binding"
+            files[f"{directory}/{interface.cpp_name}.java"] = environment.get_template(f"java/{kind}.java.jinja").render(interface=interface, profile=self).encode("utf-8")
+            files[f"{directory}/{self.binding(interface)}.java"] = environment.get_template(f"java/{binding}.java.jinja").render(interface=interface, profile=self).encode("utf-8")
 
         return files
 
@@ -383,6 +382,10 @@ class JavaProfile(KotlinProfile):
             return f"polyglue.support.Values.{decoder}(polyglue.support.Values.slot({references}, {offset}))"
 
         # The exchange decides the ownership: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
+        # A callback reaches only a Java implementation. A retained one is kept until the collector frees it, and any other is a lease for the call.
+        if native_type.callback:
+            return f"{self.binding(native_type)}.{'retain' if native_type.lifetime == 'retained' else 'lease'}({words}, {offset})"
+
         if native_type.interface:
             return f"{self.binding(native_type)}.read({words}, {offset}, {exchange})"
 
@@ -440,6 +443,10 @@ class JavaProfile(KotlinProfile):
             return f"{references}[{offset}] = {encoded};"
 
         # The exchange decides the ownership: a caller lends a reference until the call returns, and an implementation transfers an owner token for its result.
+        # A Java caller lends a lambda for the call, and native code retains it when its parameter keeps it.
+        if native_type.callback:
+            return f"polyglue.support.Values.writeReference({self.binding(native_type)}.lend({value}, {exchange}), {words}, {offset});"
+
         if native_type.interface:
             return f"polyglue.support.Values.writeReference({self.binding(native_type)}.write({value}, {exchange}), {words}, {offset});"
 

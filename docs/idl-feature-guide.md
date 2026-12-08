@@ -39,7 +39,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
-| [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
@@ -2437,6 +2437,12 @@ int32_t sent = 0;
 val sent = PhotoUploader.create().upload(5) { done, _ -> done < 3 }
 ```
 
+☕ **Java · Upload and Report Progress**
+
+```java
+int sent = PhotoUploader.create().upload(5, (done, total) -> done < 3);
+```
+
 🎯 **Dart · Upload and Report Progress**
 
 ```dart
@@ -2451,7 +2457,7 @@ const sent = PhotoUploader.create().upload(5, (done, total) => done < 3);
 
 Add `@ownership("retained")` above a callback parameter when C++ may keep the callback after the call returns.
 
-🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🐍 Python and 🟪 C#.
 
 ## 🧬 Inheritance
 

@@ -1,0 +1,92 @@
+{% from "java/binding.java.jinja" import call_body with context %}
+{% include "java/package.java.jinja" %}
+
+{% set invoke = interface.operations[0] %}
+{% set returns = invoke.result.c_name != "void" %}
+// A Java lambda becomes a provider that native code calls, and a native callback becomes a lambda that calls it.
+@SuppressWarnings({"unused", "deprecation"})
+final class {{ profile.binding(interface) }} {
+    private {{ profile.binding(interface) }}() {}
+
+    private static polyglue.support.PolyGlueProvider bind({{ interface.cpp_name }} polyglueProvider, polyglue.support.PolyGlueContext polyglueContext) {
+        polyglue.support.PolyGlueCallback polyglueCallback = (polyglueOperation, polyglueInput, polyglueInputBytes, polyglueOutput, polyglueOutputBytes, polyglueCompletion, polyglueExecution, polyglueFailure) -> {
+            if (polyglueOperation != 0) {
+                return 1;
+            }
+
+            try {
+                polyglue.support.PolyGlueExchange polyglueProvided = polyglue.support.PolyGlueExchange.implementation();
+{% for arg, offset in profile.layout.fields(invoke.arguments) %}
+                final {{ profile.type(arg.type) }} {{ arg.cpp_name }} = {{ profile.decode(arg.type, "polyglueInput", offset, "polyglueInputBytes", "polyglueProvided") }};
+{% endfor %}
+{% if returns %}
+                final {{ profile.type(invoke.result) }} polyglueValue = polyglueProvider.invoke({{ profile.arguments(invoke.arguments) }});
+{% if profile.layout.byte_slots(invoke.result) %}
+
+                if (polyglueOutputBytes == null) {
+                    return 2;
+                }
+
+{% endif %}
+                {{ profile.encode(invoke.result, "polyglueValue", "polyglueOutput", 0, "polyglueOutputBytes", "2", "polyglueProvided") }}
+{% else %}
+                polyglueProvider.invoke({{ profile.arguments(invoke.arguments) }});
+{% endif %}
+                return 0;
+            } catch (polyglue.support.PolyGlueRuntimeError polyglueError) {
+                polyglueError.record(polyglueFailure);
+                return polyglueError.status().code();
+            } catch (java.lang.Exception polyglueError) {
+                polyglue.support.PolyGlueRuntimeError.record(polyglueFailure, polyglueError);
+                return polyglue.support.PolyGlueStatus.ProviderFailed.code();
+            }
+        };
+        return polyglue.support.PolyGlueProvider.acquire(polyglueOwner -> nativeBind(polyglueContext.token(), polyglueCallback, polyglueOwner));
+    }
+
+    // Lends a lambda for one native call. A proxy lends its own reference, which the exchange holds until the call returns, and a Java lambda gets a provider that the exchange releases after the call, which native code may retain.
+    static long[] lend({{ interface.cpp_name }} value, polyglue.support.PolyGlueExchange exchange) {
+        polyglue.support.Values.require(value);
+
+        if (value instanceof Proxy proxy) {
+            exchange.held().add(proxy.owner());
+            return proxy.owner().borrow();
+        }
+
+        polyglue.support.PolyGlueProvider provider = bind(value, polyglue.support.ServiceRegistry.context());
+        exchange.lent().add(provider);
+        return provider.borrow();
+    }
+
+    // A scoped or one-shot callback is a lease that ends with the native call, so the lambda borrows it and a later call fails.
+    static {{ interface.cpp_name }} lease(long[] words, int offset) {
+        return new Proxy(polyglue.support.PolyGlueProvider.lease(words, offset));
+    }
+
+    // A retained callback keeps its reference until the collector frees the lambda.
+    static {{ interface.cpp_name }} retain(long[] words, int offset) {
+        return new Proxy(polyglue.support.PolyGlueProvider.retain(words, offset));
+    }
+
+    private static final class Proxy implements {{ interface.cpp_name }}, polyglue.support.PolyGlueReference {
+        private final polyglue.support.PolyGlueProvider storedOwner;
+
+        Proxy(polyglue.support.PolyGlueProvider owner) {
+            storedOwner = owner;
+        }
+
+        @Override
+        public polyglue.support.PolyGlueProvider owner() {
+            return storedOwner;
+        }
+
+        @Override
+        public {{ profile.type(invoke.result) }} invoke({{ profile.parameters(invoke.arguments) }}) {
+{{ call_body(invoke, "nativeInvoke(storedOwner.borrow(), 0, polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | trim | indent(12, first=true) }}
+        }
+    }
+
+    private static native int nativeBind(long[] context, polyglue.support.PolyGlueCallback provider, long[] owner);
+
+    private static native int nativeInvoke(long[] owner, int operation, long[] input, byte[][] inputBytes, long[] output, byte[][] outputBytes);
+}

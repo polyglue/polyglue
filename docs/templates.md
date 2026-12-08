@@ -161,6 +161,8 @@ Every template can also use these helpers:
 | `dart/web/bindings.dart.jinja` | `dart` | One file per module with `targets.dart.web` | `plan`, `web` |
 | `dart/web/interface.dart.jinja` | `dart` | One file per interface with `targets.dart.web` | `interface`, `profile`, `web` |
 | `java/binding.java.jinja` | `java` | One file per interface | `interface`, `profile` |
+| `java/callback-binding.java.jinja` | `java` | One file per callback | `interface`, `profile` |
+| `java/callback.java.jinja` | `java` | One file per callback | `interface`, `profile` |
 | `java/codecs.java.jinja` | `java` | One file per module with records, optionals, arrays, lists, sets or maps | `plan`, `profile` |
 | `java/constants.java.jinja` | `java` | One file per module with constants | `members`, `plan`, `profile` |
 | `java/enum.java.jinja` | `java` | One file per enum | `definition`, `profile` |

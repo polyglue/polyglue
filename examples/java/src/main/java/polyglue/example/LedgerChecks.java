@@ -24,11 +24,15 @@ import polyglue.example.ledger.Inventory;
 import polyglue.example.ledger.Ledger;
 import polyglue.example.ledger.LedgerConstants;
 import polyglue.example.ledger.Member;
+import polyglue.example.ledger.Label;
 import polyglue.example.ledger.Notifier;
+import polyglue.example.ledger.Packer;
 import polyglue.example.ledger.Payment;
+import polyglue.example.ledger.Progress;
 import polyglue.example.ledger.Readings;
 import polyglue.example.ledger.Receipt;
 import polyglue.example.ledger.Sharing;
+import polyglue.example.ledger.Sorter;
 import polyglue.example.ledger.Statistics;
 import polyglue.example.ledger.Tier;
 import polyglue.example.ledger.Vault;
@@ -50,6 +54,7 @@ public final class LedgerChecks {
             verifyKeyed();
             verifyConstants();
             verifyVariantsAndResults();
+            verifyCallbacks();
             verifyReferences();
             verifyRelease();
             verifyServices();
@@ -147,6 +152,21 @@ public final class LedgerChecks {
         check(statistics.cancel(-1) instanceof PolyGlueResult.Failure<Void, String> failed && "unknown payment".equals(failed.error()), "A text error comes back");
         check(status(() -> statistics.settle(new Payment.Points(4294967296L))) == PolyGlueStatus.InvalidArgument, "A variant value outside its range is rejected");
         check(Checks.verifyCashier(new JavaCashier()) == 1, "C++ reads the business results a Java cashier returns");
+    }
+
+    // Java lambdas reach C++ with each lifetime, and a Java sorter calls the scoped C++ lambdas it receives.
+    private static void verifyCallbacks() {
+        Packer packer = Packer.create();
+        int[] seen = {0};
+        check(packer.pack(5, (done, total) -> ++seen[0] < 3) == 2 && seen[0] == 3, "A scoped lambda answers every call during its operation");
+
+        packer.keep((done, total) -> done == 7);
+        check(packer.fire(7) && !packer.fire(8), "A retained lambda answers after the call that passed it");
+        packer.forget();
+
+        check("go!".equals(packer.once(text -> text + "!", "go")), "A one-shot lambda answers once and refuses a second call");
+        check(status(() -> packer.pack(1, (done, total) -> { throw new IllegalStateException("stop"); })) == PolyGlueStatus.ProviderFailed, "A lambda failure reaches C++ and comes back");
+        check("ok".equals(packer.check(new JavaSorter())), "A Java sorter calls the scoped C++ lambdas it receives");
     }
 
     private static void verifyReferences() {
@@ -272,6 +292,24 @@ public final class LedgerChecks {
 
     // Counts the characters of each message so C++ can check the answer.
     // The notifier refuses every message, so its failure crosses into C++ and back to the Java caller.
+    private static final class JavaSorter implements Sorter {
+        @Override
+        public int sort(int count, Progress progress) {
+            int done = 0;
+
+            while (done < count && progress.invoke(done + 1, count)) {
+                ++done;
+            }
+
+            return done;
+        }
+
+        @Override
+        public String name(Label label, String text) {
+            return label.invoke(text);
+        }
+    }
+
     private static final class JavaCashier implements Cashier {
         @Override
         public PolyGlueResult<Long, Decline> charge(Payment payment) {

@@ -173,3 +173,26 @@ record Basket {
     sizes: array<uint16> = [1, 65535];
     coupon: optional<int64> = null;
 }
+
+/// Reports progress and tells the caller whether to continue.
+callback Progress(done: int32, total: int32): bool;
+
+/// Turns a text into a label.
+callback Label(value: string): string;
+
+/// The packer is implemented in C++. Java passes lambdas to it with each lifetime.
+interface Packer +cpp {
+    static create(): Packer;
+    pack(count: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int32): bool;
+    forget(): void;
+    once(@ownership("one-shot") label: Label, text: string): string;
+    check(sorter: Sorter): string;
+}
+
+/// Java implements the sorter, and C++ passes it scoped lambdas.
+interface Sorter +java {
+    sort(count: int32, progress: Progress): int32;
+    name(label: Label, text: string): string;
+}

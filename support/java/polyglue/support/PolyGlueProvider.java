@@ -68,6 +68,11 @@ public final class PolyGlueProvider {
         return new PolyGlueProvider(Arrays.copyOfRange(words, offset, offset + 4), true);
     }
 
+    /** Borrows a lease that native code grants for one call. The runtime ends the lease, so releasing it releases nothing. */
+    public static PolyGlueProvider lease(long[] words, int offset) {
+        return new PolyGlueProvider(Arrays.copyOfRange(words, offset, offset + 4), false);
+    }
+
     /** Retains an owner token that native code lends only for the current call. */
     public static PolyGlueProvider retain(long[] words, int offset) {
         long[] borrowed = Arrays.copyOfRange(words, offset, offset + 4);
