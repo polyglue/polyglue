@@ -6,10 +6,9 @@ namespace {{ profile.namespace }};
 public static class {{ profile.constants }}
 {
 {% for constant in plan.constants %}
-{% set kind, value = profile.constant(constant) %}
 {% if not loop.first %}
 
 {% endif %}
-{{ notes.doc(constant.c_name, "    ") }}{{ notes.deprecated(constant.c_name, "    ") }}    public {{ kind }} {{ profile.type(constant.type) }} {{ constant.cpp_name }} = {{ value }};
+{{ notes.doc(constant.c_name, "    ") }}{{ notes.deprecated(constant.c_name, "    ") }}    public {{ profile.constant(constant) }}
 {% endfor %}
 }

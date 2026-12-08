@@ -151,7 +151,6 @@ def test_csharp_names_take_their_csharp_annotation(tmp_path):
 @pytest.mark.parametrize(
     ("source", "message"),
     [
-        ("const Items: list<int32> = [1];", "Constant Items of a type other than bool"),
         ("callback Done(): void; interface Job +cpp { run(done: Done): void; }", "Callback Done"),
         ("interface Job +csharp { async run(): int32; }", "a C# implementation of an async operation"),
         ("interface Job +cpp { name(): string; } interface Board +cpp { all(): list<Job>; }", "an interface reference inside a list, set or map"),

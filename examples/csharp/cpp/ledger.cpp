@@ -214,6 +214,11 @@ std::string app::ledger::Ledger::inspectBranch() {
     return audit(inspected);
 }
 
+// Describes every field of a receipt, so the defaults C# filled in reach C++ exactly.
+std::string app::ledger::Ledger::stamp(Receipt receipt) {
+    return receipt.payee + " " + std::to_string(receipt.cents) + " " + receipt.currency + " " + std::to_string(static_cast<int32_t>(receipt.kind)) + " " + std::to_string(receipt.rate) + " " + receipt.note.value_or("none");
+}
+
 std::shared_ptr<app::ledger::Drawer> app::ledger::Drawer::create() {
     return std::make_shared<CppDrawer>(2);
 }

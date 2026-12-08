@@ -5643,6 +5643,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: C# maps `CancellationToken` parameters to `System.Threading.CancellationToken` in both directions through the native cancellation ABI, with C# bridge ABI 3, proven by `Ledger.WaitCancelled`, the C# `WaitingGuard` and `Bank.HoldAsync` in `examples/csharp`. Every target now takes cancellation tokens, so the per-target lowering gate is gone.
 - 2026-12-08: C# generates interface inheritance: derived C# interfaces, derived call-only classes, base tables for C# providers, most derived received references and a service `put` for references C# already holds, proven by the `Account`, `Savings`, `Loan`, `Drawer` and `Till` checks of `examples/csharp`. Every target now takes inheritance, so the per-target lowering gate is gone.
 - 2026-12-08: C# passes interface references inside records, variants, optionals and results in both directions, proven by the `Branch` and `Holder` checks of `examples/csharp`, including a C# auditor that retains and returns them.
+- 2026-12-08: C# generates declared record field defaults, which it silently dropped before, as a second constructor, and constants of every kind, proven by the `Receipt` and constant checks of `examples/csharp`.
 
 #### Acceptance criteria
 

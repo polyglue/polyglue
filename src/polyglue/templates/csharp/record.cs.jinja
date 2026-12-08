@@ -40,6 +40,16 @@ namespace {{ profile.namespace }};
         {{ field.cpp_name }} = {{ profile.stored(field.type, profile.parameter(field)) }};
 {% endfor %}
     }
+{% set required = record.fields | selectattr("default", "none") | list %}
+{% if required | length < record.fields | length %}
+
+    /// <summary>
+    /// Uses the IDL defaults for {% for field in record.fields if field.default is not none %}{{ field.cpp_name }}{{ ", " if not loop.last }}{% endfor %}.
+    /// </summary>
+    public {{ record.type.cpp_name }}({% for field in required %}{{ profile.type(field.type) }} {{ profile.parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %}) : this({{ profile.defaulted(record.fields) }})
+    {
+    }
+{% endif %}
 {% for field in record.fields %}
 
 {{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}{{ notes.deprecated(record.type.c_name ~ "." ~ field.c_name, "    ") }}    public {{ profile.type(field.type) }} {{ field.cpp_name }} { get; }

@@ -520,8 +520,8 @@ def lower_constant(analysis: SourceAnalysis, declaration: Declaration, scope: So
     if not constant_element(single) and single.value_kind != "POLYGLUE_VALUE_BYTES" and (element is None or not constant_element(element)):
         raise unsupported("Public constants of this type are not implemented. Use a scalar, string, bytes, enum, flags, an optional of them or a list or array of them", declaration.span)
 
-    if native_only and target not in REFERENCE_TARGETS | {"dart", "java", "python"}:
-        raise unsupported("Optional and bytes constants currently require the C, C++, Dart, Java or Python target", declaration.span)
+    if native_only and target not in REFERENCE_TARGETS | {"csharp", "dart", "java", "python"}:
+        raise unsupported("Optional and bytes constants currently require the C, C++, C#, Dart, Java or Python target", declaration.span)
 
     span = declaration.body.value.span
     value = analysis.collection_values[span] if element is not None else analysis.scalar_values[span]

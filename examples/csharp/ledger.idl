@@ -141,6 +141,16 @@ interface Till : Drawer +cpp {
     open(): string;
 }
 
+/// A receipt whose declared defaults C# can leave out.
+record Receipt {
+    payee: string;
+    cents: int64 = 100;
+    currency: string = "BRL";
+    kind: Kind = Kind.Expense;
+    rate: float32 = 0.25;
+    note: optional<string> = null;
+}
+
 /// A branch of the bank, which holds references in a field, an optional and a result.
 record Branch {
     title: string;
@@ -182,6 +192,7 @@ interface Ledger +cpp {
     static audit(branch: Branch): string;
     static reach(holder: Holder): Holder;
     static inspectBranch(): string;
+    static stamp(receipt: Receipt): string;
     holder(): string;
     add(entry: Entry): int32;
     total(): Amount;
@@ -205,3 +216,8 @@ const MaxEntries: int32 = 100;
 const Greeting: string = "Olá";
 const Lowest: int64 = -9223372036854775808;
 const Half: float32 = 0.5;
+const Currencies: list<string> = ["BRL", "EUR"];
+const Seed: bytes = [80, 71, 255];
+const Weights: array<uint8> = [1, 255];
+const DefaultKind: Kind = Kind.Expense;
+const NoLimit: optional<int16> = null;

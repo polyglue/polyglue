@@ -70,8 +70,8 @@ def test_absent_optional_bytes_constant_stays_null_in_dart(tmp_path):
     [
         ("const Blob: bytes = [256]; interface Service { run(): void; }", "cpp", "outside \\[0, 255\\]"),
         ('const Blob: bytes = "ab"; interface Service { run(): void; }', "cpp", "Invalid literal for bytes"),
-        ("const Some: optional<int32> = 5; interface Service { run(): void; }", "kotlin", "Optional and bytes constants currently require the C, C\\+\\+, Dart, Java or Python target"),
-        ("const Blob: bytes = [1]; interface Service { run(): void; }", "swift", "Optional and bytes constants currently require the C, C\\+\\+, Dart, Java or Python target|Public constants currently require"),
+        ("const Some: optional<int32> = 5; interface Service { run(): void; }", "kotlin", "Optional and bytes constants currently require the C, C\\+\\+, C#, Dart, Java or Python target"),
+        ("const Blob: bytes = [1]; interface Service { run(): void; }", "swift", "Optional and bytes constants currently require the C, C\\+\\+, C#, Dart, Java or Python target|Public constants currently require"),
         ("record Value { data: bytes = [1]; } interface Service { run(): void; }", "cpp", "Expected a scalar record default or explicit null"),
     ],
 )

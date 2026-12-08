@@ -267,5 +267,11 @@ public static class Program
     private static void VerifyConstants()
     {
         Expect.True(LedgerConstants.MaxEntries == 100 && LedgerConstants.Greeting == "Olá" && LedgerConstants.Lowest == long.MinValue && LedgerConstants.Half == 0.5f, "Constants keep their exact values");
+        Expect.True(LedgerConstants.Currencies.SequenceEqual(["BRL", "EUR"]) && LedgerConstants.Seed.SequenceEqual((byte[])[80, 71, 255]) && LedgerConstants.Weights.SequenceEqual((byte[])[1, 255]), "List, bytes and array constants keep their items");
+        Expect.True(LedgerConstants.DefaultKind == Kind.Expense && LedgerConstants.NoLimit is null, "Enum and optional constants keep their values");
+
+        var receipt = new Receipt("ana");
+        Expect.True(receipt.Cents == 100 && receipt.Currency == "BRL" && receipt.Kind == Kind.Expense && receipt.Rate == 0.25f && receipt.Note is null, "A record takes the defaults the IDL declares");
+        Expect.True(Ledger.Stamp(receipt) == "ana 100 BRL 1 0.250000 none", "The defaults reach C++ exactly");
     }
 }

@@ -96,6 +96,8 @@ The [example project](../../examples/csharp/app/LedgerChecks.csproj) does both.
 
 `PolyGlueTimestamp` and `PolyGlueDuration` keep every microsecond and nanosecond, which `DateTimeOffset` and `TimeSpan` cannot always hold. `PolyGlueTimestamp.Now()` reads the clock, `FromDateTimeOffset` and `FromTimeSpan` convert from .NET values, and `ToDateTimeOffset` and `ToTimeSpan` convert back. A conversion that would round or overflow throws instead. A day outside the years 1 to 9999 fails with `PolyGlueStatus.InvalidDescriptor`.
 
+A record whose IDL fields declare defaults also has a shorter constructor that takes only the other fields, such as `new Receipt("ana")`.
+
 A record keeps its own copy of every array and collection you pass it, so changing your list later does not change the record. The collections C# receives are read-only.
 
 Every value is checked when it crosses. An enum value the IDL does not declare, a flags bit it does not declare and text with an unpaired surrogate fail with `PolyGlueStatus.InvalidArgument` before they reach native code.
@@ -308,13 +310,13 @@ A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, su
 
 ## Constants
 
-Constants are members of a generated class named after the module, such as `ShopConstants` for the module `shop`, with their exact values, including the `long.MinValue` extreme and the bits of every float.
+Constants are members of a generated class named after the module, such as `ShopConstants` for the module `shop`, with their exact values, including the `long.MinValue` extreme and the bits of every float. A list constant is an `IReadOnlyList<T>`, an optional one is nullable, and an array or bytes constant is a `ReadOnlySpan<T>`, so no code can change it.
 
 ## Not available yet
 
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
-- Lists, sets and maps of interface references, and list constants.
+- Lists, sets and maps of interface references.
 - Callbacks, streams, buffers and imports from other modules.
 - C# implementations of async operations.
 - Observing service slots.

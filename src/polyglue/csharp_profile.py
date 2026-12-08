@@ -3,6 +3,7 @@ from itertools import count
 
 from jinja2 import Environment
 
+from polyglue.collection_value import CollectionValue, SourceValue
 from polyglue.csharp_packed_codec import CsharpPackedCodec
 from polyglue.instance_naming import InstanceNaming
 from polyglue.name_words import NAME_WORDS
@@ -156,6 +157,7 @@ class CsharpProfile:
         self.validate(InstanceNaming.plan(plan, self.aliases))
         self.layout = PackedListLayout(plan, span, "CSHARP")
         self.names = count()
+        self.members = plan.enum_member_names
 
     @staticmethod
     def pascal(text: str) -> str:
@@ -178,10 +180,6 @@ class CsharpProfile:
             for field in record.fields:
                 if field.type.c_name != "void":
                     self.check_value(field.type, f"Field {record.type.cpp_name}.{field.cpp_name}")
-
-        for constant in plan.constants:
-            if not CsharpProfile.literal(constant.type):
-                raise self.unsupported(f"Constant {constant.cpp_name} of a type other than bool, integer, float or string")
 
         for interface in plan.interfaces:
             if interface.callback:
@@ -559,30 +557,63 @@ class CsharpProfile:
         return CsharpPackedCodec(name, self.type(native_type), element, "ReadList" if listed else "ReadSet", f"<{element}>", write, read, width, slots)
 
     # Constants keep their exact value: text through JSON escapes C# also reads, floats through their bits and integer extremes through the type's limits.
-    def constant(self, constant: NativeField) -> tuple[str, str]:
+    # A constant is a C# constant where C# allows one, a read-only field for optionals, floats and lists, and a read-only span for arrays and bytes, so no caller can change it.
+    def constant(self, constant: NativeField) -> str:
         assert constant.default is not None
-        payload = constant.default.payload
         native_type = constant.type
+        value = self.value(native_type, constant.default)
 
-        if native_type.boolean:
-            return "const", "true" if payload else "false"
+        if native_type.array_element is not None or native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+            element = "byte" if native_type.array_element is None else self.type(native_type.array_element)
+            return f"static global::System.ReadOnlySpan<{element}> {constant.cpp_name} => {value};"
+
+        constant_kind = native_type.optional_payload is None and not native_type.float_width and native_type.list_element is None
+        modifier = "const" if constant_kind else "static readonly"
+        return f"{modifier} {self.type(native_type)} {constant.cpp_name} = {value};"
+
+    # The C# expression of a constant or default value. A float keeps its exact bits, and a list, an array or bytes is a collection expression of its items.
+    def value(self, native_type: NativeType, source: SourceValue) -> str:
+        payload = source.payload
+        native_type = native_type.optional_payload or native_type
+
+        if payload is None:
+            return "null"
+
+        if isinstance(source, CollectionValue):
+            element = native_type.array_element or native_type.list_element
+            assert element is not None
+            return "[" + ", ".join(self.value(element, item) for item in payload) + "]"
+
+        if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+            assert isinstance(payload, bytes)
+            return "[" + ", ".join(str(byte) for byte in payload) + "]"
 
         if isinstance(payload, bytes):
-            return "const", json.dumps(payload.decode("utf-8"))
+            return json.dumps(payload.decode("utf-8"))
+
+        if native_type.boolean:
+            return "true" if payload else "false"
 
         if native_type.float_width:
             bits = f"0x{int(payload):X}U" if native_type.float_width == 32 else f"0x{int(payload):X}UL"
             converter = "UInt32BitsToSingle" if native_type.float_width == 32 else "UInt64BitsToDouble"
-            return "static readonly", f"global::System.BitConverter.{converter}({bits})"
+            return f"global::System.BitConverter.{converter}({bits})"
+
+        if native_type.nominal:
+            return f"{native_type.cpp_name}.{self.members[native_type.c_name, payload]}"
 
         name, signed = INTEGERS[native_type.c_name]
         number = int(payload)
 
         if signed and number == -(1 << (INTEGER_BITS[name] - 1)):
-            return "const", f"{name}.MinValue"
+            return f"{name}.MinValue"
 
         suffix = {"uint": "U", "long": "L", "ulong": "UL"}.get(name, "")
-        return "const", f"({name})({number}{suffix})" if suffix == "" else f"{number}{suffix}"
+        return f"({name})({number}{suffix})" if suffix == "" else f"{number}{suffix}"
+
+    # The arguments a record's shorter constructor passes on: each required parameter, and the declared default of every other field.
+    def defaulted(self, fields: tuple[NativeField, ...]) -> str:
+        return ", ".join(CsharpProfile.parameter(field) if field.default is None else self.value(field.type, field.default) for field in fields)
 
     # The pattern that matches every declared member of a closed enum.
     @staticmethod
