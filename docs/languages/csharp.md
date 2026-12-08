@@ -87,6 +87,7 @@ The [example project](../../examples/csharp/app/LedgerChecks.csproj) does both.
 | `duration` | `PolyGlueDuration`, exact nanoseconds |
 | `uuid` | `Guid` |
 | `Result<T, E>` | `PolyGlueResult<T, E>`, with `PolyGlueUnit` for a `void` success |
+| `variant` | An abstract record whose cases are nested sealed records, such as `Discount.Percent` |
 | `record` | a `sealed record` with read-only properties |
 | `enum` | an `enum` of `int` |
 | `flags` | a `[Flags]` `enum` of `uint` |
@@ -299,7 +300,6 @@ Constants are members of a generated class named after the module, such as `Shop
 
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
-- Variants.
 - Lists, sets and maps of interface references, and list constants.
 - Callbacks, streams, buffers, interface inheritance and imports from other modules.
 - C# implementations of async operations, and interface references inside records or optionals.

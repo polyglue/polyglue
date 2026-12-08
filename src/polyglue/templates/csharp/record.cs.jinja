@@ -2,6 +2,33 @@
 
 namespace {{ profile.namespace }};
 
+{% if record.type.variant %}
+{{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}public abstract record {{ record.type.cpp_name }}
+{
+    // Only the cases below derive from the variant, so a value is always one of them.
+    private {{ record.type.cpp_name }}()
+    {
+    }
+{% for case in record.fields %}
+{% set name = profile.case_name(case) %}
+
+{{ notes.doc(record.type.c_name ~ "." ~ case.c_name, "    ") }}{% if case.type.c_name == "void" %}    public sealed record {{ name }} : {{ record.type.cpp_name }};
+{% else %}    public sealed record {{ name }} : {{ record.type.cpp_name }}
+    {
+        public {{ name }}({{ profile.type(case.type) }} value)
+        {
+{% if profile.null_checked(case.type) %}
+            global::System.ArgumentNullException.ThrowIfNull(value);
+{% endif %}
+            Value = {{ profile.stored(case.type, "value") }};
+        }
+
+        public {{ profile.type(case.type) }} Value { get; }
+    }
+{% endif %}
+{% endfor %}
+}
+{% else %}
 {{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}public sealed record {{ record.type.cpp_name }}
 {
     public {{ record.type.cpp_name }}({% for field in record.fields %}{{ profile.type(field.type) }} {{ profile.parameter(field) }}{% if not loop.last %}, {% endif %}{% endfor %})
@@ -18,3 +45,4 @@ namespace {{ profile.namespace }};
 {{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}{{ notes.deprecated(record.type.c_name ~ "." ~ field.c_name, "    ") }}    public {{ profile.type(field.type) }} {{ field.cpp_name }} { get; }
 {% endfor %}
 }
+{% endif %}

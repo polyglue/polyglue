@@ -76,6 +76,30 @@ app::ledger::Transfer app::ledger::Ledger::review(Transfer transfer) {
     return transfer;
 }
 
+// Moves each method on to the next one, so every case of a variant crosses both ways.
+app::ledger::Method app::ledger::Ledger::switchMethod(Method method) {
+    if (const auto *card = std::get_if<Method::Card>(&method.value)) {
+        return Method{Method::Wire{Amount{static_cast<int64_t>(card->value.size()), "EUR"}}};
+    }
+
+    if (std::holds_alternative<Method::Wire>(method.value)) {
+        return Method{Method::Cash{}};
+    }
+
+    return Method{Method::Card{"4111"}};
+}
+
+// Switches every method of a list, so variants cross inside a list.
+std::vector<app::ledger::Method> app::ledger::Ledger::methods(std::vector<Method> methods) {
+    std::vector<Method> switched;
+
+    for (auto &method : methods) {
+        switched.push_back(switchMethod(std::move(method)));
+    }
+
+    return switched;
+}
+
 std::shared_ptr<app::ledger::Bank> app::ledger::Bank::create() {
     return Bank::wrap(std::make_shared<CppBank>());
 }

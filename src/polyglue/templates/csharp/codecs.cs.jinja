@@ -8,6 +8,42 @@ namespace {{ profile.namespace }};
 internal static unsafe class PolyGlueCodecs
 {
 {% for record in plan.records %}
+{% set name = record.type.cpp_name %}
+{% if record.type.variant %}
+    // A variant crosses as the index of its case followed by the payload of that case.
+    internal static void Write{{ name }}({{ name }} value, ulong* words, int offset, nint values)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(value);
+
+        switch (value)
+        {
+{% for case in record.fields %}
+{% if case.type.c_name == "void" %}
+            case {{ name }}.{{ profile.case_name(case) }}:
+                words[offset] = {{ loop.index0 }}UL;
+                break;
+{% else %}
+            case {{ name }}.{{ profile.case_name(case) }} item:
+                words[offset] = {{ loop.index0 }}UL;
+                {{ profile.encode(case.type, "item.Value", "words", "offset + 1", "values") }}
+                break;
+{% endif %}
+{% endfor %}
+        }
+    }
+
+    internal static {{ name }} Read{{ name }}(ulong* words, int offset, nint values)
+    {
+        return words[offset] switch
+        {
+{% for case in record.fields %}
+            {{ loop.index0 }}UL => new {{ name }}.{{ profile.case_name(case) }}({{ profile.decode(case.type, "words", "offset + 1", "values") if case.type.c_name != "void" else "" }}),
+{% endfor %}
+            _ => throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor),
+        };
+    }
+
+{% else %}
     internal static void Write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, ulong* words, int offset, nint values)
     {
         global::System.ArgumentNullException.ThrowIfNull(value);
@@ -21,6 +57,7 @@ internal static unsafe class PolyGlueCodecs
         return new {{ record.type.cpp_name }}({% for field, field_offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ field_offset, "values") }}{% if not loop.last %}, {% endif %}{% endfor %});
     }
 
+{% endif %}
 {% endfor %}
 {% for definition in plan.enums %}
 {% set name = definition.type.cpp_name %}

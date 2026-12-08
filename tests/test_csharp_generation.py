@@ -140,7 +140,6 @@ const Ratio: float64 = -0.0;
 @pytest.mark.parametrize(
     ("source", "message"),
     [
-        ("variant Shape { Circle: float64; Empty; }", "A variant is not available in C# yet"),
         ("const Items: list<int32> = [1];", "Constant Items of a type other than bool"),
         ("callback Done(): void; interface Job +cpp { run(done: Done): void; }", "Callback Done"),
         ("interface Job +csharp { async run(): int32; }", "a C# implementation of an async operation"),
@@ -161,7 +160,8 @@ def test_csharp_rejects_what_it_cannot_generate_yet(tmp_path, source, message):
         ("record Demo { name: string; }", "{}", "matches a segment of the namespace Demo"),
         ("record ServiceRegistry { name: string; }", "{}", "C# type name ServiceRegistry collides"),
         ("record JobProxy { name: string; } interface Job +csharp { run(): void; }", "{}", "C# type name JobProxy collides"),
-        ("record Item { item: string; }", "{}", "C# property Item.Item collides"),
+        ("record Item { item: string; }", "{}", "C# member Item.Item collides"),
+        ("variant Shape { deconstruct: int32; Empty; }", "{}", "C# member Shape.Deconstruct collides"),
         ("interface Job +cpp { dispose(): void; }", "{}", "C# method Job.Dispose collides"),
     ],
 )

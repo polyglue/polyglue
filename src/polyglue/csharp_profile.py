@@ -56,6 +56,8 @@ SUPPORT_TYPES = {
 }
 # The object members every generated class already has, and the names the generated proxies use themselves.
 CLASS_MEMBERS = {"Dispose", "Equals", "Finalize", "GetHashCode", "GetType", "MemberwiseClone", "Owner", "ToString"}
+# The members the compiler adds to every record.
+RECORD_MEMBERS = {"Deconstruct", "EqualityContract", "PrintMembers"}
 KEYWORDS = {
     "abstract",
     "as",
@@ -169,11 +171,9 @@ class CsharpProfile:
 
     def validate(self, plan: NativePlan) -> None:
         for record in plan.records:
-            if record.type.variant:
-                raise self.unsupported("A variant")
-
             for field in record.fields:
-                self.check_value(field.type, f"Field {record.type.cpp_name}.{field.cpp_name}")
+                if field.type.c_name != "void":
+                    self.check_value(field.type, f"Field {record.type.cpp_name}.{field.cpp_name}")
 
         for constant in plan.constants:
             if not CsharpProfile.literal(constant.type):
@@ -226,6 +226,11 @@ class CsharpProfile:
         # A variant fails as a declaration and a record holding a reference fails at its own field, and lowering rejects streams, buffers, tokens and weak references for C#, so only records and scalar values remain.
         assert native_type.record or native_type.nominal or native_type.temporal or native_type.uuid or CsharpProfile.literal(native_type) or native_type.value_kind == "POLYGLUE_VALUE_BYTES", native_type.c_name
 
+    # A variant case is a nested record named in PascalCase, such as Shape.Circle.
+    @staticmethod
+    def case_name(case: NativeField) -> str:
+        return NAME_WORDS.resolve(case.cpp_name, "PascalCase")
+
     @staticmethod
     def literal(native_type: NativeType) -> bool:
         return native_type.boolean or bool(native_type.float_width) or native_type.c_name in INTEGERS or native_type.value_kind == "POLYGLUE_VALUE_UTF8"
@@ -246,8 +251,10 @@ class CsharpProfile:
 
         for record in plan.records:
             for field in record.fields:
-                if field.cpp_name in {record.type.cpp_name, *CLASS_MEMBERS}:
-                    raise SemanticError("CSHARP_NAME_COLLISION", f"C# property {record.type.cpp_name}.{field.cpp_name} collides with its record or an object member", self.span)
+                name = CsharpProfile.case_name(field) if record.type.variant else field.cpp_name
+
+                if name in {record.type.cpp_name, *CLASS_MEMBERS, *RECORD_MEMBERS}:
+                    raise SemanticError("CSHARP_NAME_COLLISION", f"C# member {record.type.cpp_name}.{name} collides with its record or an object member", self.span)
 
         for interface in plan.interfaces:
             for operation in (*interface.operations, *interface.statics):

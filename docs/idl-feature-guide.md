@@ -35,7 +35,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Async implementations](#-implement-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
+| [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -2135,7 +2135,24 @@ from shop.api import Checkout, DiscountPercent
 text = Checkout.create().describe(DiscountPercent(15.0))
 ```
 
-🚫 Not generated yet for 🟪 C#.
+🟪 **C# · Describe a Discount**
+
+```csharp
+var text = Checkout.Create().Describe(new Discount.Percent(15.0));
+```
+
+🟪 **C# · Read a Discount**
+
+```csharp
+var label = discount switch
+{
+    Discount.Percent percent => $"{percent.Value}% off",
+    Discount.Coupon coupon => $"Coupon {coupon.Value}",
+    _ => "No discount",
+};
+```
+
+A C# variant is an abstract record, and each case is a sealed record nested in it, so `switch` reads the case and cases compare by value.
 
 ## ✅ Results
 

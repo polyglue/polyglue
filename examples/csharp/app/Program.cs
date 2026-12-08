@@ -17,6 +17,7 @@ public static class Program
         VerifyCollections();
         VerifyTime();
         VerifyResults();
+        VerifyVariants();
         VerifyServices();
         VerifyCreated();
         await VerifyBankAsync();
@@ -117,6 +118,18 @@ public static class Program
         Expect.True(again.Outcome.Value == "retry" && again.Pending is null, "A failed outcome turns into a success, and a pending result resolves");
         var undeclared = Expect.Throws<PolyGlueException>(() => Ledger.Review(new Transfer(PolyGlueResult<string, Refusal>.Failure((Refusal)5), [], null)));
         Expect.True(undeclared.Status == PolyGlueStatus.InvalidArgument, "An undeclared failure enum is rejected before it crosses");
+    }
+
+    // Every case of a variant crosses both ways, alone and inside a list, and C# pattern matching reads it.
+    private static void VerifyVariants()
+    {
+        var wire = Ledger.SwitchMethod(new Method.Card("1234"));
+        Expect.True(wire is Method.Wire { Value: { Cents: 4, Currency: "EUR" } }, "A string case turns into a record case");
+        Expect.True(Ledger.SwitchMethod(wire) is Method.Cash && Ledger.SwitchMethod(new Method.Cash()) == new Method.Card("4111"), "An empty case crosses, and cases compare by value");
+
+        var switched = Ledger.Methods([new Method.Cash(), new Method.Card("12"), new Method.Wire(new Amount(1, "USD"))]);
+        Expect.True(switched.SequenceEqual<Method>([new Method.Card("4111"), new Method.Wire(new Amount(2, "EUR")), new Method.Cash()]), "A list of variants crosses both ways");
+        Expect.True(Expect.Throws<ArgumentNullException>(() => Ledger.SwitchMethod(null!)) is not null && Expect.Throws<ArgumentNullException>(() => new Method.Card(null!)) is not null, "A missing variant or case value is rejected");
     }
 
     // The IDL names the C# teller, so the first call from C++ creates it once, before C# ever uses its service.

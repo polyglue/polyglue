@@ -5637,6 +5637,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: C# generates scalar arrays as copied `T[]`, lists as `IReadOnlyList<T>`, sets as `IReadOnlySet<T>` and maps as `IReadOnlyDictionary<K, V>`, nested and optional, proven by the `Budget` checks of `examples/csharp`, which cross every collection from C# to C++, into a C# auditor and back.
 - 2026-12-08: C# maps `date` to `DateOnly`, `uuid` to `Guid` and `timestamp` and `duration` to the exact wrappers `PolyGlueTimestamp` and `PolyGlueDuration`, proven by the `Payment` checks of `examples/csharp`, including a leap day, the first day, a negative duration, a set of uuids and a rejected day after the year 9999.
 - 2026-12-08: C# generates `Result<T, E>` as `PolyGlueResult<T, E>` as results, arguments, record fields and inside optionals and lists, proven by the `Transfer` checks of `examples/csharp`, including a C# auditor that returns both branches.
+- 2026-12-08: C# generates variants as abstract records with nested sealed case records, proven by the `Method` checks of `examples/csharp` for text, record and empty cases, alone and inside a list.
 
 #### Acceptance criteria
 
