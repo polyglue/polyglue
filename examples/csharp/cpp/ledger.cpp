@@ -187,6 +187,33 @@ std::shared_ptr<app::ledger::Drawer> app::ledger::Ledger::till() {
     return Till::install();
 }
 
+// Opens a branch whose references C# adopts from a field, an optional and a result.
+app::ledger::Branch app::ledger::Ledger::branch() {
+    return Branch{"main", std::make_shared<CppSavings>(), std::make_shared<CppLoan>(), polyglue::Result<std::shared_ptr<Drawer>, Refusal>::success(Drawer::create())};
+}
+
+// Reads every reference a C# branch lends, including an absent loan and a failed drawer.
+std::string app::ledger::Ledger::audit(Branch branch) {
+    const auto loan = branch.loan.has_value() ? (*branch.loan)->name() : std::string{"none"};
+    const auto drawer = branch.drawer.isSuccess() ? std::to_string(branch.drawer.value()->count()) : std::string{"refused"};
+    return branch.title + " " + branch.vault->name() + " " + std::to_string(branch.vault->earn(100)) + " " + loan + " " + drawer;
+}
+
+// Hands a person's account back as it came, so a reference crosses inside a variant both ways.
+app::ledger::Holder app::ledger::Ledger::reach(Holder holder) {
+    if (const auto* person = std::get_if<Holder::Person>(&holder.value)) {
+        return Holder{Holder::Person{person->value}};
+    }
+
+    return Holder{Holder::Person{std::make_shared<CppLoan>()}};
+}
+
+// Sends a C++ branch to the C# auditor, which retains its references and returns them with one of its own.
+std::string app::ledger::Ledger::inspectBranch() {
+    const auto inspected = polyglue::ServiceRegistry::get<Auditor>()->inspect(branch());
+    return audit(inspected);
+}
+
 std::shared_ptr<app::ledger::Drawer> app::ledger::Drawer::create() {
     return std::make_shared<CppDrawer>(2);
 }

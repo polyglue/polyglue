@@ -20,4 +20,10 @@ public sealed class CountingAuditor : Auditor
     {
         return cents > 0 ? PolyGlueResult<string, Refusal>.Success($"approved {cents}") : PolyGlueResult<string, Refusal>.Failure(Refusal.Overdrawn);
     }
+
+    // Keeps the branch's vault and drawer, which it retained, and adds a loan of its own that C++ receives.
+    public Branch Inspect(Branch branch)
+    {
+        return new Branch(branch.Title + " inspected", branch.Vault, new CSharpSavings(), branch.Drawer);
+    }
 }

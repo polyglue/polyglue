@@ -206,35 +206,29 @@ class CsharpProfile:
             raise self.unsupported(f"{label}: a C# implementation of an async operation")
 
         for argument in operation.arguments:
-            self.check_value(argument.type, label, direct=True)
+            self.check_value(argument.type, label)
 
         if operation.result.c_name != "void":
-            self.check_value(operation.result, label, direct=True)
+            self.check_value(operation.result, label)
 
-    # Records, optionals, collections and scalars cross anywhere. An interface reference crosses only as a direct argument or result.
-    def check_value(self, native_type: NativeType, label: str, *, direct: bool = False) -> None:
-        elements = [item for item in (native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key, native_type.map_value, *native_type.result_arguments) if item is not None and item.c_name != "void"]
+    # Interface references cross as values, inside records, variants, optionals and results, but not yet as elements of lists, sets and maps.
+    def check_value(self, native_type: NativeType, label: str) -> None:
+        elements = [item for item in (native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key, native_type.map_value) if item is not None]
 
-        if elements or native_type.result_arguments:
-            for element in elements:
-                self.check_value(element, label)
+        for element in elements:
+            if element.captures_providers:
+                raise self.unsupported(f"{label}: an interface reference inside a list, set or map")
 
+            self.check_value(element, label)
+
+        for inner in (native_type.optional_payload, *native_type.result_arguments):
+            if inner is not None and inner.c_name != "void":
+                self.check_value(inner, label)
+
+        if elements or native_type.optional_payload is not None or native_type.result_arguments or native_type.interface:
             return
 
-        if native_type.optional_payload is not None:
-            if native_type.optional_payload.interface:
-                raise self.unsupported(f"{label}: an optional interface reference")
-
-            self.check_value(native_type.optional_payload, label)
-            return
-
-        if native_type.interface:
-            if not direct:
-                raise self.unsupported(f"{label}: an interface reference inside a value")
-
-            return
-
-        # A record holding a reference fails at its own field, lowering rejects streams, buffers and weak references for C# and takes a CancellationToken only as a direct parameter, so only tokens, records and scalar values remain.
+        # Lowering rejects streams, buffers and weak references for C# and takes a CancellationToken only as a direct parameter, so only tokens, records and scalar values remain.
         assert native_type.cancellation or native_type.record or native_type.nominal or native_type.temporal or native_type.uuid or CsharpProfile.literal(native_type) or native_type.value_kind == "POLYGLUE_VALUE_BYTES", native_type.c_name
 
     # A variant case is a nested record named in PascalCase, such as Shape.Circle.
@@ -376,10 +370,11 @@ class CsharpProfile:
     def local(self) -> str:
         return f"present{next(self.names)}"
 
-    def encode(self, native_type: NativeType, value: str, words: str, offset: str, values: str, call: str = "call", transfer: bool = False) -> str:
+    # A caller lends the references a value holds for its call, and a C# implementation transfers those of its result. Inside a record codec the call decides, so a dynamic codec lends through its call or transfers when it has none.
+    def encode(self, native_type: NativeType, value: str, words: str, offset: str, values: str, call: str = "call", transfer: bool = False, *, dynamic: bool = False) -> str:
         if native_type.optional_payload is not None:
             present = self.local()
-            payload = self.encode(native_type.optional_payload, present, words, f"{offset} + 1", values, call, transfer)
+            payload = self.encode(native_type.optional_payload, present, words, f"{offset} + 1", values, call, transfer, dynamic=dynamic)
             return f"if ({value} is {{ }} {present}) {{ {words}[{offset}] = 1UL; {payload} }} else {{ {words}[{offset}] = 0UL; }}"
 
         if native_type.array_element is not None:
@@ -391,7 +386,7 @@ class CsharpProfile:
             branches = []
 
             for tag, branch, member in ((0, success, "Value"), (1, failure, "Error")):
-                payload = "" if branch.c_name == "void" else " " + self.encode(branch, f"{value}.{member}", words, f"{offset} + 1", values, call, transfer)
+                payload = "" if branch.c_name == "void" else " " + self.encode(branch, f"{value}.{member}", words, f"{offset} + 1", values, call, transfer, dynamic=dynamic)
                 branches.append(f"{{ {words}[{offset}] = {tag}UL;{payload} }}")
 
             return f"global::System.ArgumentNullException.ThrowIfNull({value}); if ({value}.IsSuccess) {branches[0]} else {branches[1]}"
@@ -425,10 +420,16 @@ class CsharpProfile:
 
         # A caller lends a reference for the call, and a C# implementation hands native code an owner for its result.
         if native_type.interface:
+            if dynamic:
+                return f"{native_type.cpp_name}Binding.Encode({value}, {call}, {words}, {offset});"
+
             if transfer:
                 return f"{native_type.cpp_name}Binding.Transfer({value}, {words}, {offset});"
 
             return f"{native_type.cpp_name}Binding.Lend({value}, {call}, {words}, {offset});"
+
+        if native_type.record and native_type.captures_providers:
+            return f"PolyGlueCodecs.Write{native_type.cpp_name}({value}, {words}, {offset}, {values}, {'null' if transfer else call});"
 
         if native_type.record or native_type.nominal:
             return f"PolyGlueCodecs.Write{native_type.cpp_name}({value}, {words}, {offset}, {values});"
@@ -436,10 +437,11 @@ class CsharpProfile:
         signed = INTEGERS[native_type.c_name][1]
         return f"{words}[{offset}] = PolyGlueWords.EncodeSigned({value});" if signed else f"{words}[{offset}] = (ulong){value};"
 
-    def decode(self, native_type: NativeType, words: str, offset: str, values: str, retain: bool = False) -> str:
+    # A caller adopts the references a native result holds, and a C# implementation retains those lent for its call. Inside a record codec its retain argument decides.
+    def decode(self, native_type: NativeType, words: str, offset: str, values: str, retain: bool = False, *, dynamic: bool = False) -> str:
         if native_type.optional_payload is not None:
             optional = self.type(native_type)
-            payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", values, retain)
+            payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", values, retain, dynamic=dynamic)
             return f"({words}[{offset}] switch {{ 0UL => ({optional})null, 1UL => ({optional}){payload}, _ => throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor) }})"
 
         if native_type.array_element is not None:
@@ -447,7 +449,7 @@ class CsharpProfile:
 
         if native_type.result_arguments:
             result = self.type(native_type)
-            success, failure = (("global::PolyGlue.PolyGlueUnit.Value" if branch.c_name == "void" else self.decode(branch, words, f"{offset} + 1", values, retain)) for branch in native_type.result_arguments)
+            success, failure = (("global::PolyGlue.PolyGlueUnit.Value" if branch.c_name == "void" else self.decode(branch, words, f"{offset} + 1", values, retain, dynamic=dynamic)) for branch in native_type.result_arguments)
             return f"({words}[{offset}] switch {{ 0UL => {result}.Success({success}), 1UL => {result}.Failure({failure}), _ => throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor) }})"
 
         if native_type.list_element is not None:
@@ -475,7 +477,14 @@ class CsharpProfile:
 
         # A caller takes over a reference a native call returned, and a C# implementation retains one lent for its call.
         if native_type.interface:
+            if dynamic:
+                return f"{native_type.cpp_name}Binding.Decode({words}, {offset}, retain)"
+
             return f"{native_type.cpp_name}Binding.{'Retain' if retain else 'Adopt'}({words}, {offset})"
+
+        if native_type.record and native_type.captures_providers:
+            held = "retain" if dynamic else ("true" if retain else "false")
+            return f"PolyGlueCodecs.Read{native_type.cpp_name}({words}, {offset}, {values}, {held})"
 
         if native_type.record:
             return f"PolyGlueCodecs.Read{native_type.cpp_name}({words}, {offset}, {values})"

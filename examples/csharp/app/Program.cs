@@ -21,6 +21,7 @@ public static class Program
         VerifyGenerics();
         await VerifyCancellation();
         VerifyInheritance();
+        VerifyHeldReferences();
         VerifyServices();
         VerifyCreated();
         await VerifyBankAsync();
@@ -182,6 +183,25 @@ public static class Program
         var till = Ledger.Till();
         Expect.True(till is Till opened && opened.Open() == "open" && till.Count() == 3, "A C++ till received as a drawer is the Till class");
         Expect.True(Drawer.Create() is not Till && Drawer.Create().Count() == 2 && Till.Install().Open() == "open", "A plain drawer stays a drawer, and each class keeps its own factory");
+    }
+
+    // Interface references cross inside records, optionals, results and variants, adopted by a caller and retained and transferred by a C# implementation.
+    private static void VerifyHeldReferences()
+    {
+        var branch = Ledger.Branch();
+        Expect.True(branch.Vault.Earn(5) == 10 && branch.Loan is Loan { } loan && loan.Owed() == 500 && branch.Drawer.Value.Count() == 2, "A C++ branch hands C# every reference it holds");
+        Expect.True(Ledger.Audit(branch) == "main cpp savings 200 loan 2", "A received branch passed back keeps its providers");
+
+        var lent = new Branch("side", new CSharpSavings(), null, PolyGlueResult<Drawer, Refusal>.Failure(Refusal.Overdrawn));
+        Expect.True(Ledger.Audit(lent) == "side csharp savings 300 none refused", "A C# branch lends its own implementation, an absent loan and a failed drawer");
+        Expect.True(Ledger.Audit(new Branch("side", lent.Vault, new PettyAccount(), PolyGlueResult<Drawer, Refusal>.Success(Drawer.Create()))) == "side csharp savings 300 petty 2", "A present loan and a drawer cross inside an optional and a result");
+
+        Expect.True(Ledger.Reach(new Holder.Person(new PettyAccount())) is Holder.Person { Value: var account } && account.Name() == "petty", "A C# account crosses inside a variant both ways");
+        Expect.True(Ledger.Reach(new Holder.Nobody()) is Holder.Person { Value: Loan }, "A C++ loan arrives inside a variant as the Loan class");
+
+        ServiceRegistry.Set<Auditor>(new CountingAuditor());
+        Expect.True(Ledger.InspectBranch() == "main inspected cpp savings 200 csharp savings 2", "A C# implementation retains the references it receives and transfers those it returns");
+        ServiceRegistry.Clear<Auditor>();
     }
 
     // The IDL names the C# teller, so the first call from C++ creates it once, before C# ever uses its service.

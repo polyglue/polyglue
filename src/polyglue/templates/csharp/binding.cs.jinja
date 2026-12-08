@@ -111,6 +111,23 @@ internal static unsafe class {{ interface.cpp_name }}Binding
         return new {{ proxy }}(owner);
     }
 
+    // A record codec lends a nested reference through its call, or transfers it when it writes an implementation's result without one.
+    internal static void Encode({{ interface.cpp_name }} value, PolyGlueCall? call, ulong* words, int offset)
+    {
+        if (call is null)
+        {
+            Transfer(value, words, offset);
+            return;
+        }
+
+        Lend(value, call, words, offset);
+    }
+
+    internal static {{ interface.cpp_name }} Decode(ulong* words, int offset, bool retain)
+    {
+        return retain ? Retain(words, offset) : Adopt(words, offset);
+    }
+
     // An implementation hands native code an owner of its result, which native code releases.
     internal static void Transfer({{ interface.cpp_name }} value, ulong* words, int offset)
     {
