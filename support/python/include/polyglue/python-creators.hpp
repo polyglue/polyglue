@@ -23,7 +23,7 @@ class Creators {
     }
 
     // The implementation is a module path and a class, and the interface class lives in the generated bindings module of its package.
-    static polyglue_status create(const char* service, const char* implementation, const char* bindings, const char* interface, polyglue_error_details** details) noexcept {
+    static polyglue_status create(const char* service, const char* implementation, const char* bindings, const char* interface, bool asynchronous, polyglue_error_details** details) noexcept {
         try {
             const std::string name(implementation);
 
@@ -32,6 +32,12 @@ class Creators {
             }
 
             const Gil gil;
+
+            // The coroutines of an implementation run on the event loop of the thread that creates it. A thread without one leaves the slot empty, so a later call from the loop creates it.
+            if (asynchronous && !Creators::looping()) {
+                return fail(POLYGLUE_NOT_READY, service, name + " implements async operations of " + std::string(service) + ", so the first call that creates it must come from a thread that runs an asyncio event loop, which then runs its coroutines. Call the service from the event loop first, or set it in its slot inside the loop", details);
+            }
+
             const auto separator = name.rfind('.');
             const auto module = Ref::steal(PyImport_ImportModule(name.substr(0, separator).c_str()));
             const auto type = module ? Ref::steal(PyObject_GetAttrString(module.get(), name.substr(separator + 1).c_str())) : Ref();
@@ -85,6 +91,14 @@ class Creators {
         PyErr_Clear();
         PyErr_SetRaisedException(Ref::borrow(error.get()).release());
         return code > 0 && code <= POLYGLUE_STATUS_LAST ? static_cast<polyglue_status>(code) : POLYGLUE_PROVIDER_FAILED;
+    }
+
+    // Whether this thread runs an asyncio event loop.
+    static bool looping() noexcept {
+        const auto asyncio = Ref::steal(PyImport_ImportModule("asyncio"));
+        const auto loop = asyncio ? Ref::steal(PyObject_CallMethod(asyncio.get(), "_get_running_loop", nullptr)) : Ref();
+        PyErr_Clear();
+        return loop && loop.get() != Py_None;
     }
 
     // The text of the raised exception is its type and message, and reading it clears the exception.

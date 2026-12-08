@@ -38,6 +38,7 @@ from atelier.api import (
     PagePoint,
     Point,
     PointPage,
+    Postman,
     Printer,
     Profile,
     Reservation,
@@ -396,7 +397,16 @@ class AtelierChecks:
         asyncio.run(AtelierChecks.awaited(Gallery.create()))
         asyncio.run(AtelierChecks.implemented())
         asyncio.run(AtelierChecks.streamed())
+        early = Studio.mail("early")
+        Check.require(early.startswith(f"{PolyGlueStatus.NOT_READY.value} "), "A named implementation with async operations is not created by a thread without an event loop, and a later call may create it")
+        asyncio.run(AtelierChecks.posted())
         Check.fails(PolyGlueStatus.INVALID_STATE, lambda: ServiceRegistry.set(Courier, PythonCourier()), "An implementation with async operations is set inside a running event loop")
+
+    # The first call through the empty postman slot creates the named Python class and binds it to the event loop of the calling thread, which then runs its coroutines.
+    @staticmethod
+    async def posted() -> None:
+        Check.require(await ServiceRegistry.get(Postman).post("note") == "note posted", "The first call from the event loop thread creates the named implementation")
+        Check.require(await asyncio.to_thread(Studio.mail, "card") == "card posted", "C++ awaits the coroutines of a named Python implementation from another thread")
 
     @staticmethod
     async def awaited(gallery: Gallery) -> None:

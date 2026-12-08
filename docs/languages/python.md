@@ -377,7 +377,17 @@ async def main() -> None:
     print(await asyncio.to_thread(Studio.send, "box"))
 ```
 
-C++ waits for the result with `.get()`, so `Studio.send` runs on a worker thread through `asyncio.to_thread`. Blocking the loop's own thread would stop the coroutine it waits for. Setting the implementation outside a running loop fails with `INVALID_STATE`, and an `@python.implementation` class cannot have async operations yet.
+C++ waits for the result with `.get()`, so `Studio.send` runs on a worker thread through `asyncio.to_thread`. Blocking the loop's own thread would stop the coroutine it waits for. Setting the implementation outside a running loop fails with `INVALID_STATE`.
+
+An `@python.implementation` class can have async operations too. Its coroutines run on the event loop of the thread whose call creates it, so make the first call from the loop. A first call from a thread without a running loop fails with `NOT_READY` and creates nothing, so a later call from the loop still works.
+
+🐍 **Python · Create a Named Postman From the Loop**
+
+```python
+async def main() -> None:
+    print(await ServiceRegistry.get(Postman).post("note"))
+    print(await asyncio.to_thread(Studio.mail, "card"))
+```
 
 ## Not available yet
 

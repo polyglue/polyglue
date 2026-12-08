@@ -71,7 +71,7 @@ def test_csharp_and_python_bindings_create_the_named_class_on_first_use(tmp_path
 
     python = generate(tmp_path / "python", '@python.implementation("app.services.ShopClock")\ninterface Clock { now(): int64; }\n', "python")
     glue = text(python, "shop-python.cpp")
-    assert 'return polyglue_python::Creators::create("shop.Clock", "app.services.ShopClock", "shop.bindings", "Clock", details);' in glue
+    assert 'return polyglue_python::Creators::create("shop.Clock", "app.services.ShopClock", "shop.bindings", "Clock", false, details);' in glue
     assert 'polyglue_python::Creators::declare(shop_clock_service_key(), "app.services.ShopClock", Creation::createShopClock);' in glue and "const bool Creation::declared = Creation::declare();" in glue
 
 

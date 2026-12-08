@@ -430,7 +430,7 @@ class Creation {
    public:
 {% for interface in created %}
     static polyglue_status POLYGLUE_CALL {{ ("create_" ~ interface.c_name) | camel }}(polyglue_error_details** details) noexcept {
-        return polyglue_python::Creators::create("{{ interface.identity }}", "{{ interface.implementation }}", "{{ profile.package }}.bindings", "{{ interface.cpp_name }}", details);
+        return polyglue_python::Creators::create("{{ interface.identity }}", "{{ interface.implementation }}", "{{ profile.package }}.bindings", "{{ interface.cpp_name }}", {{ "true" if interface.has_async else "false" }}, details);
     }
 
 {% endfor %}

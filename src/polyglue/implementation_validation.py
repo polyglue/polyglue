@@ -34,8 +34,8 @@ CLASS_FORMS = {
 # Each pair shares one host, which can create only one implementation of an interface.
 SHARED_HOSTS = (("swift", "objc"), ("kotlin", "java"))
 
-# C# and Python do not implement async operations yet, so neither can create an implementation of an interface that has them.
-SYNC_ONLY = ("csharp", "python")
+# C# does not implement async operations yet, so it cannot create an implementation of an interface that has them.
+SYNC_ONLY = ("csharp",)
 
 
 # An implementation named in the IDL is created by the generated code of its language, so the name must fit that language and the language must be allowed to implement the interface.

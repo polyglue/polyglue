@@ -87,6 +87,12 @@ interface Darkroom +cpp {
     blank(size: int32): DataRef;
 }
 
+/// A postman created the first time a call reaches its empty service slot. Its coroutines run on the event loop of the thread that made that call.
+@python.implementation("atelier_postman.PythonPostman")
+interface Postman +python {
+    async post(letter: string): string;
+}
+
 /// An engraver whose Python class does not exist, so its creation fails with a message that names the class.
 @python.implementation("atelier_app.MissingEngraver")
 interface Engraver +python {
@@ -245,6 +251,7 @@ interface Studio +cpp {
     static draw(open: bool): Result<Tool, SeatError>;
     static arrange(): string;
     static send(parcel: string): string;
+    static mail(letter: string): string;
     static widen(mat: Mat): Mat;
     static mats(tones: list<Tone>): list<Mat>;
     static hang(hanger: Hanger, title: string): string;

@@ -195,6 +195,15 @@ std::string atelier::Studio::send(std::string parcel) {
     return delivered + "," + courier->lend("chisel").get()->name();
 }
 
+// Posts a letter through the postman service, or reports the status and message of a failed creation.
+std::string atelier::Studio::mail(std::string letter) {
+    try {
+        return polyglue::ServiceRegistry::get<Postman>()->post(std::move(letter)).get();
+    } catch (const polyglue::RuntimeError& error) {
+        return std::to_string(static_cast<int>(error.status())) + " " + std::string(error.details().message());
+    }
+}
+
 // Reports the status and message of a failed Python coroutine.
 std::string atelier::Studio::weigh(std::string parcel) {
     try {
