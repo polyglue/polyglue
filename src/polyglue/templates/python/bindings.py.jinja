@@ -51,12 +51,18 @@ from polyglue_support import deprecation as polyglue_deprecation
 {% if "duration" in hinted %}
 from polyglue_support import duration as polyglue_duration
 {% endif %}
+{% if "result" in hinted %}
+from polyglue_support import failure as polyglue_failure
+{% endif %}
 from polyglue_support import error as polyglue_error
 from polyglue_support import exchange as polyglue_exchange
 from polyglue_support import native_binary as polyglue_native_binary
 from polyglue_support import native_slot as polyglue_native_slot
 from polyglue_support import reference as polyglue_reference
 from polyglue_support import status as polyglue_status
+{% if "result" in hinted %}
+from polyglue_support import success as polyglue_success
+{% endif %}
 {% if "timestamp" in hinted %}
 from polyglue_support import timestamp as polyglue_timestamp
 {% endif %}

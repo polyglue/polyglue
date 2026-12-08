@@ -7,13 +7,15 @@ import sys
 import types
 import uuid
 
-from atelier.api import DEFAULT_MOOD, FRAMES, LARGEST, MAX_CANVASES, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, SCALE, SIZES, STAMP, WELCOME, Booking, Guest, Inventory, Mood, Order, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
+from atelier.api import DEFAULT_MOOD, FRAMES, LARGEST, MAX_CANVASES, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, SCALE, SIZES, STAMP, WELCOME, Booking, Guest, Inventory, Mood, Order, Point, Printer, Profile, Reservation, SeatError, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
 from atelier_app import PythonPrinter
 from framing.api import Frame
 from polyglue_support.duration import PolyGlueDuration
 from polyglue_support.error import PolyGlueError
+from polyglue_support.failure import Failure
 from polyglue_support.services import ServiceRegistry
 from polyglue_support.status import PolyGlueStatus
+from polyglue_support.success import Success
 from polyglue_support.timestamp import PolyGlueTimestamp
 from polyglue_support.words import Words
 
@@ -210,6 +212,24 @@ class AtelierChecks:
         Check.fails(PolyGlueStatus.INVALID_DESCRIPTOR, lambda: Words.distinct_set(["oak", "oak"]), "A repeated set key is rejected")
         Check.fails(PolyGlueStatus.INVALID_DESCRIPTOR, lambda: Words.distinct_map([("oak", 1), ("oak", 2)]), "A repeated map key is rejected")
 
+    # A business result is a Success or Failure value in arguments, results, record fields, list elements and optionals, and it crosses through a Python implementation too.
+    @staticmethod
+    def results() -> None:
+        Check.require(Studio.reserve(4) == Success("4 seats") and Studio.reserve(11) == Failure(SeatError.FULL) and Studio.reserve(0) == Failure(SeatError.CLOSED), "Both branches return from a Python implementation through C++")
+        Check.require(Studio.settle(Success(None)) == "settled" and Studio.settle(Failure("card declined")) == "failed: card declined", "A void success and a failure cross as arguments")
+
+        reviewed = Studio.review(Reservation(outcome=Success("window"), history=[Failure("early")], pending=None))
+        Check.require(reviewed.outcome == Failure(SeatError.FULL) and reviewed.history == (Failure("early"), Success(1), Failure("late")) and reviewed.pending == Failure(SeatError.CLOSED), "Results cross inside records, lists and optionals")
+        Check.require(Studio.review(reviewed).outcome == Success("retry") and Studio.review(reviewed).pending is None, "A failure field and a present optional result cross back")
+
+        match Studio.reserve(2):
+            case Success(value):
+                Check.require(value == "2 seats", "A Success matches by its value")
+            case Failure(error):
+                raise AssertionError(f"Unexpected failure {error}")
+
+        Check.rejects(lambda: Studio.settle("settled"), "A plain value is not a Result")
+
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod
     def times() -> None:
@@ -254,6 +274,7 @@ class AtelierChecks:
         AtelierChecks.constants()
         AtelierChecks.times()
         AtelierChecks.collections()
+        AtelierChecks.results()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

@@ -207,6 +207,7 @@ PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is 
 | `uuid` | `uuid.UUID` |
 | `list<T>`, `array<T>` | `collections.abc.Sequence[T]`. A `list` or `tuple` goes in, a `tuple` comes back, and a `str` is not a list |
 | `set<T>` | `collections.abc.Set[T]`. Any set goes in, a `frozenset` comes back |
+| `Result<T, E>` | `Success[T] \| Failure[E]` from `polyglue_support.success` and `polyglue_support.failure`. `Result<void, E>` succeeds with `Success(None)`. It works as an argument, a result, a record field and inside optionals and lists |
 | `map<K, V>` | `collections.abc.Mapping[K, V]`. Any mapping goes in, a read-only `types.MappingProxyType` comes back |
 | `record` | Frozen dataclass with slots |
 | `enum` | `enum.Enum` with `SCREAMING_SNAKE_CASE` members |
@@ -232,7 +233,6 @@ summary = Studio.summarize(Order(canvas="sea", count=MAX_CANVASES))
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- `Result`.
 - Async operations, callbacks and streams.
 - Interface inheritance, interface references inside records or optionals, cancellation tokens and weak references.
 - Modules that import other modules.

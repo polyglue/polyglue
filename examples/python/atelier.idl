@@ -49,6 +49,7 @@ interface Store {
 interface Printer +python {
     label(text: string): string;
     recount(inventory: Inventory): Inventory;
+    vet(seats: int32): Result<string, SeatError>;
 }
 
 /// An engraver whose Python class does not exist, so its creation fails with a message that names the class.
@@ -102,6 +103,19 @@ record Inventory {
     shelves: list<list<string>>;
 }
 
+/// Why the studio cannot take a reservation, returned as a value instead of an error.
+enum SeatError {
+    Closed = 0,
+    Full = 1,
+}
+
+/// A reservation whose outcome and history are business results.
+record Reservation {
+    outcome: Result<string, SeatError>;
+    history: list<Result<int32, string>>;
+    pending: optional<Result<void, SeatError>>;
+}
+
 interface Studio +cpp {
     static create(prefix: string): Studio;
     static store(): Store;
@@ -112,6 +126,9 @@ interface Studio +cpp {
     static summarize(order: Order): string;
     static postpone(booking: Booking): Booking;
     static restock(inventory: Inventory): Inventory;
+    static reserve(seats: int32): Result<string, SeatError>;
+    static settle(outcome: Result<void, string>): string;
+    static review(reservation: Reservation): Reservation;
     greet(name: string): string;
     echo(profile: Profile): Profile;
     describe(shape: Shape): string;

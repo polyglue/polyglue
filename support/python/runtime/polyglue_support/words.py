@@ -7,7 +7,9 @@ import uuid
 
 from polyglue_support.duration import PolyGlueDuration
 from polyglue_support.error import PolyGlueError
+from polyglue_support.failure import Failure
 from polyglue_support.status import PolyGlueStatus
+from polyglue_support.success import Success
 from polyglue_support.timestamp import PolyGlueTimestamp
 
 WORD_MASK = (1 << 64) - 1
@@ -387,3 +389,14 @@ class Words:
             raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
 
         return types.MappingProxyType(by_key)
+
+    # A Result crosses as its tag word, 0 for success and 1 for failure, followed by the payload of that branch.
+    @staticmethod
+    def result_branch(value: object) -> tuple[int, object]:
+        if isinstance(value, Success):
+            return 0, value.value
+
+        if isinstance(value, Failure):
+            return 1, value.error
+
+        raise TypeError(f"Expected Success or Failure, got {type(value).__name__}")

@@ -30,7 +30,7 @@ def test_c_and_cpp_pass_business_results_as_arguments(tmp_path):
 def test_result_parameters_outside_c_and_cpp_are_rejected(tmp_path, target):
     config = write_module(tmp_path, "enum Fault { Bad = 1, } interface Judge { score(points: Result<int32, Fault>): int32; }")
 
-    with pytest.raises(SemanticError, match="Result parameters currently require the C or C\\+\\+ target"):
+    with pytest.raises(SemanticError, match="Result parameters currently require the C, C\\+\\+ or Python target"):
         Compiler.from_file(config).generate(target, tmp_path / "out")
 
 
@@ -52,7 +52,7 @@ def test_c_and_cpp_records_hold_business_results_as_fields(tmp_path):
 def test_result_record_fields_outside_c_and_cpp_are_rejected(tmp_path):
     config = write_module(tmp_path, "enum Fault { Bad = 1, } record Verdict { points: Result<int32, Fault>; } interface Judge { score(verdict: Verdict): int32; }")
 
-    with pytest.raises(SemanticError, match="Result record fields currently require the C or C\\+\\+ target"):
+    with pytest.raises(SemanticError, match="Result record fields currently require the C, C\\+\\+ or Python target"):
         Compiler.from_file(config).generate("swift", tmp_path / "out")
 
 
@@ -82,9 +82,9 @@ def test_c_and_cpp_optionals_and_lists_hold_business_results(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("interface Judge { pick(note: optional<Result<int32, Fault>>): int32; }", "kotlin", "Results inside optionals and lists currently require the C or C\\+\\+ target"),
-        ("interface Judge { async tally(): list<Result<int32, Fault>>; }", "swift", "Results inside optionals and lists currently require the C or C\\+\\+ target"),
-        ("record Box { items: list<Result<int32, Fault>>; } interface Judge { box(): Box; }", "dart", "Result record fields currently require the C or C\\+\\+ target"),
+        ("interface Judge { pick(note: optional<Result<int32, Fault>>): int32; }", "kotlin", "Results inside optionals and lists currently require the C, C\\+\\+ or Python target"),
+        ("interface Judge { async tally(): list<Result<int32, Fault>>; }", "swift", "Results inside optionals and lists currently require the C, C\\+\\+ or Python target"),
+        ("record Box { items: list<Result<int32, Fault>>; } interface Judge { box(): Box; }", "dart", "Result record fields currently require the C, C\\+\\+ or Python target"),
     ],
 )
 def test_nested_results_outside_c_and_cpp_are_rejected(tmp_path, source, target, message):

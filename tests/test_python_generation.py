@@ -54,7 +54,9 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert '    @staticmethod\n    def create(prefix: str) -> "Studio":' in bindings
     assert 'raise TypeError("Studio is not implemented in Python, so Python cannot set its service")' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
-    assert "from .bindings import Booking, DEFAULT_MOOD, Engraver, FRAMES, Guest, Inventory, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, Point, Printer, Profile, SCALE, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, SIZES, STAMP, Store, Studio, WELCOME" in api
+    assert (
+        "from .bindings import Booking, DEFAULT_MOOD, Engraver, FRAMES, Guest, Inventory, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, Point, Printer, Profile, Reservation, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, SIZES, STAMP, Store, Studio, WELCOME" in api
+    )
 
     # Constants keep exact literals, and a record with defaults takes its fields by keyword because a dataclass cannot put a field without a default after one with a default.
     assert "# The most canvases one order may ask for.\nMAX_CANVASES: typing.Final[int] = 12" in bindings and 'WELCOME: typing.Final[str] = "Ol\u00e1, atelier"' in bindings
@@ -63,6 +65,9 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "import collections.abc\n" in bindings and "SIZES: typing.Final[collections.abc.Sequence[int]] = (30, 40, 60)\n" in bindings and 'FRAMES: typing.Final[collections.abc.Sequence[str]] = ("oak",)\n' in bindings
     assert '    points: "collections.abc.Sequence[Point]"\n' in bindings and "    tags: collections.abc.Set[str]\n    stock: collections.abc.Mapping[str, int]\n" in bindings
     assert "return polyglue_words.Words.pack_records(polyglue_words.Words.map_items(value), 2, (0,), write)" in bindings and "return polyglue_words.Words.distinct_set(polyglue_words.Words.unpack_records(data, 1, (0,), read))" in bindings
+    # A business result is the Success or Failure support value, even inside a record or a list.
+    assert "from polyglue_support import success as polyglue_success\n" in bindings and "from polyglue_support import failure as polyglue_failure\n" in bindings
+    assert '    outcome: "polyglue_success.Success[str] | polyglue_failure.Failure[SeatError]"\n' in bindings and "polyglue_tag, polyglue_branch = polyglue_words.Words.result_branch(value.outcome)" in bindings
     # A date and a uuid are Python's own types, and an instant and a duration use the exact support wrappers.
     assert "import datetime\n" in bindings and "import uuid\n" in bindings and "from polyglue_support import timestamp as polyglue_timestamp\n" in bindings and "from polyglue_support import duration as polyglue_duration\n" in bindings
     assert "    id: uuid.UUID\n    day: datetime.date\n    start: polyglue_timestamp.PolyGlueTimestamp\n    length: polyglue_duration.PolyGlueDuration\n    reminder: polyglue_timestamp.PolyGlueTimestamp | None\n" in bindings
@@ -120,7 +125,6 @@ def test_python_package_cannot_take_the_name_of_the_app_binary(tmp_path):
 @pytest.mark.parametrize(
     ("source", "code", "message"),
     [
-        ("record PaymentError { code: int32; } interface Till +cpp { pay(): Result<int32, PaymentError>; }", "NATIVE_UNSUPPORTED", "The Python target does not implement this type yet"),
         ("callback Tick(): void; interface Clock +cpp { run(tick: Tick): void; }", "NATIVE_UNSUPPORTED", "Python callbacks are not implemented yet"),
         ("interface Animal +cpp { name(): string; } interface Dog : Animal +cpp { bark(): string; }", "NATIVE_UNSUPPORTED", "Interface inheritance is not implemented for this target yet"),
         ("interface Clock +cpp { async now(): int64; }", "NATIVE_UNSUPPORTED", "Python async operations are not implemented yet: Clock.now"),

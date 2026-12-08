@@ -36,7 +36,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
-| [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
+| [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
@@ -2212,7 +2212,19 @@ const result = Payments.create().pay("4111");
 console.log(result.ok ? result.value : result.error);
 ```
 
-🚫 Not generated yet for 🐍 Python and 🟪 C#.
+🐍 **Python · Pay With a Card**
+
+```python
+match Payments.create().pay("4111"):
+    case Success(value):
+        print(value)
+    case Failure(error):
+        print(error)
+```
+
+`Success` and `Failure` come from `polyglue_support.success` and `polyglue_support.failure`. A Python implementation returns `Success(...)` or `Failure(...)`.
+
+🚫 Not generated yet for 🟪 C#.
 
 ## 📅 Date, Time and Uuid
 

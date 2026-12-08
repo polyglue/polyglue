@@ -38,7 +38,7 @@ namespace {{ plan.namespace }}::detail {
 class WordBridge {
    public:
 {% filter indent(4, first=true) %}
-{% for layout in profile.glue.value_layouts + profile.glue.results if not (layout.record_element is defined and layout.record_element) and not (layout.set_key is defined and layout.set_key) %}
+{% for layout in profile.word_codecs(profile.glue) %}
 {{ codec(layout, profile, jni=false, packed_lists=packed | length > 0) | trim }}
 
 {% endfor %}

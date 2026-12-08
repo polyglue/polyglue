@@ -137,6 +137,13 @@ class PythonProfile:
         if native_type.record or native_type.array_element is not None or native_type.list_element is not None:
             return
 
+        if native_type.result_arguments:
+            for branch in native_type.result_arguments:
+                if branch.c_name != "void":
+                    self.check_value(branch, nested=True)
+
+            return
+
         element = native_type.record_element or native_type.set_key
 
         if element is not None:
@@ -146,14 +153,6 @@ class PythonProfile:
                 self.check_value(native_type.map_value, nested=True)
 
             return
-
-        if native_type.boolean or native_type.float_width or native_type.nominal or native_type.temporal or native_type.uuid or native_type.c_name in INTEGERS:
-            return
-
-        if native_type.value_kind in {"POLYGLUE_VALUE_UTF8", "POLYGLUE_VALUE_BYTES"}:
-            return
-
-        raise self.unsupported(f"The Python target does not implement this type yet: {native_type.cpp_name or native_type.c_name}")
 
     # A module that imports another needs a shared support package and cross-package imports, which the Python target does not generate yet.
     @staticmethod
@@ -172,12 +171,13 @@ class PythonProfile:
         nested = [item for native_type in types for item in PythonProfile.nested_types(native_type)]
         modules = {native_type.temporal for native_type in nested if native_type.temporal}
         modules |= {"uuid"} if any(native_type.uuid for native_type in nested) else set()
+        modules |= {"result"} if any(native_type.result_arguments for native_type in nested) else set()
         return modules | ({"collections"} if any(PythonProfile.collection(native_type) for native_type in nested) else set())
 
     # A type and every type it holds as an optional payload, a collection element, a key or a value.
     @staticmethod
     def nested_types(native_type: NativeType) -> list[NativeType]:
-        inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value) if item is not None]
+        inner = [item for item in (native_type.optional_payload, *native_type.result_arguments, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value) if item is not None]
         return [native_type, *(nested for item in inner for nested in PythonProfile.nested_types(item))]
 
     @staticmethod
@@ -220,6 +220,10 @@ class PythonProfile:
 
         if native_type.c_name == "void":
             return "None"
+
+        if native_type.result_arguments:
+            success, failure = native_type.result_arguments
+            return f"polyglue_success.Success[{PythonProfile.bare_hint(success)}] | polyglue_failure.Failure[{PythonProfile.bare_hint(failure)}]"
 
         element = native_type.record_element or native_type.array_element or native_type.list_element
 
@@ -280,6 +284,11 @@ class PythonProfile:
             lines = [f"polyglue_present = {value}", "if polyglue_present is None:", f"    words[{offset}] = 0", "else:", f"    words[{offset}] = 1", *(f"    {line}" for line in payload.splitlines())]
             return "\n".join(lines)
 
+        if native_type.result_arguments:
+            branches = [self.encode(branch, "polyglue_branch", f"{offset} + 1", mode) if branch.c_name != "void" else "pass" for branch in native_type.result_arguments]
+            lines = [f"polyglue_tag, polyglue_branch = polyglue_words.Words.result_branch({value})", f"words[{offset}] = polyglue_tag", "if polyglue_tag == 0:", *(f"    {line}" for line in branches[0].splitlines()), "else:", *(f"    {line}" for line in branches[1].splitlines())]
+            return "\n".join(lines)
+
         if native_type.array_element is not None:
             return f'values[{offset}] = polyglue_words.Words.encode_array({value}, {PythonProfile.array_check(native_type.array_element)}, "{PythonProfile.array_code(native_type.array_element)}")'
 
@@ -326,6 +335,10 @@ class PythonProfile:
             payload = self.decode(native_type.optional_payload, f"{offset} + 1", owned)
             return f"(None if polyglue_words.Words.decode_tag(words[{offset}], 2) == 0 else {payload})"
 
+        if native_type.result_arguments:
+            success, failure = (self.decode(branch, f"{offset} + 1", owned) if branch.c_name != "void" else "None" for branch in native_type.result_arguments)
+            return f"(polyglue_success.Success({success}) if polyglue_words.Words.decode_tag(words[{offset}], 2) == 0 else polyglue_failure.Failure({failure}))"
+
         if native_type.array_element is not None:
             return PythonProfile.array_read(native_type.array_element, f"values[{offset}]")
 
@@ -365,6 +378,19 @@ class PythonProfile:
 
         width, signed = INTEGERS[native_type.c_name]
         return f"polyglue_words.Words.decode_integer(words[{offset}], {width}, {signed})"
+
+    # The layouts the glue writes a word codec for, each once. A result inside a record is both a value layout and a result, and packed lists, sets and maps have codecs of their own.
+    @staticmethod
+    def word_codecs(plan: NativePlan) -> list[NativeRecord | NativeType]:
+        codecs: dict[str, NativeRecord | NativeType] = {}
+
+        for layout in (*plan.value_layouts, *plan.results):
+            native_type = layout.type if isinstance(layout, NativeRecord) else layout
+
+            if native_type.record_element is None and native_type.set_key is None:
+                codecs.setdefault(native_type.c_name, layout)
+
+        return list(codecs.values())
 
     @staticmethod
     def array_code(element: NativeType) -> str:

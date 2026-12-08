@@ -67,6 +67,26 @@ atelier::Inventory atelier::Studio::restock(Inventory inventory) {
     return counted;
 }
 
+// Asks the Python printer to vet the seats, so a Result crosses from a Python implementation into C++ and on to the Python caller.
+polyglue::Result<std::string, atelier::SeatError> atelier::Studio::reserve(int32_t seats) {
+    return polyglue::ServiceRegistry::get<Printer>()->vet(seats);
+}
+
+// Reads a Result argument, so both branches cross from Python, including the void success.
+std::string atelier::Studio::settle(polyglue::Result<void, std::string> outcome) {
+    return outcome.isSuccess() ? "settled" : "failed: " + outcome.error();
+}
+
+// Turns the outcome around, appends to the history and resolves a pending result, so results inside records, lists and optionals cross both ways.
+atelier::Reservation atelier::Studio::review(Reservation reservation) {
+    const auto outcome = reservation.outcome;
+    reservation.outcome = outcome.isSuccess() ? polyglue::Result<std::string, SeatError>::failure(SeatError::Full) : polyglue::Result<std::string, SeatError>::success("retry");
+    reservation.history.push_back(polyglue::Result<int32_t, std::string>::success(static_cast<int32_t>(reservation.history.size())));
+    reservation.history.push_back(polyglue::Result<int32_t, std::string>::failure("late"));
+    reservation.pending = reservation.pending.has_value() ? std::nullopt : std::optional{polyglue::Result<void, SeatError>::failure(SeatError::Closed)};
+    return reservation;
+}
+
 int32_t atelier::Studio::alive() {
     return CppStudio::alive();
 }
