@@ -180,6 +180,7 @@ interface Exchange +csharp {
     async wait(currency: string): Amount;
     async hold(token: CancellationToken): bool;
     async convert(cents: int64): int64;
+    async scan(image: DataRef): DataRef;
 }
 
 /// An account of the ledger. Every savings account and loan is also an account.
@@ -287,6 +288,7 @@ interface Bank +cpp {
     static shared(): Bank;
     static opened(): int32;
     async settle(delay: int32): Amount;
+    async deposit(slip: DataRef): DataRef;
     async close(): void;
     async hold(token: CancellationToken): string;
     heldCancelled(): bool;

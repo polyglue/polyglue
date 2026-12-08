@@ -205,7 +205,6 @@ class CsharpProfile:
             self.check_inheritance(interface)
 
             for operation in (*interface.operations, *interface.statics):
-                self.check_buffers(interface, operation)
                 self.check_stream(interface, operation)
 
         self.check_names(plan)
@@ -214,18 +213,6 @@ class CsharpProfile:
     def check_inheritance(self, interface: NativeInterface) -> None:
         if self.provided(interface) and any(not self.provided(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"C# can implement {interface.cpp_name} only when it can also implement every interface it inherits", self.span)
-
-    # Buffers cross directly in synchronous calls. A C# implementation borrows a view under a loan its call revokes, and a DataRef owner crosses each way.
-    def check_buffers(self, interface: NativeInterface, operation: NativeOperation) -> None:
-        types = (operation.result, *(argument.type for argument in operation.arguments))
-
-        if not any(item.buffer or item.captures_buffers for item in types):
-            return
-
-        name = f"{interface.cpp_name}.{operation.cpp_name}"
-
-        if operation.async_contract:
-            raise SemanticError("NATIVE_UNSUPPORTED", f"C# passes buffers only in synchronous operations, and {name} is async", self.span)
 
     # A stream item is decoded while its event lives, and a C# implementation would need a stream producer.
     def check_stream(self, interface: NativeInterface, operation: NativeOperation) -> None:

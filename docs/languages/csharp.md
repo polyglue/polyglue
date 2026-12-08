@@ -475,7 +475,7 @@ scanner.Invert(receipt);
 var inverted = receipt.ToArray();
 ```
 
-A `DataRef` also crosses inside a record, an optional, a list and a `Result`, in both directions.
+A `DataRef` also crosses inside a record, an optional, a list and a `Result`, in both directions, and as an argument or result of an async operation.
 
 `PolyGlueData.Copy()`, `ToArray()` and `Write()` are the only copies, and `PolyGlueData.CopyCount()` counts them. `Allocate(size)` makes zero-filled bytes and `Slice(offset, length)` shares a range. Bytes that another owner also holds, such as a `DataRef` that C++ kept, are read-only, and `Write()` fails with `PolyGlueStatus.InvalidState`.
 
@@ -579,4 +579,3 @@ Constants are members of a generated class named after the module, such as `Shop
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
 - Streams of interface references or buffers, and C# implementations of operations that return a stream.
-- Buffers in async operations.

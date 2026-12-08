@@ -159,6 +159,12 @@ public static class Program
         await exchange.RefreshAsync();
         Expect.True(CSharpExchange.Refreshes == 1, "An async C# implementation without a result runs once");
         Expect.True(await exchange.ConvertAsync(21) == 42, "An async C# implementation returns a number");
+        var scanned = await exchange.ScanAsync(PolyGlueData.Copy([1, 2, 3]));
+        Expect.True(scanned.ToArray().SequenceEqual((byte[])[3]), "An async C# implementation receives and returns shared bytes");
+        scanned.Dispose();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        CSharpExchange.Scanned!.Write([4]);
 
         var refused = await Expect.ThrowsAsync<PolyGlueException>(() => exchange.ConvertAsync(-1));
         Expect.True(refused.Status == PolyGlueStatus.InvalidArgument && refused.Message.EndsWith("The C# implementation failed", StringComparison.Ordinal), "A failure of an async C# implementation keeps its status and carries its details");
@@ -433,6 +439,8 @@ public static class Program
         var bank = Bank.Shared();
         var settled = await bank.SettleAsync(3);
         Expect.True(settled == new Amount(300, "BRL"), "An async C++ result reaches C# through a Task");
+        var stamped = await bank.DepositAsync(PolyGlueData.Copy([7]));
+        Expect.True(stamped.ToArray().SequenceEqual((byte[])[7, 0xAA]), "Shared bytes reach an async C++ operation and come back through a Task");
         await bank.CloseAsync();
 
         var refused = await Expect.ThrowsAsync<PolyGlueException>(() => bank.SettleAsync(-2));

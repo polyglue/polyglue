@@ -49,6 +49,17 @@ public sealed class CSharpExchange : Exchange
         return false;
     }
 
+    // The last image this exchange answered with, which it keeps after handing native code its own owner.
+    public static PolyGlueData? Scanned { get; private set; }
+
+    // Answers later with a new image that holds the size of the scanned one, as an upload would.
+    public async Task<PolyGlueData> ScanAsync(PolyGlueData image, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        Scanned = PolyGlueData.Copy([(byte)image.Size]);
+        return Scanned;
+    }
+
     public async Task<long> ConvertAsync(long cents, CancellationToken cancellationToken)
     {
         await Task.Yield();

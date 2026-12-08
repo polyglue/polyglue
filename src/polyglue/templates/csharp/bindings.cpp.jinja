@@ -195,9 +195,9 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
 {% endif %}
 {% if output_width %}
-{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false, retain=operation.result.interface) | trim | indent(8, first=true) }}
+{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false, retain=operation.result.interface or operation.result.data_ref) | trim | indent(8, first=true) }}
 {% endif %}
-{% if operation.result.interface %}
+{% if operation.result.interface or operation.result.data_ref %}
         const auto delivered = target->deliver(target->state, words.data(), nullptr);
 
         // The operation keeps its own result, so C# adopts a retained reference, which is released here when it never reaches C#.

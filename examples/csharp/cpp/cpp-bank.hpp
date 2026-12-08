@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
+#include <polyglue/data-ref.hpp>
 #include <utility>
 #include <vector>
 
@@ -37,6 +38,13 @@ class CppBank final : public Bank::Provider {
 
         const std::lock_guard lock(storedMutex);
         storedPending.push_back(std::move(completion));
+    }
+
+    // Answers with a stamped copy of the deposit slip, and keeps the slip it received until then.
+    void deposit(polyglue::DataRef slip, polyglue::Completion<polyglue::DataRef> completion) override {
+        auto stamped = slip.bytes();
+        stamped.push_back(0xAA);
+        (void)completion.complete(polyglue::DataRef::copy(stamped));
     }
 
     void close(polyglue::Completion<void> completion) override {

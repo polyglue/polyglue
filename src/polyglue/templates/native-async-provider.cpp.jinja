@@ -28,14 +28,22 @@ static ::polyglue::Status {{ ("finish_" ~ provide_name) | camel }}([[maybe_unuse
     }
 
     const auto completed = {{ operation.async_prefix }}_complete(job.completion(), value);
-{% if operation.result.interface %}
+{% if operation.result.interface or operation.result.data_ref %}
 
     // Completing retains the result for the caller, so the owner token the {{ language }} implementation transferred is released here.
-    const auto released = polyglue_provider_release(value);
+    const auto released = {{ "polyglue_data_release" if operation.result.data_ref else "polyglue_provider_release" }}(value);
     return completed != ::polyglue::Status::Ok ? completed : released;
-{% elif operation.result.captures_providers %}
+{% elif operation.result.record_element and (operation.result.record_element.interface or operation.result.record_element.data_ref) %}
 
-    // Completing retains the references in the result for the caller, so the owner tokens the {{ language }} implementation transferred are released here.
+    // Completing retains each item for the caller, so the owner tokens the {{ language }} implementation transferred are released here.
+    for (std::uint64_t index = 0; index < value.count; ++index) {
+        {{ "polyglue_data_release" if operation.result.record_element.data_ref else "polyglue_provider_release" }}(value.items[index]);
+    }
+
+    return completed;
+{% elif operation.result.captures_providers or operation.result.captures_buffers %}
+
+    // Completing retains the references and shared bytes in the result for the caller, so the owner tokens the {{ language }} implementation transferred are released here.
     WordBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(job.output(), 0);
     return completed;
 {% else %}
