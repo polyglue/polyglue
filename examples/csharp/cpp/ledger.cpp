@@ -1,4 +1,5 @@
 #include <chrono>
+#include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/cancellation-source.hpp>
@@ -212,6 +213,32 @@ app::ledger::Holder app::ledger::Ledger::reach(Holder holder) {
 std::string app::ledger::Ledger::inspectBranch() {
     const auto inspected = polyglue::ServiceRegistry::get<Auditor>()->inspect(branch());
     return audit(inspected);
+}
+
+// Returns accounts C++ opens, so C# receives a list of references it adopts.
+std::vector<std::shared_ptr<app::ledger::Account>> app::ledger::Ledger::accounts() {
+    return {std::make_shared<CppLoan>(), std::make_shared<CppSavings>()};
+}
+
+// Names every account of a list and a map, so C# lends its own accounts inside collections.
+std::string app::ledger::Ledger::roster(std::vector<std::shared_ptr<Account>> accounts, std::map<std::string, std::shared_ptr<Account>> named) {
+    std::string text;
+
+    for (const auto& account : accounts) {
+        text += account->name() + ",";
+    }
+
+    for (const auto& [key, account] : named) {
+        text += key + "=" + account->name() + ",";
+    }
+
+    return text;
+}
+
+// Hands the C# auditor a list of C++ accounts, and names the list it returns, which holds them and an account of its own.
+std::string app::ledger::Ledger::rosterTeam() {
+    const auto team = polyglue::ServiceRegistry::get<Auditor>()->team(accounts());
+    return roster(team, {});
 }
 
 // Tells every observer of the clock slot, in any language, that the clock changed.

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 
-# The writer and reader of one packed C# list, set or map: the element type, the runtime reader, the element statements and the packed layout of each element.
+# The writer and reader of one packed C# list, set or map: the element type, the runtime reader, the element statements, the packed layout of each element and whether its elements hold interface references.
 @dataclass(frozen=True, slots=True)
 class CsharpPackedCodec:
     name: str
@@ -13,3 +13,4 @@ class CsharpPackedCodec:
     read: str
     width: int
     slots: tuple[int, ...]
+    held: bool

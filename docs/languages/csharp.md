@@ -136,7 +136,7 @@ std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string hol
 
 ## References Inside Values
 
-A record field, an optional, a `Result` or a variant case can hold an interface reference. Each one works like a direct argument: C# lends its own objects for the call, and a reference C# receives keeps its object alive until the collector frees it.
+A record field, an optional, a `Result`, a variant case or an element of a list, a set or a map can hold an interface reference. Each one works like a direct argument: C# lends its own objects for the call, and a reference C# receives keeps its object alive until the collector frees it.
 
 🟪 **C# · Read the References a Branch Holds**
 
@@ -370,5 +370,4 @@ Constants are members of a generated class named after the module, such as `Shop
 
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
-- Lists, sets and maps of interface references.
 - Callbacks, streams, buffers and imports from other modules.

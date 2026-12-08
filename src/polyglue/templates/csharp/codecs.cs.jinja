@@ -124,14 +124,14 @@ internal static unsafe class PolyGlueCodecs
 {% set codec = profile.packed_codec(packed) %}
     private static readonly int[] Slots{{ codec.name }} = [{{ codec.slots | join(", ") }}];
 
-    internal static void Write{{ codec.name }}({{ codec.type }} value, nint values, int index)
+    internal static void Write{{ codec.name }}({{ codec.type }} value, nint values, int index{{ ", PolyGlueCall? call" if codec.held }})
     {
-        PolyGlueLists.WriteElements<{{ codec.element }}>(values, index, value, {{ codec.width }}, Slots{{ codec.name }}, static (item, words, elementValues) => { {{ codec.write }} });
+        PolyGlueLists.WriteElements<{{ codec.element }}>(values, index, value, {{ codec.width }}, Slots{{ codec.name }}, {{ "" if codec.held else "static " }}(item, words, elementValues) => { {{ codec.write }} });
     }
 
-    internal static {{ codec.type }} Read{{ codec.name }}(nint values, int index)
+    internal static {{ codec.type }} Read{{ codec.name }}(nint values, int index{{ ", bool retain" if codec.held }})
     {
-        return PolyGlueLists.{{ codec.reader }}{{ codec.arguments }}(values, index, {{ codec.width }}, Slots{{ codec.name }}, static (words, elementValues) => {{ codec.read }});
+        return PolyGlueLists.{{ codec.reader }}{{ codec.arguments }}(values, index, {{ codec.width }}, Slots{{ codec.name }}, {{ "" if codec.held else "static " }}(words, elementValues) => {{ codec.read }});
     }
 
 {% endfor %}

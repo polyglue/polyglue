@@ -226,6 +226,12 @@ public static class Program
 
         ServiceRegistry.Set<Auditor>(new CountingAuditor());
         Expect.True(Ledger.InspectBranch() == "main inspected cpp savings 200 csharp savings 2", "A C# implementation retains the references it receives and transfers those it returns");
+        Expect.True(Ledger.RosterTeam() == "loan,cpp savings,petty,", "A C# implementation retains a list of references and returns one");
+
+        var accounts = Ledger.Accounts();
+        Expect.True(accounts.Count == 2 && accounts[0] is Loan && accounts[1] is Savings, "A list of C++ accounts reaches C# as their most derived classes");
+        var named = new Dictionary<string, Account> { ["mine"] = new PettyAccount(), ["theirs"] = accounts[0] };
+        Expect.True(Ledger.Roster([.. accounts, new CSharpSavings()], named) == "loan,cpp savings,csharp savings,mine=petty,theirs=loan,", "C# lends references inside a list and a map");
         ServiceRegistry.Clear<Auditor>();
     }
 

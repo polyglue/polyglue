@@ -21,6 +21,12 @@ public sealed class CountingAuditor : Auditor
         return cents > 0 ? PolyGlueResult<string, Refusal>.Success($"approved {cents}") : PolyGlueResult<string, Refusal>.Failure(Refusal.Overdrawn);
     }
 
+    // Keeps the accounts C++ lends, which it retained, and adds one of its own that C++ receives.
+    public IReadOnlyList<Account> Team(IReadOnlyList<Account> accounts)
+    {
+        return [.. accounts, new PettyAccount()];
+    }
+
     // Keeps the branch's vault and drawer, which it retained, and adds a loan of its own that C++ receives.
     public Branch Inspect(Branch branch)
     {

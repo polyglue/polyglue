@@ -179,19 +179,11 @@ class CsharpProfile:
         return SemanticError("NATIVE_UNSUPPORTED", f"{message} is not available in C# yet", self.span)
 
     def validate(self, plan: NativePlan) -> None:
-        for record in plan.records:
-            for field in record.fields:
-                if field.type.c_name != "void":
-                    self.check_value(field.type, f"Field {record.type.cpp_name}.{field.cpp_name}")
-
         for interface in plan.interfaces:
             if interface.callback:
                 raise self.unsupported(f"Callback {interface.cpp_name}")
 
             self.check_inheritance(interface)
-
-            for operation in (*interface.operations, *interface.statics):
-                self.check_operation(interface, operation)
 
         self.check_names(plan)
 
@@ -200,43 +192,10 @@ class CsharpProfile:
         if self.provided(interface) and any(not self.provided(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"C# can implement {interface.cpp_name} only when it can also implement every interface it inherits", self.span)
 
-    def check_operation(self, interface: NativeInterface, operation: NativeOperation) -> None:
-        label = f"Operation {interface.cpp_name}.{operation.cpp_name}"
-
-        for argument in operation.arguments:
-            self.check_value(argument.type, label)
-
-        if operation.result.c_name != "void":
-            self.check_value(operation.result, label)
-
-    # Interface references cross as values, inside records, variants, optionals and results, but not yet as elements of lists, sets and maps.
-    def check_value(self, native_type: NativeType, label: str) -> None:
-        elements = [item for item in (native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key, native_type.map_value) if item is not None]
-
-        for element in elements:
-            if element.captures_providers:
-                raise self.unsupported(f"{label}: an interface reference inside a list, set or map")
-
-            self.check_value(element, label)
-
-        for inner in (native_type.optional_payload, *native_type.result_arguments):
-            if inner is not None and inner.c_name != "void":
-                self.check_value(inner, label)
-
-        if elements or native_type.optional_payload is not None or native_type.result_arguments or native_type.interface:
-            return
-
-        # Lowering rejects streams, buffers and weak references for C# and takes a CancellationToken only as a direct parameter, so only tokens, records and scalar values remain.
-        assert native_type.cancellation or native_type.record or native_type.nominal or native_type.temporal or native_type.uuid or CsharpProfile.literal(native_type) or native_type.value_kind == "POLYGLUE_VALUE_BYTES", native_type.c_name
-
     # A variant case is a nested record named in PascalCase, such as Shape.Circle.
     @staticmethod
     def case_name(case: NativeField) -> str:
         return NAME_WORDS.resolve(case.cpp_name, "PascalCase")
-
-    @staticmethod
-    def literal(native_type: NativeType) -> bool:
-        return native_type.boolean or bool(native_type.float_width) or native_type.c_name in INTEGERS or native_type.value_kind == "POLYGLUE_VALUE_UTF8"
 
     def check_names(self, plan: NativePlan) -> None:
         types = [record.type.cpp_name for record in plan.records] + [definition.type.cpp_name for definition in plan.enums] + [interface.cpp_name for interface in plan.interfaces]
@@ -399,8 +358,10 @@ class CsharpProfile:
             writer = "WriteTexts" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "WriteBytes"
             return f"PolyGlueLists.{writer}({values}, {offset}, {value});"
 
+        # The references of a collection are lent through the call, transferred without one, or decided by the call of the codec that holds it.
         if native_type.record_element is not None or native_type.set_key is not None:
-            return f"PolyGlueCodecs.Write{CsharpProfile.pascal(native_type.c_name)}({value}, {values}, {offset});"
+            held = "" if not native_type.captures_providers else ", " + ("call" if dynamic else "null" if transfer else call)
+            return f"PolyGlueCodecs.Write{CsharpProfile.pascal(native_type.c_name)}({value}, {values}, {offset}{held});"
 
         if native_type.boolean:
             return f"{words}[{offset}] = PolyGlueWords.EncodeBool({value});"
@@ -461,7 +422,8 @@ class CsharpProfile:
             return f"PolyGlueLists.{reader}({values}, {offset})"
 
         if native_type.record_element is not None or native_type.set_key is not None:
-            return f"PolyGlueCodecs.Read{CsharpProfile.pascal(native_type.c_name)}({values}, {offset})"
+            held = "" if not native_type.captures_providers else ", " + ("retain" if dynamic else "true" if retain else "false")
+            return f"PolyGlueCodecs.Read{CsharpProfile.pascal(native_type.c_name)}({values}, {offset}{held})"
 
         if native_type.boolean:
             return f"PolyGlueWords.DecodeBool({words}[{offset}])"
@@ -546,21 +508,23 @@ class CsharpProfile:
         assert key is not None
         name = CsharpProfile.pascal(native_type.c_name)
 
+        held = native_type.captures_providers
+
         if native_type.map_value is not None:
             key_type, value_type = self.type(key), self.type(native_type.map_value)
             entry = f"global::System.Collections.Generic.KeyValuePair<{key_type}, {value_type}>"
             offset = str(self.layout.width(key))
-            write = " ".join((self.encode(key, "item.Key", "words", "0", "elementValues"), self.encode(native_type.map_value, "item.Value", "words", offset, "elementValues")))
-            read = f"new {entry}({self.decode(key, 'words', '0', 'elementValues')}, {self.decode(native_type.map_value, 'words', offset, 'elementValues')})"
-            return CsharpPackedCodec(name, self.type(native_type), entry, "ReadMap", f"<{key_type}, {value_type}>", write, read, self.layout.entry_width(native_type), tuple(self.layout.entry_slots(native_type)))
+            write = " ".join((self.encode(key, "item.Key", "words", "0", "elementValues", dynamic=held), self.encode(native_type.map_value, "item.Value", "words", offset, "elementValues", dynamic=held)))
+            read = f"new {entry}({self.decode(key, 'words', '0', 'elementValues', dynamic=held)}, {self.decode(native_type.map_value, 'words', offset, 'elementValues', dynamic=held)})"
+            return CsharpPackedCodec(name, self.type(native_type), entry, "ReadMap", f"<{key_type}, {value_type}>", write, read, self.layout.entry_width(native_type), tuple(self.layout.entry_slots(native_type)), held)
 
         listed = native_type.record_element is not None
         slots = tuple(self.layout.element_slots(key)) if listed else tuple(self.layout.entry_slots(native_type))
         width = self.layout.width(key) if listed else self.layout.entry_width(native_type)
         element = self.type(key)
-        write = self.encode(key, "item", "words", "0", "elementValues")
-        read = self.decode(key, "words", "0", "elementValues")
-        return CsharpPackedCodec(name, self.type(native_type), element, "ReadList" if listed else "ReadSet", f"<{element}>", write, read, width, slots)
+        write = self.encode(key, "item", "words", "0", "elementValues", dynamic=held)
+        read = self.decode(key, "words", "0", "elementValues", dynamic=held)
+        return CsharpPackedCodec(name, self.type(native_type), element, "ReadList" if listed else "ReadSet", f"<{element}>", write, read, width, slots, held)
 
     # Constants keep their exact value: text through JSON escapes C# also reads, floats through their bits and integer extremes through the type's limits.
     # A constant is a C# constant where C# allows one, a read-only field for optionals, floats and lists, and a read-only span for arrays and bytes, so no caller can change it.
