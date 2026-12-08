@@ -1494,7 +1494,7 @@ def test_cancellation_tokens_are_checked_retained_and_observed(tmp_path):
         ("interface Service { token(): CancellationToken; }", "cpp"),
         ("interface Service { run(token: optional<CancellationToken>): void; }", "cpp"),
         ("interface Service { run(first: CancellationToken, second: CancellationToken): void; }", "cpp"),
-        ("interface Service { run(token: CancellationToken): void; }", "java"),
+        ("interface Service { run(token: CancellationToken): void; }", "csharp"),
         ("record Box<T> { item: T; } interface Service { run(box: Box<CancellationToken>): void; }", "cpp"),
         ("variant Reply { Token: CancellationToken; }", "cpp"),
     ],

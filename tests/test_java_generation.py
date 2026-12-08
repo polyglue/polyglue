@@ -125,7 +125,7 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     assert "private static native void nativeFinish(" in clock
 
     bank = (package / "BankBinding.java").read_text(encoding="utf-8")
-    assert "return polyglue.support.AsyncConsumer.start(storedContext, (polyglueResult, polyglueResultBytes) -> null," in bank
+    assert "return polyglue.support.AsyncConsumer.start(storedContext, null, (polyglueResult, polyglueResultBytes) -> null," in bank
 
     glue = (output / "ledger-java.cpp").read_text(encoding="utf-8")
     assert "Java_app_ledger_ClockBinding_nativeBind" in glue
@@ -309,3 +309,15 @@ def test_java_names_generic_instances_after_their_specialize_names(tmp_path):
 
     assert (output / "java/app/ledger/Numbers.java").is_file() and (output / "java/app/ledger/PageString.java").is_file() and not (output / "java/app/ledger/PageInt32.java").exists()
     assert "public Numbers load(PageString page) {" in binding
+
+
+# A caller lends its token, which the exchange holds for the call, and an async call links the declared token to the source its future cancels. An implementation receives a lease.
+def test_java_generates_cancellation_tokens(tmp_path):
+    source = "interface Clinic +cpp { checkup(cancellation: CancellationToken): string; async treat(cancellation: CancellationToken): string; } interface Triage +java { assess(cancellation: CancellationToken): string; }"
+    output, _ = generate(tmp_path, source)
+    clinic = (output / "java/app/ledger/ClinicBinding.java").read_text(encoding="utf-8")
+    triage = (output / "java/app/ledger/TriageBinding.java").read_text(encoding="utf-8")
+
+    assert "polyglueExchange.held().add(cancellation);" in clinic and "polyglue.support.Values.writeReference(polyglue.support.Values.require(cancellation).borrow(), polyglueInput, 0);" in clinic
+    assert "return polyglue.support.AsyncConsumer.start(storedContext, cancellation, (polyglueResult" in clinic
+    assert "final polyglue.support.CancellationToken cancellation = polyglue.support.CancellationToken.lease(polyglueInput, 0);" in triage

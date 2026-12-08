@@ -1,6 +1,7 @@
 {% include "java/package.java.jinja" %}
 {% macro call_body(operation, invoke) %}
-{% set exchanges = operation.arguments | selectattr("type.captures_providers") | list or operation.result.captures_providers %}
+{% set held = profile.held(operation) %}
+{% set exchanges = operation.arguments | selectattr("type.captures_providers") | list or held or operation.result.captures_providers %}
 long[] polyglueInput = new long[{{ profile.layout.field_width(operation.arguments) }}];
 long[] polyglueResult = new long[{{ profile.layout.width(operation.result) }}];
 byte[][] polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}new byte[{{ profile.layout.field_width(operation.arguments) }}][]{% else %}null{% endif %};
@@ -9,6 +10,9 @@ byte[][] polyglueResultBytes = {% if profile.layout.byte_slots(operation.result)
 polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller();
 
 try {
+{% for arg in held %}
+    polyglueExchange.held().add({{ arg.cpp_name }});
+{% endfor %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
     {{ profile.encode(arg.type, arg.cpp_name, "polyglueInput", offset, "polyglueInputBytes", "1") }}
 {% endfor %}
@@ -230,12 +234,16 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
             long[] polyglueInput = new long[{{ profile.layout.field_width(operation.arguments) }}];
             byte[][] polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}new byte[{{ profile.layout.field_width(operation.arguments) }}][]{% else %}null{% endif %};
 {% set start %}
+{% for arg in profile.held(operation) %}
+polyglueExchange.held().add({{ arg.cpp_name }});
+{% endfor %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {{ profile.encode(arg.type, arg.cpp_name, "polyglueInput", offset, "polyglueInputBytes", "1") }}
 {% endfor %}
-return polyglue.support.AsyncConsumer.start(storedContext, (polyglueResult, polyglueResultBytes) -> {{ "null" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }}, (token, consumer) -> nativeStart(storedContext.token(), storedOwner.borrow(), token, {{ loop.index0 }}, polyglueInput, polyglueInputBytes, consumer));
+{% set declared = operation.arguments | selectattr("type.cancellation") | list %}
+return polyglue.support.AsyncConsumer.start(storedContext, {{ declared[0].cpp_name if declared else "null" }}, (polyglueResult, polyglueResultBytes) -> {{ "null" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }}, (token, consumer) -> nativeStart(storedContext.token(), storedOwner.borrow(), token, {{ loop.index0 }}, polyglueInput, polyglueInputBytes, consumer));
 {% endset %}
-{% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list %}
+{% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list or profile.held(operation) %}
             // The runtime retains lent references when the operation starts, so the exchange releases them once the start returns.
             polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller();
 

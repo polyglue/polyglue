@@ -191,6 +191,9 @@ class JavaProfile(KotlinProfile):
         if native_type.c_name == "void":
             return "void"
 
+        if native_type.cancellation:
+            return "polyglue.support.CancellationToken"
+
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
             value = "java.lang.Void" if success.c_name == "void" else self.boxed(success)
@@ -394,11 +397,15 @@ class JavaProfile(KotlinProfile):
             decoder = "decodeText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "decodeBytes"
             return f"polyglue.support.Values.{decoder}(polyglue.support.Values.slot({references}, {offset}))"
 
-        # The exchange decides the ownership: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
         # A callback reaches only a Java implementation. A retained one is kept until the collector frees it, and any other is a lease for the call.
         if native_type.callback:
             return f"{self.binding(native_type)}.{'retain' if native_type.lifetime == 'retained' else 'lease'}({words}, {offset})"
 
+        # A token reaches a Java implementation lent for the call, and the implementation retains it to observe longer.
+        if native_type.cancellation:
+            return f"polyglue.support.CancellationToken.lease({words}, {offset})"
+
+        # The exchange decides the ownership: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
         if native_type.interface:
             return f"{self.binding(native_type)}.read({words}, {offset}, {exchange})"
 
@@ -455,11 +462,15 @@ class JavaProfile(KotlinProfile):
             encoded = f"polyglue.support.Values.encodeText({value}, {failure})" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else f"polyglue.support.Values.encodeBytes({value})"
             return f"{references}[{offset}] = {encoded};"
 
-        # The exchange decides the ownership: a caller lends a reference until the call returns, and an implementation transfers an owner token for its result.
+        # A Java caller lends its token for the call, and the runtime retains it when the operation keeps observing. The call's exchange holds the token until the call returns.
+        if native_type.cancellation:
+            return f"polyglue.support.Values.writeReference(polyglue.support.Values.require({value}).borrow(), {words}, {offset});"
+
         # A Java caller lends a lambda for the call, and native code retains it when its parameter keeps it.
         if native_type.callback:
             return f"polyglue.support.Values.writeReference({self.binding(native_type)}.lend({value}, {exchange}), {words}, {offset});"
 
+        # The exchange decides the ownership: a caller lends a reference until the call returns, and an implementation transfers an owner token for its result.
         if native_type.interface:
             return f"polyglue.support.Values.writeReference({self.binding(native_type)}.write({value}, {exchange}), {words}, {offset});"
 

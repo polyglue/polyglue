@@ -1,6 +1,8 @@
 #include <chrono>
+#include <polyglue/cancellation-source.hpp>
 #include <polyglue/service-registry.hpp>
 
+#include "cpp-clinic.hpp"
 #include "cpp-ledger.hpp"
 #include "cpp-packer.hpp"
 #include "cpp-refuge.hpp"
@@ -8,6 +10,10 @@
 
 std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string owner) {
     return std::make_shared<CppLedger>(std::move(owner));
+}
+
+std::shared_ptr<app::ledger::Clinic> app::ledger::Clinic::create() {
+    return Clinic::wrap(std::make_shared<CppClinic>());
 }
 
 std::shared_ptr<app::ledger::Packer> app::ledger::Packer::create() {
@@ -60,4 +66,18 @@ std::int32_t app::ledger::Checks::verifyCashier(std::shared_ptr<Cashier> cashier
     const auto refused = cashier->refund(-1);
     const bool values = charged.isSuccess() && charged.value() == 40 && !declined.isSuccess() && declined.error() == Decline::Expired;
     return values && refunded.isSuccess() && !refused.isSuccess() && refused.error() == "no such charge" ? 1 : 0;
+}
+
+// C++ lends a live token and then a cancelled one to a Java triage, which reads each during its call.
+std::int32_t app::ledger::Checks::verifyTriage(std::shared_ptr<Triage> triage) {
+    polyglue::CancellationSource source;
+    const auto live = triage->assess("rex", source.token());
+    source.cancel();
+
+    try {
+        (void)triage->assess("max", source.token());
+        return 0;
+    } catch (const polyglue::RuntimeError& error) {
+        return live == "seen rex" && error.status() == polyglue::Status::Cancelled ? 1 : 0;
+    }
 }

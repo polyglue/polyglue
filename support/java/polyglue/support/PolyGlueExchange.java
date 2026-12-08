@@ -7,7 +7,7 @@ import java.util.List;
 public final class PolyGlueExchange {
     private final boolean storedImplementation;
     private final List<PolyGlueProvider> storedLent = new ArrayList<>();
-    private final List<PolyGlueProvider> storedHeld = new ArrayList<>();
+    private final List<Object> storedHeld = new ArrayList<>();
 
     private PolyGlueExchange(boolean implementation) {
         storedImplementation = implementation;
@@ -30,8 +30,8 @@ public final class PolyGlueExchange {
         return storedLent;
     }
 
-    /** The references a caller lends from its arguments. Holding them keeps their owner words reachable until the call returns, so the collector cannot release them during the call. */
-    public List<PolyGlueProvider> held() {
+    /** The references, tokens and buffers a caller lends from its arguments. Holding them keeps their owner words reachable until the call returns, so the collector cannot release them during the call. */
+    public List<Object> held() {
         return storedHeld;
     }
 

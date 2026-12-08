@@ -105,6 +105,7 @@ interface Cashier +java {
 /// The checks only have static operations. They run on the C++ side.
 interface Checks +cpp {
     static verifyCashier(cashier: Cashier): int32;
+    static verifyTriage(triage: Triage): int32;
     static verifyClock(): int32;
     static verifyNotifier(notifier: Notifier): int32;
 }
@@ -235,4 +236,18 @@ interface Refuge +cpp {
     admit(name: string, barks: bool): Resident;
     describe(animal: Animal): string;
     greet(visitor: Visitor): string;
+}
+
+/// The clinic is implemented in C++, and Java passes it cancellation tokens.
+interface Clinic +cpp {
+    static create(): Clinic;
+    checkup(name: string, cancellation: CancellationToken): string;
+    async treat(name: string, cancellation: CancellationToken): string;
+    waiting(): bool;
+    drop(): void;
+}
+
+/// Java implements the triage, and C++ passes it a token it may cancel.
+interface Triage +java {
+    assess(name: string, cancellation: CancellationToken): string;
 }

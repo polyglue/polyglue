@@ -51,7 +51,7 @@ BUFFER_TARGETS = {"c", "cpp", "dart", "kotlin", "objc", "swift"}
 RECORD_BUFFER_TARGETS = {"c", "cpp", "kotlin", "objc", "swift"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
-CANCELLATION_TARGETS = {"c", "cpp", "dart", "kotlin", "objc", "swift", "wasm"}
+CANCELLATION_TARGETS = {"c", "cpp", "dart", "java", "kotlin", "objc", "swift", "wasm"}
 STREAM_TARGETS = {"c", "cpp", "dart", "kotlin", "swift", "wasm"}
 INHERITANCE_TARGETS = {"c", "cpp", "dart", "java", "kotlin", "objc", "swift", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.

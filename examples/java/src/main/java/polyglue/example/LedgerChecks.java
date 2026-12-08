@@ -19,6 +19,7 @@ import polyglue.example.ledger.Bank;
 import polyglue.example.ledger.Cashier;
 import polyglue.example.ledger.Basket;
 import polyglue.example.ledger.Checks;
+import polyglue.example.ledger.Clinic;
 import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Decline;
 import polyglue.example.ledger.Dog;
@@ -41,9 +42,12 @@ import polyglue.example.ledger.Sharing;
 import polyglue.example.ledger.Sorter;
 import polyglue.example.ledger.Statistics;
 import polyglue.example.ledger.Tier;
+import polyglue.example.ledger.Triage;
 import polyglue.example.ledger.Visitor;
 import polyglue.example.ledger.Volunteer;
 import polyglue.example.ledger.Vault;
+import polyglue.support.CancellationSource;
+import polyglue.support.CancellationToken;
 import polyglue.support.PolyGlueResult;
 import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
@@ -64,6 +68,7 @@ public final class LedgerChecks {
             verifyVariantsAndResults();
             verifyCallbacks();
             verifyInheritance();
+            verifyCancellation();
             verifyReferences();
             verifyRelease();
             verifyServices();
@@ -195,6 +200,44 @@ public final class LedgerChecks {
         check("Rex has 4 legs and is woof".equals(refuge.describe(dog)) && "Shelly has 4 legs and is quiet".equals(refuge.describe(turtle)), "C++ casts the animals Java passes back");
         check("hello Ana".equals(refuge.greet(new JavaVisitor("Ana"))), "A Java visitor reaches C++ as its base interface");
         check("thanks Bo for 6 hours".equals(refuge.greet(new JavaVolunteer("Bo"))), "C++ casts a Java volunteer passed as a visitor down to a volunteer");
+    }
+
+    // Java passes tokens to sync and async C++ calls, cancelling ends a waiting call, and a Java triage reads the tokens C++ lends it.
+    private static void verifyCancellation() throws InterruptedException, ExecutionException, TimeoutException {
+        Clinic clinic = Clinic.create();
+        CancellationSource source = new CancellationSource();
+        CancellationToken token = source.token();
+
+        check(!token.isCancelled() && "checked rex".equals(clinic.checkup("rex", token)), "A checkup sees a live token");
+        check("treated rex".equals(clinic.treat("rex", token).get(10, TimeUnit.SECONDS)), "An async call that finishes at once ignores its token");
+
+        CompletableFuture<String> slow = clinic.treat("slow", token);
+        check(clinic.waiting(), "The slow treatment waits");
+        source.cancel();
+        source.cancel();
+
+        try {
+            slow.get(10, TimeUnit.SECONDS);
+            throw new IllegalStateException("Expected the slow treatment to be cancelled");
+        } catch (ExecutionException error) {
+            check(error.getCause() instanceof PolyGlueRuntimeError failure && failure.status() == PolyGlueStatus.Cancelled, "Cancelling the declared token ends the slow treatment");
+        }
+
+        clinic.drop();
+        check(token.isCancelled() && status(() -> clinic.checkup("rex", token)) == PolyGlueStatus.Cancelled, "A cancelled token stops a call before it enters C++");
+
+        CancellationSource other = new CancellationSource();
+        CancellationToken kept = other.token();
+        other.release();
+        other.release();
+        check(!kept.isCancelled() && "checked max".equals(clinic.checkup("max", kept)), "Releasing a source never cancels its tokens");
+        check(status(other::cancel) == PolyGlueStatus.StaleHandle, "A released source is stale");
+
+        kept.release();
+        check(status(() -> clinic.checkup("max", kept)) == PolyGlueStatus.StaleHandle, "A released token is stale");
+        check(Checks.verifyTriage(new JavaTriage()) == 1, "A Java triage reads the tokens C++ lends it");
+        token.release();
+        source.release();
     }
 
     private static void verifyReferences() {
@@ -341,6 +384,13 @@ public final class LedgerChecks {
         @Override
         public int hours() {
             return 6;
+        }
+    }
+
+    private static final class JavaTriage implements Triage {
+        @Override
+        public String assess(String name, CancellationToken cancellation) {
+            return (cancellation.isCancelled() ? "late " : "seen ") + name;
         }
     }
 
