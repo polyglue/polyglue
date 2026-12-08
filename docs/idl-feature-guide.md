@@ -36,7 +36,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
-| [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
+| [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
@@ -2248,7 +2248,14 @@ match Payments.create().pay("4111"):
 
 `Success` and `Failure` come from `polyglue_support.success` and `polyglue_support.failure`. A Python implementation returns `Success(...)` or `Failure(...)`.
 
-🚫 Not generated yet for 🟪 C#.
+🟪 **C# · Pay With a Card**
+
+```csharp
+var paid = Payments.Create().Pay("4111");
+Console.WriteLine(paid.IsSuccess ? $"Paid {paid.Value}" : $"Refused: {paid.Error}");
+```
+
+A C# result is a `PolyGlueResult<T, E>` from the `PolyGlue` namespace, and a C# implementation returns `PolyGlueResult<T, E>.Success(...)` or `PolyGlueResult<T, E>.Failure(...)`. A `void` success is `PolyGlueUnit.Value`.
 
 ## 📅 Date, Time and Uuid
 

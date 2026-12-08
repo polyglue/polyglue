@@ -40,6 +40,7 @@ SUPPORT_TYPES = {
     "PolyGlueOperation",
     "PolyGlueOwner",
     "PolyGlueProvider",
+    "PolyGlueResult",
     "PolyGlueService",
     "PolyGlueServices",
     "PolyGlueSettlement",
@@ -47,6 +48,7 @@ SUPPORT_TYPES = {
     "PolyGlueTake",
     "PolyGlueTimestamp",
     "PolyGlueToken",
+    "PolyGlueUnit",
     "PolyGlueValues",
     "PolyGlueWords",
     "ServiceRegistry",
@@ -200,9 +202,9 @@ class CsharpProfile:
 
     # Records, optionals, collections and scalars cross anywhere. An interface reference crosses only as a direct argument or result.
     def check_value(self, native_type: NativeType, label: str, *, direct: bool = False) -> None:
-        elements = [item for item in (native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key, native_type.map_value) if item is not None]
+        elements = [item for item in (native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key, native_type.map_value, *native_type.result_arguments) if item is not None and item.c_name != "void"]
 
-        if elements:
+        if elements or native_type.result_arguments:
             for element in elements:
                 self.check_value(element, label)
 
@@ -221,14 +223,8 @@ class CsharpProfile:
 
             return
 
-        if native_type.record and not native_type.variant and not native_type.captures_providers and not native_type.captures_buffers:
-            return
-
-        if native_type.nominal or native_type.temporal or native_type.uuid or CsharpProfile.literal(native_type) or native_type.value_kind == "POLYGLUE_VALUE_BYTES":
-            return
-
-        described = "a Result" if native_type.result_arguments else f"type {native_type.cpp_name}"
-        raise self.unsupported(f"{label}: {described}")
+        # A variant fails as a declaration and a record holding a reference fails at its own field, and lowering rejects streams, buffers, tokens and weak references for C#, so only records and scalar values remain.
+        assert native_type.record or native_type.nominal or native_type.temporal or native_type.uuid or CsharpProfile.literal(native_type) or native_type.value_kind == "POLYGLUE_VALUE_BYTES", native_type.c_name
 
     @staticmethod
     def literal(native_type: NativeType) -> bool:
@@ -296,6 +292,10 @@ class CsharpProfile:
         if native_type.array_element is not None:
             return f"{self.type(native_type.array_element)}[]"
 
+        if native_type.result_arguments:
+            success, failure = (self.type(branch) if branch.c_name != "void" else "global::PolyGlue.PolyGlueUnit" for branch in native_type.result_arguments)
+            return f"global::PolyGlue.PolyGlueResult<{success}, {failure}>"
+
         if native_type.list_element is not None or native_type.record_element is not None:
             return f"global::System.Collections.Generic.IReadOnlyList<{self.type(native_type.list_element or native_type.record_element)}>"
 
@@ -351,6 +351,17 @@ class CsharpProfile:
         if native_type.array_element is not None:
             return f"{self.array_codec(native_type.array_element, values, offset, value)};"
 
+        # A Result crosses as its branch tag, 0 for a success and 1 for a failure, followed by the payload of that branch.
+        if native_type.result_arguments:
+            success, failure = native_type.result_arguments
+            branches = []
+
+            for tag, branch, member in ((0, success, "Value"), (1, failure, "Error")):
+                payload = "" if branch.c_name == "void" else " " + self.encode(branch, f"{value}.{member}", words, f"{offset} + 1", values, call, transfer)
+                branches.append(f"{{ {words}[{offset}] = {tag}UL;{payload} }}")
+
+            return f"global::System.ArgumentNullException.ThrowIfNull({value}); if ({value}.IsSuccess) {branches[0]} else {branches[1]}"
+
         if native_type.list_element is not None:
             writer = "WriteTexts" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "WriteBytes"
             return f"PolyGlueLists.{writer}({values}, {offset}, {value});"
@@ -396,6 +407,11 @@ class CsharpProfile:
         if native_type.array_element is not None:
             return self.array_codec(native_type.array_element, values, offset)
 
+        if native_type.result_arguments:
+            result = self.type(native_type)
+            success, failure = (("global::PolyGlue.PolyGlueUnit.Value" if branch.c_name == "void" else self.decode(branch, words, f"{offset} + 1", values, retain)) for branch in native_type.result_arguments)
+            return f"({words}[{offset}] switch {{ 0UL => {result}.Success({success}), 1UL => {result}.Failure({failure}), _ => throw new PolyGlueException(PolyGlueStatus.InvalidDescriptor) }})"
+
         if native_type.list_element is not None:
             reader = "ReadTexts" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "ReadBytes"
             return f"PolyGlueLists.{reader}({values}, {offset})"
@@ -434,7 +450,7 @@ class CsharpProfile:
     # Text, bytes and collections are references the constructor of a record rejects when null.
     @staticmethod
     def null_checked(native_type: NativeType) -> bool:
-        return native_type.optional_payload is None and bool(native_type.value_kind or CsharpProfile.collection(native_type))
+        return native_type.optional_payload is None and bool(native_type.value_kind or native_type.result_arguments or CsharpProfile.collection(native_type))
 
     @staticmethod
     def collection(native_type: NativeType) -> bool:

@@ -141,7 +141,6 @@ const Ratio: float64 = -0.0;
     ("source", "message"),
     [
         ("variant Shape { Circle: float64; Empty; }", "A variant is not available in C# yet"),
-        ("interface Box +cpp { due(): Result<int32, string>; }", "Operation Box.Due: a Result"),
         ("const Items: list<int32> = [1];", "Constant Items of a type other than bool"),
         ("callback Done(): void; interface Job +cpp { run(done: Done): void; }", "Callback Done"),
         ("interface Job +csharp { async run(): int32; }", "a C# implementation of an async operation"),

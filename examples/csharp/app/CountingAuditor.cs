@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Books;
+using PolyGlue;
 
 namespace LedgerChecks;
 
@@ -12,5 +13,11 @@ public sealed class CountingAuditor : Auditor
         var limits = new Dictionary<string, int>(budget.Limits) { ["csharp"] = 2 };
         var tags = new HashSet<string>(budget.Tags) { "csharp" };
         return new Budget([.. budget.Daily, 5], [.. budget.Paid, false], [.. budget.Rates, 1.5F], [.. budget.Kinds, Kind.Income], [.. budget.Payees, "csharp"], [.. budget.Receipts, new byte[] { 9 }], [.. budget.Amounts, new Amount(2, "EUR")], budget.Adjustments, tags, limits, [.. budget.Groups, new[] { "csharp" }]);
+    }
+
+    // A positive amount is approved, and anything else is refused as a business result.
+    public PolyGlueResult<string, Refusal> Approve(long cents)
+    {
+        return cents > 0 ? PolyGlueResult<string, Refusal>.Success($"approved {cents}") : PolyGlueResult<string, Refusal>.Failure(Refusal.Overdrawn);
     }
 }

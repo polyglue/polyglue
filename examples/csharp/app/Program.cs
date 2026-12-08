@@ -16,6 +16,7 @@ public static class Program
         VerifyLedger();
         VerifyCollections();
         VerifyTime();
+        VerifyResults();
         VerifyServices();
         VerifyCreated();
         await VerifyBankAsync();
@@ -97,6 +98,25 @@ public static class Program
 
         var late = Expect.Throws<PolyGlueException>(() => Ledger.Postpone(new Payment(id, DateOnly.MaxValue, posted, new PolyGlueDuration(0), null, new HashSet<Guid>())));
         Expect.True(late.Status == PolyGlueStatus.InvalidDescriptor, "A day after the year 9999 is rejected");
+    }
+
+    // A Result crosses as a return value, an argument, a record field and inside lists and optionals, and a C# implementation returns both branches.
+    private static void VerifyResults()
+    {
+        ServiceRegistry.Set<Auditor>(new CountingAuditor());
+        Expect.True(Ledger.Approve(5) == PolyGlueResult<string, Refusal>.Success("approved 5") && Ledger.Approve(0) == PolyGlueResult<string, Refusal>.Failure(Refusal.Overdrawn), "Both branches of a C# implementation reach C# through C++");
+        ServiceRegistry.Clear<Auditor>();
+        Expect.True(Ledger.Settle(PolyGlueResult<PolyGlueUnit, string>.Success(PolyGlueUnit.Value)) == "settled" && Ledger.Settle(PolyGlueResult<PolyGlueUnit, string>.Failure("no funds")) == "failed: no funds", "A Result argument crosses with a void success");
+
+        var reviewed = Ledger.Review(new Transfer(PolyGlueResult<string, Refusal>.Success("sent"), [PolyGlueResult<int, string>.Failure("first")], null));
+        Expect.True(reviewed.Outcome == PolyGlueResult<string, Refusal>.Failure(Refusal.Overdrawn) && reviewed.Pending == PolyGlueResult<PolyGlueUnit, Refusal>.Failure(Refusal.Closed), "Results in fields and optionals cross both ways");
+        Expect.True(reviewed.History.SequenceEqual([PolyGlueResult<int, string>.Failure("first"), PolyGlueResult<int, string>.Success(1), PolyGlueResult<int, string>.Failure("late")]), "A list of results crosses both ways");
+        Expect.True(Expect.Throws<InvalidOperationException>(() => _ = reviewed.Outcome.Value) is not null && reviewed.Outcome.Error == Refusal.Overdrawn, "A failure has an error and no value");
+
+        var again = Ledger.Review(reviewed);
+        Expect.True(again.Outcome.Value == "retry" && again.Pending is null, "A failed outcome turns into a success, and a pending result resolves");
+        var undeclared = Expect.Throws<PolyGlueException>(() => Ledger.Review(new Transfer(PolyGlueResult<string, Refusal>.Failure((Refusal)5), [], null)));
+        Expect.True(undeclared.Status == PolyGlueStatus.InvalidArgument, "An undeclared failure enum is rejected before it crosses");
     }
 
     // The IDL names the C# teller, so the first call from C++ creates it once, before C# ever uses its service.

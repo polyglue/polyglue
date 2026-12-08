@@ -56,6 +56,26 @@ app::ledger::Payment app::ledger::Ledger::postpone(Payment payment) {
     return payment;
 }
 
+// Asks the C# auditor, so a Result crosses from a C# implementation into C++ and on to the C# caller.
+polyglue::Result<std::string, app::ledger::Refusal> app::ledger::Ledger::approve(int64_t cents) {
+    return polyglue::ServiceRegistry::get<Auditor>()->approve(cents);
+}
+
+// Reads a Result argument, so both branches cross from C#, including the void success.
+std::string app::ledger::Ledger::settle(polyglue::Result<void, std::string> outcome) {
+    return outcome.isSuccess() ? "settled" : "failed: " + outcome.error();
+}
+
+// Turns the outcome around, appends to the history and resolves a pending result, so results inside records, lists and optionals cross both ways.
+app::ledger::Transfer app::ledger::Ledger::review(Transfer transfer) {
+    const auto outcome = transfer.outcome;
+    transfer.outcome = outcome.isSuccess() ? polyglue::Result<std::string, Refusal>::failure(Refusal::Overdrawn) : polyglue::Result<std::string, Refusal>::success("retry");
+    transfer.history.push_back(polyglue::Result<int32_t, std::string>::success(static_cast<int32_t>(transfer.history.size())));
+    transfer.history.push_back(polyglue::Result<int32_t, std::string>::failure("late"));
+    transfer.pending = transfer.pending.has_value() ? std::nullopt : std::optional{polyglue::Result<void, Refusal>::failure(Refusal::Closed)};
+    return transfer;
+}
+
 std::shared_ptr<app::ledger::Bank> app::ledger::Bank::create() {
     return Bank::wrap(std::make_shared<CppBank>());
 }

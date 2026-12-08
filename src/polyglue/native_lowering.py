@@ -47,7 +47,7 @@ from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
-RESULT_VALUE_TARGETS = {"c", "cpp", "python"}
+RESULT_VALUE_TARGETS = {"c", "cpp", "csharp", "python"}
 # Direct buffers cross on these targets. A DataRef nested in a record crosses on the targets in RECORD_BUFFER_TARGETS (section 12).
 BUFFER_TARGETS = {"c", "cpp", "dart", "java", "kotlin", "objc", "python", "swift"}
 RECORD_BUFFER_TARGETS = {"c", "cpp", "java", "kotlin", "objc", "swift"}
@@ -312,7 +312,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         for field in fields:
             # A Result field reuses the result codecs of the C ABI. Its layout comes before the record that embeds it.
             if (field.type.result_arguments or nested_result(field.type)) and target not in RESULT_VALUE_TARGETS:
-                raise unsupported("Result record fields currently require the C, C++ or Python target", entries[identity][0].span if identity in entries else source_span)
+                raise unsupported("Result record fields currently require the C, C++, C# or Python target", entries[identity][0].span if identity in entries else source_span)
 
             if field.type.result_arguments:
                 results[field.type.c_name] = field.type
@@ -803,7 +803,7 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         # A Result parameter reuses the result codecs of the C ABI, in synchronous and async operations alike.
         if any(argument.type.result_arguments for argument in arguments) and target not in RESULT_VALUE_TARGETS:
-            raise unsupported("Result parameters currently require the C, C++ or Python target", method.metadata.span)
+            raise unsupported("Result parameters currently require the C, C++, C# or Python target", method.metadata.span)
 
         # An overload without an explicit C name gets a stable C name derived from its argument types. C++ keeps real overloads whose mapped parameters differ.
         if method.name in overloaded and explicit_name(method.metadata, "c") is None:
@@ -834,7 +834,7 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         # A result inside an optional or a list reuses the result codecs of the C ABI.
         if any(nested_result(item) for item in (result, *(argument.type for argument in arguments))) and target not in RESULT_VALUE_TARGETS:
-            raise unsupported("Results inside optionals and lists currently require the C, C++ or Python target", method.metadata.span)
+            raise unsupported("Results inside optionals and lists currently require the C, C++, C# or Python target", method.metadata.span)
 
         weak = [weak_position(item, method.metadata.span) for item in (result, *(argument.type for argument in arguments))]
 
