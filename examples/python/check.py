@@ -1,13 +1,17 @@
+import datetime
 import gc
 import math
 import sys
+import uuid
 
-from atelier.api import DEFAULT_MOOD, LARGEST, MAX_CANVASES, NO_DISCOUNT, OPEN_ON_SUNDAY, SCALE, STAMP, WELCOME, Guest, Mood, Order, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
+from atelier.api import DEFAULT_MOOD, LARGEST, MAX_CANVASES, NO_DISCOUNT, OPEN_ON_SUNDAY, SCALE, STAMP, WELCOME, Booking, Guest, Mood, Order, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
 from atelier_app import PythonPrinter
 from framing.api import Frame
+from polyglue_support.duration import PolyGlueDuration
 from polyglue_support.error import PolyGlueError
 from polyglue_support.services import ServiceRegistry
 from polyglue_support.status import PolyGlueStatus
+from polyglue_support.timestamp import PolyGlueTimestamp
 
 
 class Check:
@@ -175,6 +179,32 @@ class AtelierChecks:
         Check.require(Studio.summarize(Order(canvas="sky", note="framed", count=MAX_CANVASES)) == "sky x12 calm framed", "Keyword arguments replace defaults in any order")
         Check.rejects(lambda: Order("sea"), "A record with defaults takes its fields by keyword")
 
+    # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
+    @staticmethod
+    def times() -> None:
+        booking_id = uuid.UUID("0123abcd-4567-89ef-0123-456789abcdef")
+        start = PolyGlueTimestamp.from_datetime(datetime.datetime(2026, 12, 7, 9, 30, tzinfo=datetime.timezone(datetime.timedelta(hours=-3))))
+        booking = Booking(id=booking_id, day=datetime.date(2024, 2, 28), start=start, length=PolyGlueDuration(1_500), reminder=None)
+        moved = Studio.postpone(booking)
+        Check.require(moved.id == booking_id and moved.day == datetime.date(2024, 2, 29), "A uuid keeps its bytes and a date moves one calendar day")
+        Check.require(moved.start == PolyGlueTimestamp(start.microseconds + 1) and moved.start.to_datetime() == datetime.datetime(2026, 12, 7, 12, 30, 0, 1, tzinfo=datetime.UTC), "An instant keeps its microseconds and reads back in UTC")
+        Check.require(moved.length == PolyGlueDuration(3_000) and moved.reminder == PolyGlueTimestamp(moved.start.microseconds - 3_600_000_000), "A duration keeps its nanoseconds and an optional instant crosses")
+
+        early = Studio.postpone(Booking(id=uuid.UUID(int=0), day=datetime.date(1, 1, 1), start=PolyGlueTimestamp(-(1 << 63) + 3_600_000_000), length=PolyGlueDuration(-7), reminder=None))
+        Check.require(early.day == datetime.date(1, 1, 2) and early.start == PolyGlueTimestamp(-(1 << 63) + 3_600_000_001) and early.length == PolyGlueDuration(-14), "The edges of each range cross exactly")
+        Check.fails(PolyGlueStatus.INVALID_DESCRIPTOR, lambda: Studio.postpone(Booking(id=booking_id, day=datetime.date.max, start=start, length=PolyGlueDuration(0), reminder=None)), "A day after the year 9999 is rejected")
+        Check.rejects(lambda: Studio.postpone(Booking(id=booking_id, day=datetime.datetime(2026, 1, 1), start=start, length=PolyGlueDuration(0), reminder=None)), "A datetime is not a calendar date")
+        Check.rejects(lambda: PolyGlueTimestamp.from_datetime(datetime.date(2026, 1, 1)), "A timestamp comes from a datetime")
+        Check.require(PolyGlueDuration.from_timedelta(datetime.timedelta(days=-1, microseconds=1)) == PolyGlueDuration(-86_399_999_999_000), "A negative timedelta converts exactly")
+
+        for action, message in ((lambda: PolyGlueTimestamp.from_datetime(datetime.datetime(2026, 1, 1)), "A naive datetime is not an instant"), (lambda: PolyGlueDuration(1_500).to_timedelta(), "A timedelta would round nanoseconds"), (lambda: PolyGlueDuration(1 << 63), "A duration stays in the 64-bit range")):
+            try:
+                action()
+            except ValueError:
+                continue
+
+            raise AssertionError(f"{message}: no ValueError")
+
     # The framing module compiles into the same app binary as atelier, so both reach C++ through one extension module.
     @staticmethod
     def modules() -> None:
@@ -191,6 +221,7 @@ class AtelierChecks:
         AtelierChecks.created()
         AtelierChecks.modules()
         AtelierChecks.constants()
+        AtelierChecks.times()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

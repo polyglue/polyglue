@@ -17,6 +17,8 @@ from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
+# A date and a uuid are Python's own types, and the exact wrappers of the support runtime hold an instant and a duration, whose range and precision datetime and timedelta do not cover.
+TEMPORAL_HINTS = {"date": "datetime.date", "timestamp": "polyglue_timestamp.PolyGlueTimestamp", "duration": "polyglue_duration.PolyGlueDuration"}
 INTEGERS = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", True), ("u", False)) for width in (8, 16, 32, 64)}
 FLOATS = {"float": 32, "double": 64}
 # The members every generated proxy has, so an operation cannot take one of these names.
@@ -133,7 +135,7 @@ class PythonProfile:
         if native_type.record:
             return
 
-        if native_type.boolean or native_type.float_width or native_type.nominal or native_type.c_name in INTEGERS:
+        if native_type.boolean or native_type.float_width or native_type.nominal or native_type.temporal or native_type.uuid or native_type.c_name in INTEGERS:
             return
 
         if native_type.value_kind in {"POLYGLUE_VALUE_UTF8", "POLYGLUE_VALUE_BYTES"} and native_type.list_element is None and native_type.array_element is None:
@@ -149,6 +151,15 @@ class PythonProfile:
 
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", message, self.span)
+
+    # The modules the type hints of the package name: datetime, uuid and the support wrappers of an instant and a duration.
+    @staticmethod
+    def hint_modules(plan: NativePlan) -> set[str]:
+        types = [field.type for record in plan.records for field in record.fields]
+        types.extend(item for interface in plan.interfaces for operation in (*interface.operations, *interface.statics) for item in (operation.result, *(argument.type for argument in operation.arguments)))
+        payloads = [native_type.optional_payload or native_type for native_type in types]
+        modules = {native_type.temporal for native_type in payloads if native_type.temporal}
+        return modules | ({"uuid"} if any(native_type.uuid for native_type in payloads) else set())
 
     # The Python literal of a declared default or constant.
     def default(self, field: NativeField) -> str:
@@ -201,6 +212,12 @@ class PythonProfile:
         if native_type.interface or native_type.record or native_type.nominal:
             return native_type.cpp_name
 
+        if native_type.temporal:
+            return TEMPORAL_HINTS[native_type.temporal]
+
+        if native_type.uuid:
+            return "uuid.UUID"
+
         return "int"
 
     def width(self, native_type: NativeType) -> int:
@@ -243,6 +260,12 @@ class PythonProfile:
         if native_type.nominal:
             return f"words[{offset}] = polyglue_write_{native_type.c_name}({value})"
 
+        if native_type.temporal:
+            return f"words[{offset}] = polyglue_words.Words.encode_{native_type.temporal}({value})"
+
+        if native_type.uuid:
+            return f"words[{offset} : {offset} + 2] = polyglue_words.Words.encode_uuid({value})"
+
         if native_type.record:
             return f"polyglue_write_{native_type.c_name}({value}, words, values, {offset})"
 
@@ -272,6 +295,12 @@ class PythonProfile:
 
         if native_type.nominal:
             return f"polyglue_read_{native_type.c_name}(words[{offset}])"
+
+        if native_type.temporal:
+            return f"polyglue_words.Words.decode_{native_type.temporal}(words[{offset}])"
+
+        if native_type.uuid:
+            return f"polyglue_words.Words.decode_uuid(words[{offset}], words[{offset} + 1])"
 
         if native_type.record:
             return f"polyglue_read_{native_type.c_name}(words, values, {offset})"

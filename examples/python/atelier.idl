@@ -74,6 +74,15 @@ record Order {
     note: string = "none";
 }
 
+/// A booking of the studio, which carries every date and time kind and a uuid.
+record Booking {
+    id: uuid;
+    day: date;
+    start: timestamp;
+    length: duration;
+    reminder: optional<timestamp>;
+}
+
 interface Studio +cpp {
     static create(prefix: string): Studio;
     static store(): Store;
@@ -82,6 +91,7 @@ interface Studio +cpp {
     static total(key: string): int64;
     static alive(): int32;
     static summarize(order: Order): string;
+    static postpone(booking: Booking): Booking;
     greet(name: string): string;
     echo(profile: Profile): Profile;
     describe(shape: Shape): string;

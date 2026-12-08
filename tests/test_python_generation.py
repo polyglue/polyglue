@@ -54,11 +54,15 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert '    @staticmethod\n    def create(prefix: str) -> "Studio":' in bindings
     assert 'raise TypeError("Studio is not implemented in Python, so Python cannot set its service")' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
-    assert "from .bindings import DEFAULT_MOOD, Engraver, Guest, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, OPEN_ON_SUNDAY, Order, Point, Printer, Profile, SCALE, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, STAMP, Store, Studio, WELCOME" in api
+    assert "from .bindings import Booking, DEFAULT_MOOD, Engraver, Guest, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, OPEN_ON_SUNDAY, Order, Point, Printer, Profile, SCALE, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, STAMP, Store, Studio, WELCOME" in api
 
     # Constants keep exact literals, and a record with defaults takes its fields by keyword because a dataclass cannot put a field without a default after one with a default.
     assert "# The most canvases one order may ask for.\nMAX_CANVASES: typing.Final[int] = 12" in bindings and 'WELCOME: typing.Final[str] = "Ol\u00e1, atelier"' in bindings
     assert 'STAMP: typing.Final[bytes] = b"\\x50\\x47\\xff"' in bindings and "NO_DISCOUNT: typing.Final[int | None] = None" in bindings and "OPEN_ON_SUNDAY: typing.Final[bool] = False" in bindings and 'DEFAULT_MOOD: typing.Final["Mood"] = Mood.BUSY' in bindings
+    # A date and a uuid are Python's own types, and an instant and a duration use the exact support wrappers.
+    assert "import datetime\n" in bindings and "import uuid\n" in bindings and "from polyglue_support import timestamp as polyglue_timestamp\n" in bindings and "from polyglue_support import duration as polyglue_duration\n" in bindings
+    assert "    id: uuid.UUID\n    day: datetime.date\n    start: polyglue_timestamp.PolyGlueTimestamp\n    length: polyglue_duration.PolyGlueDuration\n    reminder: polyglue_timestamp.PolyGlueTimestamp | None\n" in bindings
+    assert "words[offset + 0 : offset + 0 + 2] = polyglue_words.Words.encode_uuid(value.id)" in bindings and "day=polyglue_words.Words.decode_date(words[offset + 2])" in bindings
     assert '@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)\nclass Order:\n    canvas: str\n    count: int = 1\n    mood: "Mood" = Mood.CALM\n    note: str = "none"\n' in bindings
     assert "GuestProxy" not in api
 

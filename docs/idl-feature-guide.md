@@ -37,7 +37,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
+| [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
@@ -2226,6 +2226,7 @@ interface Delivery +cpp {
 | ☕ Java | `LocalDate` | `Instant` | `Duration` | `UUID` |
 | 🎯 Dart | `PolyGlueDate` | `PolyGlueTimestamp` | `PolyGlueDuration` | `PolyGlueUuid` |
 | 🟨 JS/TS | `PolyGlueDate` | `bigint` microseconds | `bigint` nanoseconds | canonical `string` |
+| 🐍 Python | `datetime.date` | `PolyGlueTimestamp` | `PolyGlueDuration` | `uuid.UUID` |
 
 🟦 **C++ · Implement the Delivery**
 
@@ -2292,9 +2293,16 @@ final arrival = Delivery.create().eta(PolyGlueTimestamp.fromDateTime(DateTime.no
 const arrival = Delivery.create().eta(BigInt(Date.now()) * 1000n, 1_800_000_000_000n);
 ```
 
+🐍 **Python · Estimate the Arrival**
+
+```python
+now = PolyGlueTimestamp.from_datetime(datetime.datetime.now(datetime.UTC))
+arrival = Delivery.create().eta(now, PolyGlueDuration.from_timedelta(datetime.timedelta(minutes=30)))
+```
+
 Values never round silently. A time finer than a microsecond or out of range fails with a typed error.
 
-🚫 Not generated yet for 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🟪 C#.
 
 ## 🔢 Constants
 

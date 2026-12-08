@@ -201,6 +201,10 @@ PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is 
 | `string` | `str` |
 | `bytes` | `bytes`. `bytearray` and `memoryview` are copied |
 | `optional<T>` | `T \| None` |
+| `date` | `datetime.date`. A `datetime` is rejected, because it names an instant |
+| `timestamp` | `polyglue_support.timestamp.PolyGlueTimestamp`, exact microseconds since 1970 in UTC. `from_datetime` takes an aware `datetime` and rejects a naive one, and `to_datetime` returns it in UTC |
+| `duration` | `polyglue_support.duration.PolyGlueDuration`, exact nanoseconds. `from_timedelta` converts a `timedelta`, and `to_timedelta` raises `ValueError` instead of rounding nanoseconds |
+| `uuid` | `uuid.UUID` |
 | `record` | Frozen dataclass with slots |
 | `enum` | `enum.Enum` with `SCREAMING_SNAKE_CASE` members |
 | `flags` | `enum.IntFlag` that rejects undeclared bits |
@@ -225,7 +229,7 @@ summary = Studio.summarize(Order(canvas="sea", count=MAX_CANVASES))
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Lists, arrays, sets and maps, `Result`, `uuid`, dates and times.
+- Lists, arrays, sets and maps and `Result`.
 - Async operations, callbacks and streams.
 - Interface inheritance, interface references inside records or optionals, cancellation tokens and weak references.
 - Modules that import other modules.

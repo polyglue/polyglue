@@ -18,11 +18,15 @@ return {{ profile.decode(operation.result, "0") }}
 {% endmacro %}
 {% macro signature(operation, receiver) %}{{ operation.cpp_name }}({% if receiver %}self{% if operation.arguments %}, {% endif %}{% endif %}{% for argument in operation.arguments %}{{ argument.cpp_name }}: {{ profile.type_hint(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %}) -> {{ profile.type_hint(operation.result) }}{% endmacro %}
 {% set provides = profile.provides(plan) %}
+{% set hinted = profile.hint_modules(plan) %}
 {% if provides %}
 import abc
 {% endif %}
 {% if plan.records %}
 import dataclasses
+{% endif %}
+{% if "date" in hinted %}
+import datetime
 {% endif %}
 {% if plan.enums %}
 import enum
@@ -31,6 +35,9 @@ import types
 {% if plan.constants %}
 import typing
 {% endif %}
+{% if "uuid" in hinted %}
+import uuid
+{% endif %}
 {% if provides %}
 from collections.abc import Callable
 {% endif %}
@@ -38,12 +45,18 @@ from collections.abc import Callable
 {% if notes.deprecates %}
 from polyglue_support import deprecation as polyglue_deprecation
 {% endif %}
+{% if "duration" in hinted %}
+from polyglue_support import duration as polyglue_duration
+{% endif %}
 from polyglue_support import error as polyglue_error
 from polyglue_support import exchange as polyglue_exchange
 from polyglue_support import native_binary as polyglue_native_binary
 from polyglue_support import native_slot as polyglue_native_slot
 from polyglue_support import reference as polyglue_reference
 from polyglue_support import status as polyglue_status
+{% if "timestamp" in hinted %}
+from polyglue_support import timestamp as polyglue_timestamp
+{% endif %}
 from polyglue_support import words as polyglue_words
 
 # The contract of the module this package was generated from. The app binary must link the glue of the same generation.

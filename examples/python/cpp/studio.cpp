@@ -1,3 +1,4 @@
+#include <chrono>
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
@@ -37,6 +38,16 @@ std::string atelier::Studio::engraving() {
 // Joins the fields of an order, so Python proves that its default values reach C++.
 std::string atelier::Studio::summarize(Order order) {
     return order.canvas + " x" + std::to_string(order.count) + (order.mood == Mood::Calm ? " calm " : " busy ") + order.note;
+}
+
+// Moves a booking one day, one microsecond and twice as long, keeps its id and sets the reminder one hour before the start, so Python proves each kind crosses both ways.
+atelier::Booking atelier::Studio::postpone(Booking booking) {
+    const auto day = std::chrono::sys_days{booking.day} + std::chrono::days{1};
+    booking.day = std::chrono::year_month_day{day};
+    booking.start += std::chrono::microseconds{1};
+    booking.length *= 2;
+    booking.reminder = booking.start - std::chrono::hours{1};
+    return booking;
 }
 
 int32_t atelier::Studio::alive() {

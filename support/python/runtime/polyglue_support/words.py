@@ -1,10 +1,16 @@
+import datetime
 import math
 import struct
+import uuid
 
+from polyglue_support.duration import PolyGlueDuration
 from polyglue_support.error import PolyGlueError
 from polyglue_support.status import PolyGlueStatus
+from polyglue_support.timestamp import PolyGlueTimestamp
 
 WORD_MASK = (1 << 64) - 1
+# The ordinal of 1970-01-01, so a date crosses as its days since the epoch.
+EPOCH_ORDINAL = datetime.date(1970, 1, 1).toordinal()
 
 
 # Converts Python values to the 64-bit words and byte slots the native glue reads, and back. A wrong type raises TypeError and a value out of range raises PolyGlueError, because typing never replaces boundary validation.
@@ -120,3 +126,55 @@ class Words:
             raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
 
         return word
+
+    # A datetime is also a date, but it names an instant, so only a plain date crosses as a calendar day.
+    @staticmethod
+    def encode_date(value: object) -> int:
+        if not isinstance(value, datetime.date) or isinstance(value, datetime.datetime):
+            raise TypeError(f"Expected date, got {type(value).__name__}")
+
+        return (value.toordinal() - EPOCH_ORDINAL) & WORD_MASK
+
+    # Native dates cover the years 1 to 9999, the same as Python's, so another day count is an invalid descriptor.
+    @staticmethod
+    def decode_date(word: int) -> datetime.date:
+        ordinal = Words.decode_integer(word, 64, True) + EPOCH_ORDINAL
+
+        if not datetime.date.min.toordinal() <= ordinal <= datetime.date.max.toordinal():
+            raise PolyGlueError(PolyGlueStatus.INVALID_DESCRIPTOR)
+
+        return datetime.date.fromordinal(ordinal)
+
+    @staticmethod
+    def encode_timestamp(value: object) -> int:
+        if not isinstance(value, PolyGlueTimestamp):
+            raise TypeError(f"Expected PolyGlueTimestamp, got {type(value).__name__}")
+
+        return value.microseconds & WORD_MASK
+
+    @staticmethod
+    def decode_timestamp(word: int) -> PolyGlueTimestamp:
+        return PolyGlueTimestamp(Words.decode_integer(word, 64, True))
+
+    @staticmethod
+    def encode_duration(value: object) -> int:
+        if not isinstance(value, PolyGlueDuration):
+            raise TypeError(f"Expected PolyGlueDuration, got {type(value).__name__}")
+
+        return value.nanoseconds & WORD_MASK
+
+    @staticmethod
+    def decode_duration(word: int) -> PolyGlueDuration:
+        return PolyGlueDuration(Words.decode_integer(word, 64, True))
+
+    # A uuid crosses as two words, bytes 0 to 7 and then 8 to 15, each most significant byte first.
+    @staticmethod
+    def encode_uuid(value: object) -> tuple[int, int]:
+        if not isinstance(value, uuid.UUID):
+            raise TypeError(f"Expected UUID, got {type(value).__name__}")
+
+        return value.int >> 64, value.int & WORD_MASK
+
+    @staticmethod
+    def decode_uuid(high: int, low: int) -> uuid.UUID:
+        return uuid.UUID(int=((high & WORD_MASK) << 64) | (low & WORD_MASK))
