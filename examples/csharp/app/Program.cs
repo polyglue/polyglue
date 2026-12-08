@@ -164,7 +164,7 @@ public static class Program
         scanned.Dispose();
         GC.Collect();
         GC.WaitForPendingFinalizers();
-        CSharpExchange.Scanned!.Write([4]);
+        Expect.True(await WrittenAlone(CSharpExchange.Scanned!), "The exchange owns its image alone once the caller and the provider glue release theirs");
 
         var ticks = new List<int>();
 
@@ -288,6 +288,25 @@ public static class Program
     }
 
     // C# reads C++ streams with await foreach, one item at a time, and a loop that stops early stops its producer.
+    // Completing an async call wakes the caller before the provider glue releases the owner the C# implementation transferred, so the release can follow the caller's dispose by a moment.
+    private static async Task<bool> WrittenAlone(PolyGlueData image)
+    {
+        for (var attempt = 0; attempt < 1000; attempt++)
+        {
+            try
+            {
+                image.Write([4]);
+                return true;
+            }
+            catch (PolyGlueException error) when (error.Status == PolyGlueStatus.InvalidState)
+            {
+                await Task.Delay(1);
+            }
+        }
+
+        return false;
+    }
+
     private static async Task VerifyStreams()
     {
         var ticker = Ticker.Create();
