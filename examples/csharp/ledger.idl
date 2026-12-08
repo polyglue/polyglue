@@ -81,6 +81,16 @@ record Budget {
     groups: list<list<string>>;
 }
 
+/// Scans receipt images in C++. It reads and writes the shared bytes C# lends in place and keeps a shared receipt.
+interface Scanner +cpp {
+    static create(): Scanner;
+    checksum(receipt: DataView): uint32;
+    invert(receipt: MutableDataView): void;
+    keep(receipt: DataRef): void;
+    kept(): DataRef;
+    blank(size: int32): DataRef;
+}
+
 /// Reports how far a task got. Returning false stops it.
 callback Progress(done: int32, total: int32): bool;
 

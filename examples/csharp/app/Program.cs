@@ -31,6 +31,7 @@ public static class Program
         VerifyConstants();
         VerifyImports();
         VerifyCallbacks();
+        VerifyBuffers();
         Console.WriteLine("C# ledger checks passed");
         return 0;
     }
@@ -268,6 +269,33 @@ public static class Program
         var stale = Expect.Throws<PolyGlueException>(() => CountingAuditor.Peeked!(1, 1));
         Expect.True(stale.Status == PolyGlueStatus.StaleHandle, "A scoped C++ function kept past its call is stale");
         ServiceRegistry.Clear<Auditor>();
+    }
+
+    // C++ reads and writes shared bytes in place, so a call copies nothing, and only filling and reading them from C# copies.
+    private static void VerifyBuffers()
+    {
+        var scanner = Scanner.Create();
+        var receipt = PolyGlueData.Copy([1, 2, 3, 250]);
+        var copies = PolyGlueData.CopyCount();
+        Expect.True(scanner.Checksum(receipt) == 256, "C++ reads a view of the shared bytes");
+        scanner.Invert(receipt);
+        Expect.True(PolyGlueData.CopyCount() == copies, "Views pass the shared bytes without a copy");
+        Expect.True(receipt.ToArray().SequenceEqual((byte[])[254, 253, 252, 5]), "C++ writes the shared bytes in place");
+
+        receipt.Write([9], 1);
+        var past = Expect.Throws<PolyGlueException>(() => receipt.Write([0, 0], 3));
+        Expect.True(past.Status == PolyGlueStatus.InvalidArgument, "A write past the end fails instead of being cut");
+        scanner.Keep(receipt.Slice(1, 2));
+        var kept = scanner.Kept();
+        Expect.True(kept.Size == 2 && kept.ToArray().SequenceEqual((byte[])[9, 252]), "A kept DataRef shares the bytes of its slice");
+        var shared = Expect.Throws<PolyGlueException>(() => receipt.Write([0]));
+        Expect.True(shared.Status == PolyGlueStatus.InvalidState, "Shared bytes are read-only while another owner holds them");
+
+        var blank = scanner.Blank(3);
+        Expect.True(blank.ToArray().SequenceEqual(new byte[3]), "C++ hands out new zero-filled storage");
+        blank.Dispose();
+        Expect.Throws<ObjectDisposedException>(() => _ = blank.Size);
+        Expect.Throws<ArgumentNullException>(() => scanner.Checksum(null!));
     }
 
     private static void VerifyImports()

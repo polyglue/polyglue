@@ -8,7 +8,7 @@ namespace PolyGlue;
 // The entry points of the native C# bridge, linked into the same native library as the generated glue.
 internal static unsafe partial class PolyGlueBridge
 {
-    internal const uint Abi = 5;
+    internal const uint Abi = 6;
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_abi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -33,6 +33,38 @@ internal static unsafe partial class PolyGlueBridge
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_provider_retain")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint ProviderRetain(PolyGlueToken* borrowed, PolyGlueToken* retained);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_allocate")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint DataAllocate(ulong size, PolyGlueToken* owner);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_copy")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint DataCopy(byte* data, ulong size, PolyGlueToken* owner);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_size")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint DataSize(PolyGlueToken* owner, ulong* size);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_slice")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint DataSlice(PolyGlueToken* owner, ulong offset, ulong length, PolyGlueToken* slice);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_read")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint DataRead(PolyGlueToken* owner, byte* destination, ulong size);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_write")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint DataWrite(PolyGlueToken* owner, ulong offset, byte* source, ulong size);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint DataRelease(PolyGlueToken* owner);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_copy_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial void DataCopyCount(ulong* copies, ulong* bytes);
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_values_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -5649,6 +5649,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: C# passes interface references inside lists, sets and maps in both directions, lending its own through the call and adopting or retaining received ones. `examples/csharp` checks a C++ list, a C# list and map and a list a C# auditor returns.
 - 2026-12-08: C# modules import other modules. Each module keeps its namespace, registers its service slots from its module initializer and reaches a dependency's codecs through its namespace. `examples/csharp` now has a `rates` module that `ledger` imports, built into one binary and one assembly.
 - 2026-12-08: C# callbacks are delegates in both directions, with scoped, retained and one-shot lifetimes. A scoped C++ function kept past its call fails with StaleHandle. `examples/csharp` covers them with a C++ `Scheduler` and the C# auditor.
+- 2026-12-08: C# callers share buffers through `PolyGlueData`, a public `IDisposable` over a `SafeHandle`. Views pass under scoped leases without a copy, and a returned `DataRef` is adopted. The C# bridge ABI is now 6. `examples/csharp` covers them with a C++ `Scanner`.
 
 #### Acceptance criteria
 

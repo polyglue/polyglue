@@ -13,6 +13,7 @@
 #include "cpp-accounts.hpp"
 #include "cpp-bank.hpp"
 #include "cpp-ledger.hpp"
+#include "cpp-scanner.hpp"
 #include "cpp-scheduler.hpp"
 
 std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string holder) {
@@ -240,6 +241,10 @@ std::string app::ledger::Ledger::roster(std::vector<std::shared_ptr<Account>> ac
 std::string app::ledger::Ledger::rosterTeam() {
     const auto team = polyglue::ServiceRegistry::get<Auditor>()->team(accounts());
     return roster(team, {});
+}
+
+std::shared_ptr<app::ledger::Scanner> app::ledger::Scanner::create() {
+    return std::make_shared<CppScanner>();
 }
 
 std::shared_ptr<app::ledger::Scheduler> app::ledger::Scheduler::create() {

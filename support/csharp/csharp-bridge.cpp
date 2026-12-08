@@ -1,14 +1,17 @@
 #include <polyglue/async.h>
 #include <polyglue/cancellation.h>
+#include <polyglue/data.h>
 #include <polyglue/error-details.h>
 #include <polyglue/service.h>
 
 #include <cstddef>
 #include <cstdlib>
+#include <cstring>
 #include <new>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/csharp-cancel-watch.hpp>
 #include <polyglue/csharp-host.hpp>
+#include <polyglue/data-lease.hpp>
 
 namespace polyglue::csharp {
 
@@ -35,7 +38,7 @@ class AsyncWatch {
 namespace csharp = polyglue::csharp;
 
 extern "C" POLYGLUE_CSHARP_EXPORT std::uint32_t POLYGLUE_CALL polyglue_csharp_abi() {
-    return 5;
+    return 6;
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Start start, csharp::Release release, csharp::Ready ready, csharp::Signal signal, csharp::Create create) {
@@ -218,4 +221,83 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
 extern "C" POLYGLUE_CSHARP_EXPORT void POLYGLUE_CALL polyglue_csharp_error_release(polyglue_error_details* details) {
     polyglue_error_details_destroy(details);
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_allocate(std::uint64_t size, polyglue_token* owner) {
+    if (owner == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    polyglue_token context{};
+    const auto status = polyglue_runtime_context(&context);
+    return status == POLYGLUE_OK ? polyglue_data_allocate(context, size, owner) : status;
+}
+
+// Copies bytes into new shared storage, a copy the runtime counts.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_copy(const std::uint8_t* data, std::uint64_t size, polyglue_token* owner) {
+    if (owner == nullptr || (data == nullptr && size != 0)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    polyglue_token context{};
+    const auto status = polyglue_runtime_context(&context);
+    return status == POLYGLUE_OK ? polyglue_data_copy(context, polyglue_bytes_view{data, size}, owner) : status;
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_size(const polyglue_token* owner, std::uint64_t* size) {
+    return owner == nullptr || size == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_data_size(*owner, size);
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_slice(const polyglue_token* owner, std::uint64_t offset, std::uint64_t length, polyglue_token* slice) {
+    return owner == nullptr || slice == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_data_slice(*owner, offset, length, slice);
+}
+
+// Copies the shared bytes out under a read lease into a destination of exactly their size.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_read(const polyglue_token* owner, std::uint8_t* destination, std::uint64_t size) {
+    if (owner == nullptr || (destination == nullptr && size != 0)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    // clang-format off
+    return polyglue::detail::DataLease::read(*owner, [destination, size](polyglue_bytes_view view) noexcept -> polyglue_status {
+        if (view.size != size) {
+            return POLYGLUE_INVALID_ARGUMENT;
+        }
+
+        if (size != 0) {
+            std::memcpy(destination, view.data, static_cast<std::size_t>(size));
+        }
+
+        return POLYGLUE_OK;
+    });
+    // clang-format on
+}
+
+// Copies bytes into the shared storage at an offset under a write lease. Bytes past the end fail instead of being cut.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_write(const polyglue_token* owner, std::uint64_t offset, const std::uint8_t* source, std::uint64_t size) {
+    if (owner == nullptr || (source == nullptr && size != 0)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    // clang-format off
+    return polyglue::detail::DataLease::write(*owner, [offset, source, size](polyglue_mutable_bytes_view view) noexcept -> polyglue_status {
+        if (offset > view.size || size > view.size - offset) {
+            return POLYGLUE_INVALID_ARGUMENT;
+        }
+
+        if (size != 0) {
+            std::memcpy(view.data + offset, source, static_cast<std::size_t>(size));
+        }
+
+        return POLYGLUE_OK;
+    });
+    // clang-format on
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT void POLYGLUE_CALL polyglue_csharp_data_copy_count(std::uint64_t* copies, std::uint64_t* bytes) {
+    polyglue_data_copy_count(copies, bytes);
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_data_release(const polyglue_token* owner) {
+    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_data_release(*owner);
 }

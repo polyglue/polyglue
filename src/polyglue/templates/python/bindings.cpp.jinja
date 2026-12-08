@@ -1,7 +1,7 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
 {% set packed = plan.lists or plan.record_lists or plan.keyed %}
 {% macro base_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
-{% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
+{% from "native-word-operations.cpp.jinja" import call_native, provide, decode_arguments %}
 {% from "native-async-provider.cpp.jinja" import provide_async with context %}
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
@@ -336,17 +336,7 @@ class Module {
 {% if output_width %}
         {{ operation.result.owned_name or operation.result.c_name }} value{};
 {% endif %}
-{% set views = operation.arguments | selectattr("type.scoped_view") | list %}
-{% if views %}
-        // A view borrows the storage of the PolyGlueData the Python caller lent, under a scoped lease that ends when the call returns.
-        const auto status = {% for arg in views %}{{ "return " if not loop.first }}polyglue::detail::DataLease::{{ "write" if arg.type.buffer == "mutable" else "read" }}(argument{{ operation.arguments.index(arg) + 1 }}, [&]({{ arg.type.c_name }} view{{ operation.arguments.index(arg) + 1 }}) noexcept {
-{{ "    " * (loop.index + 2) }}{% endfor %}return {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}{{ "view" if arg.type.scoped_view else "argument" }}{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
-{% for arg in views %}
-{{ "    " * (views | length - loop.index0 + 1) }}});
-{% endfor %}
-{% else %}
-        const auto status = {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
-{% endif %}
+{{ call_native(operation, receiver, output_width, "Python") | trim | indent(8, first=true) }}
 {% if output_width %}
 
         if (status != POLYGLUE_OK) {

@@ -3057,7 +3057,13 @@ final sum = PhotoEditor.create().checksum(PolyGlueData.copyOf(Uint8List.fromList
 total = PhotoEditor.create().checksum(PolyGlueData.copy(bytes([1, 2, 3])))
 ```
 
-🚫 Not generated yet for 🟨 JS/TS and 🟪 C#.
+🟪 **C# · Check a Photo**
+
+```csharp
+var total = PhotoEditor.Create().Checksum(PolyGlueData.Copy([1, 2, 3]));
+```
+
+🚫 Not generated yet for 🟨 JS/TS.
 
 ## 🔤 Custom Names
 

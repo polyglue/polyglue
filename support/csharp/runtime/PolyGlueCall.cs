@@ -9,7 +9,7 @@ namespace PolyGlue;
 // The words and byte values of one native call, and the references it lends. Disposing it ends the call's leases and releases what it bound.
 internal sealed unsafe class PolyGlueCall : IDisposable
 {
-    private readonly List<PolyGlueOwner> borrowed = new();
+    private readonly List<SafeHandle> borrowed = new();
     private readonly List<PolyGlueOwner> owned = new();
     private readonly List<PolyGlueCancellationLink> links = new();
     private bool disposed;
@@ -44,6 +44,16 @@ internal sealed unsafe class PolyGlueCall : IDisposable
     internal void Borrow(PolyGlueOwner owner, ulong* words, int offset)
     {
         *(PolyGlueToken*)(words + offset) = *Lease(owner);
+    }
+
+    // Lends shared bytes .NET owns for the call. Native code reads or writes them in place under a lease the glue opens.
+    internal void Lend(PolyGlueData data, ulong* words, int offset)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var added = false;
+        data.Handle.DangerousAddRef(ref added);
+        borrowed.Add(data.Handle);
+        *(PolyGlueToken*)(words + offset) = *data.Handle.Token;
     }
 
     // Lends a reference bound only for this call. It is released when the call ends.

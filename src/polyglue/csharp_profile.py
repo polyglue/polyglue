@@ -28,6 +28,8 @@ SUPPORT_TYPES = {
     "PolyGlueBridge",
     "PolyGlueBytesView",
     "PolyGlueCall",
+    "PolyGlueData",
+    "PolyGlueDataHandle",
     "PolyGlueCancellationLink",
     "PolyGlueCancellationObserver",
     "PolyGlueCodecs",
@@ -202,12 +204,33 @@ class CsharpProfile:
         for interface in plan.interfaces:
             self.check_inheritance(interface)
 
+            for operation in (*interface.operations, *interface.statics):
+                self.check_buffers(interface, operation)
+
         self.check_names(plan)
 
     # A C# interface can only extend C# interfaces, so C# implements a derived interface only when it can implement every interface it inherits.
     def check_inheritance(self, interface: NativeInterface) -> None:
         if self.provided(interface) and any(not self.provided(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"C# can implement {interface.cpp_name} only when it can also implement every interface it inherits", self.span)
+
+    # C# lends buffers to native implementations in synchronous calls and adopts a DataRef they return. A C# implementation would receive a view that must be revoked when its call returns, which is not implemented.
+    def check_buffers(self, interface: NativeInterface, operation: NativeOperation) -> None:
+        types = (operation.result, *(argument.type for argument in operation.arguments))
+
+        if not any(item.buffer or item.captures_buffers for item in types):
+            return
+
+        name = f"{interface.cpp_name}.{operation.cpp_name}"
+
+        if self.provided(interface) and operation in interface.operations:
+            raise SemanticError("NATIVE_UNSUPPORTED", f"C# cannot implement {name}, because receiving a buffer in C# is not available yet. Mark the interface with the language that implements it", self.span)
+
+        if operation.async_contract:
+            raise SemanticError("NATIVE_UNSUPPORTED", f"C# passes buffers only in synchronous operations, and {name} is async", self.span)
+
+        if any(item.captures_buffers and not item.buffer for item in types):
+            raise SemanticError("NATIVE_UNSUPPORTED", f"C# passes a buffer only directly, and {name} nests one in another value", self.span)
 
     # A variant case is a nested record named in PascalCase, such as Shape.Circle.
     @staticmethod
@@ -304,6 +327,10 @@ class CsharpProfile:
 
         if native_type.set_key is not None:
             return f"global::System.Collections.Generic.IReadOnlySet<{self.type(native_type.set_key)}>"
+
+        # A view borrows the bytes of a PolyGlueData the caller owns for the call, and a DataRef owns shared native bytes.
+        if native_type.buffer:
+            return "global::PolyGlue.PolyGlueData"
 
         if native_type.boolean:
             return "bool"
@@ -403,6 +430,9 @@ class CsharpProfile:
         if native_type.temporal:
             return f"{words}[{offset}] = PolyGlueWords.Encode{native_type.temporal.capitalize()}({value});"
 
+        if native_type.buffer:
+            return f"{call}.Lend({value}, {words}, {offset});"
+
         # A caller's .NET token is linked to a native source that the call lends.
         if native_type.cancellation:
             return f"{call}.Link({value}, {words}, {offset});"
@@ -467,6 +497,10 @@ class CsharpProfile:
 
         if native_type.uuid:
             return f"PolyGlueWords.DecodeUuid({words}, {offset})"
+
+        # C# only calls operations with buffers, so a DataRef it receives is an owner native code transferred to it.
+        if native_type.data_ref:
+            return f"global::PolyGlue.PolyGlueData.Adopt({words}, {offset})"
 
         # A caller takes over a reference a native call returned, and a C# implementation retains one lent for its call.
         if native_type.interface:

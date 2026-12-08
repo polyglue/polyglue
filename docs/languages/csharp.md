@@ -402,6 +402,41 @@ public sealed class CountingAuditor : Auditor
 }
 ```
 
+## Share Buffers
+
+`DataView`, `MutableDataView` and `DataRef` map to `PolyGlueData` from the `PolyGlue` namespace. It owns one reference to shared native bytes. A call lends the buffer, and C++ reads or writes the bytes in place without a copy. A returned `DataRef` is a new `PolyGlueData` that shares the same bytes.
+
+📄 **IDL · Describe a Receipt Scanner**
+
+```idl
+interface Scanner +cpp {
+    static create(): Scanner;
+    checksum(receipt: DataView): uint32;
+    invert(receipt: MutableDataView): void;
+    blank(size: int32): DataRef;
+}
+```
+
+🟪 **C# · Invert a Receipt Image**
+
+```csharp
+var scanner = Scanner.Create();
+var receipt = PolyGlueData.Copy([1, 2, 3, 250]);
+scanner.Invert(receipt);
+var inverted = receipt.ToArray();
+```
+
+`PolyGlueData.Copy()`, `ToArray()` and `Write()` are the only copies, and `PolyGlueData.CopyCount()` counts them. `Allocate(size)` makes zero-filled bytes and `Slice(offset, length)` shares a range. Bytes that another owner also holds, such as a `DataRef` that C++ kept, are read-only, and `Write()` fails with `PolyGlueStatus.InvalidState`.
+
+The collector releases the bytes when nothing uses the `PolyGlueData`. Call `Dispose()` to free a large buffer at once, for example after you upload a receipt. A buffer used after `Dispose()` throws `ObjectDisposedException`.
+
+🟪 **C# · Free the Buffer at the End of a Block**
+
+```csharp
+using var receipt = PolyGlueData.Copy(image);
+scanner.Invert(receipt);
+```
+
 ## Import Another Module
 
 A module can use the records, enums and interfaces of another module of the app. Every module keeps its own namespace, and all of them compile into one native library and one .NET assembly with one copy of the `support/csharp/runtime` folder.
@@ -450,4 +485,5 @@ Constants are members of a generated class named after the module, such as `Shop
 
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
-- Streams and buffers.
+- Streams.
+- C# implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.

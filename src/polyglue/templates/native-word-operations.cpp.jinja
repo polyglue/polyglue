@@ -12,6 +12,19 @@
 {{ read_value(arg.type, "argument" ~ loop.index, words, offset, "inputValues", "", "POLYGLUE_INVALID_ARGUMENT", jni=false, packed_lists=packed_lists) | trim | indent(4, first=true) }}
 {% endfor %}
 {% endmacro %}
+{% macro call_native(operation, receiver, output_width, language) %}
+{% set views = operation.arguments | selectattr("type.scoped_view") | list %}
+{% if views %}
+// A view borrows the storage of the buffer the {{ language }} caller lent, under a scoped lease that ends when the call returns.
+const auto status = {% for arg in views %}{{ "return " if not loop.first }}polyglue::detail::DataLease::{{ "write" if arg.type.buffer == "mutable" else "read" }}(argument{{ operation.arguments.index(arg) + 1 }}, [&]({{ arg.type.c_name }} view{{ operation.arguments.index(arg) + 1 }}) noexcept {
+{{ "    " * loop.index }}{% endfor %}return {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}{{ "view" if arg.type.scoped_view else "argument" }}{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
+{% for arg in views %}
+{{ "    " * (views | length - loop.index0 - 1) }}});
+{% endfor %}
+{% else %}
+const auto status = {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
+{% endif %}
+{% endmacro %}
 {% macro provide(operation, index, profile, backend, label, packed_lists=false, name=none) %}
 {% set input = profile.layout.field_width(operation.arguments) %}
 {% set output = profile.layout.width(operation.result) %}

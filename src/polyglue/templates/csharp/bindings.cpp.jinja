@@ -1,5 +1,5 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
-{% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
+{% from "native-word-operations.cpp.jinja" import call_native, provide, decode_arguments %}
 {% from "native-async-provider.cpp.jinja" import provide_async with context %}
 {% macro base_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% set packed = (plan.lists or plan.record_lists or plan.keyed) | length > 0 %}
@@ -15,6 +15,7 @@
 #include <polyglue/byte-values.hpp>
 #include <polyglue/csharp-observation.hpp>
 #include <polyglue/csharp-provider.hpp>
+#include <polyglue/data-lease.hpp>
 #include <polyglue/word-references.hpp>
 #include <utility>
 {% if packed %}
@@ -225,14 +226,14 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 {% else %}
     (void)result;
 {% endif %}
-    const auto status = {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
+{{ call_native(operation, receiver, output_width, "C#") | trim | indent(4, first=true) }}
 {% if output_width %}
 
     if (status != POLYGLUE_OK) {
         return status;
     }
 
-{% if operation.result.owned_name and not operation.result.interface %}
+{% if operation.result.owned_name and not operation.result.interface and not operation.result.data_ref %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});
 {% endif %}
