@@ -3,6 +3,9 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using PolyGlue;
+{% for imported in profile.imported_namespaces %}
+using {{ imported }};
+{% endfor %}
 
 namespace {{ profile.namespace }};
 

@@ -1,6 +1,11 @@
 #nullable enable
 
-namespace {{ profile.namespace }};
+{% if profile.imported_namespaces %}
+{% for imported in profile.imported_namespaces %}
+using {{ imported }};
+{% endfor %}
+
+{% endif %}namespace {{ profile.namespace }};
 
 {{ notes.doc(definition.type.c_name) }}{{ notes.deprecated(definition.type.c_name) }}{% if definition.flags %}[global::System.Flags]
 {% endif %}public enum {{ definition.type.cpp_name }} : {{ "uint" if definition.flags else "int" }}

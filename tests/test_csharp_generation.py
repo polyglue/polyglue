@@ -181,23 +181,41 @@ def test_csharp_rejects_colliding_names(tmp_path, source, settings, message):
     assert error.value.code == "CSHARP_NAME_COLLISION" and message in str(error.value)
 
 
-def test_csharp_rejects_imports_and_invalid_settings(tmp_path):
-    shared = tmp_path / "shared"
-    shared.mkdir()
-    (shared / "shared.idl").write_text("record Point { x: int32; }\n", encoding="utf-8")
-    (shared / "module.yaml").write_text("module: {name: shared}\nsources: [shared.idl]\ntargets:\n  csharp: {}\n", encoding="utf-8")
-    user = tmp_path / "user"
+def importing(path: Path, source: str, namespace: str) -> Path:
+    shared = path / "shared"
+    shared.mkdir(parents=True)
+    (shared / "shared.idl").write_text("enum Side { Left = 0, Right = 1 }\nrecord Point { x: int32; side: Side; }\n", encoding="utf-8")
+    (shared / "module.yaml").write_text("module: {name: shared}\nsources: [shared.idl]\ntargets:\n  cpp: {include_prefix: shared}\n  csharp: {namespace: Geometry}\n", encoding="utf-8")
+    user = path / "user"
     user.mkdir()
-    (user / "user.idl").write_text("import shared.Point;\nrecord Line { start: Point; }\n", encoding="utf-8")
-    (user / "module.yaml").write_text("module: {name: user}\nsources: [user.idl]\ndependencies:\n  shared: {path: ../shared/module.yaml}\ntargets:\n  csharp: {}\n", encoding="utf-8")
+    (user / "user.idl").write_text(source, encoding="utf-8")
+    (user / "module.yaml").write_text(f"module: {{name: user}}\nsources: [user.idl]\ndependencies:\n  shared: {{path: ../shared/module.yaml}}\ntargets:\n  csharp: {{namespace: {namespace}}}\n", encoding="utf-8")
+    return user / "module.yaml"
 
-    with pytest.raises(SemanticError) as imported:
-        Compiler.from_file(user / "module.yaml").generate("csharp", tmp_path / "out")
 
+# An importing module names the declarations of its dependencies through their namespace, and reaches their codecs there.
+def test_csharp_imports_reach_their_dependency_namespace(tmp_path):
+    config = importing(tmp_path, "import shared.{Point, Side};\nrecord Line { start: Point; sides: list<Side>; }\n", "Drawing")
+    Compiler.from_file(config).generate("csharp", tmp_path / "out")
+    codecs = (tmp_path / "out" / "csharp" / "PolyGlueCodecs.cs").read_text(encoding="utf-8")
+    line = (tmp_path / "out" / "csharp" / "Line.cs").read_text(encoding="utf-8")
+
+    assert "global::Geometry.PolyGlueCodecs.WritePoint(value.Start, words, offset + 0, values);" in codecs
+    assert "PolyGlueArrays.WriteWords<Side>(values, offset + 2, value.Sides, global::Geometry.PolyGlueCodecs.EncodeSide);" in codecs and "using Geometry;" in line
+
+
+@pytest.mark.parametrize(
+    ("source", "namespace", "message"), [("import shared.Point;\nrecord Line { start: Point; }\n", "Geometry", "uses the C# namespace Geometry of a module it imports"), ("import shared.Point;\nrecord Side { start: Point; }\n", "Drawing", "C# type name Side is also a type of a module that user imports")]
+)
+def test_csharp_rejects_names_an_import_would_hide(tmp_path, source, namespace, message):
+    with pytest.raises(SemanticError, match=message):
+        Compiler.from_file(importing(tmp_path, source, namespace)).generate("csharp", tmp_path / "out")
+
+
+def test_csharp_rejects_an_invalid_namespace(tmp_path):
     with pytest.raises(SemanticError) as namespace:
         Compiler.from_file(project(tmp_path / "bad", "record Point { x: int32; }", "{namespace: app.lower}")).generate("csharp", tmp_path / "bad-out")
 
-    assert "Importing another module is not available in C# yet" in str(imported.value)
     assert namespace.value.code == "CONFIG_VALUE"
 
 

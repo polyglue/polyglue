@@ -1,7 +1,12 @@
 {% from "csharp/signature.jinja" import parameters, arguments %}
 #nullable enable
 
-namespace {{ profile.namespace }};
+{% if profile.imported_namespaces %}
+{% for imported in profile.imported_namespaces %}
+using {{ imported }};
+{% endfor %}
+
+{% endif %}namespace {{ profile.namespace }};
 
 // Reaches an implementation of {{ interface.cpp_name }} in another language, or a C# one through native code. Disposing it releases the native reference.
 internal sealed class {{ interface.cpp_name }}Proxy : {{ interface.cpp_name }}, global::System.IDisposable

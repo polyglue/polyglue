@@ -1,6 +1,11 @@
 #nullable enable
 
-namespace {{ profile.namespace }};
+{% if profile.imported_namespaces %}
+{% for imported in profile.imported_namespaces %}
+using {{ imported }};
+{% endfor %}
+
+{% endif %}namespace {{ profile.namespace }};
 
 {% if record.type.variant %}
 {{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}public abstract record {{ record.type.cpp_name }}

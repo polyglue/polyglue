@@ -1,0 +1,9 @@
+module:
+  name: rates
+sources: [rates.idl]
+targets:
+  cpp:
+    namespace: app::rates
+    include_prefix: rates
+  csharp:
+    namespace: Forex

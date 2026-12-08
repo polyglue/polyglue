@@ -1,3 +1,5 @@
+import rates.{Rate, Quote, Converter, RateSource};
+
 /// Whether an entry adds money or takes it away.
 enum Kind {
     Income = 0,
@@ -209,6 +211,10 @@ interface Ledger +cpp {
     static accounts(): list<Account>;
     static roster(accounts: list<Account>, named: map<string, Account>): string;
     static rosterTeam(): string;
+    static spot(pair: string): Rate;
+    static convert(cents: int64, rate: Rate): int64;
+    static quotes(rates: list<Rate>): list<Quote>;
+    static ask(source: RateSource, pair: string): int32;
     holder(): string;
     add(entry: Entry): int32;
     total(): Amount;

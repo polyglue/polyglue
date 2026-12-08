@@ -1,33 +1,25 @@
 #nullable enable
 
-namespace PolyGlue;
+using PolyGlue;
+{% for imported in profile.imported_namespaces %}
+using {{ imported }};
+{% endfor %}
 
-// Maps each generated interface of this assembly to its service slot.
+namespace {{ profile.namespace }};
+
+// Registers the service slot of each generated interface of this module, and declares the C# implementations the IDL names, before any code of the assembly runs. Native code can then create one on its first call.
 internal static class PolyGlueServices
 {
-    internal static PolyGlueService<T>? Find<T>() where T : class
-    {
-{% for interface in plan.interfaces if not interface.pure_static %}
-        if (typeof(T) == typeof(global::{{ profile.namespace }}.{{ interface.cpp_name }}))
-        {
-            return (PolyGlueService<T>)(object)global::{{ profile.namespace }}.{{ interface.cpp_name }}Service.Instance;
-        }
-
-{% endfor %}
-        return null;
-    }
-{% set created = plan.interfaces | selectattr("implementation") | list %}
-{% if created %}
-
-    // Declares the C# implementations the IDL names before any code of the assembly runs, so native code can create one on its first call.
 #pragma warning disable CA2255 // A generated module initializer is the only place that runs before the first call from any language.
     [global::System.Runtime.CompilerServices.ModuleInitializer]
-    internal static void DeclareImplementations()
+    internal static void Register()
     {
-{% for interface in created %}
-        PolyGlueCreators.Declare("{{ interface.identity }}", "{{ interface.implementation }}", static () => ServiceRegistry.Set<global::{{ profile.namespace }}.{{ interface.cpp_name }}>(new global::{{ interface.implementation }}()));
+{% for interface in plan.interfaces if not interface.pure_static %}
+        PolyGlueSlot<{{ interface.cpp_name }}>.Service = {{ interface.cpp_name }}Service.Instance;
+{% endfor %}
+{% for interface in plan.interfaces if interface.implementation %}
+        PolyGlueCreators.Declare("{{ interface.identity }}", "{{ interface.implementation }}", static () => ServiceRegistry.Set<{{ interface.cpp_name }}>(new global::{{ interface.implementation }}()));
 {% endfor %}
     }
 #pragma warning restore CA2255
-{% endif %}
 }

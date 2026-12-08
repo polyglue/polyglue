@@ -41,6 +41,6 @@ public static class ServiceRegistry
 
     private static PolyGlueService<T> Service<T>() where T : class
     {
-        return PolyGlueServices.Find<T>() ?? throw new PolyGlueException(PolyGlueStatus.InvalidArgument);
+        return PolyGlueSlot<T>.Service ?? throw new PolyGlueException(PolyGlueStatus.InvalidArgument);
     }
 }

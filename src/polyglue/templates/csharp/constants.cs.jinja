@@ -1,6 +1,11 @@
 #nullable enable
 
-namespace {{ profile.namespace }};
+{% if profile.imported_namespaces %}
+{% for imported in profile.imported_namespaces %}
+using {{ imported }};
+{% endfor %}
+
+{% endif %}namespace {{ profile.namespace }};
 
 // The public constants of this module, with exact values.
 public static class {{ profile.constants }}

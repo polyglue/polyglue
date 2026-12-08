@@ -1,0 +1,25 @@
+// A second module of the app. It compiles into the same app binary as ledger, and ledger imports its declarations.
+
+/// How a rate is quoted.
+enum Quote {
+    Spot = 0,
+    Forward = 1,
+}
+
+/// An exchange rate between two currencies.
+record Rate {
+    pair: string;
+    basis: int32;
+    quote: Quote;
+}
+
+/// Converts amounts with a rate. C++ implements it, and every module creates one with Create().
+interface Converter +cpp {
+    static create(): Converter;
+    convert(cents: int64, rate: Rate): int64;
+}
+
+/// A source of rates that C++ or C# implements.
+interface RateSource +cpp +csharp {
+    current(pair: string): Rate;
+}

@@ -1,10 +1,12 @@
 import json
+from collections.abc import Mapping
 from itertools import count
 
 from jinja2 import Environment
 
 from polyglue.collection_value import CollectionValue, SourceValue
 from polyglue.csharp_packed_codec import CsharpPackedCodec
+from polyglue.imported_layouts import ImportedLayouts
 from polyglue.instance_naming import InstanceNaming
 from polyglue.name_words import NAME_WORDS
 from polyglue.native_contract import contract_words
@@ -48,6 +50,7 @@ SUPPORT_TYPES = {
     "PolyGlueReady",
     "PolyGlueResult",
     "PolyGlueService",
+    "PolyGlueSlot",
     "PolyGlueServices",
     "PolyGlueSettlement",
     "PolyGlueStatus",
@@ -149,18 +152,38 @@ KEYWORDS = {
 
 # C# reaches the C ABI through P/Invoke and one generated native glue library. Values cross as 64-bit words with byte slots for text and bytes, the protocol the Dart and WASM glue share.
 class CsharpProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, namespace: str | None = None, header: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, namespace: str | None = None, header: str | None = None, imports: "Mapping[tuple[str, ...], CsharpProfile] | None" = None) -> None:
+        imported = list((imports or {}).values())
         self.span = span
         self.header = header or f'"{module_file_stem(plan.module)}.h"'
         self.namespace = namespace or ".".join(CsharpProfile.pascal(part) for part in plan.module)
+        self.plan = plan
+        # A declaration of a dependency lives in the namespace of its own module. Every generated file imports those namespaces, and reaches a dependency's codecs through its namespace.
+        self.owners: dict[str, tuple[str, str]] = {c_name: owner for profile in imported for c_name, owner in profile.declarations().items()}
+        self.imported_namespaces = sorted({owner for owner, _ in self.owners.values()})
+        # The glue also reads and writes the values of every module this one imports, so it holds their word layouts once each.
+        self.imported_glue = [profile.glue for profile in imported]
+        self.glue = ImportedLayouts.merge(plan, self.imported_glue)
         self.contract = contract_words(plan)
         self.constants = "".join(CsharpProfile.pascal(part) for part in plan.module) + "Constants"
         self.contract_entry = f"polyglue_csharp_check_contract_{'_'.join(plan.module)}"
         self.aliases = InstanceNaming.alias_names(plan, "C#", span)
         self.validate(InstanceNaming.plan(plan, self.aliases))
-        self.layout = PackedListLayout(plan, span, "CSHARP")
+        self.layout = PackedListLayout(self.glue, span, "CSHARP")
         self.names = count()
         self.members = plan.enum_member_names
+
+    # The declarations this module and its dependencies define, by C name, each with the namespace that defines it and its C# name.
+    def declarations(self) -> dict[str, tuple[str, str]]:
+        plan = InstanceNaming.plan(self.plan, self.aliases)
+        own = [record.type for record in plan.records] + [definition.type for definition in plan.enums]
+        names = {native_type.c_name: native_type.cpp_name for native_type in own} | {interface.c_name: interface.cpp_name for interface in plan.interfaces}
+        return self.owners | {c_name: (self.namespace, name) for c_name, name in names.items()}
+
+    # The codecs of a record or an enum live in the module that declares it.
+    def codecs(self, native_type: NativeType) -> str:
+        owner = self.owners.get(native_type.c_name)
+        return "PolyGlueCodecs" if owner is None else f"global::{owner[0]}.PolyGlueCodecs"
 
     @staticmethod
     def pascal(text: str) -> str:
@@ -202,6 +225,11 @@ class CsharpProfile:
         helpers = [f"{interface.cpp_name}{suffix}" for interface in plan.interfaces for suffix in ("Binding", "Dispatcher", "Proxy", "Service")] + ([self.constants] if plan.constants else [])
 
         segments = set(self.namespace.split("."))
+        imported = {name for _, name in self.owners.values()}
+
+        # The generated helpers of a module, such as PolyGlueCodecs, live in its namespace, so two modules never share one.
+        if self.namespace in self.imported_namespaces:
+            raise SemanticError("CSHARP_NAME_COLLISION", f"Module {'.'.join(plan.module)} uses the C# namespace {self.namespace} of a module it imports. Set targets.csharp.namespace to another namespace", self.span)
 
         for name in types:
             # A type named like its namespace hides one of them from code that imports the namespace.
@@ -210,6 +238,10 @@ class CsharpProfile:
 
             if name in SUPPORT_TYPES or types.count(name) > 1 or name in helpers:
                 raise SemanticError("CSHARP_NAME_COLLISION", f"C# type name {name} collides with another generated or support type", self.span)
+
+            # Every file imports the namespaces of the dependencies, where a type of this module would hide the imported one.
+            if name in imported:
+                raise SemanticError("CSHARP_NAME_COLLISION", f"C# type name {name} is also a type of a module that {'.'.join(plan.module)} imports. Rename one of them with @csharp.name", self.span)
 
         for record in plan.records:
             for field in record.fields:
@@ -230,7 +262,8 @@ class CsharpProfile:
         def render(template: str, **context: object) -> bytes:
             return environment.get_template(f"csharp/{template}").render(profile=self, plan=plan, **context).encode("utf-8")
 
-        files = {f"{module_file_stem(plan.module)}-csharp.cpp": environment.get_template("csharp/bindings.cpp.jinja").render(profile=self, plan=glue).encode("utf-8")}
+        native = ImportedLayouts.merge(glue, self.imported_glue)
+        files = {f"{module_file_stem(plan.module)}-csharp.cpp": environment.get_template("csharp/bindings.cpp.jinja").render(profile=self, plan=native).encode("utf-8")}
 
         for record in plan.records:
             files[f"csharp/{record.type.cpp_name}.cs"] = render("record.cs.jinja", record=record)
@@ -394,10 +427,10 @@ class CsharpProfile:
             return f"{native_type.cpp_name}Binding.Lend({value}, {call}, {words}, {offset});"
 
         if native_type.record and native_type.captures_providers:
-            return f"PolyGlueCodecs.Write{native_type.cpp_name}({value}, {words}, {offset}, {values}, {'null' if transfer else call});"
+            return f"{self.codecs(native_type)}.Write{native_type.cpp_name}({value}, {words}, {offset}, {values}, {'null' if transfer else call});"
 
         if native_type.record or native_type.nominal:
-            return f"PolyGlueCodecs.Write{native_type.cpp_name}({value}, {words}, {offset}, {values});"
+            return f"{self.codecs(native_type)}.Write{native_type.cpp_name}({value}, {words}, {offset}, {values});"
 
         signed = INTEGERS[native_type.c_name][1]
         return f"{words}[{offset}] = PolyGlueWords.EncodeSigned({value});" if signed else f"{words}[{offset}] = (ulong){value};"
@@ -450,13 +483,13 @@ class CsharpProfile:
 
         if native_type.record and native_type.captures_providers:
             held = "retain" if dynamic else ("true" if retain else "false")
-            return f"PolyGlueCodecs.Read{native_type.cpp_name}({words}, {offset}, {values}, {held})"
+            return f"{self.codecs(native_type)}.Read{native_type.cpp_name}({words}, {offset}, {values}, {held})"
 
         if native_type.record:
-            return f"PolyGlueCodecs.Read{native_type.cpp_name}({words}, {offset}, {values})"
+            return f"{self.codecs(native_type)}.Read{native_type.cpp_name}({words}, {offset}, {values})"
 
         if native_type.nominal:
-            return f"PolyGlueCodecs.Read{native_type.cpp_name}({words}[{offset}])"
+            return f"{self.codecs(native_type)}.Read{native_type.cpp_name}({words}[{offset}])"
 
         return f"unchecked(({INTEGERS[native_type.c_name][0]}){words}[{offset}])"
 
@@ -494,7 +527,7 @@ class CsharpProfile:
         direction, item = ("Write", f", {value}") if value is not None else ("Read", "")
 
         if element.nominal:
-            codec = f"PolyGlueCodecs.{'Encode' if value is not None else 'Read'}{element.cpp_name}"
+            codec = f"{self.codecs(element)}.{'Encode' if value is not None else 'Read'}{element.cpp_name}"
             return f"PolyGlueArrays.{direction}Words<{element.cpp_name}>({values}, {offset}{item}, {codec})"
 
         if element.boolean:

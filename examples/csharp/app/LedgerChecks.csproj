@@ -8,13 +8,15 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- The generated bundle and the native library this check loads. -->
+    <!-- The generated bundles of both modules and the native library this check loads. -->
     <PolyGlueBundle Condition="'$(PolyGlueBundle)' == ''">$(MSBuildProjectDirectory)/../../../build/csharp-ledger/csharp</PolyGlueBundle>
     <PolyGlueNative Condition="'$(PolyGlueNative)' == ''">$(MSBuildProjectDirectory)/../../../build/csharp-ledger/native</PolyGlueNative>
+    <PolyGlueRatesBundle Condition="'$(PolyGlueRatesBundle)' == ''">$(MSBuildProjectDirectory)/../../../build/csharp-ledger/rates-csharp</PolyGlueRatesBundle>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Include="$(PolyGlueBundle)/csharp/**/*.cs" />
+    <Compile Include="$(PolyGlueRatesBundle)/csharp/**/*.cs" />
     <Compile Include="$(PolyGlueBundle)/support/csharp/runtime/*.cs" />
     <None Include="$(PolyGlueNative)/**/libledger_native.so;$(PolyGlueNative)/**/libledger_native.dylib;$(PolyGlueNative)/**/ledger_native.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>

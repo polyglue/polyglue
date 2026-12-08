@@ -148,9 +148,6 @@ class Compiler:
         naming = {name: dependency.naming[target] for name, dependency in manifests.items()} if target != "c" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming, dart_web=manifest.dart_web)
 
-        if target == "csharp" and plan.imports:
-            raise SemanticError("NATIVE_UNSUPPORTED", "Importing another module is not available in C# yet", span)
-
         cache: dict[tuple[str, ...], NativeDependency] = {}
 
         # A dependency is generated separately, so an importing module includes its header through the dependency's own include prefix.
@@ -169,8 +166,8 @@ class Compiler:
                 cache[name] = NativeDependency(dependency_plan, f"{swift_module}NativeABI", swift_module, inventory, checked)
                 return cache[name]
 
-            # The Python glue includes the C header of the C++ bundle, so a Python dependency publishes its header through the C++ prefix.
-            header_target = "cpp" if target == "python" else target
+            # The Python and C# glue include the C header of the C++ bundle, so their dependencies publish their headers through the C++ prefix.
+            header_target = "cpp" if target in {"python", "csharp"} else target
             prefix = manifests[name].include_prefixes.get(header_target)
 
             if prefix is None:
@@ -269,7 +266,13 @@ class Compiler:
             profile = ObjcProfile(plan, span, module=manifest.objc_module, prefix=manifest.objc_prefix, imports=objc_imports, header=self.native_header(manifest, target), swift_names=manifest.objc_swift_names, naming=manifest.naming["objc"])
 
         if target == "csharp":
-            profile = CsharpProfile(plan, span, namespace=manifest.csharp_namespace, header=self.c_include(manifest, target))
+            namespaces: dict[tuple[str, ...], CsharpProfile] = {}
+
+            # A dependency keeps its own namespace and glue, so the importing module refers to its declarations and codecs there, and its glue carries the dependency's word layouts. The cache holds a dependency before the modules that import it.
+            for name, item in cache.items():
+                namespaces[name] = CsharpProfile(item.plan, span, namespace=manifests[name].csharp_namespace, imports=dict(namespaces))
+
+            profile = CsharpProfile(plan, span, namespace=manifest.csharp_namespace, header=self.c_include(manifest, target), imports=namespaces)
 
         if target == "wasm":
             modules: dict[tuple[str, ...], WasmProfile] = {}

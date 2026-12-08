@@ -35,18 +35,20 @@ A type cannot have the same name as a part of its namespace, because C# code tha
 
 ## Build
 
-Generate both targets, then build the native library with CMake:
+The example app has two modules: `ledger` and `rates`, which `ledger` imports. Generate both targets of each module, then build the native library with CMake:
 
 💻 **Shell · Generate the Code and Build the Native Module**
 
 ```bash
-polyglue generate --target cpp --config examples/csharp/module.yaml --output build/csharp-ledger/cpp
-polyglue generate --target csharp --config examples/csharp/module.yaml --output build/csharp-ledger/csharp
-cmake -S examples/csharp/cpp -B build/csharp-ledger/native -DPOLYGLUE_CPP_BUNDLE=build/csharp-ledger/cpp -DPOLYGLUE_CSHARP_BUNDLE=build/csharp-ledger/csharp -DCMAKE_BUILD_TYPE=Release
+polyglue generate --config examples/csharp/polyglue.yaml --module ledger --target cpp --output build/csharp-ledger/cpp
+polyglue generate --config examples/csharp/polyglue.yaml --module ledger --target csharp --output build/csharp-ledger/csharp
+polyglue generate --config examples/csharp/polyglue.yaml --module rates --target cpp --output build/csharp-ledger/rates-cpp
+polyglue generate --config examples/csharp/polyglue.yaml --module rates --target csharp --output build/csharp-ledger/rates-csharp
+cmake -S examples/csharp/cpp -B build/csharp-ledger/native -DPOLYGLUE_CPP_BUNDLE=build/csharp-ledger/cpp -DPOLYGLUE_CSHARP_BUNDLE=build/csharp-ledger/csharp -DPOLYGLUE_RATES_CPP_BUNDLE=build/csharp-ledger/rates-cpp -DPOLYGLUE_RATES_CSHARP_BUNDLE=build/csharp-ledger/rates-csharp -DCMAKE_BUILD_TYPE=Release
 cmake --build build/csharp-ledger/native --config Release
 ```
 
-The [example CMake file](../../examples/csharp/cpp/CMakeLists.txt) shows the library: your C++ sources, `ledger.cpp` from the `cpp` bundle and `ledger-csharp.cpp` from the `csharp` bundle, linked with `polyglue::csharp`. Its name is the app binary name above, so the file is `libledger_native.so` on Linux, `libledger_native.dylib` on macOS and `ledger_native.dll` on Windows.
+The [example CMake file](../../examples/csharp/cpp/CMakeLists.txt) shows the library: your C++ sources, the C++ code of each `cpp` bundle and the glue file of each `csharp` bundle, such as `ledger-csharp.cpp`, linked with `polyglue::csharp`. Its name is the app binary name above, so the file is `libledger_native.so` on Linux, `libledger_native.dylib` on macOS and `ledger_native.dll` on Windows.
 
 When the file is missing, the first call and every later one throw `PolyGlueException` with `PolyGlueStatus.MissingBinary`, and the message names the file.
 
@@ -358,6 +360,42 @@ var quote = await ServiceRegistry.Get<Exchange>().QuoteAsync("BRL");
 
 The task can finish on any thread. A task that throws `PolyGlueException` fails the call with its status, a cancelled task fails it with `Cancelled`, and any other exception fails it with `ProviderFailed`. [CSharpExchange.cs](../../examples/csharp/app/CSharpExchange.cs) is the class the example checks.
 
+## Import Another Module
+
+A module can use the records, enums and interfaces of another module of the app. Every module keeps its own namespace, and all of them compile into one native library and one .NET assembly with one copy of the `support/csharp/runtime` folder.
+
+📄 **IDL · Use the Rates of Another Module**
+
+```idl
+import rates.{Rate, RateSource};
+
+interface Ledger +cpp {
+    static spot(pair: string): Rate;
+    static ask(source: RateSource, pair: string): int32;
+}
+```
+
+🟪 **C# · Implement the Imported Rate Source**
+
+```csharp
+public sealed class CSharpRateSource : RateSource
+{
+    public Rate Current(string pair)
+    {
+        return new Rate(pair, 5400, Quote.Forward);
+    }
+}
+```
+
+🟪 **C# · Use the Imported Types**
+
+```csharp
+var spot = Ledger.Spot("BRL/EUR");
+var basis = Ledger.Ask(new CSharpRateSource(), "USD/BRL");
+```
+
+The generated files of `ledger` import the `rates` namespace for you. Your own files add `using Forex;`, the namespace the [rates module](../../examples/csharp/rates/module.yaml) sets. Two modules cannot share a namespace, and a module cannot declare a type with the name of a type it imports. The generator reports `CSHARP_NAME_COLLISION` for both.
+
 ## Errors
 
 A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, such as `PolyGlueStatus.InvalidArgument`, and its message includes the details native code reported.
@@ -370,4 +408,4 @@ Constants are members of a generated class named after the module, such as `Shop
 
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
-- Callbacks, streams, buffers and imports from other modules.
+- Callbacks, streams and buffers.

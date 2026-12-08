@@ -1,7 +1,12 @@
 {% from "csharp/signature.jinja" import parameters, arguments %}
 #nullable enable
 
-namespace {{ profile.namespace }};
+{% if profile.imported_namespaces %}
+{% for imported in profile.imported_namespaces %}
+using {{ imported }};
+{% endfor %}
+
+{% endif %}namespace {{ profile.namespace }};
 
 {% if interface.pure_static %}
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public static class {{ interface.cpp_name }}

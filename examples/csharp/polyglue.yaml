@@ -1,0 +1,6 @@
+# The ledger app: two modules that compile into one app binary, ledger_native, and one .NET assembly.
+project:
+  name: ledger
+modules:
+  - module.yaml
+  - rates/module.yaml

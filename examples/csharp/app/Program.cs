@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Books;
+using Forex;
 using PolyGlue;
 
 namespace LedgerChecks;
@@ -28,6 +29,7 @@ public static class Program
         await VerifyBankAsync();
         await VerifyFactoriesAsync();
         VerifyConstants();
+        VerifyImports();
         Console.WriteLine("C# ledger checks passed");
         return 0;
     }
@@ -244,6 +246,15 @@ public static class Program
 
         var message = Ledger.VaultFailure();
         Expect.True(message == "Creating LedgerChecks.ClosedVault for ledger.Vault failed: The vault is sealed", $"A failed creation reports the constructor's message: {message}");
+    }
+
+    private static void VerifyImports()
+    {
+        var spot = Ledger.Spot("BRL/EUR");
+        Expect.True(spot == new Rate("BRL/EUR", 1800, Quote.Spot), "A record of an imported module reaches C#");
+        Expect.True(Ledger.Convert(10_000, spot) == 1800 && Converter.Create().Convert(20_000, spot) == 3600, "C# passes an imported record and calls an imported interface");
+        Expect.True(Ledger.Quotes([spot, new Rate("USD/BRL", 5400, Quote.Forward)]).SequenceEqual([Quote.Spot, Quote.Forward]), "Lists of imported records and enums cross both ways");
+        Expect.True(Ledger.Ask(new CSharpRateSource(), "USD/BRL") == 5400, "C++ calls a C# implementation of an imported interface");
     }
 
     private static void VerifyServices()

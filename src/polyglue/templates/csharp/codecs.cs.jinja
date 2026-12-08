@@ -1,6 +1,9 @@
 #nullable enable
 
 using PolyGlue;
+{% for imported in profile.imported_namespaces %}
+using {{ imported }};
+{% endfor %}
 
 namespace {{ profile.namespace }};
 

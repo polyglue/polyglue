@@ -241,6 +241,31 @@ std::string app::ledger::Ledger::rosterTeam() {
     return roster(team, {});
 }
 
+// Returns a record of the rates module, which ledger imports.
+app::rates::Rate app::ledger::Ledger::spot(std::string pair) {
+    return app::rates::Rate{std::move(pair), 1800, app::rates::Quote::Spot};
+}
+
+// Converts through the converter of the rates module.
+int64_t app::ledger::Ledger::convert(int64_t cents, app::rates::Rate rate) {
+    return app::rates::Converter::create()->convert(cents, std::move(rate));
+}
+
+std::vector<app::rates::Quote> app::ledger::Ledger::quotes(std::vector<app::rates::Rate> rates) {
+    std::vector<app::rates::Quote> quotes;
+
+    for (const auto& rate : rates) {
+        quotes.push_back(rate.quote);
+    }
+
+    return quotes;
+}
+
+// Asks a source of the rates module, which C# implements, for a rate.
+int32_t app::ledger::Ledger::ask(std::shared_ptr<app::rates::RateSource> source, std::string pair) {
+    return source->current(std::move(pair)).basis;
+}
+
 // Tells every observer of the clock slot, in any language, that the clock changed.
 void app::ledger::Ledger::announceClock() {
     polyglue::ServiceRegistry::notify<Clock>();

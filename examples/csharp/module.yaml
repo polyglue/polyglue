@@ -1,6 +1,8 @@
 module:
   name: ledger
 sources: [ledger.idl]
+dependencies:
+  rates: {path: rates/module.yaml}
 targets:
   cpp:
     namespace: app::ledger

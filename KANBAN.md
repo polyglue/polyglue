@@ -5647,6 +5647,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: C# implements async operations: a C# method returns a `Task`, and its `CancellationToken` is cancelled when the caller cancels, through the new `polyglue_async_execution_watch` runtime call, which `tests/native/async-races.cpp` checks on every stop path. `examples/csharp` checks results, failures and both kinds of cancellation through `CSharpExchange`.
 - 2026-12-08: C# observes service slots with `ServiceRegistry.Observe<T>`, which returns a disposable `ServiceChanges`, and notifies them with `ServiceRegistry.Notify<T>`. `examples/csharp` checks a set, a notify from C# and from C++, a clear and a disposed observation.
 - 2026-12-08: C# passes interface references inside lists, sets and maps in both directions, lending its own through the call and adopting or retaining received ones. `examples/csharp` checks a C++ list, a C# list and map and a list a C# auditor returns.
+- 2026-12-08: C# modules import other modules. Each module keeps its namespace, registers its service slots from its module initializer and reaches a dependency's codecs through its namespace. `examples/csharp` now has a `rates` module that `ledger` imports, built into one binary and one assembly.
 
 #### Acceptance criteria
 
