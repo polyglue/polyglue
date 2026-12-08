@@ -14,6 +14,14 @@
 {% endif %}
 {% endfor %}
     }
+{% set required = record.fields | selectattr("default", "none") | list %}
+{% if required | length < record.fields | length %}
+
+    /** Creates a {{ record.type.cpp_name }} with the defaults the IDL declares for {% for field in record.fields if field.default is not none %}{{ field.cpp_name }}{{ ", " if not loop.last }}{% endfor %}. */
+    public {{ record.type.cpp_name }}({{ profile.parameters(required) }}) {
+        this({{ profile.defaulted(record, members) }});
+    }
+{% endif %}
 {% for field in record.fields %}
 
 {{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    public {{ profile.type(field.type) }} {{ field.cpp_name }}() {

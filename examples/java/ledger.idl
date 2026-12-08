@@ -122,3 +122,30 @@ interface Statistics +cpp {
     tally(words: list<string>): map<string, uint32>;
     unique(values: set<int64>): set<int64>;
 }
+
+/// The public constants Java reads, with every literal kind it maps.
+const LOWEST: int64 = -9223372036854775808;
+const HIGHEST: uint64 = 18446744073709551615;
+const NEGATIVE_ZERO: float64 = -0.0;
+const SMALLEST: float32 = 1.0e-45;
+const GREETING: string = "Café";
+const FAVORITE: Tier = Tier.Gold;
+const SMALL: int8 = -128;
+const WIDE: uint32 = 4294967295;
+const WORDS: list<string> = ["one", "two"];
+const STEPS: list<uint8> = [0, 255];
+const LIMITS: array<int64> = [-9223372036854775808, 9223372036854775807];
+const SIGNATURE: bytes = [80, 0, 255];
+const RETRIES: optional<int16> = -3;
+const MISSING: optional<string> = null;
+
+/// A shopping basket whose declared defaults Java fills in through a shorter constructor.
+record Basket {
+    owner: string;
+    items: int32 = 1;
+    discount: optional<float32> = -0.0;
+    tier: Tier = Tier.Frozen;
+    tags: list<string> = ["new"];
+    sizes: array<uint16> = [1, 65535];
+    coupon: optional<int64> = null;
+}

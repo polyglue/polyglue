@@ -8,6 +8,7 @@ from polyglue.swift_profile import swift_identifier, swift_type
 
 WASM_ARRAY_TYPES = {"bool": "Uint8Array", "float32": "Float32Array", "float64": "Float64Array", "int64": "BigInt64Array", "uint64": "BigUint64Array"} | {f"{name}{width}": f"{prefix}{width}Array" for name, prefix in (("int", "Int"), ("uint", "Uint")) for width in (8, 16, 32)}
 KOTLIN_ARRAY_ELEMENTS = {"bool": "Boolean", "float32": "Float", "float64": "Double"} | {f"{prefix}int{width}": unsigned + name for prefix, unsigned in (("", ""), ("u", "U")) for width, name in ((8, "Byte"), (16, "Short"), (32, "Int"), (64, "Long"))}
+JAVA_ARRAY_TYPES = {"bool": "boolean", "int8_t": "byte", "int16_t": "short", "int32_t": "int", "int64_t": "long", "uint8_t": "short", "uint16_t": "int", "uint32_t": "long", "uint64_t": "java.math.BigInteger", "float": "float", "double": "double"}
 DART_ARRAY_TYPES = {"bool": "List<bool>", "int64": "List<BigInt>", "uint64": "List<BigInt>", "float32": "Float32List", "float64": "Float64List"} | {f"{prefix}{width}": f"{prefix.capitalize()}{width}List" for prefix in ("int", "uint") for width in (8, 16, 32)}
 
 
@@ -132,6 +133,69 @@ def kotlin_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
         return f"({payload}){suffix}"
 
     return f"{payload}{suffix}"
+
+
+# A Java literal for a default or constant. Unsigned values widen to the next signed type, uint64 is an exact BigInteger and floats keep their exact bits.
+def java_default(field: NativeField, members: dict[tuple[str, int], str], boxed: bool = False) -> str:
+    assert field.default is not None
+    payload = field.default.payload
+    native_type = field.type.optional_payload or field.type
+    boxed = boxed or field.type.optional_payload is not None
+
+    if payload is None:
+        return "null"
+
+    if isinstance(field.default, CollectionValue):
+        element = native_type.array_element or native_type.list_element
+        assert element is not None
+        listed = native_type.identity[0] == "list"
+        values = ", ".join(java_default(replace(field, type=element, default=value), members, listed) for value in payload)
+
+        if listed:
+            return f"java.util.List.of({values})"
+
+        return f"new {JAVA_ARRAY_TYPES.get(element.c_name, element.cpp_name)}[] {{{values}}}"
+
+    if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+        assert isinstance(payload, bytes)
+        values = ", ".join(f"(byte) {byte}" for byte in payload)
+        return f"new byte[] {{{values}}}"
+
+    if isinstance(payload, bytes):
+        utf16 = payload.decode("utf-8").encode("utf-16-be")
+        escaped = "".join(f"\\u{utf16[index : index + 2].hex()}" for index in range(0, len(utf16), 2))
+        return f'"{escaped}"'
+
+    if native_type.float_width == 32:
+        return f"Float.intBitsToFloat(0x{payload:08x})"
+
+    if native_type.float_width == 64:
+        return f"Double.longBitsToDouble(0x{payload:016x}L)"
+
+    if native_type.nominal:
+        return f"{native_type.cpp_name}.{members[native_type.c_name, payload]}"
+
+    if native_type.boolean:
+        return str(payload).lower()
+
+    if native_type.c_name == "uint64_t":
+        return f'new java.math.BigInteger("{payload}")'
+
+    # The negated literal of a signed minimum does not fit its own type in Java, so the minimum is named.
+    minimums = {"int32_t": ("Integer", -(1 << 31)), "int64_t": ("Long", -(1 << 63))}
+
+    if native_type.c_name in minimums and payload == minimums[native_type.c_name][1]:
+        return f"{minimums[native_type.c_name][0]}.MIN_VALUE"
+
+    if native_type.c_name in {"int64_t", "uint32_t"}:
+        return f"{payload}L"
+
+    # A narrow literal needs a cast, and a boxed one also needs its box, because Java does not box an int literal into a Byte or a Short.
+    if native_type.c_name in {"int8_t", "int16_t", "uint8_t"}:
+        primitive = "byte" if native_type.c_name == "int8_t" else "short"
+        return f"({'Byte' if primitive == 'byte' else 'Short'}) ({primitive}) {payload}" if boxed else f"({primitive}) {payload}"
+
+    return str(payload)
 
 
 def wasm_default(field: NativeField) -> str:

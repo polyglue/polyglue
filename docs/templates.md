@@ -161,12 +161,13 @@ Every template can also use these helpers:
 | `dart/web/bindings.dart.jinja` | `dart` | One file per module with `targets.dart.web` | `plan`, `web` |
 | `dart/web/interface.dart.jinja` | `dart` | One file per interface with `targets.dart.web` | `interface`, `profile`, `web` |
 | `java/binding.java.jinja` | `java` | One file per interface | `interface`, `profile` |
-| `java/codecs.java.jinja` | `java` | One file per module with records or optionals | `plan`, `profile` |
+| `java/codecs.java.jinja` | `java` | One file per module with records, optionals, arrays, lists, sets or maps | `plan`, `profile` |
+| `java/constants.java.jinja` | `java` | One file per module with constants | `members`, `plan`, `profile` |
 | `java/enum.java.jinja` | `java` | One file per enum | `definition`, `profile` |
 | `java/flags.java.jinja` | `java` | One file per flags type | `definition`, `profile` |
 | `java/interface.java.jinja` | `java` | One file per interface | `interface`, `profile` |
 | `java/package.java.jinja` | `java` | Partial | The including template's variables |
-| `java/record.java.jinja` | `java` | One file per record | `profile`, `record` |
+| `java/record.java.jinja` | `java` | One file per record | `members`, `profile`, `record` |
 | `kotlin/alias.kt.jinja` | `kotlin` | One file per `specialize` name | `alias`, `profile` |
 | `kotlin/arrays.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/async-consumer.cpp.jinja` | `kotlin` | Partial | The including template's variables |

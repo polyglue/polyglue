@@ -2,9 +2,12 @@ from jinja2 import Environment
 
 from polyglue.instance_naming import InstanceNaming
 from polyglue.kotlin_profile import JAVA_TIME_SDK, KotlinProfile
+from polyglue.native_defaults import java_default
+from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
 from polyglue.native_names import camel_from_snake, module_file_stem
 from polyglue.native_plan import NativePlan
+from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
@@ -64,9 +67,6 @@ class JavaProfile(KotlinProfile):
     # The first Java backend covers values, interfaces and service slots. The other declarations fail before any output instead of producing code that cannot compile.
     @staticmethod
     def check_plan(plan: NativePlan, span: SourceSpan) -> None:
-        if plan.constants:
-            raise SemanticError("NATIVE_UNSUPPORTED", "Java constants are not implemented yet", span)
-
         if plan.aliases:
             raise SemanticError("NATIVE_UNSUPPORTED", "Java specialization aliases are not implemented yet", span)
 
@@ -75,9 +75,6 @@ class JavaProfile(KotlinProfile):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Java variants such as {record.type.cpp_name} are not implemented yet", span)
 
             for field in record.fields:
-                if field.default is not None:
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"Java has no default arguments, and field defaults such as {record.type.cpp_name}.{field.cpp_name} are not implemented yet", span)
-
                 JavaProfile.check_type(field.type, f"{record.type.cpp_name}.{field.cpp_name}", span)
 
         for interface in plan.interfaces:
@@ -155,6 +152,7 @@ class JavaProfile(KotlinProfile):
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         plan = InstanceNaming.plan(plan)
         directory = "java/" + self.package.replace(".", "/")
+        members = plan.enum_member_names
         files = {f"{module_file_stem(plan.module)}-java.cpp": environment.get_template("kotlin/bindings.cpp.jinja").render(plan=plan, profile=self).encode("utf-8")}
 
         for definition in plan.enums:
@@ -162,7 +160,10 @@ class JavaProfile(KotlinProfile):
             files[f"{directory}/{definition.type.cpp_name}.java"] = template.render(definition=definition, profile=self).encode("utf-8")
 
         for record in plan.records:
-            files[f"{directory}/{record.type.cpp_name}.java"] = environment.get_template("java/record.java.jinja").render(record=record, profile=self).encode("utf-8")
+            files[f"{directory}/{record.type.cpp_name}.java"] = environment.get_template("java/record.java.jinja").render(record=record, profile=self, members=members).encode("utf-8")
+
+        if plan.constants:
+            files[f"{directory}/{self.constants}.java"] = environment.get_template("java/constants.java.jinja").render(plan=plan, profile=self, members=members).encode("utf-8")
 
         if plan.records or plan.optionals or plan.arrays or plan.keyed or self.record_lists(plan):
             files[f"{directory}/PolyGlueCodecs.java"] = environment.get_template("java/codecs.java.jinja").render(plan=plan, profile=self).encode("utf-8")
@@ -251,6 +252,21 @@ class JavaProfile(KotlinProfile):
             return f"{element.cpp_name}.{conversion}(buffer.getInt())"
 
         return ARRAY_GETS[element.c_name]
+
+    # A constant's Java value. Bytes and arrays are built anew on every read, and a list is immutable.
+    @staticmethod
+    def constant(constant: NativeField, members: dict[tuple[str, int], str]) -> str:
+        return java_default(constant, members)
+
+    # An array or bytes constant is a method, so Java names it in camelCase.
+    @staticmethod
+    def constant_method(constant: NativeField) -> str:
+        return camel_from_snake(constant.cpp_name.lower())
+
+    # The arguments a record's shorter constructor passes to the full one: each field without a default, or the default it declares.
+    @staticmethod
+    def defaulted(record: NativeRecord, members: dict[tuple[str, int], str]) -> str:
+        return ", ".join(field.cpp_name if field.default is None else java_default(field, members) for field in record.fields)
 
     # Java checks every packed value it writes, including the range of an unsigned array element, so any byte slot gives its codec the status of invalid input.
     def needs_failure_status(self, native_type: NativeType) -> bool:

@@ -38,7 +38,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 |
 | [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | ✅ |
+| [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
@@ -2318,6 +2318,12 @@ int32_t limit = ShopMaxCartItems;
 val limit = MAX_CART_ITEMS
 ```
 
+☕ **Java · Read a Constant**
+
+```java
+int limit = ShopConstants.MAX_CART_ITEMS;
+```
+
 🎯 **Dart · Read a Constant**
 
 ```dart
@@ -2336,7 +2342,7 @@ const limit = MAX_CART_ITEMS;
 var limit = ShopConstants.MaxCartItems;
 ```
 
-🚫 Not generated yet for ☕ Java and 🐍 Python.
+🚫 Not generated yet for 🐍 Python.
 
 ## 📣 Callbacks
 

@@ -149,10 +149,8 @@ def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(t
 @pytest.mark.parametrize(
     ("source", "message"),
     [
-        ("const Limit: int32 = 1;", "Java constants"),
         ("record Box<T> { value: T; } specialize Box<int32> as IntBox;", "Java specialization aliases"),
         ("variant Shape { Dot; }", "Java variants"),
-        ("record Point { x: int32 = 1; }", "field defaults"),
         ("interface Shelf +cpp { size(): int32; } interface Store +cpp { load(): list<Shelf>; }", "Java containers of references"),
         ("interface Store +cpp { load(): Result<int32, int32>; }", "Java containers of references"),
         ("callback Done(value: int32): void;", "Java callbacks such as Done"),
@@ -242,3 +240,18 @@ def test_java_generates_sets_and_maps(tmp_path):
     assert "return storedTags;" in stock and "return polyglue.support.ValueLists.copy(storedPictures);" in stock
     assert "if (entry.getKey() == null) {" in codecs and "if (entry.getKey() == null || entry.getValue() == null) {" in codecs
     assert "if (entries.containsKey(key)) {" in codecs and "if (!items.add(" in codecs
+
+
+# Constants are a final class of static fields, an array or bytes constant is a method that returns a new copy, and a record with defaults gains a constructor without the defaulted fields.
+def test_java_generates_constants_and_field_defaults(tmp_path):
+    source = 'enum Tier { Basic = 0, Gold = 1, } const LOWEST: int32 = -2147483648; const SMALL: optional<int16> = 7; const BIG: optional<uint64> = 5; const FLAGS: list<bool> = [true]; const RATES: array<float32> = [0.5]; const DAYS: list<uint32> = [1]; const SIGNATURE: bytes = [255]; const NAME: string = "é"; const MISSING: optional<string> = null; const RATIO: float64 = 1.5; const COUNT: int32 = 3; const TINY: list<int8> = [-1]; record Basket { owner: string; items: uint8 = 2; tier: optional<Tier> = Tier.Gold; }'
+    output, _ = generate(tmp_path, source)
+    constants = (output / "java/app/ledger/LedgerConstants.java").read_text(encoding="utf-8")
+    basket = (output / "java/app/ledger/Basket.java").read_text(encoding="utf-8")
+
+    assert "public static final int LOWEST = Integer.MIN_VALUE;" in constants and "public static final java.lang.Short SMALL = (Short) (short) 7;" in constants
+    assert 'public static final java.math.BigInteger BIG = new java.math.BigInteger("5");' in constants and "java.util.List.of(true)" in constants and "java.util.List.of(1L)" in constants
+    assert "public static float[] rates() {" in constants and "return new float[] {Float.intBitsToFloat(0x3f000000)};" in constants and "return new byte[] {(byte) 255};" in constants
+    assert 'public static final java.lang.String NAME = "\\u00e9";' in constants and "public static final java.lang.String MISSING = null;" in constants and "Double.longBitsToDouble(0x3ff8000000000000L)" in constants
+    assert "public static final int COUNT = 3;" in constants and "java.util.List.of((Byte) (byte) -1)" in constants
+    assert "public Basket(java.lang.String owner) {" in basket and "this(owner, (short) 2, Tier.Gold);" in basket

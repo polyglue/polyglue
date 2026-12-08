@@ -87,6 +87,27 @@ The JNI support defines `JNI_OnLoad`. If your library defines its own, set the C
 
 A value outside its range, such as `uint8` 256, an instant finer than a microsecond or a string with an unpaired surrogate, fails with `PolyGlueRuntimeError` before it crosses.
 
+## Constants and Defaults
+
+The constants of a module are `public static final` fields of one class named after the module, such as `ShopConstants.MAX_CART_ITEMS`. Arrays and `bytes` can be changed in Java, so an array or `bytes` constant is a method, such as `ShopConstants.limits()`, that returns a new copy on every call.
+
+Java has no default arguments. A record whose fields declare defaults gets a second constructor that takes only the fields without a default and fills in the rest:
+
+📄 **IDL · Describe a Basket**
+
+```idl
+record Basket {
+    owner: string;
+    items: int32 = 1;
+}
+```
+
+☕ **Java · Create a Basket With Its Defaults**
+
+```java
+Basket basket = new Basket("Ana");
+```
+
 ## Call C++
 
 An interface that only C++ implements, marked `+cpp`, is an abstract class in Java. Java cannot subclass it, and its static operations are static methods.
@@ -231,9 +252,8 @@ A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStat
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- `Result`, variants and constants.
+- `Result` and variants.
 - Lists, sets and maps that hold interface references or buffers.
-- Record field defaults, because Java has no default arguments.
 - Callbacks, streams, buffers, `WeakRef` and `CancellationToken`.
 - Interface inheritance, generic specialization aliases and imports from other modules.
 - References to interfaces with async operations that Java implements. An interface Java only calls crosses as a reference.

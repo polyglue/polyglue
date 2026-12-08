@@ -5506,6 +5506,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 - 2026-12-07: Java generates scalar arrays as Java arrays and lists of scalars, enums, flags, text, bytes, records and nested lists as unmodifiable lists, proven by the `Statistics` checks of `examples/java` in the Java workflow. Lists of interface references or buffers remain.
 - 2026-12-07: Java generates sets and maps as unmodifiable `java.util.Set` and `java.util.Map` values, with keys native code repeats rejected, proven by the `Inventory` checks of `examples/java` in the Java workflow. Sets and maps of interface references or buffers remain.
+- 2026-12-07: Java generates public constants, including optional and `bytes` ones, in one constants class and record field defaults through a shorter constructor, proven by `examples/java` in the Java workflow.
 
 #### Acceptance criteria
 

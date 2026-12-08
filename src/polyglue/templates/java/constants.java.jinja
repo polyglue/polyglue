@@ -1,0 +1,18 @@
+{% include "java/package.java.jinja" %}
+
+/** The public constants of the {{ plan.module | join(".") }} module. */
+public final class {{ profile.constants }} {
+    private {{ profile.constants }}() {}
+{% for constant in plan.constants %}
+{% set value = profile.constant(constant, members) %}
+
+{% if profile.cloned(constant.type.optional_payload or constant.type) %}
+    // An array is mutable in Java, so every call returns a new copy and no caller can change the constant for another.
+{{ notes.doc(constant.c_name, "    ") }}{{ notes.deprecated(constant.c_name, "    ") }}    public static {{ profile.type(constant.type) }} {{ profile.constant_method(constant) }}() {
+        return {{ value }};
+    }
+{% else %}
+{{ notes.doc(constant.c_name, "    ") }}{{ notes.deprecated(constant.c_name, "    ") }}    public static final {{ profile.type(constant.type) }} {{ constant.cpp_name }} = {{ value }};
+{% endif %}
+{% endfor %}
+}

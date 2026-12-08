@@ -15,10 +15,12 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import polyglue.example.ledger.Bank;
+import polyglue.example.ledger.Basket;
 import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Inventory;
 import polyglue.example.ledger.Ledger;
+import polyglue.example.ledger.LedgerConstants;
 import polyglue.example.ledger.Member;
 import polyglue.example.ledger.Notifier;
 import polyglue.example.ledger.Readings;
@@ -42,6 +44,7 @@ public final class LedgerChecks {
             verifyValues();
             verifyCollections();
             verifyKeyed();
+            verifyConstants();
             verifyReferences();
             verifyRelease();
             verifyServices();
@@ -108,6 +111,21 @@ public final class LedgerChecks {
         broken.put("apple", null);
         check(status(() -> statistics.count(new Inventory(Set.of(), broken, Map.of(), Map.of(), Map.of()))) == PolyGlueStatus.InvalidArgument, "A missing map value is rejected");
         check(status(() -> statistics.count(new Inventory(Set.of(), Map.of(), Map.of(), Map.of(65536, 1L), Map.of()))) == PolyGlueStatus.InvalidArgument, "An unsigned key outside its range is rejected");
+    }
+
+    // Constants keep their exact values, an array constant is a new copy on every read and a shorter constructor fills in the declared defaults.
+    private static void verifyConstants() {
+        check(LedgerConstants.LOWEST == Long.MIN_VALUE && LedgerConstants.HIGHEST.equals(new BigInteger("18446744073709551615")) && LedgerConstants.WIDE == 4294967295L && LedgerConstants.SMALL == Byte.MIN_VALUE, "Integer constants keep their full range");
+        check(Double.doubleToRawLongBits(LedgerConstants.NEGATIVE_ZERO) == Long.MIN_VALUE && LedgerConstants.SMALLEST == Float.MIN_VALUE, "Float constants keep their bits");
+        check("Caf\u00e9".equals(LedgerConstants.GREETING) && LedgerConstants.FAVORITE == Tier.Gold && LedgerConstants.WORDS.equals(List.of("one", "two")) && LedgerConstants.STEPS.equals(List.of((short) 0, (short) 255)), "Text, enum and list constants come through");
+        check(LedgerConstants.RETRIES == -3 && LedgerConstants.MISSING == null, "Optional constants come through");
+
+        long[] limits = LedgerConstants.limits();
+        limits[0] = 0;
+        check(LedgerConstants.limits()[0] == Long.MIN_VALUE && Arrays.equals(LedgerConstants.signature(), new byte[] {80, 0, (byte) 255}), "An array constant is a new copy on every read");
+
+        Basket basket = new Basket("Ana");
+        check(basket.equals(new Basket("Ana", 1, -0.0f, Tier.Frozen, List.of("new"), new int[] {1, 65535}, null)), "A shorter constructor fills in the declared defaults");
     }
 
     private static void verifyReferences() {
