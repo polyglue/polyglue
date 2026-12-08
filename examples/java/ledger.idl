@@ -86,3 +86,27 @@ interface Checks +cpp {
     static verifyClock(): int32;
     static verifyNotifier(notifier: Notifier): int32;
 }
+
+/// A batch of readings with every array and list kind Java maps.
+record Readings {
+    samples: array<int32>;
+    switches: array<bool>;
+    weights: array<float64>;
+    counters: array<uint32>;
+    totals: list<uint64>;
+    tiers: list<Tier>;
+    labels: list<string>;
+    blobs: list<bytes>;
+    marks: optional<list<int16>>;
+    grid: list<list<int32>>;
+    members: list<Member>;
+}
+
+/// The statistics are implemented in C++. Java passes arrays and lists and receives them back.
+interface Statistics +cpp {
+    static create(): Statistics;
+    echo(readings: Readings): Readings;
+    sum(values: array<int64>): int64;
+    reversed(values: list<string>): list<string>;
+    shares(values: list<Sharing>): array<uint8>;
+}

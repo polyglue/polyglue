@@ -14,6 +14,32 @@ BOXED_TYPES = {"boolean": "java.lang.Boolean", "byte": "java.lang.Byte", "short"
 # An unsigned value widens to the next signed Java type, so it is checked against its own range when it crosses.
 UNSIGNED_MAXIMUMS = {"uint8_t": "0xFFL", "uint16_t": "0xFFFFL", "uint32_t": "0xFFFFFFFFL"}
 UNSIGNED_MASKS = {"uint8_t": ("short", "0xFFL"), "uint16_t": ("int", "0xFFFFL"), "uint32_t": ("long", "0xFFFFFFFFL")}
+# The byte width of each scalar array element and how it is put into and read from a native-order buffer. Unsigned elements widen to the next signed Java type and are checked against their range.
+ARRAY_WIDTHS = {"bool": 1, "int8_t": 1, "uint8_t": 1, "int16_t": 2, "uint16_t": 2, "int32_t": 4, "uint32_t": 4, "float": 4, "int64_t": 8, "uint64_t": 8, "double": 8}
+ARRAY_PUTS = {
+    "int8_t": "buffer.put(item)",
+    "int16_t": "buffer.putShort(item)",
+    "int32_t": "buffer.putInt(item)",
+    "int64_t": "buffer.putLong(item)",
+    "float": "buffer.putFloat(item)",
+    "double": "buffer.putDouble(item)",
+    "uint8_t": "buffer.put((byte) polyglue.support.Values.encodeUnsigned(item, 0xFFL))",
+    "uint16_t": "buffer.putShort((short) polyglue.support.Values.encodeUnsigned(item, 0xFFFFL))",
+    "uint32_t": "buffer.putInt((int) polyglue.support.Values.encodeUnsigned(item, 0xFFFFFFFFL))",
+    "uint64_t": "buffer.putLong(polyglue.support.Values.encodeUnsigned64(item))",
+}
+ARRAY_GETS = {
+    "int8_t": "buffer.get()",
+    "int16_t": "buffer.getShort()",
+    "int32_t": "buffer.getInt()",
+    "int64_t": "buffer.getLong()",
+    "float": "buffer.getFloat()",
+    "double": "buffer.getDouble()",
+    "uint8_t": "(short) (buffer.get() & 0xFF)",
+    "uint16_t": "buffer.getShort() & 0xFFFF",
+    "uint32_t": "buffer.getInt() & 0xFFFFFFFFL",
+    "uint64_t": "polyglue.support.Values.decodeUnsigned64(buffer.getLong())",
+}
 TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.time.Instant", "Timestamp"), "duration": ("java.time.Duration", "Duration")}
 # The generated codecs of a package live in one helper class, so its name is reserved.
 RESERVED_TYPES = {"PolyGlueCodecs"}
@@ -65,13 +91,18 @@ class JavaProfile(KotlinProfile):
                 for argument in operation.arguments:
                     JavaProfile.check_type(argument.type, place, span)
 
+    # Java passes scalar arrays and lists of values, records and nested lists. A list of references or buffers and other containers fail before any output.
     @staticmethod
     def check_type(native_type: NativeType, place: str, span: SourceSpan) -> None:
         payload = native_type.optional_payload or native_type
-        containers = (payload.array_element, payload.list_element, payload.record_element, payload.set_key, payload.stream_element, payload.weak_target)
+        containers = (payload.set_key, payload.stream_element, payload.weak_target)
+        referenced = payload.record_element is not None and (payload.captures_providers or payload.captures_buffers)
 
-        if any(item is not None for item in containers) or payload.result_arguments or payload.value_kind.startswith("POLYGLUE_LIST_"):
-            raise SemanticError("NATIVE_UNSUPPORTED", f"Java arrays, lists, sets, maps, results, streams and weak references, as {place} uses, are not implemented yet", span)
+        if any(item is not None for item in containers) or payload.result_arguments or referenced:
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Java lists of references, sets, maps, results, streams and weak references, as {place} uses, are not implemented yet", span)
+
+        if payload.record_element is not None:
+            JavaProfile.check_type(payload.record_element, place, span)
 
     # Java has no keyword escape, so a declaration named like a keyword cannot be emitted, and an operation named like a member of java.lang.Object would override it.
     @staticmethod
@@ -132,7 +163,7 @@ class JavaProfile(KotlinProfile):
         for record in plan.records:
             files[f"{directory}/{record.type.cpp_name}.java"] = environment.get_template("java/record.java.jinja").render(record=record, profile=self).encode("utf-8")
 
-        if plan.records or plan.optionals:
+        if plan.records or plan.optionals or plan.arrays or self.record_lists(plan):
             files[f"{directory}/PolyGlueCodecs.java"] = environment.get_template("java/codecs.java.jinja").render(plan=plan, profile=self).encode("utf-8")
 
         for interface in plan.interfaces:
@@ -150,6 +181,17 @@ class JavaProfile(KotlinProfile):
 
         if native_type.boolean:
             return "boolean"
+
+        # An array is a Java array of its element, and a list is an unmodifiable java.util.List of its boxed element.
+        if native_type.array_element is not None:
+            element = native_type.array_element
+            return f"java.util.List<{self.boxed(element)}>" if native_type.identity[0] == "list" else f"{self.type(element)}[]"
+
+        if native_type.list_element is not None:
+            return f"java.util.List<{self.type(native_type.list_element)}>"
+
+        if native_type.record_element is not None:
+            return f"java.util.List<{self.boxed(native_type.record_element)}>"
 
         if native_type.value_kind:
             return "java.lang.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "byte[]"
@@ -178,7 +220,93 @@ class JavaProfile(KotlinProfile):
 
     @staticmethod
     def codec(prefix: str, native_type: NativeType) -> str:
-        return camel_from_snake(f"{prefix}_{native_type.c_name}") if native_type.optional_payload is not None else f"{prefix}{native_type.cpp_name}"
+        return f"{prefix}{native_type.cpp_name}" if native_type.record else camel_from_snake(f"{prefix}_{native_type.c_name}")
+
+    # The statement that puts one element of a scalar array into the buffer of its codec.
+    @staticmethod
+    def array_put(element: NativeType) -> str:
+        if element.boolean:
+            return "buffer.put((byte) (item ? 1 : 0))"
+
+        if element.nominal:
+            return "buffer.putInt(item.rawValue())"
+
+        return ARRAY_PUTS[element.c_name]
+
+    # The expression that reads one element of a scalar array from the buffer of its codec.
+    @staticmethod
+    def array_get(element: NativeType) -> str:
+        if element.boolean:
+            return "polyglue.support.Values.decodeBoolean(buffer.get())"
+
+        if element.nominal:
+            conversion = "fromBits" if element.nominal == "flags" else "fromRawValue"
+            return f"{element.cpp_name}.{conversion}(buffer.getInt())"
+
+        return ARRAY_GETS[element.c_name]
+
+    # Java checks every packed value it writes, including the range of an unsigned array element, so any byte slot gives its codec the status of invalid input.
+    def needs_failure_status(self, native_type: NativeType) -> bool:
+        return any(kind == "POLYGLUE_VALUE_UTF8" or kind.startswith(("POLYGLUE_LIST_", "POLYGLUE_SCALAR_")) for _, _, kind in self.layout.byte_slots(native_type))
+
+    # The elements a Java array holds as primitives, which can never be null.
+    primitive_elements = frozenset(ARRAY_WIDTHS) - {"uint64_t"}
+
+    @staticmethod
+    def array_width(element: NativeType) -> int:
+        return 1 if element.boolean else 4 if element.nominal else ARRAY_WIDTHS[element.c_name]
+
+    # A record keeps its own copy of mutable values: bytes and arrays are cloned and lists are copied into unmodifiable lists.
+    def copy(self, native_type: NativeType, value: str) -> str:
+        payload = native_type.optional_payload or native_type
+        copied = f"polyglue.support.ValueLists.copy({value})" if self.listed(payload) else f"{value}.clone()" if self.cloned(payload) else value
+
+        if copied == value:
+            return value
+
+        return f"{value} == null ? null : {copied}" if native_type.optional_payload is not None else copied
+
+    def equality(self, native_type: NativeType, first: str, second: str) -> str:
+        payload = native_type.optional_payload or native_type
+
+        if self.cloned(payload):
+            return f"java.util.Arrays.equals({first}, {second})"
+
+        if self.listed(payload):
+            return f"polyglue.support.ValueLists.same({first}, {second})"
+
+        if native_type.float_width == 32:
+            return f"Float.floatToIntBits({first}) == Float.floatToIntBits({second})"
+
+        if native_type.float_width == 64:
+            return f"Double.doubleToLongBits({first}) == Double.doubleToLongBits({second})"
+
+        if self.type(native_type) in ("boolean", "byte", "short", "int", "long"):
+            return f"{first} == {second}"
+
+        return f"java.util.Objects.equals({first}, {second})"
+
+    def hash(self, native_type: NativeType, value: str) -> str:
+        payload = native_type.optional_payload or native_type
+
+        if self.cloned(payload):
+            return f"java.util.Arrays.hashCode({value})"
+
+        if self.listed(payload):
+            return f"polyglue.support.ValueLists.hash({value})"
+
+        return f"java.util.Objects.hashCode({value})"
+
+    def text(self, native_type: NativeType, value: str) -> str:
+        return f"java.util.Arrays.toString({value})" if self.cloned(native_type.optional_payload or native_type) else value
+
+    @staticmethod
+    def cloned(payload: NativeType) -> bool:
+        return payload.value_kind == "POLYGLUE_VALUE_BYTES" or (payload.array_element is not None and payload.identity[0] == "array")
+
+    @staticmethod
+    def listed(payload: NativeType) -> bool:
+        return payload.list_element is not None or payload.record_element is not None or (payload.array_element is not None and payload.identity[0] == "list")
 
     # A field holds bytes or a value that is never null, so a record checks it once and keeps its own copy of bytes.
     @staticmethod
@@ -202,6 +330,13 @@ class JavaProfile(KotlinProfile):
 
         if native_type.float_width:
             return f"java.lang.Float.intBitsToFloat((int) {word})" if native_type.float_width == 32 else f"java.lang.Double.longBitsToDouble({word})"
+
+        if native_type.array_element is not None or native_type.record_element is not None:
+            return f"PolyGlueCodecs.{self.codec('read', native_type)}(polyglue.support.Values.slot({references}, {offset}))"
+
+        if native_type.list_element is not None:
+            decoder = "decodeTextList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "decodeByteList"
+            return f"polyglue.support.ValueLists.{decoder}(polyglue.support.Values.slot({references}, {offset}))"
 
         if native_type.value_kind:
             decoder = "decodeText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "decodeBytes"
@@ -249,6 +384,13 @@ class JavaProfile(KotlinProfile):
 
         if native_type.float_width:
             return f"{word} = java.lang.Float.floatToRawIntBits({value}) & 0xFFFFFFFFL;" if native_type.float_width == 32 else f"{word} = java.lang.Double.doubleToRawLongBits({value});"
+
+        if native_type.array_element is not None or native_type.record_element is not None:
+            return f"{references}[{offset}] = PolyGlueCodecs.{self.codec('write', native_type)}({value}, {failure});"
+
+        if native_type.list_element is not None:
+            encoder = "encodeTextList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "encodeByteList"
+            return f"{references}[{offset}] = polyglue.support.ValueLists.{encoder}({value}, {failure});"
 
         if native_type.value_kind:
             encoded = f"polyglue.support.Values.encodeText({value}, {failure})" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else f"polyglue.support.Values.encodeBytes({value})"

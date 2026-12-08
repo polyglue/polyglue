@@ -4,6 +4,8 @@ import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -15,8 +17,10 @@ import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Ledger;
 import polyglue.example.ledger.Member;
 import polyglue.example.ledger.Notifier;
+import polyglue.example.ledger.Readings;
 import polyglue.example.ledger.Receipt;
 import polyglue.example.ledger.Sharing;
+import polyglue.example.ledger.Statistics;
 import polyglue.example.ledger.Tier;
 import polyglue.example.ledger.Vault;
 import polyglue.support.PolyGlueRuntimeError;
@@ -32,6 +36,7 @@ public final class LedgerChecks {
     public static void main(String[] arguments) throws InterruptedException, ExecutionException, TimeoutException {
         try {
             verifyValues();
+            verifyCollections();
             verifyReferences();
             verifyRelease();
             verifyServices();
@@ -40,7 +45,7 @@ public final class LedgerChecks {
             ServiceRegistry.drainDeferredReleases();
         }
 
-        System.out.println("Java values, interfaces, statics, services and async passed");
+        System.out.println("Java values, collections, interfaces, statics, services and async passed");
     }
 
     private static void verifyValues() {
@@ -56,6 +61,27 @@ public final class LedgerChecks {
         check(status(() -> ledger.save(member("Big", (short) 256, NOW))) == PolyGlueStatus.InvalidArgument, "An unsigned value outside its range is rejected");
         check(status(() -> ledger.save(member("Fine", (short) 1, NOW.plusNanos(1)))) == PolyGlueStatus.PrecisionLoss, "A timestamp finer than a microsecond is rejected");
         check(status(() -> ledger.save(member("\uD800", (short) 1, NOW))) == PolyGlueStatus.InvalidArgument, "Text with an unpaired surrogate is rejected");
+    }
+
+    // Arrays and lists of every element kind make a round trip, and a record keeps its own copies of them.
+    private static void verifyCollections() {
+        Statistics statistics = Statistics.create();
+        int[] samples = {Integer.MIN_VALUE, 0, Integer.MAX_VALUE};
+        List<byte[]> blobs = List.of(new byte[] {1, 2}, new byte[0]);
+        Readings readings = new Readings(samples, new boolean[] {true, false}, new double[] {-0.0, 1.5}, new long[] {0L, 4294967295L}, List.of(BigInteger.ZERO, new BigInteger("18446744073709551615")), List.of(Tier.Gold, Tier.Frozen), List.of("a", "", "\u00e9"), blobs, List.of((short) -1, (short) 7), List.of(List.of(1, 2), List.of()), List.of(member("Ana", (short) 255, NOW)));
+        samples[0] = 1;
+        blobs.get(0)[0] = 9;
+
+        Readings echoed = statistics.echo(readings);
+        check(echoed.equals(readings) && echoed.hashCode() == readings.hashCode(), "A record with every array and list kind round-trips exactly");
+        check(echoed.samples()[0] == Integer.MIN_VALUE && echoed.blobs().get(0)[0] == 1, "A record keeps its own copies of arrays and bytes");
+        check(echoed.grid().get(0).get(1) == 2 && echoed.members().get(0).name().equals("Ana"), "Nested lists and lists of records come back");
+        check(echoed.totals().get(1).equals(new BigInteger("18446744073709551615")) && echoed.counters()[1] == 4294967295L, "Unsigned elements keep their full range");
+        check(statistics.echo(new Readings(new int[0], new boolean[0], new double[0], new long[0], List.of(), List.of(), List.of(), List.of(), null, List.of(), List.of())).marks() == null, "Empty arrays, empty lists and a missing optional list come back");
+        check(statistics.sum(new long[] {1L, 2L, 3L}) == 6L, "C++ reads a scalar array");
+        check(statistics.reversed(List.of("x", "y", "z")).equals(List.of("z", "y", "x")), "A list of text comes back from C++");
+        check(Arrays.equals(statistics.shares(List.of(Sharing.Read, Sharing.Audit)), new short[] {255, 255}), "A list of flags crosses and an unsigned array comes back");
+        check(status(() -> statistics.echo(new Readings(samples, new boolean[0], new double[0], new long[] {4294967296L}, List.of(), List.of(), List.of(), List.of(), null, List.of(), List.of()))) == PolyGlueStatus.InvalidArgument, "An unsigned element outside its range is rejected");
     }
 
     private static void verifyReferences() {

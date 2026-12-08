@@ -7,15 +7,10 @@
 
     public {{ record.type.cpp_name }}({{ profile.parameters(record.fields) }}) {
 {% for field in record.fields %}
-{% set payload = field.type.optional_payload or field.type %}
-{% if payload.value_kind == "POLYGLUE_VALUE_BYTES" and field.type.optional_payload %}
-        {{ profile.stored(field.cpp_name) }} = {{ field.cpp_name }} == null ? null : {{ field.cpp_name }}.clone();
-{% elif payload.value_kind == "POLYGLUE_VALUE_BYTES" %}
-        {{ profile.stored(field.cpp_name) }} = java.util.Objects.requireNonNull({{ field.cpp_name }}, "{{ field.cpp_name }}").clone();
-{% elif profile.requires_value(field.type) %}
-        {{ profile.stored(field.cpp_name) }} = java.util.Objects.requireNonNull({{ field.cpp_name }}, "{{ field.cpp_name }}");
+{% if profile.requires_value(field.type) %}
+        {{ profile.stored(field.cpp_name) }} = {{ profile.copy(field.type, "java.util.Objects.requireNonNull(" ~ field.cpp_name ~ ", \"" ~ field.cpp_name ~ "\")") }};
 {% else %}
-        {{ profile.stored(field.cpp_name) }} = {{ field.cpp_name }};
+        {{ profile.stored(field.cpp_name) }} = {{ profile.copy(field.type, field.cpp_name) }};
 {% endif %}
 {% endfor %}
     }
@@ -23,10 +18,8 @@
 {% set payload = field.type.optional_payload or field.type %}
 
 {{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    public {{ profile.type(field.type) }} {{ field.cpp_name }}() {
-{% if payload.value_kind == "POLYGLUE_VALUE_BYTES" and field.type.optional_payload %}
-        return {{ profile.stored(field.cpp_name) }} == null ? null : {{ profile.stored(field.cpp_name) }}.clone();
-{% elif payload.value_kind == "POLYGLUE_VALUE_BYTES" %}
-        return {{ profile.stored(field.cpp_name) }}.clone();
+{% if profile.cloned(payload) %}
+        return {{ profile.copy(field.type, profile.stored(field.cpp_name)) }};
 {% else %}
         return {{ profile.stored(field.cpp_name) }};
 {% endif %}
@@ -40,25 +33,20 @@
         }
 
         {{ record.type.cpp_name }} that = ({{ record.type.cpp_name }}) other;
-        return {% for field in record.fields %}{% set name = profile.stored(field.cpp_name) %}{% if field.type.value_kind == "POLYGLUE_VALUE_BYTES" or (field.type.optional_payload and field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES") %}java.util.Arrays.equals({{ name }}, that.{{ name }}){% elif field.type.float_width == 32 %}Float.floatToIntBits({{ name }}) == Float.floatToIntBits(that.{{ name }}){% elif field.type.float_width == 64 %}Double.doubleToLongBits({{ name }}) == Double.doubleToLongBits(that.{{ name }}){% elif profile.type(field.type) in ("boolean", "byte", "short", "int", "long") %}{{ name }} == that.{{ name }}{% else %}java.util.Objects.equals({{ name }}, that.{{ name }}){% endif %}{% if not loop.last %} && {% endif %}{% else %}true{% endfor %};
+        return {% for field in record.fields %}{% set name = profile.stored(field.cpp_name) %}{{ profile.equality(field.type, name, "that." ~ name) }}{% if not loop.last %} && {% endif %}{% else %}true{% endfor %};
     }
 
     @Override
     public int hashCode() {
         int result = 1;
 {% for field in record.fields %}
-{% set name = profile.stored(field.cpp_name) %}
-{% if field.type.value_kind == "POLYGLUE_VALUE_BYTES" or (field.type.optional_payload and field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES") %}
-        result = 31 * result + java.util.Arrays.hashCode({{ name }});
-{% else %}
-        result = 31 * result + java.util.Objects.hashCode({{ name }});
-{% endif %}
+        result = 31 * result + {{ profile.hash(field.type, profile.stored(field.cpp_name)) }};
 {% endfor %}
         return result;
     }
 
     @Override
     public String toString() {
-        return "{{ record.type.cpp_name }}(" + {% for field in record.fields %}"{{ field.cpp_name }}=" + {% if field.type.value_kind == "POLYGLUE_VALUE_BYTES" or (field.type.optional_payload and field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES") %}java.util.Arrays.toString({{ profile.stored(field.cpp_name) }}){% else %}{{ profile.stored(field.cpp_name) }}{% endif %} + {% if not loop.last %}", " + {% endif %}{% endfor %}")";
+        return "{{ record.type.cpp_name }}(" + {% for field in record.fields %}"{{ field.cpp_name }}=" + {{ profile.text(field.type, profile.stored(field.cpp_name)) }} + {% if not loop.last %}", " + {% endif %}{% endfor %}")";
     }
 }

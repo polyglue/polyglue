@@ -18,6 +18,90 @@ final class PolyGlueCodecs {
 {% endfor %}
     }
 {% endfor %}
+{% for array in plan.arrays %}
+{% set element = array.array_element %}
+{% set width = profile.array_width(element) %}
+{% set listed = array.identity[0] == "list" %}
+
+    // A scalar array crosses as its elements in native byte order. An element outside its range or declared values fails with a typed error.
+    static byte[] {{ profile.codec("write", array) }}({{ profile.type(array) }} value, int failure) {
+        {{ profile.type(array) }} items = polyglue.support.Values.require(value);
+        java.nio.ByteBuffer buffer = polyglue.support.ValueLists.allocateScalarArray({{ "items.size()" if listed else "items.length" }}, {{ width }});
+
+        for ({{ profile.boxed(element) if listed else profile.type(element) }} item : items) {
+{% if listed or not (element.c_name in profile.primitive_elements or element.boolean) %}
+            if (item == null) {
+                throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.of(failure));
+            }
+
+{% endif %}
+            {{ profile.array_put(element) }};
+        }
+
+        return buffer.array();
+    }
+
+    static {{ profile.type(array) }} {{ profile.codec("read", array) }}(byte[] value) {
+        java.nio.ByteBuffer buffer = polyglue.support.ValueLists.decodeScalarArray(value, {{ width }});
+        int count = buffer.remaining() / {{ width }};
+{% if listed %}
+        java.util.List<{{ profile.boxed(element) }}> items = new java.util.ArrayList<>(count);
+
+        for (int index = 0; index < count; ++index) {
+            items.add({{ profile.array_get(element) }});
+        }
+
+        return java.util.Collections.unmodifiableList(items);
+{% else %}
+        {{ profile.type(array) }} items = new {{ profile.type(element) }}[count];
+
+        for (int index = 0; index < count; ++index) {
+            items[index] = {{ profile.array_get(element) }};
+        }
+
+        return items;
+{% endif %}
+    }
+{% endfor %}
+{% for list in profile.record_lists(plan) %}
+{% set element = list.record_element %}
+{% set width = profile.layout.width(element) %}
+{% set slots = profile.layout.byte_slots(element) | map(attribute=0) | list %}
+{% set slot_array = "new int[] {" ~ (slots | join(", ")) ~ "}" %}
+
+    // A list of records or nested lists packs each element's words and byte slots into one byte slot.
+    static byte[] {{ profile.codec("write", list) }}({{ profile.type(list) }} value, int failure) {
+        {{ profile.type(list) }} items = polyglue.support.Values.require(value);
+        polyglue.support.RecordListWriter writer = new polyglue.support.RecordListWriter(items.size(), {{ slot_array }});
+
+        for ({{ profile.boxed(element) }} item : items) {
+            if (item == null) {
+                throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.of(failure));
+            }
+
+            long[] words = new long[{{ width }}];
+            byte[][] bytes = {% if slots %}new byte[{{ width }}][]{% else %}null{% endif %};
+            {{ profile.encode(element, "item", "words", 0, "bytes", "failure") }}
+            writer.element(words, bytes, failure);
+        }
+
+        return writer.toByteArray();
+    }
+
+    static {{ profile.type(list) }} {{ profile.codec("read", list) }}(byte[] value) {
+        polyglue.support.RecordListReader reader = new polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }});
+        java.util.List<{{ profile.boxed(element) }}> items = new java.util.ArrayList<>(reader.count());
+
+        for (int index = 0; index < reader.count(); ++index) {
+            long[] words = reader.words();
+            byte[][] bytes = reader.bytes();
+            items.add({{ profile.decode(element, "words", 0, "bytes") }});
+        }
+
+        reader.finish();
+        return java.util.Collections.unmodifiableList(items);
+    }
+{% endfor %}
 {% for optional in plan.optionals %}
 {% set payload = optional.optional_payload %}
 {% set has_bytes = profile.layout.byte_slots(optional) %}

@@ -33,7 +33,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Create a service on first use](#-create-a-service-on-first-use) | 🚫 | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Async calls](#-async-an-http-request) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | [Async implementations](#-implement-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | 🚫 |
 | [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
@@ -1825,6 +1825,7 @@ interface Catalog +cpp {
 | 🍎 Swift | `[Product]` | `ContiguousArray<Int32>` |
 | 🅾️ Objective-C | `NSArray<ShopProduct *> *` | `ShopInt32Array *` |
 | 🤖 Kotlin | `List<Product>` | `IntArray` |
+| ☕ Java | `List<Product>` | `int[]` |
 | 🎯 Dart | `List<Product>` | `Int32List` |
 | 🟨 JS/TS | `ReadonlyArray<Product>` | `Int32Array` |
 
@@ -1891,6 +1892,12 @@ NSArray<NSString *> *names = [[ShopCatalog createWithError:&error] namesWithErro
 val names = Catalog.create().products().map { it.name }
 ```
 
+☕ **Java · Read the Product Names**
+
+```java
+List<String> names = Catalog.create().products().stream().map(Product::name).toList();
+```
+
 🎯 **Dart · Read the Product Names**
 
 ```dart
@@ -1903,7 +1910,7 @@ final names = Catalog.create().products().map((product) => product.name).toList(
 const names = Catalog.create().products().map((product) => product.name);
 ```
 
-🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🐍 Python and 🟪 C#.
 
 ## 🔑 Sets and Maps
 

@@ -153,13 +153,12 @@ def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(t
         ("record Box<T> { value: T; } specialize Box<int32> as IntBox;", "Java specialization aliases"),
         ("variant Shape { Dot; }", "Java variants"),
         ("record Point { x: int32 = 1; }", "field defaults"),
-        ("record Point { xs: list<int32>; }", "Java arrays, lists"),
-        ("record Point { xs: list<string>; }", "Java arrays, lists"),
-        ("record Point { xs: optional<array<int32>>; }", "Java arrays, lists"),
-        ("interface Store +cpp { load(): Result<int32, int32>; }", "Java arrays, lists"),
+        ("interface Shelf +cpp { size(): int32; } interface Store +cpp { load(): list<Shelf>; }", "Java lists of references"),
+        ("interface Store +cpp { load(): list<optional<set<int32>>>; }", "Java lists of references"),
+        ("interface Store +cpp { load(): Result<int32, int32>; }", "Java lists of references"),
         ("callback Done(value: int32): void;", "Java callbacks such as Done"),
         ("callback Done(value: int32): void; interface Store +cpp { run(done: Done): void; }", "Java callbacks such as Done"),
-        ("interface Store +cpp { send(name: string, values: set<int32>): void; }", "Java arrays, lists"),
+        ("interface Store +cpp { send(name: string, values: set<int32>): void; }", "Java lists of references"),
     ],
 )
 def test_java_rejects_declarations_it_does_not_generate_yet(tmp_path, source, message):
@@ -208,3 +207,25 @@ def test_java_generates_a_module_without_records(tmp_path):
 def test_java_type_names_may_reuse_kotlin_support_and_registry_names(tmp_path):
     _, paths = generate(tmp_path, "record PolyGlueRuntimeError { x: int32; } record StoreRegistry { y: int32; } interface Store +cpp { run(): void; }")
     assert "java/app/ledger/PolyGlueRuntimeError.java" in paths and "java/app/ledger/StoreRegistry.java" in paths
+
+
+# A scalar array is a Java array and a list is an unmodifiable java.util.List, and a record keeps its own copies of both. Unsigned elements widen and are checked against their range.
+def test_java_generates_arrays_and_lists(tmp_path):
+    source = "enum Tier { Basic = 0, } flags Access { Read = 1, } record Point { x: float32; } record Batch { points: list<Point>; grid: list<list<int32>>; rights: list<Access>; marks: optional<list<int16>>; picture: optional<array<int8>>; switches: array<bool>; samples: array<int32>; counters: array<uint32>; totals: list<uint64>; tiers: list<Tier>; labels: list<string>; blobs: list<bytes>; } interface Store +cpp { load(names: list<string>): array<uint8>; }"
+    output, _ = generate(tmp_path, source)
+    batch = (output / "java/app/ledger/Batch.java").read_text(encoding="utf-8")
+    codecs = (output / "java/app/ledger/PolyGlueCodecs.java").read_text(encoding="utf-8")
+    binding = (output / "java/app/ledger/StoreBinding.java").read_text(encoding="utf-8")
+
+    assert (
+        "public Batch(java.util.List<Point> points, java.util.List<java.util.List<java.lang.Integer>> grid, java.util.List<Access> rights, java.util.List<java.lang.Short> marks, byte[] picture, boolean[] switches, int[] samples, long[] counters, java.util.List<java.math.BigInteger> totals, java.util.List<Tier> tiers, java.util.List<java.lang.String> labels, java.util.List<byte[]> blobs) {"
+        in batch
+    )
+    assert 'storedSamples = java.util.Objects.requireNonNull(samples, "samples").clone();' in batch and "return storedSamples.clone();" in batch
+    assert "storedBlobs = polyglue.support.ValueLists.copy(" in batch and "polyglue.support.ValueLists.same(storedBlobs, that.storedBlobs)" in batch
+    assert "buffer.putInt((int) polyglue.support.Values.encodeUnsigned(item, 0xFFFFFFFFL));" in codecs and "items[index] = buffer.getInt() & 0xFFFFFFFFL;" in codecs
+    assert "items.add(Tier.fromRawValue(buffer.getInt()));" in codecs and "if (item == null) {" in codecs
+    assert "buffer.put((byte) (item ? 1 : 0));" in codecs and "items[index] = polyglue.support.Values.decodeBoolean(buffer.get());" in codecs
+    assert "polyglue.support.RecordListWriter writer" in codecs and "items.add(Access.fromBits(buffer.getInt()));" in codecs
+    assert "storedMarks = marks == null ? null : polyglue.support.ValueLists.copy(marks);" in batch and "return storedPicture == null ? null : storedPicture.clone();" in batch
+    assert "polyglue.support.ValueLists.encodeTextList(" in binding and "PolyGlueCodecs.readLedgerArrayUint8(" in binding

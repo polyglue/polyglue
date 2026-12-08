@@ -73,10 +73,12 @@ The JNI support defines `JNI_OnLoad`. If your library defines its own, set the C
 | `uint64` | `java.math.BigInteger`, checked against the unsigned range |
 | `float32`, `float64` | `float`, `double` |
 | `string` | `String`, as strict UTF-8 |
-| `bytes` | `byte[]`, copied when it enters and leaves a record |
+| `bytes` | `byte[]`, copied when it enters and leaves a record, like arrays and lists |
 | `date`, `timestamp`, `duration` | `java.time.LocalDate`, `java.time.Instant` and `java.time.Duration` |
 | `uuid` | `java.util.UUID` |
 | `optional<T>` | The boxed type of `T`, where `null` means absent |
+| `array<T>` | A Java array, such as `int[]`, with unsigned elements widened and checked, `BigInteger[]` for `uint64` and `boolean[]` for `bool` |
+| `list<T>` | An unmodifiable `java.util.List` of the boxed element, which rejects `null` elements |
 | `record` | A final class with a constructor, accessors, `equals`, `hashCode` and `toString` |
 | `enum` | A Java enum with `rawValue()` and `fromRawValue` |
 | `flags` | A final class with constants, `or`, `and`, `xor`, `inverted`, `contains` and `fromBits` |
@@ -228,7 +230,8 @@ A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStat
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- Lists, arrays, sets, maps, `Result`, variants and constants.
+- Sets, maps, `Result`, variants and constants.
+- Lists that hold interface references or buffers.
 - Record field defaults, because Java has no default arguments.
 - Callbacks, streams, buffers, `WeakRef` and `CancellationToken`.
 - Interface inheritance, generic specialization aliases and imports from other modules.

@@ -5502,6 +5502,10 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 The owner asked on 2026-12-01 for every IDL feature in every supported language. The Java guide lists these features as unavailable today: lists, arrays, sets, maps, `Result`, variants, constants, record field defaults, callbacks, streams, buffers, `WeakRef`, `CancellationToken`, interface inheritance, generic aliases, imports from other modules, references to async interfaces, service observation and one support runtime shared with Kotlin ([KB-460](#kb-460)). Related cards stay the owners of their parts, and this card closes when nothing is left.
 
+#### Progress
+
+- 2026-12-07: Java generates scalar arrays as Java arrays and lists of scalars, enums, flags, text, bytes, records and nested lists as unmodifiable lists, proven by the `Statistics` checks of `examples/java` in the Java workflow. Lists of interface references or buffers remain.
+
 #### Acceptance criteria
 
 - [ ] The "Not available yet" section of the Java guide is empty and removed.
