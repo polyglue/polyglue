@@ -5648,6 +5648,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: C# observes service slots with `ServiceRegistry.Observe<T>`, which returns a disposable `ServiceChanges`, and notifies them with `ServiceRegistry.Notify<T>`. `examples/csharp` checks a set, a notify from C# and from C++, a clear and a disposed observation.
 - 2026-12-08: C# passes interface references inside lists, sets and maps in both directions, lending its own through the call and adopting or retaining received ones. `examples/csharp` checks a C++ list, a C# list and map and a list a C# auditor returns.
 - 2026-12-08: C# modules import other modules. Each module keeps its namespace, registers its service slots from its module initializer and reaches a dependency's codecs through its namespace. `examples/csharp` now has a `rates` module that `ledger` imports, built into one binary and one assembly.
+- 2026-12-08: C# callbacks are delegates in both directions, with scoped, retained and one-shot lifetimes. A scoped C++ function kept past its call fails with StaleHandle. `examples/csharp` covers them with a C++ `Scheduler` and the C# auditor.
 
 #### Acceptance criteria
 

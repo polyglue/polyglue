@@ -14,7 +14,7 @@ internal static class PolyGlueServices
     [global::System.Runtime.CompilerServices.ModuleInitializer]
     internal static void Register()
     {
-{% for interface in plan.interfaces if not interface.pure_static %}
+{% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
         PolyGlueSlot<{{ interface.cpp_name }}>.Service = {{ interface.cpp_name }}Service.Instance;
 {% endfor %}
 {% for interface in plan.interfaces if interface.implementation %}

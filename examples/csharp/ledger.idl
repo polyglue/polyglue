@@ -81,12 +81,32 @@ record Budget {
     groups: list<list<string>>;
 }
 
+/// Reports how far a task got. Returning false stops it.
+callback Progress(done: int32, total: int32): bool;
+
+/// Writes a caption for a title.
+callback Caption(title: string): string;
+
+/// Runs tasks in C++ and calls the C# functions it receives within their lifetimes.
+interface Scheduler +cpp {
+    static create(): Scheduler;
+    run(steps: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int32): bool;
+    once(@ownership("one-shot") caption: Caption, title: string): string;
+    escape(progress: Progress): void;
+    late(): int32;
+}
+
 /// A C# auditor that C++ asks to recount a budget, so collections cross into C# and back.
 interface Auditor +cpp +csharp {
     recount(budget: Budget): Budget;
     approve(cents: int64): Result<string, Refusal>;
     inspect(branch: Branch): Branch;
     team(accounts: list<Account>): list<Account>;
+    frame(title: string, caption: Caption): string;
+    follow(@ownership("retained") progress: Progress): void;
+    peek(progress: Progress): void;
 }
 
 /// A C# accountant that C++ calls back for every matching entry.
@@ -211,6 +231,7 @@ interface Ledger +cpp {
     static accounts(): list<Account>;
     static roster(accounts: list<Account>, named: map<string, Account>): string;
     static rosterTeam(): string;
+    static framed(title: string): string;
     static spot(pair: string): Rate;
     static convert(cents: int64, rate: Rate): int64;
     static quotes(rates: list<Rate>): list<Quote>;

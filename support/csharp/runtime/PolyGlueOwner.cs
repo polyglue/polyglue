@@ -8,8 +8,11 @@ namespace PolyGlue;
 // Owns one native reference to an implementation. Disposing it, or finalizing it when it was never disposed, releases the reference once.
 internal sealed unsafe class PolyGlueOwner : SafeHandle
 {
-    private PolyGlueOwner(PolyGlueToken* token) : base(0, true)
+    private readonly bool owned;
+
+    private PolyGlueOwner(PolyGlueToken* token, bool owned = true) : base(0, true)
     {
+        this.owned = owned;
         SetHandle((nint)token);
     }
 
@@ -23,6 +26,14 @@ internal sealed unsafe class PolyGlueOwner : SafeHandle
         var token = Allocate();
         *token = *(PolyGlueToken*)(words + offset);
         return new PolyGlueOwner(token);
+    }
+
+    // Uses a reference native code lends for one call, such as a scoped callback, without owning it. A use after the call fails with a typed status.
+    internal static PolyGlueOwner Borrow(ulong* words, int offset)
+    {
+        var token = Allocate();
+        *token = *(PolyGlueToken*)(words + offset);
+        return new PolyGlueOwner(token, false);
     }
 
     // Keeps its own reference to one that native code only lent for a call.
@@ -85,7 +96,7 @@ internal sealed unsafe class PolyGlueOwner : SafeHandle
 
     protected override bool ReleaseHandle()
     {
-        var status = PolyGlueBridge.ProviderRelease((PolyGlueToken*)handle);
+        var status = owned ? PolyGlueBridge.ProviderRelease((PolyGlueToken*)handle) : (uint)PolyGlueStatus.Ok;
         NativeMemory.Free((void*)handle);
         return status == (uint)PolyGlueStatus.Ok;
     }

@@ -1,0 +1,61 @@
+#ifndef APP_LEDGER_CPP_SCHEDULER_HPP
+#define APP_LEDGER_CPP_SCHEDULER_HPP
+
+#include <cstdint>
+#include <ledger.hpp>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/status-code.hpp>
+#include <string>
+#include <utility>
+
+namespace app::ledger {
+
+// Calls the C# functions it receives within their declared lifetimes, and keeps only the retained one.
+class CppScheduler final : public Scheduler {
+   public:
+    int32_t run(int32_t steps, Progress progress) override {
+        int32_t done = 0;
+
+        while (done < steps && progress(done + 1, steps)) {
+            ++done;
+        }
+
+        return done;
+    }
+
+    void keep(Progress progress) override { kept = std::move(progress); }
+
+    bool fire(int32_t done) override { return kept(done, done); }
+
+    // A one-shot caption admits one call, so the second call reports InvalidState.
+    std::string once(Caption caption, std::string title) override {
+        auto first = caption(title);
+
+        try {
+            (void)caption(title);
+            return "called twice";
+        } catch (const polyglue::RuntimeError& error) {
+            return error.status() == polyglue::Status::InvalidState ? first : "unexpected status";
+        }
+    }
+
+    void escape(Progress progress) override { escaped = std::move(progress); }
+
+    // A scoped callback kept past its call is stale, so calling it reports the status instead of reaching C#.
+    int32_t late() override {
+        try {
+            (void)escaped(1, 1);
+            return 0;
+        } catch (const polyglue::RuntimeError& error) {
+            return static_cast<int32_t>(polyglue::StatusCode::code(error.status()));
+        }
+    }
+
+   private:
+    Progress kept;
+    Progress escaped;
+};
+
+}  // namespace app::ledger
+
+#endif

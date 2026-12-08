@@ -13,6 +13,7 @@
 #include "cpp-accounts.hpp"
 #include "cpp-bank.hpp"
 #include "cpp-ledger.hpp"
+#include "cpp-scheduler.hpp"
 
 std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string holder) {
     return std::make_shared<CppLedger>(std::move(holder));
@@ -239,6 +240,18 @@ std::string app::ledger::Ledger::roster(std::vector<std::shared_ptr<Account>> ac
 std::string app::ledger::Ledger::rosterTeam() {
     const auto team = polyglue::ServiceRegistry::get<Auditor>()->team(accounts());
     return roster(team, {});
+}
+
+std::shared_ptr<app::ledger::Scheduler> app::ledger::Scheduler::create() {
+    return std::make_shared<CppScheduler>();
+}
+
+// Hands C++ functions to the C# auditor: a scoped caption it calls during the call, a retained progress it keeps and a scoped progress it keeps past its call.
+std::string app::ledger::Ledger::framed(std::string title) {
+    const auto auditor = polyglue::ServiceRegistry::get<Auditor>();
+    auditor->follow([](int32_t done, int32_t total) { return done == total; });
+    auditor->peek([](int32_t, int32_t) { return true; });
+    return auditor->frame(std::move(title), [](std::string text) { return "<" + text + ">"; });
 }
 
 // Returns a record of the rates module, which ledger imports.

@@ -8,7 +8,10 @@ using {{ imported }};
 
 {% endif %}namespace {{ profile.namespace }};
 
-{% if interface.pure_static %}
+{% if interface.callback %}
+{% set operation = interface.operations[0] %}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public delegate {{ profile.result_type(operation) }} {{ interface.cpp_name }}({{ parameters(profile, operation) }});
+{% elif interface.pure_static %}
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public static class {{ interface.cpp_name }}
 {
 {% for operation in interface.statics %}

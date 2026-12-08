@@ -21,6 +21,26 @@ public sealed class CountingAuditor : Auditor
         return cents > 0 ? PolyGlueResult<string, Refusal>.Success($"approved {cents}") : PolyGlueResult<string, Refusal>.Failure(Refusal.Overdrawn);
     }
 
+    // The retained progress C++ handed over, and a scoped one kept past its call.
+    public static Progress? Followed { get; private set; }
+
+    public static Progress? Peeked { get; private set; }
+
+    public string Frame(string title, Caption caption)
+    {
+        return caption(title);
+    }
+
+    public void Follow(Progress progress)
+    {
+        Followed = progress;
+    }
+
+    public void Peek(Progress progress)
+    {
+        Peeked = progress;
+    }
+
     // Keeps the accounts C++ lends, which it retained, and adds one of its own that C++ receives.
     public IReadOnlyList<Account> Team(IReadOnlyList<Account> accounts)
     {

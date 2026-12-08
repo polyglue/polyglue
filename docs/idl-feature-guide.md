@@ -2567,9 +2567,13 @@ const sent = PhotoUploader.create().upload(5, (done, total) => done < 3);
 sent = PhotoUploader.create().upload(5, lambda done, total: done < 3)
 ```
 
-Add `@ownership("retained")` above a callback parameter when C++ may keep the callback after the call returns.
+🟪 **C# · Upload and Report Progress**
 
-🚫 Not generated yet for 🟪 C#.
+```csharp
+var sent = PhotoUploader.Create().Upload(5, (done, total) => done < 3);
+```
+
+Add `@ownership("retained")` above a callback parameter when C++ may keep the callback after the call returns.
 
 ## 🧬 Inheritance
 

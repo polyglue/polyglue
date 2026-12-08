@@ -92,7 +92,7 @@ const polyglue_csharp::Declaration {{ (interface.c_name ~ "_creator") | camel }}
 {% endif %}
 
 {% for interface in plan.interfaces %}
-{% if profile.provided(interface) %}
+{% if profile.provided(interface) and not interface.callback %}
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_set_{{ interface.c_name }}(std::intptr_t key) {
     return polyglue_csharp::Provider::set(key, WordBridge::{{ interface.c_name }}_csharp_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
@@ -102,6 +102,8 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_set({{ interface.c_name }}_service_key(), *owner);
 }
 
+{% endif %}
+{% if profile.provided(interface) %}
 // Binds a C# implementation that C# lends or hands to native code. The caller owns the returned reference.
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_bind_{{ interface.c_name }}(std::intptr_t key, polyglue_token* owner) {
     return polyglue_csharp::Provider::bind(key, owner, WordBridge::{{ interface.c_name }}_csharp_table, {{ interface.c_name }}_bind);
@@ -115,7 +117,7 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 }
 
 {% endif %}
-{% if not interface.pure_static %}
+{% if not interface.pure_static and not interface.callback %}
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_get_{{ interface.c_name }}(polyglue_token* owner) {
     if (owner == nullptr) {
         return POLYGLUE_INVALID_ARGUMENT;

@@ -9,7 +9,7 @@ using {{ imported }};
 {% endif %}namespace {{ profile.namespace }};
 
 // Reaches an implementation of {{ interface.cpp_name }} in another language, or a C# one through native code. Disposing it releases the native reference.
-internal sealed class {{ interface.cpp_name }}Proxy : {{ interface.cpp_name }}, global::System.IDisposable
+internal sealed class {{ interface.cpp_name }}Proxy : {% if not interface.callback %}{{ interface.cpp_name }}, {% endif %}global::System.IDisposable
 {
     private readonly global::PolyGlue.PolyGlueOwner storedOwner;
 

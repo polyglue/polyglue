@@ -30,6 +30,7 @@ public static class Program
         await VerifyFactoriesAsync();
         VerifyConstants();
         VerifyImports();
+        VerifyCallbacks();
         Console.WriteLine("C# ledger checks passed");
         return 0;
     }
@@ -246,6 +247,27 @@ public static class Program
 
         var message = Ledger.VaultFailure();
         Expect.True(message == "Creating LedgerChecks.ClosedVault for ledger.Vault failed: The vault is sealed", $"A failed creation reports the constructor's message: {message}");
+    }
+
+    private static void VerifyCallbacks()
+    {
+        var scheduler = Scheduler.Create();
+        var seen = new List<int>();
+        Expect.True(scheduler.Run(5, (done, total) => { seen.Add(done); return done < 3; }) == 2 && seen.SequenceEqual([1, 2, 3]), "A scoped C# function runs during the call and can stop it");
+        scheduler.Keep((done, total) => done == 7);
+        Expect.True(scheduler.Fire(7) && !scheduler.Fire(1), "A retained C# function stays callable after its call");
+        Expect.True(scheduler.Once(title => title.ToUpperInvariant(), "sea") == "SEA", "A one-shot C# function runs once");
+        scheduler.Escape((done, total) => true);
+        Expect.True(scheduler.Late() == (int)PolyGlueStatus.StaleHandle, "A scoped function kept past its call is stale");
+        var failed = Expect.Throws<PolyGlueException>(() => scheduler.Run(1, (done, total) => throw new InvalidOperationException("broken")));
+        Expect.True(failed.Status == PolyGlueStatus.ProviderFailed, "An exception in a C# function fails the call");
+
+        ServiceRegistry.Set<Auditor>(new CountingAuditor());
+        Expect.True(Ledger.Framed("sea") == "<sea>", "A C# implementation calls a scoped C++ function during its call");
+        Expect.True(CountingAuditor.Followed is { } followed && followed(4, 4) && !followed(1, 4), "A C# implementation keeps a retained C++ function");
+        var stale = Expect.Throws<PolyGlueException>(() => CountingAuditor.Peeked!(1, 1));
+        Expect.True(stale.Status == PolyGlueStatus.StaleHandle, "A scoped C++ function kept past its call is stale");
+        ServiceRegistry.Clear<Auditor>();
     }
 
     private static void VerifyImports()

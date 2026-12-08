@@ -198,14 +198,8 @@ class CsharpProfile:
     def parameter(field: NativeField) -> str:
         return CsharpProfile.escape(NAME_WORDS.resolve(field.cpp_name, "camelCase"))
 
-    def unsupported(self, message: str) -> SemanticError:
-        return SemanticError("NATIVE_UNSUPPORTED", f"{message} is not available in C# yet", self.span)
-
     def validate(self, plan: NativePlan) -> None:
         for interface in plan.interfaces:
-            if interface.callback:
-                raise self.unsupported(f"Callback {interface.cpp_name}")
-
             self.check_inheritance(interface)
 
         self.check_names(plan)
@@ -279,7 +273,7 @@ class CsharpProfile:
                 files[f"csharp/{interface.cpp_name}Proxy.cs"] = render("proxy.cs.jinja", interface=interface)
                 files[f"csharp/{interface.cpp_name}Dispatcher.cs"] = render("dispatcher.cs.jinja", interface=interface)
 
-            if not interface.pure_static:
+            if not interface.pure_static and not interface.callback:
                 files[f"csharp/{interface.cpp_name}Service.cs"] = render("service.cs.jinja", interface=interface)
 
         if plan.constants:
@@ -476,6 +470,10 @@ class CsharpProfile:
 
         # A caller takes over a reference a native call returned, and a C# implementation retains one lent for its call.
         if native_type.interface:
+            # A callback lent for one call is used for that call only. A retained callback keeps its own reference.
+            if native_type.callback and native_type.lifetime != "retained" and retain:
+                return f"{native_type.cpp_name}Binding.Borrow({words}, {offset})"
+
             if dynamic:
                 return f"{native_type.cpp_name}Binding.Decode({words}, {offset}, retain)"
 

@@ -1,5 +1,7 @@
 {% from "csharp/signature.jinja" import parameters %}
 {% set proxy = interface.cpp_name ~ "Proxy" if profile.provided(interface) else interface.cpp_name %}
+{# A callback is a delegate, whose target is the proxy when it already reaches native code. #}
+{% set subject = "value.Target" if interface.callback else "value" %}
 {% macro call_body(operation, receiver) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
 {% set output_width = profile.layout.width(operation.result) %}
@@ -78,7 +80,7 @@ internal static unsafe class {{ interface.cpp_name }}Binding
 {% if profile.provided(interface) %}
 {% for holder in [interface] + profile.derived(plan, interface) %}
 
-        if (value is {{ profile.holder(holder) }} held{{ loop.index }})
+        if ({{ subject }} is {{ profile.holder(holder) }} held{{ loop.index }})
         {
             call.Borrow(held{{ loop.index }}.Owner, words, offset);
             return;
@@ -100,6 +102,13 @@ internal static unsafe class {{ interface.cpp_name }}Binding
     {
         return Wrap(PolyGlueOwner.Retain(words, offset));
     }
+{% if interface.callback %}
+
+    internal static {{ interface.cpp_name }} Borrow(ulong* words, int offset)
+    {
+        return Wrap(PolyGlueOwner.Borrow(words, offset));
+    }
+{% endif %}
 
     // A received reference becomes the most derived type its provider supports, so C# can cast it to that interface.
     internal static {{ interface.cpp_name }} Wrap(PolyGlueOwner owner)
@@ -111,7 +120,7 @@ internal static unsafe class {{ interface.cpp_name }}Binding
         }
 
 {% endfor %}
-        return new {{ proxy }}(owner);
+        return new {{ proxy }}(owner){{ ".Invoke" if interface.callback }};
     }
 
     // A record codec lends a nested reference through its call, or transfers it when it writes an implementation's result without one.
@@ -138,7 +147,7 @@ internal static unsafe class {{ interface.cpp_name }}Binding
 {% if profile.provided(interface) %}
 {% for holder in [interface] + profile.derived(plan, interface) %}
 
-        if (value is {{ profile.holder(holder) }} held{{ loop.index }})
+        if ({{ subject }} is {{ profile.holder(holder) }} held{{ loop.index }})
         {
             held{{ loop.index }}.Owner.Retained().Transfer(words, offset);
             return;

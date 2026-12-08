@@ -360,6 +360,48 @@ var quote = await ServiceRegistry.Get<Exchange>().QuoteAsync("BRL");
 
 The task can finish on any thread. A task that throws `PolyGlueException` fails the call with its status, a cancelled task fails it with `Cancelled`, and any other exception fails it with `ProviderFailed`. [CSharpExchange.cs](../../examples/csharp/app/CSharpExchange.cs) is the class the example checks.
 
+## Callbacks
+
+A `callback` is a C# delegate. You pass a lambda or a method, and C++ calls it within its lifetime.
+
+📄 **IDL · Describe a Scheduler That Reports Progress**
+
+```idl
+callback Progress(done: int32, total: int32): bool;
+
+interface Scheduler +cpp {
+    static create(): Scheduler;
+    run(steps: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+}
+```
+
+🟪 **C# · Run a Task and Report Progress**
+
+```csharp
+var scheduler = Scheduler.Create();
+var done = scheduler.Run(5, (done, total) => done < 3);
+scheduler.Keep((done, total) => done == total);
+```
+
+A scoped callback, the default, works only during the call. If C++ keeps it and calls it later, the call fails with `PolyGlueStatus.StaleHandle`. A `retained` callback stays callable until C++ drops it, and a `one-shot` callback admits one call. An exception your delegate throws fails the C++ call with `PolyGlueStatus.ProviderFailed`.
+
+A C# implementation receives C++ functions as delegates too. It calls a scoped one only during its operation and may keep a retained one:
+
+🟪 **C# · Keep a Retained Progress From C++**
+
+```csharp
+public sealed class CountingAuditor : Auditor
+{
+    public static Progress? Followed { get; private set; }
+
+    public void Follow(Progress progress)
+    {
+        Followed = progress;
+    }
+}
+```
+
 ## Import Another Module
 
 A module can use the records, enums and interfaces of another module of the app. Every module keeps its own namespace, and all of them compile into one native library and one .NET assembly with one copy of the `support/csharp/runtime` folder.
@@ -408,4 +450,4 @@ Constants are members of a generated class named after the module, such as `Shop
 
 These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
-- Callbacks, streams and buffers.
+- Streams and buffers.
