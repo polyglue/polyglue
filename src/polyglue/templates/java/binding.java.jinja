@@ -71,6 +71,16 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
     public boolean contains() {
         return polyglue.support.ServiceRegistry.query(present -> nativeContains(present));
     }
+
+    @Override
+    public int notifyObservers() {
+        return nativeNotify();
+    }
+
+    @Override
+    public int observe(Object observer, long[] observation) {
+        return nativeObserve(observer, observation);
+    }
 {% endif %}
 {% if implementable %}
 {% set sync_results = interface.operations | rejectattr("async_contract") | rejectattr("result.c_name", "eq", "void") | list %}
@@ -280,6 +290,10 @@ return polyglue.support.AsyncConsumer.start(storedContext, {{ declared[0].cpp_na
     private static native int nativeClear();
 
     private static native int nativeContains(int[] present);
+
+    private static native int nativeNotify();
+
+    private static native int nativeObserve(Object observer, long[] observation);
 {% endif %}
 {% if interface.has_async and implementable %}
 

@@ -178,6 +178,16 @@ boolean present = ServiceRegistry.contains(Bank.class);
 
 `set` works only for interfaces Java may implement. A call on an empty slot fails with `PolyGlueStatus.MissingService`. Call `ServiceRegistry.drainDeferredReleases()` from a JVM thread to release Java implementations whose last native reference was dropped on a thread without a JVM.
 
+☕ **Java · Observe a Slot**
+
+```java
+ServiceChanges observation = ServiceRegistry.observe(Bank.class, () -> System.out.println("Bank changed"));
+ServiceRegistry.notify(Bank.class);
+observation.close();
+```
+
+`observe` runs the listener once at once and again after every `set`, `clear` and `notify` of the slot, on the thread that made the change. It keeps observing until you call `close()`. A listener that throws reaches the uncaught exception handler of that thread.
+
 ## Create a service on first use
 
 Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nothing in Java has to run first, so C++ can call it at startup.
@@ -266,6 +276,5 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - Java implementations of async operations that take a `CancellationToken`, because their own future already observes cancellation.
 - Imports from other modules.
 - References to interfaces with async operations that Java implements. An interface Java only calls crosses as a reference.
-- Service observation.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

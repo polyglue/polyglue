@@ -372,6 +372,20 @@ public final class LedgerChecks {
         ServiceRegistry.clear(Clock.class);
         check(status(Checks::verifyClock) == PolyGlueStatus.MissingService && JavaClock.created() == 1, "A cleared slot is not filled again");
 
+        // An observer runs once at once and after every set, notify and clear of its slot, until it is closed.
+        java.util.concurrent.atomic.AtomicInteger changes = new java.util.concurrent.atomic.AtomicInteger();
+        polyglue.support.ServiceChanges observation = ServiceRegistry.observe(Triage.class, changes::incrementAndGet);
+        check(changes.get() == 1, "Observing a slot runs the listener at once");
+        ServiceRegistry.set(Triage.class, new JavaTriage());
+        ServiceRegistry.notify(Triage.class);
+        ServiceRegistry.clear(Triage.class);
+        check(changes.get() == 4, "Set, notify and clear each signal the observer");
+        observation.close();
+        observation.close();
+        ServiceRegistry.set(Triage.class, new JavaTriage());
+        check(changes.get() == 4 && "seen rex".equals(ServiceRegistry.get(Triage.class).assess("rex", new CancellationSource().token())), "A closed observation receives no more signals");
+        ServiceRegistry.clear(Triage.class);
+
         Vault vault = ServiceRegistry.get(Vault.class);
         PolyGlueRuntimeError sealed = error(vault::open);
         check(sealed.status() == PolyGlueStatus.ProviderFailed && "ledger.Vault".equals(sealed.details().operation()) && "create".equals(sealed.details().phase()), "A failed creation names the service and the create phase");

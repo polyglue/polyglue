@@ -5514,6 +5514,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-07: Java passes cancellation tokens to sync and async calls and lends them to Java implementations, proven by the `Clinic` and `Triage` checks of `examples/java` in the Java workflow.
 - 2026-12-07: Java subscribes to streams as `Flow.Publisher`, and the shared JNI glue copies text and list stream items from their views, proven by the `Kennel` checks of `examples/java` in the Java workflow.
 - 2026-12-07: Java lends `PolyGlueData` buffers without copying, adopts `DataRef` results and carries them in records, proven by the `Darkroom` checks of `examples/java` in the Java workflow.
+- 2026-12-07: Java notifies and observes service slots through `ServiceRegistry.notify` and `ServiceRegistry.observe`, proven by the observation checks of `examples/java` in the Java workflow.
 
 #### Acceptance criteria
 

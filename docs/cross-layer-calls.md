@@ -810,9 +810,23 @@ scope.launch {
 }
 ```
 
-☕ **Java**
+☕ **Java · Observe the Logger**
 
-Not available yet: Java has no `observe`.
+```java
+ServiceChanges observation = ServiceRegistry.observe(Logger.class, () -> {
+    System.out.println("Logger changed");
+});
+```
+
+The listener runs once at once and again after every change, on the thread that made it. Call `observation.close()` when you no longer want signals. `ServiceChanges` is `AutoCloseable`, so a `try`-with-resources block closes it for you:
+
+☕ **Java · Observe the Logger in a Block**
+
+```java
+try (ServiceChanges observation = ServiceRegistry.observe(Logger.class, () -> System.out.println("Logger changed"))) {
+    ServiceRegistry.notify(Logger.class);
+}
+```
 
 🎯 **Dart · Observe the Logger**
 

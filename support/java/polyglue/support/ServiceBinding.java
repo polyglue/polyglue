@@ -9,4 +9,8 @@ public interface ServiceBinding<T> {
     void clear();
 
     boolean contains();
+
+    int notifyObservers();
+
+    int observe(Object observer, long[] observation);
 }

@@ -34,6 +34,17 @@ public final class ServiceRegistry {
         return binding(type).contains();
     }
 
+    /** Tells every observer of the interface that its data changed. Observers read the new values through its methods. */
+    public static void notify(Class<?> type) {
+        PolyGlueRuntimeError.check(binding(type).notifyObservers());
+    }
+
+    /** Runs the listener once at once and then after every set, clear and notify of the interface, until the returned observation is closed. */
+    public static ServiceChanges observe(Class<?> type, Runnable listener) {
+        ServiceBinding<?> slot = binding(type);
+        return ServiceChanges.open(listener, slot::observe);
+    }
+
     /** Releases the Java implementations whose last native reference was dropped on a thread without a JVM. Call it from a JVM thread. */
     public static void drainDeferredReleases() {
         PolyGlueBinary.load();
