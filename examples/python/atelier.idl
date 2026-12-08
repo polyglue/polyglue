@@ -176,6 +176,11 @@ record Shelf {
     spare: optional<Brush>;
 }
 
+/// Orders tools, implemented in Python, so lists of references cross into Python and back.
+interface Toolbox +python {
+    sort(tools: list<Tool>): list<Tool>;
+}
+
 /// A hand either holds a tool or is empty.
 variant Grip {
     Held: Tool;
@@ -234,6 +239,8 @@ interface Studio +cpp {
     static use(tool: Tool): string;
     static stock(shelf: Shelf): Shelf;
     static pick(tool: optional<Tool>): optional<Tool>;
+    static rack(tools: list<Tool>): list<Tool>;
+    static tidy(box: Toolbox): string;
     static grip(held: bool): Grip;
     static draw(open: bool): Result<Tool, SeatError>;
     static arrange(): string;

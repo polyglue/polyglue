@@ -7,6 +7,8 @@ import struct
 import sys
 import types
 import uuid
+import weakref
+from collections.abc import Sequence
 
 from atelier.api import (
     DEFAULT_MOOD,
@@ -49,6 +51,7 @@ from atelier.api import (
     Store,
     Studio,
     Tool,
+    Toolbox,
 )
 from atelier_app import PythonPrinter
 from atelier_courier import PythonCourier
@@ -311,6 +314,34 @@ class AtelierChecks:
         drawn = Studio.draw(True)
         Check.require(isinstance(drawn, Success) and drawn.value.name() == "ruler" and Studio.draw(False) == Failure(SeatError.CLOSED), "A Result holds a reference")
         Check.require(Studio.arrange() == "oak ruler,pencil,sable blue", "A Python implementation reads a borrowed reference in a record and hands references over in its result")
+
+        racked = Studio.rack([PythonTool(), ruler, PythonBrush()])
+        Check.require(isinstance(racked, tuple) and [tool.name() for tool in racked] == ["python", "ruler", "pencil", "ruler"] and isinstance(racked[0], Brush) and isinstance(racked[3], Ruler), "A list of references crosses both ways and keeps each provider")
+        Check.require(len(Studio.rack([])) == 1, "An empty list of references crosses")
+        pencil = PythonTool()
+        watched = weakref.ref(pencil)
+        racked = Studio.rack([pencil])
+        del pencil, racked
+        gc.collect()
+        Check.require(watched() is None, "Native code releases the Python references of a list it received and returned")
+        Check.rejects(lambda: Studio.rack([PythonTool(), "pencil"]), "Every element of a list of references is checked")
+
+        class PythonToolbox(Toolbox):
+            def sort(self, tools: Sequence[Tool]) -> Sequence[Tool]:
+                return (*sorted(tools, key=lambda tool: tool.name()), PythonTool())
+
+        made: list[weakref.ref[Tool]] = []
+
+        class WatchedToolbox(Toolbox):
+            def sort(self, tools: Sequence[Tool]) -> Sequence[Tool]:
+                tool = PythonTool()
+                made.append(weakref.ref(tool))
+                return (tool,)
+
+        Check.require(Studio.tidy(PythonToolbox()) == "ruler,sable,pencil", "A Python implementation receives a list of references and returns references it made")
+        Check.require(Studio.tidy(WatchedToolbox()) == "pencil", "A Python implementation returns a list with one reference")
+        gc.collect()
+        Check.require(made[0]() is None, "C++ releases the references a Python implementation transferred in its list")
 
         ServiceRegistry.set(Tool, PythonBrush())
         Check.require(Studio.use_service() == "python wave", "A Python brush stored in the tool slot casts down in C++")

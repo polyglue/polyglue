@@ -246,6 +246,28 @@ shelf = Studio.stock(Shelf(label="top", tool=Studio.ruler(), spare=Studio.brush(
 print(shelf.tool.name())
 ```
 
+A list of interface references crosses as a whole synchronous argument or result. It takes any `list` or `tuple` and reads back as a tuple, and each element keeps its own provider.
+
+🐍 **Python · Rack Tools**
+
+```python
+racked = Studio.rack([Studio.ruler(), Studio.brush()])
+print([tool.name() for tool in racked])
+```
+
+🐍 **Python · Sort Tools in a Toolbox**
+
+```python
+from collections.abc import Sequence
+
+from atelier.api import Tool, Toolbox
+
+
+class NameToolbox(Toolbox):
+    def sort(self, tools: Sequence[Tool]) -> Sequence[Tool]:
+        return tuple(sorted(tools, key=lambda tool: tool.name()))
+```
+
 ## Read Streams
 
 An operation that returns `Stream<T>` returns a `polyglue_support.stream.PolyGlueStream[T]`, an async iterator. It asks C++ for one item at a time, so the producer never runs ahead of Python. A stream that ends with a failure raises `PolyGlueError` with its status.
@@ -363,7 +385,8 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Streams of interface references or buffers, and Python implementations of operations that return a stream.
 - Python implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.
-- Lists, sets and maps of interface references, or of values that hold them, and weak references.
+- A list of interface references inside another value, sets and maps of values that hold references, and lists of records that hold them.
+- Weak references.
 
 ## Next steps
 

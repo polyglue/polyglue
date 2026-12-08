@@ -330,11 +330,47 @@ static polyglue_status {{ ("read_" ~ list.c_name) | camel }}(const polyglue::det
 {% for owned in (false, true) %}
 static polyglue_status {{ ("write_" ~ list.c_name) | camel }}(const {{ list.owned_name if owned else list.c_name }}& value, polyglue::detail::ByteValues* references, std::uint32_t index) noexcept {
     static constexpr std::array<std::uint32_t, {{ slots | length }}> slots{ {{ slots | join(", ") }} };
+{% if owned and element.interface %}
+    std::vector<polyglue_token> retained;
+
+    try {
+        retained.reserve(static_cast<std::size_t>(value.count));
+    } catch (const std::bad_alloc&) {
+        return POLYGLUE_RESOURCE_EXHAUSTED;
+    }
+
+    // Each reference is retained for the managed side, which adopts it, and a failed list releases the references it already retained.
+    const auto write = [&value, &retained](std::uint64_t at, std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> polyglue_status {
+        polyglue_token token{};
+        const auto kept = polyglue_provider_retain(value.items[at], &token);
+
+        if (kept != POLYGLUE_OK) {
+            return kept;
+        }
+
+        retained.push_back(token);
+        words[0] = token.origin[0];
+        words[1] = token.origin[1];
+        words[2] = token.context;
+        words[3] = token.ticket;
+        return POLYGLUE_OK;
+    };
+    const auto status = polyglue::detail::RecordListWords::write(references, index, value.count, {{ width }}, slots.data(), slots.size(), write);
+
+    if (status != POLYGLUE_OK) {
+        for (const auto& token : retained) {
+            polyglue_provider_release(token);
+        }
+    }
+
+    return status;
+{% else %}
     const auto write = [&value](std::uint64_t at, [[maybe_unused]] std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> polyglue_status {
 {{ write_value(element, "value.items[at]", "words", 0, "values", owned, jni=false, retain=owned) | trim | indent(8, first=true) }}
         return POLYGLUE_OK;
     };
     return polyglue::detail::RecordListWords::write(references, index, value.count, {{ width }}, slots.data(), slots.size(), write);
+{% endif %}
 }
 
 {% endfor %}

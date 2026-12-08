@@ -238,14 +238,14 @@ def polyglue_take_{{ stream.stream }}(subscription: polyglue_reference.Token) ->
 
 
 # A {{ "list" if packed.record_element else "map" if packed.map_value else "set" }} of {{ profile.bare_hint(packed) }} crosses as one packed byte value, each element through its word codec.
-def polyglue_write_{{ packed.c_name }}(value: object) -> bytes:
+def polyglue_write_{{ packed.c_name }}(value: object{% if packed.captures_providers %}, exchange: polyglue_exchange.Exchange, transfer: bool{% endif %}) -> bytes:
     def write(item: object, words: list[int], values: list[bytes | None]) -> None:
 {{ write | indent(8, first=true) }}
 
     return polyglue_words.Words.pack_records({{ gather }}(value), {{ width }}, ({% for slot in slots %}{{ slot }},{% if not loop.last %} {% endif %}{% endfor %}), write)
 
 
-def polyglue_read_{{ packed.c_name }}(data: bytes | None) -> {{ profile.type_hint(packed) }}:
+def polyglue_read_{{ packed.c_name }}(data: bytes | None{% if packed.captures_providers %}, owned: bool{% endif %}) -> {{ profile.type_hint(packed) }}:
     def read(words: list[int], values: list[bytes | None]) -> object:
         return {{ read }}
 

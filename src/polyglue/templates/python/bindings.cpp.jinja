@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <new>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/data-lease.hpp>
 {% if plan.has_async %}
@@ -30,6 +31,7 @@
 #include <polyglue/python-words.hpp>
 #include <polyglue/word-references.hpp>
 #include <utility>
+#include <vector>
 {% if packed %}
 #include <polyglue/list-views.hpp>
 {% endif %}

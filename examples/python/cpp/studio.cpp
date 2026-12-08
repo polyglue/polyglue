@@ -5,6 +5,7 @@
 #include <polyglue/service-registry.hpp>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "cpp-brush.hpp"
 #include "cpp-darkroom.hpp"
@@ -133,6 +134,24 @@ atelier::Shelf atelier::Studio::stock(Shelf shelf) {
 
 std::optional<std::shared_ptr<atelier::Tool>> atelier::Studio::pick(std::optional<std::shared_ptr<Tool>> tool) {
     return tool;
+}
+
+// Returns the tools in reverse order, followed by a new ruler, so a list carries both lent and new references.
+std::vector<std::shared_ptr<atelier::Tool>> atelier::Studio::rack(std::vector<std::shared_ptr<Tool>> tools) {
+    std::vector<std::shared_ptr<Tool>> racked(tools.rbegin(), tools.rend());
+    racked.push_back(std::make_shared<CppRuler>());
+    return racked;
+}
+
+// Hands a Python toolbox a ruler and a brush and joins the names of the tools it returns.
+std::string atelier::Studio::tidy(std::shared_ptr<Toolbox> box) {
+    std::string names;
+
+    for (const auto& tool : box->sort({std::make_shared<CppRuler>(), std::make_shared<CppBrush>()})) {
+        names += names.empty() ? tool->name() : "," + tool->name();
+    }
+
+    return names;
 }
 
 atelier::Grip atelier::Studio::grip(bool held) {

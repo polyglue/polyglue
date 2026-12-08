@@ -145,10 +145,10 @@ class PythonProfile:
 
             for argument in operation.arguments:
                 self.check_name(argument.cpp_name)
-                self.check_value(argument.type)
+                self.check_value(argument.type, direct=True)
 
             if operation.result.c_name != "void":
-                self.check_value(operation.result)
+                self.check_value(operation.result, direct=True)
 
     # Python lends buffers to native implementations in synchronous calls and receives a DataRef they return. A Python implementation would receive a view that must be revoked when its call returns, which is not implemented.
     def check_buffers(self, interface: NativeInterface, operation: NativeOperation) -> None:
@@ -176,13 +176,14 @@ class PythonProfile:
         if keyword.iskeyword(name):
             raise SemanticError("PYTHON_NAME_COLLISION", f"{name} is a Python keyword. Rename it with @python.name", self.span)
 
-    # A packed list, set or map crosses as one byte value outside the exchange of its call, so its elements cannot hold interface references yet.
-    def check_value(self, native_type: NativeType) -> None:
+    # A packed list, set or map crosses as one byte value. A list of interface references crosses as a whole synchronous argument or result, whose glue retains or releases each element, and any other packed value that holds references is not implemented yet.
+    def check_value(self, native_type: NativeType, direct: bool = False) -> None:
         for item in PythonProfile.nested_types(native_type):
             parts = [part for part in (item.record_element, item.set_key, item.map_value) if part is not None]
+            whole = direct and item is native_type and item.record_element is not None and item.record_element.interface is not None
 
-            if any(part.captures_providers for part in parts):
-                raise self.unsupported("Python lists, sets and maps of interface references, or of values that hold them, are not implemented yet")
+            if not whole and any(part.captures_providers for part in parts):
+                raise self.unsupported("Python passes a list of interface references only as a whole synchronous argument or result, and other lists, sets and maps of values that hold references are not implemented yet")
 
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", message, self.span)
@@ -341,6 +342,10 @@ class PythonProfile:
             kind = "text" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "byte"
             return f"values[{offset}] = polyglue_words.Words.encode_{kind}_list({value})"
 
+        if (native_type.record_element is not None or native_type.set_key is not None) and native_type.captures_providers:
+            transfer = {"lend": "False", "transfer": "True"}.get(mode, "transfer")
+            return f"values[{offset}] = polyglue_write_{native_type.c_name}({value}, exchange, {transfer})"
+
         if native_type.record_element is not None or native_type.set_key is not None:
             return f"values[{offset}] = polyglue_write_{native_type.c_name}({value})"
 
@@ -408,6 +413,9 @@ class PythonProfile:
         if native_type.list_element is not None:
             kind = "text" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "byte"
             return f"polyglue_words.Words.decode_{kind}_list(values[{offset}])"
+
+        if (native_type.record_element is not None or native_type.set_key is not None) and native_type.captures_providers:
+            return f"polyglue_read_{native_type.c_name}(values[{offset}], {owned})"
 
         if native_type.record_element is not None or native_type.set_key is not None:
             return f"polyglue_read_{native_type.c_name}(values[{offset}])"
@@ -544,7 +552,8 @@ class PythonProfile:
         if native_type.map_value is None:
             slots = tuple(self.layout.element_slots(key)) if native_type.record_element is not None else tuple(self.layout.entry_slots(native_type))
             width = self.layout.width(key) if native_type.record_element is not None else self.layout.entry_width(native_type)
-            return self.encode(key, "item", "0"), self.decode(key, "0"), width, slots
+            mode, owned = ("dynamic", "owned") if native_type.captures_providers else ("transfer", True)
+            return self.encode(key, "item", "0", mode), self.decode(key, "0", owned), width, slots
 
         offset = self.layout.width(key)
         write = "\n".join((self.encode(key, "item[0]", "0"), self.encode(native_type.map_value, "item[1]", str(offset))))
