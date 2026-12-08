@@ -20,10 +20,10 @@ include("${POLYGLUE_PYTHON_BUNDLE}/polyglue-integration.cmake")
 include("${POLYGLUE_FRAMING_PYTHON_BUNDLE}/polyglue-integration.cmake")
 
 # The app binary is the one extension module of the app, named in polyglue.yaml. It holds the glue and the C++ implementation of both modules, so all of them share one embedded core. It is built outside the generated bundles, so generating again never meets files it does not own.
-Python3_add_library(atelier_native MODULE WITH_SOABI cpp/studio.cpp framing/cpp/frame.cpp "${POLYGLUE_CPP_BUNDLE}/atelier.cpp" "${POLYGLUE_FRAMING_CPP_BUNDLE}/framing.cpp")
+Python3_add_library(atelier_native MODULE WITH_SOABI cpp/studio.cpp framing/cpp/frame.cpp "${POLYGLUE_CPP_BUNDLE}/atelier.cpp" "${POLYGLUE_FRAMING_CPP_BUNDLE}/include/framing/framing.cpp")
 polyglue_attach_atelier(atelier_native)
 polyglue_attach_framing(atelier_native)
-target_include_directories(atelier_native PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_FRAMING_CPP_BUNDLE}")
+target_include_directories(atelier_native PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_FRAMING_CPP_BUNDLE}/include")
 set_target_properties(atelier_native PROPERTIES LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}/modules>")
 
 if(MSVC)

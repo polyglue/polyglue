@@ -246,6 +246,29 @@ shelf = Studio.stock(Shelf(label="top", tool=Studio.ruler(), spare=Studio.brush(
 print(shelf.tool.name())
 ```
 
+## Import Another Module
+
+A module can import the declarations of another module it depends on. Each module keeps its own Python package, and the importing package uses the dependency's classes, so a `framing.api.Mat` passes straight to an atelier operation. The dependency sets `targets.cpp.include_prefix`, because the glue of the importing module includes its C header.
+
+📄 **YAML · Depend on the Framing Module**
+
+```yaml
+module:
+  name: atelier
+sources: [atelier.idl]
+dependencies:
+  framing: {path: framing/module.yaml}
+```
+
+🐍 **Python · Pass a Record of Another Module**
+
+```python
+from atelier.api import Studio
+from framing.api import Mat, Tone
+
+wider = Studio.widen(Mat(width=3, tone=Tone.IVORY))
+```
+
 ## Await Async Operations
 
 An `async` operation of a C++ interface becomes an `async def` method. Await it in a coroutine on a running event loop. The thread that finishes the C++ work hands the result to that loop, so no thread is blocked while C++ works.
@@ -301,7 +324,6 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Streams.
 - Lists, sets and maps of interface references, or of values that hold them, and weak references.
-- Modules that import other modules.
 
 ## Next steps
 

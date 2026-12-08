@@ -1,8 +1,8 @@
 from collections.abc import Mapping
-from dataclasses import replace
 
 from jinja2 import Environment
 
+from polyglue.imported_layouts import ImportedLayouts
 from polyglue.instance_naming import InstanceNaming
 from polyglue.kotlin_word_layout import KotlinWordLayout
 from polyglue.name_words import NAME_WORDS
@@ -12,7 +12,6 @@ from polyglue.native_interface import NativeInterface
 from polyglue.native_names import module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
-from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
@@ -188,26 +187,7 @@ class KotlinProfile:
     # The bundle of an importing module carries its own codecs for the composite values of its dependencies, so its glue and private Kotlin helpers see the layouts of every dependency before its own.
     @staticmethod
     def merge(plan: NativePlan, imports: "Mapping[tuple[str, ...], KotlinProfile]") -> NativePlan:
-        if not imports:
-            return plan
-
-        # Two dependencies may share a dependency of their own, so each imported layout is kept once. An importing module never declares a dependency's layout again.
-        def unique(own: tuple, imported: list) -> tuple:
-            picked = {}
-
-            for item in imported:
-                picked.setdefault(KotlinProfile.c_name(item), item)
-
-            return (*picked.values(), *own)
-
-        layouts = unique(plan.value_layouts, [layout for profile in imports.values() for layout in profile.merged.value_layouts])
-        results = unique(plan.results, [result for profile in imports.values() for result in profile.merged.results])
-        arrays = unique(plan.arrays, [array for profile in imports.values() for array in profile.merged.arrays])
-        return replace(plan, value_layouts=layouts, results=results, arrays=arrays)
-
-    @staticmethod
-    def c_name(layout: NativeRecord | NativeType) -> str:
-        return layout.type.c_name if isinstance(layout, NativeRecord) else layout.c_name
+        return ImportedLayouts.merge(plan, [profile.merged for profile in imports.values()])
 
     # A declaration of a dependency keeps its own Kotlin package, so the importing module refers to it and to its codecs by qualified names.
     def owner(self, native_type: NativeType) -> "KotlinProfile | None":

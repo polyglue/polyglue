@@ -148,6 +148,25 @@ std::string atelier::Studio::arrange() {
     return shelf.label + "," + shelf.tool->name() + "," + (shelf.spare ? (*shelf.spare)->paint("blue") : "none");
 }
 
+// Reads and returns a record of the framing module, which atelier imports.
+framing::Mat atelier::Studio::widen(framing::Mat mat) {
+    return framing::Mat{mat.width + 2, mat.tone == framing::Tone::Ivory ? framing::Tone::Black : framing::Tone::Ivory};
+}
+
+std::vector<framing::Mat> atelier::Studio::mats(std::vector<framing::Tone> tones) {
+    std::vector<framing::Mat> mats;
+
+    for (const auto tone : tones) {
+        mats.push_back(framing::Mat{static_cast<int32_t>(mats.size()), tone});
+    }
+
+    return mats;
+}
+
+std::string atelier::Studio::hang(std::shared_ptr<framing::Hanger> hanger, std::string title) {
+    return hanger->hang(std::move(title), framing::Mat{4, framing::Tone::Black});
+}
+
 // Waits on a worker thread for the Python courier, whose coroutine runs on the event loop of the Python thread that set it.
 std::string atelier::Studio::send(std::string parcel) {
     const auto courier = polyglue::ServiceRegistry::get<Courier>();

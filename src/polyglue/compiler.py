@@ -151,9 +151,6 @@ class Compiler:
         if target == "csharp" and plan.imports:
             raise SemanticError("NATIVE_UNSUPPORTED", "Importing another module is not available in C# yet", span)
 
-        if target == "python":
-            PythonProfile.check_imports(plan, span)
-
         cache: dict[tuple[str, ...], NativeDependency] = {}
 
         # A dependency is generated separately, so an importing module includes its header through the dependency's own include prefix.
@@ -172,10 +169,12 @@ class Compiler:
                 cache[name] = NativeDependency(dependency_plan, f"{swift_module}NativeABI", swift_module, inventory, checked)
                 return cache[name]
 
-            prefix = manifests[name].include_prefixes.get(target)
+            # The Python glue includes the C header of the C++ bundle, so a Python dependency publishes its header through the C++ prefix.
+            header_target = "cpp" if target == "python" else target
+            prefix = manifests[name].include_prefixes.get(header_target)
 
             if prefix is None:
-                raise SemanticError("NATIVE_IMPORT", f"Set targets.{target}.include_prefix in module {'.'.join(name)} so importing modules can include its {target} header", span)
+                raise SemanticError("NATIVE_IMPORT", f"Set targets.{header_target}.include_prefix in module {'.'.join(name)} so importing modules can include its {header_target} header", span)
 
             nested = tuple(dependency(item.module) for item in dependency_plan.imports)
             inventory = AbiInventory(dependency_plan, (item.inventory for item in nested))
@@ -283,7 +282,13 @@ class Compiler:
             profile = WasmProfile(plan, span, imports=modules, header=self.c_include(manifest, target), specifier=manifest.wasm_module, implementations=manifest.wasm_implementations)
 
         if target == "python":
-            profile = PythonProfile(plan, span, binary=manifest.binary, package=manifest.python_package, header=self.c_include(manifest, target))
+            packages: dict[tuple[str, ...], PythonProfile] = {}
+
+            # A dependency keeps its own Python package, so the importing package refers to its declarations there and its glue carries the dependency's codecs. The cache holds a dependency before the modules that import it.
+            for name, item in cache.items():
+                packages[name] = PythonProfile(item.plan, span, binary=manifests[name].binary, package=manifests[name].python_package, imports=dict(packages))
+
+            profile = PythonProfile(plan, span, binary=manifest.binary, package=manifest.python_package, header=self.c_include(manifest, "cpp"), imports=packages)
 
         return plan, span, profile, manifest, dependencies, analysis
 

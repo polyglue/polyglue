@@ -1,7 +1,9 @@
 import keyword
+from collections.abc import Mapping
 
 from jinja2 import Environment
 
+from polyglue.imported_layouts import ImportedLayouts
 from polyglue.instance_naming import InstanceNaming
 from polyglue.name_words import NAME_WORDS
 from polyglue.native_contract import contract_words
@@ -29,22 +31,46 @@ RESERVED_MEMBERS = frozenset({"polyglue_owned", "polyglue_release", "polyglue_se
 
 # The Python target: a package of frozen dataclasses, enums, interface classes and service slots over one generated CPython extension. Values cross as the 64-bit words and byte slots of the shared word glue.
 class PythonProfile:
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, binary: str, package: str | None = None, header: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, binary: str, package: str | None = None, header: str | None = None, imports: "Mapping[tuple[str, ...], PythonProfile] | None" = None) -> None:
         plan = InstanceNaming.plan(plan)
+        imported = list((imports or {}).values())
+        # A declaration of a dependency lives in the package of its own module, so this package refers to it, and to its codecs, through that package.
+        self.owners: dict[str, str] = {name: owner for profile in imported for name, owner in profile.declarations().items()}
         self.span = span
         self.package = package or "_".join(plan.module)
         self.header = header or f'"{module_file_stem(plan.module)}.h"'
         # The glue of this module is a submodule of the app binary, which is a top-level extension module next to the package.
         self.glue_module = "_".join(plan.module)
+        self.plan = plan
 
         if self.package == binary:
             raise SemanticError("PYTHON_NAME_COLLISION", f"The Python package {self.package} has the name of the app binary, so Python cannot import both. Set targets.python.package or name the app binary in project.binary or module.binary", span)
 
-        self.glue = plan
+        # The glue also reads and writes the values of every module this one imports, so it holds their word layouts once each.
+        self.glue = ImportedLayouts.merge(plan, [profile.glue for profile in imported])
         self.members = plan.enum_member_names
-        self.layout = PackedListLayout(plan, span, "PYTHON")
+        self.layout = PackedListLayout(self.glue, span, "PYTHON")
         self.contract = contract_words(plan)
         self.check_plan(plan)
+
+    # The declarations this package and its dependencies define, by C name, each with the package that defines it.
+    def declarations(self) -> dict[str, str]:
+        plan = self.plan
+        own = [record.type.c_name for record in plan.records] + [definition.type.c_name for definition in plan.enums] + [interface.c_name for interface in plan.interfaces]
+        return self.owners | dict.fromkeys(own, self.package)
+
+    # The packages of the dependencies, each with the name this package imports it as.
+    def imported_packages(self) -> list[tuple[str, str]]:
+        return [(package, PythonProfile.alias(package)) for package in sorted(set(self.owners.values()))]
+
+    @staticmethod
+    def alias(package: str) -> str:
+        return "polyglue_import_" + package.replace(".", "_")
+
+    # A name of the declaration with this C name, qualified with its package when a dependency defines it.
+    def named(self, c_name: str, name: str) -> str:
+        package = self.owners.get(c_name)
+        return name if package is None else f"{PythonProfile.alias(package)}.{name}"
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         plan = InstanceNaming.plan(plan)
@@ -129,12 +155,6 @@ class PythonProfile:
             if any(part.captures_providers for part in parts):
                 raise self.unsupported("Python lists, sets and maps of interface references, or of values that hold them, are not implemented yet")
 
-    # A module that imports another needs a shared support package and cross-package imports, which the Python target does not generate yet.
-    @staticmethod
-    def check_imports(plan: NativePlan, span: SourceSpan) -> None:
-        if plan.imports:
-            raise SemanticError("NATIVE_UNSUPPORTED", "Python bindings for modules that import other modules are not implemented yet", span)
-
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", message, self.span)
 
@@ -193,34 +213,32 @@ class PythonProfile:
         return f"{interface.cpp_name}Proxy" if interface.implementable_in("python") else interface.cpp_name
 
     # A hint that names a declaration of the module is quoted, because a dataclass evaluates its annotations before later declarations exist.
-    @staticmethod
-    def type_hint(native_type: NativeType) -> str:
-        hint = PythonProfile.bare_hint(native_type)
+    def type_hint(self, native_type: NativeType) -> str:
+        hint = self.bare_hint(native_type)
         named = any(item.interface or item.record or item.nominal for item in PythonProfile.nested_types(native_type))
         return f'"{hint}"' if named else hint
 
-    @staticmethod
-    def bare_hint(native_type: NativeType) -> str:
+    def bare_hint(self, native_type: NativeType) -> str:
         if native_type.optional_payload is not None:
-            return f"{PythonProfile.bare_hint(native_type.optional_payload)} | None"
+            return f"{self.bare_hint(native_type.optional_payload)} | None"
 
         if native_type.c_name == "void":
             return "None"
 
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
-            return f"polyglue_success.Success[{PythonProfile.bare_hint(success)}] | polyglue_failure.Failure[{PythonProfile.bare_hint(failure)}]"
+            return f"polyglue_success.Success[{self.bare_hint(success)}] | polyglue_failure.Failure[{self.bare_hint(failure)}]"
 
         element = native_type.record_element or native_type.array_element or native_type.list_element
 
         if element is not None:
-            return f"collections.abc.Sequence[{PythonProfile.bare_hint(element)}]"
+            return f"collections.abc.Sequence[{self.bare_hint(element)}]"
 
         if native_type.map_value is not None:
-            return f"collections.abc.Mapping[{PythonProfile.bare_hint(native_type.set_key)}, {PythonProfile.bare_hint(native_type.map_value)}]"
+            return f"collections.abc.Mapping[{self.bare_hint(native_type.set_key)}, {self.bare_hint(native_type.map_value)}]"
 
         if native_type.set_key is not None:
-            return f"collections.abc.Set[{PythonProfile.bare_hint(native_type.set_key)}]"
+            return f"collections.abc.Set[{self.bare_hint(native_type.set_key)}]"
 
         if native_type.boolean:
             return "bool"
@@ -235,7 +253,7 @@ class PythonProfile:
             return "bytes"
 
         if native_type.interface or native_type.record or native_type.nominal:
-            return native_type.cpp_name
+            return self.named(native_type.interface or native_type.c_name, native_type.cpp_name)
 
         if native_type.temporal:
             return TEMPORAL_HINTS[native_type.temporal]
@@ -279,7 +297,7 @@ class PythonProfile:
             return "\n".join(lines)
 
         if native_type.array_element is not None:
-            return f'values[{offset}] = polyglue_words.Words.encode_array({value}, {PythonProfile.array_check(native_type.array_element)}, "{PythonProfile.array_code(native_type.array_element)}")'
+            return f'values[{offset}] = polyglue_words.Words.encode_array({value}, {self.array_check(native_type.array_element)}, "{PythonProfile.array_code(native_type.array_element)}")'
 
         if native_type.list_element is not None:
             kind = "text" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "byte"
@@ -301,7 +319,7 @@ class PythonProfile:
             return f"values[{offset}] = polyglue_words.Words.encode_bytes({value})"
 
         if native_type.nominal:
-            return f"words[{offset}] = polyglue_write_{native_type.c_name}({value})"
+            return f"words[{offset}] = {self.named(native_type.c_name, f'polyglue_write_{native_type.c_name}')}({value})"
 
         if native_type.temporal:
             return f"words[{offset}] = polyglue_words.Words.encode_{native_type.temporal}({value})"
@@ -314,16 +332,18 @@ class PythonProfile:
 
         if native_type.record and native_type.captures_providers:
             transfer = {"lend": "False", "transfer": "True"}.get(mode, "transfer")
-            return f"polyglue_write_{native_type.c_name}({value}, words, values, {offset}, exchange, {transfer})"
+            return f"{self.named(native_type.c_name, f'polyglue_write_{native_type.c_name}')}({value}, words, values, {offset}, exchange, {transfer})"
 
         if native_type.record:
-            return f"polyglue_write_{native_type.c_name}({value}, words, values, {offset})"
+            return f"{self.named(native_type.c_name, f'polyglue_write_{native_type.c_name}')}({value}, words, values, {offset})"
 
         if native_type.interface and mode == "dynamic":
-            return f"words[{offset} : {offset} + 4] = (polyglue_transfer_{native_type.interface} if transfer else polyglue_lend_{native_type.interface})({value}, exchange)"
+            transfer_name = self.named(native_type.interface, f"polyglue_transfer_{native_type.interface}")
+            lend_name = self.named(native_type.interface, f"polyglue_lend_{native_type.interface}")
+            return f"words[{offset} : {offset} + 4] = ({transfer_name} if transfer else {lend_name})({value}, exchange)"
 
         if native_type.interface:
-            return f"words[{offset} : {offset} + 4] = polyglue_{mode}_{native_type.interface}({value}, exchange)"
+            return f"words[{offset} : {offset} + 4] = {self.named(native_type.interface, f'polyglue_{mode}_{native_type.interface}')}({value}, exchange)"
 
         width, signed = INTEGERS[native_type.c_name]
         return f"words[{offset}] = polyglue_words.Words.encode_integer({value}, {width}, {signed})"
@@ -339,7 +359,7 @@ class PythonProfile:
             return f"(polyglue_success.Success({success}) if polyglue_words.Words.decode_tag(words[{offset}], 2) == 0 else polyglue_failure.Failure({failure}))"
 
         if native_type.array_element is not None:
-            return PythonProfile.array_read(native_type.array_element, f"values[{offset}]")
+            return self.array_read(native_type.array_element, f"values[{offset}]")
 
         if native_type.list_element is not None:
             kind = "text" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "byte"
@@ -361,7 +381,7 @@ class PythonProfile:
             return f"polyglue_words.Words.decode_bytes(values[{offset}])"
 
         if native_type.nominal:
-            return f"polyglue_read_{native_type.c_name}(words[{offset}])"
+            return f"{self.named(native_type.c_name, f'polyglue_read_{native_type.c_name}')}(words[{offset}])"
 
         if native_type.temporal:
             return f"polyglue_words.Words.decode_{native_type.temporal}(words[{offset}])"
@@ -374,17 +394,17 @@ class PythonProfile:
             return f"polyglue_cancellation_token.CancellationToken(polyglue_token(words, {offset}), False)"
 
         if native_type.record and native_type.captures_providers:
-            return f"polyglue_read_{native_type.c_name}(words, values, {offset}, {owned})"
+            return f"{self.named(native_type.c_name, f'polyglue_read_{native_type.c_name}')}(words, values, {offset}, {owned})"
 
         if native_type.record:
-            return f"polyglue_read_{native_type.c_name}(words, values, {offset})"
+            return f"{self.named(native_type.c_name, f'polyglue_read_{native_type.c_name}')}(words, values, {offset})"
 
         # An implementation keeps a retained callback, so it retains its own reference. Any other callback is a lease that ends with the call.
         if native_type.callback and native_type.lifetime == "retained" and owned is False:
-            return f"polyglue_receive_{native_type.interface}(polyglue_retained(polyglue_token(words, {offset})), True)"
+            return f"{self.named(native_type.interface, f'polyglue_receive_{native_type.interface}')}(polyglue_retained(polyglue_token(words, {offset})), True)"
 
         if native_type.interface:
-            return f"polyglue_receive_{native_type.interface}(polyglue_token(words, {offset}), {owned})"
+            return f"{self.named(native_type.interface, f'polyglue_receive_{native_type.interface}')}(polyglue_token(words, {offset}), {owned})"
 
         width, signed = INTEGERS[native_type.c_name]
         return f"polyglue_words.Words.decode_integer(words[{offset}], {width}, {signed})"
@@ -443,10 +463,9 @@ class PythonProfile:
         return "I" if element.nominal else ARRAY_CODES[element.c_name]
 
     # The function that checks one element of a scalar array and returns the number its struct format packs.
-    @staticmethod
-    def array_check(element: NativeType) -> str:
+    def array_check(self, element: NativeType) -> str:
         if element.nominal:
-            return f"polyglue_write_{element.c_name}"
+            return self.named(element.c_name, f"polyglue_write_{element.c_name}")
 
         if element.boolean:
             return "polyglue_words.Words.encode_bool"
@@ -458,12 +477,11 @@ class PythonProfile:
         return f"lambda item: polyglue_words.Words.checked_integer(item, {width}, {signed})"
 
     # A scalar array reads back as a tuple. A bool, enum or flags element is checked, because not every native word is one of its values.
-    @staticmethod
-    def array_read(element: NativeType, data: str) -> str:
+    def array_read(self, element: NativeType, data: str) -> str:
         items = f'polyglue_words.Words.decode_array({data}, "{PythonProfile.array_code(element)}")'
 
         if element.nominal:
-            return f"tuple(polyglue_read_{element.c_name}(item) for item in {items})"
+            return f"tuple({self.named(element.c_name, f'polyglue_read_{element.c_name}')}(item) for item in {items})"
 
         if element.boolean:
             return f"tuple(polyglue_words.Words.decode_bool(item) for item in {items})"

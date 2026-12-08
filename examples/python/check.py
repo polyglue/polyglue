@@ -50,7 +50,7 @@ from atelier.api import (
 )
 from atelier_app import PythonPrinter
 from atelier_courier import PythonCourier
-from framing.api import Frame
+from framing.api import Frame, Hanger, Mat, Tone
 from polyglue_support.cancellation_source import CancellationSource
 from polyglue_support.duration import PolyGlueDuration
 from polyglue_support.error import PolyGlueError
@@ -471,10 +471,18 @@ class AtelierChecks:
 
             raise AssertionError(f"{message}: no ValueError")
 
-    # The framing module compiles into the same app binary as atelier, so both reach C++ through one extension module.
+    # The framing module compiles into the same app binary as atelier, and atelier passes its records, enums and interfaces.
     @staticmethod
     def modules() -> None:
         Check.require(Frame.area(3, 4) == 12, "A second module of the app binary calls C++")
+        Check.require(Studio.widen(Mat(width=3, tone=Tone.IVORY)) == Mat(width=5, tone=Tone.BLACK), "A record and an enum of an imported module cross")
+        Check.require(Studio.mats([Tone.BLACK, Tone.IVORY]) == (Mat(width=0, tone=Tone.BLACK), Mat(width=1, tone=Tone.IVORY)), "A list of an imported record crosses")
+
+        class PythonHanger(Hanger):
+            def hang(self, title: str, mat: Mat) -> str:
+                return f"{title} on a {mat.tone.name.lower()} mat of {mat.width}"
+
+        Check.require(Studio.hang(PythonHanger(), "Dawn") == "Dawn on a black mat of 4", "A Python implementation of an imported interface crosses")
 
     @staticmethod
     def run() -> None:

@@ -98,6 +98,12 @@ from polyglue_support import success as polyglue_success
 from polyglue_support import timestamp as polyglue_timestamp
 {% endif %}
 from polyglue_support import words as polyglue_words
+{% for package, alias in profile.imported_packages() %}
+{% if loop.first %}
+
+{% endif %}
+import {{ package }}.bindings as {{ alias }}
+{% endfor %}
 
 # The contract of the module this package was generated from. The app binary must link the glue of the same generation.
 POLYGLUE_CONTRACT = ({% for word in profile.contract %}{{ word }}{% if not loop.last %}, {% endif %}{% endfor %})

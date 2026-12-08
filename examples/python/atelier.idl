@@ -1,3 +1,5 @@
+import framing.{Mat, Tone, Hanger};
+
 enum Mood {
     Calm = 0,
     Busy = 1,
@@ -215,6 +217,9 @@ interface Studio +cpp {
     static draw(open: bool): Result<Tool, SeatError>;
     static arrange(): string;
     static send(parcel: string): string;
+    static widen(mat: Mat): Mat;
+    static mats(tones: list<Tone>): list<Mat>;
+    static hang(hanger: Hanger, title: string): string;
     static weigh(parcel: string): string;
     static useService(): string;
     static framed(title: string): string;

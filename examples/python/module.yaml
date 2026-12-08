@@ -1,6 +1,8 @@
 module:
   name: atelier
 sources: [atelier.idl]
+dependencies:
+  framing: {path: framing/module.yaml}
 targets:
   cpp:
     namespace: atelier

@@ -1,4 +1,21 @@
-// A second module of the app. It compiles into the same app binary as atelier, so Python reaches both through one extension module.
+// A second module of the app. It compiles into the same app binary as atelier, and atelier imports its declarations.
 interface Frame +cpp {
     static area(width: int32, height: int32): int64;
+}
+
+/// The color of a mat.
+enum Tone {
+    Ivory = 0,
+    Black = 1,
+}
+
+/// The mat around a picture.
+record Mat {
+    width: int32;
+    tone: Tone;
+}
+
+/// Hangs a framed picture. C++ or Python implements it.
+interface Hanger +cpp +python {
+    hang(title: string, mat: Mat): string;
 }

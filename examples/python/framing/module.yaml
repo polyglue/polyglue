@@ -4,5 +4,6 @@ sources: [framing.idl]
 targets:
   cpp:
     namespace: framing
+    include_prefix: framing
   python:
     package: framing

@@ -166,15 +166,28 @@ def test_python_rejects_what_it_does_not_implement_before_writing(tmp_path, sour
     assert not (tmp_path / "out").exists()
 
 
-def test_python_rejects_modules_that_import_other_modules(tmp_path):
+def test_python_refers_to_the_declarations_of_an_imported_module_through_its_package(tmp_path):
+    shared = project(tmp_path / "shared", "record Item { x: int32; }")
+    shared.write_text("module: {name: shared}\nsources: [demo.idl]\ntargets:\n  cpp:\n    include_prefix: shared\n", encoding="utf-8")
+    config = project(tmp_path / "app", "import shared.Item;\ninterface Clock +cpp { static item(): Item; }", "dependencies:\n  shared: {path: ../shared/module.yaml}\n")
+
+    Compiler.from_file(config).generate("python", tmp_path / "out")
+    bindings = (tmp_path / "out/python/demo/bindings.py").read_text(encoding="utf-8")
+    extension = (tmp_path / "out/demo-python.cpp").read_text(encoding="utf-8")
+
+    assert "import shared.bindings as polyglue_import_shared" in bindings
+    assert 'def item() -> "polyglue_import_shared.Item":' in bindings
+    assert "return polyglue_import_shared.polyglue_read_shared_item(words, values, 0)" in bindings
+    assert "shared_item" in extension
+
+
+def test_python_needs_the_cpp_include_prefix_of_an_imported_module(tmp_path):
     shared = project(tmp_path / "shared", "record Item { x: int32; }")
     shared.write_text("module: {name: shared}\nsources: [demo.idl]\n", encoding="utf-8")
-    config = project(tmp_path / "app", "import shared.Item;\ninterface Clock +cpp { item(): Item; }", "dependencies:\n  shared: {path: ../shared/module.yaml}\n")
+    config = project(tmp_path / "app", "import shared.Item;\ninterface Clock +cpp { static item(): Item; }", "dependencies:\n  shared: {path: ../shared/module.yaml}\n")
 
-    with pytest.raises(SemanticError) as raised:
+    with pytest.raises(SemanticError, match="Set targets.cpp.include_prefix in module shared"):
         Compiler.from_file(config).generate("python", tmp_path / "out")
-
-    assert "modules that import other modules" in str(raised.value)
 
 
 @pytest.mark.parametrize("package", ["Not_Valid", "class", "two__parts"])
