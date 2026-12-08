@@ -214,6 +214,11 @@ std::string app::ledger::Ledger::inspectBranch() {
     return audit(inspected);
 }
 
+// Tells every observer of the clock slot, in any language, that the clock changed.
+void app::ledger::Ledger::announceClock() {
+    polyglue::ServiceRegistry::notify<Clock>();
+}
+
 // Describes every field of a receipt, so the defaults C# filled in reach C++ exactly.
 std::string app::ledger::Ledger::stamp(Receipt receipt) {
     return receipt.payee + " " + std::to_string(receipt.cents) + " " + receipt.currency + " " + std::to_string(static_cast<int32_t>(receipt.kind)) + " " + receipt.tags.at(0) + " " + std::to_string(receipt.rate) + " " + receipt.note.value_or("none");

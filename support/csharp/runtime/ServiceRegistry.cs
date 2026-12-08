@@ -26,6 +26,19 @@ public static class ServiceRegistry
         return Service<T>().Contains();
     }
 
+    // Tells every observer of the slot that the implementation changed its state.
+    public static void Notify<T>() where T : class
+    {
+        Service<T>().Notify();
+    }
+
+    // Runs the listener once at once, and again after every set, clear and notify of the slot, on the thread that made the change. Dispose the result to stop.
+    public static ServiceChanges Observe<T>(System.Action listener) where T : class
+    {
+        System.ArgumentNullException.ThrowIfNull(listener);
+        return Service<T>().Observe(listener);
+    }
+
     private static PolyGlueService<T> Service<T>() where T : class
     {
         return PolyGlueServices.Find<T>() ?? throw new PolyGlueException(PolyGlueStatus.InvalidArgument);

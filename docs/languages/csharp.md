@@ -234,6 +234,26 @@ ServiceRegistry.Clear<Clock>();
 
 `Set` only accepts interfaces C# implements. The last set wins, and a call made while the slot is empty fails with `PolyGlueStatus.MissingService`.
 
+`Observe` runs your listener once at once, and again after every set, clear and notify of the slot from any language. The listener runs on the thread that made the change. `Notify` tells every observer that the implementation changed its own state.
+
+🟪 **C# · Observe the Clock Service**
+
+```csharp
+var observation = ServiceRegistry.Observe<Clock>(() => Console.WriteLine("Clock changed"));
+ServiceRegistry.Notify<Clock>();
+observation.Dispose();
+```
+
+An observation keeps listening until you call `Dispose()`, which stops it at once. A `using` declaration disposes it when the block ends:
+
+🟪 **C# · Observe the Clock Service in a Block**
+
+```csharp
+using var observation = ServiceRegistry.Observe<Clock>(() => Console.WriteLine("Clock changed"));
+```
+
+A listener that throws during a change does not stop the observation. Its exception is rethrown on the thread pool, where .NET treats it as unhandled.
+
 ## Create a service on first use
 
 Name your C# class in the IDL, and PolyGlue creates it the first time any language calls the service. You never call `Set` for it.
@@ -352,4 +372,3 @@ These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
 - Lists, sets and maps of interface references.
 - Callbacks, streams, buffers and imports from other modules.
-- Observing service slots.

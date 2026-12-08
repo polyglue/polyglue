@@ -37,7 +37,7 @@ internal static unsafe class PolyGlueHost
             return (uint)PolyGlueStatus.IncompatibleAbi;
         }
 
-        return PolyGlueBridge.Attach(&Dispatch, &Start, &Release, &Ready, &Create);
+        return PolyGlueBridge.Attach(&Dispatch, &Start, &Release, &Ready, &Signal, &Create);
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -117,6 +117,13 @@ internal static unsafe class PolyGlueHost
     {
         var ready = (PolyGlueReady)GCHandle.FromIntPtr(key).Target!;
         ThreadPool.UnsafeQueueUserWorkItem(static item => item.Run(), ready, false);
+    }
+
+    // A service slot changed. The listener runs on the thread that changed it, and a listener that throws reaches .NET's unhandled exception handling on the thread pool, never native code.
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static void Signal(nint key)
+    {
+        ((ServiceChanges)GCHandle.FromIntPtr(key).Target!).Signal();
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <memory>
 #include <polyglue/byte-values.hpp>
+#include <polyglue/csharp-observation.hpp>
 #include <polyglue/csharp-provider.hpp>
 #include <polyglue/word-references.hpp>
 #include <utility>
@@ -130,6 +131,14 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_contains_{{ interface.c_name }}(std::uint8_t* present) {
     return present == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_contains({{ interface.c_name }}_service_key(), present);
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_notify_{{ interface.c_name }}() {
+    return polyglue_service_notify({{ interface.c_name }}_service_key());
+}
+
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_observe_{{ interface.c_name }}(std::intptr_t key, polyglue_token* observation) {
+    return polyglue_csharp::Observation::open({{ interface.c_name }}_service_key(), key, observation);
 }
 
 {% endif %}

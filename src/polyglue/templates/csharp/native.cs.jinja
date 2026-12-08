@@ -56,6 +56,14 @@ internal static unsafe partial class PolyGlueNative
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_service_contains_{{ interface.c_name }}")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint ServiceContains{{ name }}(byte* present);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_service_notify_{{ interface.c_name }}")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint ServiceNotify{{ name }}();
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_service_observe_{{ interface.c_name }}")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint ServiceObserve{{ name }}(nint key, PolyGlueToken* observation);
 {% endif %}
 {% for operation in (interface.operations | list) + (interface.statics | list) %}
 {% if operation.async_contract %}

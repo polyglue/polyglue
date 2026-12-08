@@ -8,7 +8,7 @@ namespace PolyGlue;
 // The entry points of the native C# bridge, linked into the same native library as the generated glue.
 internal static unsafe partial class PolyGlueBridge
 {
-    internal const uint Abi = 4;
+    internal const uint Abi = 5;
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_abi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16,7 +16,7 @@ internal static unsafe partial class PolyGlueBridge
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_attach")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint Attach(delegate* unmanaged[Cdecl]<nint, uint, ulong*, nint, ulong*, nint, uint> dispatch, delegate* unmanaged[Cdecl]<nint, uint, ulong*, nint, nint, ulong*, nint, uint> start, delegate* unmanaged[Cdecl]<nint, void> release, delegate* unmanaged[Cdecl]<nint, void> ready, delegate* unmanaged[Cdecl]<byte*, nuint, nint, uint> create);
+    internal static partial uint Attach(delegate* unmanaged[Cdecl]<nint, uint, ulong*, nint, ulong*, nint, uint> dispatch, delegate* unmanaged[Cdecl]<nint, uint, ulong*, nint, nint, ulong*, nint, uint> start, delegate* unmanaged[Cdecl]<nint, void> release, delegate* unmanaged[Cdecl]<nint, void> ready, delegate* unmanaged[Cdecl]<nint, void> signal, delegate* unmanaged[Cdecl]<byte*, nuint, nint, uint> create);
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_job_finish")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -101,6 +101,10 @@ internal static unsafe partial class PolyGlueBridge
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_cancel_token_subscribe")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint CancelTokenSubscribe(PolyGlueToken* token, nint key, PolyGlueToken* observer);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_service_observation_close")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint ServiceObservationClose(PolyGlueToken* observation);
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_cancel_observer_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

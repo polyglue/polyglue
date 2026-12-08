@@ -59,6 +59,19 @@ internal sealed unsafe class {{ interface.cpp_name }}Service : PolyGlueService<{
         PolyGlueException.Check(PolyGlueNative.ServiceClear{{ name }}());
     }
 
+    internal override void Notify()
+    {
+        PolyGlueNative.EnsureReady();
+        PolyGlueException.Check(PolyGlueNative.ServiceNotify{{ name }}());
+    }
+
+    internal override ServiceChanges Observe(global::System.Action listener)
+    {
+        PolyGlueNative.EnsureReady();
+        var changes = new ServiceChanges(listener);
+        return changes.Open(PolyGlueNative.ServiceObserve{{ name }}(changes.Handle, changes.Observation));
+    }
+
     internal override bool Contains()
     {
         PolyGlueNative.EnsureReady();

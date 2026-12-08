@@ -15,4 +15,8 @@ internal abstract class PolyGlueService<T> where T : class
     internal abstract void Clear();
 
     internal abstract bool Contains();
+
+    internal abstract void Notify();
+
+    internal abstract ServiceChanges Observe(System.Action listener);
 }

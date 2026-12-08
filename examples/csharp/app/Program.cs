@@ -257,6 +257,19 @@ public static class Program
 
         ServiceRegistry.Clear<Clock>();
         Expect.True(!ServiceRegistry.Contains<Clock>(), "Clear empties the slot");
+
+        var changes = 0;
+        var observation = ServiceRegistry.Observe<Clock>(() => changes++);
+        Expect.True(changes == 1, "An observer hears once when it starts");
+        ServiceRegistry.Set<Clock>(new FixedClock(3));
+        ServiceRegistry.Notify<Clock>();
+        Ledger.AnnounceClock();
+        ServiceRegistry.Clear<Clock>();
+        Expect.True(changes == 5, "An observer hears every set, notify and clear, including a notify from C++");
+        observation.Dispose();
+        ServiceRegistry.Set<Clock>(new FixedClock(4));
+        Expect.True(changes == 5, "A disposed observation hears nothing more");
+        ServiceRegistry.Clear<Clock>();
     }
 
     private static async Task VerifyBankAsync()

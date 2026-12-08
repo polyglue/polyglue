@@ -35,11 +35,11 @@ class AsyncWatch {
 namespace csharp = polyglue::csharp;
 
 extern "C" POLYGLUE_CSHARP_EXPORT std::uint32_t POLYGLUE_CALL polyglue_csharp_abi() {
-    return 4;
+    return 5;
 }
 
-extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Start start, csharp::Release release, csharp::Ready ready, csharp::Create create) {
-    return csharp::Host::attach(dispatch, start, release, ready, create);
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Start start, csharp::Release release, csharp::Ready ready, csharp::Signal signal, csharp::Create create) {
+    return csharp::Host::attach(dispatch, start, release, ready, signal, create);
 }
 
 // Ends an async operation C# started, once its task finished. The words C# wrote into the job's output are its result.
@@ -190,6 +190,11 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     return status;
+}
+
+// Stops a service observation. A signal already running finishes, and .NET frees the observation's handle after it.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_service_observation_close(const polyglue_token* observation) {
+    return observation == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_service_observation_close(*observation);
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_cancel_observer_release(const polyglue_token* observer) {

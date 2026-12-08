@@ -58,6 +58,7 @@ SUPPORT_TYPES = {
     "PolyGlueValues",
     "PolyGlueWords",
     "PolyGlueWrite",
+    "ServiceChanges",
     "ServiceRegistry",
     "System",
 }

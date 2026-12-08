@@ -22,6 +22,7 @@ using Dispatch = polyglue_status(POLYGLUE_CALL*)(std::intptr_t, std::uint32_t, c
 using Start = polyglue_status(POLYGLUE_CALL*)(std::intptr_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, Job*, std::uint64_t*, detail::ByteValues*);
 using Release = void(POLYGLUE_CALL*)(std::intptr_t);
 using Ready = void(POLYGLUE_CALL*)(std::intptr_t);
+using Signal = void(POLYGLUE_CALL*)(std::intptr_t);
 using Deliver = polyglue_status(POLYGLUE_CALL*)(std::intptr_t, const std::uint64_t*, const detail::ByteValues*);
 using Create = polyglue_status(POLYGLUE_CALL*)(const std::uint8_t*, std::size_t, polyglue_error_details**);
 
@@ -29,8 +30,8 @@ using Create = polyglue_status(POLYGLUE_CALL*)(const std::uint8_t*, std::size_t,
 class Host {
    public:
     // The creator is bound last, so a creation never reaches C# before its other entry points are registered.
-    static polyglue_status attach(Dispatch dispatch, Start start, Release release, Ready ready, Create create) noexcept {
-        if (dispatch == nullptr || start == nullptr || release == nullptr || ready == nullptr || create == nullptr) {
+    static polyglue_status attach(Dispatch dispatch, Start start, Release release, Ready ready, Signal signal, Create create) noexcept {
+        if (dispatch == nullptr || start == nullptr || release == nullptr || ready == nullptr || signal == nullptr || create == nullptr) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
@@ -38,6 +39,7 @@ class Host {
         storedStart.store(start, std::memory_order_release);
         storedRelease.store(release, std::memory_order_release);
         storedReady.store(ready, std::memory_order_release);
+        storedSignal.store(signal, std::memory_order_release);
         storedCreate.store(create, std::memory_order_release);
         return polyglue_service_bind_creator(POLYGLUE_SERVICE_LANGUAGE_CSHARP, nullptr, createImplementation);
     }
@@ -75,11 +77,21 @@ class Host {
         }
     }
 
+    // Runs a service observation's listener on the thread that changed the slot.
+    static void signal(std::intptr_t key) noexcept {
+        const auto entry = storedSignal.load(std::memory_order_acquire);
+
+        if (entry != nullptr) {
+            entry(key);
+        }
+    }
+
    private:
     static inline std::atomic<Dispatch> storedDispatch{nullptr};
     static inline std::atomic<Start> storedStart{nullptr};
     static inline std::atomic<Release> storedRelease{nullptr};
     static inline std::atomic<Ready> storedReady{nullptr};
+    static inline std::atomic<Signal> storedSignal{nullptr};
     static inline std::atomic<Create> storedCreate{nullptr};
 };
 

@@ -848,9 +848,20 @@ const observation = ServiceRegistry.observe(Logger, () => {
 
 Not available yet: Python has no `observe`.
 
-🟪 **C#**
+🟪 **C# · Observe the Logger**
 
-Not available yet: C# has no `observe`.
+```csharp
+var observation = ServiceRegistry.Observe<Logger>(() => Console.WriteLine("Logger changed"));
+```
+
+The listener runs once at once and again after every change, on the thread that made it. Call `observation.Dispose()` when you no longer want signals, or keep it in a `using` declaration:
+
+🟪 **C# · Observe the Logger in a Block**
+
+```csharp
+using var observation = ServiceRegistry.Observe<Logger>(() => Console.WriteLine("Logger changed"));
+ServiceRegistry.Notify<Logger>();
+```
 
 ## ✅ Check and ❌ clear a slot
 
