@@ -12,6 +12,9 @@
 #include <cstdint>
 #include <memory>
 #include <polyglue/byte-values.hpp>
+{% if profile.uses_buffers(plan) %}
+#include <polyglue/data-lease.hpp>
+{% endif %}
 {% set created = plan.interfaces | selectattr("implementation") | list %}
 {% if created %}
 #include <polyglue/dart-creators.hpp>
@@ -168,7 +171,17 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
     (void)result;
 {% endif %}
     const polyglue_dart::Entry entry(attachment);
+{% set views = operation.arguments | selectattr("type.scoped_view") | list %}
+{% if views %}
+    // A view borrows the storage of the DataRef the Dart caller lent, under a scoped lease that ends when the call returns.
+    const auto status = {% for arg in views %}{{ "return " if not loop.first }}polyglue::detail::DataLease::{{ "write" if arg.type.buffer == "mutable" else "read" }}(argument{{ operation.arguments.index(arg) + 1 }}, [&]({{ arg.type.c_name }} view{{ operation.arguments.index(arg) + 1 }}) noexcept {
+{{ "    " * (loop.index + 1) }}{% endfor %}return {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}{{ "view" if arg.type.scoped_view else "argument" }}{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
+{% for arg in views %}
+{{ "    " * (views | length - loop.index0) }}});
+{% endfor %}
+{% else %}
     const auto status = {{ operation.function }}({% if receiver %}*owner, {% endif %}{% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}{% if output_width %}&value, {% endif %}details);
+{% endif %}
 {% if output_width %}
 
     if (status != POLYGLUE_OK) {
@@ -177,6 +190,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
 
 {% if operation.result.stream %}
     // Dart owns the returned stream source from here, and listening to the stream consumes it.
+{% elif operation.result.data_ref %}
+    // Dart adopts the returned DataRef and releases it on release or when the collector drops it.
 {% elif operation.result.owned_name and not operation.result.interface %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name }}, decltype(&{{ release }})> owned(&value, {{ release }});

@@ -1,0 +1,9 @@
+/// C++ edits photos in place. Dart lends the bytes of a PolyGlueData for each call, so they are never copied.
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    checksum(photo: DataView): uint32;
+    invert(photo: MutableDataView): void;
+    keep(photo: DataRef): void;
+    kept(): DataRef;
+    blank(size: int32): DataRef;
+}

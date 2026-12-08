@@ -7,7 +7,8 @@
     (void){{ words }};
 {% endif %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-    {{ arg.type.c_name }} argument{{ loop.index }}{};
+{# A view arrives as the owner token of the DataRef the caller lent, and the call opens a lease on it. #}
+    {{ "polyglue_token" if arg.type.scoped_view else arg.type.c_name }} argument{{ loop.index }}{};
 {{ read_value(arg.type, "argument" ~ loop.index, words, offset, "inputValues", "", "POLYGLUE_INVALID_ARGUMENT", jni=false, packed_lists=packed_lists) | trim | indent(4, first=true) }}
 {% endfor %}
 {% endmacro %}

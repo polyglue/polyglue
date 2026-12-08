@@ -1078,6 +1078,39 @@ std::string greet(std::shared_ptr<Visitor> visitor) override {
 
 This comes from [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart).
 
+### Buffers
+
+`DataView`, `MutableDataView` and `DataRef` parameters take a `PolyGlueData` from the package. It owns one reference to shared native bytes, so a call lends them without copying.
+
+📄 **IDL · Describe a Darkroom That Edits Photos in Place**
+
+```idl
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    checksum(photo: DataView): uint32;
+    invert(photo: MutableDataView): void;
+    keep(photo: DataRef): void;
+    kept(): DataRef;
+}
+```
+
+🎯 **Dart · Edit a Photo in Place**
+
+```dart
+final darkroom = Darkroom.create();
+final photo = PolyGlueData.copyOf(Uint8List.fromList([1, 2, 3]));
+final sum = darkroom.checksum(photo);
+darkroom.invert(photo);
+final inverted = photo.toBytes();
+```
+
+- `PolyGlueData.copyOf` and `toBytes()` are the only copies. `PolyGlueData.copyCount()` returns the copies the runtime made and their total size.
+- `PolyGlueData.allocate(size)` creates zero-filled storage, and `slice(offset, length)` refers to a range of the same storage.
+- Storage that another reference shares cannot be written. A `MutableDataView` call on it throws a `PolyGlueError` with `PolyGlueStatus.invalidState`.
+- The collector frees a `PolyGlueData` when nothing refers to it. `release()` frees this reference at once, a second call does nothing and a later use throws `PolyGlueStatus.staleHandle`. The storage lives on while a slice or native code still holds it.
+
+This comes from [buffers_check.dart](../../examples/dart/buffers/buffers_check.dart).
+
 ### Cancellation Tokens
 
 A `CancellationToken` parameter takes a `CancellationToken` from the package. A `CancellationSource` owns the right to cancel: create a token with `token()` and cancel once with `cancel()`.
@@ -1186,14 +1219,14 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
 - Streams returned by async operations, streams that a Dart implementation returns, and streams of interface references or buffers.
-- `DataView`, `MutableDataView` and `DataRef`.
+- Buffers in a Dart implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list or `Result`.
 - A `CancellationToken` received by a Dart implementation, and cancellation tokens in Dart Web.
 - Async static operations.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 - Retained and one-shot callbacks received by a Dart implementation.
-- In Dart Web: interface inheritance, lists, arrays, sets, maps, variants, `Result`, dates and times, uuid values, callbacks, streams, buffers, cancellation tokens, weak references, generic records, specialize aliases, imports from other modules, interface references inside records, optional `bytes` and floating-point record fields, async operations implemented in Dart and static operations on an interface Dart implements. Each fails at generation time.
+- In Dart Web: interface inheritance, buffers, lists, arrays, sets, maps, variants, `Result`, dates and times, uuid values, callbacks, streams, buffers, cancellation tokens, weak references, generic records, specialize aliases, imports from other modules, interface references inside records, optional `bytes` and floating-point record fields, async operations implemented in Dart and static operations on an interface Dart implements. Each fails at generation time.
 
 ## Next steps
 

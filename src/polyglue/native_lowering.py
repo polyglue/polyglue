@@ -47,7 +47,7 @@ from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
 # Direct buffers cross on these targets. A DataRef nested in a record crosses on the targets in RECORD_BUFFER_TARGETS (section 12).
-BUFFER_TARGETS = {"c", "cpp", "kotlin", "objc", "swift"}
+BUFFER_TARGETS = {"c", "cpp", "dart", "kotlin", "objc", "swift"}
 RECORD_BUFFER_TARGETS = {"c", "cpp", "kotlin", "objc", "swift"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}

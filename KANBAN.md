@@ -5532,6 +5532,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 #### Progress
 
+- 2026-12-07: Dart Native lends `DataView`, `MutableDataView` and `DataRef` through the support package's `PolyGlueData` in synchronous calls to native implementations, proven by `examples/dart/buffers` in the Dart workflow. Dart implementations receiving buffers, async buffers, nested `DataRef` values and Dart Web buffers remain.
 - 2026-12-07: Dart Native generates single interface inheritance: call-only hierarchies share one adapter library, received references become the most derived proxy and Dart implementations bind through their most derived interface, proven by `examples/dart/inheritance` in the Dart workflow. Dart Web inheritance remains.
 - 2026-12-07: Dart passes cancellation tokens to native implementations in sync and async calls, with `CancellationSource` and `CancellationToken` in the support package, proven by `examples/dart/cancellation` in the Dart workflow. Dart implementations that receive tokens and Dart Web tokens remain.
 - 2026-12-07: Dart generates optional and `bytes` constants, checked by `examples/dart/constants` in the Dart workflow.

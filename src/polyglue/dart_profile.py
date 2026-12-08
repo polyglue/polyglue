@@ -201,6 +201,7 @@ class DartProfile:
 
             self.validate_streams(interface, span)
             self.validate_cancellation(interface, span)
+            self.validate_buffers(interface, span)
 
         # A packed list element that holds interface references would need the exchange of its call, so Dart rejects it.
         if any(native_type.record_element.captures_providers for native_type in DartProfile.record_lists(plan) if native_type.record_element is not None):
@@ -247,6 +248,28 @@ class DartProfile:
 
             if element.captures_providers or element.captures_buffers or element.buffer:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart streams of interface references or buffers, as {name} returns, are not implemented", span)
+
+    # Dart lends buffers to native implementations in synchronous calls and receives a DataRef they return. A Dart implementation would receive a view that must be revoked when its call returns, which is not implemented.
+    def validate_buffers(self, interface: NativeInterface, span: SourceSpan) -> None:
+        for operation in (*interface.operations, *interface.statics):
+            types = (operation.result, *(argument.type for argument in operation.arguments))
+
+            if not any(item.buffer or item.captures_buffers for item in types):
+                continue
+
+            name = f"{interface.cpp_name}.{operation.cpp_name}"
+
+            if self.web:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web buffers, as {name} passes, are not implemented", span)
+
+            if interface.callback or (interface.implementable_in("dart") and operation in interface.operations):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart cannot implement {name}, because receiving a buffer in Dart is not implemented. Mark the interface with the language that implements it", span)
+
+            if operation.async_contract:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart passes buffers only in synchronous operations, and {name} is async", span)
+
+            if any(item.captures_buffers and not item.buffer for item in types):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart passes a DataRef only directly, and {name} nests one in another value", span)
 
     # Dart passes a token to an implementation in another language, which observes it during the call or retains it for an async operation. A Dart implementation would receive a token that native code lends for one call, which is not implemented.
     def validate_cancellation(self, interface: NativeInterface, span: SourceSpan) -> None:
@@ -385,7 +408,7 @@ class DartProfile:
     @staticmethod
     def type_imports(types: Iterable[NativeType]) -> list[str]:
         nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
-        return sorted({TEMPORAL_TYPES[item.temporal][1] for item in nested if item.temporal} | {"polyglue_uuid" for item in nested if item.uuid} | {"cancellation" for item in nested if item.cancellation})
+        return sorted({TEMPORAL_TYPES[item.temporal][1] for item in nested if item.temporal} | {"polyglue_uuid" for item in nested if item.uuid} | {"cancellation" for item in nested if item.cancellation} | {"polyglue_data" for item in nested if item.buffer})
 
     # The date and time wrappers the package exports, because a declaration of the module names them.
     def exported_types(self, plan: NativePlan) -> list[str]:
@@ -505,6 +528,11 @@ class DartProfile:
     def operation_label(interface: NativeInterface, operation: NativeOperation) -> str:
         declaring = next(owner for owner in (interface, *interface.ancestors) if operation in owner.operations)
         return f"{declaring.identity}.{operation.logical_name}"
+
+    # The glue opens a scoped lease for every view an operation borrows.
+    @staticmethod
+    def uses_buffers(plan: NativePlan) -> bool:
+        return any(argument.type.scoped_view for interface in plan.interfaces for operation in (*interface.operations, *interface.statics) for argument in operation.arguments)
 
     # A call-only class extends the class of a call-only base, which Dart allows only inside the base's library, so the adapter of such an interface is a part of the adapter library of its topmost call-only ancestor.
     def adapter_root(self, interface: NativeInterface) -> NativeInterface:
@@ -707,6 +735,10 @@ class DartProfile:
         if native_type.cancellation:
             return "CancellationToken"
 
+        # A view borrows the storage of a DataRef the caller owns for the call, and a DataRef owns shared native bytes.
+        if native_type.buffer:
+            return "PolyGlueData"
+
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
             error_type = self.type(failure)
@@ -813,7 +845,8 @@ class DartProfile:
             word = f"{value}.daysSinceEpoch" if native_type.temporal == "date" else f"{value}.encode()"
             return f"{words}[{offset}] = {word}"
 
-        if native_type.uuid or native_type.cancellation:
+        # A token or buffer is lent for the call, and native code retains what it keeps.
+        if native_type.uuid or native_type.cancellation or native_type.buffer:
             return f"{value}.encode({words}, {offset})"
 
         if native_type.array_element is not None:
@@ -869,6 +902,10 @@ class DartProfile:
 
         if native_type.uuid:
             return f"PolyGlueUuid.decode({words}[{offset}], {words}[{offset} + 1])"
+
+        # Dart only calls operations with buffers, so a DataRef it receives is an owner token native code transferred to it.
+        if native_type.data_ref:
+            return f"PolyGlueData.adopt({words}, {offset})"
 
         if native_type.array_element is not None:
             return f"{references}.readArray({offset}, {self.array_codec(native_type)})"

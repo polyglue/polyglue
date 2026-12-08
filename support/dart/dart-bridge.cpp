@@ -1,15 +1,18 @@
 #include <polyglue/async.h>
 #include <polyglue/cancellation.h>
+#include <polyglue/data.h>
 #include <polyglue/service.h>
 #include <polyglue/stream.h>
 
 #include <cstddef>
 #include <cstdlib>
+#include <cstring>
 #include <new>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/dart-attachment.hpp>
 #include <polyglue/dart-creators.hpp>
 #include <polyglue/dart-job.hpp>
+#include <polyglue/data-lease.hpp>
 #include <system_error>
 #include <thread>
 
@@ -287,6 +290,71 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_canc
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_cancel_token_finalize(void* token) {
     (void)polyglue_cancel_token_release(*static_cast<polyglue_token*>(token));
     std::free(token);
+}
+
+// Shared buffers belong to the process runtime, so Dart allocates and copies them without a context of its own.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_allocate(std::uint64_t size, polyglue_token* owner) {
+    if (owner == nullptr) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    polyglue_token context{};
+    const auto status = polyglue_runtime_context(&context);
+    return status != POLYGLUE_OK ? status : polyglue_data_allocate(context, size, owner);
+}
+
+// Copies bytes Dart lends for this call into new shared storage, so the Dart heap never backs a buffer.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_copy(const std::uint8_t* bytes, std::uint64_t size, polyglue_token* owner) {
+    if (owner == nullptr || (bytes == nullptr && size != 0)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    polyglue_token context{};
+    const auto status = polyglue_runtime_context(&context);
+    return status != POLYGLUE_OK ? status : polyglue_data_copy(context, polyglue_bytes_view{bytes, size}, owner);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_size(const polyglue_token* owner, std::uint64_t* size) {
+    return owner == nullptr || size == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_data_size(*owner, size);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_slice(const polyglue_token* owner, std::uint64_t offset, std::uint64_t length, polyglue_token* slice) {
+    return owner == nullptr || slice == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_data_slice(*owner, offset, length, slice);
+}
+
+// Copies the bytes into storage Dart allocated with the size it read first, under a scoped read lease. A size that changed in between fails instead of truncating.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_read(const polyglue_token* owner, std::uint8_t* target, std::uint64_t capacity) {
+    if (owner == nullptr || (target == nullptr && capacity != 0)) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    // clang-format off
+    return polyglue::detail::DataLease::read(*owner, [target, capacity](polyglue_bytes_view view) noexcept -> polyglue_status {
+        if (view.size != capacity) {
+            return POLYGLUE_INVALID_ARGUMENT;
+        }
+
+        if (capacity != 0) {
+            std::memcpy(target, view.data, static_cast<std::size_t>(capacity));
+        }
+
+        return POLYGLUE_OK;
+    });
+    // clang-format on
+}
+
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_data_copy_count(std::uint64_t* copies, std::uint64_t* bytes) {
+    polyglue_data_copy_count(copies, bytes);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_release(const polyglue_token* owner) {
+    return owner == nullptr ? POLYGLUE_INVALID_ARGUMENT : polyglue_data_release(*owner);
+}
+
+// A NativeFinalizer calls this when the collector drops a buffer reference Dart never released.
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_data_finalize(void* owner) {
+    (void)polyglue_data_release(*static_cast<polyglue_token*>(owner));
+    std::free(owner);
 }
 
 namespace polyglue::dart {
