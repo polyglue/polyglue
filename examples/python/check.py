@@ -44,6 +44,7 @@ from atelier.api import (
 )
 from atelier_app import PythonPrinter
 from framing.api import Frame
+from polyglue_support.cancellation_source import CancellationSource
 from polyglue_support.duration import PolyGlueDuration
 from polyglue_support.error import PolyGlueError
 from polyglue_support.failure import Failure
@@ -318,6 +319,27 @@ class AtelierChecks:
         PythonPrinter.followed = None
         PythonPrinter.escaped = None
 
+    # A Python source cancels C++ work cooperatively, and a Python implementation observes a C++ token, retaining it to observe after the call.
+    @staticmethod
+    def cancellation() -> None:
+        easel = Easel.create()
+        idle = CancellationSource()
+        Check.require(easel.paint(5, idle.token(), lambda done, total: True) == 5, "An uncancelled token lets the work finish")
+
+        source = CancellationSource()
+        token = source.token()
+        Check.require(easel.paint(9, token, lambda done, total: done != 3 or source.cancel() is not None) == 3 and token.is_cancelled, "A Python source cancelled from a callback stops the C++ loop")
+        source.cancel()
+        source.release()
+        Check.require(token.is_cancelled, "A token keeps observing after its source is released")
+        token.release()
+        Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: token.is_cancelled, "A released token is stale")
+        Check.rejects(lambda: easel.paint(1, None, lambda done, total: True), "A token is required")
+
+        Check.require(Studio.counted(4, False) == 4 and PythonPrinter.observed is not None and not PythonPrinter.observed.is_cancelled, "A Python implementation observes a C++ token")
+        Check.require(Studio.counted(4, True) == 4 and PythonPrinter.observed.is_cancelled, "A retained token observes cancellation after the call")
+        PythonPrinter.observed = None
+
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod
     def times() -> None:
@@ -366,6 +388,7 @@ class AtelierChecks:
         AtelierChecks.generics()
         AtelierChecks.inheritance()
         AtelierChecks.callbacks()
+        AtelierChecks.cancellation()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

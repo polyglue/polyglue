@@ -1,5 +1,6 @@
 #include <chrono>
 #include <memory>
+#include <polyglue/cancellation-source.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
 #include <string>
@@ -142,6 +143,18 @@ std::string atelier::Studio::framed(std::string title) {
     const auto printer = polyglue::ServiceRegistry::get<Printer>();
     printer->follow([](int32_t done, int32_t total) { return done == total; });
     return printer->frame(std::move(title), [](std::string text) { return "<" + text + ">"; });
+}
+
+// Lends a C++ token to the Python printer and cancels it after the call when asked, so the token the printer retained observes it.
+int32_t atelier::Studio::counted(int32_t limit, bool cancel) {
+    polyglue::CancellationSource source;
+    const auto count = polyglue::ServiceRegistry::get<Printer>()->count(limit, source.token());
+
+    if (cancel) {
+        source.cancel();
+    }
+
+    return count;
 }
 
 int32_t atelier::Studio::alive() {

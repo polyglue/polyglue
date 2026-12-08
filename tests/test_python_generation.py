@@ -77,6 +77,9 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "polyglue_receive_atelier_progress(polyglue_retained(polyglue_token(words, 0)), True)" in bindings and "polyglue_receive_atelier_caption(polyglue_token(words, 1), False)" in bindings
     assert "polyglue_service_get_atelier_progress" not in bindings
 
+    # A caller lends its own cancellation token, and an implementation borrows the token native code lends.
+    assert "from polyglue_support import cancellation_token as polyglue_cancellation_token\n" in bindings and "= polyglue_cancellation_token.CancellationToken.lend(token)" in bindings and "polyglue_cancellation_token.CancellationToken(polyglue_token(words, 1), False)" in bindings
+
     # A business result is the Success or Failure support value, even inside a record or a list.
     assert "from polyglue_support import success as polyglue_success\n" in bindings and "from polyglue_support import failure as polyglue_failure\n" in bindings
     assert '    outcome: "polyglue_success.Success[str] | polyglue_failure.Failure[SeatError]"\n' in bindings and "polyglue_tag, polyglue_branch = polyglue_words.Words.result_branch(value.outcome)" in bindings

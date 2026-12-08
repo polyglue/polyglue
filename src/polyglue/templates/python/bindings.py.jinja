@@ -45,6 +45,9 @@ import uuid
 from collections.abc import Callable
 {% endif %}
 
+{% if "cancellation" in hinted %}
+from polyglue_support import cancellation_token as polyglue_cancellation_token
+{% endif %}
 {% if notes.deprecates %}
 from polyglue_support import deprecation as polyglue_deprecation
 {% endif %}

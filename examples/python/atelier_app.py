@@ -1,6 +1,7 @@
 import dataclasses
 
 from atelier.api import Caption, Inventory, Printer, Progress, SeatError
+from polyglue_support.cancellation_token import CancellationToken
 from polyglue_support.failure import Failure
 from polyglue_support.success import Success
 
@@ -11,6 +12,8 @@ class PythonPrinter(Printer):
     # The retained progress C++ hands over, and the scoped caption kept past its call, which the check calls later.
     followed: Progress | None = None
     escaped: Caption | None = None
+    # A token the printer keeps observing after the call that lent it.
+    observed: CancellationToken | None = None
 
     def __init__(self) -> None:
         PythonPrinter.created += 1
@@ -22,6 +25,11 @@ class PythonPrinter(Printer):
     def frame(self, title: str, caption: Caption) -> str:
         PythonPrinter.escaped = caption
         return caption(title)
+
+    # Counts to the limit while the token reports no cancellation, and keeps a retained token to observe later.
+    def count(self, limit: int, token: CancellationToken) -> int:
+        PythonPrinter.observed = token.retain()
+        return -1 if token.is_cancelled else limit
 
     def follow(self, progress: Progress) -> None:
         PythonPrinter.followed = progress

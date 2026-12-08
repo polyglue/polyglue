@@ -3,6 +3,7 @@
 
 #include <Python.h>
 
+#include <polyglue/python-cancellation.hpp>
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-ref.hpp>
 #include <utility>
@@ -10,7 +11,7 @@
 
 namespace polyglue::python {
 
-// The glue of every module linked into the app binary. Each glue registers its module definition while the binary loads, and the binary's init function adds one submodule per glue, named after its module.
+// The glue of every module linked into the app binary. Each glue registers its module definition while the binary loads, and the binary's init function adds one submodule per glue, named after its module, to a module that holds the functions of the support runtime.
 class Modules {
    public:
     static bool add(const char* name, PyModuleDef* definition) {
@@ -19,7 +20,7 @@ class Modules {
     }
 
     static PyObject* create(const char* binary) noexcept {
-        static PyModuleDef definition = {PyModuleDef_HEAD_INIT, binary, nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr};
+        static PyModuleDef definition = {PyModuleDef_HEAD_INIT, binary, nullptr, 0, Cancellation::methods, nullptr, nullptr, nullptr, nullptr};
         auto module = Ref::steal(PyModule_Create(&definition));
 
         if (!module || !Interpreter::watch()) {

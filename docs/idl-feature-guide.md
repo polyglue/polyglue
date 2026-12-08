@@ -42,7 +42,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
-| [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
+| [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | 🚫 |
 | [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
@@ -2754,9 +2754,16 @@ const controller = new AbortController();
 const matches = Search.create().count("coffee", controller.signal);
 ```
 
-C passes a token from `polyglue_cancel_source_token` to `shop_search_count`.
+🐍 **Python · Search With a Token**
 
-🚫 Not generated yet for 🐍 Python and 🟪 C#.
+```python
+source = CancellationSource()
+matches = Search.create().count("coffee", source.token())
+```
+
+C passes a token from `polyglue_cancel_source_token` to `shop_search_count`. Python imports `CancellationSource` from `polyglue_support.cancellation_source`, and a Python implementation reads `token.is_cancelled`.
+
+🚫 Not generated yet for 🟪 C#.
 
 ## 🌊 Streams
 

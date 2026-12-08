@@ -176,6 +176,7 @@ class PythonProfile:
         modules = {native_type.temporal for native_type in nested if native_type.temporal}
         modules |= {"uuid"} if any(native_type.uuid for native_type in nested) else set()
         modules |= {"result"} if any(native_type.result_arguments for native_type in nested) else set()
+        modules |= {"cancellation"} if any(native_type.cancellation for native_type in nested) else set()
         modules |= {"collections"} if any(interface.callback for interface in plan.interfaces) else set()
         return modules | ({"collections"} if any(PythonProfile.collection(native_type) for native_type in nested) else set())
 
@@ -258,6 +259,9 @@ class PythonProfile:
         if native_type.temporal:
             return TEMPORAL_HINTS[native_type.temporal]
 
+        if native_type.cancellation:
+            return "polyglue_cancellation_token.CancellationToken"
+
         if native_type.uuid:
             return "uuid.UUID"
 
@@ -324,6 +328,9 @@ class PythonProfile:
         if native_type.uuid:
             return f"words[{offset} : {offset} + 2] = polyglue_words.Words.encode_uuid({value})"
 
+        if native_type.cancellation:
+            return f"words[{offset} : {offset} + 4] = polyglue_cancellation_token.CancellationToken.lend({value})"
+
         if native_type.record:
             return f"polyglue_write_{native_type.c_name}({value}, words, values, {offset})"
 
@@ -373,6 +380,10 @@ class PythonProfile:
 
         if native_type.uuid:
             return f"polyglue_words.Words.decode_uuid(words[{offset}], words[{offset} + 1])"
+
+        # A Python implementation borrows the token native code lends for the call, and retain() keeps it.
+        if native_type.cancellation:
+            return f"polyglue_cancellation_token.CancellationToken(polyglue_token(words, {offset}), False)"
 
         if native_type.record:
             return f"polyglue_read_{native_type.c_name}(words, values, {offset})"

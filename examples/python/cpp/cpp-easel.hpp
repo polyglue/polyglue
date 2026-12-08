@@ -51,6 +51,18 @@ class CppEasel final : public Easel {
         }
     }
 
+    // Stops at the first stroke after the token reports cancellation, so a Python source cancelled from the progress callback stops the loop.
+    int32_t paint(int32_t strokes, polyglue::CancellationToken token, Progress progress) override {
+        int32_t done = 0;
+
+        while (done < strokes && !token.requested()) {
+            ++done;
+            (void)progress(done, strokes);
+        }
+
+        return done;
+    }
+
    private:
     Progress kept;
     Progress escaped;

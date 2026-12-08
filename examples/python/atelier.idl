@@ -52,6 +52,7 @@ interface Printer +python {
     vet(seats: int32): Result<string, SeatError>;
     frame(title: string, caption: Caption): string;
     follow(@ownership("retained") progress: Progress): void;
+    count(limit: int32, token: CancellationToken): int32;
 }
 
 /// An engraver whose Python class does not exist, so its creation fails with a message that names the class.
@@ -156,6 +157,7 @@ interface Easel +cpp {
     once(@ownership("one-shot") caption: Caption, title: string): string;
     escape(progress: Progress): void;
     late(): int32;
+    paint(strokes: int32, token: CancellationToken, progress: Progress): int32;
 }
 
 interface Studio +cpp {
@@ -176,6 +178,7 @@ interface Studio +cpp {
     static use(tool: Tool): string;
     static useService(): string;
     static framed(title: string): string;
+    static counted(limit: int32, cancel: bool): int32;
     static measure(page: Page<Point>): int32;
     static review(reservation: Reservation): Reservation;
     greet(name: string): string;
