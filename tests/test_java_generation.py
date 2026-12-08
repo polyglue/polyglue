@@ -334,3 +334,17 @@ def test_java_generates_stream_publishers(tmp_path):
     assert "java.util.concurrent.Flow.Publisher<Walk> walks();" in kennel and "java.util.concurrent.Flow.Publisher<java.lang.String> names();" in kennel
     assert "static java.util.concurrent.Flow.Publisher<java.lang.String> publisher1(long[] source) {" in streams and "private static native int nativeTake1(long[] subscription, int[] event, long[] words, byte[][] bytes);" in streams
     assert "outputValues.write(0, taken.value);" in glue
+
+
+# A caller lends a DataRef or view through its words and holds it for the call, a DataRef result is adopted, and a Java implementation of an operation with buffers fails before any output.
+def test_java_generates_buffers(tmp_path):
+    source = "record Snapshot { photo: DataRef; } interface Darkroom +cpp { checksum(photo: DataView): uint32; kept(): DataRef; measure(snapshot: Snapshot): int64; }"
+    output, _ = generate(tmp_path, source)
+    darkroom = (output / "java/app/ledger/DarkroomBinding.java").read_text(encoding="utf-8")
+    codecs = (output / "java/app/ledger/PolyGlueCodecs.java").read_text(encoding="utf-8")
+
+    assert "polyglueExchange.held().add(photo);" in darkroom and "polyglue.support.Values.writeReference(polyglue.support.Values.require(photo).borrow(), polyglueInput, 0);" in darkroom
+    assert "polyglue.support.PolyGlueData.adopt(" in darkroom and "polyglue.support.PolyGlueData.adopt(" in codecs
+
+    with pytest.raises(SemanticError, match="Java implementations of operations with buffers are not implemented: Darkroom"):
+        generate(tmp_path / "implemented", "interface Darkroom +java { checksum(photo: DataView): uint32; }")

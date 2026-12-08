@@ -44,7 +44,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 | 🚫 | 🚫 |
+| [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | 🚫 |
 | [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Documentation and deprecation](#-documentation-and-deprecation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
@@ -2876,13 +2876,19 @@ uint32_t sum = 0;
 val sum = PhotoEditor.create().checksum(PolyGlueData.copyOf(byteArrayOf(1, 2, 3)))
 ```
 
+☕ **Java · Check a Photo**
+
+```java
+long sum = PhotoEditor.create().checksum(PolyGlueData.copyOf(new byte[] {1, 2, 3}));
+```
+
 🎯 **Dart · Check a Photo**
 
 ```dart
 final sum = PhotoEditor.create().checksum(PolyGlueData.copyOf(Uint8List.fromList([1, 2, 3])));
 ```
 
-🚫 Not generated yet for ☕ Java, 🟨 JS/TS, 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🟨 JS/TS, 🐍 Python and 🟪 C#.
 
 ## 🔤 Custom Names
 

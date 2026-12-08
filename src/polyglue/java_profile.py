@@ -197,6 +197,10 @@ class JavaProfile(KotlinProfile):
         if native_type.cancellation:
             return "polyglue.support.CancellationToken"
 
+        # A view borrows the storage of a DataRef the caller owns for the call, and a DataRef owns shared native bytes (section 12.3).
+        if native_type.buffer:
+            return "polyglue.support.PolyGlueData"
+
         if native_type.stream_element is not None:
             return f"java.util.concurrent.Flow.Publisher<{self.boxed(native_type.stream_element)}>"
 
@@ -411,6 +415,10 @@ class JavaProfile(KotlinProfile):
         if native_type.cancellation:
             return f"polyglue.support.CancellationToken.lease({words}, {offset})"
 
+        # Java only calls operations with buffers, so a DataRef it receives is an owner token native code transferred or retained for it.
+        if native_type.data_ref:
+            return f"polyglue.support.PolyGlueData.adopt({words}, {offset})"
+
         # A caller owns the returned stream source until a subscriber subscribes to its publisher.
         if native_type.stream_element is not None:
             return f"PolyGlueStreams.publisher{self.stream_index(native_type)}(java.util.Arrays.copyOfRange({words}, {offset}, {offset} + 4))"
@@ -472,8 +480,8 @@ class JavaProfile(KotlinProfile):
             encoded = f"polyglue.support.Values.encodeText({value}, {failure})" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else f"polyglue.support.Values.encodeBytes({value})"
             return f"{references}[{offset}] = {encoded};"
 
-        # A Java caller lends its token for the call, and the runtime retains it when the operation keeps observing. The call's exchange holds the token until the call returns.
-        if native_type.cancellation:
+        # A Java caller lends its token for the call, and the runtime retains it when the operation keeps observing. A DataRef or view is lent the same way, and native code retains a DataRef it keeps. The call's exchange holds the owner of these words until the call returns.
+        if native_type.cancellation or native_type.buffer:
             return f"polyglue.support.Values.writeReference(polyglue.support.Values.require({value}).borrow(), {words}, {offset});"
 
         # A Java caller lends a lambda for the call, and native code retains it when its parameter keeps it.

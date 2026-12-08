@@ -88,6 +88,7 @@ The JNI support defines `JNI_OnLoad`. If your library defines its own, set the C
 | `Result<T, E>` | `polyglue.support.PolyGlueResult<T, E>`, either a `Success` with `value()` or a `Failure` with `error()`. `Result<void, E>` succeeds with `PolyGlueResult.success(null)` |
 | `interface` | A Java interface, or an abstract class when Java may only call it. A derived interface extends its base, and `Derived.cast(base)` returns the same object as the derived interface, or `null` when it does not offer it |
 | `CancellationToken` | `polyglue.support.CancellationToken`, made by a `polyglue.support.CancellationSource`. An async call also links it to the source that cancelling its `CompletableFuture` requests. A token a Java implementation receives is lent for the call, and `retain()` keeps it |
+| `DataRef`, `DataView`, `MutableDataView` | `polyglue.support.PolyGlueData`, which owns shared native bytes. Native code reads or writes them in place for the call, so nothing is copied. A `byte[]` enters only through `PolyGlueData.copyOf(bytes)` and leaves only through `toByteArray()`. A mutable view needs the only reference to its storage, so release a slice before writing. `release()` frees large storage at once |
 | `Stream<T>` | `java.util.concurrent.Flow.Publisher<T>` that accepts one subscriber. Items arrive as the subscriber requests them, and cancelling the subscription stops the producer |
 | `callback` | A functional interface with one `invoke` method, so a Java lambda can be passed. A scoped callback works only during its call, a one-shot callback once and a retained one until the collector frees it |
 
@@ -259,7 +260,8 @@ A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStat
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
 - Lists, sets and maps that hold interface references or buffers.
-- Buffers and `WeakRef`.
+- `WeakRef`.
+- Java implementations and callbacks that receive buffers, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
 - Java implementations of operations that return streams, and streams from async operations.
 - Java implementations of async operations that take a `CancellationToken`, because their own future already observes cancellation.
 - Imports from other modules.

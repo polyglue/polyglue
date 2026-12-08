@@ -269,3 +269,21 @@ interface Kennel +cpp {
     names(): Stream<string>;
     closures(): Stream<int32>;
 }
+
+/// A labeled photo that shares its bytes instead of copying them.
+record Snapshot {
+    label: string;
+    photo: DataRef;
+}
+
+/// C++ edits photos in place. Java lends the bytes of a PolyGlueData for each call, so they are never copied.
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    checksum(photo: DataView): uint32;
+    invert(photo: MutableDataView): void;
+    keep(photo: DataRef): void;
+    kept(): DataRef;
+    blank(size: int32): DataRef;
+    measure(snapshot: Snapshot): int64;
+    develop(label: string): Snapshot;
+}

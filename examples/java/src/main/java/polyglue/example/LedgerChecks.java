@@ -20,7 +20,9 @@ import polyglue.example.ledger.Cashier;
 import polyglue.example.ledger.Basket;
 import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clinic;
+import polyglue.example.ledger.Darkroom;
 import polyglue.example.ledger.Kennel;
+import polyglue.example.ledger.Snapshot;
 import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Decline;
 import polyglue.example.ledger.Dog;
@@ -50,6 +52,7 @@ import polyglue.example.ledger.Volunteer;
 import polyglue.example.ledger.Vault;
 import polyglue.support.CancellationSource;
 import polyglue.support.CancellationToken;
+import polyglue.support.PolyGlueData;
 import polyglue.support.PolyGlueResult;
 import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
@@ -72,6 +75,7 @@ public final class LedgerChecks {
             verifyInheritance();
             verifyCancellation();
             verifyStreams();
+            verifyBuffers();
             verifyReferences();
             verifyRelease();
             verifyServices();
@@ -278,6 +282,39 @@ public final class LedgerChecks {
         Collector<Walk> again = new Collector<Walk>(Integer.MAX_VALUE);
         endless.subscribe(again);
         check(again.await().failure() instanceof PolyGlueRuntimeError stale && stale.status() == PolyGlueStatus.StaleHandle, "A publisher accepts one subscriber");
+    }
+
+    // C++ reads and writes the bytes Java lends without a copy, keeps a shared reference, returns new storage and carries a DataRef inside a record.
+    private static void verifyBuffers() {
+        Darkroom darkroom = Darkroom.create();
+        PolyGlueData photo = PolyGlueData.copyOf(new byte[] {1, 2, 3, (byte) 250});
+        long copies = PolyGlueData.copyCount()[0];
+
+        PolyGlueData middle = photo.slice(1, 2);
+        check(darkroom.checksum(photo) == 256 && darkroom.checksum(middle) == 5, "C++ reads a lent view of the storage and of a slice");
+
+        // A slice shares the storage, so it is released before C++ writes the photo.
+        middle.release();
+        darkroom.invert(photo);
+        check(Arrays.equals(photo.toByteArray(), new byte[] {(byte) 254, (byte) 253, (byte) 252, 5}), "C++ writes a mutable view in place");
+        check(PolyGlueData.copyCount()[0] == copies, "Lending a buffer never copies it");
+
+        // C++ keeps a shared reference to the same storage, which nobody may write while it is shared.
+        darkroom.keep(photo);
+        check(status(() -> darkroom.invert(photo)) == PolyGlueStatus.InvalidState, "A write to shared storage reports an invalid state");
+        photo.release();
+        photo.release();
+        check(status(photo::size) == PolyGlueStatus.StaleHandle, "A released PolyGlueData is stale");
+
+        PolyGlueData kept = darkroom.kept();
+        check(kept.size() == 4 && kept.toByteArray()[3] == 5, "C++ keeps the storage after Java releases its reference");
+
+        PolyGlueData blank = darkroom.blank(3);
+        check(Arrays.equals(blank.toByteArray(), new byte[3]), "C++ returns new zero-filled storage");
+        check(darkroom.measure(new Snapshot("cat", PolyGlueData.allocate(5))) == 8, "A record lends its DataRef");
+
+        Snapshot developed = darkroom.develop("dog");
+        check("dog".equals(developed.label()) && developed.photo().size() == 4, "A record result adopts its DataRef");
     }
 
     private static void verifyReferences() {

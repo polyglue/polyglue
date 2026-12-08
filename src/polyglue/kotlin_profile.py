@@ -84,21 +84,21 @@ class KotlinProfile:
                     "NATIVE_UNSUPPORTED", f"{self.language.capitalize()} cannot implement the async operations of {interface.cpp_name} that take a CancellationToken, because its implementation observes the cancellation of its own async result. Mark the interface with the language that implements it", span
                 )
 
-            # Kotlin passes buffers to native code. Receiving a borrowed view in a Kotlin implementation needs a revocable view, which is not implemented yet.
+            # A JVM caller passes buffers to native code. Receiving a borrowed view in a JVM implementation needs a revocable view, which is not implemented yet.
             buffered = any(item.buffer or item.captures_buffers for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments)))
 
-            if buffered and (interface.callback or interface.implementable_in("kotlin")):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
+            if buffered and (interface.callback or interface.implementable_in(self.language)):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
 
             if any(operation.async_contract and any(item.buffer for item in (operation.result, *(argument.type for argument in operation.arguments))) for operation in interface.operations):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin async operations with buffers are not implemented: {interface.cpp_name}", span)
+                raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} async operations with buffers are not implemented: {interface.cpp_name}", span)
 
             # A class that implements a derived interface also implements its bases, so a base the language may only call cannot have a derived interface it implements.
             if interface.implementable_in(self.language) and any(not ancestor.implementable_in(self.language) for ancestor in interface.ancestors):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
 
         if any(value.captures_buffers for value in (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)):
-            raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin optionals, results and collections that hold a DataRef are not implemented", span)
+            raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} optionals, results and collections that hold a DataRef are not implemented", span)
 
         self.bindings = self.allocate_bindings(plan, names)
         self.streams = [stream.stream for stream in plan.streams]
