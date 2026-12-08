@@ -39,7 +39,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
+| [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
@@ -2494,9 +2494,15 @@ final sent = PhotoUploader.create().upload(5, (done, total) => done < 3);
 const sent = PhotoUploader.create().upload(5, (done, total) => done < 3);
 ```
 
+🐍 **Python · Upload and Report Progress**
+
+```python
+sent = PhotoUploader.create().upload(5, lambda done, total: done < 3)
+```
+
 Add `@ownership("retained")` above a callback parameter when C++ may keep the callback after the call returns.
 
-🚫 Not generated yet for 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🟪 C#.
 
 ## 🧬 Inheritance
 

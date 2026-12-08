@@ -1,6 +1,6 @@
 import dataclasses
 
-from atelier.api import Inventory, Printer, SeatError
+from atelier.api import Caption, Inventory, Printer, Progress, SeatError
 from polyglue_support.failure import Failure
 from polyglue_support.success import Success
 
@@ -8,6 +8,9 @@ from polyglue_support.success import Success
 # The app's label printer. The IDL names it, so the generated code creates it the first time any language uses the printer service.
 class PythonPrinter(Printer):
     created = 0
+    # The retained progress C++ hands over, and the scoped caption kept past its call, which the check calls later.
+    followed: Progress | None = None
+    escaped: Caption | None = None
 
     def __init__(self) -> None:
         PythonPrinter.created += 1
@@ -16,6 +19,13 @@ class PythonPrinter(Printer):
         return f"[{text}]"
 
     # Adds one element to the samples, labels, tags and stock, so every collection kind crosses from C++ into Python and back.
+    def frame(self, title: str, caption: Caption) -> str:
+        PythonPrinter.escaped = caption
+        return caption(title)
+
+    def follow(self, progress: Progress) -> None:
+        PythonPrinter.followed = progress
+
     # Up to ten seats are confirmed, none means the studio is closed and more means it is full.
     def vet(self, seats: int) -> Success[str] | Failure[SeatError]:
         if seats == 0:

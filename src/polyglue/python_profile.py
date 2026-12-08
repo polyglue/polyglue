@@ -93,9 +93,6 @@ class PythonProfile:
     def check_interface(self, interface: NativeInterface, names: set[str]) -> None:
         self.check_name(interface.cpp_name)
 
-        if interface.callback:
-            raise self.unsupported(f"Python callbacks are not implemented yet: {interface.cpp_name}")
-
         if interface.implementable_in("python"):
             self.check_generated(f"{interface.cpp_name}Proxy", names)
 
@@ -179,6 +176,7 @@ class PythonProfile:
         modules = {native_type.temporal for native_type in nested if native_type.temporal}
         modules |= {"uuid"} if any(native_type.uuid for native_type in nested) else set()
         modules |= {"result"} if any(native_type.result_arguments for native_type in nested) else set()
+        modules |= {"collections"} if any(interface.callback for interface in plan.interfaces) else set()
         return modules | ({"collections"} if any(PythonProfile.collection(native_type) for native_type in nested) else set())
 
     # A type and every type it holds as an optional payload, a collection element, a key or a value.
@@ -206,7 +204,7 @@ class PythonProfile:
 
     @staticmethod
     def provides(plan: NativePlan) -> bool:
-        return any(interface.implementable_in("python") for interface in plan.interfaces)
+        return any(interface.implementable_in("python") and not interface.callback for interface in plan.interfaces)
 
     @staticmethod
     def proxy(interface: NativeInterface) -> str:
@@ -379,6 +377,10 @@ class PythonProfile:
         if native_type.record:
             return f"polyglue_read_{native_type.c_name}(words, values, {offset})"
 
+        # An implementation keeps a retained callback, so it retains its own reference. Any other callback is a lease that ends with the call.
+        if native_type.callback and native_type.lifetime == "retained" and not owned:
+            return f"polyglue_receive_{native_type.interface}(polyglue_retained(polyglue_token(words, {offset})), True)"
+
         if native_type.interface:
             return f"polyglue_receive_{native_type.interface}(polyglue_token(words, {offset}), {owned})"
 
@@ -397,6 +399,12 @@ class PythonProfile:
                 codecs.setdefault(native_type.c_name, layout)
 
         return list(codecs.values())
+
+    # An implementation that receives a retained callback retains its reference through one helper of the package.
+    @staticmethod
+    def retains_callbacks(plan: NativePlan) -> bool:
+        provided = [operation for interface in plan.interfaces if interface.implementable_in("python") for operation in interface.operations]
+        return any(argument.type.callback and argument.type.lifetime == "retained" for operation in provided for argument in operation.arguments)
 
     # The operations a provider of an interface answers: its own, then those it inherits, nearest base first.
     @staticmethod

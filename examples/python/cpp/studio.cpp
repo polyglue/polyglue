@@ -5,6 +5,9 @@
 #include <string>
 #include <utility>
 
+#include "cpp-brush.hpp"
+#include "cpp-easel.hpp"
+#include "cpp-ruler.hpp"
 #include "cpp-store.hpp"
 #include "cpp-studio.hpp"
 
@@ -109,19 +112,6 @@ int32_t atelier::Studio::measure(Page<Point> page) {
     return sum;
 }
 
-// A ruler and a brush made in C++. Python receives the ruler as a Tool and the brush as a Brush.
-class CppRuler final : public atelier::Ruler {
-   public:
-    std::string name() override { return "ruler"; }
-    int32_t length() override { return 30; }
-};
-
-class CppBrush final : public atelier::Brush {
-   public:
-    std::string name() override { return "sable"; }
-    std::string paint(std::string stroke) override { return "sable " + stroke; }
-};
-
 std::shared_ptr<atelier::Tool> atelier::Studio::ruler() {
     return std::make_shared<CppRuler>();
 }
@@ -141,6 +131,17 @@ std::string atelier::Studio::use(std::shared_ptr<Tool> tool) {
 
 std::string atelier::Studio::useService() {
     return use(polyglue::ServiceRegistry::get<Tool>());
+}
+
+std::shared_ptr<atelier::Easel> atelier::Easel::create() {
+    return std::make_shared<CppEasel>();
+}
+
+// Hands C++ functions to the Python printer: a scoped caption it calls during the call and a retained progress it keeps.
+std::string atelier::Studio::framed(std::string title) {
+    const auto printer = polyglue::ServiceRegistry::get<Printer>();
+    printer->follow([](int32_t done, int32_t total) { return done == total; });
+    return printer->frame(std::move(title), [](std::string text) { return "<" + text + ">"; });
 }
 
 int32_t atelier::Studio::alive() {

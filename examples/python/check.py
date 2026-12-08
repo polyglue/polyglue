@@ -21,6 +21,7 @@ from atelier.api import (
     WELCOME,
     Booking,
     Brush,
+    Easel,
     Guest,
     Inventory,
     Mood,
@@ -295,6 +296,28 @@ class AtelierChecks:
         Check.require(Studio.use_service() == "python wave", "A Python brush stored in the tool slot casts down in C++")
         ServiceRegistry.clear(Tool)
 
+    # A Python function passed as a callback is called within its lifetime: a scoped one during the call, a retained one later and a one-shot one once. A Python implementation calls the C++ functions it receives the same way.
+    @staticmethod
+    def callbacks() -> None:
+        easel = Easel.create()
+        seen: list[int] = []
+        Check.require(easel.render(5, lambda done, total: seen.append(done) is None and done < 3) == 2 and seen == [1, 2, 3], "A scoped Python function runs during the call and can stop it")
+        easel.keep(lambda done, total: done == 7)
+        Check.require(easel.fire(7) and not easel.fire(1), "A retained Python function stays callable after its call")
+        Check.require(easel.once(lambda title: title.upper(), "sea") == "SEA", "A one-shot Python function runs once")
+        easel.escape(lambda done, total: True)
+        Check.require(easel.late() == PolyGlueStatus.STALE_HANDLE, "A scoped function kept past its call is stale")
+        Check.rejects(lambda: easel.render(1, 42), "A value that is not callable is not a callback")
+        Check.fails(PolyGlueStatus.PROVIDER_FAILED, lambda: easel.render(1, lambda done, total: 1 / 0), "An exception in a callback fails the call")
+
+        Check.require(Studio.framed("sea") == "<sea>", "A Python implementation calls a scoped C++ function")
+        followed = PythonPrinter.followed
+        escaped = PythonPrinter.escaped
+        Check.require(followed is not None and followed(4, 4) and not followed(1, 4), "A Python implementation keeps a retained C++ function")
+        Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: escaped("late"), "A scoped C++ function kept past its call is stale")
+        PythonPrinter.followed = None
+        PythonPrinter.escaped = None
+
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod
     def times() -> None:
@@ -342,6 +365,7 @@ class AtelierChecks:
         AtelierChecks.results()
         AtelierChecks.generics()
         AtelierChecks.inheritance()
+        AtelierChecks.callbacks()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

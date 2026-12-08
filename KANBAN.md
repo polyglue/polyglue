@@ -5599,6 +5599,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: Python generates `Result<T, E>` as `Success` and `Failure` values as results, arguments, record fields and inside optionals and lists, proven by the `Reservation` checks of `examples/python`, including a Python implementation that returns both branches.
 - 2026-12-08: Python generates generic record instances with their `specialize` names as aliases of the same class, proven by the `PointPage` checks of `examples/python`.
 - 2026-12-08: Python generates interface inheritance with most derived proxies and most derived bindings, proven by the `Tool`, `Brush` and `Ruler` checks of `examples/python`, where C++ casts Python brushes passed and stored as tools.
+- 2026-12-08: Python generates synchronous callbacks with scoped, retained and one-shot lifetimes in both directions, proven by the `Easel` and `Printer` checks of `examples/python`, including stale scoped leases on each side.
 
 #### Acceptance criteria
 

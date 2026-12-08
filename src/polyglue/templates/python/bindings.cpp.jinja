@@ -133,6 +133,8 @@ class Module {
         const auto status = polyglue_python::Provider::bind(dispatcher, WordBridge::{{ interface.c_name }}_python_table, {{ interface.c_name }}_bind, &owner);
         return Module::tokenResult(status, owner);
     }
+{% endif %}
+{% if interface.implementable_in("python") and not interface.callback %}
 
     static PyObject* {{ ("service_set_" ~ interface.c_name) | camel }}(PyObject*, PyObject* dispatcher) noexcept {
         polyglue_token owner{};
@@ -157,7 +159,7 @@ class Module {
         return PyLong_FromUnsignedLong(polyglue_service_set({{ interface.c_name }}_service_key(), owner));
     }
 {% endif %}
-{% if not interface.pure_static %}
+{% if not interface.pure_static and not interface.callback %}
 
     static PyObject* {{ ("service_get_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
         polyglue_token owner{};
@@ -235,10 +237,12 @@ class Module {
 {% endif %}
 {% if interface.implementable_in("python") %}
         {"{{ "bind_" ~ interface.c_name }}", Module::{{ ("bind_" ~ interface.c_name) | camel }}, METH_O, nullptr},
+{% endif %}
+{% if interface.implementable_in("python") and not interface.callback %}
         {"{{ "service_set_" ~ interface.c_name }}", Module::{{ ("service_set_" ~ interface.c_name) | camel }}, METH_O, nullptr},
         {"{{ "service_put_" ~ interface.c_name }}", Module::{{ ("service_put_" ~ interface.c_name) | camel }}, METH_O, nullptr},
 {% endif %}
-{% if not interface.pure_static %}
+{% if not interface.pure_static and not interface.callback %}
         {"{{ "service_get_" ~ interface.c_name }}", Module::{{ ("service_get_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
         {"{{ "service_clear_" ~ interface.c_name }}", Module::{{ ("service_clear_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
         {"{{ "service_contains_" ~ interface.c_name }}", Module::{{ ("service_contains_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},

@@ -50,6 +50,8 @@ interface Printer +python {
     label(text: string): string;
     recount(inventory: Inventory): Inventory;
     vet(seats: int32): Result<string, SeatError>;
+    frame(title: string, caption: Caption): string;
+    follow(@ownership("retained") progress: Progress): void;
 }
 
 /// An engraver whose Python class does not exist, so its creation fails with a message that names the class.
@@ -139,6 +141,23 @@ interface Ruler : Tool +cpp {
     length(): int32;
 }
 
+/// Reports how far a render is, and returns false to stop it.
+callback Progress(done: int32, total: int32): bool;
+
+/// Turns a title into a caption.
+callback Caption(title: string): string;
+
+/// Renders in C++ and calls the Python functions it receives within their lifetimes.
+interface Easel +cpp {
+    static create(): Easel;
+    render(size: int32, progress: Progress): int32;
+    keep(@ownership("retained") progress: Progress): void;
+    fire(done: int32): bool;
+    once(@ownership("one-shot") caption: Caption, title: string): string;
+    escape(progress: Progress): void;
+    late(): int32;
+}
+
 interface Studio +cpp {
     static create(prefix: string): Studio;
     static store(): Store;
@@ -156,6 +175,7 @@ interface Studio +cpp {
     static brush(): Brush;
     static use(tool: Tool): string;
     static useService(): string;
+    static framed(title: string): string;
     static measure(page: Page<Point>): int32;
     static review(reservation: Reservation): Reservation;
     greet(name: string): string;
