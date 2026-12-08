@@ -36,4 +36,3 @@ A caller holds a reference to an interface, not to the language behind it. These
 ## What is not covered yet
 
 - Flutter Web and the browser variant of the three-layer sample wait for the Dart Web implementation.
-- Python and C# do not run async operations or callbacks yet, so their rows cover synchronous calls in both directions.

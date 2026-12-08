@@ -1093,8 +1093,6 @@ targets:
 
 A real web app creates a `Notification` in `show` and calls `Notification.requestPermission()` in `requestPermission`. The generated JavaScript imports the module as it is written, so a relative path starts from the generated file. The class needs a constructor without arguments. If C++ calls before the app imported the generated module, the call fails with `NotReady` and says so. A module that does not export the class fails with `MissingService` and names it. The [JavaScript guide](languages/javascript.md#named-implementations) has the details.
 
-Python and C# name a class only for an interface without async operations, so their notifier has no `requestPermission`.
-
 🐍 **Python · Implement the Notifier** (with `+python` and `@python.implementation("shop_app.notices.PythonNotifier")`)
 
 ```python
@@ -1104,9 +1102,12 @@ from shop.api import Notifier
 class PythonNotifier(Notifier):
     def show(self, title: str, message: str) -> None:
         print(f"{title}: {message}")
+
+    async def request_permission(self) -> bool:
+        return True
 ```
 
-PolyGlue imports the module, creates the class without arguments and checks that it is a `Notifier`, all while it holds the interpreter lock. Python must be running, which it is whenever your app imported the app binary. An import error or an exception in the constructor fails with `ProviderFailed` and its text.
+PolyGlue imports the module, creates the class without arguments and checks that it is a `Notifier`, all while it holds the interpreter lock. Python must be running, which it is whenever your app imported the app binary. An import error or an exception in the constructor fails with `ProviderFailed` and its text. The coroutines of `request_permission` run on the event loop of the thread that made the first call, so make it from a thread with a running loop.
 
 🟪 **C# · Implement the Notifier** (with `+csharp` and `@csharp.implementation("Example.App.DesktopNotifier")`)
 
@@ -1118,6 +1119,8 @@ namespace Example.App;
 public sealed class DesktopNotifier : Notifier
 {
     public void Show(string title, string message) => Console.WriteLine($"{title}: {message}");
+
+    public Task<bool> RequestPermissionAsync(CancellationToken cancellationToken) => Task.FromResult(true);
 }
 ```
 
@@ -1135,7 +1138,6 @@ The first call creates the named class on the calling thread, once for the whole
 - 👀 **Looking does not create.** `get`, `contains` and `observe` never create it. Only a call does.
 - 🧹 **Clear is final.** After `clear`, the class is not created again. Set the service yourself if you need it back.
 - 💥 **A failed creation is not retried.** If the constructor throws, the call that started it fails with `ProviderFailed`, and later calls fail with `MissingService`. The error details of both name the class and repeat the constructor's message, so you see exactly what went wrong.
-- 🧭 **Python and C# only for sync interfaces.** They do not implement async operations yet, so they cannot name an implementation of an interface that has them.
 - 🌐 **One web binary.** With `targets.dart.web`, Dart Web and JavaScript share one WebAssembly binary, so an interface can name only one of their classes.
 
 ## 📏 Rules worth knowing
