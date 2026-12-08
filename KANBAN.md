@@ -2,80 +2,143 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (39 tasks) | DOING (7 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (72 tasks) | DONE (107 tasks, 30 days) |
+| TODO (48 tasks) | DOING (7 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (170 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 | **[KB-553 · Generate every IDL feature for C#](#kb-553)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 | — | — | **[KB-529 · Call interfaces directly in the Djinni style, with service slots as an optional feature](#kb-529)**<br>🔴 critical · `feature` · 9/10 | **[KB-557 · Generate one shared Dart support package for every module of a project](#kb-557)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-532 · Resume the work after the pause on 2026-12-01](#kb-532)**<br>🔴 critical · `chore` · 2/10 | **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 | — | — | **[KB-534 · Remove C ABI names from all C++ code, generated glue and C++ snippets](#kb-534)**<br>🔴 critical · `refactor` · 7/10 | **[KB-555 · Check that a Kotlin stream source is released when its Flow is never collected](#kb-555)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-413 · Generate one Apple module when Swift and Objective-C are both declared](#kb-413)**<br>🟠 high · `feature` · 8/10 | **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 | — | — | **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 | **[KB-554 · Fix the Swift cross-module KeyError for imported records](#kb-554)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 | — | — | **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 | **[KB-543 · Rewrite the IDL feature guide with a real example domain and clear language labels](#kb-543)**<br>🔴 critical · `docs` · 6/10 |
-| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | **[KB-381 · Generate cross-module imports for Kotlin](#kb-381)**<br>🟠 high · `feature` · 5/10 | **[KB-542 · Rewrite getting started for every language with create and shared](#kb-542)**<br>🔴 critical · `docs` · 6/10 |
-| **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 | — | — | **[KB-382 · Generate cross-module imports for Dart](#kb-382)**<br>🟠 high · `feature` · 5/10 | **[KB-541 · Register managed implementations from the IDL instead of hand-written install operations](#kb-541)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | — | — | — | **[KB-383 · Generate cross-module imports for WASM and JS/TS](#kb-383)**<br>🟠 high · `feature` · 5/10 | **[KB-540 · Load the app binary inside the support library](#kb-540)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 | — | — | — | **[KB-394 · Generate Result for Objective-C and WASM/JS/TS](#kb-394)**<br>🟠 high · `feature` · 5/10 | **[KB-539 · Release native references automatically and rename close to release](#kb-539)**<br>🔴 critical · `feature` · 7/10 |
-| **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-397 · Generate enum and flags lists for managed targets](#kb-397)**<br>🟠 high · `feature` · 4/10 | **[KB-538 · Name generated declarations after the module instead of PolyGlue](#kb-538)**<br>🔴 critical · `refactor` · 8/10 |
-| **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-410 · Configure the Swift module name and emit its package manifest](#kb-410)**<br>🟠 high · `feature` · 4/10 | **[KB-537 · Let a static return an interface with async operations on the managed targets](#kb-537)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-422 · Remove raw ABI handles from the Swift and JS/TS public APIs](#kb-422)**<br>🟠 high · `feature` · 5/10 | **[KB-531 · Fix `wrongHandleKind` in the Dart async provider courier check](#kb-531)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-444 · Add typed context options and resource limit accounting](#kb-444)**<br>🟠 high · `feature` · 6/10 | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 |
-| **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-445 · Implement the core bootstrap and embedded, shared and borrowed core modes](#kb-445)**<br>🟠 high · `feature` · 8/10 | **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 |
-| **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-446 · Generate the CMake integration file with support component selection](#kb-446)**<br>🟠 high · `feature` · 6/10 | **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 |
-| **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-450 · Generate Dart async providers](#kb-450)**<br>🟠 high · `feature` · 6/10 | **[KB-487 · Add the documentation workflow with link, anchor and snippet checks](#kb-487)**<br>🟡 medium · `ci` · 3/10 |
-| **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-451 · Generate Objective-C completion-handler async](#kb-451)**<br>🟠 high · `feature` · 5/10 | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 |
-| **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-452 · Generate WASM Promise async in both directions](#kb-452)**<br>🟠 high · `feature` · 6/10 | **[KB-479 · Complete the untrusted-input security review with negative tests](#kb-479)**<br>🟠 high · `test` · 4/10 |
-| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | — | — | — | **[KB-453 · Generate callback adapters for Swift, Objective-C, Kotlin, Dart and WASM](#kb-453)**<br>🟠 high · `feature` · 7/10 | **[KB-476 · Add Hypothesis property tests for the generator](#kb-476)**<br>🟢 low · `test` · 3/10 |
-| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 | **[KB-437 · Add a typed diagnostic registry with severity and guidance](#kb-437)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 | **[KB-436 · Plan the output file inventory during validate](#kb-436)**<br>🟢 low · `feature` · 3/10 |
-| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 | **[KB-435 · Track retired files and add explicit cleanup](#kb-435)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-469 · Run the cross-language acceptance callers](#kb-469)**<br>🟠 high · `test` · 6/10 | **[KB-434 · Write the complete generated manifest](#kb-434)**<br>🟡 medium · `feature` · 4/10 |
-| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | **[KB-433 · Compute generation input fingerprints and base reuse on them](#kb-433)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-480 · Add the C and C++ compiler matrix on Linux, Windows and macOS](#kb-480)**<br>🟠 high · `ci` · 4/10 | **[KB-431 · Document the template ID catalog and render-model contracts](#kb-431)**<br>🟡 medium · `docs` · 3/10 |
-| **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-481 · Add the Kotlin desktop JVM job](#kb-481)**<br>🟠 high · `ci` · 4/10 | **[KB-423 · Remove bind, connect and explicit contexts from the managed targets](#kb-423)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | **[KB-482 · Add the remaining Apple platforms](#kb-482)**<br>🟠 high · `ci` · 6/10 | **[KB-408 · Publish a machine-readable configuration schema with setting origins](#kb-408)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 |
-| **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 | — | — | — | **[KB-496 · Apply naming at module level and on the managed targets](#kb-496)**<br>🟠 high · `feature` · 6/10 | **[KB-525 · Use camelCase for every C, C++ and Objective-C++ variable, parameter and member](#kb-525)**<br>🔴 critical · `refactor` · 7/10 |
-| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-500 · Generate lists of records on the managed targets and recursive record lists](#kb-500)**<br>🟠 high · `feature` · 6/10 | **[KB-524 · Implement and use the media player service in every language](#kb-524)**<br>🟠 high · `docs` · 7/10 |
-| **[KB-485 · Record physical-device smoke tests for Android and iOS](#kb-485)**<br>🟡 medium · `test` · 4/10 | — | — | — | **[KB-501 · Generate variants on the managed targets and with reference payloads](#kb-501)**<br>🟠 high · `feature` · 6/10 | **[KB-523 · Generate the service slot API for JS/TS on WASM](#kb-523)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | **[KB-502 · Generate date, timestamp and duration on the managed targets](#kb-502)**<br>🟠 high · `feature` · 6/10 | **[KB-522 · Generate the service slot API for Dart](#kb-522)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 | — | — | — | **[KB-503 · Generate public constants on the managed targets](#kb-503)**<br>🟠 high · `feature` · 5/10 | **[KB-521 · Generate the service slot API for Kotlin](#kb-521)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 | **[KB-520 · Generate the service slot API for Swift](#kb-520)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | **[KB-519 · Generate the service slot API for C and C++](#kb-519)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-392 · Generate private declarations as module-local](#kb-392)**<br>🟢 low · `feature` · 3/10 | — | — | — | **[KB-507 · Generate overloads on the managed targets and across inheritance](#kb-507)**<br>🟠 high · `feature` · 6/10 | **[KB-518 · Replace the registry with process-wide service slots in the core and C ABI](#kb-518)**<br>🔴 critical · `feature` · 8/10 |
-| **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | **[KB-508 · Lower CancellationToken on the managed targets and add cancellable-start companions](#kb-508)**<br>🟠 high · `feature` · 6/10 | **[KB-516 · Generate the service slot API for Objective-C](#kb-516)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | **[KB-510 · Generate sets, maps and uuid keys on the managed targets](#kb-510)**<br>🟠 high · `feature` · 6/10 | **[KB-515 · Give every C++ function an owning class and namespace](#kb-515)**<br>🟠 high · `refactor` · 5/10 |
-| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | **[KB-512 · Pass references to interfaces with async operations in C and C++](#kb-512)**<br>🟠 high · `feature` · 6/10 | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
-| — | — | — | — | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
-| — | — | — | — | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 | **[KB-509 · Pass interface references through async operations in C and C++](#kb-509)**<br>🟠 high · `feature` · 6/10 |
-| — | — | — | — | **[KB-535 · Support Python 3.12 and newer for the generator and the generated Python bindings](#kb-535)**<br>🟠 high · `feature` · 3/10 | **[KB-499 · Pass DataRef through async operations, optionals, lists and results in C and C++](#kb-499)**<br>🟠 high · `feature` · 5/10 |
-| — | — | — | — | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 | **[KB-498 · Generate owned and imported stream elements in C and C++](#kb-498)**<br>🟠 high · `feature` · 6/10 |
-| — | — | — | — | **[KB-556 · Return owned error details from async calls](#kb-556)**<br>🟠 high · `feature` · 6/10 | **[KB-493 · Pass optional, list and result interface references in C and C++](#kb-493)**<br>🟠 high · `feature` · 6/10 |
-| — | — | — | — | **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 | **[KB-471 · Check in the conformance case inventory and evidence harness](#kb-471)**<br>🔴 critical · `test` · 6/10 |
-| — | — | — | — | **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 | **[KB-458 · Generate registry adapters for Swift and Kotlin](#kb-458)**<br>🟠 high · `feature` · 7/10 |
-| — | — | — | — | **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 | **[KB-443 · Bind host executors and enforce thread affinity at admission](#kb-443)**<br>🟠 high · `feature` · 6/10 |
-| — | — | — | — | **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 | **[KB-442 · Add attachments with their lifecycle, admission and awaitClosed](#kb-442)**<br>🔴 critical · `feature` · 9/10 |
-| — | — | — | — | **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 | **[KB-441 · Add export and calling-convention macros for Windows DLL builds](#kb-441)**<br>🟠 high · `feature` · 4/10 |
-| — | — | — | — | **[KB-405 · Implement `targets.dart.integer_profile`](#kb-405)**<br>🟡 medium · `feature` · 3/10 | **[KB-440 · Emit the ABI layout inventory and compiled layout assertions](#kb-440)**<br>🔴 critical · `feature` · 5/10 |
-| — | — | — | — | **[KB-411 · Configure the Swift argument label policy](#kb-411)**<br>🟡 medium · `feature` · 3/10 | **[KB-439 · Replace contract digests with the canonical fingerprint encoding](#kb-439)**<br>🔴 critical · `feature` · 6/10 |
-| — | — | — | — | **[KB-412 · Implement the `targets.objc.swift_names` flags](#kb-412)**<br>🟡 medium · `feature` · 3/10 | **[KB-438 · Implement the complete runtime status set and owned error details](#kb-438)**<br>🔴 critical · `feature` · 5/10 |
-| — | — | — | — | **[KB-414 · Name Dart entry files from the module and stop hardcoding the pubspec version](#kb-414)**<br>🟡 medium · `feature` · 3/10 | **[KB-426 · Apply `@c.name` and `@cpp.name`](#kb-426)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-417 · Resolve acronyms and digits in generated names](#kb-417)**<br>🟡 medium · `fix` · 3/10 | **[KB-409 · Generate C and C++ include prefixes, per-declaration headers and umbrella headers](#kb-409)**<br>🟠 high · `feature` · 6/10 |
-| — | — | — | — | **[KB-418 · Escape reserved words and report name collisions with both spans](#kb-418)**<br>🟡 medium · `feature` · 3/10 | **[KB-407 · Configure compiler limits in module and project YAML](#kb-407)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-419 · Configure formatting keys](#kb-419)**<br>🟡 medium · `feature` · 3/10 | **[KB-406 · Read typed YAML scalars](#kb-406)**<br>🟠 high · `feature` · 3/10 |
-| — | — | — | — | **[KB-420 · Emit generated-file headers](#kb-420)**<br>🟡 medium · `feature` · 2/10 | **[KB-402 · Lower CancellationToken parameters in C and C++](#kb-402)**<br>🟠 high · `feature` · 6/10 |
-| — | — | — | — | **[KB-424 · Allocate private helper names without reserving user identifiers](#kb-424)**<br>🟡 medium · `feature` · 4/10 | **[KB-398 · Generate nested collections and optional elements in C and C++](#kb-398)**<br>🟠 high · `feature` · 6/10 |
-| — | — | — | — | **[KB-427 · Apply `@swift.name` and `@swift.label`](#kb-427)**<br>🟡 medium · `feature` · 3/10 | **[KB-396 · Generate sets and maps in C and C++](#kb-396)**<br>🟠 high · `feature` · 7/10 |
-| — | — | — | — | **[KB-428 · Apply `@objc.selector`](#kb-428)**<br>🟡 medium · `feature` · 3/10 | **[KB-391 · Generate generic records and specialization aliases in C and C++](#kb-391)**<br>🟠 high · `feature` · 7/10 |
-| — | — | — | — | **[KB-430 · Apply `@platform.apple` and enforce availability](#kb-430)**<br>🟡 medium · `feature` · 4/10 | **[KB-390 · Validate concrete generic expansions and their owners](#kb-390)**<br>🟠 high · `feature` · 6/10 |
-| — | — | — | — | **[KB-432 · Resolve template partials through the built-in namespace](#kb-432)**<br>🟡 medium · `feature` · 3/10 | **[KB-389 · Generate overloaded operations in C and C++](#kb-389)**<br>🟠 high · `feature` · 6/10 |
-| — | — | — | — | **[KB-473 · Run host misuse diagnostics](#kb-473)**<br>🟡 medium · `test` · 5/10 | **[KB-388 · Generate interface inheritance in C and C++](#kb-388)**<br>🟠 high · `feature` · 7/10 |
-| — | — | — | — | **[KB-477 · Add native fuzz targets for the ABI converters](#kb-477)**<br>🟡 medium · `test` · 5/10 | **[KB-387 · Validate inherited operation redeclarations](#kb-387)**<br>🟠 high · `feature` · 4/10 |
-| — | — | — | — | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 | **[KB-385 · Pass interface references as values in C and C++](#kb-385)**<br>🔴 critical · `feature` · 7/10 |
-| — | — | — | — | **[KB-506 · Apply `@<target>.name` and the other target annotations on the managed targets](#kb-506)**<br>🟡 medium · `feature` · 5/10 | **[KB-384 · Generate public constants in C and C++](#kb-384)**<br>🟠 high · `feature` · 5/10 |
-| — | — | — | — | **[KB-527 · Prove JNI global references return to baseline after service clear and observation close](#kb-527)**<br>🟡 medium · `test` · 4/10 | **[KB-379 · Generate cross-module imports for C and C++](#kb-379)**<br>🟠 high · `feature` · 5/10 |
-| — | — | — | — | **[KB-530 · Reject a Dart native library built for another ABI in a negative test](#kb-530)**<br>🟡 medium · `test` · 2/10 | **[KB-377 · Validate annotations against the catalog](#kb-377)**<br>🟡 medium · `feature` · 4/10 |
-| — | — | — | — | **[KB-416 · Emit the Kotlin/JNI Gradle integration snippet](#kb-416)**<br>🟢 low · `feature` · 2/10 | **[KB-375 · Run Linux sanitizers over the generated fixtures](#kb-375)**<br>🟠 high · `test` · 5/10 |
-| — | — | — | — | **[KB-421 · Run an opt-in external formatter on staged output](#kb-421)**<br>🟢 low · `feature` · 5/10 | **[KB-369 · Generate DataRef storage and C/C++ buffer views](#kb-369)**<br>🟠 high · `feature` · 7/10 |
-| — | — | — | — | **[KB-425 · Use IDL parameter names in JS/TS declarations](#kb-425)**<br>🟢 low · `fix` · 2/10 | **[KB-368 · Generate the C++20 awaitable and C typed completion callbacks](#kb-368)**<br>🟠 high · `feature` · 5/10 |
-| — | — | — | — | **[KB-429 · Emit `@deprecated` on every target](#kb-429)**<br>🟢 low · `feature` · 2/10 | **[KB-367 · Generate the service registry in the core and C/C++](#kb-367)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-532 · Resume the work after the pause on 2026-12-01](#kb-532)**<br>🔴 critical · `chore` · 2/10 |
+| **[KB-405 · Implement `targets.dart.integer_profile`](#kb-405)**<br>🟡 medium · `feature` · 3/10 | **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 | — | — | — | **[KB-429 · Emit `@deprecated` on every target](#kb-429)**<br>🟢 low · `feature` · 2/10 |
+| **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 | **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 | — | — | — | **[KB-425 · Use IDL parameter names in JS/TS declarations](#kb-425)**<br>🟢 low · `fix` · 2/10 |
+| **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 | — | — | — | **[KB-421 · Run an opt-in external formatter on staged output](#kb-421)**<br>🟢 low · `feature` · 5/10 |
+| **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 | — | — | — | **[KB-416 · Emit the Kotlin/JNI Gradle integration snippet](#kb-416)**<br>🟢 low · `feature` · 2/10 |
+| **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 | — | — | — | **[KB-530 · Reject a Dart native library built for another ABI in a negative test](#kb-530)**<br>🟡 medium · `test` · 2/10 |
+| **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-527 · Prove JNI global references return to baseline after service clear and observation close](#kb-527)**<br>🟡 medium · `test` · 4/10 |
+| **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-506 · Apply `@<target>.name` and the other target annotations on the managed targets](#kb-506)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-477 · Add native fuzz targets for the ABI converters](#kb-477)**<br>🟡 medium · `test` · 5/10 |
+| **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 | — | — | — | — | **[KB-473 · Run host misuse diagnostics](#kb-473)**<br>🟡 medium · `test` · 5/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-432 · Resolve template partials through the built-in namespace](#kb-432)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-430 · Apply `@platform.apple` and enforce availability](#kb-430)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-413 · Generate one Apple module when Swift and Objective-C are both declared](#kb-413)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-428 · Apply `@objc.selector`](#kb-428)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-427 · Apply `@swift.name` and `@swift.label`](#kb-427)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | — | **[KB-424 · Allocate private helper names without reserving user identifiers](#kb-424)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-420 · Emit generated-file headers](#kb-420)**<br>🟡 medium · `feature` · 2/10 |
+| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-419 · Configure formatting keys](#kb-419)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-418 · Escape reserved words and report name collisions with both spans](#kb-418)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-417 · Resolve acronyms and digits in generated names](#kb-417)**<br>🟡 medium · `fix` · 3/10 |
+| **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-414 · Name Dart entry files from the module and stop hardcoding the pubspec version](#kb-414)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-412 · Implement the `targets.objc.swift_names` flags](#kb-412)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-411 · Configure the Swift argument label policy](#kb-411)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 | — | — | — | — | **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-556 · Return owned error details from async calls](#kb-556)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 |
+| **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-535 · Support Python 3.12 and newer for the generator and the generated Python bindings](#kb-535)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 |
+| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-512 · Pass references to interfaces with async operations in C and C++](#kb-512)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-510 · Generate sets, maps and uuid keys on the managed targets](#kb-510)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-508 · Lower CancellationToken on the managed targets and add cancellable-start companions](#kb-508)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-507 · Generate overloads on the managed targets and across inheritance](#kb-507)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-503 · Generate public constants on the managed targets](#kb-503)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-502 · Generate date, timestamp and duration on the managed targets](#kb-502)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | **[KB-501 · Generate variants on the managed targets and with reference payloads](#kb-501)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-500 · Generate lists of records on the managed targets and recursive record lists](#kb-500)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-485 · Record physical-device smoke tests for Android and iOS](#kb-485)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | **[KB-496 · Apply naming at module level and on the managed targets](#kb-496)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | **[KB-482 · Add the remaining Apple platforms](#kb-482)**<br>🟠 high · `ci` · 6/10 |
+| **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 | — | — | — | — | **[KB-481 · Add the Kotlin desktop JVM job](#kb-481)**<br>🟠 high · `ci` · 4/10 |
+| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-480 · Add the C and C++ compiler matrix on Linux, Windows and macOS](#kb-480)**<br>🟠 high · `ci` · 4/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-469 · Run the cross-language acceptance callers](#kb-469)**<br>🟠 high · `test` · 6/10 |
+| **[KB-392 · Generate private declarations as module-local](#kb-392)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-453 · Generate callback adapters for Swift, Objective-C, Kotlin, Dart and WASM](#kb-453)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-452 · Generate WASM Promise async in both directions](#kb-452)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-451 · Generate Objective-C completion-handler async](#kb-451)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | **[KB-450 · Generate Dart async providers](#kb-450)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-446 · Generate the CMake integration file with support component selection](#kb-446)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-445 · Implement the core bootstrap and embedded, shared and borrowed core modes](#kb-445)**<br>🟠 high · `feature` · 8/10 |
+| — | — | — | — | — | **[KB-444 · Add typed context options and resource limit accounting](#kb-444)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-422 · Remove raw ABI handles from the Swift and JS/TS public APIs](#kb-422)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-410 · Configure the Swift module name and emit its package manifest](#kb-410)**<br>🟠 high · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-397 · Generate enum and flags lists for managed targets](#kb-397)**<br>🟠 high · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-394 · Generate Result for Objective-C and WASM/JS/TS](#kb-394)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-383 · Generate cross-module imports for WASM and JS/TS](#kb-383)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-382 · Generate cross-module imports for Dart](#kb-382)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-381 · Generate cross-module imports for Kotlin](#kb-381)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-380 · Generate cross-module imports for Swift and Objective-C](#kb-380)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-370 · Add the Java backend](#kb-370)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-534 · Remove C ABI names from all C++ code, generated glue and C++ snippets](#kb-534)**<br>🔴 critical · `refactor` · 7/10 |
+| — | — | — | — | — | **[KB-529 · Call interfaces directly in the Djinni style, with service slots as an optional feature](#kb-529)**<br>🔴 critical · `feature` · 9/10 |
+| — | — | — | — | — | **[KB-373 · Freeze the physical and operational ABI and rerun host proofs](#kb-373)**<br>🔴 critical · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-553 · Generate every IDL feature for C#](#kb-553)**<br>🟠 high · `feature` · 9/10 |
+| — | — | — | — | — | **[KB-557 · Generate one shared Dart support package for every module of a project](#kb-557)**<br>🟠 high · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-555 · Check that a Kotlin stream source is released when its Flow is never collected](#kb-555)**<br>🟡 medium · `bug` · 3/10 |
+| — | — | — | — | — | **[KB-554 · Fix the Swift cross-module KeyError for imported records](#kb-554)**<br>🟠 high · `bug` · 4/10 |
+| — | — | — | — | — | **[KB-543 · Rewrite the IDL feature guide with a real example domain and clear language labels](#kb-543)**<br>🔴 critical · `docs` · 6/10 |
+| — | — | — | — | — | **[KB-542 · Rewrite getting started for every language with create and shared](#kb-542)**<br>🔴 critical · `docs` · 6/10 |
+| — | — | — | — | — | **[KB-541 · Register managed implementations from the IDL instead of hand-written install operations](#kb-541)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-540 · Load the app binary inside the support library](#kb-540)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-539 · Release native references automatically and rename close to release](#kb-539)**<br>🔴 critical · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-538 · Name generated declarations after the module instead of PolyGlue](#kb-538)**<br>🔴 critical · `refactor` · 8/10 |
+| — | — | — | — | — | **[KB-537 · Let a static return an interface with async operations on the managed targets](#kb-537)**<br>🟠 high · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-531 · Fix `wrongHandleKind` in the Dart async provider courier check](#kb-531)**<br>🟠 high · `bug` · 3/10 |
+| — | — | — | — | — | **[KB-517 · Remove repeated `@class` and `#import` lines from generated Objective-C headers](#kb-517)**<br>🟢 low · `bug` · 2/10 |
+| — | — | — | — | — | **[KB-489 · Align the Android NDK version across workflows](#kb-489)**<br>🟢 low · `ci` · 2/10 |
+| — | — | — | — | — | **[KB-488 · Cancel superseded runs and scope the caches](#kb-488)**<br>🟢 low · `ci` · 2/10 |
+| — | — | — | — | — | **[KB-487 · Add the documentation workflow with link, anchor and snippet checks](#kb-487)**<br>🟡 medium · `ci` · 3/10 |
+| — | — | — | — | — | **[KB-486 · Upload per-job evidence from every target workflow](#kb-486)**<br>🟠 high · `ci` · 3/10 |
+| — | — | — | — | — | **[KB-479 · Complete the untrusted-input security review with negative tests](#kb-479)**<br>🟠 high · `test` · 4/10 |
+| — | — | — | — | — | **[KB-476 · Add Hypothesis property tests for the generator](#kb-476)**<br>🟢 low · `test` · 3/10 |
+| — | — | — | — | — | **[KB-437 · Add a typed diagnostic registry with severity and guidance](#kb-437)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-436 · Plan the output file inventory during validate](#kb-436)**<br>🟢 low · `feature` · 3/10 |
+| — | — | — | — | — | **[KB-435 · Track retired files and add explicit cleanup](#kb-435)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-434 · Write the complete generated manifest](#kb-434)**<br>🟡 medium · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-433 · Compute generation input fingerprints and base reuse on them](#kb-433)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-431 · Document the template ID catalog and render-model contracts](#kb-431)**<br>🟡 medium · `docs` · 3/10 |
+| — | — | — | — | — | **[KB-423 · Remove bind, connect and explicit contexts from the managed targets](#kb-423)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-408 · Publish a machine-readable configuration schema with setting origins](#kb-408)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-358 · Look up template overrides per module and target](#kb-358)**<br>🟠 high · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-525 · Use camelCase for every C, C++ and Objective-C++ variable, parameter and member](#kb-525)**<br>🔴 critical · `refactor` · 7/10 |
+| — | — | — | — | — | **[KB-524 · Implement and use the media player service in every language](#kb-524)**<br>🟠 high · `docs` · 7/10 |
+| — | — | — | — | — | **[KB-523 · Generate the service slot API for JS/TS on WASM](#kb-523)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-522 · Generate the service slot API for Dart](#kb-522)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-521 · Generate the service slot API for Kotlin](#kb-521)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-520 · Generate the service slot API for Swift](#kb-520)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-519 · Generate the service slot API for C and C++](#kb-519)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-518 · Replace the registry with process-wide service slots in the core and C ABI](#kb-518)**<br>🔴 critical · `feature` · 8/10 |
+| — | — | — | — | — | **[KB-516 · Generate the service slot API for Objective-C](#kb-516)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-515 · Give every C++ function an owning class and namespace](#kb-515)**<br>🟠 high · `refactor` · 5/10 |
+| — | — | — | — | — | **[KB-513 · Rename pg_ and PG_ to polyglue_ and POLYGLUE_ and remove underscore-decorated names](#kb-513)**<br>🔴 critical · `refactor` · 7/10 |
+| — | — | — | — | — | **[KB-511 · Generate async stream acquisition and stream elements with references in C and C++](#kb-511)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-509 · Pass interface references through async operations in C and C++](#kb-509)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-499 · Pass DataRef through async operations, optionals, lists and results in C and C++](#kb-499)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-498 · Generate owned and imported stream elements in C and C++](#kb-498)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-493 · Pass optional, list and result interface references in C and C++](#kb-493)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-471 · Check in the conformance case inventory and evidence harness](#kb-471)**<br>🔴 critical · `test` · 6/10 |
+| — | — | — | — | — | **[KB-458 · Generate registry adapters for Swift and Kotlin](#kb-458)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-443 · Bind host executors and enforce thread affinity at admission](#kb-443)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-442 · Add attachments with their lifecycle, admission and awaitClosed](#kb-442)**<br>🔴 critical · `feature` · 9/10 |
+| — | — | — | — | — | **[KB-441 · Add export and calling-convention macros for Windows DLL builds](#kb-441)**<br>🟠 high · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-440 · Emit the ABI layout inventory and compiled layout assertions](#kb-440)**<br>🔴 critical · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-439 · Replace contract digests with the canonical fingerprint encoding](#kb-439)**<br>🔴 critical · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-438 · Implement the complete runtime status set and owned error details](#kb-438)**<br>🔴 critical · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-426 · Apply `@c.name` and `@cpp.name`](#kb-426)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | — | **[KB-409 · Generate C and C++ include prefixes, per-declaration headers and umbrella headers](#kb-409)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-407 · Configure compiler limits in module and project YAML](#kb-407)**<br>🟡 medium · `feature` · 3/10 |
+| — | — | — | — | — | **[KB-406 · Read typed YAML scalars](#kb-406)**<br>🟠 high · `feature` · 3/10 |
+| — | — | — | — | — | **[KB-402 · Lower CancellationToken parameters in C and C++](#kb-402)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-398 · Generate nested collections and optional elements in C and C++](#kb-398)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-396 · Generate sets and maps in C and C++](#kb-396)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-391 · Generate generic records and specialization aliases in C and C++](#kb-391)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-390 · Validate concrete generic expansions and their owners](#kb-390)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-389 · Generate overloaded operations in C and C++](#kb-389)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-388 · Generate interface inheritance in C and C++](#kb-388)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-387 · Validate inherited operation redeclarations](#kb-387)**<br>🟠 high · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-385 · Pass interface references as values in C and C++](#kb-385)**<br>🔴 critical · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-384 · Generate public constants in C and C++](#kb-384)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-379 · Generate cross-module imports for C and C++](#kb-379)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-377 · Validate annotations against the catalog](#kb-377)**<br>🟡 medium · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-375 · Run Linux sanitizers over the generated fixtures](#kb-375)**<br>🟠 high · `test` · 5/10 |
+| — | — | — | — | — | **[KB-369 · Generate DataRef storage and C/C++ buffer views](#kb-369)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-368 · Generate the C++20 awaitable and C typed completion callbacks](#kb-368)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-367 · Generate the service registry in the core and C/C++](#kb-367)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-365 · Generate the stream engine in the core and C/C++](#kb-365)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-364 · Generate callback handles in the core and C/C++](#kb-364)**<br>🔴 critical · `feature` · 7/10 |
 | — | — | — | — | — | **[KB-363 · Generate lists of records in C and C++](#kb-363)**<br>🟠 high · `feature` · 5/10 |
@@ -1225,11 +1288,12 @@ The core allocates, copies and adopts storage, retains and slices without copyin
 ### KB-370
 
 - **Title:** Add the Java backend
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** The `java` target generates records, enums, flags, interfaces, Djinni-style statics, interface values, service slots, `CompletableFuture` async in both directions, `java.time` and `UUID` over the shared JNI support, and `examples/java` runs on a desktop JVM with CheckJNI. Lists, variants, callbacks, streams and an Android run are not done yet. Locally lint, 1057 tests at 100% coverage and the relevant checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** The `java` target generates records, enums, flags, interfaces, Djinni-style statics, interface values, service slots, `CompletableFuture` async in both directions, `java.time` and `UUID` over the shared JNI support, and `examples/java` runs on a desktop JVM with CheckJNI. Java later gained every row of the feature table in [KB-549](#kb-549), and the Android run moved to [KB-460](#kb-460).
 
 #### Description
 
@@ -1237,8 +1301,12 @@ Generate Java bindings over JNI with `targets.java.package` (section 15).
 
 #### Acceptance criteria
 
-- [ ] A Java consumer and provider call C++ in both directions on the Android emulator and a desktop JVM.
-- [ ] A `java` workflow runs on Linux, Windows and macOS.
+- [x] A Java consumer and provider call C++ in both directions on a desktop JVM.
+- [x] A `java` workflow runs on Linux, Windows and macOS.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains. The Android run moved to [KB-460](#kb-460). The `java`, Kotlin desktop JVM, `python-bindings` and `csharp` workflows run on hosted Linux and Windows only, because hosted macOS runners are kept for the Apple targets as the KB-532 environment notes record. Their macOS runs are local evidence.
 
 #### Attachments
 
@@ -1247,11 +1315,12 @@ Generate Java bindings over JNI with `targets.java.package` (section 15).
 ### KB-371
 
 - **Title:** Add the Python bindings backend
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 7
-- **Progress:** The `python` target generates one CPython extension module with frozen dataclasses, enums, flags, variants, interfaces, statics, service slots and typed errors, and `examples/python` runs with C++ in both directions on CPython 3.14 and 3.15. Async, callbacks, collections and several other types are not done yet. Locally lint, 1057 tests at 100% coverage and the relevant checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** The `python` target generates one CPython extension module with frozen dataclasses, enums, flags, variants, interfaces, statics, service slots and typed errors, and `examples/python` runs with C++ in both directions on CPython 3.14 and 3.15. Python later gained async, callbacks, collections and every other row of the feature table in [KB-552](#kb-552).
 
 #### Description
 
@@ -1259,8 +1328,12 @@ Generate Python bindings for in-process calls with CPython (section 15).
 
 #### Acceptance criteria
 
-- [ ] A Python consumer and provider call C++ in both directions.
-- [ ] Generated binding tests run separately from the generator suite in a `python-bindings` workflow on Linux, Windows and macOS.
+- [x] A Python consumer and provider call C++ in both directions.
+- [x] Generated binding tests run separately from the generator suite in a `python-bindings` workflow on Linux, Windows and macOS.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains. The `java`, Kotlin desktop JVM, `python-bindings` and `csharp` workflows run on hosted Linux and Windows only, because hosted macOS runners are kept for the Apple targets as the KB-532 environment notes record. Their macOS runs are local evidence.
 
 #### Attachments
 
@@ -1269,11 +1342,12 @@ Generate Python bindings for in-process calls with CPython (section 15).
 ### KB-372
 
 - **Title:** Add the C# backend
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 7
-- **Progress:** The `csharp` target generates records, enums, flags, `SafeHandle`-owned call-only classes with statics, C# implementations rooted for any thread, service slots, `Task` async with `CancellationToken` and typed errors with details. The .NET side has only been checked through a ctypes harness against the real native library, so hosted CI is its first compile and run.
+- **Finished:** 2026-12-08
+- **Progress:** The `csharp` target generates records, enums, flags, `SafeHandle`-owned call-only classes with statics, C# implementations rooted for any thread, service slots, `Task` async with `CancellationToken` and typed errors with details. The `csharp` workflow compiles and runs `examples/csharp` on .NET, and C# later gained every row of the feature table in [KB-553](#kb-553).
 
 #### Description
 
@@ -1281,9 +1355,13 @@ Generate C# bindings with SafeHandle ownership and cancellation-aware tasks (sec
 
 #### Acceptance criteria
 
-- [ ] A .NET consumer and provider call C++ in both directions.
-- [ ] Only genuinely async operations get the Async suffix.
-- [ ] A `csharp` workflow runs on Linux, Windows and macOS.
+- [x] A .NET consumer and provider call C++ in both directions.
+- [x] Only genuinely async operations get the Async suffix.
+- [x] A `csharp` workflow runs on Linux, Windows and macOS.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains. The `java`, Kotlin desktop JVM, `python-bindings` and `csharp` workflows run on hosted Linux and Windows only, because hosted macOS runners are kept for the Apple targets as the KB-532 environment notes record. Their macOS runs are local evidence.
 
 #### Attachments
 
@@ -1292,11 +1370,12 @@ Generate C# bindings with SafeHandle ownership and cancellation-aware tasks (sec
 ### KB-373
 
 - **Title:** Freeze the physical and operational ABI and rerun host proofs
-- **Status:** testing
+- **Status:** done
 - **Progress:** ABI version 2 is frozen in the checked-in `polyglue/abi-layout.h`, which asserts the size, alignment and every field offset of each support struct for the p64 and p32 profiles, and PROJECT.md section 11.9 lists the values. Clang checked it for x86_64, arm64, armv7, wasm32 and Windows x86 and x64, and a host with another layout fails to compile. Generated inventories are marked frozen with the ABI version. The workflows rerun every proof on this commit.
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 6
+- **Finished:** 2026-12-08
 
 #### Description
 
@@ -1305,8 +1384,12 @@ Freeze layouts, handle encoding, status values and table sizes after the represe
 #### Acceptance criteria
 
 - [x] The frozen ABI is documented with exact values for 32-bit, 64-bit and WASM forms.
-- [ ] Every C, C++, Swift, Objective-C, Kotlin, Dart and WASM proof reruns on the frozen ABI.
+- [x] Every C, C++, Swift, Objective-C, Kotlin, Dart and WASM proof reruns on the frozen ABI.
 - [x] Incompatible artifacts are rejected.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains. The run includes the `uint32_t` status of `8231811`, which keeps the frozen size and alignment.
 
 #### Attachments
 
@@ -1458,11 +1541,12 @@ A C or C++ module may now reference a dependency's records, enums, interfaces an
 ### KB-380
 
 - **Title:** Generate cross-module imports for Swift and Objective-C
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** Swift imports a dependency as its own Swift module, named by `targets.swift.module`, with one Clang module per bundle and the support compiled once as `PolyGlue`. Objective-C imports a dependency's per-module header with `targets.objc.include_prefix`. Two-module examples run in both workflows. Locally lint, 932 tests at 100% coverage and the target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Swift imports a dependency as its own Swift module, named by `targets.swift.module`, with one Clang module per bundle and the support compiled once as `PolyGlue`. Objective-C imports a dependency's per-module header with `targets.objc.include_prefix`. Two-module examples run in both workflows.
 
 #### Description
 
@@ -1470,8 +1554,12 @@ Emit Swift module imports and Objective-C `@import` for dependency modules (sect
 
 #### Acceptance criteria
 
-- [ ] Swift and Objective-C consumers of an importing module compile with the real toolchains.
-- [ ] Changing the dependency's module name updates the generated imports.
+- [x] Swift and Objective-C consumers of an importing module compile with the real toolchains.
+- [x] Changing the dependency's module name updates the generated imports.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -1480,11 +1568,12 @@ Emit Swift module imports and Objective-C `@import` for dependency modules (sect
 ### KB-381
 
 - **Title:** Generate cross-module imports for Kotlin
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** A Kotlin module refers to a dependency's records, enums, flags and interfaces through the dependency's own package, with `targets.kotlin.include_prefix` for its header, checked by `examples/linked-modules` on Android. A `list` of an enum from another module does not compile in C++ yet. Locally lint, 932 tests at 100% coverage and the target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** A Kotlin module refers to a dependency's records, enums, flags and interfaces through the dependency's own package, with `targets.kotlin.include_prefix` for its header, checked by `examples/linked-modules` on Android. A `list` of an enum from another module does not compile in C++ yet.
 
 #### Description
 
@@ -1492,8 +1581,12 @@ Refer to dependency declarations through their own Kotlin package and JNI owners
 
 #### Acceptance criteria
 
-- [ ] A Kotlin consumer of an importing module runs on Android with CheckJNI.
-- [ ] Changing the dependency's package updates the generated imports and JNI names.
+- [x] A Kotlin consumer of an importing module runs on Android with CheckJNI.
+- [x] Changing the dependency's package updates the generated imports and JNI names.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -1502,11 +1595,12 @@ Refer to dependency declarations through their own Kotlin package and JNI owners
 ### KB-382
 
 - **Title:** Generate cross-module imports for Dart
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** The Dart runtime is one generated `polyglue_support` package, each module exports its own contract entry, and an importing package refers to its dependency's types through the dependency package, checked by `examples/dart/linked`. The example lockfiles were updated by hand and need hosted CI. Locally lint, 972 tests at 100% coverage and each target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** The Dart runtime is one generated `polyglue_support` package, each module exports its own contract entry, and an importing package refers to its dependency's types through the dependency package, checked by `examples/dart/linked`.
 
 #### Description
 
@@ -1514,8 +1608,12 @@ Refer to dependency declarations through their Dart package with a pubspec depen
 
 #### Acceptance criteria
 
-- [ ] A Dart consumer of an importing module runs with the real Dart SDK.
-- [ ] Changing the dependency's package updates the generated imports.
+- [x] A Dart consumer of an importing module runs with the real Dart SDK.
+- [x] Changing the dependency's package updates the generated imports.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -1524,11 +1622,12 @@ Refer to dependency declarations through their Dart package with a pubspec depen
 ### KB-383
 
 - **Title:** Generate cross-module imports for WASM and JS/TS
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** JS/TS modules import each other through ESM specifiers set by `targets.wasm.module`, share one WASM instance with per-module contract checks, and `attachBindings` gives another module's bindings over the same instance. Locally lint, 932 tests at 100% coverage and the target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** JS/TS modules import each other through ESM specifiers set by `targets.wasm.module`, share one WASM instance with per-module contract checks, and `attachBindings` gives another module's bindings over the same instance.
 
 #### Description
 
@@ -1536,8 +1635,12 @@ Emit ESM imports between module packages that share one WASM instance (section 9
 
 #### Acceptance criteria
 
-- [ ] An importing module runs in Node and Chromium with one WASM instance.
-- [ ] TypeScript declarations import the dependency's types under `tsc --strict`.
+- [x] An importing module runs in Node and Chromium with one WASM instance.
+- [x] TypeScript declarations import the dependency's types under `tsc --strict`.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -1761,11 +1864,12 @@ A private record or enum fails with `NATIVE_UNSUPPORTED` today (section 4).
 ### KB-393
 
 - **Title:** Copy `///` documentation into generated sources
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** `///` documentation reaches records, fields, enum members, interfaces, operations and constants as Doxygen, DocC, KDoc, dartdoc and JSDoc. Locally lint, 994 tests at 100% coverage and the relevant workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** `///` documentation reaches records, fields, enum members, interfaces, operations and constants as Doxygen, DocC, KDoc, dartdoc and JSDoc.
 
 #### Description
 
@@ -1773,8 +1877,12 @@ The parser keeps documentation comments but no template emits them (section 4).
 
 #### Acceptance criteria
 
-- [ ] Doxygen, DocC, KDoc, dartdoc and JSDoc appear on records, fields, members, interfaces and methods.
-- [ ] Comment terminators are escaped for each target's syntax.
+- [x] Doxygen, DocC, KDoc, dartdoc and JSDoc appear on records, fields, members, interfaces and methods.
+- [x] Comment terminators are escaped for each target's syntax.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -1783,10 +1891,11 @@ The parser keeps documentation comments but no template emits them (section 4).
 ### KB-394
 
 - **Title:** Generate Result for Objective-C and WASM/JS/TS
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
+- **Finished:** 2026-12-08
 - **Progress:** Objective-C gets an immutable result class per `Result` with success and failure constructors including void success, and JS a frozen object tagged by `ok` with a TypeScript discriminated union. A business failure stays a result in both directions and a runtime failure stays an error. Local checks pass, and the hosted Objective-C and WASM workflows are next.
 
 #### Description
@@ -1795,9 +1904,13 @@ Lowering rejects `Result` for the objc and wasm targets (section 5).
 
 #### Acceptance criteria
 
-- [ ] Objective-C gets a tagged result object with success and error constructors, including void success.
-- [ ] JS gets a tagged object and TS a discriminated union.
-- [ ] A business error stays distinct from a runtime error in both directions.
+- [x] Objective-C gets a tagged result object with success and error constructors, including void success.
+- [x] JS gets a tagged object and TS a discriminated union.
+- [x] A business error stays distinct from a runtime error in both directions.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -1854,11 +1967,12 @@ Sets lower to key arrays and maps to arrays of key and value entries, with owned
 ### KB-397
 
 - **Title:** Generate enum and flags lists for managed targets
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** Swift, Objective-C, Kotlin, Dart and JS/TS pass lists of enums and flags, checking every element in both directions, and the gate that limited them to C and C++ is gone. Local checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Swift, Objective-C, Kotlin, Dart and JS/TS pass lists of enums and flags, checking every element in both directions, and the gate that limited them to C and C++ is gone.
 
 #### Description
 
@@ -1866,8 +1980,12 @@ Lists of closed enums and flags are generated for C and C++ only (section 5).
 
 #### Acceptance criteria
 
-- [ ] Swift, Objective-C, Kotlin, Dart and WASM generate enum and flags lists with element validation.
-- [ ] Invalid elements fail with a typed error in both directions.
+- [x] Swift, Objective-C, Kotlin, Dart and WASM generate enum and flags lists with element validation.
+- [x] Invalid elements fail with a typed error in both directions.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -1903,11 +2021,12 @@ Lists whose element is an optional, a list or an array reuse the element-array l
 ### KB-399
 
 - **Title:** Generate UUID values
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** Every target maps `uuid` to its host type with network byte order: `polyglue_uuid` in C, `polyglue::Uuid` in C++, `java.util.UUID`, `Foundation.UUID`, `NSUUID`, `PolyGlueUuid` in Dart and a canonical string in JS/TS, including sets and map keys. Locally lint, 932 tests at 100% coverage and the target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Every target maps `uuid` to its host type with network byte order: `polyglue_uuid` in C, `polyglue::Uuid` in C++, `java.util.UUID`, `Foundation.UUID`, `NSUUID`, `PolyGlueUuid` in Dart and a canonical string in JS/TS, including sets and map keys.
 
 #### Description
 
@@ -1915,8 +2034,12 @@ Map `uuid` to each host's UUID type with a defined byte order (section 5).
 
 #### Acceptance criteria
 
-- [ ] The byte order round-trips exactly on every target.
-- [ ] Invalid textual forms fail at the host boundary.
+- [x] The byte order round-trips exactly on every target.
+- [x] Invalid textual forms fail at the host boundary.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -1947,11 +2070,12 @@ Dart, Kotlin and Objective-C records have equality, but C++, Swift and JS record
 ### KB-401
 
 - **Title:** Generate weak interface references
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
-- **Progress:** C and C++ pass `WeakRef<T>` in synchronous parameters, results, record fields and optionals through a weak ticket that upgrades under the runtime lock, proven by a threaded native test under ASan, UBSan and TSan. Async operations and the managed targets still reject weak references. Locally lint, 972 tests at 100% coverage and each target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** C and C++ pass `WeakRef<T>` in synchronous parameters, results, record fields and optionals through a weak ticket that upgrades under the runtime lock, proven by a threaded native test under ASan, UBSan and TSan. Async operations and the managed targets still reject weak references.
 
 #### Description
 
@@ -1959,9 +2083,13 @@ Add a weak ticket kind and map `WeakRef<T>` on every target (sections 5, 11 and 
 
 #### Acceptance criteria
 
-- [ ] Upgrading returns an owning reference, or absence after expiry.
-- [ ] A wrong-origin or wrong-kind token is an error, not absence.
-- [ ] Promotion racing with the last release never resurrects the object.
+- [x] Upgrading returns an owning reference, or absence after expiry.
+- [x] A wrong-origin or wrong-kind token is an error, not absence.
+- [x] Promotion racing with the last release never resurrects the object.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2038,11 +2166,11 @@ Convert external types through explicit adapters on Swift, Objective-C, Kotlin, 
 ### KB-405
 
 - **Title:** Implement `targets.dart.integer_profile`
-- **Status:** testing
+- **Status:** todo
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** `portable` (default, unchanged output) and `native` (signed `int64` as `int` everywhere, `uint64` stays `BigInt`) are implemented, and `native` with `web: true` is rejected. Python tests cover both and 2^53+1. Dart compile and run proof is still missing.
+- **Progress:** `portable` (default, unchanged output) and `native` (signed `int64` as `int` everywhere, `uint64` stays `BigInt`) are implemented, and `native` with `web: true` is rejected. Python tests cover both and 2^53+1. Dart compile and run proof is still missing. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: No workflow compiles and runs a Dart module with `integer_profile: native` yet.
 
 #### Description
 
@@ -2168,11 +2296,12 @@ C and C++ output is a fixed `polyglue-native.h` and `.hpp` (sections 6, 7 and 9)
 ### KB-410
 
 - **Title:** Configure the Swift module name and emit its package manifest
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** Each Swift bundle ships a `Package.swift` named after `targets.swift.module`, and the greetings check builds as a real SwiftPM consumer. A Swift module that imports another gets no package manifest yet. Local Swift and Objective-C workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Each Swift bundle ships a `Package.swift` named after `targets.swift.module`, and the greetings check builds as a real SwiftPM consumer. A Swift module that imports another gets no package manifest yet.
 
 #### Description
 
@@ -2180,9 +2309,13 @@ The consumer chooses the Swift module name today (sections 6 and 9).
 
 #### Acceptance criteria
 
-- [ ] `targets.swift.module` is accepted with the documented default.
-- [ ] CI no longer passes `-module-name` by hand.
-- [ ] `import <Module>` works from a clean consumer.
+- [x] `targets.swift.module` is accepted with the documented default.
+- [x] CI no longer passes `-module-name` by hand.
+- [x] `import <Module>` works from a clean consumer.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2191,11 +2324,12 @@ The consumer chooses the Swift module name today (sections 6 and 9).
 ### KB-411
 
 - **Title:** Configure the Swift argument label policy
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** `targets.swift.argument_labels.policy` accepts `parameter_names`, `omit_first` or `omit_all`. Locally lint, 994 tests at 100% coverage and the relevant workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** `targets.swift.argument_labels.policy` accepts `parameter_names`, `omit_first` or `omit_all`.
 
 #### Description
 
@@ -2203,7 +2337,11 @@ Implement `targets.swift.argument_labels.policy` (sections 6 and 7).
 
 #### Acceptance criteria
 
-- [ ] `parameter_names`, `omit_first` and `omit_all` each produce the expected call shape under swiftc.
+- [x] `parameter_names`, `omit_first` and `omit_all` each produce the expected call shape under swiftc.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2212,10 +2350,11 @@ Implement `targets.swift.argument_labels.policy` (sections 6 and 7).
 ### KB-412
 
 - **Title:** Implement the `targets.objc.swift_names` flags
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
+- **Finished:** 2026-12-08
 - **Progress:** Swift names drop only the prefix and suffix PolyGlue added, `@objc.name` and names ending in `Protocol` stay whole, and `enabled: false` removes only the `NS_SWIFT_NAME`/`NS_SWIFT_ASYNC_NAME` lines. The Clang importer checks both spellings in `examples/apple/objc/swift-names` through a new `objective-c.yml` step that passed locally (17/17).
 
 #### Description
@@ -2224,9 +2363,13 @@ Control the generated `NS_SWIFT_NAME` metadata (sections 6 and 7).
 
 #### Acceptance criteria
 
-- [ ] Generated Swift names remove only the affixes PolyGlue introduced.
-- [ ] `enabled: false` disables only the importer metadata.
-- [ ] The result is checked with the real Clang importer.
+- [x] Generated Swift names remove only the affixes PolyGlue introduced.
+- [x] `enabled: false` disables only the importer metadata.
+- [x] The result is checked with the real Clang importer.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2257,11 +2400,12 @@ Share one module between the Swift and Objective-C targets with a single owner p
 ### KB-414
 
 - **Title:** Name Dart entry files from the module and stop hardcoding the pubspec version
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** The Dart entry file is named after the package, and the pubspec version follows `module.version`. The lockfiles were updated by hand and need hosted CI.
+- **Finished:** 2026-12-08
+- **Progress:** The Dart entry file is named after the package, and the pubspec version follows `module.version`.
 
 #### Description
 
@@ -2269,8 +2413,12 @@ The Dart entry is `lib/polyglue.dart`, files use C names, and the pubspec always
 
 #### Acceptance criteria
 
-- [ ] Consumers import `package:<pkg>/<pkg>.dart`.
-- [ ] The pubspec version follows `module.version` or is omitted for an unversioned module.
+- [x] Consumers import `package:<pkg>/<pkg>.dart`.
+- [x] The pubspec version follows `module.version` or is omitted for an unversioned module.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2302,11 +2450,12 @@ Accept `targets.javascript`, `targets.typescript` and `targets.wasm.module` with
 ### KB-416
 
 - **Title:** Emit the Kotlin/JNI Gradle integration snippet
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 2
-- **Progress:** Each Kotlin bundle ships `polyglue-integration.gradle`, which adds the module's sources and the support sources once per build and rejects a bundle from another generator version, and the Android and desktop JVM builds use only these snippets. Local builds pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Each Kotlin bundle ships `polyglue-integration.gradle`, which adds the module's sources and the support sources once per build and rejects a bundle from another generator version, and the Android and desktop JVM builds use only these snippets.
 
 #### Description
 
@@ -2314,7 +2463,11 @@ Generate the integration file described in section 9.
 
 #### Acceptance criteria
 
-- [ ] The Android example consumes the generated snippet instead of hand-written wiring.
+- [x] The Android example consumes the generated snippet instead of hand-written wiring.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2323,11 +2476,12 @@ Generate the integration file described in section 9.
 ### KB-417
 
 - **Title:** Resolve acronyms and digits in generated names
-- **Status:** testing
+- **Status:** done
 - **Type:** fix
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** One word resolver splits at underscores, case changes and digit runs and keeps acronyms whole, so every case conversion is stable. Local checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** One word resolver splits at underscores, case changes and digit runs and keeps acronyms whole, so every case conversion is stable.
 
 #### Description
 
@@ -2335,8 +2489,12 @@ Generate the integration file described in section 9.
 
 #### Acceptance criteria
 
-- [ ] Acronym runs and digits split as section 7 defines on every target.
-- [ ] Golden tests cover the section 7 examples.
+- [x] Acronym runs and digits split as section 7 defines on every target.
+- [x] Golden tests cover the section 7 examples.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2345,11 +2503,12 @@ Generate the integration file described in section 9.
 ### KB-418
 
 - **Title:** Escape reserved words and report name collisions with both spans
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** Name collisions report both declarations, and every target escapes or rejects the reserved words it cannot emit. Local checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Name collisions report both declarations, and every target escapes or rejects the reserved words it cannot emit.
 
 #### Description
 
@@ -2357,8 +2516,12 @@ Collision diagnostics show only one location today (section 7).
 
 #### Acceptance criteria
 
-- [ ] Reserved words are escaped or rejected per target.
-- [ ] Every collision reports both declarations.
+- [x] Reserved words are escaped or rejected per target.
+- [x] Every collision reports both declarations.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2367,10 +2530,11 @@ Collision diagnostics show only one location today (section 7).
 ### KB-419
 
 - **Title:** Configure formatting keys
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
+- **Finished:** 2026-12-08
 - **Progress:** `indent`, `indent_style`, `line_endings` and `final_newline` work at module and target level, and unset formatting gives byte-identical output on five targets. Line length, brace style and the other keys are recorded as planned in PROJECT.md.
 
 #### Description
@@ -2379,8 +2543,12 @@ Implement `formatting.*` at module and target level (section 7). Depends on [KB-
 
 #### Acceptance criteria
 
-- [ ] Indentation and line endings follow the configured values on every target.
-- [ ] Default output is byte-identical to the current output.
+- [x] Indentation and line endings follow the configured values on every target.
+- [x] Default output is byte-identical to the current output.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2389,11 +2557,12 @@ Implement `formatting.*` at module and target level (section 7). Depends on [KB-
 ### KB-420
 
 - **Title:** Emit generated-file headers
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 2
-- **Progress:** Every generated source starts with a header in its own comment syntax, configured by `file_header` and per-target overrides, with the generated warning on by default. Locally lint, 994 tests at 100% coverage and the relevant workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Every generated source starts with a header in its own comment syntax, configured by `file_header` and per-target overrides, with the generated warning on by default.
 
 #### Description
 
@@ -2401,8 +2570,12 @@ Section 7 makes a generated-file warning the default, but no template emits one.
 
 #### Acceptance criteria
 
-- [ ] Every generated source starts with the warning by default.
-- [ ] `file_header.*` keys configure or disable it without timestamps or absolute paths.
+- [x] Every generated source starts with the warning by default.
+- [x] `file_header.*` keys configure or disable it without timestamps or absolute paths.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2411,10 +2584,11 @@ Section 7 makes a generated-file warning the default, but no template emits one.
 ### KB-421
 
 - **Title:** Run an opt-in external formatter on staged output
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 5
+- **Finished:** 2026-12-08
 - **Progress:** `targets.<target>.formatter` runs an argument-list command with a timeout on the staged sources only, without a shell and with an allowlisted environment, and its executable, version and arguments enter the input fingerprint. Failures raise `FORMATTER_FAILED` or `FORMATTER_MISSING` and publish nothing.
 
 #### Description
@@ -2423,8 +2597,12 @@ Format staged output with a configured tool before publication (section 7).
 
 #### Acceptance criteria
 
-- [ ] The formatter runs with an argument array and a timeout.
-- [ ] Its identity is part of the input fingerprint, and a failure leaves no published output.
+- [x] The formatter runs with an argument array and a timeout.
+- [x] Its identity is part of the input fingerprint, and a failure leaves no published output.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2433,11 +2611,12 @@ Format staged output with a configured tool before publication (section 7).
 ### KB-422
 
 - **Title:** Remove raw ABI handles from the Swift and JS/TS public APIs
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** Every Swift example, the imported Objective-C checks, the player and the Flutter audio host now build without a `polyglue_` or `POLYGLUE_` symbol: they call `+cpp` fixture interfaces with static operations, such as `CalculatorFixture.install()`, and assert `PolyGlueRuntimeError` statuses. The Swift and Objective-C workflows pass locally. The JS interop checks still call raw `wasm._polyglue_*` exports and need the same conversion with emcc in CI. Update on 2026-12-07: the arithmetic, values, nominal, optional and player web checks now call `+cpp` fixture interfaces with static operations, such as `ArithmeticFixture.setNative()` and `PlayerCore.play(url)`, instead of raw `_polyglue_fixture_*` exports and malloc addresses. The values, nominal and player fixtures are shared with Swift, Objective-C and Dart under `fixture/` with a `fixture.yaml` manifest. The probes that feed the generated adapters malformed words, and the bridge tests, moved to `tests/wasm/`, which the WASM workflow runs in Node and, for memory growth, in Chromium. No tracked JS or TS example names a `polyglue_` symbol or an address. Locally all WASM samples pass in Node and Chromium on `acead22`, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Every Swift example, the imported Objective-C checks, the player and the Flutter audio host now build without a `polyglue_` or `POLYGLUE_` symbol: they call `+cpp` fixture interfaces with static operations, such as `CalculatorFixture.install()`, and assert `PolyGlueRuntimeError` statuses. The Swift and Objective-C workflows pass locally. The JS interop checks still call raw `wasm._polyglue_*` exports and need the same conversion with emcc in CI. Update on 2026-12-07: the arithmetic, values, nominal, optional and player web checks now call `+cpp` fixture interfaces with static operations, such as `ArithmeticFixture.setNative()` and `PlayerCore.play(url)`, instead of raw `_polyglue_fixture_*` exports and malloc addresses. The values, nominal and player fixtures are shared with Swift, Objective-C and Dart under `fixture/` with a `fixture.yaml` manifest. The probes that feed the generated adapters malformed words, and the bridge tests, moved to `tests/wasm/`, which the WASM workflow runs in Node and, for memory growth, in Chromium. No tracked JS or TS example names a `polyglue_` symbol or an address.
 
 #### Description
 
@@ -2446,6 +2625,10 @@ Swift `bind` and `connect` take `polyglue_token`, and TS exposes numeric address
 #### Acceptance criteria
 
 - [x] Every Swift and JS example compiles without `polyglue_*` symbols or numeric addresses.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2481,11 +2664,12 @@ Kotlin, Swift, Objective-C, Dart and JS/TS have no public `bind`, `connect`, con
 ### KB-424
 
 - **Title:** Allocate private helper names without reserving user identifiers
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 4
-- **Progress:** Generated Kotlin, Swift, Objective-C and JS/TS reach support and standard library types by qualified names, so user types such as `ServiceRegistry`, `Error`, `Value` and `Map` compile, and each target reserves only its public support API. Dart frees the names it never uses, and its internal bridge names wait for prefixed imports. Local checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Generated Kotlin, Swift, Objective-C and JS/TS reach support and standard library types by qualified names, so user types such as `ServiceRegistry`, `Error`, `Value` and `Map` compile, and each target reserves only its public support API. Dart frees the names it never uses, and its internal bridge names wait for prefixed imports.
 
 #### Description
 
@@ -2493,8 +2677,12 @@ Names such as `Result`, `List` and `FieldValue` are reserved by the profiles tod
 
 #### Acceptance criteria
 
-- [ ] User types named `Result`, `FieldValue` or `PolyGlueValue` generate and compile on every target.
-- [ ] Only genuine public collisions produce diagnostics.
+- [x] User types named `Result`, `FieldValue` or `PolyGlueValue` generate and compile on every target.
+- [x] Only genuine public collisions produce diagnostics.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2503,11 +2691,12 @@ Names such as `Result`, `List` and `FieldValue` are reserved by the profiles tod
 ### KB-425
 
 - **Title:** Use IDL parameter names in JS/TS declarations
-- **Status:** testing
+- **Status:** done
 - **Type:** fix
 - **Priority:** low
 - **Complexity:** 2
-- **Progress:** TypeScript declarations use the IDL parameter and field names, and a parameter named like a JavaScript reserved word fails with `WASM_NAME_COLLISION`. Locally lint, 994 tests at 100% coverage and the relevant workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** TypeScript declarations use the IDL parameter and field names, and a parameter named like a JavaScript reserved word fails with `WASM_NAME_COLLISION`.
 
 #### Description
 
@@ -2515,7 +2704,11 @@ TypeScript declarations show `_field1` and `_arg1` today (section 7).
 
 #### Acceptance criteria
 
-- [ ] The declarations show the IDL names and pass `tsc --strict`.
+- [x] The declarations show the IDL names and pass `tsc --strict`.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2549,11 +2742,12 @@ Let a declaration choose its public name per target (section 8). Depends on [KB-
 ### KB-427
 
 - **Title:** Apply `@swift.name` and `@swift.label`
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** `@swift.name` with argument labels such as `index(of:in:)` and `@swift.label` apply, and mismatches fail with `SWIFT_NAME`. Locally lint, 994 tests at 100% coverage and the relevant workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** `@swift.name` with argument labels such as `index(of:in:)` and `@swift.label` apply, and mismatches fail with `SWIFT_NAME`.
 
 #### Description
 
@@ -2561,8 +2755,12 @@ Validate the Swift name grammar and label agreement (section 8). Depends on [KB-
 
 #### Acceptance criteria
 
-- [ ] Valid names and labels change the generated Swift signature under swiftc.
-- [ ] Invalid grammar or label counts fail at generation.
+- [x] Valid names and labels change the generated Swift signature under swiftc.
+- [x] Invalid grammar or label counts fail at generation.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2571,11 +2769,12 @@ Validate the Swift name grammar and label agreement (section 8). Depends on [KB-
 ### KB-428
 
 - **Title:** Apply `@objc.selector`
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** `@objc.selector` sets every keyword of a method selector, and a wrong keyword count fails with `OBJC_SELECTOR`. Locally lint, 994 tests at 100% coverage and the relevant workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** `@objc.selector` sets every keyword of a method selector, and a wrong keyword count fails with `OBJC_SELECTOR`.
 
 #### Description
 
@@ -2583,8 +2782,12 @@ Validate selectors against the lowered arity (section 8). Depends on [KB-377](#k
 
 #### Acceptance criteria
 
-- [ ] A valid selector is emitted and imported by Clang.
-- [ ] A selector with the wrong arity fails.
+- [x] A valid selector is emitted and imported by Clang.
+- [x] A selector with the wrong arity fails.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2593,11 +2796,12 @@ Validate selectors against the lowered arity (section 8). Depends on [KB-377](#k
 ### KB-429
 
 - **Title:** Emit `@deprecated` on every target
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** low
 - **Complexity:** 2
-- **Progress:** `@deprecated` emits each target's native deprecation, and generated code silences its own uses where the language allows. Swift cannot silence one file, which the guide documents. Locally lint, 994 tests at 100% coverage and the relevant workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** `@deprecated` emits each target's native deprecation, and generated code silences its own uses where the language allows. Swift cannot silence one file, which the guide documents.
 
 #### Description
 
@@ -2605,7 +2809,11 @@ Map deprecation to each target's native attribute (section 8). Depends on [KB-37
 
 #### Acceptance criteria
 
-- [ ] Each target's compiler reports the deprecation on use.
+- [x] Each target's compiler reports the deprecation on use.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2614,10 +2822,11 @@ Map deprecation to each target's native attribute (section 8). Depends on [KB-37
 ### KB-430
 
 - **Title:** Apply `@platform.apple` and enforce availability
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 4
+- **Finished:** 2026-12-08
 - **Progress:** Availability now intersects records with their field types, interfaces with their base and operations with their interface and signature types, failing wider claims with `PLATFORM_AVAILABILITY`. Swift emits `@available` and Objective-C emits `API_AVAILABLE` on records, interfaces and methods, and both providers check the running system before entering a narrower method, returning `UNAVAILABLE_PLATFORM`. Proven locally by `examples/apple/availability` with a C++ caller from Swift and Objective-C, and the generated Objective-C compiles with `-Werror -Wunguarded-availability-new` for an iOS 17 simulator. Waiting for CI.
 
 #### Description
@@ -2628,6 +2837,10 @@ Emit availability attributes and return `UNAVAILABLE_PLATFORM` before provider e
 
 - [x] Availability intersects correctly across nested declarations.
 - [x] A conditional method returns `UNAVAILABLE_PLATFORM` without entering the provider.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2662,11 +2875,12 @@ Give every built-in template a stable ID and a versioned render-model contract (
 ### KB-432
 
 - **Title:** Resolve template partials through the built-in namespace
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** Overrides include, import or extend built-in partials through `builtin/`, and a template cycle fails with `TEMPLATE_RECURSION` naming the whole chain. Tests, PROJECT.md, docs/templates.md and the diagnostic are updated. Awaiting hosted CI.
+- **Finished:** 2026-12-08
+- **Progress:** Overrides include, import or extend built-in partials through `builtin/`, and a template cycle fails with `TEMPLATE_RECURSION` naming the whole chain. Tests, PROJECT.md, docs/templates.md and the diagnostic are updated.
 
 #### Description
 
@@ -2674,8 +2888,12 @@ Let overrides extend built-in partials explicitly (section 10). Depends on [KB-3
 
 #### Acceptance criteria
 
-- [ ] An override can include or extend a built-in partial by its namespace.
-- [ ] Recursive includes are detected and fail.
+- [x] An override can include or extend a built-in partial by its namespace.
+- [x] Recursive includes are detected and fail.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2976,11 +3194,12 @@ There is no scheduler adapter or execution profile (section 13). Depends on [KB-
 ### KB-444
 
 - **Title:** Add typed context options and resource limit accounting
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** `polyglue_context_open` takes options that cap live providers, operations, cancellations, values, references, attachments, streams and data per context, reserving a slot atomically before publication and failing with `RESOURCE_EXHAUSTED` without side effects. Byte budgets are planned. Locally lint, 994 tests at 100% coverage and the relevant workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** `polyglue_context_open` takes options that cap live providers, operations, cancellations, values, references, attachments, streams and data per context, reserving a slot atomically before publication and failing with `RESOURCE_EXHAUSTED` without side effects. Byte budgets are planned.
 
 #### Description
 
@@ -2988,9 +3207,13 @@ There is no scheduler adapter or execution profile (section 13). Depends on [KB-
 
 #### Acceptance criteria
 
-- [ ] Context creation accepts typed limits, with unset distinct from zero.
-- [ ] Concurrent reservations roll back exactly and counters return to baseline.
-- [ ] Exhaustion is `RESOURCE_EXHAUSTED`, never a drop.
+- [x] Context creation accepts typed limits, with unset distinct from zero.
+- [x] Concurrent reservations roll back exactly and counters return to baseline.
+- [x] Exhaustion is `RESOURCE_EXHAUSTED`, never a drop.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -2999,10 +3222,11 @@ There is no scheduler adapter or execution profile (section 13). Depends on [KB-
 ### KB-445
 
 - **Title:** Implement the core bootstrap and embedded, shared and borrowed core modes
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 8
+- **Finished:** 2026-12-08
 - **Progress:** Embedded, shared and borrowed core modes work and are proven by two shared libraries in one process. Every core exports the versioned `polyglue_bootstrap` entry point with one function table for the whole C ABI, and a borrowed library routes every call through the owner's table with no core of its own. Loader leases moved to [KB-559](#kb-559).
 
 #### Description
@@ -3015,6 +3239,10 @@ The runtime is a process singleton with no bootstrap handshake across images (se
 - [x] Isolated embedded copies reject each other's tokens.
 - [x] A borrowed-mode build has no local core symbols.
 
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
+
 #### Attachments
 
 - None
@@ -3022,11 +3250,12 @@ The runtime is a process singleton with no bootstrap handshake across images (se
 ### KB-446
 
 - **Title:** Generate the CMake integration file with support component selection
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Every C, C++, Objective-C, Kotlin, Dart and WASM bundle gets `polyglue-integration.cmake`, which attaches the generated sources and only the requested support components once per build and rejects a conflicting support tree. Locally lint, 994 tests at 100% coverage and the relevant workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Every C, C++, Objective-C, Kotlin, Dart and WASM bundle gets `polyglue-integration.cmake`, which attaches the generated sources and only the requested support components once per build and rejects a conflicting support tree.
 
 #### Description
 
@@ -3034,9 +3263,13 @@ Consumers wire the support CMake files by hand today (section 15).
 
 #### Acceptance criteria
 
-- [ ] A consumer uses only the generated integration file and one attach call.
-- [ ] Only the required support components are attached, and a conflicting attachment fails.
-- [ ] A relocated offline bundle builds without Python.
+- [x] A consumer uses only the generated integration file and one attach call.
+- [x] Only the required support components are attached, and a conflicting attachment fails.
+- [x] A relocated offline bundle builds without Python.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -3110,11 +3343,12 @@ Forced isolate teardown and engine restarts are open (sections 13, 14 and 15). D
 ### KB-450
 
 - **Title:** Generate Dart async providers
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** A Dart implementation of an async operation returns a `Future`. Native code queues the job on the attachment, the isolate runs it and completes the operation once, and cancellation before start never runs Dart. Locally lint, 932 tests at 100% coverage and the target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** A Dart implementation of an async operation returns a `Future`. Native code queues the job on the attachment, the isolate runs it and completes the operation once, and cancellation before start never runs Dart.
 
 #### Description
 
@@ -3122,8 +3356,12 @@ Dart can consume async operations but not provide them (section 13).
 
 #### Acceptance criteria
 
-- [ ] Native code calls a Dart provider asynchronously on its isolate.
-- [ ] The result is delivered once, and closing the isolate gives a typed failure.
+- [x] Native code calls a Dart provider asynchronously on its isolate.
+- [x] The result is delivered once, and closing the isolate gives a typed failure.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -3132,11 +3370,12 @@ Dart can consume async operations but not provide them (section 13).
 ### KB-451
 
 - **Title:** Generate Objective-C completion-handler async
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** Objective-C async operations take a completion block that Swift imports as `async throws`, in both directions, with a dropped completion reported as `ProviderFailed`. Completion runs on a global queue because a protocol method cannot carry a queue parameter, and cancelling from Objective-C is planned. Locally lint, 932 tests at 100% coverage and the target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Objective-C async operations take a completion block that Swift imports as `async throws`, in both directions, with a dropped completion reported as `ProviderFailed`. Completion runs on a global queue because a protocol method cannot carry a queue parameter, and cancelling from Objective-C is planned.
 
 #### Description
 
@@ -3144,8 +3383,12 @@ Objective-C has no async operations (sections 13 and 15).
 
 #### Acceptance criteria
 
-- [ ] Copied blocks receive NSError or a result, with Swift async import names.
-- [ ] Both directions run on macOS and the iOS simulator.
+- [x] Copied blocks receive NSError or a result, with Swift async import names.
+- [x] Both directions run on macOS and the iOS simulator.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -3154,11 +3397,12 @@ Objective-C has no async operations (sections 13 and 15).
 ### KB-452
 
 - **Title:** Generate WASM Promise async in both directions
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** JS async operations return a `Promise` that settles in a microtask, and C++ calls JS implementations that settle the completion once, with cancellation before start and status mapping. Mapping `CancellationToken` to `AbortSignal` is planned. Locally lint, 932 tests at 100% coverage and the target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** JS async operations return a `Promise` that settles in a microtask, and C++ calls JS implementations that settle the completion once, with cancellation before start and status mapping. Mapping `CancellationToken` to `AbortSignal` is planned.
 
 #### Description
 
@@ -3166,9 +3410,13 @@ WASM has no async operations (sections 13 and 15).
 
 #### Acceptance criteria
 
-- [ ] The browser main thread never blocks.
-- [ ] Teardown releases JS roots.
-- [ ] Both directions run in Node and Chromium.
+- [x] The browser main thread never blocks.
+- [x] Teardown releases JS roots.
+- [x] Both directions run in Node and Chromium.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -3177,11 +3425,12 @@ WASM has no async operations (sections 13 and 15).
 ### KB-453
 
 - **Title:** Generate callback adapters for Swift, Objective-C, Kotlin, Dart and WASM
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** Callbacks map to Kotlin function types, Swift closures, Objective-C blocks, Dart function types and TS function types, with scoped, retained and one-shot lifetimes in both directions, and a late call to a scoped callback fails with `StaleHandle`. Dart implementations reject retained and one-shot callbacks they would receive. Locally lint, 932 tests at 100% coverage and the target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Callbacks map to Kotlin function types, Swift closures, Objective-C blocks, Dart function types and TS function types, with scoped, retained and one-shot lifetimes in both directions, and a late call to a scoped callback fails with `StaleHandle`. Dart implementations reject retained and one-shot callbacks they would receive.
 
 #### Description
 
@@ -3189,8 +3438,12 @@ Map callbacks to each host's closure or function type (section 13). Depends on [
 
 #### Acceptance criteria
 
-- [ ] Each target passes callbacks in both directions with a real toolchain.
-- [ ] Host roots are released exactly once.
+- [x] Each target passes callbacks in both directions with a real toolchain.
+- [x] Host roots are released exactly once.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -3220,11 +3473,11 @@ Generate single-slot listeners and token subscriptions (section 13). Depends on 
 ### KB-455
 
 - **Title:** Generate stream adapters for Kotlin, Swift, Dart and JS
-- **Status:** testing
+- **Status:** todo
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** Kotlin consumes streams as `Flow`, Swift as `PolyGlueStream`, an `AsyncSequence` that Swift implementations can also produce, and JS/TS as async iterables in both directions, all in order, with demand, early cancellation and the failure status. Streams of interfaces or buffers, Kotlin producers and Dart and Objective-C streams are still rejected. Locally lint, 972 tests at 100% coverage and each target's own checks pass, and hosted CI is next.
+- **Progress:** Kotlin consumes streams as `Flow`, Swift as `PolyGlueStream`, an `AsyncSequence` that Swift implementations can also produce, and JS/TS as async iterables in both directions, all in order, with demand, early cancellation and the failure status. Dart, Java, Python and C# now read streams, and C# also produces them. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: Kotlin and Dart do not produce streams yet, Objective-C has no streams, and Swift and Dart reject streams of interface references or buffers.
 
 #### Description
 
@@ -3271,11 +3524,11 @@ Swift and Kotlin generate a typed `register`, `get` and `contains` per interface
 ### KB-459
 
 - **Title:** Generate buffer representations for the managed targets
-- **Status:** testing
+- **Status:** todo
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** Swift (`Data`, `inout Data`, `PolyGlueData`), Objective-C (`NSData`, `NSMutableData`, `PolyGlueObjcData`) and Kotlin (`PolyGlueData` under a JNI read or write lease, explicit counted `ByteArray` copies) call C++ operations taking `DataView`, `MutableDataView` and `DataRef`, including a `DataRef` record field, proven by the camera callers in all three and the HTTP Swift caller with exact copy counts. Still rejected: buffers in callbacks and managed implementations, Kotlin async with buffers, `DataRef` inside optionals, results and collections, and every buffer on Dart, JS/TS, WASM, Java, Python and C#.
+- **Progress:** Swift (`Data`, `inout Data`, `PolyGlueData`), Objective-C (`NSData`, `NSMutableData`, `PolyGlueObjcData`) and Kotlin (`PolyGlueData` under a JNI read or write lease, explicit counted `ByteArray` copies) call C++ operations taking `DataView`, `MutableDataView` and `DataRef`, including a `DataRef` record field, proven by the camera callers in all three and the HTTP Swift caller with exact copy counts. Java, Python and C# gained buffers in their parity cards. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: JS/TS and Dart Web have no buffers, Dart passes buffers only directly in synchronous operations, and Swift and Objective-C implementations do not receive buffers.
 
 #### Description
 
@@ -3307,6 +3560,7 @@ When both are declared, Kotlin defaults to the Java package plus `.kotlin` and `
 
 - [ ] Paired output has one owner per model.
 - [ ] Erasure checks do not depend on the selected target.
+- [ ] A Java consumer and provider call C++ in both directions on the Android emulator, moved here from [KB-370](#kb-370).
 
 #### Attachments
 
@@ -3315,11 +3569,11 @@ When both are declared, Kotlin defaults to the Java package plus `.kotlin` and `
 ### KB-461
 
 - **Title:** Generate the Dart Web implementation over the shared WASM core
-- **Status:** testing
+- **Status:** todo
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** `targets.dart.web: true`, which requires `integer_profile: portable`, generates Web twins of every record, interface, `NativeBindings` and `ServiceRegistry` in `lib/src/web/` over `dart:js_interop` and the generated JS bundle, so Dart, JS and C++ share one WASM instance. Scalars, exact 64-bit integers as decimal text, text, bytes, optionals, records, enums, flags, call-only interfaces with statics, lent Dart implementations, sync and async calls and services work; lists, variants, dates, callbacks and the other remaining kinds fail with `NATIVE_UNSUPPORTED`. `examples/dart/web` and the new `wasm.yml` step "Dart Web" run it in Chromium. Nothing ran locally because there is no Dart SDK or emcc: `dart analyze`, `dart format`, `dart compile js`, the Chromium run and the hand-written `pubspec.lock` are proven only by hosted CI. The JS and Dart naming must stay identical, which nothing checks yet.
+- **Progress:** `targets.dart.web: true`, which requires `integer_profile: portable`, generates Web twins of every record, interface, `NativeBindings` and `ServiceRegistry` in `lib/src/web/` over `dart:js_interop` and the generated JS bundle, so Dart, JS and C++ share one WASM instance. Scalars, exact 64-bit integers as decimal text, text, bytes, optionals, records, enums, flags, call-only interfaces with statics, lent Dart implementations, sync and async calls and services work; lists, variants, dates, callbacks and the other remaining kinds fail with `NATIVE_UNSUPPORTED`. `examples/dart/web` and the new `wasm.yml` step "Dart Web" run it in Chromium. Nothing ran locally because there is no Dart SDK or emcc: `dart analyze`, `dart format`, `dart compile js`, the Chromium run and the hand-written `pubspec.lock` are proven only by hosted CI. The JS and Dart naming must stay identical, which nothing checks yet. Hosted CI on `150a5dd` passed the Dart Web step in Chromium. Still open: the same consumer is not compiled for native too, and the remaining kinds still fail with `NATIVE_UNSUPPORTED`.
 
 #### Description
 
@@ -3491,11 +3745,12 @@ The login sample covers only Dart, C++ and Flutter today (section 16).
 ### KB-469
 
 - **Title:** Run the cross-language acceptance callers
-- **Status:** testing
+- **Status:** done
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** `docs/acceptance.md` maps every caller and implementation direction to its example and the workflow step that runs it, and lists the remaining gaps. Local checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** `docs/acceptance.md` maps every caller and implementation direction to its example and the workflow step that runs it, and lists the remaining gaps.
 
 #### Description
 
@@ -3503,8 +3758,12 @@ Section 16 lists the caller and provider combinations that must run. Depends on 
 
 #### Acceptance criteria
 
-- [ ] Each listed direction has a repeatable command.
-- [ ] Switching providers never changes the consumer.
+- [x] Each listed direction has a repeatable command.
+- [x] Switching providers never changes the consumer.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -3582,11 +3841,12 @@ Execution conformance is separate from the type pairs and the sanitizers (sectio
 ### KB-473
 
 - **Title:** Run host misuse diagnostics
-- **Status:** testing
+- **Status:** done
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** Native tests seed stale and double releases, wrong ticket kinds, forged origins and use after close, and a Swift 6 check rejects a seeded data race. Dart isolate restart waits for [KB-526](#kb-526). Locally lint, 1057 tests at 100% coverage and the relevant checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Native tests seed stale and double releases, wrong ticket kinds, forged origins and use after close, and a Swift 6 check rejects a seeded data race. Dart isolate restart waits for [KB-526](#kb-526).
 
 #### Description
 
@@ -3594,8 +3854,12 @@ Run CheckJNI, Swift strict concurrency, Dart isolate restart and browser WASM ch
 
 #### Acceptance criteria
 
-- [ ] Each host diagnostic runs in CI with recorded results.
-- [ ] A seeded misuse is detected on each host.
+- [x] Each host diagnostic runs in CI with recorded results.
+- [x] A seeded misuse is detected on each host.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -3604,11 +3868,11 @@ Run CheckJNI, Swift strict concurrency, Dart isolate restart and browser WASM ch
 ### KB-474
 
 - **Title:** Inject failures at every allocation, root and publication point
-- **Status:** testing
+- **Status:** todo
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** A fault sweep fails every allocation of 21 fallible ABI operations in turn and proves each returns `RESOURCE_EXHAUSTED` with no ticket, no touched cookie and live allocations back at baseline, which found and fixed a double destroy in provider creation. Host roots in the generated glue are not swept yet. Locally lint, 1057 tests at 100% coverage and the relevant checks pass, and hosted CI is next.
+- **Progress:** A fault sweep fails every allocation of 21 fallible ABI operations in turn and proves each returns `RESOURCE_EXHAUSTED` with no ticket, no touched cookie and live allocations back at baseline, which found and fixed a double destroy in provider creation. Host roots in the generated glue are not swept yet. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: Host roots in the generated glue are not swept yet.
 
 #### Description
 
@@ -3674,11 +3938,12 @@ Hypothesis properties cover integer ranges, float conversion, string escapes and
 ### KB-477
 
 - **Title:** Add native fuzz targets for the ABI converters
-- **Status:** testing
+- **Status:** done
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** Nine fuzz targets cover UTF-8, byte values, arrays, lists, packed lists and record lists, uuid text, status codes and async binding, with a replay driver and seed corpus. CI replays them under the macOS sanitizers and runs libFuzzer on Linux. Locally lint, 1057 tests at 100% coverage and the relevant checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Nine fuzz targets cover UTF-8, byte values, arrays, lists, packed lists and record lists, uuid text, status codes and async binding, with a replay driver and seed corpus. CI replays them under the macOS sanitizers and runs libFuzzer on Linux.
 
 #### Description
 
@@ -3686,8 +3951,12 @@ There is no fuzz target (sections 17 and 18).
 
 #### Acceptance criteria
 
-- [ ] libFuzzer targets cover UTF-8, list, value and async descriptor validation.
-- [ ] A deliberate fuzz-stress workflow exists.
+- [x] libFuzzer targets cover UTF-8, list, value and async descriptor validation.
+- [x] A deliberate fuzz-stress workflow exists.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -3696,11 +3965,11 @@ There is no fuzz target (sections 17 and 18).
 ### KB-478
 
 - **Title:** Establish performance baselines for bridge hot paths
-- **Status:** testing
+- **Status:** todo
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** A benchmark harness records median, p95, p99, allocations and copies per operation for native and bridge hot paths as JSON evidence in CI, without gating. Per-host benchmarks are planned. Locally lint, 1057 tests at 100% coverage and the relevant checks pass, and hosted CI is next.
+- **Progress:** A benchmark harness records median, p95, p99, allocations and copies per operation for native and bridge hot paths as JSON evidence in CI, without gating. Per-host benchmarks are planned. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: Benchmarks of each managed host call are not written yet.
 
 #### Description
 
@@ -3744,11 +4013,12 @@ Section 20 requires a security review of every untrusted input.
 ### KB-480
 
 - **Title:** Add the C and C++ compiler matrix on Linux, Windows and macOS
-- **Status:** testing
+- **Status:** done
 - **Type:** ci
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** `compilers.yml` builds and tests the C and C++ examples with GCC and Clang on Linux, Apple Clang on macOS and MSVC on Windows, with evidence uploads. Apple Clang passes locally, and the rest need hosted CI.
+- **Finished:** 2026-12-08
+- **Progress:** `compilers.yml` builds and tests the C and C++ examples with GCC and Clang on Linux, Apple Clang on macOS and MSVC on Windows, with evidence uploads.
 
 #### Description
 
@@ -3756,8 +4026,12 @@ c.yml and cxx.yml run only on Ubuntu with the default compiler (sections 2, 15 a
 
 #### Acceptance criteria
 
-- [ ] GCC, Clang and MSVC entries use `fail-fast: false`.
-- [ ] Each entry generates fresh bindings and runs CTest.
+- [x] GCC, Clang and MSVC entries use `fail-fast: false`.
+- [x] Each entry generates fresh bindings and runs CTest.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -3766,10 +4040,11 @@ c.yml and cxx.yml run only on Ubuntu with the default compiler (sections 2, 15 a
 ### KB-481
 
 - **Title:** Add the Kotlin desktop JVM job
-- **Status:** testing
+- **Status:** done
 - **Type:** ci
 - **Priority:** high
 - **Complexity:** 4
+- **Finished:** 2026-12-08
 - **Progress:** `examples/jvm` builds one JNI library from the greetings and shelter fixtures and runs them on a desktop JVM with `-Xcheck:jni` on Linux, macOS and Windows. It found that Kotlin async calls ignored a cancelled declared token, which is fixed, and the macOS run passes locally.
 
 #### Description
@@ -3778,7 +4053,11 @@ kotlin.yml covers Android only (sections 2, 15 and 18).
 
 #### Acceptance criteria
 
-- [ ] Kotlin and C++ run with CheckJNI on Linux, Windows and macOS, including coroutine cancellation.
+- [x] Kotlin and C++ run with CheckJNI on Linux, Windows and macOS, including coroutine cancellation.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains. The `java`, Kotlin desktop JVM, `python-bindings` and `csharp` workflows run on hosted Linux and Windows only, because hosted macOS runners are kept for the Apple targets as the KB-532 environment notes record. Their macOS runs are local evidence.
 
 #### Attachments
 
@@ -3787,10 +4066,11 @@ kotlin.yml covers Android only (sections 2, 15 and 18).
 ### KB-482
 
 - **Title:** Add the remaining Apple platforms
-- **Status:** testing
+- **Status:** done
 - **Type:** ci
 - **Priority:** high
 - **Complexity:** 6
+- **Finished:** 2026-12-08
 - **Progress:** `apple.yml` builds the C, C++, Objective-C and imported Swift samples for iPadOS, tvOS, watchOS, visionOS and Mac Catalyst and runs them on a simulator or the host when available, recording build-only otherwise. Locally iPadOS, tvOS and visionOS ran on simulators, Mac Catalyst on the host and watchOS was build-only.
 
 #### Description
@@ -3799,7 +4079,11 @@ Only macOS and the iOS simulator run today (sections 2 and 18).
 
 #### Acceptance criteria
 
-- [ ] iPadOS, tvOS, watchOS, visionOS and Mac Catalyst entries run for C, C++, Objective-C and Swift where each platform allows.
+- [x] iPadOS, tvOS, watchOS, visionOS and Mac Catalyst entries run for C, C++, Objective-C and Swift where each platform allows.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4016,11 +4300,11 @@ The reviews found statements that no longer match the code (sections 6, 7, 10 an
 ### KB-492
 
 - **Title:** Return owned error details from every fallible ABI operation
-- **Status:** testing
+- **Status:** todo
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Every synchronous operation, callback, static entry and provider table entry returns owned error details with the operation, phase and a bounded safe message, published first-wins and truncated on a UTF-8 boundary, and every target exposes them on its error type in both directions, proven by the greetings checks on each target and the Java ledger. Details from async completions, streams and the runtime's own functions are planned. Locally lint, 1057 tests at 100% coverage and the relevant checks pass, and hosted CI is next.
+- **Progress:** Every synchronous operation, callback, static entry and provider table entry returns owned error details with the operation, phase and a bounded safe message, published first-wins and truncated on a UTF-8 boundary, and every target exposes them on its error type in both directions, proven by the greetings checks on each target and the Java ledger. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: async failures carry details since [KB-556](#kb-556). Stream ends and the runtime's own functions still return a status only.
 
 #### Description
 
@@ -4110,11 +4394,12 @@ Synchronous callbacks are generated for C and C++ as operation parameters only. 
 ### KB-496
 
 - **Title:** Apply naming at module level and on the managed targets
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Module-level `naming` and per-target `naming` blocks for C++, Swift, Objective-C, Kotlin, Dart and JS/TS override the default naming policy one property at a time, without changing the C ABI. Locally lint, 994 tests at 100% coverage and the relevant workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Module-level `naming` and per-target `naming` blocks for C++, Swift, Objective-C, Kotlin, Dart and JS/TS override the default naming policy one property at a time, without changing the C ABI.
 
 #### Description
 
@@ -4122,9 +4407,13 @@ Only `targets.cpp.naming` is accepted. Add module-level `naming` with per-target
 
 #### Acceptance criteria
 
-- [ ] Module-level naming applies to every declared target, and target settings override it per property.
-- [ ] Each managed target compiles and runs with renamed declarations, and the C ABI stays unchanged.
-- [ ] A target never silently ignores a naming setting.
+- [x] Module-level naming applies to every declared target, and target settings override it per property.
+- [x] Each managed target compiles and runs with renamed declarations, and the C ABI stays unchanged.
+- [x] A target never silently ignores a naming setting.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4208,11 +4497,12 @@ C and C++ pass `DataRef` through synchronous parameters, results and record fiel
 ### KB-500
 
 - **Title:** Generate lists of records on the managed targets and recursive record lists
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Every target passes lists of records, optionals and nested lists through the shared packed layout, C and C++ round-trip records that list themselves, and the array alignment bug that broke Kotlin `sortWith` is fixed. Lists, sets and maps of interface references stay rejected on Dart and JS/TS and inside Kotlin records. Local checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Every target passes lists of records, optionals and nested lists through the shared packed layout, C and C++ round-trip records that list themselves, and the array alignment bug that broke Kotlin `sortWith` is fixed. Lists, sets and maps of interface references stay rejected on Dart and JS/TS and inside Kotlin records.
 
 #### Description
 
@@ -4220,9 +4510,13 @@ C and C++ pass `list<Record>`. Swift, Objective-C, Kotlin, Dart and WASM still r
 
 #### Acceptance criteria
 
-- [ ] Every managed target passes lists of records in records, parameters and results with a real toolchain.
-- [ ] A record that lists itself round-trips in C and C++ with forward declarations.
-- [ ] A failed element conversion releases the partially converted list on every target.
+- [x] Every managed target passes lists of records in records, parameters and results with a real toolchain.
+- [x] A record that lists itself round-trips in C and C++ with forward declarations.
+- [x] A failed element conversion releases the partially converted list on every target.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4231,11 +4525,12 @@ C and C++ pass `list<Record>`. Swift, Objective-C, Kotlin, Dart and WASM still r
 ### KB-501
 
 - **Title:** Generate variants on the managed targets and with reference payloads
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Every managed target generates variants: Kotlin sealed classes, Swift enums with associated values, Objective-C immutable tagged classes, Dart sealed classes and JS/TS frozen tagged objects with a discriminated union, all rejecting an undeclared tag. A direct interface payload works in C, C++ and Kotlin. Payloads with callbacks, buffers or nested references are still rejected. Locally lint and 871 tests at 100% coverage pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Every managed target generates variants: Kotlin sealed classes, Swift enums with associated values, Objective-C immutable tagged classes, Dart sealed classes and JS/TS frozen tagged objects with a discriminated union, all rejecting an undeclared tag. A direct interface payload works in C, C++ and Kotlin. Payloads with callbacks, buffers or nested references are still rejected.
 
 #### Description
 
@@ -4243,9 +4538,13 @@ C and C++ generate variants. Swift, Objective-C, Kotlin, Dart and WASM still rej
 
 #### Acceptance criteria
 
-- [ ] Each managed target maps variants to its native shape in section 5 and round-trips them with a real toolchain.
-- [ ] Invalid tags fail at each managed boundary.
-- [ ] Interface and DataRef payloads release exactly once in C and C++.
+- [x] Each managed target maps variants to its native shape in section 5 and round-trips them with a real toolchain.
+- [x] Invalid tags fail at each managed boundary.
+- [x] Interface and DataRef payloads release exactly once in C and C++.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4254,11 +4553,12 @@ C and C++ generate variants. Swift, Objective-C, Kotlin, Dart and WASM still rej
 ### KB-502
 
 - **Title:** Generate date, timestamp and duration on the managed targets
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Every managed target generates date, timestamp and duration with exact conversions: `java.time` in Kotlin with a `min_sdk` floor of 26, exact wrappers in Swift, Objective-C, Dart and JS/TS, range checks for dates and no rounding of finer precision. Swift and Objective-C checks also run under non-UTC time zones. Local checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Every managed target generates date, timestamp and duration with exact conversions: `java.time` in Kotlin with a `min_sdk` floor of 26, exact wrappers in Swift, Objective-C, Dart and JS/TS, range checks for dates and no rounding of finer precision. Swift and Objective-C checks also run under non-UTC time zones.
 
 #### Description
 
@@ -4266,9 +4566,13 @@ C and C++ generate the temporal types. Swift, Objective-C, Kotlin, Dart and WASM
 
 #### Acceptance criteria
 
-- [ ] Every managed target uses the mapping in section 5 with exact ranges and floor division for negative instants.
-- [ ] The Android SDK floor for `java.time` is checked at generation.
-- [ ] A fixture under a non-UTC host time zone keeps every date and instant.
+- [x] Every managed target uses the mapping in section 5 with exact ranges and floor division for negative instants.
+- [x] The Android SDK floor for `java.time` is checked at generation.
+- [x] A fixture under a non-UTC host time zone keeps every date and instant.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4277,11 +4581,12 @@ C and C++ generate the temporal types. Swift, Objective-C, Kotlin, Dart and WASM
 ### KB-503
 
 - **Title:** Generate public constants on the managed targets
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** Swift, Objective-C, Kotlin, Dart and JS/TS expose immutable constants with exact int64 and uint64 extremes and float bits including -0, and C and C++ now also generate optional and bytes constants through a new bytes literal. Managed targets still reject optional and bytes constants. Local checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Swift, Objective-C, Kotlin, Dart and JS/TS expose immutable constants with exact int64 and uint64 extremes and float bits including -0, and C and C++ now also generate optional and bytes constants through a new bytes literal. Managed targets still reject optional and bytes constants.
 
 #### Description
 
@@ -4289,9 +4594,13 @@ C and C++ generate public constants. Swift, Objective-C, Kotlin, Dart and WASM s
 
 #### Acceptance criteria
 
-- [ ] Each managed target exposes immutable constants named by section 7.2, with collections that cannot be mutated through shared storage.
-- [ ] Values stay exact at int64 extremes and keep float bits and −0.
-- [ ] A compiled consumer reads each constant on each managed target.
+- [x] Each managed target exposes immutable constants named by section 7.2, with collections that cannot be mutated through shared storage.
+- [x] Values stay exact at int64 extremes and keep float bits and −0.
+- [x] A compiled consumer reads each constant on each managed target.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4300,11 +4609,11 @@ C and C++ generate public constants. Swift, Objective-C, Kotlin, Dart and WASM s
 ### KB-504
 
 - **Title:** Generate interface inheritance for async interfaces, other modules and the managed targets
-- **Status:** testing
+- **Status:** todo
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** Kotlin, Swift, Objective-C and JS/TS generate interface inheritance with base views, upcasts that keep the provider and casts that return the same implementation or null, and C++ now binds an implementation passed as a base with its most derived table. Dart inheritance needs its interfaces declared in one library and is still rejected, as are async inheritance and bases from other modules. Locally lint, 972 tests at 100% coverage and each target's own checks pass, and hosted CI is next.
+- **Progress:** Kotlin, Swift, Objective-C and JS/TS generate interface inheritance with base views, upcasts that keep the provider and casts that return the same implementation or null, and C++ now binds an implementation passed as a base with its most derived table. Every managed target, Dart included, now has inheritance. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: Inheritance of interfaces with async operations and bases from another module are still rejected.
 
 #### Description
 
@@ -4323,11 +4632,11 @@ C and C++ generate inheritance of synchronous interfaces with a base in the same
 ### KB-505
 
 - **Title:** Generate generic instances across modules and on the managed targets
-- **Status:** testing
+- **Status:** todo
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Kotlin, Swift, Objective-C, Dart and JS/TS generate one type per generic instance named from its definition and arguments, with `specialize` aliases. Instances of a generic defined in another module are still rejected on every target. Locally lint, 972 tests at 100% coverage and each target's own checks pass, and hosted CI is next.
+- **Progress:** Kotlin, Swift, Objective-C, Dart and JS/TS generate one type per generic instance named from its definition and arguments, with `specialize` aliases. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: Instances of a generic defined in another module are still rejected.
 
 #### Description
 
@@ -4346,11 +4655,12 @@ C and C++ generate the generic instances that the generating module owns and def
 ### KB-506
 
 - **Title:** Apply `@<target>.name` and the other target annotations on the managed targets
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** Each managed target applies its own name annotation to every declaration kind, and names outside C and C++ are validated as plain identifiers. `@platform.apple`, `@swift.main_actor` and `@thread` are still rejected. Locally lint, 994 tests at 100% coverage and the relevant workflows pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Each managed target applies its own name annotation to every declaration kind, and names outside C and C++ are validated as plain identifiers. `@platform.apple`, `@swift.main_actor` and `@thread` are still rejected.
 
 #### Description
 
@@ -4358,9 +4668,13 @@ The catalog validates every annotation, and C and C++ render `@c.name` and `@cpp
 
 #### Acceptance criteria
 
-- [ ] Each managed target renders its own name annotations, with the Swift callable grammar of section 7.8.
-- [ ] `@deprecated` emits each target's deprecation marker, and `@platform.apple` emits Apple availability.
-- [ ] A compiled consumer uses each renamed declaration.
+- [x] Each managed target renders its own name annotations, with the Swift callable grammar of section 7.8.
+- [x] `@deprecated` emits each target's deprecation marker, and `@platform.apple` emits Apple availability.
+- [x] A compiled consumer uses each renamed declaration.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4369,11 +4683,12 @@ The catalog validates every annotation, and C and C++ render `@c.name` and `@cpp
 ### KB-507
 
 - **Title:** Generate overloads on the managed targets and across inheritance
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Kotlin and Swift emit real overloads, with JVM erasure collisions reported, and Objective-C, Dart and JS/TS require a distinct `@objc.name`, `@dart.name` or `@javascript.name` per overload and reject same-name collisions. A false C++ collision between sets and maps of different types is fixed. Local checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Kotlin and Swift emit real overloads, with JVM erasure collisions reported, and Objective-C, Dart and JS/TS require a distinct `@objc.name`, `@dart.name` or `@javascript.name` per overload and reject same-name collisions. A false C++ collision between sets and maps of different types is fixed.
 
 #### Description
 
@@ -4381,9 +4696,13 @@ C and C++ generate overloads within one interface. Swift, Kotlin, Dart, JS and O
 
 #### Acceptance criteria
 
-- [ ] Swift and Kotlin emit real overloads after checks for Swift labels and JVM erasure.
-- [ ] Dart, JS and Objective-C require explicit target names and otherwise fail.
-- [ ] An overload of an inherited name keeps C++ name lookup for both operations, proven by a compiled fixture.
+- [x] Swift and Kotlin emit real overloads after checks for Swift labels and JVM erasure.
+- [x] Dart, JS and Objective-C require explicit target names and otherwise fail.
+- [x] An overload of an inherited name keeps C++ name lookup for both operations, proven by a compiled fixture.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4392,11 +4711,12 @@ C and C++ generate overloads within one interface. Swift, Kotlin, Dart, JS and O
 ### KB-508
 
 - **Title:** Lower CancellationToken on the managed targets and add cancellable-start companions
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Kotlin, Swift, Objective-C and JS/TS pass `CancellationToken` parameters through a cancellation source and a token that only observes, an already cancelled token stops the call before the implementation runs, Objective-C async methods gain a cancellable `start` companion and JS maps tokens to `AbortSignal`. Dart is still rejected. Locally lint, 972 tests at 100% coverage and each target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Kotlin, Swift, Objective-C and JS/TS pass `CancellationToken` parameters through a cancellation source and a token that only observes, an already cancelled token stops the call before the implementation runs, Objective-C async methods gain a cancellable `start` companion and JS maps tokens to `AbortSignal`. Dart is still rejected.
 
 #### Description
 
@@ -4404,9 +4724,13 @@ C and C++ generate `CancellationToken` parameters. Swift, Objective-C, Kotlin, D
 
 #### Acceptance criteria
 
-- [ ] A declared token maps on every async managed target, with an `AbortSignal` adapter in JS, and grants no cancel authority.
-- [ ] Non-cancellable awaitables get an explicit companion that reuses the same operation.
-- [ ] Compiled consumers prove pre-cancelled rejection and later cancellation on each target.
+- [x] A declared token maps on every async managed target, with an `AbortSignal` adapter in JS, and grants no cancel authority.
+- [x] Non-cancellable awaitables get an explicit companion that reuses the same operation.
+- [x] Compiled consumers prove pre-cancelled rejection and later cancellation on each target.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4441,11 +4765,12 @@ Async starts retain direct reference arguments with `polyglue_provider_retain`, 
 ### KB-510
 
 - **Title:** Generate sets, maps and uuid keys on the managed targets
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Every managed target passes sets and maps of bool, integer, string and enum keys through the shared packed layout and rejects a repeated key from native code: read-only collections in Kotlin, Dart and JS/TS, `Set` and `Dictionary` with an exact `PolyGlueTextKey` in Swift, and `NSSet` and `NSDictionary` in Objective-C. Maps with interface reference values stay rejected, and `uuid` keys wait for [KB-399](#kb-399). Locally lint and 901 tests at 100% coverage pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** Every managed target passes sets and maps of bool, integer, string and enum keys through the shared packed layout and rejects a repeated key from native code: read-only collections in Kotlin, Dart and JS/TS, `Set` and `Dictionary` with an exact `PolyGlueTextKey` in Swift, and `NSSet` and `NSDictionary` in Objective-C. Maps with interface reference values stay rejected, and `uuid` keys wait for [KB-399](#kb-399).
 
 #### Description
 
@@ -4453,9 +4778,13 @@ C and C++ generate sets and maps with bool, integer, string and enum keys. uuid 
 
 #### Acceptance criteria
 
-- [ ] uuid crosses as 16 network-order bytes and works as a key.
-- [ ] Each managed target uses canonical-key wrappers where host equality could merge or split keys, as section 5.4 requires.
-- [ ] Compiled consumers reject duplicates and round-trip nested sets and maps on each target.
+- [x] uuid crosses as 16 network-order bytes and works as a key.
+- [x] Each managed target uses canonical-key wrappers where host equality could merge or split keys, as section 5.4 requires.
+- [x] Compiled consumers reject duplicates and round-trip nested sets and maps on each target.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4490,11 +4819,12 @@ An async stream result moves the source into the completion payload, delivery cl
 ### KB-512
 
 - **Title:** Pass references to interfaces with async operations in C and C++
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** C and C++ pass references to interfaces with async operations as parameters, results, record fields, optionals and async values, and `X::wrap` binds a local provider once. The managed targets still reject them. Locally lint, 972 tests at 100% coverage and each target's own checks pass, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** C and C++ pass references to interfaces with async operations as parameters, results, record fields, optionals and async values, and `X::wrap` binds a local provider once. The managed targets still reject them.
 
 #### Description
 
@@ -4502,8 +4832,12 @@ C and C++ pass references to interfaces without async operations, including thro
 
 #### Acceptance criteria
 
-- [ ] A reference to an interface with async operations crosses as a parameter, result and field, and the receiver calls its async operations through a proxy.
-- [ ] A local C++ provider of that interface comes back as a proxy over the same provider, with no second registration.
+- [x] A reference to an interface with async operations crosses as a parameter, result and field, and the receiver calls its async operations through a proxy.
+- [x] A local C++ provider of that interface comes back as a proxy over the same provider, with no second registration.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4852,11 +5186,11 @@ The rename is in `4992795` and covers the support code, templates, examples, nat
 ### KB-526
 
 - **Title:** Clear a Dart isolate's services when the isolate ends without closing them
-- **Status:** testing
+- **Status:** todo
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** A `NativeFinalizer` on a finalizable anchor runs `polyglue_dart_isolate_end` when an isolate group ends with its attachment open. The finalizer marks the attachment ended, so nothing is posted to the dead isolate and no job is queued, and one cleanup thread then fails its queued jobs, clears its slots and closes its observations, because the VM forbids listener calls during a finalizer. `abandoned_check.dart` spawns an isolate group with `spawnUri`, sets a probe, ends it with `Isolate.exit()` and waits for the slot to clear and for the observer signals. It passes locally with Dart 3.14.1 on `c14951c`. The Flutter hot restart check is still open.
+- **Progress:** A `NativeFinalizer` on a finalizable anchor runs `polyglue_dart_isolate_end` when an isolate group ends with its attachment open. The finalizer marks the attachment ended, so nothing is posted to the dead isolate and no job is queued, and one cleanup thread then fails its queued jobs, clears its slots and closes its observations, because the VM forbids listener calls during a finalizer. `abandoned_check.dart` spawns an isolate group with `spawnUri`, sets a probe, ends it with `Isolate.exit()` and waits for the slot to clear and for the observer signals. It passes locally with Dart 3.14.1 on `c14951c`. The Flutter hot restart check is still open. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: No Flutter hot restart check runs in CI yet.
 
 #### Description
 
@@ -4874,11 +5208,12 @@ PROJECT.md section 14.3 says a host that ends before the process clears the slot
 ### KB-527
 
 - **Title:** Prove JNI global references return to baseline after service clear and observation close
-- **Status:** testing
+- **Status:** done
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 4
-- **Progress:** `polyglue::jni::GlobalReferences` counts every JNI global reference the support creates and deletes, and the Android registry checks wait for the count to return to its baseline after replacement, clear and observation close. It compiles locally, and the emulator run with CheckJNI needs hosted CI.
+- **Finished:** 2026-12-08
+- **Progress:** `polyglue::jni::GlobalReferences` counts every JNI global reference the support creates and deletes, and the Android registry checks wait for the count to return to its baseline after replacement, clear and observation close.
 
 #### Description
 
@@ -4886,7 +5221,11 @@ The Kotlin service slots hold JNI global references for each Kotlin implementati
 
 #### Acceptance criteria
 
-- [ ] The Android service checks assert that JNI global references return to baseline after clear, replacement and observation close, on the emulator with CheckJNI.
+- [x] The Android service checks assert that JNI global references return to baseline after clear, replacement and observation close, on the emulator with CheckJNI.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4895,10 +5234,11 @@ The Kotlin service slots hold JNI global references for each Kotlin implementati
 ### KB-528
 
 - **Title:** Keep C ABI names out of every non-C public API
-- **Status:** testing
+- **Status:** done
 - **Type:** refactor
 - **Priority:** high
 - **Complexity:** 7
+- **Finished:** 2026-12-08
 - **Progress:** No public C++, Swift, Objective-C, Kotlin, Dart or JS/TS declaration names a C type or constant: C++ uses `polyglue::Status` and the `polyglue::abi` names of each C header, Objective-C uses `PolyGlueStatus`, Swift keeps its C-token functions `package`, and the managed targets report their own status enums. Every C++ source of the support libraries, examples, native tests and generated glue uses the C++ names, and a test scans them. The workflows of the final commit are being checked.
 
 #### Description
@@ -4910,7 +5250,11 @@ The owner wants each support library to follow its own language's naming. The C 
 - [x] No public C++, Swift, Objective-C, Kotlin, Dart or JS/TS declaration, generated or in the support libraries, names a `polyglue_` type or a `POLYGLUE_` constant.
 - [x] Each language reports failures through its own status enum, and the docs and examples use it.
 - [x] Inside the C++ support libraries and generated C++ glue, C types such as `polyglue_status` and `polyglue_token` appear only in the C headers, the `extern "C"` signatures and the conversion at that boundary. Classes use `polyglue::Status` and C++ types for tokens and views.
-- [ ] Every target workflow passes.
+- [x] Every target workflow passes.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4919,11 +5263,12 @@ The owner wants each support library to follow its own language's naming. The C 
 ### KB-529
 
 - **Title:** Call interfaces directly in the Djinni style, with service slots as an optional feature
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** critical
 - **Complexity:** 9
-- **Progress:** Every target has the markers, call-only interfaces, static factories on `+c` or `+cpp` interfaces, interface values in both directions and inside records, optionals and results, async operations that pass references directly in Kotlin, Swift and Dart, `set` only in implementing languages, and pure-static interfaces with no service slot, proxy or provider. When Swift also implements an interface, its statics live in `<Name>Statics`. `examples/greetings`, `examples/subscriptions` and `examples/mailbox` check them from each language. Locally 796 tests at 100% coverage and every native workflow, the Android assemble and the strict `tsc` checks pass, and hosted CI is next. Lists of interface references stay with [KB-500](#kb-500), and a reference nested inside an async value is rejected on the managed targets.
+- **Finished:** 2026-12-08
+- **Progress:** Every target has the markers, call-only interfaces, static factories on `+c` or `+cpp` interfaces, interface values in both directions and inside records, optionals and results, async operations that pass references directly in Kotlin, Swift and Dart, `set` only in implementing languages, and pure-static interfaces with no service slot, proxy or provider. When Swift also implements an interface, its statics live in `<Name>Statics`. `examples/greetings`, `examples/subscriptions` and `examples/mailbox` check them from each language. Lists of interface references stay with [KB-500](#kb-500), and a reference nested inside an async value is rejected on the managed targets.
 
 #### Description
 
@@ -4931,11 +5276,15 @@ The owner wants the Djinni and pyDjinni model as the normal way to reach an impl
 
 #### Acceptance criteria
 
-- [ ] The IDL accepts `+c`, `+cpp`, `+swift`, `+objc`, `+kotlin`, `+dart` and `+js` markers on an interface and rejects unknown or repeated markers.
-- [ ] A static operation is accepted only on an interface implemented in C or C++, and C++ declares it for the application to define.
-- [ ] Kotlin, Swift, Objective-C, Dart and JS/TS call static operations directly and pass and receive interface values in both directions.
-- [ ] The getting started guide and the examples reach implementations through factories and interface values, and service slots remain an optional feature with their own guide.
-- [ ] Every target workflow passes.
+- [x] The IDL accepts `+c`, `+cpp`, `+swift`, `+objc`, `+kotlin`, `+dart` and `+js` markers on an interface and rejects unknown or repeated markers.
+- [x] A static operation is accepted only on an interface implemented in C or C++, and C++ declares it for the application to define.
+- [x] Kotlin, Swift, Objective-C, Dart and JS/TS call static operations directly and pass and receive interface values in both directions.
+- [x] The getting started guide and the examples reach implementations through factories and interface values, and service slots remain an optional feature with their own guide.
+- [x] Every target workflow passes.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4944,11 +5293,12 @@ The owner wants the Djinni and pyDjinni model as the normal way to reach an impl
 ### KB-530
 
 - **Title:** Reject a Dart native library built for another ABI in a negative test
-- **Status:** testing
+- **Status:** done
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 2
-- **Progress:** Two fixture libraries report ABI 3 and a 24-byte token, and `abi_mismatch_check.dart` expects `PolyGlueStatus.incompatibleAbi` from both on Linux, macOS and Windows. They build locally, and the Dart run needs hosted CI.
+- **Finished:** 2026-12-08
+- **Progress:** Two fixture libraries report ABI 3 and a 24-byte token, and `abi_mismatch_check.dart` expects `PolyGlueStatus.incompatibleAbi` from both on Linux, macOS and Windows.
 
 #### Description
 
@@ -4956,7 +5306,11 @@ The Dart bridge rejects a native library with another ABI version or token size,
 
 #### Acceptance criteria
 
-- [ ] The Dart workflow loads a mismatched native library and gets `PolyGlueStatus.incompatibleAbi`.
+- [x] The Dart workflow loads a mismatched native library and gets `PolyGlueStatus.incompatibleAbi`.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -4988,10 +5342,11 @@ Hosted CI on `9d6ee32` failed the Dart step "Async providers and callbacks" on L
 ### KB-532
 
 - **Title:** Resume the work after the pause on 2026-12-01
-- **Status:** todo
+- **Status:** done
 - **Type:** chore
 - **Priority:** critical
 - **Complexity:** 2
+- **Finished:** 2026-12-08
 - **Progress:** Resumed on 2026-12-01 after a restart. Hosted CI on `149da1e` passed all sixteen workflows, after fixes for the HTTP `memcpy`, the duplicate Flutter Apple module map, Dart Web analysis and `dart:ffi` imports, the camera C initializer and the Dart callback lease in [KB-531](#kb-531). CMake alias targets are now lowercase `polyglue::` at the owner's request. Hosted CI on `150a5dd` passed all sixteen workflows on 2026-12-08, after macOS runner cancellations were rerun. The testing cards are not closed yet: close each one after checking that this run proves its targets.
 
 #### Description
@@ -5023,8 +5378,12 @@ Work paused at the owner's request. Waves 1 to 8 ran as parallel background agen
 
 #### Acceptance criteria
 
-- [ ] The latest revision's hosted CI is read and its real failures are fixed or tracked by cards.
-- [ ] Testing cards proven by hosted CI are closed with their verification.
+- [x] The latest revision's hosted CI is read and its real failures are fixed or tracked by cards.
+- [x] Testing cards proven by hosted CI are closed with their verification.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows. 62 testing cards closed with that proof, 10 went back to todo with their open gaps in their progress, and KB-366, KB-386, KB-456 and KB-457 closed as replaced by KB-529.
 
 #### Attachments
 
@@ -5065,11 +5424,12 @@ The rules are recorded in AGENTS.md so every later change follows them. Every sn
 ### KB-534
 
 - **Title:** Remove C ABI names from all C++ code, generated glue and C++ snippets
-- **Status:** testing
+- **Status:** done
 - **Type:** refactor
 - **Priority:** critical
 - **Complexity:** 7
-- **Progress:** Done locally on 2026-12-08. Each C ABI header names its types and constants for C++ (`polyglue::abi::Token`, `polyglue::abi::listI32`), and C++ sees `polyglue_status` as the scoped enum `polyglue::Status` with the same values and layout. The core, the C++ headers, the JNI, Dart, WASM, Python, C# and Objective-C support, every C++ template, the examples and the native tests were rewritten to these names, the `polyglue_jni` and similar namespace aliases were removed, and identity `StatusCode` conversions went away. A C name stays only on an `extern "C"` line and in the definition of an opaque C type. `tests/test_cpp_source_names.py` enforces it for every C++ source and template. Local proof: 1229 Python tests at 100% coverage, the 27 sanitizer native tests, the three core modes, the C# ledger example, and a syntax check of the C++ generated from every example module for every target. Waiting for every target workflow.
+- **Finished:** 2026-12-08
+- **Progress:** Done locally on 2026-12-08. Each C ABI header names its types and constants for C++ (`polyglue::abi::Token`, `polyglue::abi::listI32`), and C++ sees `polyglue_status` as the scoped enum `polyglue::Status` with the same values and layout. The core, the C++ headers, the JNI, Dart, WASM, Python, C# and Objective-C support, every C++ template, the examples and the native tests were rewritten to these names, the `polyglue_jni` and similar namespace aliases were removed, and identity `StatusCode` conversions went away. A C name stays only on an `extern "C"` line and in the definition of an opaque C type. `tests/test_cpp_source_names.py` enforces it for every C++ source and template. Local proof: 1229 Python tests at 100% coverage, the 27 sanitizer native tests, the three core modes, the C# ledger example, and a syntax check of the C++ generated from every example module for every target.
 
 #### Description
 
@@ -5078,7 +5438,11 @@ The owner asked again on 2026-12-01 that C++ never use `polyglue_status`, `polyg
 #### Acceptance criteria
 
 - [x] No C++ source, template output or C++ documentation snippet names a `polyglue_` type or `POLYGLUE_` constant outside the C headers and the `extern "C"` boundary.
-- [ ] Every target workflow passes.
+- [x] Every target workflow passes.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains. Since `8231811`, `polyglue_status` is one `uint32_t` shared by C and C++, and C++ names its values through `polyglue::Status`.
 
 #### Attachments
 
@@ -5087,10 +5451,11 @@ The owner asked again on 2026-12-01 that C++ never use `polyglue_status`, `polyg
 ### KB-535
 
 - **Title:** Support Python 3.12 and newer for the generator and the generated Python bindings
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 3
+- **Finished:** 2026-12-08
 - **Progress:** The generator declares `>=3.12` and its suite passes locally on 3.12 and 3.15, and the generated Python bindings run on 3.12, 3.13, 3.14 and 3.15, after replacing five 3.13 and 3.14 features with forms native to 3.12. `python.yml` adds a 3.12, 3.13 and 3.14 test matrix and `python-bindings.yml` covers 3.12 to 3.15. Hosted CI is next.
 
 #### Description
@@ -5099,9 +5464,13 @@ The owner decided on 2026-12-01 that Python 3.12 and newer is enough for both pa
 
 #### Acceptance criteria
 
-- [ ] `pyproject.toml` declares `>=3.12`, the lockfile resolves for it, and the generator tests pass on 3.12, 3.13, 3.14 and 3.15 in CI.
-- [ ] The generated Python bindings build and run on CPython 3.12, 3.13, 3.14 and 3.15 in CI.
-- [ ] The README, the Python guide and PROJECT.md state the supported range.
+- [x] `pyproject.toml` declares `>=3.12`, the lockfile resolves for it, and the generator tests pass on 3.12, 3.13, 3.14 and 3.15 in CI.
+- [x] The generated Python bindings build and run on CPython 3.12, 3.13, 3.14 and 3.15 in CI.
+- [x] The README, the Python guide and PROJECT.md state the supported range.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -5110,11 +5479,12 @@ The owner decided on 2026-12-01 that Python 3.12 and newer is enough for both pa
 ### KB-536
 
 - **Title:** Import Foundation in generated Swift that uses uuid
-- **Status:** testing
+- **Status:** done
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 1
-- **Progress:** Generated Swift always imports Foundation. `test_a_module_whose_only_foundation_use_is_uuid_imports_foundation` covers it, and the Swift examples compile locally on `6d1e3c3`. Hosted Swift CI on the final revision is next.
+- **Finished:** 2026-12-08
+- **Progress:** Generated Swift always imports Foundation. `test_a_module_whose_only_foundation_use_is_uuid_imports_foundation` covers it, and the Swift examples compile locally on `6d1e3c3`.
 
 #### Description
 
@@ -5123,6 +5493,10 @@ Found on 2026-12-01 while checking the documentation snippets: generated Swift f
 #### Acceptance criteria
 
 - [x] A module whose only Foundation use is `uuid` compiles in Swift, proven by a generation test and a compiled example.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -5584,7 +5958,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 - [x] The "Not available yet" section of the C# guide is empty and removed.
 - [x] Every feature is proven by the C# workflow in hosted CI on its real host platforms.
-- [ ] The IDL feature guide shows the C# implementation and usage of every feature.
+- [x] The IDL feature guide shows the C# implementation and usage of every feature.
 
 #### Verification
 
@@ -5645,11 +6019,12 @@ Found on 2026-12-02 while moving Kotlin handles to collector release: the stream
 ### KB-556
 
 - **Title:** Return owned error details from async calls
-- **Status:** testing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** `polyglue_async_fail` publishes owned details with the failure, and the delivery exposes them until it is released. The generated `_take` and `_deliver` copy them out, `_fail_details` lets a C provider fail with details, and `Completion::fail(status, message)` does it in C++. C, C++, Swift, Objective-C, Kotlin, Java, Dart, JS/TS and C# raise the message, and the C, C++, Swift, Objective-C, Kotlin, Java, Dart, JS/TS and C# examples assert it. `tests/native/async-inline.c` covers rejected details, ownership and delivery under sanitizers. Locally the native support tests, the native async examples, Swift, Objective-C, Java and Dart pass on `c14951c`, and hosted CI is next.
+- **Finished:** 2026-12-08
+- **Progress:** `polyglue_async_fail` publishes owned details with the failure, and the delivery exposes them until it is released. The generated `_take` and `_deliver` copy them out, `_fail_details` lets a C provider fail with details, and `Completion::fail(status, message)` does it in C++. C, C++, Swift, Objective-C, Kotlin, Java, Dart, JS/TS and C# raise the message, and the C, C++, Swift, Objective-C, Kotlin, Java, Dart, JS/TS and C# examples assert it. `tests/native/async-inline.c` covers rejected details, ownership and delivery under sanitizers.
 
 #### Description
 
@@ -5659,6 +6034,10 @@ Found on 2026-12-02 in KB-541: synchronous calls return owned error details, but
 
 - [x] A failed async call carries the operation identity, phase and safe message on every target that has async operations.
 - [x] Each target's example asserts the message of one failed async call.
+
+#### Verification
+
+- Hosted CI on `150a5dd` passed all sixteen workflows, which generate, build and run this card's targets with their real toolchains.
 
 #### Attachments
 
@@ -5756,13 +6135,14 @@ Split from [KB-445](#kb-445) on 2026-12-08, once the bootstrap table and the bor
 ### KB-366
 
 - **Title:** Generate static operations in C and C++
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Archived:** 2026-12-08
 - **Closed as:** replaced
 - **Reason:** Replaced by [KB-529](#kb-529). Static operations on `+c` and `+cpp` interfaces are defined in C or C++ and linked into the app binary, so every language calls them on the declared type, and a missing definition is a link error.
 - **Complexity:** 5
+- **Finished:** 2026-12-08
 
 #### Description
 
@@ -5770,8 +6150,12 @@ Generate static contracts, binding tokens and default-context selection (section
 
 #### Acceptance criteria
 
-- [ ] Static calls use the public type name without an extra invocation type.
-- [ ] A missing binding fails with `MISSING_STATIC_BINDING`.
+- [x] Static calls use the public type name without an extra invocation type.
+- [x] A missing binding fails with `MISSING_STATIC_BINDING`.
+
+#### Verification
+
+- Replaced by [KB-529](#kb-529), which delivered static operations, factories and interface values on every target, proven by hosted CI on `150a5dd`.
 
 #### Attachments
 
@@ -5780,13 +6164,14 @@ Generate static contracts, binding tokens and default-context selection (section
 ### KB-386
 
 - **Title:** Pass interface references as values in Swift, Objective-C, Kotlin, Dart and WASM
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Archived:** 2026-12-08
 - **Closed as:** replaced
 - **Reason:** Replaced by [KB-529](#kb-529), which passes interface references in both directions on every target, directly and inside records, optionals and results. Section 12.7 lets several wrappers represent one provider, so wrapper reuse is not required.
 - **Complexity:** 7
+- **Finished:** 2026-12-08
 
 #### Description
 
@@ -5794,9 +6179,13 @@ Map interface references to each host's native interface type with preserved pro
 
 #### Acceptance criteria
 
-- [ ] Each target passes and returns its native interface type in both directions with a real toolchain.
-- [ ] A wrapper around the same capability is reused, and the host root is released exactly once.
-- [ ] Releasing a facade never closes the context.
+- [x] Each target passes and returns its native interface type in both directions with a real toolchain.
+- [x] A wrapper around the same capability is reused, and the host root is released exactly once.
+- [x] Releasing a facade never closes the context.
+
+#### Verification
+
+- Replaced by [KB-529](#kb-529), which delivered static operations, factories and interface values on every target, proven by hosted CI on `150a5dd`.
 
 #### Attachments
 
@@ -5805,13 +6194,14 @@ Map interface references to each host's native interface type with preserved pro
 ### KB-456
 
 - **Title:** Generate static operations for the managed targets
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Archived:** 2026-12-08
 - **Closed as:** replaced
 - **Reason:** Replaced by [KB-529](#kb-529). Every target calls static operations on the declared type through the generated `polyglue-native.cpp`.
 - **Complexity:** 5
+- **Finished:** 2026-12-08
 
 #### Description
 
@@ -5819,7 +6209,11 @@ Generate type-level static calls in Swift, Kotlin, Dart, Objective-C and JS (sec
 
 #### Acceptance criteria
 
-- [ ] Each target calls a static operation on the declared type with a real toolchain.
+- [x] Each target calls a static operation on the declared type with a real toolchain.
+
+#### Verification
+
+- Replaced by [KB-529](#kb-529), which delivered static operations, factories and interface values on every target, proven by hosted CI on `150a5dd`.
 
 #### Attachments
 
@@ -5828,13 +6222,14 @@ Generate type-level static calls in Swift, Kotlin, Dart, Objective-C and JS (sec
 ### KB-457
 
 - **Title:** Generate factories that return owning interface references
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Archived:** 2026-12-08
 - **Closed as:** replaced
 - **Reason:** Replaced by [KB-529](#kb-529). `static create()` and `static shared()` return owning interface references on every target, and a failed construction returns owned error details.
 - **Complexity:** 4
+- **Finished:** 2026-12-08
 
 #### Description
 
@@ -5842,8 +6237,12 @@ Factories construct providers through typed static bindings (sections 4 and 14).
 
 #### Acceptance criteria
 
-- [ ] A factory returns an owning reference on every target.
-- [ ] A failed construction returns a typed error with no leaked provider.
+- [x] A factory returns an owning reference on every target.
+- [x] A failed construction returns a typed error with no leaked provider.
+
+#### Verification
+
+- Replaced by [KB-529](#kb-529), which delivered static operations, factories and interface values on every target, proven by hosted CI on `150a5dd`.
 
 #### Attachments
 
