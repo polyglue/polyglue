@@ -151,7 +151,7 @@ class Provider {
             auto value = Ref::steal(PyObject_GetAttrString(exception.get(), "status"));
             const auto code = value ? PyLong_AsLong(value.get()) : -1;
 
-            if (code > 0 && code <= StatusCode::code(Status::MissingBinary)) {
+            if (code > 0 && code <= static_cast<long>(StatusCode::code(Status::MissingBinary))) {
                 status = static_cast<Status>(code);
             }
         }

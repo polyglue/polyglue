@@ -74,7 +74,7 @@ class AsyncCall {
         auto returned = Ref::steal(PyObject_CallMethod(storedConsumer, "materialize", "(OO)", pythonWords.get(), pythonValues.get()));
         const auto code = returned ? PyLong_AsLong(returned.get()) : -1;
 
-        if (code < 0 || code > StatusCode::code(Status::MissingBinary)) {
+        if (code < 0 || code > static_cast<long>(StatusCode::code(Status::MissingBinary))) {
             PyErr_Clear();
             return Status::InvalidDescriptor;
         }
