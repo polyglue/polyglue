@@ -22,7 +22,7 @@ class PackedCalls {
         const auto owner = env->NewLongArray(4);
 
         if (owner == nullptr) {
-            return Status::ResourceExhausted;
+            return polyglue::jni::Values::statusWord(Status::ResourceExhausted);
         }
 
         abi::Token token{};

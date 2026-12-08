@@ -75,7 +75,7 @@ class CppStudio final : public Studio {
     }
 
     int32_t fail(int32_t code) override {
-        throw polyglue::RuntimeError(static_cast<std::uint32_t>(code));
+        throw polyglue::RuntimeError(static_cast<polyglue::Status>(code));
     }
 
    private:
