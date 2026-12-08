@@ -61,6 +61,9 @@ class PythonProfile:
     def check_plan(self, plan: NativePlan) -> None:
         names = {record.type.cpp_name for record in plan.records} | {definition.type.cpp_name for definition in plan.enums} | {interface.cpp_name for interface in plan.interfaces}
 
+        for alias in plan.aliases:
+            self.check_name(alias.cpp_name)
+
         for constant in plan.constants:
             self.check_name(constant.cpp_name)
             self.check_value(constant.type, nested=False)

@@ -87,6 +87,28 @@ atelier::Reservation atelier::Studio::review(Reservation reservation) {
     return reservation;
 }
 
+// Builds a page of points on the diagonal, so Python receives a generic record instance through its specialize name.
+atelier::PointPage atelier::Studio::plot(int32_t count) {
+    PointPage page{{}, count * 10};
+
+    for (int32_t index = 0; index < count; ++index) {
+        page.items.push_back(Point{index, index});
+    }
+
+    return page;
+}
+
+// Adds every coordinate and the total, so the generic record crosses from Python too.
+int32_t atelier::Studio::measure(Page<Point> page) {
+    int32_t sum = page.total;
+
+    for (const auto& point : page.items) {
+        sum += point.x + point.y;
+    }
+
+    return sum;
+}
+
 int32_t atelier::Studio::alive() {
     return CppStudio::alive();
 }

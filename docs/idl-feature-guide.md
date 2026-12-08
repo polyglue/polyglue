@@ -41,7 +41,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
+| [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 | 🚫 |
@@ -2659,9 +2659,15 @@ final PageProduct page = Listing.create().firstPage();
 const page = Listing.create().firstPage();
 ```
 
-C reads the page as a generated `shop_page_product` struct.
+🐍 **Python · Read the First Page**
 
-🚫 Not generated yet for 🐍 Python and 🟪 C#.
+```python
+page: ProductPage = Listing.create().first_page()
+```
+
+C reads the page as a generated `shop_page_product` struct. Python generates the dataclass `PageProduct`, and `ProductPage` is the same class.
+
+🚫 Not generated yet for 🟪 C#.
 
 ## 🛑 Cancellation
 

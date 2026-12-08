@@ -5597,6 +5597,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-07: Python maps `date` to `datetime.date`, `uuid` to `uuid.UUID` and `timestamp` and `duration` to the exact wrappers `PolyGlueTimestamp` and `PolyGlueDuration`, proven by the `Booking` checks of `examples/python` in the Python bindings workflow.
 - 2026-12-07: Python generates lists, arrays, sets and maps of every element kind, with tuple constants, proven by the `Inventory` checks of `examples/python`, which cross every collection from Python to C++, into a Python provider and back.
 - 2026-12-08: Python generates `Result<T, E>` as `Success` and `Failure` values as results, arguments, record fields and inside optionals and lists, proven by the `Reservation` checks of `examples/python`, including a Python implementation that returns both branches.
+- 2026-12-08: Python generates generic record instances with their `specialize` names as aliases of the same class, proven by the `PointPage` checks of `examples/python`.
 
 #### Acceptance criteria
 

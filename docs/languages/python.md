@@ -212,6 +212,7 @@ PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is 
 | `record` | Frozen dataclass with slots |
 | `enum` | `enum.Enum` with `SCREAMING_SNAKE_CASE` members |
 | `flags` | `enum.IntFlag` that rejects undeclared bits |
+| `record Page<T>` | One frozen dataclass per instance, such as `PageProduct` for `Page<Product>`. A `specialize` name is the same class, such as `ProductPage = PageProduct` |
 | `variant` | A base class and one frozen dataclass per case, such as `ShapeCircle(value)` for `Shape.Circle` |
 | `interface` | An abstract base class when Python may implement it, otherwise a class you call |
 

@@ -55,7 +55,8 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert 'raise TypeError("Studio is not implemented in Python, so Python cannot set its service")' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
     assert (
-        "from .bindings import Booking, DEFAULT_MOOD, Engraver, FRAMES, Guest, Inventory, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, Point, Printer, Profile, Reservation, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, SIZES, STAMP, Store, Studio, WELCOME" in api
+        "from .bindings import Booking, DEFAULT_MOOD, Engraver, FRAMES, Guest, Inventory, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Point, PointPage, Printer, Profile, Reservation, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, SIZES, STAMP, Store, Studio, WELCOME"
+        in api
     )
 
     # Constants keep exact literals, and a record with defaults takes its fields by keyword because a dataclass cannot put a field without a default after one with a default.
@@ -65,6 +66,9 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "import collections.abc\n" in bindings and "SIZES: typing.Final[collections.abc.Sequence[int]] = (30, 40, 60)\n" in bindings and 'FRAMES: typing.Final[collections.abc.Sequence[str]] = ("oak",)\n' in bindings
     assert '    points: "collections.abc.Sequence[Point]"\n' in bindings and "    tags: collections.abc.Set[str]\n    stock: collections.abc.Mapping[str, int]\n" in bindings
     assert "return polyglue_words.Words.pack_records(polyglue_words.Words.map_items(value), 2, (0,), write)" in bindings and "return polyglue_words.Words.distinct_set(polyglue_words.Words.unpack_records(data, 1, (0,), read))" in bindings
+    # A generic record instance is named after its type arguments, and its specialize name is an alias of the same class.
+    assert "class PagePoint:\n" in bindings and "# The `specialize` name of PagePoint.\nPointPage = PagePoint\n" in bindings
+
     # A business result is the Success or Failure support value, even inside a record or a list.
     assert "from polyglue_support import success as polyglue_success\n" in bindings and "from polyglue_support import failure as polyglue_failure\n" in bindings
     assert '    outcome: "polyglue_success.Success[str] | polyglue_failure.Failure[SeatError]"\n' in bindings and "polyglue_tag, polyglue_branch = polyglue_words.Words.result_branch(value.outcome)" in bindings

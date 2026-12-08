@@ -171,6 +171,13 @@ def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes 
     return {{ record.type.cpp_name }}({% for field, offset in profile.record_fields(record) %}{{ field.cpp_name }}={{ profile.decode(field.type, "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
 {% endfor %}
+{% for alias in plan.aliases %}
+{% if loop.first %}
+
+{% endif %}
+# The `specialize` name of {{ alias.type.cpp_name }}.
+{{ alias.cpp_name }} = {{ alias.type.cpp_name }}
+{% endfor %}
 {% for packed in plan.record_lists + plan.keyed %}
 {% set write, read, width, slots = profile.element_codec(packed) %}
 {% set gather = "polyglue_words.Words.sequence" if packed.record_element else "polyglue_words.Words.map_items" if packed.map_value else "polyglue_words.Words.set_items" %}

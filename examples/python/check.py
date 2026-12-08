@@ -7,7 +7,7 @@ import sys
 import types
 import uuid
 
-from atelier.api import DEFAULT_MOOD, FRAMES, LARGEST, MAX_CANVASES, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, SCALE, SIZES, STAMP, WELCOME, Booking, Guest, Inventory, Mood, Order, Point, Printer, Profile, Reservation, SeatError, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
+from atelier.api import DEFAULT_MOOD, FRAMES, LARGEST, MAX_CANVASES, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, SCALE, SIZES, STAMP, WELCOME, Booking, Guest, Inventory, Mood, Order, PagePoint, Point, PointPage, Printer, Profile, Reservation, SeatError, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
 from atelier_app import PythonPrinter
 from framing.api import Frame
 from polyglue_support.duration import PolyGlueDuration
@@ -230,6 +230,13 @@ class AtelierChecks:
 
         Check.rejects(lambda: Studio.settle("settled"), "A plain value is not a Result")
 
+    # A generic record instance is a dataclass named after its type arguments, and its specialize name is the same class.
+    @staticmethod
+    def generics() -> None:
+        page = Studio.plot(3)
+        Check.require(PointPage is PagePoint and isinstance(page, PointPage) and page == PointPage(items=(Point(0, 0), Point(1, 1), Point(2, 2)), total=30), "The specialize name is the instance class")
+        Check.require(Studio.measure(PointPage(items=[Point(1, 2)], total=4)) == 7, "A generic instance crosses from Python")
+
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod
     def times() -> None:
@@ -275,6 +282,7 @@ class AtelierChecks:
         AtelierChecks.times()
         AtelierChecks.collections()
         AtelierChecks.results()
+        AtelierChecks.generics()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

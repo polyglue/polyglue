@@ -116,6 +116,14 @@ record Reservation {
     pending: optional<Result<void, SeatError>>;
 }
 
+/// One page of a longer listing.
+record Page<T> {
+    items: list<T>;
+    total: int32;
+}
+
+specialize Page<Point> as PointPage;
+
 interface Studio +cpp {
     static create(prefix: string): Studio;
     static store(): Store;
@@ -128,6 +136,8 @@ interface Studio +cpp {
     static restock(inventory: Inventory): Inventory;
     static reserve(seats: int32): Result<string, SeatError>;
     static settle(outcome: Result<void, string>): string;
+    static plot(count: int32): PointPage;
+    static measure(page: Page<Point>): int32;
     static review(reservation: Reservation): Reservation;
     greet(name: string): string;
     echo(profile: Profile): Profile;
