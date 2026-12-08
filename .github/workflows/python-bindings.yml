@@ -73,7 +73,7 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then separator=";"; fi
           PYTHONPATH="$work/atelier-python/python${separator}$work/framing-python/python${separator}$work/build/modules" "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/python/check.py | tee "$work/check.log"
           grep -q "Python bindings passed on CPython ${{ matrix.python }}" "$work/check.log"
-          PYTHONPATH="$work/atelier-python/python" "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/python/missing-binary.py | tee "$work/missing-binary.log"
+          PYTHONPATH="$work/atelier-python/python${separator}$work/framing-python/python" "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/python/missing-binary.py | tee "$work/missing-binary.log"
           grep -q "MISSING_BINARY (30): PolyGlue could not import the app binary atelier_native" "$work/missing-binary.log"
       - name: Record evidence
         if: ${{ !cancelled() }}
