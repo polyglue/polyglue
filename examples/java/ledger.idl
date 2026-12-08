@@ -196,3 +196,33 @@ interface Sorter +java {
     sort(count: int32, progress: Progress): int32;
     name(label: Label, text: string): string;
 }
+
+/// C++ implements every resident. Java calls them and casts a received resident down to the interface it needs.
+interface Resident +cpp {
+    name(): string;
+}
+
+interface Animal : Resident +cpp {
+    legs(): int32;
+}
+
+interface Dog : Animal +cpp {
+    bark(times: int32): string;
+}
+
+/// Java implements the visitors, and C++ casts a visitor it receives down to a volunteer.
+interface Visitor +java {
+    nickname(): string;
+}
+
+interface Volunteer : Visitor +java {
+    hours(): int32;
+}
+
+/// The refuge is implemented in C++. It hands out residents as their root interface and greets Java visitors.
+interface Refuge +cpp {
+    static create(): Refuge;
+    admit(name: string, barks: bool): Resident;
+    describe(animal: Animal): string;
+    greet(visitor: Visitor): string;
+}

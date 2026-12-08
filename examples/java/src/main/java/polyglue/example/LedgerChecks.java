@@ -14,12 +14,14 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import polyglue.example.ledger.Animal;
 import polyglue.example.ledger.Bank;
 import polyglue.example.ledger.Cashier;
 import polyglue.example.ledger.Basket;
 import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Decline;
+import polyglue.example.ledger.Dog;
 import polyglue.example.ledger.Inventory;
 import polyglue.example.ledger.Ledger;
 import polyglue.example.ledger.LedgerConstants;
@@ -31,10 +33,14 @@ import polyglue.example.ledger.Payment;
 import polyglue.example.ledger.Progress;
 import polyglue.example.ledger.Readings;
 import polyglue.example.ledger.Receipt;
+import polyglue.example.ledger.Refuge;
+import polyglue.example.ledger.Resident;
 import polyglue.example.ledger.Sharing;
 import polyglue.example.ledger.Sorter;
 import polyglue.example.ledger.Statistics;
 import polyglue.example.ledger.Tier;
+import polyglue.example.ledger.Visitor;
+import polyglue.example.ledger.Volunteer;
 import polyglue.example.ledger.Vault;
 import polyglue.support.PolyGlueResult;
 import polyglue.support.PolyGlueRuntimeError;
@@ -55,6 +61,7 @@ public final class LedgerChecks {
             verifyConstants();
             verifyVariantsAndResults();
             verifyCallbacks();
+            verifyInheritance();
             verifyReferences();
             verifyRelease();
             verifyServices();
@@ -167,6 +174,21 @@ public final class LedgerChecks {
         check("go!".equals(packer.once(text -> text + "!", "go")), "A one-shot lambda answers once and refuses a second call");
         check(status(() -> packer.pack(1, (done, total) -> { throw new IllegalStateException("stop"); })) == PolyGlueStatus.ProviderFailed, "A lambda failure reaches C++ and comes back");
         check("ok".equals(packer.check(new JavaSorter())), "A Java sorter calls the scoped C++ lambdas it receives");
+    }
+
+    // A resident C++ hands out as its root interface casts down to what its C++ object offers, and C++ casts a Java visitor down to a volunteer.
+    private static void verifyInheritance() {
+        Refuge refuge = Refuge.create();
+        Resident rex = refuge.admit("Rex", true);
+        Resident shelly = refuge.admit("Shelly", false);
+        Dog dog = Dog.cast(rex);
+        Animal turtle = Animal.cast(shelly);
+
+        check(dog != null && "woof woof".equals(dog.bark(2)) && dog.legs() == 4 && "Rex".equals(dog.name()), "A resident casts down to a dog and calls every inherited operation");
+        check(turtle != null && Dog.cast(turtle) == null, "A cast to an interface the C++ object does not offer returns null");
+        check("Rex has 4 legs and is woof".equals(refuge.describe(dog)) && "Shelly has 4 legs and is quiet".equals(refuge.describe(turtle)), "C++ casts the animals Java passes back");
+        check("hello Ana".equals(refuge.greet(new JavaVisitor("Ana"))), "A Java visitor reaches C++ as its base interface");
+        check("thanks Bo for 6 hours".equals(refuge.greet(new JavaVolunteer("Bo"))), "C++ casts a Java volunteer passed as a visitor down to a volunteer");
     }
 
     private static void verifyReferences() {
@@ -292,6 +314,30 @@ public final class LedgerChecks {
 
     // Counts the characters of each message so C++ can check the answer.
     // The notifier refuses every message, so its failure crosses into C++ and back to the Java caller.
+    private static class JavaVisitor implements Visitor {
+        private final String storedNickname;
+
+        JavaVisitor(String nickname) {
+            storedNickname = nickname;
+        }
+
+        @Override
+        public String nickname() {
+            return storedNickname;
+        }
+    }
+
+    private static final class JavaVolunteer extends JavaVisitor implements Volunteer {
+        JavaVolunteer(String nickname) {
+            super(nickname);
+        }
+
+        @Override
+        public int hours() {
+            return 6;
+        }
+    }
+
     private static final class JavaSorter implements Sorter {
         @Override
         public int sort(int count, Progress progress) {

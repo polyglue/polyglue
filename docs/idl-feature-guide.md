@@ -40,7 +40,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
+| [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
 | [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | 🚫 | ✅ | ✅ | 🚫 | 🚫 |
@@ -2523,6 +2523,13 @@ val payment: Payment = CardPayment.create()
 val card: CardPayment? = CardPayment.cast(payment)
 ```
 
+☕ **Java · Cast a Payment Back to a Card Payment**
+
+```java
+Payment payment = CardPayment.create();
+CardPayment card = CardPayment.cast(payment);
+```
+
 🎯 **Dart · Cast a Payment Back to a Card Payment**
 
 ```dart
@@ -2538,7 +2545,7 @@ const card = CardPayment.cast(payment);
 
 A cast returns the same object, or nothing when the object does not offer the derived interface. In 🍎 Swift and 🎯 Dart a received object already has its most derived type, so the language's own `as?` or `is` casts it.
 
-🚫 Not generated yet for ☕ Java, 🐍 Python and 🟪 C#.
+🚫 Not generated yet for 🐍 Python and 🟪 C#.
 
 ## 🧩 Generic Records
 

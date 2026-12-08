@@ -91,9 +91,9 @@ class KotlinProfile:
             if any(operation.async_contract and any(item.buffer for item in (operation.result, *(argument.type for argument in operation.arguments))) for operation in interface.operations):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin async operations with buffers are not implemented: {interface.cpp_name}", span)
 
-            # A Kotlin class that implements a derived interface also implements its bases, so a base Kotlin may only call cannot have a derived interface Kotlin implements.
-            if interface.implementable_in("kotlin") and any(not ancestor.implementable_in("kotlin") for ancestor in interface.ancestors):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Kotlin can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
+            # A class that implements a derived interface also implements its bases, so a base the language may only call cannot have a derived interface it implements.
+            if interface.implementable_in(self.language) and any(not ancestor.implementable_in(self.language) for ancestor in interface.ancestors):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
 
         if any(value.captures_buffers for value in (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)):
             raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin optionals, results and collections that hold a DataRef are not implemented", span)
@@ -103,7 +103,7 @@ class KotlinProfile:
         self.check_streams(plan, span)
 
         # A Kotlin object passed as a base interface binds through the most derived interface it implements, so its provider advertises every view and a cast in another language finds it.
-        self.descendants = {interface.c_name: sorted((other for other in plan.interfaces if other.implementable_in("kotlin") and interface in other.ancestors), key=lambda other: -len(other.ancestors)) for interface in plan.interfaces}
+        self.descendants = {interface.c_name: sorted((other for other in plan.interfaces if other.implementable_in(self.language) and interface in other.ancestors), key=lambda other: -len(other.ancestors)) for interface in plan.interfaces}
 
         if min_sdk < JAVA_TIME_SDK and self.uses_time(plan):
             raise SemanticError("KOTLIN_SDK_FLOOR", f"Dates, timestamps and durations map to java.time, which needs Android API {JAVA_TIME_SDK}, but targets.kotlin.min_sdk is {min_sdk}", span)

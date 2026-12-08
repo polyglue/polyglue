@@ -5509,6 +5509,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-07: Java generates public constants, including optional and `bytes` ones, in one constants class and record field defaults through a shorter constructor, proven by `examples/java` in the Java workflow.
 - 2026-12-07: Java generates variants as sealed classes and business results as `PolyGlueResult` returned by C++ and by Java implementations, proven by `examples/java` in the Java workflow.
 - 2026-12-07: Java generates callbacks as functional interfaces with scoped, one-shot and retained lifetimes in both directions, proven by the `Packer` and `Sorter` checks of `examples/java` in the Java workflow.
+- 2026-12-07: Java generates single interface inheritance with `cast` in both directions, proven by the `Refuge` checks of `examples/java` in the Java workflow.
 
 #### Acceptance criteria
 

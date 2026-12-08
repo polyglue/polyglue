@@ -282,3 +282,20 @@ def test_java_generates_callbacks(tmp_path):
     assert "final java.lang.String polyglueValue = polyglueProvider.invoke(value);" in callback and "static Label retain(long[] words, int offset) {" in callback
     assert "LabelBinding.lease(polyglueInput, 0)" in sorter and "polyglueProvider.name(label, input, provider)" in sorter
     assert "polyglue.support.Values.writeReference(LabelBinding.lend(label, polyglueExchange), polyglueInput, 0);" in packer
+
+
+# A derived interface extends its base, a call-only one extends the base class, and a cast asks the provider whether it offers the derived interface. A Java object passed as its base binds through the most derived interface it implements.
+def test_java_generates_interface_inheritance(tmp_path):
+    source = "interface Resident +cpp { name(): string; } interface Dog : Resident +cpp { bark(): string; } interface Visitor +java { nickname(): string; } interface Volunteer : Visitor +java { hours(): int32; }"
+    output, _ = generate(tmp_path, source)
+    dog = (output / "java/app/ledger/Dog.java").read_text(encoding="utf-8")
+    volunteer = (output / "java/app/ledger/Volunteer.java").read_text(encoding="utf-8")
+    dog_binding = (output / "java/app/ledger/DogBinding.java").read_text(encoding="utf-8")
+    visitor_binding = (output / "java/app/ledger/VisitorBinding.java").read_text(encoding="utf-8")
+    volunteer_binding = (output / "java/app/ledger/VolunteerBinding.java").read_text(encoding="utf-8")
+
+    assert "public abstract class Dog extends Resident {" in dog and "public static Dog cast(Resident value) {" in dog and "release()" not in dog
+    assert "public interface Volunteer extends Visitor {" in volunteer and "static Volunteer cast(Visitor value) {" in volunteer
+    assert "int status = nativeSupports(borrowed);" in dog_binding and "public java.lang.String name() {" in dog_binding and "nativeInvoke(storedOwner.borrow(), 1, " in dog_binding
+    assert "if (value instanceof Volunteer derived) {\n            return VolunteerBinding.write(derived, exchange);" in visitor_binding
+    assert "case 1: {\n                        final java.lang.String polyglueValue = polyglueProvider.nickname();" in volunteer_binding

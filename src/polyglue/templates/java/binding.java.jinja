@@ -78,7 +78,7 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
                 polyglue.support.PolyGlueExchange polyglueProvided = polyglue.support.PolyGlueExchange.implementation();
 
                 switch (polyglueOperation) {
-{% for operation in interface.operations %}
+{% for operation in profile.operations(interface) %}
                     case {{ loop.index0 }}: {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
                         final {{ profile.type(arg.type) }} {{ arg.cpp_name }} = {{ profile.decode(arg.type, "polyglueInput", offset, "polyglueInputBytes", "polyglueProvided") }};
@@ -149,6 +149,13 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
             exchange.held().add(owner);
             return owner.borrow();
         }
+{% for derived in profile.descendants[interface.c_name] %}
+
+        // A Java object that also implements {{ derived.cpp_name }} binds through it, so its provider advertises every interface and a cast in another language finds it.
+        if (value instanceof {{ derived.cpp_name }} derived) {
+            return {{ profile.binding(derived) }}.write(derived, exchange);
+        }
+{% endfor %}
 {% if implementable %}
 
         polyglue.support.PolyGlueProvider provider = bind(value, polyglue.support.ServiceRegistry.context());
@@ -172,6 +179,29 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
 {{ call_body(operation, "nativeStatic(" ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | trim | indent(8, first=true) }}
     }
 {% endfor %}
+{% if interface.ancestors %}
+
+    // A Java implementation casts through Java itself, and a proxy asks its provider whether it advertises this interface before sharing its reference.
+    static {{ interface.cpp_name }} cast({{ interface.ancestors[-1].cpp_name }} value) {
+        if (value instanceof {{ interface.cpp_name }} same) {
+            return same;
+        }
+
+        if (!(value instanceof polyglue.support.PolyGlueReference reference)) {
+            return null;
+        }
+
+        long[] borrowed = reference.owner().borrow();
+        int status = nativeSupports(borrowed);
+
+        if (status == polyglue.support.PolyGlueStatus.IncompatibleContract.code()) {
+            return null;
+        }
+
+        polyglue.support.PolyGlueRuntimeError.check(status);
+        return new Proxy(polyglue.support.PolyGlueProvider.retain(borrowed, 0));
+    }
+{% endif %}
 {% if not interface.pure_static %}
 
     // A proxy forwards calls to a provider in another language. The collector releases its reference, or release() releases it at once.
@@ -192,7 +222,7 @@ final class {{ profile.binding(interface) }}{% if not interface.pure_static %} i
         public polyglue.support.PolyGlueProvider owner() {
             return storedOwner;
         }
-{% for operation in interface.operations %}
+{% for operation in profile.operations(interface) %}
 
         @Override
         public {{ profile.result_type(operation.result, operation.async_contract) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
@@ -255,7 +285,11 @@ return polyglue.support.AsyncConsumer.start(storedContext, (polyglueResult, poly
 
     private static native int nativeStatic(int operation, long[] input, byte[][] inputBytes, long[] output, byte[][] outputBytes);
 {% endif %}
-{% if interface.operations | rejectattr("async_contract") | list %}
+{% if interface.ancestors %}
+
+    private static native int nativeSupports(long[] owner);
+{% endif %}
+{% if profile.operations(interface) | rejectattr("async_contract") | list %}
 
     private static native int nativeInvoke(long[] owner, int operation, long[] input, byte[][] inputBytes, long[] output, byte[][] outputBytes);
 {% endif %}
