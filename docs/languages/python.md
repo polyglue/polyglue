@@ -209,6 +209,18 @@ PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is 
 
 Names follow PEP 8: methods, fields and parameters are snake_case, and enum members are `SCREAMING_SNAKE_CASE`. `targets.python.naming` changes them, and `@python.name` renames one declaration. A name that is a Python keyword fails with `PYTHON_NAME_COLLISION`.
 
+## Constants and Defaults
+
+A `const` becomes a `typing.Final` value of the package, such as `MAX_CANVASES` and `WELCOME`, with its exact value. A record field with a default keeps it as the dataclass default. A dataclass cannot put a field without a default after one with a default, so a record with defaults takes its fields by keyword.
+
+🐍 **Python · Use Constants and Defaults**
+
+```python
+from atelier.api import MAX_CANVASES, Order, Studio
+
+summary = Studio.summarize(Order(canvas="sea", count=MAX_CANVASES))
+```
+
 ## Not available yet
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
@@ -216,7 +228,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Lists, arrays, sets and maps, `Result`, `uuid`, dates and times.
 - Async operations, callbacks and streams.
 - Interface inheritance, interface references inside records or optionals, cancellation tokens and weak references.
-- Constants, field defaults and modules that import other modules.
+- Modules that import other modules.
 
 ## Next steps
 

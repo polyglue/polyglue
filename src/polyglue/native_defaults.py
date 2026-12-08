@@ -198,6 +198,35 @@ def java_default(field: NativeField, members: dict[tuple[str, int], str], boxed:
     return str(payload)
 
 
+def python_default(field: NativeField, members: dict[tuple[str, int], str]) -> str:
+    assert field.default is not None
+    payload = field.default.payload
+    native_type = field.type.optional_payload or field.type
+
+    if payload is None:
+        return "None"
+
+    # Generated Python writes double-quoted literals. Every byte is escaped, and JSON escapes are valid Python string escapes.
+    if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+        assert isinstance(payload, bytes)
+        return 'b"' + "".join(f"\\x{byte:02x}" for byte in payload) + '"'
+
+    if isinstance(payload, bytes):
+        return json.dumps(payload.decode("utf-8"), ensure_ascii=False)
+
+    # The IDL accepts only finite float literals, and repr gives the shortest literal that reads back the same double, so a float keeps its exact value, including -0.
+    if native_type.float_width:
+        return repr(float_from_bits(payload, native_type.float_width))
+
+    if native_type.nominal:
+        return f"{native_type.cpp_name}.{members[native_type.c_name, payload]}"
+
+    if native_type.boolean:
+        return "True" if payload else "False"
+
+    return str(payload)
+
+
 def wasm_default(field: NativeField) -> str:
     if field.default is None or field.default.payload is None:
         return "null"

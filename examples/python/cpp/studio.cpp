@@ -34,6 +34,11 @@ std::string atelier::Studio::engraving() {
     }
 }
 
+// Joins the fields of an order, so Python proves that its default values reach C++.
+std::string atelier::Studio::summarize(Order order) {
+    return order.canvas + " x" + std::to_string(order.count) + (order.mood == Mood::Calm ? " calm " : " busy ") + order.note;
+}
+
 int32_t atelier::Studio::alive() {
     return CppStudio::alive();
 }

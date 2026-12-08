@@ -56,6 +56,24 @@ interface Engraver +python {
     engrave(text: string): string;
 }
 
+/// The most canvases one order may ask for.
+const MAX_CANVASES: int32 = 12;
+const WELCOME: string = "Olá, atelier";
+const SCALE: float64 = 1.5;
+const NO_DISCOUNT: optional<int16> = null;
+const LARGEST: uint64 = 18446744073709551615;
+const STAMP: bytes = [80, 71, 255];
+const DEFAULT_MOOD: Mood = Mood.Busy;
+const OPEN_ON_SUNDAY: bool = false;
+
+/// An order whose fields after the first have defaults.
+record Order {
+    canvas: string;
+    count: int32 = 1;
+    mood: Mood = Mood.Calm;
+    note: string = "none";
+}
+
 interface Studio +cpp {
     static create(prefix: string): Studio;
     static store(): Store;
@@ -63,6 +81,7 @@ interface Studio +cpp {
     static engraving(): string;
     static total(key: string): int64;
     static alive(): int32;
+    static summarize(order: Order): string;
     greet(name: string): string;
     echo(profile: Profile): Profile;
     describe(shape: Shape): string;

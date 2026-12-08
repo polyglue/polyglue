@@ -5,10 +5,13 @@ from jinja2 import Environment
 from polyglue.instance_naming import InstanceNaming
 from polyglue.name_words import NAME_WORDS
 from polyglue.native_contract import contract_words
+from polyglue.native_defaults import python_default
+from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
 from polyglue.native_names import module_file_stem
 from polyglue.native_operation import NativeOperation
 from polyglue.native_plan import NativePlan
+from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
@@ -34,6 +37,7 @@ class PythonProfile:
             raise SemanticError("PYTHON_NAME_COLLISION", f"The Python package {self.package} has the name of the app binary, so Python cannot import both. Set targets.python.package or name the app binary in project.binary or module.binary", span)
 
         self.glue = plan
+        self.members = plan.enum_member_names
         self.layout = PackedListLayout(plan, span, "PYTHON")
         self.contract = contract_words(plan)
         self.check_plan(plan)
@@ -51,10 +55,11 @@ class PythonProfile:
 
     # The target implements a coherent subset today. Every declaration outside it fails here with its reason, never with a partial binding.
     def check_plan(self, plan: NativePlan) -> None:
-        if plan.constants:
-            raise self.unsupported("Python constants are not implemented yet")
-
         names = {record.type.cpp_name for record in plan.records} | {definition.type.cpp_name for definition in plan.enums} | {interface.cpp_name for interface in plan.interfaces}
+
+        for constant in plan.constants:
+            self.check_name(constant.cpp_name)
+            self.check_value(constant.type, nested=False)
 
         for record in plan.records:
             self.check_name(record.type.cpp_name)
@@ -62,9 +67,6 @@ class PythonProfile:
             for field in record.fields:
                 if field.type.c_name != "void":
                     self.check_value(field.type, nested=True)
-
-                if field.default is not None:
-                    raise self.unsupported(f"Python field defaults are not implemented yet: {record.type.cpp_name}.{field.cpp_name}")
 
                 if not record.type.variant:
                     self.check_name(field.cpp_name)
@@ -147,6 +149,15 @@ class PythonProfile:
 
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", message, self.span)
+
+    # The Python literal of a declared default or constant.
+    def default(self, field: NativeField) -> str:
+        return python_default(field, self.members)
+
+    # A dataclass cannot put a field without a default after one with a default, so a record with defaults takes its fields by keyword.
+    @staticmethod
+    def keyword_only(record: NativeRecord) -> bool:
+        return any(field.default is not None for field in record.fields)
 
     @staticmethod
     def case_name(variant: NativeType, case: str) -> str:

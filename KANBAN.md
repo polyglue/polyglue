@@ -5591,6 +5591,10 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 The owner asked on 2026-12-01 for every IDL feature in every supported language. The Python guide lists these features as unavailable today: lists, arrays, sets and maps, `Result`, `uuid`, dates and times, async operations, callbacks and streams, interface inheritance, interface references inside records or optionals, cancellation tokens, weak references, constants, field defaults and imports from other modules. Related cards stay the owners of their parts, and this card closes when nothing is left.
 
+#### Progress
+
+- 2026-12-07: Python generates constants as `typing.Final` values and record field defaults, with a record that has defaults taking its fields by keyword, proven by the constant and `Order` checks of `examples/python` in the Python bindings workflow.
+
 #### Acceptance criteria
 
 - [ ] The "Not available yet" section of the Python guide is empty and removed.

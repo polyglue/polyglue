@@ -2,7 +2,7 @@ import gc
 import math
 import sys
 
-from atelier.api import Guest, Mood, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
+from atelier.api import DEFAULT_MOOD, LARGEST, MAX_CANVASES, NO_DISCOUNT, OPEN_ON_SUNDAY, SCALE, STAMP, WELCOME, Guest, Mood, Order, Point, Printer, Profile, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Store, Studio
 from atelier_app import PythonPrinter
 from framing.api import Frame
 from polyglue_support.error import PolyGlueError
@@ -166,6 +166,15 @@ class AtelierChecks:
 
         Check.require(Studio.alive() == before, "Leaving a with block releases the C++ studio")
 
+    # Constants keep their exact values, and an order built from its defaults reaches C++ with them.
+    @staticmethod
+    def constants() -> None:
+        Check.require(MAX_CANVASES == 12 and WELCOME == "Ol\u00e1, atelier" and SCALE == 1.5 and NO_DISCOUNT is None, "Scalar, text, float and optional constants keep their values")
+        Check.require(LARGEST == 2**64 - 1 and STAMP == b"PG\xff" and DEFAULT_MOOD is Mood.BUSY and OPEN_ON_SUNDAY is False, "Integer extremes, bytes, enum and bool constants keep their values")
+        Check.require(Studio.summarize(Order(canvas="sea")) == "sea x1 calm none", "Defaults fill the fields a caller leaves out")
+        Check.require(Studio.summarize(Order(canvas="sky", note="framed", count=MAX_CANVASES)) == "sky x12 calm framed", "Keyword arguments replace defaults in any order")
+        Check.rejects(lambda: Order("sea"), "A record with defaults takes its fields by keyword")
+
     # The framing module compiles into the same app binary as atelier, so both reach C++ through one extension module.
     @staticmethod
     def modules() -> None:
@@ -181,6 +190,7 @@ class AtelierChecks:
         AtelierChecks.services()
         AtelierChecks.created()
         AtelierChecks.modules()
+        AtelierChecks.constants()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

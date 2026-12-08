@@ -38,7 +38,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
 | [Results](#-results) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
-| [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ |
+| [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | 🚫 |
@@ -2355,13 +2355,19 @@ const limit = maxCartItems;
 const limit = MAX_CART_ITEMS;
 ```
 
+🐍 **Python · Read a Constant**
+
+```python
+from shop.api import MAX_CART_ITEMS
+
+limit = MAX_CART_ITEMS
+```
+
 🟪 **C# · Read a Constant**
 
 ```csharp
 var limit = ShopConstants.MaxCartItems;
 ```
-
-🚫 Not generated yet for 🐍 Python.
 
 ## 📣 Callbacks
 

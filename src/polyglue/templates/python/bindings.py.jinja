@@ -28,6 +28,9 @@ import dataclasses
 import enum
 {% endif %}
 import types
+{% if plan.constants %}
+import typing
+{% endif %}
 {% if provides %}
 from collections.abc import Callable
 {% endif %}
@@ -123,10 +126,11 @@ def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes 
 {% else %}
 
 
-{{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}@dataclasses.dataclass(frozen=True, slots=True)
+{{ notes.doc(record.type.c_name) }}{{ notes.deprecated(record.type.c_name) }}@dataclasses.dataclass(frozen=True, slots=True{% if profile.keyword_only(record) %}, kw_only=True{% endif %})
 class {{ record.type.cpp_name }}:
 {% for field in record.fields %}
-{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    {{ field.cpp_name }}: {{ profile.type_hint(field.type) }}
+{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    {{ field.cpp_name }}: {{ profile.type_hint(field.type) }}{% if field.default is not none %} = {{ profile.default(field) }}{% endif %}
+
 {% else %}
     pass
 {% endfor %}
@@ -144,6 +148,15 @@ def polyglue_write_{{ record.type.c_name }}(value: object, words: list[int], val
 def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes | None], offset: int) -> {{ record.type.cpp_name }}:
     return {{ record.type.cpp_name }}({% for field, offset in profile.record_fields(record) %}{{ field.cpp_name }}={{ profile.decode(field.type, "offset + " ~ offset) }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
+{% endfor %}
+{% for constant in plan.constants %}
+{% set note = notes.notes.get(constant.c_name) %}
+{% if loop.first %}
+
+
+{% endif %}
+{{ notes.doc(constant.c_name) }}{% if note and note.deprecated %}# Deprecated: {{ note.deprecated }}
+{% endif %}{{ constant.cpp_name }}: typing.Final[{{ profile.type_hint(constant.type) }}] = {{ profile.default(constant) }}
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% set implementable = interface.implementable_in("python") %}
