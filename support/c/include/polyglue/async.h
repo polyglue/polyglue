@@ -52,6 +52,7 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_completion_release(pol
 
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_execution_cancelled(polyglue_token execution, uint8_t* cancelled);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_execution_end(polyglue_token execution);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_execution_watch(polyglue_token execution, polyglue_notification* notification);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_execution_release(polyglue_token execution);
 
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_async_delivery_claim(polyglue_token operation, polyglue_contract_id operationContract, polyglue_async_delivery* delivery);

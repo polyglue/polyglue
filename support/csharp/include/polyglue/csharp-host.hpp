@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdint>
 #include <polyglue/byte-values.hpp>
+#include <polyglue/csharp-job.hpp>
 #include <string_view>
 
 #if defined(_WIN32)
@@ -18,6 +19,7 @@
 namespace polyglue::csharp {
 
 using Dispatch = polyglue_status(POLYGLUE_CALL*)(std::intptr_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, std::uint64_t*, detail::ByteValues*);
+using Start = polyglue_status(POLYGLUE_CALL*)(std::intptr_t, std::uint32_t, const std::uint64_t*, const detail::ByteValues*, Job*, std::uint64_t*, detail::ByteValues*);
 using Release = void(POLYGLUE_CALL*)(std::intptr_t);
 using Ready = void(POLYGLUE_CALL*)(std::intptr_t);
 using Deliver = polyglue_status(POLYGLUE_CALL*)(std::intptr_t, const std::uint64_t*, const detail::ByteValues*);
@@ -27,12 +29,13 @@ using Create = polyglue_status(POLYGLUE_CALL*)(const std::uint8_t*, std::size_t,
 class Host {
    public:
     // The creator is bound last, so a creation never reaches C# before its other entry points are registered.
-    static polyglue_status attach(Dispatch dispatch, Release release, Ready ready, Create create) noexcept {
-        if (dispatch == nullptr || release == nullptr || ready == nullptr || create == nullptr) {
+    static polyglue_status attach(Dispatch dispatch, Start start, Release release, Ready ready, Create create) noexcept {
+        if (dispatch == nullptr || start == nullptr || release == nullptr || ready == nullptr || create == nullptr) {
             return POLYGLUE_INVALID_ARGUMENT;
         }
 
         storedDispatch.store(dispatch, std::memory_order_release);
+        storedStart.store(start, std::memory_order_release);
         storedRelease.store(release, std::memory_order_release);
         storedReady.store(ready, std::memory_order_release);
         storedCreate.store(create, std::memory_order_release);
@@ -48,6 +51,12 @@ class Host {
     static polyglue_status dispatch(std::intptr_t key, std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, std::uint64_t* output, detail::ByteValues* outputValues) noexcept {
         const auto entry = storedDispatch.load(std::memory_order_acquire);
         return entry == nullptr ? POLYGLUE_INVALID_STATE : entry(key, operation, input, inputValues, output, outputValues);
+    }
+
+    // C# owns the job once it returns OK, and ends it when the implementation's task finishes.
+    static polyglue_status start(std::intptr_t key, std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, Job* job) noexcept {
+        const auto entry = storedStart.load(std::memory_order_acquire);
+        return entry == nullptr ? POLYGLUE_INVALID_STATE : entry(key, operation, input, inputValues, job, job->output(), job->outputValues());
     }
 
     static void release(std::intptr_t key) noexcept {
@@ -68,6 +77,7 @@ class Host {
 
    private:
     static inline std::atomic<Dispatch> storedDispatch{nullptr};
+    static inline std::atomic<Start> storedStart{nullptr};
     static inline std::atomic<Release> storedRelease{nullptr};
     static inline std::atomic<Ready> storedReady{nullptr};
     static inline std::atomic<Create> storedCreate{nullptr};

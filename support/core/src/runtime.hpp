@@ -4,13 +4,13 @@
 #include <polyglue/async.h>
 #include <polyglue/error-details.h>
 #include <polyglue/value.h>
-#include <polyglue/status.hpp>
-#include <polyglue/token.hpp>
 
 #include <array>
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <polyglue/status.hpp>
+#include <polyglue/token.hpp>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -84,6 +84,7 @@ class Runtime {
     Status retainCompletion(detail::Token completion, detail::Token& retained);
     Status executionCancelled(detail::Token execution, std::uint8_t& cancelled);
     Status executionEnd(detail::Token execution);
+    Status watchExecution(detail::Token execution, polyglue_notification& notification);
     Status claimDelivery(detail::Token operation, polyglue_contract_id operationContract, polyglue_async_delivery& delivery);
     Status commitDelivery(detail::Token delivery, Status materialized);
     Status createCancellation(detail::Token control, detail::Token& source);

@@ -171,7 +171,6 @@ def test_the_dart_implementations_library_must_belong_to_a_package(tmp_path, lib
         ('@java.implementation("app.class.Clock")\ninterface Clock { now(): int64; }', "ANNOTATION_ARGUMENTS", "not app.class.Clock"),
         ('@python.implementation("Clock")\ninterface Clock { now(): int64; }', "ANNOTATION_ARGUMENTS", "a module path and class"),
         ('@kotlin.implementation("app.Clock")\ninterface Clock +cpp { now(): int64; }', "IMPLEMENTATION_LANGUAGE", "Clock is marked \\+cpp, so Kotlin cannot implement it. Add \\+kotlin or remove @kotlin.implementation"),
-        ('@csharp.implementation("App.Clock")\ninterface Clock { async now(): int64; }', "NATIVE_UNSUPPORTED", "C# implementations of interfaces with async operations"),
         ('@swift.implementation("Clock")\n@objc.implementation("APPClock")\ninterface Clock { now(): int64; }', "IMPLEMENTATION_CONFLICT", "Clock names implementations in Swift and Objective-C"),
         (SOURCE, "IMPLEMENTATION_CONFLICT", "Clock names implementations in Kotlin and Java"),
     ],

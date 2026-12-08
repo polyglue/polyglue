@@ -151,6 +151,7 @@ Status Runtime::requestCancellation(detail::Token source) {
         std::shared_ptr<AsyncOperation> operation;
         AsyncPayload discarded;
         Notification ready;
+        Notification stopped;
 
         {
             const std::lock_guard lock(storedMutex);
@@ -168,6 +169,7 @@ Status Runtime::requestCancellation(detail::Token source) {
                 operation->settle(Status::Cancelled);
                 discardUnclaimed(*operation, discarded);
                 operation->notification.swap(ready);
+                operation->stopNotification.swap(stopped);
             } else {
                 observer->dispatching = true;
             }
@@ -175,6 +177,7 @@ Status Runtime::requestCancellation(detail::Token source) {
 
         if (operation) {
             ready.dispatch();
+            stopped.dispatch();
         } else {
             dispatchCancellation(*observer);
         }

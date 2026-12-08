@@ -32,7 +32,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Service slots](#-service-slots) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Create a service on first use](#-create-a-service-on-first-use) | 🚫 | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Async calls](#-async-an-http-request) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Async implementations](#-implement-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 |
+| [Async implementations](#-implement-an-async-operation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Lists and arrays](#-lists-and-arrays) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Sets and maps](#-sets-and-maps) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Variants](#-variants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -1679,7 +1679,20 @@ Set it inside a running event loop. Its coroutines run on that loop, whichever t
 
 🟪 **C# · Implement the Delivery Estimator**
 
-🚫 C# implementations of async operations are not generated yet. C# can call them, as the HTTP example shows.
+```csharp
+public sealed class CSharpDeliveryEstimator : DeliveryEstimator
+{
+    public async Task<string> EstimateAsync(CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        return "Tomorrow";
+    }
+}
+
+ServiceRegistry.Set<DeliveryEstimator>(new CSharpDeliveryEstimator());
+```
+
+The token is cancelled when the caller cancels the call.
 
 ## 🚨 Errors
 

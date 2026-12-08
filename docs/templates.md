@@ -48,7 +48,7 @@ The render model is the set of variables, filters and macros a template family r
 
 | Family | Template IDs | Render-model version |
 | --- | --- | --- |
-| `native` | `native/...`, `native-word-operations.cpp.jinja` and `tagged-word-codecs.cpp.jinja` | 1 |
+| `native` | `native/...`, `native-async-provider.cpp.jinja`, `native-word-operations.cpp.jinja` and `tagged-word-codecs.cpp.jinja` | 1 |
 | `swift` | `swift/...` | 1 |
 | `objc` | `objc/...` | 1 |
 | `java` | `java/...` | 1 |
@@ -195,7 +195,8 @@ Every template can also use these helpers:
 | `kotlin/results.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/streams.kt.jinja` | `kotlin` | One file per module that returns streams | `plan`, `profile` |
 | `kotlin/variant.kt.jinja` | `kotlin` | One file per variant | `members`, `profile`, `record` |
-| `native-word-operations.cpp.jinja` | `dart`, `wasm`, `python` | Partial | The including template's variables |
+| `native-async-provider.cpp.jinja` | `python`, `csharp` | Partial | The including template's variables |
+| `native-word-operations.cpp.jinja` | `dart`, `wasm`, `python`, `csharp` | Partial | The including template's variables |
 | `native/async-completion.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
 | `native/async-delivery.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
 | `native/async-operation.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
@@ -266,7 +267,6 @@ Every template can also use these helpers:
 | `objc/variant.h.jinja` | `objc` | One file per variant | `profile`, `variant` |
 | `objc/variant.mm.jinja` | `objc` | One file per variant | `profile`, `variant` |
 | `python/api.py.jinja` | `python` | One file per module | `plan`, `profile` |
-| `python/async-provider.cpp.jinja` | `python` | Partial | The including template's variables |
 | `python/bindings.cpp.jinja` | `python` | One file per module | `plan`, `profile` |
 | `python/bindings.py.jinja` | `python` | One file per module | `plan`, `profile` |
 | `swift/arrays.swift.jinja` | `swift` | Partial | The including template's variables |
@@ -285,7 +285,7 @@ Every template can also use these helpers:
 | `swift/record-lists.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/results.swift.jinja` | `swift` | Partial | The including template's variables |
 | `swift/variant.swift.jinja` | `swift` | Partial | The including template's variables |
-| `tagged-word-codecs.cpp.jinja` | `kotlin`, `dart`, `wasm`, `python` | Partial | The including template's variables |
+| `tagged-word-codecs.cpp.jinja` | `kotlin`, `dart`, `wasm`, `python`, `csharp` | Partial | The including template's variables |
 | `wasm/bindings.cpp.jinja` | `wasm` | One file per module | `plan`, `profile` |
 | `wasm/bindings.d.mts.jinja` | `wasm` | One file per module | `plan`, `profile` |
 | `wasm/bindings.mjs.jinja` | `wasm` | One file per module | `plan`, `profile` |

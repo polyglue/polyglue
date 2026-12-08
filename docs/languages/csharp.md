@@ -261,7 +261,7 @@ public sealed class CSharpTeller : Teller
 }
 ```
 
-The class needs a public constructor without arguments, and the compiler checks that it implements the interface. C# lets native code create it after its first PolyGlue call, which most apps make at startup. If C++ calls the service before that, the call fails with `NotReady` and a message that says so. A constructor that throws fails the call with `ProviderFailed` and the exception's message, and the class is not created again. Interfaces with async operations cannot name a C# class yet.
+The class needs a public constructor without arguments, and the compiler checks that it implements the interface. C# lets native code create it after its first PolyGlue call, which most apps make at startup. If C++ calls the service before that, the call fails with `NotReady` and a message that says so. A constructor that throws fails the call with `ProviderFailed` and the exception's message, and the class is not created again.
 
 ## Async operations
 
@@ -304,6 +304,40 @@ var response = await HttpClient.Shared().FetchAsync("https://example.com");
 
 [Program.cs](../../examples/csharp/app/Program.cs) checks `Create()` and `Shared()` on the C++ bank.
 
+### ⏳ Implement Async Operations in C#
+
+A C# class implements an async operation with a method that returns a `Task`. Its last parameter is a `CancellationToken`, which is cancelled when the caller cancels the call. When the IDL declares a `CancellationToken` parameter, the method receives that token instead.
+
+📄 **IDL · Describe an Exchange That C# Implements**
+
+```idl
+@csharp.implementation("LedgerChecks.CSharpExchange")
+interface Exchange +csharp {
+    async quote(currency: string): Amount;
+}
+```
+
+🟪 **C# · Implement the Exchange**
+
+```csharp
+public sealed class CSharpExchange : Exchange
+{
+    public async Task<Amount> QuoteAsync(string currency, CancellationToken cancellationToken)
+    {
+        await Task.Delay(10, cancellationToken);
+        return new Amount(520, currency);
+    }
+}
+```
+
+🟪 **C# · Ask the Exchange for a Quote**
+
+```csharp
+var quote = await ServiceRegistry.Get<Exchange>().QuoteAsync("BRL");
+```
+
+The task can finish on any thread. A task that throws `PolyGlueException` fails the call with its status, a cancelled task fails it with `Cancelled`, and any other exception fails it with `ProviderFailed`. [CSharpExchange.cs](../../examples/csharp/app/CSharpExchange.cs) is the class the example checks.
+
 ## Errors
 
 A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, such as `PolyGlueStatus.InvalidArgument`, and its message includes the details native code reported.
@@ -318,5 +352,4 @@ These fail with `NATIVE_UNSUPPORTED` when you generate C#:
 
 - Lists, sets and maps of interface references.
 - Callbacks, streams, buffers and imports from other modules.
-- C# implementations of async operations.
 - Observing service slots.

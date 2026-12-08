@@ -114,6 +114,16 @@ interface Guard +csharp {
     watch(token: CancellationToken): bool;
 }
 
+/// An exchange that C# implements asynchronously, as an HTTP client would. The IDL names its class, so the first call through its service slot creates it.
+@csharp.implementation("LedgerChecks.CSharpExchange")
+interface Exchange +csharp {
+    async quote(currency: string): Amount;
+    async refresh(): void;
+    async wait(currency: string): Amount;
+    async hold(token: CancellationToken): bool;
+    async convert(cents: int64): int64;
+}
+
 /// An account of the ledger. Every savings account and loan is also an account.
 interface Account +cpp +csharp {
     name(): string;
@@ -145,6 +155,7 @@ interface Till : Drawer +cpp {
 record Receipt {
     payee: string;
     cents: int64 = 100;
+    tags: list<string> = ["paid"];
     currency: string = "BRL";
     kind: Kind = Kind.Expense;
     rate: float32 = 0.25;

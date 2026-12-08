@@ -227,6 +227,7 @@ Status Runtime::close(detail::Token control) {
         std::shared_ptr<AsyncWork> work;
         AsyncPayload discarded;
         Notification ready;
+        Notification stopped;
 
         {
             const std::lock_guard lock(storedMutex);
@@ -245,10 +246,12 @@ Status Runtime::close(detail::Token control) {
                 state->settle(Status::Cancelled);
                 discardUnclaimed(*state, discarded);
                 state->notification.swap(ready);
+                state->stopNotification.swap(stopped);
             }
         }
 
         ready.dispatch();
+        stopped.dispatch();
     }
 }
 
@@ -303,6 +306,7 @@ Status Runtime::cancel(detail::Token operation) {
     std::shared_ptr<AsyncOperation> state;
     AsyncPayload discarded;
     Notification ready;
+    Notification stopped;
     std::unique_lock lock(storedMutex);
     const auto found = findAsync(operation, TicketKind::operation, state);
 
@@ -314,10 +318,12 @@ Status Runtime::cancel(detail::Token operation) {
         state->settle(Status::Cancelled);
         discardUnclaimed(*state, discarded);
         state->notification.swap(ready);
+        state->stopNotification.swap(stopped);
     }
 
     lock.unlock();
     ready.dispatch();
+    stopped.dispatch();
     return Status::Ok;
 }
 
@@ -442,6 +448,7 @@ Status Runtime::executionEnd(detail::Token execution) {
     std::shared_ptr<AsyncOperation> state;
     std::shared_ptr<AsyncWork> work;
     Notification ready;
+    Notification unwatched;
     std::unique_lock lock(storedMutex);
     const auto found = findAsync(execution, TicketKind::execution, state);
 
@@ -451,6 +458,7 @@ Status Runtime::executionEnd(detail::Token execution) {
 
     state->executionEnded = true;
     work = std::move(state->work);
+    state->stopNotification.swap(unwatched);
 
     if (!state->canonical && !state->terminal) {
         state->canonical = Status::ProviderFailed;
@@ -459,6 +467,32 @@ Status Runtime::executionEnd(detail::Token execution) {
 
     lock.unlock();
     ready.dispatch();
+    return Status::Ok;
+}
+
+// Notifies the implementation once when its caller cancels or the context closes, outside the runtime lock. A stop that already happened notifies at once, and ending the execution drops the notification unrun.
+Status Runtime::watchExecution(detail::Token execution, polyglue_notification& notification) {
+    std::shared_ptr<AsyncOperation> state;
+    Notification stopped;
+    std::unique_lock lock(storedMutex);
+    const auto found = findAsync(execution, TicketKind::execution, state);
+
+    if (found != Status::Ok) {
+        return found;
+    }
+
+    if (state->executionEnded || state->stopNotification.armed()) {
+        return Status::InvalidState;
+    }
+
+    state->stopNotification.accept(notification);
+
+    if (state->stop_requested()) {
+        state->stopNotification.swap(stopped);
+    }
+
+    lock.unlock();
+    stopped.dispatch();
     return Status::Ok;
 }
 

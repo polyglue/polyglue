@@ -34,9 +34,6 @@ CLASS_FORMS = {
 # Each pair shares one host, which can create only one implementation of an interface.
 SHARED_HOSTS = (("swift", "objc"), ("kotlin", "java"))
 
-# C# does not implement async operations yet, so it cannot create an implementation of an interface that has them.
-SYNC_ONLY = ("csharp",)
-
 
 # An implementation named in the IDL is created by the generated code of its language, so the name must fit that language and the language must be allowed to implement the interface.
 def check_named_implementations(name: str, body: InterfaceBody, metadata: SyntaxMetadata) -> None:
@@ -57,9 +54,6 @@ def check_named_implementations(name: str, body: InterfaceBody, metadata: Syntax
 
         if markers and marker not in markers:
             raise SemanticError("IMPLEMENTATION_LANGUAGE", f"{name} is marked {' '.join('+' + item for item in markers)}, so {language} cannot implement it. Add +{marker} or remove {label}", annotation.span)
-
-        if namespace in SYNC_ONLY and any(method.asynchronous for method in body.methods):
-            raise SemanticError("NATIVE_UNSUPPORTED", f"{language} implementations of interfaces with async operations are not implemented yet, so {label} cannot name one for {name}", annotation.span)
 
     for first, second in SHARED_HOSTS:
         if first in named and second in named:

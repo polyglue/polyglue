@@ -36,6 +36,26 @@ class Provider {
         return status;
     }
 
+    // Hands an async operation to the C# implementation. A job C# did not take ends here, with CANCELLED when the caller already cancelled it, so the operation always settles.
+    polyglue_status start(std::uint32_t operation, std::span<const std::uint64_t> input, const detail::ByteValues* inputValues, Job* job) const noexcept {
+        if (job == nullptr) {
+            return POLYGLUE_RESOURCE_EXHAUSTED;
+        }
+
+        if (job->cancelled()) {
+            (void)Job::end(job, POLYGLUE_CANCELLED);
+            return POLYGLUE_OK;
+        }
+
+        const auto started = Host::start(storedKey, operation, input.data(), inputValues, job);
+
+        if (started != POLYGLUE_OK) {
+            (void)Job::end(job, started);
+        }
+
+        return POLYGLUE_OK;
+    }
+
     // Binds a managed implementation on the process runtime. Native code owns the key from here on, so every failure frees the managed handle too.
     template <typename Table, typename Bind>
     static polyglue_status bind(std::intptr_t key, polyglue_token* output, const Table& table, Bind bindNative) noexcept {

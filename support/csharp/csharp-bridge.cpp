@@ -35,11 +35,38 @@ class AsyncWatch {
 namespace csharp = polyglue::csharp;
 
 extern "C" POLYGLUE_CSHARP_EXPORT std::uint32_t POLYGLUE_CALL polyglue_csharp_abi() {
-    return 3;
+    return 4;
 }
 
-extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Release release, csharp::Ready ready, csharp::Create create) {
-    return csharp::Host::attach(dispatch, release, ready, create);
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_attach(csharp::Dispatch dispatch, csharp::Start start, csharp::Release release, csharp::Ready ready, csharp::Create create) {
+    return csharp::Host::attach(dispatch, start, release, ready, create);
+}
+
+// Ends an async operation C# started, once its task finished. The words C# wrote into the job's output are its result.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_job_finish(csharp::Job* job, polyglue_status status) {
+    return job == nullptr ? POLYGLUE_INVALID_ARGUMENT : csharp::Job::end(job, status);
+}
+
+// Tells a .NET token source when the caller of an async operation C# runs cancels it. Ending the job retires the watch, and .NET frees the source's handle then.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_job_watch(const csharp::Job* job, std::intptr_t key) {
+    if (job == nullptr || key == 0) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    auto* watch = new (std::nothrow) csharp::CancelWatch(key);
+
+    if (watch == nullptr) {
+        return POLYGLUE_RESOURCE_EXHAUSTED;
+    }
+
+    polyglue_notification notification{watch, csharp::CancelWatch::notify, csharp::CancelWatch::destroy};
+    const auto status = polyglue_async_execution_watch(job->execution(), &notification);
+
+    if (status != POLYGLUE_OK) {
+        delete watch;
+    }
+
+    return status;
 }
 
 extern "C" POLYGLUE_CSHARP_EXPORT void* POLYGLUE_CALL polyglue_csharp_allocate(std::size_t bytes) {

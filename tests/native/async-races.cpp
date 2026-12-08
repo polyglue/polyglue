@@ -1,4 +1,5 @@
 #include <polyglue/async.h>
+#include <polyglue/cancellation.h>
 
 #include <atomic>
 #include <barrier>
@@ -73,6 +74,24 @@ class AsyncRacesTest {
     }
 
     static void POLYGLUE_CALL noDestroy(void*) {}
+
+    struct Stop {
+        unsigned signals = 0;
+        unsigned destroys = 0;
+    };
+
+    static void POLYGLUE_CALL stopped(void* value) {
+        ++static_cast<Stop*>(value)->signals;
+    }
+
+    static void POLYGLUE_CALL destroyStop(void* value) {
+        ++static_cast<Stop*>(value)->destroys;
+    }
+
+    static void watchExecution(const Fixture& fixture, Stop& stop) {
+        polyglue_notification notification{&stop, stopped, destroyStop};
+        CHECK(polyglue_async_execution_watch(fixture.admitted.execution, &notification) == POLYGLUE_OK && notification.data == nullptr);
+    }
 
     static polyglue_status POLYGLUE_CALL admit(const polyglue_async_invocation* invocation) {
         auto& fixture = *static_cast<Fixture*>(invocation->cookie);
@@ -167,6 +186,80 @@ class AsyncRacesTest {
         CHECK(polyglue_async_complete(fixture.admitted.completion, contract, POLYGLUE_OK, &dropped) == POLYGLUE_HOST_LOST && dropped.data == nullptr);
         CHECK(fixture.resultDestroys == 1 && fixture.argumentDestroys == 0);
         endExecution(fixture);
+        CHECK(polyglue_context_close(context) == POLYGLUE_OK);
+        CHECK(polyglue_context_release(context) == POLYGLUE_OK);
+    }
+
+    // An implementation hears once when its caller cancels, when a cancellation token it observes is requested and when its context closes. Ending the execution drops an unrun watch.
+    static void verifyExecutionWatch() {
+        polyglue_token context{};
+        CHECK(polyglue_context_open(nullptr, &context) == POLYGLUE_OK);
+
+        Fixture cancelled;
+        const auto prepared = prepare(context, cancelled);
+        polyglue_token operation{};
+        CHECK(polyglue_async_start(prepared, &operation) == POLYGLUE_OK);
+        CHECK(polyglue_async_prepared_release(prepared) == POLYGLUE_OK);
+        Stop stop;
+        polyglue_notification invalid{&stop, stopped, nullptr};
+        CHECK(polyglue_async_execution_watch(cancelled.admitted.execution, &invalid) == POLYGLUE_INVALID_DESCRIPTOR && invalid.data == &stop);
+        watchExecution(cancelled, stop);
+        polyglue_notification duplicate{&stop, stopped, destroyStop};
+        CHECK(polyglue_async_execution_watch(cancelled.admitted.execution, &duplicate) == POLYGLUE_INVALID_STATE && duplicate.data == &stop);
+        CHECK(polyglue_async_execution_watch(operation, &duplicate) == POLYGLUE_WRONG_HANDLE_KIND);
+        CHECK(stop.signals == 0 && stop.destroys == 0);
+        CHECK(polyglue_async_cancel(operation) == POLYGLUE_OK);
+        CHECK(stop.signals == 1 && stop.destroys == 1);
+        Stop late;
+        watchExecution(cancelled, late);
+        CHECK(late.signals == 1 && late.destroys == 1);
+        CHECK(polyglue_async_execution_end(cancelled.admitted.execution) == POLYGLUE_OK);
+        polyglue_notification ended{&stop, stopped, destroyStop};
+        CHECK(polyglue_async_execution_watch(cancelled.admitted.execution, &ended) == POLYGLUE_INVALID_STATE && ended.data == &stop);
+        CHECK(polyglue_async_execution_release(cancelled.admitted.execution) == POLYGLUE_OK);
+        CHECK(polyglue_async_completion_release(cancelled.admitted.completion) == POLYGLUE_OK);
+        CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
+
+        Fixture finished;
+        const auto unwatched = prepare(context, finished);
+        polyglue_token completed{};
+        CHECK(polyglue_async_start(unwatched, &completed) == POLYGLUE_OK);
+        CHECK(polyglue_async_prepared_release(unwatched) == POLYGLUE_OK);
+        Stop dropped;
+        watchExecution(finished, dropped);
+        endExecution(finished);
+        CHECK(dropped.signals == 0 && dropped.destroys == 1);
+        CHECK(polyglue_async_operation_release(completed) == POLYGLUE_OK);
+
+        Fixture observing;
+        polyglue_token source{};
+        polyglue_token token{};
+        CHECK(polyglue_cancel_source_create(context, &source) == POLYGLUE_OK);
+        CHECK(polyglue_cancel_source_token(source, &token) == POLYGLUE_OK);
+        const auto observed = prepare(context, observing);
+        polyglue_token requested{};
+        CHECK(polyglue_async_start_observing(observed, token, &requested) == POLYGLUE_OK);
+        CHECK(polyglue_async_prepared_release(observed) == POLYGLUE_OK);
+        Stop request;
+        watchExecution(observing, request);
+        CHECK(polyglue_cancel_source_request(source) == POLYGLUE_OK);
+        CHECK(request.signals == 1 && request.destroys == 1);
+        endExecution(observing);
+        CHECK(polyglue_async_operation_release(requested) == POLYGLUE_OK);
+        CHECK(polyglue_cancel_token_release(token) == POLYGLUE_OK);
+        CHECK(polyglue_cancel_source_release(source) == POLYGLUE_OK);
+
+        Fixture closing;
+        const auto open = prepare(context, closing);
+        polyglue_token running{};
+        CHECK(polyglue_async_start(open, &running) == POLYGLUE_OK);
+        CHECK(polyglue_async_prepared_release(open) == POLYGLUE_OK);
+        Stop close;
+        watchExecution(closing, close);
+        CHECK(polyglue_context_close(context) == POLYGLUE_DRAIN_PENDING);
+        CHECK(close.signals == 1 && close.destroys == 1);
+        endExecution(closing);
+        CHECK(polyglue_async_operation_release(running) == POLYGLUE_OK);
         CHECK(polyglue_context_close(context) == POLYGLUE_OK);
         CHECK(polyglue_context_release(context) == POLYGLUE_OK);
     }
@@ -325,6 +418,7 @@ using polyglue::test::AsyncRacesTest;
 int main() {
     AsyncRacesTest::verifyCancelDuringMaterialization();
     AsyncRacesTest::verifyObserverRelease();
+    AsyncRacesTest::verifyExecutionWatch();
     AsyncRacesTest::verifyNotificationReleaseRace();
     AsyncRacesTest::verifyNotificationOnClose();
     AsyncRacesTest::verifyNotificationOnMissingCompletion();

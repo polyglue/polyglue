@@ -8,7 +8,7 @@ namespace PolyGlue;
 // The entry points of the native C# bridge, linked into the same native library as the generated glue.
 internal static unsafe partial class PolyGlueBridge
 {
-    internal const uint Abi = 3;
+    internal const uint Abi = 4;
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_abi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16,7 +16,15 @@ internal static unsafe partial class PolyGlueBridge
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_attach")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint Attach(delegate* unmanaged[Cdecl]<nint, uint, ulong*, nint, ulong*, nint, uint> dispatch, delegate* unmanaged[Cdecl]<nint, void> release, delegate* unmanaged[Cdecl]<nint, void> ready, delegate* unmanaged[Cdecl]<byte*, nuint, nint, uint> create);
+    internal static partial uint Attach(delegate* unmanaged[Cdecl]<nint, uint, ulong*, nint, ulong*, nint, uint> dispatch, delegate* unmanaged[Cdecl]<nint, uint, ulong*, nint, nint, ulong*, nint, uint> start, delegate* unmanaged[Cdecl]<nint, void> release, delegate* unmanaged[Cdecl]<nint, void> ready, delegate* unmanaged[Cdecl]<byte*, nuint, nint, uint> create);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_job_finish")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint JobFinish(nint job, uint status);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_job_watch")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint JobWatch(nint job, nint key);
 
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_provider_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

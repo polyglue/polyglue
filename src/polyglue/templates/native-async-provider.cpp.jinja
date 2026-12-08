@@ -1,12 +1,12 @@
 {% from "tagged-word-codecs.cpp.jinja" import read_value, write_value %}
-{% macro provide_async(operation, index, label, packed_lists=false, name=none) %}
+{% macro provide_async(operation, index, label, host, language, packed_lists=false, name=none) %}
 {% set input = profile.layout.field_width(operation.arguments) %}
 {% set output = profile.layout.width(operation.result) %}
 {% set input_bytes = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_bytes = profile.layout.byte_slots(operation.result) %}
 {% set provide_name = name or ("provide_" ~ operation.function) | camel %}
-// Completes {{ operation.cpp_name }} with the result words the Python implementation wrote, or fails it with the status and details it reported.
-static polyglue_status {{ ("finish_" ~ provide_name) | camel }}([[maybe_unused]] polyglue_python::Job& job, polyglue_status status, polyglue_error_details* details) noexcept {
+// Completes {{ operation.cpp_name }} with the result words the {{ language }} implementation wrote, or fails it with the status and details it reported.
+static polyglue_status {{ ("finish_" ~ provide_name) | camel }}([[maybe_unused]] {{ host }}::Job& job, polyglue_status status, polyglue_error_details* details) noexcept {
     if (status != POLYGLUE_OK) {
         return details != nullptr ? {{ operation.async_prefix }}_fail_details(job.completion(), details) : {{ operation.async_prefix }}_fail(job.completion(), status);
     }
@@ -30,12 +30,12 @@ static polyglue_status {{ ("finish_" ~ provide_name) | camel }}([[maybe_unused]]
     const auto completed = {{ operation.async_prefix }}_complete(job.completion(), value);
 {% if operation.result.interface %}
 
-    // Completing retains the result for the caller, so the owner token the Python implementation transferred is released here.
+    // Completing retains the result for the caller, so the owner token the {{ language }} implementation transferred is released here.
     const auto released = polyglue_provider_release(value);
     return completed != POLYGLUE_OK ? completed : released;
 {% elif operation.result.captures_providers %}
 
-    // Completing retains the references in the result for the caller, so the owner tokens the Python implementation transferred are released here.
+    // Completing retains the references in the result for the caller, so the owner tokens the {{ language }} implementation transferred are released here.
     WordBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(job.output(), 0);
     return completed;
 {% else %}
@@ -47,7 +47,7 @@ static polyglue_status {{ ("finish_" ~ provide_name) | camel }}([[maybe_unused]]
 {% endif %}
 }
 
-// Hands {{ operation.cpp_name }} to the Python implementation, which runs it on the event loop it was set on. The arguments stay valid until the execution ends, so the argument words borrow them.
+// Hands {{ operation.cpp_name }} to the {{ language }} implementation. The arguments stay valid until the execution ends, so the argument words borrow them.
 static polyglue_status POLYGLUE_CALL {{ provide_name }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}) noexcept {
     std::array<std::uint64_t, {{ input }}> input{};
 {% if input_bytes %}
@@ -61,8 +61,8 @@ static polyglue_status POLYGLUE_CALL {{ provide_name }}(void* cookie, polyglue_t
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {{ write_value(arg.type, "arg" ~ loop.index, "input.data()", offset, "inputValues.get()" if input_bytes else "nullptr", jni=false) | trim | indent(4, first=true) }}
 {% endfor %}
-    auto* job = polyglue_python::Job::create(completion, execution, {{ output }}, {{ output if output_bytes else 0 }}, {{ ("finish_" ~ provide_name) | camel }}, "{{ label }}");
-    return static_cast<const polyglue_python::Provider*>(cookie)->start({{ index }}, input, {{ "inputValues.get()" if input_bytes else "nullptr" }}, job);
+    auto* job = {{ host }}::Job::create(completion, execution, {{ output }}, {{ output if output_bytes else 0 }}, {{ ("finish_" ~ provide_name) | camel }}, "{{ label }}");
+    return static_cast<const {{ host }}::Provider*>(cookie)->start({{ index }}, input, {{ "inputValues.get()" if input_bytes else "nullptr" }}, job);
 }
 
 {% endmacro %}

@@ -15,8 +15,8 @@ internal sealed unsafe class {{ interface.cpp_name }}Dispatcher : PolyGlueDispat
 
         switch (operation)
         {
-{% for operation in profile.operations(interface) %}
-            case {{ loop.index0 }}:
+{% for operation in profile.operations(interface) if not operation.async_contract %}
+            case {{ profile.operations(interface).index(operation) }}:
             {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {% if arg.type.cancellation %}
@@ -37,6 +37,38 @@ internal sealed unsafe class {{ interface.cpp_name }}Dispatcher : PolyGlueDispat
 {% endfor %}
             default:
                 return PolyGlueStatus.InvalidArgument;
+        }
+    }
+
+    internal override void Start(object implementation, uint operation, ulong* input, nint inputValues, PolyGlueJob job)
+    {
+        var target = ({{ interface.cpp_name }})implementation;
+
+        switch (operation)
+        {
+{% for operation in profile.operations(interface) if operation.async_contract %}
+            case {{ profile.operations(interface).index(operation) }}:
+            {
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{% if arg.type.cancellation %}
+                var argument{{ loop.index }} = job.Keep(new PolyGlueCancellationObserver(input, {{ offset }})).Token;
+{% else %}
+                var argument{{ loop.index }} = {{ profile.decode(arg.type, "input", offset | string, "inputValues", retain=true) }};
+{% endif %}
+{% endfor %}
+{% if operation.result.c_name == "void" %}
+                job.Follow(target.{{ operation.cpp_name }}({{ profile.started_arguments(operation) }}));
+{% else %}
+                job.Follow(target.{{ operation.cpp_name }}({{ profile.started_arguments(operation) }}), static (value, output, outputValues) =>
+                {
+                    {{ profile.encode(operation.result, "value", "output", "0", "outputValues", transfer=true) }}
+                });
+{% endif %}
+                return;
+            }
+{% endfor %}
+            default:
+                throw new PolyGlueException(PolyGlueStatus.InvalidArgument);
         }
     }
 }

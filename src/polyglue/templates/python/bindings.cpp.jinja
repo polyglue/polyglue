@@ -2,7 +2,7 @@
 {% set packed = plan.lists or plan.record_lists or plan.keyed %}
 {% macro base_table(owner, chain) %}{ {POLYGLUE_ABI_VERSION, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
-{% from "python/async-provider.cpp.jinja" import provide_async with context %}
+{% from "native-async-provider.cpp.jinja" import provide_async with context %}
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 
@@ -63,7 +63,7 @@ class WordBridge {
 {% for operation in profile.operations(interface) %}
 {# An inherited operation reaches the Python implementation through its own index after the operations the interface declares. #}
 {% if operation.async_contract %}
-{{ provide_async(operation, loop.index0, profile.operation_label(interface, operation), packed_lists=packed | length > 0, name=none if operation in interface.operations else ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel) -}}
+{{ provide_async(operation, loop.index0, profile.operation_label(interface, operation), "polyglue_python", "Python", packed_lists=packed | length > 0, name=none if operation in interface.operations else ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel) -}}
 {% else %}
 {{ provide(operation, loop.index0, profile, "polyglue_python", profile.operation_label(interface, operation), packed_lists=packed | length > 0, name=none if operation in interface.operations else ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel) -}}
 {% endif %}

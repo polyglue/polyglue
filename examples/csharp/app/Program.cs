@@ -20,6 +20,7 @@ public static class Program
         VerifyVariants();
         VerifyGenerics();
         await VerifyCancellation();
+        await VerifyAsyncImplementations();
         VerifyInheritance();
         VerifyHeldReferences();
         VerifyServices();
@@ -146,6 +147,30 @@ public static class Program
     }
 
     // A .NET token reaches C++ as a native token, a C# implementation receives a .NET token that native cancellation cancels, and a declared async token also cancels the operation.
+    private static async Task VerifyAsyncImplementations()
+    {
+        var exchange = ServiceRegistry.Get<Exchange>();
+        Expect.True(await exchange.QuoteAsync("BRL") == new Amount(520, "BRL"), "An async C# implementation returns a record through native code");
+        await exchange.RefreshAsync();
+        Expect.True(CSharpExchange.Refreshes == 1, "An async C# implementation without a result runs once");
+        Expect.True(await exchange.ConvertAsync(21) == 42, "An async C# implementation returns a number");
+
+        var refused = await Expect.ThrowsAsync<PolyGlueException>(() => exchange.ConvertAsync(-1));
+        Expect.True(refused.Status == PolyGlueStatus.InvalidArgument && refused.Message.EndsWith("The C# implementation failed", StringComparison.Ordinal), "A failure of an async C# implementation keeps its status and carries its details");
+
+        using var leaving = new CancellationTokenSource();
+        var waiting = exchange.WaitAsync("EUR", leaving.Token);
+        leaving.CancelAfter(50);
+        Expect.True(await Expect.ThrowsAsync<OperationCanceledException>(() => waiting) is not null, "Cancelling the caller's token cancels the async call");
+        await CSharpExchange.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        using var holding = new CancellationTokenSource();
+        var held = exchange.HoldAsync(holding.Token);
+        holding.CancelAfter(50);
+        Expect.True(await Expect.ThrowsAsync<OperationCanceledException>(() => held) is not null, "A declared token cancels an async C# implementation");
+        ServiceRegistry.Clear<Exchange>();
+    }
+
     private static async Task VerifyCancellation()
     {
         using var source = new CancellationTokenSource();
@@ -271,7 +296,7 @@ public static class Program
         Expect.True(LedgerConstants.DefaultKind == Kind.Expense && LedgerConstants.NoLimit is null, "Enum and optional constants keep their values");
 
         var receipt = new Receipt("ana");
-        Expect.True(receipt.Cents == 100 && receipt.Currency == "BRL" && receipt.Kind == Kind.Expense && receipt.Rate == 0.25f && receipt.Note is null, "A record takes the defaults the IDL declares");
-        Expect.True(Ledger.Stamp(receipt) == "ana 100 BRL 1 0.250000 none", "The defaults reach C++ exactly");
+        Expect.True(receipt.Cents == 100 && receipt.Currency == "BRL" && receipt.Kind == Kind.Expense && receipt.Tags.SequenceEqual(["paid"]) && receipt.Rate == 0.25f && receipt.Note is null, "A record takes the defaults the IDL declares");
+        Expect.True(Ledger.Stamp(receipt) == "ana 100 BRL 1 paid 0.250000 none", "The defaults reach C++ exactly");
     }
 }

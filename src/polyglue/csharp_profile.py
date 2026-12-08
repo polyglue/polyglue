@@ -38,6 +38,7 @@ SUPPORT_TYPES = {
     "PolyGlueException",
     "PolyGlueHost",
     "PolyGlueImplementable",
+    "PolyGlueJob",
     "PolyGlueLists",
     "PolyGlueBinary",
     "PolyGlueNative",
@@ -56,6 +57,7 @@ SUPPORT_TYPES = {
     "PolyGlueUnit",
     "PolyGlueValues",
     "PolyGlueWords",
+    "PolyGlueWrite",
     "ServiceRegistry",
     "System",
 }
@@ -199,9 +201,6 @@ class CsharpProfile:
 
     def check_operation(self, interface: NativeInterface, operation: NativeOperation) -> None:
         label = f"Operation {interface.cpp_name}.{operation.cpp_name}"
-
-        if operation.async_contract is not None and interface.implementable_in("csharp"):
-            raise self.unsupported(f"{label}: a C# implementation of an async operation")
 
         for argument in operation.arguments:
             self.check_value(argument.type, label)
@@ -350,7 +349,13 @@ class CsharpProfile:
     def declared_token(operation: NativeOperation) -> str | None:
         return next((CsharpProfile.escape(argument.cpp_name) for argument in operation.arguments if argument.type.cancellation), None)
 
-    # An async operation without a declared token takes a trailing cancellationToken.
+    # The arguments a dispatcher passes the async operation of a C# implementation: the decoded arguments, then the job's token when the IDL declares none.
+    @staticmethod
+    def started_arguments(operation: NativeOperation) -> str:
+        names = [f"argument{index}" for index in range(1, len(operation.arguments) + 1)]
+        return ", ".join(names + (["job.Token"] if CsharpProfile.trailing_token(operation) else []))
+
+    # An async operation without a declared token takes a trailing cancellationToken. A C# implementation receives one that is cancelled when its caller cancels.
     @staticmethod
     def trailing_token(operation: NativeOperation) -> bool:
         return operation.async_contract is not None and CsharpProfile.declared_token(operation) is None

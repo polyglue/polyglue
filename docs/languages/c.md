@@ -801,7 +801,7 @@ demo_store_load_start_completion(context, store, 7, loaded, NULL);
 
 A provider reports a failure with `demo_store_load_fail(completion, status)`, or with `demo_store_load_fail_details(completion, details)` to send a message the caller can show. The caller receives those details: `_take` writes them to its last argument when it is not `NULL`, and you release them with `polyglue_error_details_destroy`. The completion function borrows them for the call. PolyGlue never creates a thread for you. If the provider works in the background, your code owns that thread or queue. You can also register a wakeup with `polyglue_async_watch` instead of polling.
 
-To cancel one operation, call `polyglue_async_cancel(operation)`. Its `_take` then returns `POLYGLUE_CANCELLED`. The provider sees the request through `polyglue_async_execution_cancelled(execution, &cancelled)`. Cancelling only stops delivery. The provider still decides when its work stops, and it still ends the execution.
+To cancel one operation, call `polyglue_async_cancel(operation)`. Its `_take` then returns `POLYGLUE_CANCELLED`. The provider sees the request through `polyglue_async_execution_cancelled(execution, &cancelled)`, or registers a one-shot wakeup with `polyglue_async_execution_watch(execution, &notification)`, which runs when the caller cancels or the context closes, and is dropped unrun when the execution ends. Cancelling only stops delivery. The provider still decides when its work stops, and it still ends the execution.
 
 To cancel many calls together, add a `CancellationToken` parameter. This snippet follows [examples/native-cancellation/downloads-c.c](../../examples/native-cancellation/downloads-c.c).
 

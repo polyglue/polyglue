@@ -37,7 +37,7 @@ internal static unsafe class PolyGlueHost
             return (uint)PolyGlueStatus.IncompatibleAbi;
         }
 
-        return PolyGlueBridge.Attach(&Dispatch, &Release, &Ready, &Create);
+        return PolyGlueBridge.Attach(&Dispatch, &Start, &Release, &Ready, &Create);
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -50,12 +50,35 @@ internal static unsafe class PolyGlueHost
         }
         catch (PolyGlueException error)
         {
-            // An implementation reports a failure status of its own, and any other code becomes a provider failure.
-            var status = error.Status;
-            return status > PolyGlueStatus.Ok && status <= PolyGlueStatus.ProviderFailed ? (uint)status : (uint)PolyGlueStatus.ProviderFailed;
+            return (uint)error.ProviderStatus;
         }
         catch (Exception)
         {
+            return (uint)PolyGlueStatus.ProviderFailed;
+        }
+    }
+
+    // Starts an async operation on a C# implementation. Native code ends the job itself unless this returns OK, so a job that never started releases what it kept.
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static uint Start(nint key, uint operation, ulong* input, nint inputValues, nint job, ulong* output, nint outputValues)
+    {
+        PolyGlueJob? started = null;
+
+        try
+        {
+            var provider = (PolyGlueProvider)GCHandle.FromIntPtr(key).Target!;
+            started = new PolyGlueJob(job, output, outputValues);
+            provider.Dispatcher.Start(provider.Implementation, operation, input, inputValues, started);
+            return (uint)PolyGlueStatus.Ok;
+        }
+        catch (PolyGlueException error)
+        {
+            started?.Release();
+            return (uint)error.ProviderStatus;
+        }
+        catch (Exception)
+        {
+            started?.Release();
             return (uint)PolyGlueStatus.ProviderFailed;
         }
     }

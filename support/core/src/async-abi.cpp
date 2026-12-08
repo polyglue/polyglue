@@ -144,6 +144,14 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_execution_end(polyglue_t
     return AbiBoundary::callRuntime(&Runtime::executionEnd, execution);
 }
 
+extern "C" polyglue_status POLYGLUE_CALL polyglue_async_execution_watch(polyglue_token execution, polyglue_notification* notification) {
+    if (!AbiBoundary::validNotification(notification)) {
+        return POLYGLUE_INVALID_DESCRIPTOR;
+    }
+
+    return AbiBoundary::callRuntime(&Runtime::watchExecution, execution, *notification);
+}
+
 extern "C" polyglue_status POLYGLUE_CALL polyglue_async_execution_release(polyglue_token execution) {
     return AbiBoundary::callRuntime(&Runtime::asyncRelease, execution, TicketKind::execution);
 }

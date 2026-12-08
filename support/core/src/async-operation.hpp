@@ -1,11 +1,10 @@
 #ifndef POLYGLUE_ASYNC_OPERATION_HPP
 #define POLYGLUE_ASYNC_OPERATION_HPP
 
-#include <polyglue/status.hpp>
-#include <polyglue/token.hpp>
-
 #include <memory>
 #include <optional>
+#include <polyglue/status.hpp>
+#include <polyglue/token.hpp>
 
 #include "async-phase.hpp"
 #include "async-work.hpp"
@@ -35,6 +34,7 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     std::shared_ptr<CancellationObserver> cancellationObserver;
     AsyncPayload payload;
     Notification notification;
+    Notification stopNotification;
     AsyncPhase phase = AsyncPhase::prepared;
     std::optional<Status> canonical;
     std::optional<Status> terminal;
