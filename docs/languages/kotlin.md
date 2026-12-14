@@ -497,6 +497,22 @@ class DiskPhotoLoader : PhotoLoader {
 }
 ```
 
+A `static async` operation of a C++ interface is a `suspend` function of the companion object, so you call it without an instance.
+
+📄 **IDL · Describe a Clinic That Vaccinates Later**
+
+```idl
+interface Clinic +cpp {
+    static async vaccinate(name: string, minutes: int32): string;
+}
+```
+
+🤖 **Kotlin · Book a Vaccination in a Coroutine**
+
+```kotlin
+val booked = Clinic.vaccinate("rex", 3)
+```
+
 A static operation can return an interface with async operations that Kotlin only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
 
 📄 **IDL · Describe an HTTP Client**
@@ -844,7 +860,7 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
-- Async `static` operations, `WeakRef` and `private` declarations
+- `WeakRef` and `private` declarations
 
 ## Next steps
 

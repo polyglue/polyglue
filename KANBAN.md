@@ -5819,6 +5819,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Kotlin calls async static operations of C++ interfaces as `suspend` functions of the companion object, checked by `Clinic.vaccinate` in `examples/shelter`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `shelter` example swaps a pack and a stray, also through a Kotlin walker.
 - **Progress:** 2026-12-14: Kotlin passes nested lists of records and of interface references in both directions, which the JNI glue unpacks through the shared in-memory list codec. The `shelter` example passes days of visits and teams of dogs through C++.
 - **Progress:** 2026-12-14: Kotlin passes variant cases that hold an interface reference or a record that holds one, in both directions. The `shelter` example swaps a held dog and a tagged collar through C++ and a Kotlin walker.
@@ -5854,6 +5855,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Java calls async static operations of C++ interfaces as static methods that return a `CompletableFuture`, checked by `Bank.convert` in `examples/java`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The Java ledger rotates a crew and a spare.
 - **Progress:** 2026-12-14: Java passes variant cases that hold an interface reference or a record that holds one, in both directions. The `java` example rotates a staffed post and a seated post through C++.
 - **Progress:** 2026-12-14: Java passes nested lists of records that hold interface references in both directions, and no longer reports a Kotlin message for them. The `java` example passes rows of seats through C++.

@@ -379,7 +379,19 @@ static ::polyglue::Status {{ ("write_" ~ list.c_name) | camel }}(const {{ (list.
 {% endif %}
 {% endfor %}
 {% for operation in interface.statics %}
+{% if operation.async_contract %}
+{% set fields = profile.layout.fields(operation.arguments) %}
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+{% set input_refs = input_width if input_slots else 0 %}
+{% set output_refs = output_width if output_slots else 0 %}
+{% include "kotlin/async-consumer.cpp.jinja" %}
+
+{% else %}
 {{ consume(operation, false) }}
+{% endif %}
 {% endfor %}
 {% if implementable %}
 {% for ancestor in interface.ancestors %}
@@ -556,12 +568,35 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
 }
 
 {% endif %}
-{% if interface.statics %}
+{% if interface.statics | selectattr("async_contract") | list %}
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeStartStatic(JNIEnv* env, jobject, jlongArray cancellation, jint operation, jlongArray arguments, jobjectArray argumentBytes, jobject consumer) {
+    ::polyglue::abi::Token token{};
+
+    if (!polyglue::jni::Values::readToken(env, cancellation, token)) {
+        return polyglue::jni::Values::statusWord(::polyglue::Status::InvalidArgument);
+    }
+
+    switch (operation) {
+{% for operation in interface.statics %}
+{% if operation.async_contract %}
+        case {{ loop.index0 }}:
+            return polyglue::jni::Values::statusWord(JniBridge::start_{{ operation.function }}(env, token, arguments, argumentBytes, consumer));
+{% endif %}
+{% endfor %}
+        default:
+            return polyglue::jni::Values::statusWord(::polyglue::Status::InvalidArgument);
+    }
+}
+
+{% endif %}
+{% if interface.statics | rejectattr("async_contract") | list %}
 extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_binding(interface) }}_nativeStatic(JNIEnv* env, jobject, jint operation, jlongArray arguments, jobjectArray argumentBytes, jlongArray result, jobjectArray resultBytes) {
     switch (operation) {
 {% for operation in interface.statics %}
+{% if not operation.async_contract %}
         case {{ loop.index0 }}:
             return polyglue::jni::Values::statusWord(JniBridge::consume_{{ operation.function }}(env, arguments, argumentBytes, result, resultBytes));
+{% endif %}
 {% endfor %}
         default:
             return polyglue::jni::Values::statusWord(::polyglue::Status::InvalidArgument);

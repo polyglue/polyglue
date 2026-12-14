@@ -46,7 +46,7 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-ASYNC_STATIC_TARGETS = {"c", "cpp", "python"}
+ASYNC_STATIC_TARGETS = {"c", "cpp", "java", "kotlin", "python"}
 ASYNC_REFERENCE_TARGETS = {"csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
 # These targets accept an overload only with an explicit target name on it.

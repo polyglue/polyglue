@@ -170,6 +170,8 @@ interface Clinic +cpp {
     static create(): Clinic;
     static shared(): Clinic;
     static opened(): int32;
+    /// Books a vaccination later, or fails when the time is not positive.
+    static async vaccinate(name: string, minutes: int32): string;
     checkup(name: string, cancellation: CancellationToken): string;
     async treat(name: string, cancellation: CancellationToken): string;
     waiting(): bool;

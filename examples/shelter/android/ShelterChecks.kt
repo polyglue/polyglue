@@ -136,6 +136,9 @@ internal object ShelterChecks {
             check(Clinic.opened() == opened + 1)
             check(created.treat("max", CancellationSource().token()) == "treated max")
             check(shared.treat("bo", CancellationSource().token()) == "treated bo")
+            check(Clinic.vaccinate("rex", 3) == "rex vaccinated in 3 minutes") { "Kotlin awaits a static async C++ operation" }
+            val refused = runCatching { Clinic.vaccinate("rex", 0) }.exceptionOrNull() as? PolyGlueRuntimeError
+            check(refused?.status == PolyGlueStatus.InvalidArgument && refused.details?.message == "minutes must be positive") { "A failed static async operation keeps its status and message" }
         }
     }
 

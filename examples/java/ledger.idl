@@ -93,6 +93,8 @@ interface Bank +cpp {
     static create(): Bank;
     static shared(): Bank;
     static opened(): int32;
+    /// Converts an amount later, or fails when the amount is negative.
+    static async convert(cents: int64, currency: string): string;
     async total(first: int64, second: int64): int64;
     async fail(): int32;
     async rank(verdict: Verdict, scores: list<Result<int32, Decline>>): list<Result<int32, Decline>>;

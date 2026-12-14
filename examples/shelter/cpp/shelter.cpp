@@ -25,6 +25,16 @@ std::shared_ptr<app::shelter::Clinic> app::shelter::Clinic::create() {
     return Clinic::wrap(std::make_shared<CppClinic>());
 }
 
+// Books the vaccination and finishes the operation, or fails it with a message the caller receives.
+void app::shelter::Clinic::vaccinate(std::string name, std::int32_t minutes, polyglue::Completion<std::string> completion) {
+    if (minutes <= 0) {
+        (void)completion.fail(polyglue::Status::InvalidArgument, "minutes must be positive");
+        return;
+    }
+
+    (void)completion.complete(name + " vaccinated in " + std::to_string(minutes) + " minutes");
+}
+
 std::shared_ptr<app::shelter::Clinic> app::shelter::Clinic::shared() {
     static const auto instance = Clinic::wrap(std::make_shared<CppClinic>());
     return instance;

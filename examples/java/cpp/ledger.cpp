@@ -170,6 +170,16 @@ std::shared_ptr<app::ledger::Bank> app::ledger::Bank::shared() {
     return instance;
 }
 
+// Converts the amount and finishes the operation, or fails it with a message the caller receives.
+void app::ledger::Bank::convert(std::int64_t cents, std::string currency, polyglue::Completion<std::string> completion) {
+    if (cents < 0) {
+        (void)completion.fail(polyglue::Status::InvalidArgument, "cents must not be negative");
+        return;
+    }
+
+    (void)completion.complete(std::to_string(cents) + " " + currency);
+}
+
 std::int32_t app::ledger::Bank::opened() {
     return CppBank::opened();
 }

@@ -1,4 +1,32 @@
 {% include "kotlin/package.kt.jinja" %}
+{% macro async_body(operation, context, start) %}
+val polyglueInput = kotlin.LongArray({{ profile.layout.field_width(operation.arguments) }})
+val polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
+{% set async_core %}
+{% for arg in profile.held(operation) %}
+{% if arg.type.optional_payload %}`{{ arg.cpp_name }}`?.let { polyglueExchange.held.add(it) }{% else %}polyglueExchange.held.add(`{{ arg.cpp_name }}`){% endif +%}
+{% endfor %}
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "polyglueInput", offset, "polyglueInputBytes", "1") }}
+{% endfor %}
+{% set declared = operation.arguments | selectattr("type.cancellation") | list %}
+return polyglue.support.AsyncConsumer.await({{ context }}, {% if declared %}`{{ declared[0].cpp_name }}`{% else %}null{% endif %}, { {{ "polyglueResult" if operation.result.c_name != "void" else "_" }}, {{ "polyglueResultBytes" if profile.layout.byte_slots(operation.result) or operation.result.result_arguments else "_" }} -> {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }} }) { token, consumer ->
+    {{ start }}
+}
+{% endset %}
+{% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list or profile.held(operation) %}
+// The runtime retains lent references and tokens when the operation starts, and the exchange holds the arguments and releases the providers lent for it once the result arrives.
+val polyglueExchange = polyglue.support.PolyGlueExchange.caller()
+
+try {
+{{ async_core | trim | indent(4, first=true) }}
+} finally {
+    polyglueExchange.release()
+}
+{% else %}
+{{ async_core | trim }}
+{% endif %}
+{% endmacro %}
 {% macro call_body(operation, invoke) %}
 {% set lends = operation.arguments | selectattr("type.captures_providers") | list %}
 {% set held = profile.held(operation) %}
@@ -178,9 +206,13 @@ internal object {{ profile.binding(interface) }} {
 {% endif %}
 {% for operation in interface.statics %}
 
-    internal fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
+    internal {% if operation.async_contract %}suspend {% endif %}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
         polyglue.support.PolyGlueBinary.load()
+{% if operation.async_contract %}
+{{ async_body(operation, "polyglue.support.ServiceRegistry.context", "nativeStartStatic(token, " ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, consumer)") | trim | indent(8, first=true) }}
+{% else %}
 {{ call_body(operation, "nativeStatic(" ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | indent(8, first=true) }}
+{% endif %}
     }
 {% endfor %}
 {% if not interface.pure_static %}
@@ -229,32 +261,7 @@ internal object {{ profile.binding(interface) }} {
 {% for operation in profile.operations(interface) %}
         override {% if operation.async_contract %}suspend {% endif %}fun `{{ operation.cpp_name }}`({% for arg in operation.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.type(operation.result) }} {
 {% if operation.async_contract %}
-            val polyglueInput = kotlin.LongArray({{ profile.layout.field_width(operation.arguments) }})
-            val polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
-{% set async_core %}
-{% for arg in profile.held(operation) %}
-{% if arg.type.optional_payload %}`{{ arg.cpp_name }}`?.let { polyglueExchange.held.add(it) }{% else %}polyglueExchange.held.add(`{{ arg.cpp_name }}`){% endif +%}
-{% endfor %}
-{% for arg, offset in profile.layout.fields(operation.arguments) %}
-{{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "polyglueInput", offset, "polyglueInputBytes", "1") }}
-{% endfor %}
-{% set declared = operation.arguments | selectattr("type.cancellation") | list %}
-return polyglue.support.AsyncConsumer.await(context, {% if declared %}`{{ declared[0].cpp_name }}`{% else %}null{% endif %}, { {{ "polyglueResult" if operation.result.c_name != "void" else "_" }}, {{ "polyglueResultBytes" if profile.layout.byte_slots(operation.result) or operation.result.result_arguments else "_" }} -> {{ "kotlin.Unit" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }} }) { token, consumer ->
-    nativeStart(context.token, owner.borrow(), token, {{ loop.index0 }}, polyglueInput, polyglueInputBytes, consumer)
-}
-{% endset %}
-{% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list or profile.held(operation) %}
-            // The runtime retains lent references and tokens when the operation starts, and the exchange holds the arguments and releases the providers lent for it once the result arrives.
-            val polyglueExchange = polyglue.support.PolyGlueExchange.caller()
-
-            try {
-{{ async_core | trim | indent(16, first=true) }}
-            } finally {
-                polyglueExchange.release()
-            }
-{% else %}
-{{ async_core | trim | indent(12, first=true) }}
-{% endif %}
+{{ async_body(operation, "context", "nativeStart(context.token, owner.borrow(), token, " ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, consumer)") | trim | indent(12, first=true) }}
 {% else %}
 {{ call_body(operation, "nativeInvoke(owner.borrow(), " ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | indent(12, first=true) }}
 {% endif %}
@@ -287,7 +294,10 @@ return polyglue.support.AsyncConsumer.await(context, {% if declared %}`{{ declar
 {% if interface.has_async %}
     private external fun nativeStart(context: kotlin.LongArray, owner: kotlin.LongArray, cancellation: kotlin.LongArray, operation: kotlin.Int, input: kotlin.LongArray, inputBytes: kotlin.Array<kotlin.ByteArray?>?, consumer: polyglue.support.AsyncConsumer<*>): kotlin.Int
 {% endif %}
-{% if interface.statics %}
+{% if interface.statics | selectattr("async_contract") | list %}
+    private external fun nativeStartStatic(cancellation: kotlin.LongArray, operation: kotlin.Int, input: kotlin.LongArray, inputBytes: kotlin.Array<kotlin.ByteArray?>?, consumer: polyglue.support.AsyncConsumer<*>): kotlin.Int
+{% endif %}
+{% if interface.statics | rejectattr("async_contract") | list %}
     private external fun nativeStatic(operation: kotlin.Int, input: kotlin.LongArray, inputBytes: kotlin.Array<kotlin.ByteArray?>?, output: kotlin.LongArray, outputBytes: kotlin.Array<kotlin.ByteArray?>?): kotlin.Int
 {% endif %}
 {% if profile.operations(interface) | rejectattr("async_contract") | list %}

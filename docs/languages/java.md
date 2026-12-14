@@ -321,6 +321,22 @@ An async operation returns `java.util.concurrent.CompletableFuture`. A failure c
 CompletableFuture<Long> total = bank.total(40, 2);
 ```
 
+A `static async` operation of a C++ interface is a static method that returns a future too, so you call it without an instance.
+
+📄 **IDL · Describe a Bank That Converts Later**
+
+```idl
+interface Bank +cpp {
+    static async convert(cents: int64, currency: string): string;
+}
+```
+
+☕ **Java · Convert an Amount**
+
+```java
+CompletableFuture<String> converted = Bank.convert(250, "EUR");
+```
+
 A Java implementation of an async operation returns a future, and C++ waits for it. The future may complete on any thread.
 
 ☕ **Java · Implement an Async Operation With a Future**
@@ -469,7 +485,6 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
 - Lists of interfaces in async operations.
 - `WeakRef`.
-- Async `static` operations.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
 - Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.

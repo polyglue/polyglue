@@ -1,4 +1,30 @@
 {% include "java/package.java.jinja" %}
+{% macro async_body(operation, context, start) %}
+long[] polyglueInput = new long[{{ profile.layout.field_width(operation.arguments) }}];
+byte[][] polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}new byte[{{ profile.layout.field_width(operation.arguments) }}][]{% else %}null{% endif %};
+{% set core %}
+{% for arg in profile.held(operation) %}
+polyglueExchange.held().add({{ arg.cpp_name }});
+{% endfor %}
+{% for arg, offset in profile.layout.fields(operation.arguments) %}
+{{ profile.encode(arg.type, arg.cpp_name, "polyglueInput", offset, "polyglueInputBytes", "1") }}
+{% endfor %}
+{% set declared = operation.arguments | selectattr("type.cancellation") | list %}
+return polyglue.support.AsyncConsumer.start({{ context }}, {{ declared[0].cpp_name if declared else "null" }}, (polyglueResult, polyglueResultBytes) -> {{ "null" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }}, (polyglueToken, polyglueConsumer) -> {{ start }});
+{% endset %}
+{% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list or profile.held(operation) %}
+// The runtime retains lent references when the operation starts, so the exchange releases them once the start returns.
+polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller();
+
+try {
+{{ core | trim | indent(4, first=true) }}
+} finally {
+    polyglueExchange.release();
+}
+{% else %}
+{{ core | trim }}
+{% endif %}
+{% endmacro %}
 {% macro call_body(operation, invoke) %}
 {% set held = profile.held(operation) %}
 {% set exchanges = operation.arguments | selectattr("type.captures_providers") | list or held or profile.exchanges(operation.result) %}
@@ -188,9 +214,13 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
 {% endif %}
 {% for operation in interface.statics %}
 
-    static {{ profile.type(operation.result) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
+    static {{ profile.result_type(operation.result, operation.async_contract) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
         polyglue.support.PolyGlueBinary.load();
+{% if operation.async_contract %}
+{{ async_body(operation, "polyglue.support.ServiceRegistry.context()", "nativeStartStatic(polyglueToken, " ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueConsumer)") | trim | indent(8, first=true) }}
+{% else %}
 {{ call_body(operation, "nativeStatic(" ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | trim | indent(8, first=true) }}
+{% endif %}
     }
 {% endfor %}
 {% if interface.ancestors %}
@@ -241,30 +271,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
         @Override
         public {{ profile.result_type(operation.result, operation.async_contract) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
 {% if operation.async_contract %}
-            long[] polyglueInput = new long[{{ profile.layout.field_width(operation.arguments) }}];
-            byte[][] polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}new byte[{{ profile.layout.field_width(operation.arguments) }}][]{% else %}null{% endif %};
-{% set start %}
-{% for arg in profile.held(operation) %}
-polyglueExchange.held().add({{ arg.cpp_name }});
-{% endfor %}
-{% for arg, offset in profile.layout.fields(operation.arguments) %}
-{{ profile.encode(arg.type, arg.cpp_name, "polyglueInput", offset, "polyglueInputBytes", "1") }}
-{% endfor %}
-{% set declared = operation.arguments | selectattr("type.cancellation") | list %}
-return polyglue.support.AsyncConsumer.start(storedContext, {{ declared[0].cpp_name if declared else "null" }}, (polyglueResult, polyglueResultBytes) -> {{ "null" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }}, (polyglueToken, polyglueConsumer) -> nativeStart(storedContext.token(), storedOwner.borrow(), polyglueToken, {{ loop.index0 }}, polyglueInput, polyglueInputBytes, polyglueConsumer));
-{% endset %}
-{% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list or profile.held(operation) %}
-            // The runtime retains lent references when the operation starts, so the exchange releases them once the start returns.
-            polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller();
-
-            try {
-{{ start | trim | indent(16, first=true) }}
-            } finally {
-                polyglueExchange.release();
-            }
-{% else %}
-{{ start | trim | indent(12, first=true) }}
-{% endif %}
+{{ async_body(operation, "storedContext", "nativeStart(storedContext.token(), storedOwner.borrow(), polyglueToken, " ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueConsumer)") | trim | indent(12, first=true) }}
 {% else %}
 {{ call_body(operation, "nativeInvoke(storedOwner.borrow(), " ~ loop.index0 ~ ", polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | trim | indent(12, first=true) }}
 {% endif %}
@@ -303,7 +310,11 @@ return polyglue.support.AsyncConsumer.start(storedContext, {{ declared[0].cpp_na
 
     private static native int nativeStart(long[] context, long[] owner, long[] cancellation, int operation, long[] input, byte[][] inputBytes, polyglue.support.AsyncConsumer<?> consumer);
 {% endif %}
-{% if interface.statics %}
+{% if interface.statics | selectattr("async_contract") | list %}
+
+    private static native int nativeStartStatic(long[] cancellation, int operation, long[] input, byte[][] inputBytes, polyglue.support.AsyncConsumer<?> consumer);
+{% endif %}
+{% if interface.statics | rejectattr("async_contract") | list %}
 
     private static native int nativeStatic(int operation, long[] input, byte[][] inputBytes, long[] output, byte[][] outputBytes);
 {% endif %}

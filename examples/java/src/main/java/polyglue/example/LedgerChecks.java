@@ -517,6 +517,9 @@ public final class LedgerChecks {
         Bank bank = Bank.shared();
         check(bank.total(40, 2).get(5, TimeUnit.SECONDS) == 42L, "An async C++ result completes the Java future");
         check(Arrays.equals(bank.develop(PolyGlueData.copyOf(new byte[] {1, 2, 3})).get(5, TimeUnit.SECONDS).toByteArray(), new byte[] {2, 3}), "An async C++ operation takes and returns a DataRef");
+        check("250 EUR".equals(Bank.convert(250, "EUR").get(5, TimeUnit.SECONDS)), "Java awaits a static async C++ operation");
+        PolyGlueRuntimeError negative = error(Bank.convert(-1, "EUR"));
+        check(negative.status() == PolyGlueStatus.InvalidArgument && negative.details() != null && "cents must not be negative".equals(negative.details().message()), "A failed static async operation keeps its status and message");
         PolyGlueRuntimeError refused = error(bank.fail());
         check(refused.status() == PolyGlueStatus.ProviderFailed, "An async C++ failure fails the Java future with its status");
         check(refused.details() != null && "The bank is offline".equals(refused.details().message()), "An async C++ failure carries its message to Java");

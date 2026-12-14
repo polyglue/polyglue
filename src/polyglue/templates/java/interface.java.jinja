@@ -3,7 +3,7 @@
 {% for operation in interface.statics %}
 
 
-    {{ prefix }}static {{ profile.type(operation.result) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
+    {{ prefix }}static {{ profile.result_type(operation.result, operation.async_contract) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
         {{ "" if operation.result.c_name == "void" else "return " }}{{ profile.binding(interface) }}.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
     }
 {%- endfor %}

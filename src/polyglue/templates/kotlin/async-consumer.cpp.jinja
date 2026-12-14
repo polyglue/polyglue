@@ -31,7 +31,8 @@ static ::polyglue::abi::Status deliver_{{ operation.function }}(polyglue::jni::A
     return polyglue_private_{{ operation.async_prefix }}_deliver(operation, decode, &materializer, details);
 }
 
-static ::polyglue::abi::Status start_{{ operation.function }}(JNIEnv* env, ::polyglue::abi::Token context, ::polyglue::abi::Token owner, ::polyglue::abi::Token cancellation, jlongArray arguments, jobjectArray argumentBytes, jobject callback) noexcept {
+{% set receiver = operation not in interface.statics %}
+static ::polyglue::abi::Status start_{{ operation.function }}(JNIEnv* env, {% if receiver %}::polyglue::abi::Token context, ::polyglue::abi::Token owner, {% endif %}::polyglue::abi::Token cancellation, jlongArray arguments, jobjectArray argumentBytes, jobject callback) noexcept {
     std::array<jlong, {{ input_width }}> input{};
 
     if (!polyglue::jni::Values::read(env, arguments, input) || !polyglue::jni::ByteArrays::matches(env, argumentBytes, {{ input_refs }})) {
@@ -46,7 +47,12 @@ static ::polyglue::abi::Status start_{{ operation.function }}(JNIEnv* env, ::pol
     }
 
     ::polyglue::abi::Token operation{};
+{% if receiver %}
     const auto started = {{ operation.async_prefix }}_observing(context, owner, cancellation{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+{% else %}
+    // A static operation starts on its statics provider in the context of the process runtime.
+    const auto started = {{ operation.function }}_observing(cancellation{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+{% endif %}
 
     if (started != ::polyglue::Status::Ok) {
         polyglue::jni::AsyncConsumer::discard(env, consumer);
