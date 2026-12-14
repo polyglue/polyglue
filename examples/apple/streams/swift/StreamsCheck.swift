@@ -1,7 +1,15 @@
+import Foundation
 import Telemetry
 
 // Returns Swift sequences that C++ reads as streams.
 final class SwiftFeed: Feed, Sendable {
+    // The sensor whose probes relay(count:) passes on. It must outlive the streams it produces.
+    private let sensor: Sensor
+
+    init(sensor: Sensor) {
+        self.sensor = sensor
+    }
+
     func numbers(count: Int32) throws -> PolyGlueStream<Int64> {
         PolyGlueStream(AsyncStream { continuation in
             for value in 1...Int64(count) {
@@ -16,6 +24,23 @@ final class SwiftFeed: Feed, Sendable {
         PolyGlueStream(AsyncStream { continuation in
             for label in ["ä", "b", "", "c"] {
                 continuation.yield(label)
+            }
+
+            continuation.finish()
+        })
+    }
+
+    // Relays the probes C++ streams, so the same C++ objects cross back.
+    func relay(count: Int32) throws -> PolyGlueStream<Probe> {
+        PolyGlueStream(try sensor.probes(count: count))
+    }
+
+    func frames() throws -> PolyGlueStream<PolyGlueData> {
+        let frames = try [Foundation.Data([1, 2]), Foundation.Data([3, 4, 5])].map { try PolyGlueData.copy($0) }
+
+        return PolyGlueStream(AsyncStream { continuation in
+            for frame in frames {
+                continuation.yield(frame)
             }
 
             continuation.finish()
@@ -60,7 +85,7 @@ enum StreamsCheck {
             verify(error.status == .invalidState, "A second iteration fails with invalidState")
         }
 
-        var units: [Unit] = []
+        var units: [Telemetry.Unit] = []
 
         do {
             for try await unit in try sensor.broken() {
@@ -102,11 +127,32 @@ enum StreamsCheck {
         verify(try sensor.tickerCancelled(), "The C++ producer sees the cancellation")
     }
 
+    // Streams carry references to C++ objects and shared buffers in both directions.
+    static func references() async throws {
+        let sensor = try Sensor.create()
+        var names: [String] = []
+
+        for try await probe in try sensor.probes(count: 3) {
+            names.append(try probe.name())
+        }
+
+        var frames: [Foundation.Data] = []
+
+        for try await frame in try sensor.frames(count: 3) {
+            frames.append(try frame.bytes())
+        }
+
+        verify(names == ["probe 0", "probe 1", "probe 2"], "Swift reads C++ references from a stream")
+        verify(frames == [Foundation.Data([0]), Foundation.Data([1, 1]), Foundation.Data([2, 2, 2])], "Swift reads shared buffers from a stream")
+        verify(try sensor.relayed(feed: SwiftFeed(sensor: sensor)) == "probe 0,probe 1,probe 2", "C++ reads references a Swift sequence relays")
+        verify(try sensor.sizes(feed: SwiftFeed(sensor: sensor)) == 5, "C++ reads buffers a Swift sequence produces")
+    }
+
     static func feeding() throws {
         let sensor = try Sensor.create()
-        verify(try sensor.total(feed: SwiftFeed()) == 15, "C++ reads a Swift sequence in order")
-        verify(try sensor.joined(feed: SwiftFeed()) == "äbc", "C++ reads Swift strings, including an empty one")
-        verify(try sensor.failure(feed: SwiftFeed()) == Int32(PolyGlueStatus.invalidState.rawValue), "A Swift sequence that throws ends the stream with its status")
+        verify(try sensor.total(feed: SwiftFeed(sensor: sensor)) == 15, "C++ reads a Swift sequence in order")
+        verify(try sensor.joined(feed: SwiftFeed(sensor: sensor)) == "äbc", "C++ reads Swift strings, including an empty one")
+        verify(try sensor.failure(feed: SwiftFeed(sensor: sensor)) == Int32(PolyGlueStatus.invalidState.rawValue), "A Swift sequence that throws ends the stream with its status")
     }
 }
 
@@ -116,6 +162,7 @@ struct Main {
         try await StreamsCheck.reading()
         try await StreamsCheck.cancelling()
         try StreamsCheck.feeding()
+        try await StreamsCheck.references()
         print("Swift streams passed")
     }
 }

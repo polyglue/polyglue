@@ -704,9 +704,23 @@ func numbers(count: Int32) throws -> PolyGlueStream<Int64> {
 }
 ```
 
+A stream can also carry references to interfaces and `PolyGlueData` buffers in both directions. Each item holds its own reference, so you keep an item as long as you need it. Keep the object that produces a stream alive while the stream is read.
+
+🍎 **Swift · Read Probes and Frames From C++**
+
+```swift
+for try await probe in try sensor.probes(count: 3) {
+    print(try probe.name())
+}
+
+for try await frame in try sensor.frames(count: 3) {
+    print(try frame.bytes())
+}
+```
+
 ### Custom names
 
-`@c.name` changes the shared C symbol and has no visible effect in Swift. `@swift.name` and `@swift.label` are accepted in IDL but not applied yet.
+`@c.name` changes the shared C symbol and has no visible effect in Swift. `@swift.name` renames a Swift declaration, and on a method it can set the argument labels too, such as `@swift.name("index(of:in:)")`. `@swift.label("to")` sets the label of one parameter, and `_` removes it. A name with the wrong number of labels fails with `SWIFT_NAME`.
 
 ### Apple availability
 
@@ -747,7 +761,7 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - Interfaces inside the values of async operations, and overloads across inheritance
 - Generic records owned by another module
-- Streams of interfaces or buffers, and Swift implementations of async methods that return a stream
+- Swift implementations of async methods that return a stream
 - Swift implementations and closures that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
 

@@ -87,11 +87,10 @@ def test_streams_read_and_feed_native_streams(tmp_path):
     assert "if status == POLYGLUE_CANCELLED {\n        return .end(.cancelled)" in source
     assert "let source = try PolyGlueSupport.StreamPump.source(value, offer: polyglueOffer_telemetry_stream_int64)" in source
     assert "    PolyGlueSupport.Values.withView(value) { native in\n        telemetry_stream_string_offer(producer, native)" in source
+    assert "return .item(try PolyGlueData(retaining: event.value))" in source
+    assert "    telemetry_stream_data_ref_offer(producer, value.borrow())" in source
 
 
-def test_swift_streams_reject_references_and_async_implementations(tmp_path):
-    with pytest.raises(SemanticError, match="Swift streams of interface references or buffers are not implemented"):
-        generate(tmp_path, "interface Item { name(): string; } interface Feed { items(): Stream<Item>; }")
-
+def test_swift_streams_reject_async_implementations(tmp_path):
     with pytest.raises(SemanticError, match="Swift implementations of async operations that return a stream are not implemented: Feed"):
         generate(tmp_path, "interface Feed +swift { async items(): Stream<int64>; }")

@@ -113,11 +113,6 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
         name = min(names & RESERVED_TYPES)
         raise SemanticError("SWIFT_NAME_COLLISION", f"Swift type conflicts with the native support module: {name}", span)
 
-    # A stream item is a copied snapshot, so an element that holds a reference or a buffer cannot cross into Swift yet.
-    for stream in plan.streams:
-        if stream.stream_element is not None and (stream.stream_element.interface or stream.stream_element.buffer):
-            raise SemanticError("NATIVE_UNSUPPORTED", "Swift streams of interface references or buffers are not implemented", span)
-
     # Swift passes buffers to native code. Receiving a borrowed view in a Swift implementation or closure needs a revocable view, which is not implemented yet, and collections of owners are not either.
     for interface in plan.interfaces:
         if interface.implementable_in("swift") and any(swift_buffers(operation) for operation in interface.operations):

@@ -10,6 +10,11 @@ record Reading {
     label: string;
 }
 
+/// A probe that C++ creates, which streams carry as references.
+interface Probe +cpp {
+    name(): string;
+}
+
 /// Implemented in C++, so Swift reads its streams with for try await.
 interface Sensor +cpp {
     static create(): Sensor;
@@ -20,6 +25,10 @@ interface Sensor +cpp {
     total(feed: Feed): int64;
     joined(feed: Feed): string;
     failure(feed: Feed): int32;
+    probes(count: int32): Stream<Probe>;
+    frames(count: int32): Stream<DataRef>;
+    relayed(feed: Feed): string;
+    sizes(feed: Feed): int64;
 }
 
 /// Implemented in Swift, so C++ reads Swift sequences as streams.
@@ -27,4 +36,6 @@ interface Feed +swift {
     numbers(count: int32): Stream<int64>;
     labels(): Stream<string>;
     failing(): Stream<int64>;
+    relay(count: int32): Stream<Probe>;
+    frames(): Stream<DataRef>;
 }

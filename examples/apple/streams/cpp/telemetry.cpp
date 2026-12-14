@@ -8,11 +8,15 @@
 #include <utility>
 #include <vector>
 
+#include "cpp-probe.hpp"
+
 namespace app::telemetry::example {
 
 using Readings = decltype(std::declval<app::telemetry::Sensor&>().readings(0));
 using Ticks = decltype(std::declval<app::telemetry::Sensor&>().ticks());
 using Units = decltype(std::declval<app::telemetry::Sensor&>().broken());
+using Probes = decltype(std::declval<app::telemetry::Sensor&>().probes(0));
+using Frames = decltype(std::declval<app::telemetry::Sensor&>().frames(0));
 
 // Produces from worker threads that wait for demand, and reads Swift streams one item at a time.
 class CppSensor final : public app::telemetry::Sensor {
@@ -115,6 +119,78 @@ class CppSensor final : public app::telemetry::Sensor {
             }
         } catch (const polyglue::RuntimeError& error) {
             return static_cast<int32_t>(error.status());
+        }
+    }
+
+    // Each item is a reference to a new probe, so the reader holds the C++ object itself.
+    Probes probes(int32_t count) override {
+        auto [producer, source] = Probes::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                std::shared_ptr<app::telemetry::Probe> probe = std::make_shared<CppProbe>("probe " + std::to_string(index));
+
+                if (producer.send(std::move(probe)) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    // Each item owns its own shared bytes, filled with its index.
+    Frames frames(int32_t count) override {
+        auto [producer, source] = Frames::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                const std::vector<std::uint8_t> bytes(static_cast<std::size_t>(index + 1), static_cast<std::uint8_t>(index));
+
+                if (producer.send(polyglue::DataRef::copy(bytes)) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    // Reads the probes a Swift feed relays and joins their names.
+    std::string relayed(std::shared_ptr<app::telemetry::Feed> feed) override {
+        auto subscription = feed->relay(3).subscribe();
+        std::string names;
+
+        for (;;) {
+            subscription.request(1);
+            const auto probe = subscription.next();
+
+            if (!probe) {
+                return names;
+            }
+
+            names += (names.empty() ? "" : ",") + (*probe)->name();
+        }
+    }
+
+    // Reads the buffers a Swift feed produces and adds their sizes.
+    int64_t sizes(std::shared_ptr<app::telemetry::Feed> feed) override {
+        auto subscription = feed->frames().subscribe();
+        int64_t total = 0;
+
+        for (;;) {
+            subscription.request(1);
+            const auto frame = subscription.next();
+
+            if (!frame) {
+                return total;
+            }
+
+            total += static_cast<int64_t>(frame->size());
         }
     }
 
