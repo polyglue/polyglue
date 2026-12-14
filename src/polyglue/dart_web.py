@@ -45,9 +45,6 @@ class DartWebProfile:
                 if payload.interface:
                     self.reject("interface references inside records")
 
-                if field.type.optional_payload is not None and (payload.value_kind == "POLYGLUE_VALUE_BYTES" or payload.float_width):
-                    self.reject("optional bytes and optional floating-point record fields")
-
                 if self.profile.wraps_default(field):
                     self.reject("record field defaults that are not compile-time constants")
 

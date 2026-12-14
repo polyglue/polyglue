@@ -30,6 +30,8 @@ record Visit {
     length: duration;
     tags: set<string>;
     stops: list<int32>;
+    rating: optional<float32>;
+    photo: optional<bytes>;
 }
 
 /// How a day went: no word, a score, a note or a visit.
@@ -75,7 +77,7 @@ interface Journal +cpp {
     scales(): array<uint64>;
     /// Counts the entries of each tag and returns the tags it saw with each count.
     index(tags: set<string>, counts: map<string, int64>, shelves: map<int32, list<Tone>>): map<string, set<int64>>;
-    /// Moves a visit one day, one second and one minute later, gives it the next identity and adds a stop.
+    /// Moves a visit one day, one second and one minute later, gives it the next identity, adds a stop, halves its rating and drops its photo.
     postpone(visit: Visit): Visit;
     /// Books a visit on a day, or names the reason a ticket or day is refused.
     book(day: date, ticket: Result<int64, string>): Result<list<Visit>, Tone>;

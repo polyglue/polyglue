@@ -83,6 +83,8 @@ class CppJournal final : public Journal {
         bytes.back() = static_cast<uint8_t>(bytes.back() + 1);
         visit.id = polyglue::Uuid(bytes);
         visit.stops.push_back(static_cast<int32_t>(visit.tags.size()));
+        visit.rating = visit.rating.has_value() ? std::optional<float>(*visit.rating / 2) : std::nullopt;
+        visit.photo = std::nullopt;
         return visit;
     }
 
@@ -92,7 +94,7 @@ class CppJournal final : public Journal {
         }
 
         const auto start = polyglue::Timestamp{std::chrono::microseconds{ticket.value()}};
-        Visit visit{polyglue::Uuid{}, day, start, std::chrono::nanoseconds{0}, {}, {}};
+        Visit visit{polyglue::Uuid{}, day, start, std::chrono::nanoseconds{0}, {}, {}, std::nullopt, std::nullopt};
         return polyglue::Result<std::vector<Visit>, Tone>::success({visit});
     }
 

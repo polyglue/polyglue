@@ -64,10 +64,11 @@ Future<void> verifyJournal() async {
   final start = PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('-62135596800000000'));
   final length = PolyGlueDuration.fromNanoseconds(BigInt.parse('9223372036854775807') - BigInt.from(60000000000));
   final id = PolyGlueUuid.parse('FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFE');
-  final visit = journal.postpone(Visit(id, PolyGlueDate(2024, 2, 28), start, length, {'museum', 'park'}, [7]));
+  final visit = journal.postpone(Visit(id, PolyGlueDate(2024, 2, 28), start, length, {'museum', 'park'}, [7], rating: 3, photo: Uint8List.fromList([1, 2])));
   check(visit.day == PolyGlueDate(2024, 2, 29) && visit.start.microsecondsSinceEpoch == BigInt.parse('-62135596799000000') && visit.length.nanoseconds == BigInt.parse('9223372036854775807'), 'Dates, timestamps and durations cross exactly');
   check(visit.id.toString() == 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'Uuid values cross as canonical text');
   check(visit.tags.length == 2 && visit.stops.length == 2 && visit.stops.last == 2, 'Records carry sets and lists');
+  check(visit.rating == 1.5 && visit.photo == null, 'Records carry optional floating-point and bytes fields');
   final booked = journal.book(PolyGlueDate(2025, 1, 2), Result.success(BigInt.from(-5)));
   final refused = journal.book(PolyGlueDate(2025, 1, 2), Result.failure('loud'));
   check(booked.isSuccess && booked.value.single.day == PolyGlueDate(2025, 1, 2) && booked.value.single.start.microsecondsSinceEpoch == BigInt.from(-5), 'Results carry a success value both ways');

@@ -150,7 +150,6 @@ def test_web_results_cross_as_ok_objects(tmp_path):
         ("record Photo { data: optional<DataRef>; }\n", "", "buffers"),
         ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"),
         ("interface Thing +cpp { size(): int32; }\nrecord Holder { thing: Thing; }\n", "", "interface references inside records"),
-        ("record Blob { data: optional<bytes>; }\n", "", "optional bytes and optional floating-point record fields"),
         ("record Sizes { values: list<int32> = [1]; }\n", "", "record field defaults that are not compile-time constants"),
         ("callback Done(value: int32): void;\ninterface Worker +cpp { run(done: Done): void; }\n", "", "callbacks"),
         ("interface Thing +cpp +dart { static count(): int32; size(): int32; }\n", "", "static operations on an interface Dart implements"),
