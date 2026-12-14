@@ -240,8 +240,19 @@ def polyglue_take_{{ stream.stream }}(subscription: polyglue_reference.Token) ->
 def polyglue_offer_{{ stream.stream }}(producer: polyglue_reference.Token, item: {{ profile.type_hint(stream.stream_element) }}) -> int:
     words: list[int] = [0] * {{ profile.width(stream.stream_element) }}
     values: list[bytes | None] = [None] * {{ profile.width(stream.stream_element) if profile.slots(stream.stream_element) else 0 }}
+{% if stream.stream_element.interface %}
+    # The item is lent for the offer, and the stream retains its own reference.
+    exchange = polyglue_exchange.Exchange(polyglue_native().release)
+
+    try:
+{{ profile.encode(stream.stream_element, "item", "0") | indent(8, first=true) }}
+        return int(polyglue_native().{{ "offer_" ~ stream.stream }}(producer, words, values))
+    finally:
+        exchange.close()
+{% else %}
 {{ profile.encode(stream.stream_element, "item", "0") | indent(4, first=true) }}
     return int(polyglue_native().{{ "offer_" ~ stream.stream }}(producer, words, values))
+{% endif %}
 {% endif %}
 {% endfor %}
 {% for packed in plan.record_lists + plan.keyed %}

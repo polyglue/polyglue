@@ -1,7 +1,9 @@
 import asyncio
 from collections.abc import AsyncIterator
 
-from atelier.api import Point, Potter
+from atelier.api import Point, Potter, Studio, Tool
+from atelier_pencil import PythonPencil
+from polyglue_support.data import PolyGlueData
 from polyglue_support.error import PolyGlueError
 from polyglue_support.status import PolyGlueStatus
 
@@ -23,6 +25,14 @@ class PythonPotter(Potter):
     async def broken(self) -> AsyncIterator[int]:
         yield 1
         raise PolyGlueError(PolyGlueStatus.INVALID_STATE, "The pot broke")
+
+    async def tools(self) -> AsyncIterator[Tool]:
+        yield PythonPencil()
+        yield Studio.ruler()
+
+    async def frames(self) -> AsyncIterator[PolyGlueData]:
+        for content in (b"ab", b"cde"):
+            yield PolyGlueData.copy(content)
 
     async def endless(self) -> AsyncIterator[int]:
         value = 1

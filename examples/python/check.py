@@ -508,6 +508,8 @@ class AtelierChecks:
             await asyncio.sleep(0.001)
 
         Check.require(PythonPotter.stopped, "Cancelling a stream closes the Python generator that produces it")
+        Check.require(await asyncio.to_thread(Studio.tool_names) == "pencil,ruler", "C++ reads Python and C++ references a Python generator yields")
+        Check.require(await asyncio.to_thread(Studio.frame_sizes) == 5, "C++ reads shared buffers a Python generator yields")
         ServiceRegistry.clear(Potter)
 
     # Python iterates C++ streams with async for, one item at a time, and a stream closed early stops its producer.
@@ -540,6 +542,9 @@ class AtelierChecks:
         Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: pieces.subscribe(), "A closed stream cannot subscribe again")
         unused = kiln.names()
         unused.release()
+
+        Check.require([tool.name() async for tool in kiln.rulers(2)] == ["ruler", "ruler"], "A stream of interface references keeps each C++ object")
+        Check.require([frame.to_bytes() async for frame in kiln.frames(3)] == [b"\x00", b"\x01\x01", b"\x02\x02\x02"], "A stream of DataRef items shares each buffer")
 
     # C++ reads and writes shared bytes in place, so a call copies nothing, and only filling and reading them from Python copies.
     @staticmethod

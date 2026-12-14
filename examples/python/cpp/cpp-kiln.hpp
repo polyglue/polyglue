@@ -1,10 +1,12 @@
 #ifndef ATELIER_CPP_KILN_HPP
 #define ATELIER_CPP_KILN_HPP
 
+#include <atelier.hpp>
 #include <atomic>
 #include <cstdint>
-#include <atelier.hpp>
+#include <memory>
 #include <mutex>
+#include <polyglue/data-ref.hpp>
 #include <string>
 #include <thread>
 #include <utility>
@@ -17,6 +19,8 @@ class CppKiln final : public Kiln::Provider {
    public:
     using Fired = decltype(std::declval<Kiln::Provider&>().fire(0));
     using Names = decltype(std::declval<Kiln::Provider&>().names());
+    using Rulers = decltype(std::declval<Kiln::Provider&>().rulers(0));
+    using Frames = decltype(std::declval<Kiln::Provider&>().frames(0));
     using Cracked = decltype(std::declval<Kiln::Provider&>().cracked());
 
     CppKiln() = default;
@@ -59,6 +63,42 @@ class CppKiln final : public Kiln::Provider {
         start([producer = std::move(producer)]() mutable {
             for (const auto* name : {"vase", "", "\xc3\x89t\xc3\xa9"}) {
                 (void)producer.send(std::string(name));
+            }
+
+            (void)producer.end();
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+    // Each item is a reference to a new C++ ruler, which the reader keeps.
+    Rulers rulers(std::int32_t count) override {
+        auto [producer, source] = Rulers::create(2);
+        // clang-format off
+        start([count, producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < count; ++index) {
+                if (producer.send(std::make_shared<CppRuler>()) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+    // Each item owns its own shared bytes, filled with its index.
+    Frames frames(std::int32_t count) override {
+        auto [producer, source] = Frames::create(2);
+        // clang-format off
+        start([count, producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < count; ++index) {
+                const std::vector<std::uint8_t> bytes(static_cast<std::size_t>(index + 1), static_cast<std::uint8_t>(index));
+
+                if (producer.send(polyglue::DataRef::copy(bytes)) != polyglue::Status::Ok) {
+                    return;
+                }
             }
 
             (void)producer.end();

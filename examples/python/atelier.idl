@@ -72,6 +72,8 @@ interface Potter +python {
     names(): Stream<string>;
     broken(): Stream<int32>;
     endless(): Stream<int64>;
+    tools(): Stream<Tool>;
+    frames(): Stream<DataRef>;
 }
 
 /// A kiln implemented in C++. Its worker threads fire pieces and stream them out as Python asks for them.
@@ -83,6 +85,8 @@ interface Kiln +cpp {
     names(): Stream<string>;
     cracked(): Stream<int32>;
     async glaze(count: int32): Stream<int32>;
+    rulers(count: int32): Stream<Tool>;
+    frames(count: int32): Stream<DataRef>;
 }
 
 /// A darkroom implemented in C++. It reads and writes the shared bytes Python lends in place and keeps a shared photo.
@@ -262,6 +266,8 @@ interface Studio +cpp {
     static throwPots(): string;
     static dropPot(): int32;
     static sample(): int64;
+    static toolNames(): string;
+    static frameSizes(): int64;
     static mail(letter: string): string;
     static widen(mat: Mat): Mat;
     static mats(tones: list<Tone>): list<Mat>;

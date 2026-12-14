@@ -132,13 +132,8 @@ class PythonProfile:
             if operation.cpp_name in RESERVED_MEMBERS:
                 raise SemanticError("PYTHON_NAME_COLLISION", f"{interface.cpp_name}.{operation.cpp_name} collides with a member of the generated Python proxy. Rename it with @python.name", self.span)
 
-            element = operation.result.stream_element
-
-            # A stream item is copied out of its event before the event is cleared, and a Python implementation would need a stream producer.
-            if element is not None and (element.captures_providers or element.buffer):
-                raise self.unsupported(f"Python streams of interface references or buffers, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented yet")
-
-            if element is not None and interface.callback:
+            # A Python callback is a plain function, so it has no event loop to run the pump of a stream it returns.
+            if operation.result.stream_element is not None and interface.callback:
                 raise self.unsupported(f"Python callbacks that return a stream are not implemented yet: {interface.cpp_name}")
 
             self.check_buffers(interface, operation)

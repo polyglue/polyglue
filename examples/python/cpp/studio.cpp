@@ -236,6 +236,30 @@ int64_t atelier::Studio::sample() {
     return first.value_or(0) + second.value_or(0);
 }
 
+// Joins the names of the tools the Python potter streams, which are Python and C++ objects.
+std::string atelier::Studio::toolNames() {
+    auto tools = polyglue::ServiceRegistry::get<Potter>()->tools().subscribe();
+    std::string names;
+
+    while (const auto tool = tools.next()) {
+        names += (names.empty() ? "" : ",") + (*tool)->name();
+    }
+
+    return names;
+}
+
+// Adds the sizes of the shared buffers the Python potter streams.
+int64_t atelier::Studio::frameSizes() {
+    auto frames = polyglue::ServiceRegistry::get<Potter>()->frames().subscribe();
+    int64_t total = 0;
+
+    while (const auto frame = frames.next()) {
+        total += static_cast<int64_t>(frame->size());
+    }
+
+    return total;
+}
+
 // Posts a letter through the postman service, or reports the status and message of a failed creation.
 std::string atelier::Studio::mail(std::string letter) {
     try {

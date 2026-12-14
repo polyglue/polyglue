@@ -96,6 +96,8 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert '    def pieces(self, count: int) -> "collections.abc.AsyncIterable[Point]": ...\n' in bindings and "from polyglue_support import stream_producer as polyglue_stream_producer\n" in bindings
     assert "words[0 : 0 + 4] = polyglue_stream_producer.StreamProducer.produce(loop, result, polyglue_offer_atelier_stream_point)" in bindings
     assert '{"offer_atelier_stream_point", Module::offerAtelierStreamPoint, METH_VARARGS, nullptr},' in extension
+    # A reference or DataRef item is retained before its event is cleared, so Python owns its own reference.
+    assert "polyglue_provider_retain(taken.value, &retained)" in extension and "polyglue_data_retain(taken.value, &retained)" in extension
 
     # A business result is the Success or Failure support value, even inside a record or a list.
     assert "from polyglue_support import success as polyglue_success\n" in bindings and "from polyglue_support import failure as polyglue_failure\n" in bindings
@@ -159,7 +161,6 @@ def test_python_package_cannot_take_the_name_of_the_app_binary(tmp_path):
     [
         ("interface Animal +cpp { name(): string; } interface Dog : Animal +python { bark(): string; }", "NATIVE_UNSUPPORTED", "Python can implement Dog only when it can also implement every interface it inherits"),
         ("interface Clock +cpp { release(): void; }", "PYTHON_NAME_COLLISION", "Clock.release collides with a member of the generated Python proxy"),
-        ("interface Hook +python { run(): void; } interface Feed +cpp { hooks(): Stream<Hook>; }", "NATIVE_UNSUPPORTED", "Python streams of interface references or buffers, as Feed.hooks returns, are not implemented yet"),
         ("callback Ticks(): Stream<int32>;", "NATIVE_UNSUPPORTED", "Python callbacks that return a stream are not implemented yet: Ticks"),
         ("interface Scanner +python { scan(photo: DataView): void; }", "NATIVE_UNSUPPORTED", "Python cannot implement Scanner.scan, because receiving a buffer in Python is not implemented. Mark the interface with the language that implements it"),
         ("interface Scanner +cpp { async scan(photo: DataRef): void; }", "NATIVE_UNSUPPORTED", "Python passes buffers only in synchronous operations, and Scanner.scan is async"),

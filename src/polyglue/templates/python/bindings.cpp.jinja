@@ -155,7 +155,7 @@ class Module {
             kind = taken.kind;
             terminal = taken.status;
             const auto write = [&]() noexcept -> ::polyglue::Status {
-{{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false) | trim | indent(16, first=true) }}
+{{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false, retain=element.interface or element.data_ref) | trim | indent(16, first=true) }}
                 return ::polyglue::Status::Ok;
             };
             status = kind == ::polyglue::abi::streamItem ? write() : ::polyglue::Status::Ok;

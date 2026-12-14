@@ -313,6 +313,15 @@ ServiceRegistry.set(Potter, PythonPotter())
 thrown = await asyncio.to_thread(Studio.throw_pots)
 ```
 
+A stream can also carry interface references and `PolyGlueData` buffers in both directions. Each item holds its own reference, so you can keep an item after the loop moves on.
+
+🐍 **Python · Read Rulers and Frames**
+
+```python
+names = [tool.name() async for tool in kiln.rulers(2)]
+frames = [frame.to_bytes() async for frame in kiln.frames(3)]
+```
+
 ## Share Buffers
 
 `DataView`, `MutableDataView` and `DataRef` map to `polyglue_support.data.PolyGlueData`, which owns one reference to shared native bytes. A call lends the buffer, and C++ reads or writes the bytes in place without a copy. A returned `DataRef` is a new `PolyGlueData` that shares the same bytes.
@@ -416,7 +425,7 @@ async def main() -> None:
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Streams of interface references or buffers, and callbacks that return a stream.
+- Callbacks that return a stream.
 - Python implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.
 - A list of interface references inside another value, sets and maps of values that hold references, and lists of records that hold them.
 - Weak references.
