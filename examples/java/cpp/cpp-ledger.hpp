@@ -61,6 +61,31 @@ class CppLedger final : public Ledger {
 
     std::shared_ptr<Notifier> relay(std::shared_ptr<Notifier> notifier) override { return notifier; }
 
+    std::int32_t broadcast(std::vector<std::shared_ptr<Notifier>> notifiers, std::string message) override {
+        std::int32_t total = 0;
+
+        for (const auto& notifier : notifiers) {
+            total += notifier->deliver(message);
+        }
+
+        return total;
+    }
+
+    std::vector<std::shared_ptr<Notifier>> rotate(std::vector<std::shared_ptr<Notifier>> notifiers) override {
+        std::ranges::rotate(notifiers, notifiers.begin() + (notifiers.empty() ? 0 : 1));
+        return notifiers;
+    }
+
+    std::vector<std::shared_ptr<Ledger>> branches(std::vector<std::string> owners) override {
+        std::vector<std::shared_ptr<Ledger>> ledgers;
+
+        for (auto& owner : owners) {
+            ledgers.push_back(std::make_shared<CppLedger>(std::move(owner)));
+        }
+
+        return ledgers;
+    }
+
    private:
     std::string storedOwner;
     std::map<std::string, Member> storedMembers;

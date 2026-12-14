@@ -274,6 +274,33 @@ CompletableFuture<HttpResponse> response = HttpClient.shared().fetch("https://ex
 
 [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) checks `create()` and `shared()` on the C++ bank.
 
+## Lists of Interfaces
+
+An operation can take or return a whole `list<T>` of interface references, in both directions. Java receives a read-only `List<T>`, and every reference in it is released like any other.
+
+📄 **IDL · Describe Notifiers and Branches**
+
+```idl
+interface Ledger +cpp {
+    broadcast(notifiers: list<Notifier>, message: string): int32;
+    branches(owners: list<string>): list<Ledger>;
+}
+
+interface Roster +java {
+    order(ledgers: list<Ledger>): list<Ledger>;
+}
+```
+
+☕ **Java · Broadcast to Notifiers and Order Branches**
+
+```java
+int delivered = ledger.broadcast(List.of(email, sms), "all");
+List<Ledger> branches = ledger.branches(List.of("north", "south"));
+Roster roster = ledgers -> List.of(ledgers.get(1), ledgers.get(0));
+```
+
+These snippets come from the [Java example](../../examples/java), where C++ calls each Java notifier, creates the branches and hands a Java roster its own ledgers.
+
 ## Results Inside Values
 
 A result can be a parameter, a record field, a list element, an optional payload or part of an async operation's values, as well as a return value. A `Result<void, E>` succeeds with `PolyGlueResult.success(null)`.
@@ -332,7 +359,7 @@ A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStat
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- Lists, sets and maps that hold interface references or buffers.
+- Lists of interface references inside records, optionals, results and async operations, sets and maps that hold interface references, and containers of buffers.
 - `WeakRef`.
 - Java implementations and callbacks that receive buffers, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
 - Java implementations of async operations that take a `CancellationToken`, because their own future already observes cancellation.

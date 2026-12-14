@@ -145,9 +145,10 @@ final class PolyGlueCodecs {
 {% set width = profile.layout.width(element) %}
 {% set slots = profile.layout.byte_slots(element) | map(attribute=0) | list %}
 {% set slot_array = "new int[] {" ~ (slots | join(", ")) ~ "}" %}
+{% set exchange = ", polyglue.support.PolyGlueExchange polyglueExchange" if list.captures_providers else "" %}
 
-    // A list of records or nested lists packs each element's words and byte slots into one byte slot.
-    static byte[] {{ profile.codec("write", list) }}({{ profile.type(list) }} value, int failure) {
+    // A list of records, nested lists or interfaces packs each element's words and byte slots into one byte slot.
+    static byte[] {{ profile.codec("write", list) }}({{ profile.type(list) }} value, int failure{{ exchange }}) {
         {{ profile.type(list) }} items = polyglue.support.Values.require(value);
         polyglue.support.RecordListWriter writer = new polyglue.support.RecordListWriter(items.size(), {{ slot_array }});
 
@@ -167,7 +168,8 @@ final class PolyGlueCodecs {
         return writer.toByteArray();
     }
 
-    static {{ profile.type(list) }} {{ profile.codec("read", list) }}(byte[] value) {
+    // An element that fails to decode drops the references already adopted, and the collector releases them.
+    static {{ profile.type(list) }} {{ profile.codec("read", list) }}(byte[] value{{ exchange }}) {
         polyglue.support.RecordListReader reader = new polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }});
         java.util.List<{{ profile.boxed(element) }}> items = new java.util.ArrayList<>(reader.count());
 

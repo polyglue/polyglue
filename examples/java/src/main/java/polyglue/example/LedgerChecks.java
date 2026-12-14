@@ -405,6 +405,14 @@ public final class LedgerChecks {
         check(relayed.deliver("x") == 1 && "x".equals(notifier.lastMessage()), "A Java notifier returned by C++ still reaches the Java object");
         check(Checks.verifyNotifier(new JavaNotifier()) == 1, "A static operation passes a Java notifier to C++");
 
+        JavaNotifier second = new JavaNotifier();
+        check(ledger.broadcast(List.of(notifier, second), "all") == 6 && "all".equals(second.lastMessage()), "C++ calls every Java notifier of a list");
+        List<Notifier> rotated = ledger.rotate(List.of(notifier, second));
+        check(rotated.size() == 2 && rotated.get(0).deliver("one") == 3 && "one".equals(second.lastMessage()), "A list of Java notifiers returns from C++ in its new order");
+        List<Ledger> branches = ledger.branches(List.of("north", "south"));
+        check(branches.size() == 2 && branches.get(1).announce(notifier, "hi") == 9 && "south: hi".equals(notifier.lastMessage()), "A list of C++ ledgers reaches Java");
+        check(Checks.verifyRoster(ledgers -> List.of(ledgers.get(1), ledgers.get(0))) == 1, "A Java implementation receives and returns a list of C++ ledgers");
+
         PolyGlueRuntimeError empty = error(() -> ledger.find(""));
         check(empty.status() == PolyGlueStatus.ProviderFailed && "ledger.Ledger.find".equals(empty.details().operation()) && "A member name is required".equals(empty.details().message()), "A C++ failure reaches Java with the operation and safe message it published");
 

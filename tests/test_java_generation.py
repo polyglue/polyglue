@@ -150,7 +150,7 @@ def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(t
     ("source", "message"),
     [
         ("record Box<T> { value: T; } specialize Box<int32> as IntBox; specialize Box<int32> as Count;", "IntBox and Count cannot name the same instance"),
-        ("interface Shelf +cpp { size(): int32; } interface Store +cpp { load(): list<Shelf>; }", "Java containers of references"),
+        ("interface Shelf +cpp { size(): int32; } record Rack { shelves: list<Shelf>; } interface Store +cpp { load(): Rack; }", "Java containers of references"),
         ("interface Shelf +cpp { size(): int32; } interface Store +cpp { send(values: map<string, Shelf>): void; }", "Java containers of references"),
     ],
 )

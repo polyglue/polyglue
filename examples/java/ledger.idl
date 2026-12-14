@@ -59,6 +59,9 @@ interface Ledger +cpp {
     count(): uint32;
     announce(notifier: Notifier, message: string): int32;
     relay(notifier: Notifier): Notifier;
+    broadcast(notifiers: list<Notifier>, message: string): int32;
+    rotate(notifiers: list<Notifier>): list<Notifier>;
+    branches(owners: list<string>): list<Ledger>;
 }
 
 /// The bank is implemented in C++. Java creates one with create(), reaches the one shared bank with shared() or through its service slot, and awaits its async operations.
@@ -122,6 +125,12 @@ interface Checks +cpp {
     static verifyClock(): int32;
     static ticked(): int64;
     static verifyNotifier(notifier: Notifier): int32;
+    static verifyRoster(roster: Roster): int32;
+}
+
+/// Java implements the roster, and C++ hands it a list of C++ ledgers to put in order.
+interface Roster +java {
+    order(ledgers: list<Ledger>): list<Ledger>;
 }
 
 /// A batch of readings with every array and list kind Java maps.

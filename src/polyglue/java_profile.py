@@ -77,19 +77,20 @@ class JavaProfile(KotlinProfile):
         for interface in plan.interfaces:
             for operation in interface.operations + interface.statics:
                 place = f"{interface.cpp_name}.{operation.cpp_name}"
-                JavaProfile.check_type(operation.result.stream_element or operation.result, place, span)
+                JavaProfile.check_type(operation.result.stream_element or operation.result, place, span, direct=True)
 
                 for argument in operation.arguments:
-                    JavaProfile.check_type(argument.type, place, span)
+                    JavaProfile.check_type(argument.type, place, span, direct=True)
 
     # Java has no type aliases, so a generic instance with a specialize name is the class of that name, such as ProductPage for Page<Product>.
-    # Java passes scalar arrays, lists, sets and maps of values, records and nested containers. A container of references or buffers and other kinds fail before any output.
+    # Java passes scalar arrays, lists, sets and maps of values, records and nested containers, and a list of interfaces as a whole argument or result. Other containers of references or buffers and other kinds fail before any output.
     @staticmethod
-    def check_type(native_type: NativeType, place: str, span: SourceSpan) -> None:
+    def check_type(native_type: NativeType, place: str, span: SourceSpan, *, direct: bool = False) -> None:
         payload = native_type.optional_payload or native_type
         containers = (payload.stream_element, payload.weak_target)
         parts = tuple(part for part in (payload.record_element, payload.map_value) if part is not None)
-        referenced = (parts or payload.set_key is not None) and (payload.captures_providers or payload.captures_buffers)
+        interfaces = direct and native_type.record_element is not None and native_type.record_element.interface
+        referenced = (parts or payload.set_key is not None) and (payload.captures_providers or payload.captures_buffers) and not interfaces
 
         if any(item is not None for item in containers) or referenced:
             raise SemanticError("NATIVE_UNSUPPORTED", f"Java containers of references, streams and weak references, as {place} uses, are not implemented yet", span)
@@ -381,7 +382,7 @@ class JavaProfile(KotlinProfile):
             return f"java.lang.Float.intBitsToFloat((int) {word})" if native_type.float_width == 32 else f"java.lang.Double.longBitsToDouble({word})"
 
         if native_type.array_element is not None or native_type.record_element is not None or native_type.set_key is not None:
-            return f"PolyGlueCodecs.{self.codec('read', native_type)}(polyglue.support.Values.slot({references}, {offset}))"
+            return f"PolyGlueCodecs.{self.codec('read', native_type)}(polyglue.support.Values.slot({references}, {offset}){handles})"
 
         if native_type.list_element is not None:
             decoder = "decodeTextList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "decodeByteList"
@@ -451,7 +452,7 @@ class JavaProfile(KotlinProfile):
             return f"{word} = java.lang.Float.floatToRawIntBits({value}) & 0xFFFFFFFFL;" if native_type.float_width == 32 else f"{word} = java.lang.Double.doubleToRawLongBits({value});"
 
         if native_type.array_element is not None or native_type.record_element is not None or native_type.set_key is not None:
-            return f"{references}[{offset}] = PolyGlueCodecs.{self.codec('write', native_type)}({value}, {failure});"
+            return f"{references}[{offset}] = PolyGlueCodecs.{self.codec('write', native_type)}({value}, {failure}{handles});"
 
         if native_type.list_element is not None:
             encoder = "encodeTextList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "encodeByteList"

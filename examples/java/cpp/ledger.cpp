@@ -8,6 +8,7 @@
 #include "cpp-kitchen.hpp"
 #include "cpp-ledger.hpp"
 #include "cpp-packer.hpp"
+#include "cpp-recorder.hpp"
 #include "cpp-refuge.hpp"
 #include "cpp-statistics.hpp"
 
@@ -87,6 +88,19 @@ std::int64_t app::ledger::Checks::ticked() {
 // A Java notifier passed as an argument answers C++ directly.
 std::int32_t app::ledger::Checks::verifyNotifier(std::shared_ptr<Notifier> notifier) {
     return notifier->deliver("direct") == 6 ? 1 : 0;
+}
+
+// C++ hands a Java roster two C++ ledgers and reads them back in the roster's order.
+std::int32_t app::ledger::Checks::verifyRoster(std::shared_ptr<Roster> roster) {
+    const auto ordered = roster->order({std::make_shared<CppLedger>("north"), std::make_shared<CppLedger>("south")});
+
+    if (ordered.size() != 2) {
+        return 0;
+    }
+
+    auto recorder = std::make_shared<CppRecorder>();
+    ordered.front()->announce(recorder, "first");
+    return recorder->last() == "south: first" ? 1 : 0;
 }
 
 // C++ reads the business results a Java cashier returns: a value, a typed error and a success without a value.
