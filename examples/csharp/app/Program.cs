@@ -142,7 +142,7 @@ public static class Program
         Expect.True(wire is Method.Wire { Value: { Cents: 4, Currency: "EUR" } }, "A string case turns into a record case");
         Expect.True(Ledger.SwitchMethod(wire) is Method.Cash && Ledger.SwitchMethod(new Method.Cash()) == new Method.Card("4111"), "An empty case crosses, and cases compare by value");
 
-        var run = Ledger.Rotate(new Counter.Staffed(new CSharpTeller()));
+        var run = Ledger.Rotate(new Counter.Staffed(new CounterTeller()));
         Expect.True(run is Counter.Run { Value.Window: 4 } booth && booth.Value.Teller.Greet("Ana") == "Olá, Ana", "A variant case holds a record with a C# reference");
         Expect.True(Ledger.Rotate(run) is Counter.Staffed staffed && staffed.Value.Greet("Rui") == "Olá, Rui" && Ledger.Rotate(new Counter.Closed()) is Counter.Closed, "Variant cases with references cross both ways");
 

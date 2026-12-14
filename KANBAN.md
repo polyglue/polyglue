@@ -5974,6 +5974,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: C# passes variant cases that hold an interface reference or a record that holds one, in both directions. The C# ledger rotates a staffed counter and a booth through C++.
 - **Progress:** 2026-12-14: The native glue now releases the owner tokens a C# implementation transfers for references inside lists in its result, which it leaked before.
 - **Progress:** 2026-12-14: C# passes and receives references to an interface with async operations that it implements, as direct arguments and results. The C# example passes a C# exchange to C++, which awaits it and returns it.
 - **Finished:** 2026-12-08
