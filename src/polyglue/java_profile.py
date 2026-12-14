@@ -58,7 +58,6 @@ RESERVED_MEMBERS = {"clone", "equals", "finalize", "getClass", "hashCode", "noti
 # Java shares the JNI glue, the word layout and the binding names of the Kotlin backend, so both reach the same C ABI the same way. Java renders its own public types, codecs and bindings.
 class JavaProfile(KotlinProfile):
     language = "java"
-    produces_streams = False
     async_streams = False
 
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: "Mapping[tuple[str, ...], JavaProfile] | None" = None, header: str | None = None) -> None:
@@ -473,6 +472,10 @@ class JavaProfile(KotlinProfile):
         # A Java caller lends its token for the call, and the runtime retains it when the operation keeps observing. A DataRef or view is lent the same way, and native code retains a DataRef it keeps. The call's exchange holds the owner of these words until the call returns.
         if native_type.cancellation or native_type.buffer:
             return f"polyglue.support.Values.writeReference(polyglue.support.Values.require({value}).borrow(), {words}, {offset});"
+
+        # A Java implementation's publisher feeds a new native stream, whose source ticket native code takes over.
+        if native_type.stream_element is not None:
+            return f"polyglue.support.Values.writeReference(polyglue.support.StreamProducer.produce({value}, PolyGlueStreams::offer{self.stream_index(native_type)}), {words}, {offset});"
 
         # A Java caller lends a lambda for the call, and native code retains it when its parameter keeps it.
         if native_type.callback:

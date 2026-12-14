@@ -2891,7 +2891,7 @@ class CppOrderFeed final : public shop::OrderFeed {
 };
 ```
 
-Kotlin, Swift, C#, JS/TS and Python can implement a stream too. Each returns its own lazy sequence, and PolyGlue reads it only as the reader asks for items. When the reader stops early, the sequence stops too.
+Kotlin, Java, Swift, C#, JS/TS and Python can implement a stream too. Each returns its own lazy sequence, and PolyGlue reads it only as the reader asks for items. When the reader stops early, the sequence stops too.
 
 🤖 **Kotlin · Implement the Order Feed**
 
@@ -2955,7 +2955,20 @@ class PythonOrderFeed(OrderFeed):
             yield index
 ```
 
-C, Objective-C, Java and Dart read streams but cannot implement them yet.
+☕ **Java · Implement the Order Feed**
+
+```java
+public final class JavaOrderFeed implements OrderFeed {
+    @Override
+    public Flow.Publisher<Integer> updates(int count) {
+        return new CountingPublisher<>(count, index -> (int) index, null);
+    }
+}
+```
+
+Java returns any `Flow.Publisher`. `CountingPublisher` here is a small publisher from [examples/java](../examples/java) that publishes items as they are requested.
+
+C, Objective-C and Dart read streams but cannot implement them yet.
 
 🟦 **C++ · Read the Order Updates**
 

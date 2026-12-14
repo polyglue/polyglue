@@ -262,6 +262,14 @@ record Walk {
     rating: optional<int32>;
 }
 
+/// Java implements the breeder, and C++ reads the publishers it returns as streams.
+interface Breeder +java {
+    litter(count: int32): Stream<Walk>;
+    names(): Stream<string>;
+    failing(): Stream<int32>;
+    endless(): Stream<int64>;
+}
+
 /// The kennel is implemented in C++, and Java subscribes to its walks and names.
 interface Kennel +cpp {
     static create(): Kennel;
@@ -270,6 +278,9 @@ interface Kennel +cpp {
     walks(count: int32): Stream<Walk>;
     names(): Stream<string>;
     closures(): Stream<int32>;
+    follow(breeder: Breeder): string;
+    trip(breeder: Breeder): int32;
+    sample(breeder: Breeder): int64;
 }
 
 /// A labeled photo that shares its bytes instead of copying them.

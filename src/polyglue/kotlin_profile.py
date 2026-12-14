@@ -29,8 +29,6 @@ TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.t
 class KotlinProfile:
     # The JVM language whose implementations the shared JNI glue binds.
     language = "kotlin"
-    # Whether an implementation in this language can return a stream, which Kotlin produces from a Flow.
-    produces_streams = True
     # Whether a caller in this language receives the stream an async operation returns, which Kotlin does as a suspend function that returns a Flow.
     async_streams = True
 
@@ -331,7 +329,7 @@ class KotlinProfile:
     def held(operation: NativeOperation) -> list[NativeField]:
         return [argument for argument in operation.arguments if argument.type.cancellation or argument.type.buffer or argument.type.captures_buffers]
 
-    # A JVM caller collects a stream an operation returns, item by item, and a Kotlin implementation produces one from a Flow. Java receives streams only from synchronous operations, and no JVM implementation returns one from an async operation yet.
+    # A JVM caller collects a stream an operation returns, item by item, and a JVM implementation produces one from a Flow or a Flow.Publisher. Java receives streams only from synchronous operations, and no JVM implementation returns one from an async operation yet.
     def check_streams(self, plan: NativePlan, span: SourceSpan) -> None:
         language = self.language.capitalize()
 
@@ -346,13 +344,10 @@ class KotlinProfile:
                 if operation.async_contract and interface.implementable_in(self.language) and operation in interface.operations:
                     raise SemanticError("NATIVE_UNSUPPORTED", f"{language} cannot implement {interface.cpp_name}.{operation.cpp_name}, because returning a stream from an async operation in {language} is not implemented. Mark the interface with the language that implements it", span)
 
-                if interface.implementable_in(self.language) and operation in interface.operations and not self.produces_streams:
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"{language} cannot implement {interface.cpp_name}.{operation.cpp_name}, because producing a stream from {language} is not implemented. Mark the interface with the language that implements it", span)
-
                 if operation.result.stream_element.captures_providers:
                     raise SemanticError("NATIVE_UNSUPPORTED", f"{language} streams of interface references, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
 
-    # The stream types a Kotlin implementation returns, which each get an offer function that hands one item to the native stream.
+    # The stream types a JVM implementation returns, which each get an offer function that hands one item to the native stream.
     def produced_streams(self, plan: NativePlan) -> set[str]:
         return {operation.result.stream for interface in plan.interfaces if interface.implementable_in(self.language) for operation in interface.operations if operation.result.stream_element is not None}
 

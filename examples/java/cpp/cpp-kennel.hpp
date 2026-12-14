@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <thread>
@@ -75,6 +76,46 @@ class CppKennel final : public Kennel {
         auto [producer, source] = Closures::create();
         (void)producer.end(polyglue::Status::ProviderFailed);
         return std::move(source);
+    }
+
+    // Reads the walks and names a Java publisher produces, in order.
+    std::string follow(std::shared_ptr<Breeder> breeder) override {
+        auto litter = breeder->litter(3).subscribe();
+        auto names = breeder->names().subscribe();
+        std::string followed;
+
+        while (const auto walk = litter.next()) {
+            followed += walk->dog + ":" + std::to_string(walk->minutes) + ",";
+        }
+
+        while (const auto name = names.next()) {
+            followed += "[" + *name + "]";
+        }
+
+        return followed;
+    }
+
+    // Returns the status of a Java publisher that fails after one item.
+    std::int32_t trip(std::shared_ptr<Breeder> breeder) override {
+        auto failing = breeder->failing().subscribe();
+
+        try {
+            while (failing.next()) {
+            }
+
+            return 0;
+        } catch (const polyglue::RuntimeError& error) {
+            return static_cast<std::int32_t>(error.status());
+        }
+    }
+
+    // Reads two items of an endless Java publisher, then cancels it.
+    std::int64_t sample(std::shared_ptr<Breeder> breeder) override {
+        auto endless = breeder->endless().subscribe();
+        const auto first = endless.next();
+        const auto second = endless.next();
+        endless.cancel();
+        return first.value_or(0) + second.value_or(0);
     }
 
    private:

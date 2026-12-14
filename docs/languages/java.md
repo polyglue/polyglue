@@ -160,6 +160,19 @@ private static final class JavaNotifier implements Notifier {
 int answer = ledger.announce(new JavaNotifier(), "hi");
 ```
 
+### Send a Stream
+
+A Java implementation returns any `Flow.Publisher<T>` for a `Stream<T>`. PolyGlue subscribes once and requests one item at a time, only after C++ took the previous one. When C++ cancels, PolyGlue cancels the subscription. A publisher that calls `onError` with a `PolyGlueRuntimeError` ends the stream with its status, and any other error ends it with `ProviderFailed`. This code comes from [examples/java](../../examples/java), where `CountingPublisher` publishes items as they are requested.
+
+☕ **Java · Send Walks as a Stream**
+
+```java
+@Override
+public Flow.Publisher<Walk> litter(int count) {
+    return new CountingPublisher<>(count, index -> new Walk("pup " + index, (int) index, List.of(), null), null);
+}
+```
+
 ## Service slots
 
 Every interface has one service slot that every language shares. Reach it through the interface class.
@@ -292,7 +305,7 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - Lists, sets and maps that hold interface references or buffers.
 - `WeakRef`.
 - Java implementations and callbacks that receive buffers, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
-- Java implementations of operations that return streams, and streams from async operations.
+- Streams from async operations.
 - Java implementations of async operations that take a `CancellationToken`, because their own future already observes cancellation.
 - References to interfaces with async operations that Java implements. An interface Java only calls crosses as a reference.
 

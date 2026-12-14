@@ -289,6 +289,18 @@ public final class LedgerChecks {
         Collector<Walk> again = new Collector<Walk>(Integer.MAX_VALUE);
         endless.subscribe(again);
         check(again.await().failure() instanceof PolyGlueRuntimeError stale && stale.status() == PolyGlueStatus.StaleHandle, "A publisher accepts one subscriber");
+
+        JavaBreeder breeder = new JavaBreeder();
+        check(kennel.follow(breeder).equals("pup 0:0,pup 1:1,pup 2:2,[Rex][][\u00c9t\u00e9]"), "C++ reads the items of Java publishers in order");
+        check(kennel.trip(breeder) == PolyGlueStatus.InvalidState.code(), "A publisher that fails ends the stream with its status");
+        check(kennel.sample(breeder) == 3L, "C++ reads the first items of an endless Java publisher");
+        long stopping = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+
+        while (!breeder.stopped() && System.nanoTime() < stopping) {
+            Thread.sleep(10);
+        }
+
+        check(breeder.stopped(), "Cancelling a stream cancels the Java publisher");
     }
 
     // C++ reads and writes the bytes Java lends without a copy, keeps a shared reference, returns new storage and carries a DataRef inside a record.

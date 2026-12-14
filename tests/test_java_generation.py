@@ -331,7 +331,7 @@ def test_java_generates_cancellation_tokens(tmp_path):
     assert "final polyglue.support.CancellationToken cancellation = polyglue.support.CancellationToken.lease(polyglueInput, 0);" in triage
 
 
-# A stream result is a Flow.Publisher whose take function decodes each item, and the shared JNI glue copies text items from the event's view. A Java implementation cannot produce a stream yet, and Java does not receive one from an async operation.
+# A stream result is a Flow.Publisher whose take function decodes each item, and the shared JNI glue copies text items from the event's view. A Java implementation returns a Flow.Publisher, which feeds a new native stream, and Java does not receive a stream from an async operation.
 def test_java_generates_stream_publishers(tmp_path):
     source = "record Walk { dog: string; } interface Kennel +cpp { walks(): Stream<Walk>; names(): Stream<string>; }"
     output, _ = generate(tmp_path, source)
@@ -343,8 +343,10 @@ def test_java_generates_stream_publishers(tmp_path):
     assert "static java.util.concurrent.Flow.Publisher<java.lang.String> publisher1(long[] source) {" in streams and "private static native int nativeTake1(long[] subscription, int[] event, long[] words, byte[][] bytes);" in streams
     assert "outputValues.write(0, taken.value);" in glue
 
-    with pytest.raises(SemanticError, match="Java cannot implement Kennel.walks, because producing a stream from Java is not implemented"):
-        generate(tmp_path / "implemented", "record Walk { dog: string; } interface Kennel +java { walks(): Stream<Walk>; }")
+    implemented, _ = generate(tmp_path / "implemented", "record Walk { dog: string; } interface Breeder +java { litter(): Stream<Walk>; }")
+    offers = (implemented / "java/app/ledger/PolyGlueStreams.java").read_text(encoding="utf-8")
+    assert "polyglue.support.StreamProducer.produce(polyglueValue, PolyGlueStreams::offer0), polyglueOutput, 0);" in (implemented / "java/app/ledger/BreederBinding.java").read_text(encoding="utf-8")
+    assert "static int offer0(long[] producer, Walk item) {" in offers and "private static native int nativeOffer0(long[] producer, long[] words, byte[][] bytes);" in offers
 
     with pytest.raises(SemanticError, match="Java collects streams that Kennel.later returns only from a synchronous operation"):
         generate(tmp_path / "async", "interface Kennel +cpp { async later(): Stream<int32>; }")
