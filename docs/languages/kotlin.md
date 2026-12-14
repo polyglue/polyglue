@@ -414,7 +414,7 @@ interface Walker +kotlin {
 ```kotlin
 val regrouped = shelter.regroup(Pack(dogs, null, PolyGlueResult.Failure(Refusal.Closed)))
 
-override fun gather(pack: Pack): Pack = Pack(listOf(KotlinDog("pup")) + pack.dogs, pack.dogs, PolyGlueResult.Success(pack.dogs.reversed()))
+override fun gather(pack: Pack): Pack = Pack(listOf<Dog>(KotlinPup()) + pack.dogs, pack.dogs, PolyGlueResult.Success(pack.dogs.reversed()))
 ```
 
 ### Sets and maps

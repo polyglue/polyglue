@@ -146,7 +146,9 @@ Future<void> main() async {
 
     final firstStart = PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('-9223372036854775808'));
     final lengths = [PolyGlueDuration.fromNanoseconds(BigInt.from(-7)), PolyGlueDuration.fromNanoseconds(BigInt.one)];
-    final agenda = Agenda([PolyGlueDate(1, 1, 1), PolyGlueDate(9999, 12, 31)], [firstStart], lengths, [low, high, low], [{'oak'}, <String>{}], [{'oak': 2}, <String, int>{}]);
+    final oak = {'oak'};
+  final oakTable = {'oak': 2};
+  final agenda = Agenda([PolyGlueDate(1, 1, 1), PolyGlueDate(9999, 12, 31)], [firstStart], lengths, [low, high, low], [oak, <String>{}], [oakTable, <String, int>{}]);
     final planned = studio.plan(agenda);
     final orderedValues = planned.days.first == PolyGlueDate(9999, 12, 31) && planned.lengths.first == lengths.last && planned.ids.length == 3;
     check(orderedValues && planned.groups.first.isEmpty && planned.tables.last['oak'] == 2, 'Lists of dates, instants, durations, uuid values, sets and maps keep every element in order');
