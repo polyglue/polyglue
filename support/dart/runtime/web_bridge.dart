@@ -86,6 +86,18 @@ final class WebBridge {
     return _calls.callMethod<JSAny>('bigints'.toJS, <JSAny?>[for (final value in values) value.toString().toJS].toJS, signed.toJS);
   }
 
+  /// A set crosses as a JavaScript Set built from its items.
+  JSAny set(JSArray<JSAny?> items) => _calls.callMethod<JSAny>('set'.toJS, items);
+
+  /// A map crosses as a JavaScript Map built from its keys and values in turn.
+  JSAny map(JSArray<JSAny?> pairs) => _calls.callMethod<JSAny>('map'.toJS, pairs);
+
+  /// The items of a JavaScript Set, in its order.
+  List<JSAny?> items(JSAny? set) => _calls.callMethod<JSArray<JSAny?>>('items'.toJS, set).toDart;
+
+  /// The keys and values of a JavaScript Map, in its order.
+  List<(JSAny?, JSAny?)> entries(JSAny? map) => [for (final entry in _calls.callMethod<JSArray<JSArray<JSAny?>>>('items'.toJS, map).toDart) (entry.toDart[0], entry.toDart[1])];
+
   List<BigInt> dartBigInts(JSAny? values) => [for (final text in _calls.callMethod<JSArray<JSString>>('texts'.toJS, values).toDart) BigInt.parse(text.toDart)];
 
   /// Reports a Dart implementation's failure to the JavaScript bridge, so the caller receives its status and details.

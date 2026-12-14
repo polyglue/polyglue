@@ -71,8 +71,8 @@ def test_web_values_convert_every_scalar_through_its_exact_javascript_form(tmp_p
     assert "export 'src/constants.dart';" in (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
 
 
-def test_web_lists_cross_as_arrays_and_scalar_arrays_as_typed_arrays(tmp_path):
-    source = "record Tag { name: string; }\ninterface Shelf +cpp { static make(): Shelf; sort(tags: list<Tag>, sizes: array<int32>, open: array<bool>, ids: array<int64>, groups: list<list<int32>>, notes: list<optional<string>>): array<uint64>; weights(): array<float32>; switches(): array<bool>; tags(): list<Tag>; }\n"
+def test_web_collections_cross_as_javascript_arrays_typed_arrays_sets_and_maps(tmp_path):
+    source = "record Tag { name: string; }\ninterface Shelf +cpp { static make(): Shelf; sort(tags: list<Tag>, sizes: array<int32>, open: array<bool>, ids: array<int64>, groups: list<list<int32>>, notes: list<optional<string>>): array<uint64>; weights(): array<float32>; switches(): array<bool>; tags(): list<Tag>; names(): set<string>; index(names: set<string>, counts: map<string, int64>): map<int32, list<Tag>>; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
     shelf = (tmp_path / "dart/dart/lib/src/web/demo_shelf.dart").read_text(encoding="utf-8")
 
@@ -86,6 +86,9 @@ def test_web_lists_cross_as_arrays_and_scalar_arrays_as_typed_arrays(tmp_path):
     assert "return Float32List.fromList((result as JSFloat32Array).toDart);" in shelf
     assert "return [for (final flag1 in (result as JSUint8Array).toDart) flag1 != 0];" in shelf
     assert "return [for (final item1 in (result as JSArray<JSAny?>).toDart) polyglueWebReadTag(bridge, item1 as JSObject)];" in shelf
+    assert "{for (final item1 in bridge.items(result)) (item1 as JSString).toDart}" in shelf
+    assert "[bridge.set(<JSAny?>[for (final item1 in names) item1.toJS].toJS), bridge.map(<JSAny?>[for (final entry1 in counts.entries) ...[entry1.key.toJS, bridge.bigint(entry1.value)]].toJS)]" in shelf
+    assert "return {for (final (key1, value1) in bridge.entries(result)) (key1 as JSNumber).toDartInt: [for (final item2 in (value1 as JSArray<JSAny?>).toDart) polyglueWebReadTag(bridge, item2 as JSObject)]};" in shelf
 
 
 def test_a_record_without_checked_scalars_skips_the_scalar_helpers(tmp_path):

@@ -359,7 +359,7 @@ Run an example from the repository root with `sh examples/flutter/login/check.sh
 
 ## Dart Web
 
-Set `targets.dart.web: true` and the package also gets a Web implementation. It reaches the same WASM core as JavaScript through the generated JavaScript bundle, so Dart Web, JavaScript and C++ share one instance and one set of service slots. The package entry picks the native or the Web files through conditional exports, so a library that uses only the generated API compiles for both. `int64` and `uint64` stay `BigInt` and never pass through a JavaScript `Number`. Lists keep the Dart Native types, such as `List<Entry>` and `Int32List`, and cross as JavaScript arrays and typed arrays.
+Set `targets.dart.web: true` and the package also gets a Web implementation. It reaches the same WASM core as JavaScript through the generated JavaScript bundle, so Dart Web, JavaScript and C++ share one instance and one set of service slots. The package entry picks the native or the Web files through conditional exports, so a library that uses only the generated API compiles for both. `int64` and `uint64` stay `BigInt` and never pass through a JavaScript `Number`. Lists, sets and maps keep the Dart Native types, such as `List<Entry>`, `Int32List` and `Map<String, BigInt>`, and cross as JavaScript arrays, typed arrays, `Set` and `Map` values.
 
 📄 **YAML · Declare the Journal for the Web**
 
@@ -1422,7 +1422,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 - Retained and one-shot callbacks received by a Dart implementation.
-- In Dart Web: interface inheritance, sets, maps, variants, `Result`, dates and times, uuid values, callbacks, streams, buffers, cancellation tokens, weak references, generic records, specialize aliases, imports from other modules, interface references inside records, optional `bytes` and floating-point record fields, async operations implemented in Dart and static operations on an interface Dart implements. Each fails at generation time.
+- In Dart Web: interface inheritance, variants, `Result`, dates and times, uuid values, callbacks, streams, buffers, cancellation tokens, weak references, generic records, specialize aliases, imports from other modules, interface references inside records, optional `bytes` and floating-point record fields, async operations implemented in Dart and static operations on an interface Dart implements. Each fails at generation time.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
 
 ## Next steps

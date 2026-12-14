@@ -14,7 +14,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 # The value kinds Dart Web does not carry yet, with the name its diagnostic uses.
-UNSUPPORTED = (("result_arguments", "Result"), ("set_key", "sets and maps"), ("variant", "variants"), ("temporal", "dates and times"), ("uuid", "uuid values"), ("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
+UNSUPPORTED = (("result_arguments", "Result"), ("variant", "variants"), ("temporal", "dates and times"), ("uuid", "uuid values"), ("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
 
 
 class DartWebProfile:
@@ -81,10 +81,8 @@ class DartWebProfile:
         if payload.generic:
             self.reject("generic records")
 
-        element = DartWebProfile.element(payload)
-
-        if element is not None:
-            self.value(element)
+        for child in DartWebProfile.children(payload):
+            self.value(child)
 
     # The element of a list, which crosses as a JavaScript array, or of a scalar array, which crosses as a typed array.
     @staticmethod
@@ -96,12 +94,17 @@ class DartWebProfile:
     def sequence(native_type: NativeType) -> bool:
         return native_type.identity[0] == "list" or native_type.list_element is not None or native_type.record_element is not None
 
+    # The types a collection holds: the element of a list or array, the key of a set, and the key and value of a map.
+    @staticmethod
+    def children(native_type: NativeType) -> list[NativeType]:
+        element = DartWebProfile.element(native_type)
+        return [child for child in (element, native_type.set_key, native_type.map_value) if child is not None]
+
     # Every value a type holds, so the declarations of nested records and enums are imported.
     @staticmethod
     def leaves(native_type: NativeType) -> list[NativeType]:
         payload = native_type.optional_payload or native_type
-        element = DartWebProfile.element(payload)
-        return [payload] if element is None else [payload, *DartWebProfile.leaves(element)]
+        return [payload, *(leaf for child in DartWebProfile.children(payload) for leaf in DartWebProfile.leaves(child))]
 
     def reject(self, name: str) -> None:
         raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web does not support {name} yet", self.span)
@@ -176,6 +179,14 @@ class DartWebProfile:
             present = f"present{depth + 1}"
             return f"switch ({value}) {{ final {present}? => {self.to_js(native_type.optional_payload, present, depth + 1)}, null => null }}"
 
+        if native_type.map_value is not None and native_type.set_key is not None:
+            entry = f"entry{depth + 1}"
+            return f"bridge.map(<JSAny?>[for (final {entry} in {value}.entries) ...[{self.to_js(native_type.set_key, entry + '.key', depth + 1)}, {self.to_js(native_type.map_value, entry + '.value', depth + 1)}]].toJS)"
+
+        if native_type.set_key is not None:
+            item = f"item{depth + 1}"
+            return f"bridge.set(<JSAny?>[for (final {item} in {value}) {self.to_js(native_type.set_key, item, depth + 1)}].toJS)"
+
         element = DartWebProfile.element(native_type)
 
         if element is not None and DartWebProfile.sequence(native_type):
@@ -209,6 +220,15 @@ class DartWebProfile:
     def from_js(self, native_type: NativeType, value: str, depth: int = 0) -> str:
         if native_type.optional_payload is not None:
             return f"{value} == null ? null : {self.from_js(native_type.optional_payload, value, depth)}"
+
+        if native_type.map_value is not None and native_type.set_key is not None:
+            key = f"key{depth + 1}"
+            entry = f"value{depth + 1}"
+            return f"{{for (final ({key}, {entry}) in bridge.entries({value})) {self.from_js(native_type.set_key, key, depth + 1)}: {self.from_js(native_type.map_value, entry, depth + 1)}}}"
+
+        if native_type.set_key is not None:
+            item = f"item{depth + 1}"
+            return f"{{for (final {item} in bridge.items({value})) {self.from_js(native_type.set_key, item, depth + 1)}}}"
 
         element = DartWebProfile.element(native_type)
 

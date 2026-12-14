@@ -4,9 +4,11 @@
 #include <cstdint>
 #include <journal.hpp>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/bool-array.hpp>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -65,6 +67,17 @@ class CppJournal final : public Journal {
 
     std::vector<uint64_t> scales() override {
         return {std::numeric_limits<uint64_t>::max(), 0};
+    }
+
+    std::map<std::string, std::set<int64_t>> index(std::set<std::string> tags, std::map<std::string, int64_t> counts, std::map<int32_t, std::vector<Tone>> shelves) override {
+        std::map<std::string, std::set<int64_t>> seen;
+
+        for (const auto& tag : tags) {
+            seen[tag] = {counts[tag], static_cast<int64_t>(shelves.size())};
+        }
+
+        seen["loud"] = {static_cast<int64_t>(shelves[1].size()), std::numeric_limits<int64_t>::min()};
+        return seen;
     }
 
    private:

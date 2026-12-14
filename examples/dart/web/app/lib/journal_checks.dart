@@ -58,6 +58,9 @@ Future<void> verifyJournal() async {
   final pair = [2, 3];
   final measured = journal.measure(sizes, weights, ids, [true, false], [single, pair], ['a', null]);
   check(measured == '3:6|3|-9223372036854775808|10|12|a|-', 'Scalar arrays, nested lists and optional elements reach C++');
+  final tones = [Tone.Loud, Tone.Plain];
+  final indexed = journal.index({'trip'}, {'trip': BigInt.from(4)}, {1: tones});
+  check(indexed.length == 2 && indexed['trip']!.containsAll([BigInt.from(4), BigInt.one]) && indexed['loud']!.contains(BigInt.parse('-9223372036854775808')), 'Sets and maps cross as JavaScript Set and Map values');
   final scales = journal.scales();
   check(scales.length == 2 && scales[0] == BigInt.parse('18446744073709551615') && scales[1] == BigInt.zero, 'An unsigned 64-bit array stays exact');
 

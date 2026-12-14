@@ -46,6 +46,8 @@ interface Journal +cpp {
     measure(sizes: array<int32>, weights: array<float64>, ids: array<int64>, open: array<bool>, groups: list<list<int32>>, tags: list<optional<string>>): string;
     /// Returns both ends of the unsigned 64-bit range.
     scales(): array<uint64>;
+    /// Counts the entries of each tag and returns the tags it saw with each count.
+    index(tags: set<string>, counts: map<string, int64>, shelves: map<int32, list<Tone>>): map<string, set<int64>>;
 }
 
 /// Counts entries asynchronously. The page creates one with create(), or reaches the one shared archive with shared().
