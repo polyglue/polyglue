@@ -150,6 +150,14 @@ def test_web_records_read_defaulted_fields_as_supplied_values(tmp_path):
     assert "Plan(days: _polyglueFields.FieldValue([for (final item1 in (bridge.field(value, 'days') as JSArray<JSAny?>).toDart) (item1 as JSNumber).toDartInt]), budget: _polyglueFields.FieldValue(bridge.dartBigInt(bridge.field(value, 'budget'))));" in plan
 
 
+def test_web_interfaces_dart_implements_declare_the_static_operations_cpp_answers(tmp_path):
+    source = "interface Clock +cpp +dart { static async sync(offset: int32): int64; now(): int64; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    clock = (tmp_path / "dart/dart/lib/src/web/demo_clock.dart").read_text(encoding="utf-8")
+
+    assert "abstract interface class Clock {\n    static Future<BigInt> sync(int offset) => polyglueWebStaticClockSync(offset);\n\n    BigInt now();\n}" in clock
+
+
 def test_web_results_cross_as_ok_objects(tmp_path):
     source = "interface Desk +cpp { static make(): Desk; book(ticket: Result<int32, string>): Result<void, date>; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
@@ -168,7 +176,6 @@ def test_web_results_cross_as_ok_objects(tmp_path):
         ("record Photo { data: optional<DataRef>; }\n", "", "buffers"),
         ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"),
         ("callback Done(value: int32): void;\ninterface Worker +cpp { run(done: Done): void; }\n", "", "callbacks"),
-        ("interface Thing +cpp +dart { static count(): int32; size(): int32; }\n", "", "static operations on an interface Dart implements"),
         ("interface Waiter +dart { async wait(): int32; }\n", "", "async operations implemented in Dart"),
     ],
 )

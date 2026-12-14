@@ -19,6 +19,10 @@ std::shared_ptr<app::journal::Archive> app::journal::Archive::shared() {
     return instance;
 }
 
+std::string app::journal::Clock::zone() {
+    return "UTC";
+}
+
 int32_t app::journal::Archive::opened() {
     return CppArchive::opened();
 }

@@ -58,6 +58,8 @@ interface Reader +cpp +dart +js {
 
 /// A clock shared by every layer of the page through a service slot.
 interface Clock +cpp +dart +js {
+    /// The time zone every clock reports, answered by C++.
+    static zone(): string;
     now(): int64;
 }
 
