@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, keyed_codec, read_value, release_value, write_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, keyed_codec, read_value, release_decoded, release_value, write_value %}
 {% from "kotlin/operation-codecs.cpp.jinja" import decode_arguments, send_arguments %}
 {% macro consume(operation, receiver) %}
 {% set fields = profile.layout.fields(operation.arguments) %}
@@ -128,21 +128,11 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg i
         const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
         const auto released = static_cast<::polyglue::Status>(polyglue_provider_release(value));
         return submitted != ::polyglue::Status::Ok ? submitted : released;
-{% elif operation.result.record_element and operation.result.captures_providers %}
-
-        // Kotlin transferred an owner token for each reference in its list, and the caller retains what it keeps during submit.
-        const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
-
-        for (std::uint64_t index = 0; index < value.count; ++index) {
-            polyglue_provider_release(value.items[index]);
-        }
-
-        return submitted;
 {% elif operation.result.captures_providers %}
 
         // Kotlin transferred owner tokens for the references in its result, and the caller retains what it keeps during submit.
         const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
-        JniBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(value);
+{{ release_decoded(operation.result, "value") | trim | indent(8, first=true) }}
         return submitted;
 {% else %}
         return static_cast<::polyglue::Status>(submit(resultCookie, value));

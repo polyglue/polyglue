@@ -83,14 +83,14 @@ class JavaProfile(KotlinProfile):
                     JavaProfile.check_type(argument.type, place, span)
 
     # Java has no type aliases, so a generic instance with a specialize name is the class of that name, such as ProductPage for Page<Product>.
-    # Java passes scalar arrays, lists, sets and maps of values, records and nested containers, and lists of interfaces. Other containers of references or buffers and other kinds fail before any output.
+    # Java passes scalar arrays, lists, sets and maps of values, records and nested containers, and lists of interfaces and of records that hold them. Sets and maps of references, containers of buffers and other kinds fail before any output.
     @staticmethod
     def check_type(native_type: NativeType, place: str, span: SourceSpan) -> None:
         payload = native_type.optional_payload or native_type
         containers = (payload.stream_element, payload.weak_target)
         parts = tuple(part for part in (payload.record_element, payload.map_value) if part is not None)
-        interfaces = payload.record_element is not None and payload.record_element.interface
-        referenced = (parts or payload.set_key is not None) and (payload.captures_providers or payload.captures_buffers) and not interfaces
+        keyed = payload.map_value is not None or payload.set_key is not None
+        referenced = (keyed and payload.captures_providers) or (bool(parts or keyed) and payload.captures_buffers)
 
         if any(item is not None for item in containers) or referenced:
             raise SemanticError("NATIVE_UNSUPPORTED", f"Java containers of references, streams and weak references, as {place} uses, are not implemented yet", span)

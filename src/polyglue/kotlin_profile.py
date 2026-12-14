@@ -105,7 +105,6 @@ class KotlinProfile:
         self.layout = KotlinWordLayout(self.merged, span, "KOTLIN")
         self.element_layouts = self.list_element_layouts(self.merged, span)
         self.nested_keyed = self.element_keyed(self.merged)
-        self.check_reference_lists(self.merged, span)
 
         if any(keyed.captures_providers for keyed in plan.keyed):
             raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin maps whose values hold interface references are not implemented", span)
@@ -262,35 +261,6 @@ class KotlinProfile:
     @staticmethod
     def uses_words(parts: tuple[NativeType, ...]) -> bool:
         return any(not (part.value_kind or part.array_element is not None or part.list_element is not None or part.set_key is not None or part.record_element is not None) for part in parts)
-
-    # Lists of interface references cross anywhere a value does, while lists of records that hold references are not implemented yet.
-    def check_reference_lists(self, plan: NativePlan, span: SourceSpan) -> None:
-        records = {record.type.c_name: record for record in plan.records}
-
-        def nested(native_type: NativeType) -> bool:
-            if native_type.record_element is not None:
-                return native_type.record_element.captures_providers and not native_type.record_element.interface
-
-            inner = [*native_type.result_arguments]
-
-            if native_type.optional_payload is not None:
-                inner.append(native_type.optional_payload)
-
-            if native_type.record:
-                inner.extend(field.type for field in records[native_type.c_name].fields)
-
-            return any(nested(item) for item in inner)
-
-        def direct(native_type: NativeType) -> bool:
-            element = native_type.record_element
-            return element is not None and element.captures_providers and not element.interface
-
-        operations = [operation for interface in plan.interfaces for operation in interface.operations]
-        values = [field.type for record in plan.records for field in record.fields] + [branch for result in plan.results for branch in result.result_arguments]
-        positions = [item for operation in operations for item in (operation.result, *(argument.type for argument in operation.arguments))]
-
-        if any(nested(item) for item in values) or any(direct(item) for item in positions):
-            raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} lists of records that hold interface references are not implemented", span)
 
     # The internal binding object of an interface is a private helper, so it takes the first free name instead of reserving one the module might use.
     @staticmethod

@@ -246,7 +246,7 @@ shelf = Studio.stock(Shelf(label="top", tool=Studio.ruler(), spare=Studio.brush(
 print(shelf.tool.name())
 ```
 
-A list of interface references crosses as an argument or result of a synchronous operation and inside a record, an optional or a result. It takes any `list` or `tuple` and reads back as a tuple, and each element keeps its own provider.
+A list of interface references, or of records that hold them, crosses as an argument or result of a synchronous operation and inside a record, an optional or a result. It takes any `list` or `tuple` and reads back as a tuple, and each element keeps its own provider.
 
 🐍 **Python · Rack Tools**
 
@@ -453,7 +453,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Callbacks that return a stream.
 - Python implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.
-- Lists of interface references in async operations, sets and maps of values that hold references, and lists of records that hold them.
+- Lists of interface references in async operations, and sets and maps of values that hold references.
 - Weak references.
 - Async `static` operations.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

@@ -65,14 +65,11 @@ def test_kotlin_lists_of_records_references_and_optionals_cross_as_packed_bytes(
     assert "class WordBridge {" in shim
     assert "polyglue::jni::RecordLists::read<demo_tag>(references, index, snapshot, invalid, 5, slots.data(), slots.size(), read, value.items, value.count)" in shim
     assert "const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.items[at], &token));" in shim
-    assert "polyglue_provider_release(value.items[index]);" in shim
+    assert "polyglue_provider_release(value.items[index0]);" in shim
     assert shim.count("RecordLists::write(") >= 2
 
 
-@pytest.mark.parametrize(
-    ("source", "message"),
-    [("record Point { x: int32; } interface Service { run(): list<list<Point>>; }", "Kotlin lists whose elements contain lists"), ("interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { badges(): list<Badge>; }", "Kotlin lists of records that hold interface references")],
-)
+@pytest.mark.parametrize(("source", "message"), [("record Point { x: int32; } interface Service { run(): list<list<Point>>; }", "Kotlin lists whose elements contain lists")])
 def test_kotlin_rejects_lists_it_cannot_release_or_unpack(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message):
         module(tmp_path, source).validate("kotlin")

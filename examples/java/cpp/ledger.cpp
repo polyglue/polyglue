@@ -128,6 +128,20 @@ std::int32_t app::ledger::Checks::verifyClerk(std::shared_ptr<Clerk> clerk) {
     return spoken == 4 && recorder->last() == "picked" ? 1 : 0;
 }
 
+// C++ hands a Java usher a row with one C++ recorder and reads back the seats and spares the usher returns.
+std::int32_t app::ledger::Checks::verifyUsher(std::shared_ptr<Usher> usher) {
+    auto recorder = std::make_shared<CppRecorder>();
+    const auto seated = usher->seat(Row{{Seat{recorder, "cpp"}}, std::nullopt});
+
+    if (seated.seats.size() != 2 || !seated.spare.has_value() || seated.spare->size() != 1 || seated.seats.front().name != "java") {
+        return 0;
+    }
+
+    const auto spoken = seated.seats.front().notifier->deliver("java");
+    seated.spare->front().notifier->deliver("spare");
+    return spoken == 4 && recorder->last() == "spare" ? 1 : 0;
+}
+
 // C++ reads the business results a Java cashier returns: a value, a typed error and a success without a value.
 std::int32_t app::ledger::Checks::verifyCashier(std::shared_ptr<Cashier> cashier) {
     const auto charged = cashier->charge(Payment{Payment::Points{40}});

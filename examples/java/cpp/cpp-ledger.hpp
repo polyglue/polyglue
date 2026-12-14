@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "cpp-recorder.hpp"
+
 namespace app::ledger {
 
 // Keeps members by name and answers the Java checks.
@@ -83,6 +85,20 @@ class CppLedger final : public Ledger {
         auto picked = desk.notifiers.empty() ? Picked::failure(Decline::Blocked) : Picked::success({desk.notifiers.front()});
         std::ranges::reverse(desk.notifiers);
         return Desk{std::move(desk.notifiers), std::move(spare), std::move(picked)};
+    }
+
+    // Reverses the seats and adds one for a C++ recorder, so a list of records carries both lent and new references.
+    std::vector<Seat> seats(std::vector<Seat> seats) override {
+        std::ranges::reverse(seats);
+        seats.push_back(Seat{std::make_shared<CppRecorder>(), "cpp"});
+        return seats;
+    }
+
+    // The seats reverse, and a row without spares keeps its seats as spares.
+    Row row(Row row) override {
+        auto spare = row.spare.has_value() ? std::nullopt : std::optional(row.seats);
+        std::ranges::reverse(row.seats);
+        return Row{std::move(row.seats), std::move(spare)};
     }
 
     std::vector<std::shared_ptr<Ledger>> branches(std::vector<std::string> owners) override {

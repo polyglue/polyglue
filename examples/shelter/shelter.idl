@@ -52,6 +52,17 @@ record Pack {
     picked: Result<list<Dog>, Refusal>;
 }
 
+/// A collar ties a dog to a tag, so lists of records that hold interface references cross directly and inside another record.
+record Collar {
+    dog: Dog;
+    tag: string;
+}
+
+record Leash {
+    collars: list<Collar>;
+    spare: optional<list<Collar>>;
+}
+
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
 interface Walker +kotlin {
     visits(count: int32): Stream<Visit>;
@@ -62,6 +73,7 @@ interface Walker +kotlin {
     photos(): Stream<DataRef>;
     judge(verdict: Verdict, done: Result<void, Visit>): Verdict;
     gather(pack: Pack): Pack;
+    tie(leash: Leash): Leash;
 }
 
 interface Shelter +cpp {
@@ -80,6 +92,9 @@ interface Shelter +cpp {
     ask(walker: Walker, verdict: Verdict): Verdict;
     regroup(pack: Pack): Pack;
     herd(walker: Walker, pack: Pack): Pack;
+    collars(collars: list<Collar>): list<Collar>;
+    leash(leash: Leash): Leash;
+    walkLeash(walker: Walker): string;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;
     follow(walker: Walker): int32;

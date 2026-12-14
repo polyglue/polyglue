@@ -293,7 +293,7 @@ CompletableFuture<HttpResponse> response = HttpClient.shared().fetch("https://ex
 
 ## Lists of Interfaces
 
-An operation can take or return a `list<T>` of interface references in both directions, as a whole value or inside a record, an optional or a result. Java receives a read-only `List<T>`, and every reference in it is released like any other. A Java implementation can return a reference it received, even several times, and keeps using it afterwards.
+An operation can take or return a `list<T>` of interface references, or of records that hold them, in both directions, as a whole value or inside a record, an optional or a result. Java receives a read-only `List<T>`, and every reference in it is released like any other. A Java implementation can return a reference it received, even several times, and keeps using it afterwards.
 
 📄 **IDL · Describe Notifiers and Branches**
 
@@ -389,7 +389,7 @@ A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStat
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- Lists of records that hold interface references, lists of interfaces in async operations, sets and maps that hold interface references, and containers of buffers.
+- Lists of interfaces in async operations, sets and maps that hold interface references, and containers of buffers.
 - `WeakRef`.
 - Java implementations and callbacks that receive buffers, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
 - Async `static` operations.

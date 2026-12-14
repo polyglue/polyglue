@@ -171,14 +171,13 @@ class PythonProfile:
         if keyword.iskeyword(name):
             raise SemanticError("PYTHON_NAME_COLLISION", f"{name} is a Python keyword. Rename it with @python.name", self.span)
 
-    # A packed list, set or map crosses as one byte value. A list of interface references crosses anywhere a value does, whose glue retains or releases each element, and any other packed value that holds references is not implemented yet.
+    # A packed list, set or map crosses as one byte value. A list of interface references or of records that hold them crosses anywhere a value does, whose glue retains or releases each reference, and a set or map that holds references is not implemented yet.
     def check_value(self, native_type: NativeType) -> None:
         for item in PythonProfile.nested_types(native_type):
-            parts = [part for part in (item.record_element, item.set_key, item.map_value) if part is not None]
-            whole = item.record_element is not None and bool(item.record_element.interface)
+            parts = [part for part in (item.set_key, item.map_value) if part is not None]
 
-            if not whole and any(part.captures_providers for part in parts):
-                raise self.unsupported("Python lists of records, sets and maps of values that hold interface references are not implemented yet")
+            if any(part.captures_providers for part in parts):
+                raise self.unsupported("Python sets and maps of values that hold interface references are not implemented yet")
 
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", message, self.span)

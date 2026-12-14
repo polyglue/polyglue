@@ -5,7 +5,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
+import polyglue.example.shelter.Collar
 import polyglue.example.shelter.Dog
+import polyglue.example.shelter.Leash
 import polyglue.example.shelter.Pack
 import polyglue.example.shelter.Resident
 import polyglue.example.shelter.Shelter
@@ -35,6 +37,9 @@ internal class KotlinWalker : Walker {
 
     // A new Kotlin pup leads the pack, the dogs become the spares, and the reversed dogs are picked.
     override fun gather(pack: Pack): Pack = Pack(listOf<Dog>(KotlinPup()) + pack.dogs, pack.dogs, PolyGlueResult.Success(pack.dogs.reversed()))
+
+    // A new collar for a Kotlin pup leads the leash, and the collars it received become the spares.
+    override fun tie(leash: Leash): Leash = Leash(listOf(Collar(KotlinPup(), "blue")) + leash.collars, leash.collars)
 
     override fun failing(): Flow<Int> = flow {
         emit(1)

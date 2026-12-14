@@ -198,6 +198,44 @@ std::string atelier::Studio::stack(std::shared_ptr<Cupboard> cupboard) {
     return names;
 }
 
+// Reverses the shelves and adds one with a C++ ruler, so a list of records carries both lent and new references.
+std::vector<atelier::Shelf> atelier::Studio::shelves(std::vector<Shelf> shelves) {
+    std::ranges::reverse(shelves);
+    shelves.push_back(Shelf{"cpp", std::make_shared<CppRuler>(), std::make_shared<CppBrush>()});
+    return shelves;
+}
+
+// The shelves reverse, and an aisle without spares keeps its shelves as spares.
+atelier::Aisle atelier::Studio::aisle(Aisle aisle) {
+    auto spare = aisle.spare.has_value() ? std::nullopt : std::optional(aisle.shelves);
+    std::ranges::reverse(aisle.shelves);
+    return Aisle{std::move(aisle.shelves), std::move(spare)};
+}
+
+// Hands a Python steward an aisle with one C++ ruler and joins the labels and tool names of the shelves and spares it returns.
+std::string atelier::Studio::tend(std::shared_ptr<Steward> steward) {
+    const auto arranged = steward->arrange(Aisle{{Shelf{"top", std::make_shared<CppRuler>(), std::nullopt}}, std::nullopt});
+
+    if (!arranged.spare.has_value()) {
+        return "";
+    }
+
+    std::string names;
+
+    for (const auto* shelves : {&arranged.shelves, &arranged.spare.value()}) {
+        std::string group;
+
+        for (const auto& shelf : *shelves) {
+            const auto entry = shelf.label + ":" + shelf.tool->name() + (shelf.spare ? "+" + (*shelf.spare)->paint("dot") : "");
+            group += group.empty() ? entry : "," + entry;
+        }
+
+        names += names.empty() ? group : "|" + group;
+    }
+
+    return names;
+}
+
 atelier::Grip atelier::Studio::grip(bool held) {
     return held ? Grip{Grip::Held{std::make_shared<CppRuler>()}} : Grip{Grip::Empty{}};
 }

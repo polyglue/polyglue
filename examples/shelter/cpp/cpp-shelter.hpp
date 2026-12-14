@@ -164,6 +164,44 @@ class CppShelter final : public Shelter {
         return walker->gather(std::move(pack));
     }
 
+    // Reverses the collars and adds one for a C++ dog, so a list of records carries both lent and new references.
+    std::vector<Collar> collars(std::vector<Collar> collars) override {
+        std::ranges::reverse(collars);
+        collars.push_back(Collar{std::make_shared<CppDog>("bo"), "green"});
+        return collars;
+    }
+
+    // The collars reverse, and a leash without spares keeps its collars as spares.
+    Leash leash(Leash leash) override {
+        auto spare = leash.spare.has_value() ? std::nullopt : std::optional(leash.collars);
+        std::ranges::reverse(leash.collars);
+        return Leash{std::move(leash.collars), std::move(spare)};
+    }
+
+    // Hands a Kotlin walker a leash with one C++ dog and joins the dogs and tags of the collars and spares it returns.
+    std::string walkLeash(std::shared_ptr<Walker> walker) override {
+        const auto tied = walker->tie(Leash{{Collar{std::make_shared<CppDog>("rex"), "red"}}, std::nullopt});
+
+        if (!tied.spare.has_value()) {
+            return "";
+        }
+
+        std::string names;
+
+        for (const auto* collars : {&tied.collars, &tied.spare.value()}) {
+            std::string group;
+
+            for (const auto& collar : *collars) {
+                const auto entry = collar.dog->name() + ":" + collar.tag;
+                group += group.empty() ? entry : "," + entry;
+            }
+
+            names += names.empty() ? group : "|" + group;
+        }
+
+        return names;
+    }
+
     int32_t tally(Page<std::string> names) override {
         int32_t letters = 0;
 

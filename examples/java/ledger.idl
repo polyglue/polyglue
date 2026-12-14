@@ -57,6 +57,17 @@ record Desk {
     picked: Result<list<Notifier>, Decline>;
 }
 
+/// A seat ties a notifier to a name, so lists of records that hold interface references cross directly and inside another record.
+record Seat {
+    notifier: Notifier;
+    name: string;
+}
+
+record Row {
+    seats: list<Seat>;
+    spare: optional<list<Seat>>;
+}
+
 /// The ledger is implemented in C++. Java creates it with a static factory and calls it directly.
 interface Ledger +cpp {
     static create(owner: string): Ledger;
@@ -70,6 +81,8 @@ interface Ledger +cpp {
     rotate(notifiers: list<Notifier>): list<Notifier>;
     branches(owners: list<string>): list<Ledger>;
     reorder(desk: Desk): Desk;
+    seats(seats: list<Seat>): list<Seat>;
+    row(row: Row): Row;
 }
 
 /// The bank is implemented in C++. Java creates one with create(), reaches the one shared bank with shared() or through its service slot, and awaits its async operations.
@@ -136,6 +149,7 @@ interface Checks +cpp {
     static verifyNotifier(notifier: Notifier): int32;
     static verifyRoster(roster: Roster): int32;
     static verifyClerk(clerk: Clerk): int32;
+    static verifyUsher(usher: Usher): int32;
     static delay(clock: Clock, by: duration): duration;
     static relay(clock: Clock): Clock;
 }
@@ -143,6 +157,11 @@ interface Checks +cpp {
 /// Java implements the roster, and C++ hands it a list of C++ ledgers to put in order.
 interface Roster +java {
     order(ledgers: list<Ledger>): list<Ledger>;
+}
+
+/// Java implements the usher, and C++ hands it a row with one seat for a C++ recorder.
+interface Usher +java {
+    seat(row: Row): Row;
 }
 
 /// Java implements the clerk, and C++ hands it a desk of C++ notifiers to arrange.

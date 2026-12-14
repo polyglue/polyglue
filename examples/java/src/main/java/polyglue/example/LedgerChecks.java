@@ -49,6 +49,8 @@ import polyglue.example.ledger.Readings;
 import polyglue.example.ledger.Receipt;
 import polyglue.example.ledger.Refuge;
 import polyglue.example.ledger.Resident;
+import polyglue.example.ledger.Row;
+import polyglue.example.ledger.Seat;
 import polyglue.example.ledger.Sharing;
 import polyglue.example.ledger.Sorter;
 import polyglue.example.ledger.Statistics;
@@ -419,6 +421,11 @@ public final class LedgerChecks {
         check(((PolyGlueResult.Success<List<Notifier>, Decline>) reordered.picked()).value().get(0).deliver("first") == 5 && "first".equals(notifier.lastMessage()), "A list of Java notifiers returns from C++ inside a result");
         Desk blocked = ledger.reorder(new Desk(List.of(), List.of(notifier), PolyGlueResult.success(List.of(second))));
         check(blocked.notifiers().isEmpty() && blocked.spare() == null && blocked.picked().equals(PolyGlueResult.failure(Decline.Blocked)), "An empty desk is blocked and keeps no spares");
+        List<Seat> seats = ledger.seats(List.of(new Seat(notifier, "ana"), new Seat(second, "bo")));
+        check(seats.size() == 3 && "bo".equals(seats.get(0).name()) && seats.get(0).notifier().deliver("seat") == 4 && "seat".equals(second.lastMessage()) && seats.get(2).notifier().deliver("x") == 1, "A list of records with Java and C++ notifiers crosses both ways");
+        Row row = ledger.row(new Row(seats, null));
+        check("cpp".equals(row.seats().get(0).name()) && row.spare().size() == 3 && "bo".equals(row.spare().get(0).name()), "A list of records with notifiers crosses inside a record and an optional");
+        check(Checks.verifyUsher(given -> new Row(List.of(new Seat(new JavaNotifier(), "java"), given.seats().get(0)), given.seats())) == 1, "A Java usher receives a row of C++ notifiers and returns it with its own");
         check(Checks.verifyClerk(desk -> new Desk(List.of(new JavaNotifier(), desk.notifiers().get(0)), desk.notifiers(), PolyGlueResult.success(desk.notifiers()))) == 1, "A Java clerk receives C++ notifiers and returns them with its own inside a record, an optional and a result");
 
         PolyGlueRuntimeError empty = error(() -> ledger.find(""));

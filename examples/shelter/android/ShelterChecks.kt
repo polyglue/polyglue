@@ -14,9 +14,11 @@ import kotlinx.coroutines.withTimeout
 import polyglue.example.shelter.Agenda
 import polyglue.example.shelter.Animal
 import polyglue.example.shelter.Clinic
+import polyglue.example.shelter.Collar
 import polyglue.example.shelter.Dog
 import polyglue.example.shelter.Groomer
 import polyglue.example.shelter.Kennel
+import polyglue.example.shelter.Leash
 import polyglue.example.shelter.Pack
 import polyglue.example.shelter.PageString
 import polyglue.example.shelter.Refusal
@@ -217,6 +219,12 @@ internal object ShelterChecks {
         val herded = shelter.herd(KotlinWalker(), Pack(dogs, null, PolyGlueResult.Failure(Refusal.Closed)))
         val gathered = herded.picked as PolyGlueResult.Success
         check(herded.dogs.map { it.name() } == listOf("pup", "rex", "ace") && herded.spare?.map { it.name() } == listOf("rex", "ace") && gathered.value.map { it.name() } == listOf("ace", "rex"))
+
+        val collars = shelter.collars(listOf(Collar(dogs[0], "red"), Collar(dogs[1], "blue")))
+        check(collars.map { it.dog.name() + ":" + it.tag } == listOf("ace:blue", "rex:red", "bo:green") && collars[2].dog.bark(1) == "woof")
+        val leash = shelter.leash(Leash(collars, null))
+        check(leash.collars.map { it.tag } == listOf("green", "red", "blue") && leash.spare?.map { it.dog.name() } == listOf("ace", "rex", "bo"))
+        check(shelter.walkLeash(KotlinWalker()) == "pup:blue,rex:red|rex:red")
     }
 
     // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.

@@ -23,6 +23,7 @@ from atelier.api import (
     STAMP,
     WELCOME,
     Agenda,
+    Aisle,
     Booking,
     Brush,
     Cabinet,
@@ -53,6 +54,7 @@ from atelier.api import (
     ShapeLabel,
     Sharing,
     Shelf,
+    Steward,
     Store,
     Studio,
     Tool,
@@ -363,6 +365,17 @@ class AtelierChecks:
             def fill(self, cabinet: Cabinet) -> Cabinet:
                 return Cabinet(tools=(PythonTool(), *cabinet.tools), spare=cabinet.tools, picked=Success(tuple(reversed(cabinet.tools))))
 
+        racks = Studio.shelves([Shelf(label="a", tool=PythonTool(), spare=PythonBrush()), Shelf(label="b", tool=ruler, spare=None)])
+        Check.require([shelf.label for shelf in racks] == ["b", "a", "cpp"] and names([shelf.tool for shelf in racks]) == ["ruler", "pencil", "ruler"], "A list of records with references crosses both ways")
+        Check.require(racks[1].spare is not None and racks[1].spare.paint("dot") == "python dot" and racks[2].spare is not None and racks[2].spare.paint("dot") == "sable dot", "Optional references inside a list of records keep their providers")
+        aisle = Studio.aisle(Aisle(shelves=racks, spare=None))
+        Check.require([shelf.label for shelf in aisle.shelves] == ["cpp", "a", "b"] and aisle.spare is not None and [shelf.label for shelf in aisle.spare] == ["b", "a", "cpp"], "A list of records with references crosses inside a record and an optional")
+
+        class PythonSteward(Steward):
+            def arrange(self, aisle: Aisle) -> Aisle:
+                return Aisle(shelves=(Shelf(label="py", tool=PythonTool(), spare=PythonBrush()), *aisle.shelves), spare=aisle.shelves)
+
+        Check.require(Studio.tend(PythonSteward()) == "py:pencil+python dot,top:ruler|top:ruler", "A Python implementation receives records with references in a list and returns them with its own")
         Check.require(Studio.stack(PythonCupboard()) == "pencil,ruler,sable|ruler,sable|sable,ruler", "A Python implementation receives lists of references inside a record and returns them, even twice, with its own")
 
         ServiceRegistry.set(Tool, PythonBrush())

@@ -222,6 +222,17 @@ interface Cupboard +python {
     fill(cabinet: Cabinet): Cabinet;
 }
 
+/// An aisle of shelves, so lists of records that hold references cross directly and inside another record.
+record Aisle {
+    shelves: list<Shelf>;
+    spare: optional<list<Shelf>>;
+}
+
+/// Arranges an aisle, implemented in Python, so lists of records with references cross into Python and back.
+interface Steward +python {
+    arrange(aisle: Aisle): Aisle;
+}
+
 /// A hand either holds a tool or is empty.
 variant Grip {
     Held: Tool;
@@ -285,6 +296,9 @@ interface Studio +cpp {
     static tidy(box: Toolbox): string;
     static shelve(cabinet: Cabinet): Cabinet;
     static stack(cupboard: Cupboard): string;
+    static shelves(shelves: list<Shelf>): list<Shelf>;
+    static aisle(aisle: Aisle): Aisle;
+    static tend(steward: Steward): string;
     static grip(held: bool): Grip;
     static draw(open: bool): Result<Tool, SeatError>;
     static arrange(): string;
