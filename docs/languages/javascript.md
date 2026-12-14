@@ -1017,7 +1017,6 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - A cancellable-start companion for a promise without a declared `CancellationToken`.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
-- Lists of dates, timestamps, durations, uuid values, sets and maps.
 
 ## Next steps
 

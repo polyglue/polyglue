@@ -19,6 +19,10 @@ class PlannerVerification {
         const auto grown = other->grow(Shape{Shape::Point{}});
         const auto kept = other->keep(Holder{Holder::Owner{std::make_shared<CppPlanner>()}});
         const auto empty = other->keep(Holder{Holder::Empty{}});
+        const auto low = ::polyglue::Uuid::parse("00000000-0000-4000-8000-0000000000ff").value();
+        const auto high = ::polyglue::Uuid::parse("ff000000-0000-4000-8000-000000000001").value();
+        const auto agenda = Agenda{{leap, std::chrono::year_month_day{std::chrono::year{9999}, std::chrono::month{12}, std::chrono::day{31}}}, {before}, {std::chrono::nanoseconds{-7}, std::chrono::nanoseconds{8}}, {low, high, low}, {{"oak"}, {}}, {{{"oak", 2}}, {}}};
+        const auto reversed = other->reverse(agenda);
 
         if (next.title != "launch" || next.day != std::chrono::year_month_day{std::chrono::year{2000}, std::chrono::month{3}, std::chrono::day{1}} || next.at.time_since_epoch().count() != 0 || next.length.count() != -6) {
             throw std::runtime_error("next event differs");
@@ -44,6 +48,12 @@ class PlannerVerification {
 
         if (owner == nullptr || owner->value == nullptr || !std::holds_alternative<Shape::Circle>(owner->value->grow(Shape{Shape::Point{}}).value) || !std::holds_alternative<Holder::Empty>(empty.value)) {
             throw std::runtime_error("a planner inside a variant differs");
+        }
+
+        const auto sameLists = reversed.days.front() == agenda.days.back() && reversed.starts == agenda.starts && reversed.lengths.front() == agenda.lengths.back() && reversed.ids == agenda.ids;
+
+        if (!sameLists || reversed.groups.front().empty() || reversed.groups.back() != agenda.groups.front() || !reversed.tables.front().empty() || reversed.tables.back() != agenda.tables.front()) {
+            throw std::runtime_error("a reversed agenda differs");
         }
 
         return 5;

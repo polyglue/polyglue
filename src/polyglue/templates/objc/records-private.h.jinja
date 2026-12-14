@@ -275,6 +275,10 @@ inline {{ element.c_name | cpp_abi }} ObjcConversion<{{ list.c_name | cpp_abi }}
 {% else %}
 {% if element.record %}
     capture.requireObject(value, [{{ profile.name(element) }} class]);
+{% elif element.temporal or element.uuid %}
+    capture.requireObject(value, [{{ profile.type(element) | replace(" *", "") }} class]);
+{% elif element.set_key %}
+    capture.requireObject(value, [{{ "NSDictionary" if element.map_value else "NSSet" }} class]);
 {% else %}
     capture.requireObject(value, [NSArray class]);
 {% endif %}

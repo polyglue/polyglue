@@ -1,6 +1,7 @@
 #ifndef POLYGLUE_EXAMPLE_CPP_STATISTICS_HPP
 #define POLYGLUE_EXAMPLE_CPP_STATISTICS_HPP
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <set>
@@ -73,6 +74,16 @@ class CppStatistics final : public Statistics {
 
     Page<std::string> echoPage(Page<std::string> page) override {
         return page;
+    }
+
+    Agenda reverse(Agenda agenda) override {
+        std::ranges::reverse(agenda.days);
+        std::ranges::reverse(agenda.starts);
+        std::ranges::reverse(agenda.lengths);
+        std::ranges::reverse(agenda.ids);
+        std::ranges::reverse(agenda.groups);
+        std::ranges::reverse(agenda.tables);
+        return agenda;
     }
 
     int32_t countMembers(MemberPage page) override {

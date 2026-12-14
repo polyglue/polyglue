@@ -18,6 +18,8 @@ class CppTimeline final : public Timeline {
     ::polyglue::Uuid newest(std::set<::polyglue::Uuid> ids, ::polyglue::Uuid latest) override;
     Event describe(Event event) override;
     Entry visit(std::shared_ptr<Guest> guest, Event event) override;
+    Agenda reverse(Agenda agenda) override;
+    Agenda consult(std::shared_ptr<Guest> guest, Agenda agenda) override;
 };
 
 }  // namespace objc_timeline::fixture

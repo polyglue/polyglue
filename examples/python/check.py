@@ -22,6 +22,7 @@ from atelier.api import (
     SIZES,
     STAMP,
     WELCOME,
+    Agenda,
     Booking,
     Brush,
     Courier,
@@ -588,6 +589,13 @@ class AtelierChecks:
         Check.rejects(lambda: Studio.postpone(Booking(id=booking_id, day=datetime.datetime(2026, 1, 1), start=start, length=PolyGlueDuration(0), reminder=None)), "A datetime is not a calendar date")
         Check.rejects(lambda: PolyGlueTimestamp.from_datetime(datetime.date(2026, 1, 1)), "A timestamp comes from a datetime")
         Check.require(PolyGlueDuration.from_timedelta(datetime.timedelta(days=-1, microseconds=1)) == PolyGlueDuration(-86_399_999_999_000), "A negative timedelta converts exactly")
+
+        agenda = Agenda(days=[datetime.date(1, 1, 1), datetime.date(9999, 12, 31)], starts=[start, PolyGlueTimestamp(-(1 << 63))], lengths=[PolyGlueDuration(-7)], ids=[booking_id, uuid.UUID(int=0), booking_id], groups=[{"oak"}, set()], tables=[{"oak": 2}, {}])
+        reversed_agenda = Studio.reverse(agenda)
+        Check.require(reversed_agenda.days == (datetime.date(9999, 12, 31), datetime.date(1, 1, 1)) and reversed_agenda.starts == (PolyGlueTimestamp(-(1 << 63)), start) and reversed_agenda.lengths == (PolyGlueDuration(-7),), "Lists of dates, instants and durations keep every value in order")
+        Check.require(reversed_agenda.ids == (booking_id, uuid.UUID(int=0), booking_id), "A list of uuid values keeps duplicates")
+        Check.require(reversed_agenda.groups == (frozenset(), frozenset({"oak"})) and dict(reversed_agenda.tables[1]) == {"oak": 2} and isinstance(reversed_agenda.tables[0], types.MappingProxyType), "Lists of sets and maps keep each element's keys")
+        Check.rejects(lambda: Studio.reverse(dataclasses.replace(agenda, days=[datetime.datetime(2026, 1, 1)])), "A datetime in a list of dates is rejected")
 
         for action, message in ((lambda: PolyGlueTimestamp.from_datetime(datetime.datetime(2026, 1, 1)), "A naive datetime is not an instant"), (lambda: PolyGlueDuration(1_500).to_timedelta(), "A timedelta would round nanoseconds"), (lambda: PolyGlueDuration(1 << 63), "A duration stays in the 64-bit range")):
             try:

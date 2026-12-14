@@ -142,6 +142,16 @@ record Booking {
     reminder: optional<timestamp>;
 }
 
+/// A plan of the studio, which carries lists of dates, times, uuid values, sets and maps.
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
 /// A stocktake of the studio, which carries every collection kind.
 record Inventory {
     samples: array<int32>;
@@ -249,6 +259,7 @@ interface Studio +cpp {
     static alive(): int32;
     static summarize(order: Order): string;
     static postpone(booking: Booking): Booking;
+    static reverse(agenda: Agenda): Agenda;
     static restock(inventory: Inventory): Inventory;
     static reserve(seats: int32): Result<string, SeatError>;
     static settle(outcome: Result<void, string>): string;

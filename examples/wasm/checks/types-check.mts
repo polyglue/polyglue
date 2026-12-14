@@ -1,4 +1,4 @@
-import { Sharing, Book, Account, Denial, Event, Failure, Holder, Bookshelf, AVAILABILITIES, Availability, FLOOR, HEADER, NAMES, Planner, PolyGlue, PolyGlueDate, PolyGlueTimestamp, SMALLEST, ServiceRegistry, Shape, Shelf, Verdict } from "./bundle/checks.mjs";
+import { Agenda, Sharing, Book, Account, Denial, Event, Failure, Holder, Bookshelf, AVAILABILITIES, Availability, FLOOR, HEADER, NAMES, Planner, PolyGlue, PolyGlueDate, PolyGlueTimestamp, SMALLEST, ServiceRegistry, Shape, Shelf, Verdict } from "./bundle/checks.mjs";
 
 // A result is a discriminated union, so TypeScript reaches the value or the error only after checking ok.
 export async function check(): Promise<number> {
@@ -57,7 +57,8 @@ async function planShapes(): Promise<number> {
     const event = new Event("launch", new PolyGlueDate(2000, 2, 29), PolyGlueTimestamp.fromDate(new Date(0)), 5n, Shape.Circle(1.5), { previous: Shape.Point() });
     const next: Event = planner.next(event);
     const shape: Shape = planner.grow(Shape.Badge(new Failure(1, "x")));
-    let total = next.day.year + Number(planner.shift(next.day, next.at, next.length) > 0n);
+    const agenda: Agenda = planner.reverse(new Agenda([next.day], [next.at], [next.length], ["00000000-0000-4000-8000-0000000000ff"], [new Set(["oak"])], [new Map([["oak", 2]])]));
+    let total = next.day.year + Number(planner.shift(next.day, next.at, next.length) > 0n) + agenda.days.length + (agenda.tables[0]?.get("oak") ?? 0);
 
     switch (shape.tag) {
         case "Circle":

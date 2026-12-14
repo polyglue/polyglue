@@ -764,7 +764,6 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 - Swift implementations and closures that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
 - `Result` parameters, and `Result` inside records, lists and optionals.
-- Lists of dates, timestamps, durations, uuid values, sets and maps.
 
 ## Next steps
 

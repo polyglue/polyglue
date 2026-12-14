@@ -109,6 +109,29 @@ static void checkRecords(TimelineTimeline *timeline) {
     CHECK(error == nil && [visited.note isEqualToString:@"1969-12-31 3 -4"]);
 }
 
+// Lists of dates, instants, durations, uuid values, sets and maps keep every element in order in both directions, and a list keeps duplicate ids.
+static void checkAgenda(TimelineTimeline *timeline) {
+    NSError *error = nil;
+    NSUUID *low = [[NSUUID alloc] initWithUUIDString:@"00000000-0000-4000-8000-0000000000ff"];
+    NSUUID *high = [[NSUUID alloc] initWithUUIDString:@"FF000000-0000-4000-8000-000000000001"];
+    NSArray<PolyGlueTimestamp *> *starts = @[[PolyGlueTimestamp timestampWithMicrosecondsSinceEpoch:INT64_MIN], [PolyGlueTimestamp timestampWithMicrosecondsSinceEpoch:0]];
+    NSArray<PolyGlueDuration *> *lengths = @[[PolyGlueDuration durationWithNanoseconds:-7]];
+    TimelineAgenda *agenda = [[TimelineAgenda alloc] initWithDays:@[date(1, 1, 1), date(9999, 12, 31)] starts:starts lengths:lengths ids:@[low, high, low] groups:@[[NSSet setWithObject:@"oak"], [NSSet set]] tables:@[@{@"oak": @2}, @{}]];
+
+    TimelineAgenda *direct = [timeline reverse:agenda error:&error];
+    TimelineAgenda *planned = [timeline consult:[ObjcTimelineGuest new] agenda:agenda error:&error];
+    CHECK(direct != nil && planned != nil && error == nil);
+
+    for (TimelineAgenda *reversed in @[direct, planned]) {
+        CHECK([reversed.days isEqualToArray:@[date(9999, 12, 31), date(1, 1, 1)]] && [reversed.starts isEqualToArray:@[starts[1], starts[0]]] && [reversed.lengths isEqualToArray:lengths]);
+        CHECK([reversed.ids isEqualToArray:@[low, high, low]] && [reversed.groups isEqualToArray:@[[NSSet set], [NSSet setWithObject:@"oak"]]] && [reversed.tables isEqualToArray:@[@{}, @{@"oak": @2}]]);
+    }
+
+    // An element of the wrong class fails at the boundary instead of being read as a date.
+    TimelineAgenda *wrong = [[TimelineAgenda alloc] initWithDays:(NSArray<PolyGlueDate *> *)@[lengths[0]] starts:@[] lengths:@[] ids:@[] groups:@[] tables:@[]];
+    CHECK([timeline reverse:wrong error:&error] == nil && error.code == 1);
+}
+
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
@@ -118,6 +141,7 @@ int main(void) {
         checkDates(timeline);
         checkInstants(timeline);
         checkRecords(timeline);
+        checkAgenda(timeline);
         printf("Objective-C variants and time passed in time zone %s\n", [NSTimeZone localTimeZone].name.UTF8String);
     }
 

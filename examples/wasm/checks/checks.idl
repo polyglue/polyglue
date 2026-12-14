@@ -49,6 +49,15 @@ record Event {
     previous: optional<Shape>;
 }
 
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
 variant Holder {
     Owner: Planner;
     Empty;
@@ -61,6 +70,7 @@ interface Planner +cpp +js {
     shift(day: date, at: timestamp, length: duration): timestamp;
     grow(shape: Shape): Shape;
     keep(holder: Holder): Holder;
+    reverse(agenda: Agenda): Agenda;
 }
 
 record Book {

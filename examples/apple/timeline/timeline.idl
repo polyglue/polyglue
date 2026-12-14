@@ -37,8 +37,18 @@ record Event {
     sharing: Sharing = Sharing.Write;
 }
 
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
 interface Attendee +cpp +swift {
     heard(reply: Reply, day: date): int32;
+    plan(agenda: Agenda): Agenda;
 }
 
 interface Timeline +cpp {
@@ -49,9 +59,11 @@ interface Timeline +cpp {
     next(day: date): date;
     shift(at: timestamp, by: duration): timestamp;
     newest(ids: set<uuid>, id: uuid): uuid;
+    reverse(agenda: Agenda): Agenda;
     history(): list<Reply>;
     first(replies: list<Reply>): optional<Reply>;
     notify(attendee: Attendee, reply: Reply): int32;
+    consult(attendee: Attendee, agenda: Agenda): Agenda;
 }
 
 interface Planner +cpp {

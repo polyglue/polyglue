@@ -1,6 +1,7 @@
 #ifndef POLYGLUE_EXAMPLE_CPP_SHELTER_HPP
 #define POLYGLUE_EXAMPLE_CPP_SHELTER_HPP
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -112,6 +113,16 @@ class CppShelter final : public Shelter {
         }
 
         return VisitPage(std::move(items), count);
+    }
+
+    Agenda reverse(Agenda agenda) override {
+        std::ranges::reverse(agenda.days);
+        std::ranges::reverse(agenda.starts);
+        std::ranges::reverse(agenda.lengths);
+        std::ranges::reverse(agenda.ids);
+        std::ranges::reverse(agenda.groups);
+        std::ranges::reverse(agenda.tables);
+        return agenda;
     }
 
     int32_t tally(Page<std::string> names) override {

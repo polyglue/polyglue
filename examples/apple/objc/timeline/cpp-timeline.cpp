@@ -1,5 +1,6 @@
 #include "cpp-timeline.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -92,6 +93,20 @@ Entry CppTimeline::visit(std::shared_ptr<Guest> guest, Event event) {
     auto entry = event.entry;
     const auto day = event.day;
     return guest->visit(std::move(event), std::move(entry), day);
+}
+
+Agenda CppTimeline::reverse(Agenda agenda) {
+    std::ranges::reverse(agenda.days);
+    std::ranges::reverse(agenda.starts);
+    std::ranges::reverse(agenda.lengths);
+    std::ranges::reverse(agenda.ids);
+    std::ranges::reverse(agenda.groups);
+    std::ranges::reverse(agenda.tables);
+    return agenda;
+}
+
+Agenda CppTimeline::consult(std::shared_ptr<Guest> guest, Agenda agenda) {
+    return guest->plan(std::move(agenda));
 }
 
 }  // namespace objc_timeline::fixture

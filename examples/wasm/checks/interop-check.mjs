@@ -95,6 +95,12 @@ function verifyNativePlanner(api, planner) {
     const { Event, Failure, Holder, PolyGlueDate, PolyGlueError, PolyGlueTimestamp, Shape } = api;
     const leap = new PolyGlueDate(2000, 2, 29);
     const next = planner.next(new Event("launch", leap, -1n, -3n, Shape.Label("go")));
+    const low = "00000000-0000-4000-8000-0000000000ff";
+    const high = "ff000000-0000-4000-8000-000000000001";
+    const reversed = planner.reverse(new api.Agenda([leap, new PolyGlueDate(9999, 12, 31)], [-(2n ** 63n), 1n], [-7n], [low, high, low], [new Set(["oak"]), new Set()], [new Map([["oak", 2]]), new Map()]));
+    check(reversed.days.map((day) => day.toString()).join() === "9999-12-31,2000-02-29" && reversed.starts.join() === `1,${-(2n ** 63n)}` && reversed.lengths.join() === "-7", "lists of dates, instants and durations keep every value in order");
+    check(reversed.ids.join() === [low, high, low].join() && sameSet(reversed.groups[0], []) && sameSet(reversed.groups[1], ["oak"]) && reversed.tables[0].size === 0 && reversed.tables[1].get("oak") === 2, "lists of uuid values, sets and maps keep each element");
+    throws((error) => error instanceof TypeError, () => planner.reverse(new api.Agenda([new Date(0)], [], [], [], [], [])), "a JavaScript Date in a list of dates must be rejected");
     check(next.day.toString() === "2000-03-01" && next.day instanceof PolyGlueDate, "a date differs");
     check(next.at === 0n && next.length === -6n, "a timestamp or duration differs");
     check(next.shape.tag === "Label" && next.shape.value === "go!" && Object.isFrozen(next.shape), "a variant differs");
@@ -130,6 +136,7 @@ function javaScriptPlanner(api) {
         shift: (day, at, length) => at + BigInt(day.epochDays) * 86400000000n + floorDivide(length, 1000n),
         grow: (shape) => grow(api, shape),
         keep: (holder) => holder,
+        reverse: (agenda) => new api.Agenda(agenda.days.toReversed(), agenda.starts.toReversed(), agenda.lengths.toReversed(), agenda.ids.toReversed(), agenda.groups.toReversed(), agenda.tables.toReversed()),
     };
 }
 

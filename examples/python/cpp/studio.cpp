@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <polyglue/cancellation-source.hpp>
@@ -49,6 +50,16 @@ std::string atelier::Studio::summarize(Order order) {
 }
 
 // Moves a booking one day, one microsecond and twice as long, keeps its id and sets the reminder one hour before the start, so Python proves each kind crosses both ways.
+atelier::Agenda atelier::Studio::reverse(Agenda agenda) {
+    std::ranges::reverse(agenda.days);
+    std::ranges::reverse(agenda.starts);
+    std::ranges::reverse(agenda.lengths);
+    std::ranges::reverse(agenda.ids);
+    std::ranges::reverse(agenda.groups);
+    std::ranges::reverse(agenda.tables);
+    return agenda;
+}
+
 atelier::Booking atelier::Studio::postpone(Booking booking) {
     const auto day = std::chrono::sys_days{booking.day} + std::chrono::days{1};
     booking.day = std::chrono::year_month_day{day};

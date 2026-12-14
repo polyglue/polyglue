@@ -3,6 +3,7 @@
 
 #include "timeline.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -57,6 +58,16 @@ class CppTimeline final : public Timeline {
         return *ids.rbegin();
     }
 
+    Agenda reverse(Agenda agenda) override {
+        std::ranges::reverse(agenda.days);
+        std::ranges::reverse(agenda.starts);
+        std::ranges::reverse(agenda.lengths);
+        std::ranges::reverse(agenda.ids);
+        std::ranges::reverse(agenda.groups);
+        std::ranges::reverse(agenda.tables);
+        return agenda;
+    }
+
     std::vector<Reply> history() override {
         return {lookup(1), lookup(2), lookup(3), lookup(4)};
     }
@@ -72,6 +83,10 @@ class CppTimeline final : public Timeline {
     int32_t notify(std::shared_ptr<Attendee> attendee, Reply reply) override {
         const auto day = std::chrono::year_month_day{std::chrono::year{2024}, std::chrono::February, std::chrono::day{29}};
         return attendee->heard(std::move(reply), day);
+    }
+
+    Agenda consult(std::shared_ptr<Attendee> attendee, Agenda agenda) override {
+        return attendee->plan(std::move(agenda));
     }
 };
 

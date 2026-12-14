@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <map>
@@ -63,6 +64,16 @@ app::ledger::Payment app::ledger::Ledger::postpone(Payment payment) {
     payment.reminder = payment.posted - std::chrono::hours{1};
     payment.payees.insert(payment.id);
     return payment;
+}
+
+app::ledger::Agenda app::ledger::Ledger::reverse(Agenda agenda) {
+    std::ranges::reverse(agenda.days);
+    std::ranges::reverse(agenda.starts);
+    std::ranges::reverse(agenda.lengths);
+    std::ranges::reverse(agenda.ids);
+    std::ranges::reverse(agenda.groups);
+    std::ranges::reverse(agenda.tables);
+    return agenda;
 }
 
 // Asks the C# auditor, so a Result crosses from a C# implementation into C++ and on to the C# caller.

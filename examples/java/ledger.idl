@@ -138,6 +138,16 @@ record Inventory {
     shelves: map<string, list<int32>>;
 }
 
+/// A plan with lists of dates, times, uuid values, sets and maps.
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
 /// A page of any item with the number of items in every page.
 record Page<T> {
     items: list<T>;
@@ -160,6 +170,7 @@ interface Statistics +cpp {
     cancel(id: int32): Result<void, string>;
     echoPage(page: Page<string>): Page<string>;
     countMembers(page: MemberPage): int32;
+    reverse(agenda: Agenda): Agenda;
 }
 
 /// The public constants Java reads, with every literal kind it maps.

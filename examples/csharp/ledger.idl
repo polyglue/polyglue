@@ -37,6 +37,16 @@ record Payment {
     payees: set<uuid>;
 }
 
+/// A plan with lists of dates, times, uuid values, sets and maps.
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
 /// How a payment is made: by card number, by a bank transfer of an amount, or in cash.
 variant Method {
     Card: string;
@@ -246,6 +256,7 @@ interface Ledger +cpp {
     static vaultFailure(): string;
     static plan(budget: Budget): Budget;
     static postpone(payment: Payment): Payment;
+    static reverse(agenda: Agenda): Agenda;
     static approve(cents: int64): Result<string, Refusal>;
     static settle(outcome: Result<void, string>): string;
     static review(transfer: Transfer): Transfer;

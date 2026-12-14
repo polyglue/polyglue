@@ -3,6 +3,7 @@
 
 #include <checks.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <string>
 #include <utility>
@@ -42,6 +43,16 @@ class CppPlanner final : public Planner {
 
     Holder keep(Holder holder) override {
         return holder;
+    }
+
+    Agenda reverse(Agenda agenda) override {
+        std::ranges::reverse(agenda.days);
+        std::ranges::reverse(agenda.starts);
+        std::ranges::reverse(agenda.lengths);
+        std::ranges::reverse(agenda.ids);
+        std::ranges::reverse(agenda.groups);
+        std::ranges::reverse(agenda.tables);
+        return agenda;
     }
 };
 

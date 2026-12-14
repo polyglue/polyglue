@@ -1206,26 +1206,15 @@ def test_temporal_types_lower_to_checked_epoch_values(tmp_path):
     assert "demo_event" in plan.checked_types()
 
 
-# A list of dates, times, uuid values, sets or maps packs each element in place for C and C++, and every managed target rejects one at any depth until its own codec exists.
-def test_packed_value_lists_lower_for_native_targets_only(tmp_path):
+# A list of dates, times, uuid values, sets or maps packs each element in place, as a list of records does.
+def test_packed_value_lists_lower_like_record_lists(tmp_path):
     source = "record Week { days: list<date>; ids: optional<list<uuid>>; } interface Calendar { group(rows: list<map<string, int32>>): list<set<int32>>; week(): Week; }"
-    config = project(tmp_path / "plain", source)
-    plan = Compiler.from_file(config).validate("cpp")
-
+    plan = Compiler.from_file(project(tmp_path / "plain", source)).validate("cpp")
     days, ids = (field.type for field in plan.records[0].fields)
 
     assert (days.c_name, days.record_element.temporal) == ("demo_list_date", "date")
     assert ids.optional_payload.record_element.uuid
     assert plan.interfaces[0].operations[0].result.record_element.set_key.c_name == "int32_t"
-
-    for target in ("swift", "python"):
-        with pytest.raises(SemanticError, match="Lists of dates, timestamps, durations, uuid values, sets and maps currently require the C or C\\+\\+ target"):
-            Compiler.from_file(config).validate(target)
-
-    operation = project(tmp_path / "operation", "interface Calendar { stamps(): list<timestamp>; }")
-
-    with pytest.raises(SemanticError, match="Lists of dates"):
-        Compiler.from_file(operation).validate("kotlin")
 
 
 def test_public_constants_render_exact_c_and_cpp_values(tmp_path):

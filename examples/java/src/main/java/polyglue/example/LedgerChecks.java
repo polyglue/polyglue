@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import polyglue.example.ledger.Agenda;
 import polyglue.example.ledger.Animal;
 import polyglue.example.ledger.Bank;
 import polyglue.example.ledger.Cashier;
@@ -75,6 +76,7 @@ public final class LedgerChecks {
             verifyValues();
             verifyCollections();
             verifyKeyed();
+            verifyAgenda();
             verifyConstants();
             verifyVariantsAndResults();
             verifyCallbacks();
@@ -128,6 +130,18 @@ public final class LedgerChecks {
         check(statistics.reversed(List.of("x", "y", "z")).equals(List.of("z", "y", "x")), "A list of text comes back from C++");
         check(Arrays.equals(statistics.shares(List.of(Sharing.Read, Sharing.Audit)), new short[] {255, 255}), "A list of flags crosses and an unsigned array comes back");
         check(status(() -> statistics.echo(new Readings(samples, new boolean[0], new double[0], new long[] {4294967296L}, List.of(), List.of(), List.of(), List.of(), null, List.of(), List.of()))) == PolyGlueStatus.InvalidArgument, "An unsigned element outside its range is rejected");
+    }
+
+    // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.
+    private static void verifyAgenda() {
+        Statistics statistics = Statistics.create();
+        UUID low = UUID.fromString("00000000-0000-4000-8000-0000000000ff");
+        UUID high = UUID.fromString("ff000000-0000-4000-8000-000000000001");
+        Agenda agenda = new Agenda(List.of(LocalDate.of(1, 1, 1), LocalDate.of(9999, 12, 31)), List.of(Instant.ofEpochSecond(0, 1000), Instant.ofEpochSecond(-1)), List.of(Duration.ofNanos(-7)), List.of(low, high, low), List.of(Set.of("oak"), Set.of()), List.of(Map.of("oak", 2), Map.of()));
+        Agenda reversed = statistics.reverse(agenda);
+        check(reversed.days().equals(List.of(LocalDate.of(9999, 12, 31), LocalDate.of(1, 1, 1))) && reversed.starts().equals(List.of(Instant.ofEpochSecond(-1), Instant.ofEpochSecond(0, 1000))) && reversed.lengths().equals(List.of(Duration.ofNanos(-7))), "Lists of dates, instants and durations keep every value in order");
+        check(reversed.ids().equals(List.of(low, high, low)) && reversed.groups().equals(List.of(Set.of(), Set.of("oak"))) && reversed.tables().equals(List.of(Map.of(), Map.of("oak", 2))), "Lists of uuid values, sets and maps keep each element");
+        check(status(() -> statistics.reverse(new Agenda(List.of(LocalDate.of(1, 1, 1)), List.of(Instant.ofEpochSecond(0, 1)), List.of(), List.of(), List.of(), List.of()))) == PolyGlueStatus.PrecisionLoss, "An instant finer than a microsecond in a list is rejected");
     }
 
     // Sets and maps of every key and value kind make a round trip, and native code reads them as its own ordered containers.

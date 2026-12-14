@@ -20,6 +20,15 @@ record Event {
     maybe: list<optional<Tag>>;
 }
 
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
 interface Sorter +dart {
     sort(tags: list<Tag>): list<Tag>;
     flip(shape: Shape, day: date): Shape;
@@ -53,4 +62,5 @@ interface Studio +cpp {
     events(count: int32): list<Event>;
     sortWith(sorter: Sorter, tags: list<Tag>): list<Tag>;
     flipWith(sorter: Sorter, shape: Shape): Shape;
+    plan(agenda: Agenda): Agenda;
 }

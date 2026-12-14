@@ -32,6 +32,15 @@ record Event {
     later: optional<date>;
 }
 
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
 interface Timeline +cpp {
     static create(): Timeline;
     echo(entry: Entry): Entry;
@@ -43,8 +52,11 @@ interface Timeline +cpp {
     newest(ids: set<uuid>, latest: uuid): uuid;
     describe(event: Event): Event;
     visit(guest: Guest, event: Event): Entry;
+    reverse(agenda: Agenda): Agenda;
+    consult(guest: Guest, agenda: Agenda): Agenda;
 }
 
 interface Guest +cpp +objc {
     visit(event: Event, entry: Entry, day: date): Entry;
+    plan(agenda: Agenda): Agenda;
 }

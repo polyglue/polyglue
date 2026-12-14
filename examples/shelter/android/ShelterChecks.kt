@@ -1,12 +1,17 @@
 package polyglue.example
 
 import java.lang.ref.WeakReference
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import polyglue.example.shelter.Agenda
 import polyglue.example.shelter.Animal
 import polyglue.example.shelter.Clinic
 import polyglue.example.shelter.Dog
@@ -102,6 +107,7 @@ internal object ShelterChecks {
         val shelter = Shelter.create()
         verifyInheritance(shelter)
         verifyGenerics(shelter)
+        verifyAgenda(shelter)
         verifyStreams(shelter)
     }
 
@@ -152,6 +158,17 @@ internal object ShelterChecks {
         val page: VisitPage = shelter.visits(2)
         check(page.total == 2 && page.items.map { it.name } == listOf("visit 0", "visit 1") && page.items[1].minutes == 20)
         check(shelter.tally(PageString(listOf("ab", "cde"))) == 5 && shelter.tally(PageString(listOf("x"), 10)) == 11)
+    }
+
+    // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.
+    private fun verifyAgenda(shelter: Shelter) {
+        val low = UUID.fromString("00000000-0000-4000-8000-0000000000ff")
+        val high = UUID.fromString("ff000000-0000-4000-8000-000000000001")
+        val agenda = Agenda(listOf(LocalDate.of(1, 1, 1), LocalDate.of(9999, 12, 31)), listOf(Instant.ofEpochSecond(0, 1000), Instant.ofEpochSecond(-1)), listOf(Duration.ofNanos(-7)), listOf(low, high, low), listOf(setOf("oak"), emptySet()), listOf(mapOf("oak" to 2), emptyMap()))
+        val reversed = shelter.reverse(agenda)
+        check(reversed.days == agenda.days.reversed() && reversed.starts == agenda.starts.reversed() && reversed.lengths == agenda.lengths)
+        check(reversed.ids == listOf(low, high, low) && reversed.groups == listOf(emptySet(), setOf("oak")) && reversed.tables == listOf(emptyMap(), mapOf("oak" to 2)))
+        check(error { shelter.reverse(Agenda(emptyList(), listOf(Instant.ofEpochSecond(0, 1)), emptyList(), emptyList(), emptyList(), emptyList())) }.status == PolyGlueStatus.PrecisionLoss)
     }
 
     // A C++ stream reaches Kotlin as a Flow in order, one requested item at a time. A collector that stops early cancels the producer, and a failed end throws its status.

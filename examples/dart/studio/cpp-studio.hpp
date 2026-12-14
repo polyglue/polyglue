@@ -46,6 +46,16 @@ class CppStudio final : public Studio {
         return *ids.rbegin();
     }
 
+    Agenda plan(Agenda agenda) override {
+        std::ranges::reverse(agenda.days);
+        std::ranges::reverse(agenda.starts);
+        std::ranges::reverse(agenda.lengths);
+        std::ranges::reverse(agenda.ids);
+        std::ranges::reverse(agenda.groups);
+        std::ranges::reverse(agenda.tables);
+        return agenda;
+    }
+
     Event echo(Event event) override {
         return event;
     }

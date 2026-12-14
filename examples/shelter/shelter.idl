@@ -22,6 +22,16 @@ record Page<T> {
 
 specialize Page<Visit> as VisitPage;
 
+/// A plan with lists of dates, times, uuid values, sets and maps.
+record Agenda {
+    days: list<date>;
+    starts: list<timestamp>;
+    lengths: list<duration>;
+    ids: list<uuid>;
+    groups: list<set<string>>;
+    tables: list<map<string, int32>>;
+}
+
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
 interface Walker +kotlin {
     visits(count: int32): Stream<Visit>;
@@ -41,6 +51,7 @@ interface Shelter +cpp {
     isDog(resident: Resident): bool;
     visits(count: int32): VisitPage;
     tally(names: Page<string>): int32;
+    reverse(agenda: Agenda): Agenda;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;
     follow(walker: Walker): int32;

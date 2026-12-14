@@ -48,8 +48,6 @@ from polyglue.variant_body import VariantBody
 REFERENCE_TARGETS = {"c", "cpp"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
 RESULT_VALUE_TARGETS = {"c", "cpp", "csharp", "dart", "python", "wasm"}
-PACKED_VALUE_LIST_TARGETS = {"c", "cpp"}
-PACKED_VALUE_LIST_MESSAGE = "Lists of dates, timestamps, durations, uuid values, sets and maps currently require the C or C++ target"
 # Direct buffers cross on every target. A DataRef nested in a record crosses on the targets in RECORD_BUFFER_TARGETS (section 12).
 RECORD_BUFFER_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "swift"}
 # These targets accept an overload only with an explicit target name on it.
@@ -308,9 +306,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         collect_layouts(layouts, arrays, lists, (field.type for field in fields))
 
         for field in fields:
-            if holds_packed_value_list(field.type) and target not in PACKED_VALUE_LIST_TARGETS:
-                raise unsupported(PACKED_VALUE_LIST_MESSAGE, entries[identity][0].span if identity in entries else source_span)
-
             # A Result field reuses the result codecs of the C ABI. Its layout comes before the record that embeds it.
             if (field.type.result_arguments or nested_result(field.type)) and target not in RESULT_VALUE_TARGETS:
                 raise unsupported("Result record fields currently require the C, C++, C#, Dart, JS/TS or Python target", entries[identity][0].span if identity in entries else source_span)
@@ -724,17 +719,6 @@ def collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[
 
 
 # A result an optional or a list holds, at any depth, as opposed to a result an operation takes or returns directly.
-# A list of dates, times, uuid values, sets or maps packs each element in place, at any depth of a value.
-def holds_packed_value_list(native_type: NativeType) -> bool:
-    element = native_type.record_element
-
-    if element is not None and (element.temporal or element.uuid or element.set_key is not None):
-        return True
-
-    inner = (native_type.optional_payload, element, native_type.set_key, native_type.map_value, native_type.stream_element, *native_type.result_arguments)
-    return any(item is not None and holds_packed_value_list(item) for item in inner)
-
-
 def nested_result(native_type: NativeType) -> bool:
     inner = (native_type.optional_payload, native_type.record_element)
     return any(item is not None and (bool(item.result_arguments) or nested_result(item)) for item in inner)
@@ -836,9 +820,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         if method.asynchronous and target not in REFERENCE_TARGETS and any(not item.interface for item in references):
             raise unsupported("Async operations on the managed targets pass interface references only as direct arguments and results. A reference inside a record, optional or result needs the C or C++ target", method.metadata.span)
-
-        if any(holds_packed_value_list(item) for item in (result, *(argument.type for argument in arguments))) and target not in PACKED_VALUE_LIST_TARGETS:
-            raise unsupported(PACKED_VALUE_LIST_MESSAGE, method.metadata.span)
 
         # A result inside an optional or a list reuses the result codecs of the C ABI.
         if any(nested_result(item) for item in (result, *(argument.type for argument in arguments))) and target not in RESULT_VALUE_TARGETS:

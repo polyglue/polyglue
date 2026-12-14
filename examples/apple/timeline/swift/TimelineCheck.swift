@@ -14,6 +14,10 @@ final class SwiftAttendee: Attendee, Sendable {
 
         return Int32(person.age)
     }
+
+    func plan(agenda: Agenda) throws -> Agenda {
+        Agenda(days: agenda.days.reversed(), starts: agenda.starts.reversed(), lengths: agenda.lengths.reversed(), ids: agenda.ids.reversed(), groups: agenda.groups.reversed(), tables: agenda.tables.reversed())
+    }
 }
 
 @main
@@ -101,6 +105,16 @@ struct TimelineCheck {
         let newest = try timeline.newest(ids: [low, high], id: low)
         precondition(newest == high && newest.uuid.0 == 0xff && newest.uuid.15 == 0x01)
         precondition(UUID(uuidString: "ff000000-0000-4000-8000-00000000000g") == nil)
+
+        // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.
+        let agenda = Agenda(days: [try PolyGlueDate(year: 1, month: 1, day: 1), try PolyGlueDate(year: 9999, month: 12, day: 31)], starts: [PolyGlueTimestamp(microseconds: .min)], lengths: [PolyGlueDuration(nanoseconds: -7), PolyGlueDuration(nanoseconds: .max)], ids: [low, high, low], groups: [["oak"], []], tables: [["oak": 2], [:]])
+        let reversed = try timeline.reverse(agenda: agenda)
+        precondition(reversed.days == agenda.days.reversed() && reversed.starts == agenda.starts && reversed.lengths == agenda.lengths.reversed())
+        precondition(reversed.ids == [low, high, low] && reversed.groups == [[], ["oak"]] && reversed.tables == [[:], ["oak": 2]])
+
+        // C++ hands the same lists to a Swift attendee, and the Swift result crosses back unchanged.
+        let planned = try timeline.consult(attendee: SwiftAttendee(), agenda: agenda)
+        precondition(planned.days == reversed.days && planned.starts == reversed.starts && planned.lengths == reversed.lengths && planned.ids == reversed.ids && planned.groups == reversed.groups && planned.tables == reversed.tables)
 
         let event = Event(day: try PolyGlueDate(year: 2024, month: 3, day: 10), at: PolyGlueTimestamp(microseconds: .min), length: PolyGlueDuration(nanoseconds: .max), reminder: PolyGlueTimestamp(microseconds: .max), reply: .found(Person(name: "Bia", age: 9)), signal: .level(255))
         let copy = try timeline.echo(event: event)

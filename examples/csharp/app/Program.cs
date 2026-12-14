@@ -104,6 +104,11 @@ public static class Program
 
         var early = Ledger.Postpone(new Payment(Guid.Empty, DateOnly.MinValue, new PolyGlueTimestamp(long.MinValue + 3_600_000_000), new PolyGlueDuration(-7), null, new HashSet<Guid>()));
         Expect.True(early.Day == new DateOnly(1, 1, 2) && early.Grace.Nanoseconds == -14 && early.Id == Guid.Empty, "The first day, a negative duration and the empty uuid cross");
+
+        var agenda = new Agenda([DateOnly.MinValue, DateOnly.MaxValue], [new PolyGlueTimestamp(long.MinValue), new PolyGlueTimestamp(1)], [new PolyGlueDuration(-7)], [id, Guid.Empty, id], [new HashSet<string> { "oak" }, new HashSet<string>()], [new Dictionary<string, int> { ["oak"] = 2 }, new Dictionary<string, int>()]);
+        var reversed = Ledger.Reverse(agenda);
+        Expect.True(reversed.Days.SequenceEqual([DateOnly.MaxValue, DateOnly.MinValue]) && reversed.Starts.Select(start => start.Microseconds).SequenceEqual([1L, long.MinValue]) && reversed.Lengths.Single().Nanoseconds == -7, "Lists of dates, instants and durations keep every value in order");
+        Expect.True(reversed.Ids.SequenceEqual([id, Guid.Empty, id]) && reversed.Groups[0].Count == 0 && reversed.Groups[1].SetEquals(["oak"]) && reversed.Tables[0].Count == 0 && reversed.Tables[1]["oak"] == 2, "Lists of uuid values, sets and maps keep each element");
         Expect.True(Math.Abs((PolyGlueTimestamp.Now().ToDateTimeOffset() - DateTimeOffset.UtcNow).TotalSeconds) < 5, "Now reads the clock in whole microseconds");
         Expect.True(Expect.Throws<InvalidOperationException>(() => early.Grace.ToTimeSpan()) is not null && Expect.Throws<ArgumentException>(() => PolyGlueTimestamp.FromDateTimeOffset(DateTimeOffset.UnixEpoch.AddTicks(1))) is not null, "Conversions that would round are rejected");
 
