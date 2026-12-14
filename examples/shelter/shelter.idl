@@ -77,6 +77,9 @@ record Yard {
     runs: map<string, Dog>;
 }
 
+/// Tints a photo in place, given a shared negative, and returns a shared print.
+callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
 /// A Kotlin retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +kotlin {
     measure(photo: DataView): uint32;
@@ -126,6 +129,7 @@ interface Shelter +cpp {
     teams(teams: list<list<Dog>>): list<list<Dog>>;
     walkSpot(walker: Walker): string;
     retouch(retoucher: Retoucher): string;
+    tint(tint: Tint): string;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;
     follow(walker: Walker): int32;

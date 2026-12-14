@@ -20,7 +20,7 @@ internal object {{ profile.binding(interface) }} {
 {% if result_bytes %}
                 val resultBytes = outputBytes ?: return@PolyGlueCallback 2
 {% endif %}
-                {{ profile.encode(invoke.result, "value", "output", 0, "resultBytes" if result_bytes else "null", "2") }}
+                {{ profile.hand_back(invoke.result, "value", "output", 0, "resultBytes" if result_bytes else "null", "2") }}
 {% else %}
                 {{ closure }}
 {% endif %}

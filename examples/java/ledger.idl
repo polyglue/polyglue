@@ -390,6 +390,9 @@ record Snapshot {
     photo: DataRef;
 }
 
+/// Tints a photo in place, given a shared negative, and returns a shared print.
+callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
 /// A Java retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +java {
     measure(photo: DataView): uint32;
@@ -402,6 +405,7 @@ interface Retoucher +java {
 interface Darkroom +cpp {
     static create(): Darkroom;
     static retouch(retoucher: Retoucher): string;
+    static tint(tint: Tint): string;
     checksum(photo: DataView): uint32;
     invert(photo: MutableDataView): void;
     keep(photo: DataRef): void;

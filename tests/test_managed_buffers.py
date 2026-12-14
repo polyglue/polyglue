@@ -78,13 +78,15 @@ def test_kotlin_views_lend_a_data_ref_under_a_scoped_lease_in_the_jni_glue(tmp_p
 
 # A view lent to a JVM implementation ends with its call, so the glue lends it through a loan the runtime revokes, and the implementation borrows it. A DataRef it receives is retained, and one it returns is a new reference the glue releases after the caller retains it.
 def test_kotlin_implementations_borrow_views_retain_data_refs_and_transfer_results(tmp_path):
-    output = generate(tmp_path, "kotlin", "interface Retoucher +kotlin { measure(photo: DataView, scale: int32): uint32; pin(photo: DataRef): void; print(size: int32): DataRef; }")
+    output = generate(tmp_path, "kotlin", "callback Tint(photo: MutableDataView): DataRef; interface Retoucher +kotlin { measure(photo: DataView, scale: int32): uint32; pin(photo: DataRef): void; print(size: int32): DataRef; } interface Darkroom +cpp { tint(tint: Tint): void; }")
     binding = (output / "kotlin/shop/RetoucherBinding.kt").read_text(encoding="utf-8")
+    callback = (output / "kotlin/shop/TintBinding.kt").read_text(encoding="utf-8")
     glue = (output / "shop-kotlin.cpp").read_text(encoding="utf-8")
 
     assert "provider.`measure`(polyglue.support.PolyGlueData.borrowed(input, 0), input[4].toInt())" in binding
     assert "provider.`pin`(polyglue.support.PolyGlueData.retained(input, 0))" in binding
     assert "value.transfer().copyInto(output, 0)" in binding
+    assert "val value = provider(polyglue.support.PolyGlueData.borrowed(input, 0))" in callback and "value.transfer().copyInto(output, 0)" in callback
     assert "const polyglue::detail::DataLoan loan1(arg1);" in glue and "words.data()[0] = polyglue::jni::Values::encode(loan1.owner().origin[0]);" in glue
     assert "const auto released = static_cast<::polyglue::Status>(polyglue_data_release(value));" in glue
 
@@ -100,7 +102,6 @@ def test_kotlin_implementations_borrow_views_retain_data_refs_and_transfer_resul
         ("objc", "interface Sink +objc { async take(data: DataRef): void; }", "Objective-C blocks and async implementations of operations with buffers are not implemented: Sink"),
         ("objc", "record Snapshot { photo: DataRef; } interface Sink +objc { take(snapshot: Snapshot): void; }", "An Objective-C implementation receives a buffer only directly, and Sink nests one in another value"),
         ("objc", "interface Keeper +cpp { keep(data: list<DataRef>): void; }", "Objective-C optionals, results and collections that hold a DataRef are not implemented"),
-        ("kotlin", "callback Visit(data: DataRef): void; interface Walker +cpp { walk(visit: Visit): void; }", "Kotlin callbacks that receive buffers are not implemented: Visit"),
         ("kotlin", "record Snapshot { photo: DataRef; } interface Sink +kotlin { take(snapshot: Snapshot): void; }", "A Kotlin implementation receives a buffer only directly, and Sink nests one in another value"),
         ("kotlin", "interface Loader +cpp { async load(data: DataRef): void; }", "Kotlin async operations with buffers are not implemented"),
         ("kotlin", "interface Keeper +cpp { keep(data: optional<DataRef>): void; }", "Kotlin optionals, results and collections that hold a DataRef are not implemented"),

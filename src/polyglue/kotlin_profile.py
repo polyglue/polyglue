@@ -77,13 +77,8 @@ class KotlinProfile:
             self.check_erasure(interface.cpp_name, interface.operations, span)
             self.check_erasure(interface.cpp_name, interface.statics, span)
 
-            # A synchronous JVM implementation borrows a view for its call and retains a DataRef it receives. A callback that receives buffers is not implemented.
-            buffered = any(item.buffer or item.captures_buffers for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments)))
-
-            if buffered and interface.callback:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} callbacks that receive buffers are not implemented: {interface.cpp_name}", span)
-
-            if interface.implementable_in(self.language) and any(item.captures_buffers and not item.buffer for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
+            # A synchronous JVM implementation or closure borrows a view for its call and retains a DataRef it receives, so a buffer must be a direct parameter or result.
+            if (interface.callback or interface.implementable_in(self.language)) and any(item.captures_buffers and not item.buffer for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"A {self.language.capitalize()} implementation receives a buffer only directly, and {interface.cpp_name} nests one in another value", span)
 
             if any(operation.async_contract and any(item.buffer for item in (operation.result, *(argument.type for argument in operation.arguments))) for operation in interface.operations):
@@ -488,14 +483,15 @@ class KotlinProfile:
 
         return f"{words}[{offset}].to{self.type(native_type).removeprefix('kotlin.')}()"
 
+    # The arguments a Kotlin closure receives, which borrow views and retain a DataRef like any Kotlin implementation.
     def decoded_arguments(self, operation: NativeOperation, words: str, references: str) -> str:
-        return ", ".join(self.decode(argument.type, words, offset, references) for argument, offset in self.layout.fields(operation.arguments))
+        return ", ".join(self.receive(argument.type, words, offset, references) for argument, offset in self.layout.fields(operation.arguments))
 
     def needs_failure_status(self, native_type: NativeType) -> bool:
         return any(kind == "POLYGLUE_VALUE_UTF8" or kind.startswith("POLYGLUE_LIST_") for _, _, kind in self.layout.byte_slots(native_type))
 
     # A JVM implementation borrows a view for its call, which the runtime revokes when the call returns, and retains a DataRef its caller lent, so it may keep the DataRef.
-    def receive(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str) -> str:
+    def receive(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         if native_type.data_ref:
             return f"polyglue.support.PolyGlueData.retained({words}, {offset})"
 
@@ -505,7 +501,7 @@ class KotlinProfile:
         return self.decode(native_type, words, offset, references, exchange)
 
     # A DataRef a JVM implementation returns hands its native caller a new reference, which the glue releases after the caller retains what it keeps.
-    def hand_back(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str) -> str:
+    def hand_back(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
         if native_type.data_ref:
             return self.transfer_data(value, words, offset)
 

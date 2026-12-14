@@ -34,6 +34,7 @@ import polyglue.example.shelter.contains
 import polyglue.example.shelter.get
 import polyglue.support.CancellationSource
 import polyglue.support.CancellationToken
+import polyglue.support.PolyGlueData
 import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
@@ -247,6 +248,16 @@ internal object ShelterChecks {
         check(retoucher.pinned?.toByteArray()?.toList() == listOf<Byte>(11, 12, 13)) { "A Kotlin implementation keeps a DataRef after its call" }
         val ended = runCatching { retoucher.measured?.size }.exceptionOrNull()
         check(ended is PolyGlueRuntimeError && ended.status == PolyGlueStatus.StaleHandle) { "A view lent to a Kotlin implementation ends with its call" }
+
+        var kept: PolyGlueData? = null
+        val tinted = shelter.tint { photo, negative ->
+            val shade = negative.toByteArray()[0]
+            photo.write(photo.toByteArray().map { (it + shade).toByte() }.toByteArray())
+            kept = negative
+            PolyGlueData.copyOf(byteArrayOf(4, 2))
+        }
+        check(tinted == "101112:42") { "A Kotlin lambda writes a lent view and hands C++ a DataRef" }
+        check(kept?.toByteArray()?.toList() == listOf<Byte>(9)) { "A Kotlin lambda keeps a DataRef after its call" }
 
         val rounds = shelter.rounds(listOf(listOf(Visit("ana", 3), Visit("bo", 5)), listOf(Visit("cy", 1))))
         check(rounds == listOf(listOf(Visit("cy", 1)), listOf(Visit("ana", 3), Visit("bo", 5)), emptyList()))

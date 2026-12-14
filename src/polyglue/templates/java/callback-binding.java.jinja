@@ -17,7 +17,7 @@ public final class {{ profile.binding(interface) }} {
             try {
                 polyglue.support.PolyGlueExchange polyglueProvided = polyglue.support.PolyGlueExchange.implementation();
 {% for arg, offset in profile.layout.fields(invoke.arguments) %}
-                final {{ profile.type(arg.type) }} {{ arg.cpp_name }} = {{ profile.decode(arg.type, "polyglueInput", offset, "polyglueInputBytes", "polyglueProvided") }};
+                final {{ profile.type(arg.type) }} {{ arg.cpp_name }} = {{ profile.receive(arg.type, "polyglueInput", offset, "polyglueInputBytes", "polyglueProvided") }};
 {% endfor %}
 {% if returns %}
                 final {{ profile.type(invoke.result) }} polyglueValue = polyglueProvider.invoke({{ profile.arguments(invoke.arguments) }});
@@ -28,7 +28,7 @@ public final class {{ profile.binding(interface) }} {
                 }
 
 {% endif %}
-                {{ profile.encode(invoke.result, "polyglueValue", "polyglueOutput", 0, "polyglueOutputBytes", "2", "polyglueProvided") }}
+                {{ profile.hand_back(invoke.result, "polyglueValue", "polyglueOutput", 0, "polyglueOutputBytes", "2", "polyglueProvided") }}
 {% else %}
                 polyglueProvider.invoke({{ profile.arguments(invoke.arguments) }});
 {% endif %}

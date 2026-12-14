@@ -25,6 +25,22 @@ std::shared_ptr<app::ledger::Clinic> app::ledger::Clinic::create() {
     return Clinic::wrap(std::make_shared<CppClinic>());
 }
 
+// Lends a Java lambda a photo to tint and a shared negative, and reads the print it returns, so buffers reach a Java callback and come back.
+std::string app::ledger::Darkroom::tint(Tint tint) {
+    std::vector<std::uint8_t> photo{1, 2, 3};
+    const std::vector<std::uint8_t> negative{9};
+    const auto printed = tint(photo, polyglue::DataRef::copy(negative));
+    std::string result = std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":";
+    // clang-format off
+    printed.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
+}
+
 std::shared_ptr<app::ledger::Darkroom> app::ledger::Darkroom::create() {
     return std::make_shared<CppDarkroom>();
 }

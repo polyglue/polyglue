@@ -239,6 +239,22 @@ class CppShelter final : public Shelter {
         return std::to_string(measured) + ":" + std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":" + printed;
     }
 
+    // Lends a Kotlin lambda a photo to tint and a shared negative, and reads the print it returns, so buffers reach a Kotlin callback and come back.
+    std::string tint(Tint tint) override {
+        std::vector<std::uint8_t> photo{1, 2, 3};
+        const std::vector<std::uint8_t> negative{9};
+        const auto printed = tint(photo, polyglue::DataRef::copy(negative));
+        std::string result = std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":";
+        // clang-format off
+        printed.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        return result;
+    }
+
     std::string walkSpot(std::shared_ptr<Walker> walker) override {
         const auto placed = walker->place(Spot{Spot::Held{std::make_shared<CppDog>("rex")}});
         const auto* tagged = std::get_if<Spot::Tagged>(&placed.value);
