@@ -388,7 +388,7 @@ class DartProfile:
     # A type and the types it holds as an optional payload, a collection element or a stream item, but not the fields of its records.
     @staticmethod
     def nested_types(native_type: NativeType) -> list[NativeType]:
-        inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value, native_type.stream_element) if item is not None]
+        inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value, native_type.stream_element, *native_type.result_arguments) if item is not None]
         return [native_type, *(nested for item in inner for nested in DartProfile.nested_types(item))]
 
     # Reads the stream source a call result carries in its words. Each item is decoded like a call result, so Dart owns the references it holds.
@@ -649,10 +649,15 @@ class DartProfile:
         arguments = any(DartProfile.indexes_words(argument.type, False) for operation in interface.statics for argument in operation.arguments)
         return arguments or any(DartProfile.indexes_words(operation.result, True) for operation in interface.statics)
 
+    # The result classes an interface's operations use, as direct results or inside their results and arguments.
     @staticmethod
     def result_imports(interface: NativeInterface) -> list[str]:
-        successes = [operation.result.result_arguments[0] for operation in interface.operations if operation.result.result_arguments]
-        return sorted({"void_result" if branch.c_name == "void" else "result" for branch in successes})
+        return DartProfile.value_result_imports(native_type for operation in interface.operations for native_type in (operation.result, *(argument.type for argument in operation.arguments)))
+
+    @staticmethod
+    def value_result_imports(types: Iterable[NativeType]) -> list[str]:
+        results = [item for native_type in types for item in DartProfile.nested_types(native_type) if item.result_arguments]
+        return sorted({"void_result" if item.result_arguments[0].c_name == "void" else "result" for item in results})
 
     # Dart reads a value only when every reference in it is to an interface Dart calls, so it never reads a reference it cannot close.
     def readable(self, native_type: NativeType) -> bool:
@@ -796,7 +801,8 @@ class DartProfile:
             present = self.validate(native_type.optional_payload, value)
             return value if present == value else f"{value} == null ? null : {present}"
 
-        if native_type.record or native_type.nominal or native_type.interface or native_type.temporal or native_type.uuid:
+        # A result is immutable and copies its payload, and its branch is checked when it is written.
+        if native_type.record or native_type.nominal or native_type.interface or native_type.temporal or native_type.uuid or native_type.result_arguments:
             return value
 
         if native_type.record_element is not None:
@@ -824,9 +830,12 @@ class DartProfile:
         return f"checkedBigInt({value}, {signed})" if width == 64 else f"checkedInt({value}, {width}, {signed})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
+        if native_type.result_arguments:
+            return self.encode_result(native_type, value, words, offset, references, invalid, exchange)
+
         if native_type.optional_payload is not None:
-            payload = self.encode_value(native_type.optional_payload, "_polygluePayload", words, f"{offset} + 1", references, invalid, exchange)
-            return f"if ({value} case final _polygluePayload?) {{ {words}[{offset}] = 1; {payload}; }} else {{ {words}[{offset}] = 0; }}"
+            payload = self.encode(native_type.optional_payload, "_polygluePayload", words, f"{offset} + 1", references, invalid, exchange)
+            return f"if ({value} case final _polygluePayload?) {{ {words}[{offset}] = 1; {payload} }} else {{ {words}[{offset}] = 0; }}"
 
         return self.encode_value(native_type, value, words, offset, references, invalid, exchange) + ";"
 
@@ -893,7 +902,23 @@ class DartProfile:
         carrier = f"{checked}.toSigned(64).toInt()" if TYPES[native_type.c_name][0] == 64 and not self.native_int(native_type) else checked
         return f"{words}[{offset}] = {carrier}"
 
+    # A result writes its tag word and then its active branch after it.
+    def encode_result(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str) -> str:
+        success, failure = native_type.result_arguments
+        branch = offset + 1 if isinstance(offset, int) else f"{offset} + 1"
+        succeeded = "" if success.c_name == "void" else " " + self.encode(success, f"{value}.value", words, branch, references, invalid, exchange)
+        failed = self.encode(failure, f"{value}.error", words, branch, references, invalid, exchange)
+        return f"if ({value}.isSuccess) {{ {words}[{offset}] = 0;{succeeded} }} else {{ {words}[{offset}] = 1; {failed} }}"
+
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
+        if native_type.result_arguments:
+            success, failure = native_type.result_arguments
+            branch = offset + 1 if isinstance(offset, int) else f"{offset} + 1"
+            result = self.type(native_type)
+            succeeded = "" if success.c_name == "void" else self.decode(success, words, branch, references, exchange)
+            failed = self.decode(failure, words, branch, references, exchange)
+            return f"switch ({words}[{offset}]) {{ 0 => {result}.success({succeeded}), 1 => {result}.failure({failed}), _ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor) }}"
+
         if native_type.optional_payload is not None:
             payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", references, exchange)
             return f"switch ({words}[{offset}]) {{ 0 => null, 1 => {payload}, _ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor) }}"

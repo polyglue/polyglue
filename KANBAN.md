@@ -1923,7 +1923,7 @@ Lowering rejects `Result` for the objc and wasm targets (section 5).
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 4
-- **Progress:** A synchronous C or C++ operation takes a `Result` parameter, a C or C++ record holds `Result` fields, and a synchronous C or C++ operation passes `optional<Result>` and `list<Result>` both ways. Each embedded result is emitted among the value layouts before its holder, proven by `examples/native-result-parameters` in C and C++ under ASan and UBSan. Async operations take and complete with them too, proven by an async C++ court under ASan. C# and Python generate every position. Since 2026-12-14 JS/TS also passes results as parameters, record fields, list elements and optional payloads in both directions, proven by the `Referee` of `examples/wasm/checks` in Node and Chromium. Swift, Objective-C, Kotlin, Java and Dart still reject them.
+- **Progress:** A synchronous C or C++ operation takes a `Result` parameter, a C or C++ record holds `Result` fields, and a synchronous C or C++ operation passes `optional<Result>` and `list<Result>` both ways. Each embedded result is emitted among the value layouts before its holder, proven by `examples/native-result-parameters` in C and C++ under ASan and UBSan. Async operations take and complete with them too, proven by an async C++ court under ASan. C# and Python generate every position. Since 2026-12-14 JS/TS and Dart Native also pass results as parameters, record fields, list elements and optional payloads in both directions, proven by the `Referee` of `examples/wasm/checks` in Node and Chromium and by `examples/dart/referee` in the Dart workflow. Swift, Objective-C, Kotlin and Java still reject them.
 
 #### Description
 
@@ -5857,6 +5857,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-07: Dart passes cancellation tokens to native implementations in sync and async calls, with `CancellationSource` and `CancellationToken` in the support package, proven by `examples/dart/cancellation` in the Dart workflow. Dart implementations that receive tokens and Dart Web tokens remain.
 - 2026-12-07: Dart generates optional and `bytes` constants, checked by `examples/dart/constants` in the Dart workflow.
 - 2026-12-07: Dart Native listens to streams that synchronous operations of native implementations return, proven by `examples/dart/streams` in the Dart workflow. Streams from async operations, Dart implementations that return streams, streams of interfaces or buffers and Dart Web streams remain.
+- 2026-12-14: Dart Native passes `Result` as parameters, record fields, list elements and optional payloads in both directions, proven by `examples/dart/referee` in the Dart workflow.
 
 #### Attachments
 

@@ -1237,6 +1237,36 @@ if (outcome.isSuccess) {
 
 A Dart provider returns `Result.success(value)` or `Result.failure(error)`. A runtime failure, such as a stopped provider, throws `PolyGlueError` instead of returning a failure.
 
+A result can also be a parameter, a record field, a list element or an optional payload, in both directions.
+
+📄 **IDL · Describe a Referee That Reviews Scores**
+
+```idl
+record Verdict {
+    points: Result<int32, Denial>;
+    note: Result<string, Failure>;
+}
+
+interface Referee +cpp {
+    static create(): Referee;
+    review(verdict: Verdict): Verdict;
+    tally(scores: list<Result<int32, Denial>>, done: Result<void, Failure>): list<Result<int32, Denial>>;
+}
+```
+
+🎯 **Dart · Review a Verdict and Tally Scores**
+
+```dart
+final referee = Referee.create();
+final reviewed = referee.review(Verdict(Result<int, Denial>.success(41), Result<String, Failure>.failure(Failure(3, 'late'))));
+print(reviewed.points.value);
+
+final scores = referee.tally([Result<int, Denial>.success(1), Result<int, Denial>.failure(Denial.Locked)], const VoidResult<Failure>.success());
+print(scores.length);
+```
+
+This comes from [referee_check.dart](../../examples/dart/referee/referee_check.dart), which CI runs with a Dart scorer that C++ calls the same way.
+
 ### Overloads
 
 Dart has no overloads, so every overload of an operation needs its own `@dart.name`. Generation fails when one is missing or when two operations get the same Dart name.
@@ -1298,7 +1328,6 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 - Retained and one-shot callbacks received by a Dart implementation.
-- `Result` parameters, and `Result` inside records, lists and optionals.
 - In Dart Web: interface inheritance, lists, arrays, sets, maps, variants, `Result`, dates and times, uuid values, callbacks, streams, buffers, cancellation tokens, weak references, generic records, specialize aliases, imports from other modules, interface references inside records, optional `bytes` and floating-point record fields, async operations implemented in Dart and static operations on an interface Dart implements. Each fails at generation time.
 
 ## Next steps

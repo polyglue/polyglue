@@ -1,0 +1,3 @@
+module:
+  name: referee
+sources: [referee.idl]

@@ -1,0 +1,31 @@
+enum Denial {
+    Locked = 1,
+    Expired = 2,
+}
+
+record Failure {
+    code: int32;
+    detail: string;
+}
+
+/// A verdict holds one result for its points and one for its note.
+record Verdict {
+    points: Result<int32, Denial>;
+    note: Result<string, Failure>;
+}
+
+/// Dart implements the scorer, and the C++ referee calls it with results in every position.
+interface Scorer +dart {
+    review(verdict: Verdict): Verdict;
+    pick(score: optional<Result<int32, Denial>>): optional<Result<int32, Denial>>;
+    tally(scores: list<Result<int32, Denial>>, done: Result<void, Failure>): list<Result<int32, Denial>>;
+}
+
+/// A C++ referee that Dart calls with results inside records, optionals and lists, and as parameters.
+interface Referee +cpp {
+    static create(): Referee;
+    review(verdict: Verdict): Verdict;
+    pick(score: optional<Result<int32, Denial>>): optional<Result<int32, Denial>>;
+    tally(scores: list<Result<int32, Denial>>, done: Result<void, Failure>): list<Result<int32, Denial>>;
+    consult(scorer: Scorer): int32;
+}
