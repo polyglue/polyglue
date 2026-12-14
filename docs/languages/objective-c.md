@@ -1195,6 +1195,48 @@ interface Retoucher +objc {
 
 This comes from [objc-timeline-retoucher.m](../../examples/apple/objc/timeline/objc-timeline-retoucher.m).
 
+An async operation takes and returns a `DataRef` too, in both directions. The operation keeps its own reference until it completes, so the implementation may read it on another queue.
+
+📄 **IDL · Develop a Photo Asynchronously**
+
+```idl
+interface Retoucher +objc {
+    async develop(photo: DataRef): DataRef;
+}
+```
+
+🅾️ **Objective-C · Develop the Photo C++ Passes**
+
+```objc
+- (void)develop:(PolyGlueObjcData *)photo completion:(void (^)(PolyGlueObjcData *_Nullable result, NSError *_Nullable error))completion {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        NSError *error = nil;
+        NSMutableData *bytes = [[photo bytesWithError:&error] mutableCopy];
+
+        if (bytes == nil) {
+            completion(nil, error);
+            return;
+        }
+
+        uint8_t *developed = bytes.mutableBytes;
+
+        for (NSUInteger index = 0; index < bytes.length; index++) {
+            developed[index] += 1;
+        }
+
+        completion([PolyGlueObjcData dataWithBytesOfData:bytes error:&error], error);
+    });
+}
+```
+
+🅾️ **Objective-C · Develop a Photo in C++**
+
+```objc
+[timeline develop:photo completion:^(PolyGlueObjcData *_Nullable result, NSError *_Nullable error) {
+    NSData *developed = [result bytesWithError:nil];
+}];
+```
+
 🅾️ **Objective-C · Tint a Photo in a Block**
 
 ```objc
@@ -1218,7 +1260,7 @@ The `objc` target rejects these IDL features today.
 - Inheriting an interface with async operations or from another module, and generic instances owned by another module.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
-- Objective-C async implementations that receive `DataView`, `MutableDataView` or `DataRef`, a buffer nested in a value an implementation or block receives, and optionals, results and collections that hold a `DataRef`.
+- A buffer nested in a value an implementation or block receives, and optionals, results and collections that hold a `DataRef`.
 - Async static operations.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.

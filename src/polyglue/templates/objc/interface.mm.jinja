@@ -135,7 +135,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
                 value = {{ to_objc(result, "*result", profile) }};
 {% else %}
 {% if result.owned_name %}
-{% set release = "polyglue_value_clear" if result.value_kind else result.owned_name ~ "_clear" %}
+{% set release = "polyglue_value_clear" if result.value_kind else "polyglue_data_clear" if result.data_ref else result.owned_name ~ "_clear" %}
                 const std::unique_ptr<{{ result.owned_name | cpp_abi }}, decltype(&{{ release }})> owned(result, {{ release }});
 {% endif %}
 

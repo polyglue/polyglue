@@ -26,6 +26,11 @@ class CppPlanner final : public Planner::Provider {
         scores.insert(scores.begin(), verdict.points);
         (void)completion.complete(std::move(scores));
     }
+
+    // Completes with a slice of the photo Swift passed, which shares its bytes.
+    void develop(polyglue::DataRef photo, polyglue::Completion<polyglue::DataRef> completion) override {
+        (void)completion.complete(photo.slice(1, photo.size() - 1));
+    }
 };
 
 }  // namespace app::timeline

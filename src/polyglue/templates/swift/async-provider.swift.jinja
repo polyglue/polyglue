@@ -12,7 +12,7 @@ package func polyglue_swift_{{ op.function }}(_ cookie: Swift.UnsafeMutableRawPo
 {% set indent = 8 if throwing_input else 4 %}
 {% filter indent(indent, first=true) %}
 {% for arg in op.arguments %}
-let input{{ loop.index }} = {{ from_c(arg.type, "arg" ~ loop.index, retained=arg.type.interface) }}
+let input{{ loop.index }} = {{ from_c(arg.type, "arg" ~ loop.index, retained=arg.type.interface or arg.type.data_ref) }}
 {% endfor %}
 Swift.Task {
     defer {
@@ -35,6 +35,9 @@ Swift.Task {
         // The completion adopts the source on every path, so it is released when the caller never takes it.
         let source = try PolyGlueSupport.StreamPump.source(value, offer: polyglueOffer_{{ op.result.stream }})
         _ = {{ op.async_prefix }}_complete(completion, source)
+{% elif op.result.data_ref %}
+        // The completion retains the shared bytes it keeps, so the Swift reference is lent.
+        _ = {{ op.async_prefix }}_complete(completion, value.borrow())
 {% elif op.result.owned_name %}
         {%+ if op.result.captures_list or op.result.captures_providers %}try {% endif %}{{ with_view(op.result, "value") }} { native in
             _ = {{ op.async_prefix }}_complete(completion, native)

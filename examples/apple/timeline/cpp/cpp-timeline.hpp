@@ -135,6 +135,21 @@ class CppTimeline final : public Timeline {
         return std::to_string(measured) + ":" + std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":" + printed;
     }
 
+    // Hands a Swift retoucher a shared photo to develop, awaits the shared photo it returns and reads it.
+    std::string develop(std::shared_ptr<Retoucher> retoucher) override {
+        const std::vector<std::uint8_t> photo{5, 6};
+        const auto developed = retoucher->develop(polyglue::DataRef::copy(photo)).get();
+        std::string result;
+        // clang-format off
+        developed.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        return result;
+    }
+
     // Lends a Swift closure a photo to tint and a shared negative, and reads the print it returns, so buffers reach a closure and come back.
     std::string tint(Tint tint) override {
         std::vector<std::uint8_t> photo{1, 2, 3};

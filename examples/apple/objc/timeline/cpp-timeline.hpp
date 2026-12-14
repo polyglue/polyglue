@@ -8,8 +8,8 @@
 
 namespace objc_timeline::fixture {
 
-// The C++ timeline that Objective-C creates through Timeline.create().
-class CppTimeline final : public Timeline {
+// The C++ timeline that Objective-C creates through Timeline.create(). It is a provider because it completes an async operation.
+class CppTimeline final : public Timeline::Provider {
    public:
     std::shared_ptr<Host> invite(std::string name) override;
     Admission admit(Admission admission) override;
@@ -30,6 +30,8 @@ class CppTimeline final : public Timeline {
     Verdict ask(std::shared_ptr<Guest> guest, Verdict verdict) override;
     std::string retouch(std::shared_ptr<Retoucher> retoucher) override;
     std::string tint(Tint tint) override;
+    std::string developWith(std::shared_ptr<Retoucher> retoucher) override;
+    void develop(::polyglue::DataRef photo, ::polyglue::Completion<::polyglue::DataRef> completion) override;
 };
 
 }  // namespace objc_timeline::fixture

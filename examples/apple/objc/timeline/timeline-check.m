@@ -176,6 +176,21 @@ static void checkVerdicts(TimelineTimeline *timeline) {
     const uint8_t brightened[] = {11, 12, 13};
     CHECK([[retoucher.pinned bytesWithError:&error] isEqualToData:[NSData dataWithBytes:brightened length:sizeof(brightened)]]);
 
+    // An async Objective-C implementation keeps the DataRef C++ passes and completes with a new one.
+    const uint8_t kept[] = {5, 6};
+    CHECK([[timeline developWith:retoucher error:&error] isEqualToString:@"67"] && [[retoucher.developed bytesWithError:&error] isEqualToData:[NSData dataWithBytes:kept length:sizeof(kept)]]);
+
+    // An async C++ operation takes and returns a DataRef. Its completion arrives on a global queue, so the check waits with a semaphore.
+    const uint8_t film[] = {1, 2, 3};
+    const uint8_t developedFilm[] = {2, 3};
+    dispatch_semaphore_t developedDone = dispatch_semaphore_create(0);
+    __block NSData *developedBytes = nil;
+    [timeline develop:[PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:film length:sizeof(film)] error:&error] completion:^(PolyGlueObjcData *_Nullable result, NSError *_Nullable developError) {
+        developedBytes = developError == nil ? [result bytesWithError:nil] : nil;
+        dispatch_semaphore_signal(developedDone);
+    }];
+    CHECK(dispatch_semaphore_wait(developedDone, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0 && [developedBytes isEqualToData:[NSData dataWithBytes:developedFilm length:sizeof(developedFilm)]]);
+
     // A block receives a mutable copy of the lent photo, which goes back to C++, keeps the shared negative and hands C++ a print.
     __block PolyGlueObjcData *negative = nil;
     NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *photo, PolyGlueObjcData *shade, NSError *_Nullable *_Nullable tintError) {

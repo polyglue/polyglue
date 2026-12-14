@@ -186,6 +186,26 @@ std::string CppTimeline::retouch(std::shared_ptr<Retoucher> retoucher) {
     return std::to_string(measured) + ":" + std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":" + printed;
 }
 
+// Hands an Objective-C retoucher a shared photo to develop, awaits the shared photo it returns and reads it.
+std::string CppTimeline::developWith(std::shared_ptr<Retoucher> retoucher) {
+    const std::vector<std::uint8_t> photo{5, 6};
+    const auto developed = retoucher->develop(::polyglue::DataRef::copy(photo)).get();
+    std::string result;
+    // clang-format off
+    developed.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
+}
+
+// Completes with a slice of the photo Objective-C passed, which shares its bytes.
+void CppTimeline::develop(::polyglue::DataRef photo, ::polyglue::Completion<::polyglue::DataRef> completion) {
+    (void)completion.complete(photo.slice(1, photo.size() - 1));
+}
+
 // Lends an Objective-C block a photo to tint and a shared negative, and reads the print it returns, so buffers reach a block and come back.
 std::string CppTimeline::tint(Tint tint) {
     std::vector<std::uint8_t> photo{1, 2, 3};

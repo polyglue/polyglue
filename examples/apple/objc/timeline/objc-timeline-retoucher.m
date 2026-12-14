@@ -4,6 +4,8 @@
     PolyGlueObjcData *storedPinned;
 }
 
+@synthesize developed = storedDeveloped;
+
 - (nullable PolyGlueObjcData *)pinned {
     return storedPinned;
 }
@@ -47,6 +49,31 @@
     }
 
     return [PolyGlueObjcData dataWithBytesOfData:bytes error:error];
+}
+
+// Keeps the shared photo C++ passed and answers on a global queue with a new photo one brighter.
+- (void)develop:(PolyGlueObjcData *)photo completion:(void (^)(PolyGlueObjcData *_Nullable result, NSError *_Nullable error))completion {
+    storedDeveloped = photo;
+    // clang-format off
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        NSError *error = nil;
+        NSMutableData *bytes = [[photo bytesWithError:&error] mutableCopy];
+
+        if (bytes == nil) {
+            completion(nil, error);
+            return;
+        }
+
+        uint8_t *developed = bytes.mutableBytes;
+
+        for (NSUInteger index = 0; index < bytes.length; index++) {
+            developed[index] += 1;
+        }
+
+        PolyGlueObjcData *result = [PolyGlueObjcData dataWithBytesOfData:bytes error:&error];
+        completion(result, error);
+    });
+    // clang-format on
 }
 
 @end

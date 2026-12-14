@@ -827,6 +827,30 @@ final class SwiftRetoucher: Retoucher, Sendable {
 
 This comes from [SwiftRetoucher.swift](../../examples/apple/timeline/swift/SwiftRetoucher.swift).
 
+An async operation takes and returns a `DataRef` too, in both directions. The operation keeps its own reference until it completes, so an `async` implementation can read it after it suspends.
+
+📄 **IDL · Develop a Photo Asynchronously**
+
+```idl
+interface Retoucher +swift {
+    async develop(photo: DataRef): DataRef;
+}
+```
+
+🍎 **Swift · Develop the Photo C++ Passes**
+
+```swift
+func develop(photo: PolyGlueData) async throws -> PolyGlueData {
+    try PolyGlueData.copy(Foundation.Data(try photo.bytes().map { $0 + 1 }))
+}
+```
+
+🍎 **Swift · Develop a Photo in C++**
+
+```swift
+let photo = try await planner.develop(photo: try PolyGlueData.copy(Foundation.Data([1, 2, 3])))
+```
+
 🍎 **Swift · Tint a Photo in a Closure**
 
 ```swift
@@ -843,7 +867,7 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - Interfaces inside the values of async operations, and overloads across inheritance
 - Generic records owned by another module
-- Swift async implementations that receive `DataView`, `MutableDataView` or `DataRef`, a buffer nested in a value an implementation or closure receives, and optionals, results and collections that hold a `DataRef`
+- A buffer nested in a value an implementation or closure receives, and optionals, results and collections that hold a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
 - Inheriting an interface with async operations or an interface of another module

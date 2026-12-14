@@ -82,6 +82,7 @@ interface Retoucher +swift {
     brighten(photo: MutableDataView): void;
     pin(photo: DataRef): void;
     print(size: int32): DataRef;
+    async develop(photo: DataRef): DataRef;
 }
 
 interface Attendee +cpp +swift {
@@ -113,10 +114,12 @@ interface Timeline +cpp {
     usher(attendee: Attendee): string;
     retouch(retoucher: Retoucher): string;
     tint(tint: Tint): string;
+    develop(retoucher: Retoucher): string;
 }
 
 interface Planner +cpp {
     static shared(): Planner;
     async later(day: date, by: duration): Reply;
     async rank(verdict: Verdict, scores: list<Result<int32, Mood>>): list<Result<int32, Mood>>;
+    async develop(photo: DataRef): DataRef;
 }

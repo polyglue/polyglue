@@ -89,6 +89,8 @@ interface Timeline +cpp {
     ask(guest: Guest, verdict: Verdict): Verdict;
     retouch(retoucher: Retoucher): string;
     tint(tint: Tint): string;
+    developWith(retoucher: Retoucher): string;
+    async develop(photo: DataRef): DataRef;
 }
 
 /// Tints a photo in place, given a shared negative, and returns a shared print.
@@ -100,6 +102,7 @@ interface Retoucher +objc {
     brighten(photo: MutableDataView): void;
     pin(photo: DataRef): void;
     print(size: int32): DataRef;
+    async develop(photo: DataRef): DataRef;
 }
 
 interface Guest +cpp +objc {

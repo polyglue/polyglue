@@ -55,6 +55,10 @@ struct TimelineCheck {
         guard ranked.count == 3, case .failure(.calm) = ranked[0], case .failure(.busy) = ranked[1], case .success(1) = ranked[2] else {
             preconditionFailure("An async list of results keeps every outcome")
         }
+
+        let photo = try await planner.develop(photo: try PolyGlueData.copy(Foundation.Data([1, 2, 3])))
+        let developedPhoto = try photo.bytes()
+        precondition(developedPhoto == Foundation.Data([2, 3]), "An async C++ operation takes and returns a DataRef")
         print("Swift timeline passed")
     }
 
@@ -204,6 +208,9 @@ struct TimelineCheck {
         precondition(retouched == "6:111213:78", "A Swift implementation reads and writes lent views and hands C++ a DataRef")
         let pinned = try retoucher.pinned.withLock { try $0?.bytes() }
         precondition(pinned == Foundation.Data([11, 12, 13]), "A Swift implementation keeps a DataRef after its call")
+        let developed = try timeline.develop(retoucher: retoucher)
+        let kept = try retoucher.developed.withLock { try $0?.bytes() }
+        precondition(developed == "67" && kept == Foundation.Data([5, 6]), "An async Swift implementation keeps the DataRef it receives and returns a new one")
 
         let negative = Mutex<PolyGlueData?>(nil)
         let tinted = try timeline.tint { photo, shade in

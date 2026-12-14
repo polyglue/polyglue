@@ -83,13 +83,10 @@ class ObjcProfile:
         data_types = {"ObjcData"} if plan.uses_buffers else set()
         self.import_types = IMPORT_TYPES | time_types | cancellation_types | service_types | data_types
 
-        # A synchronous Objective-C implementation or block receives a view as its own NSData and a DataRef as a retained PolyGlueObjcData. An async implementation that receives buffers is not implemented, and collections of owners are not either.
+        # An Objective-C implementation or block receives a view as its own NSData and a DataRef as a retained PolyGlueObjcData. Collections of owners are not implemented.
         for interface in plan.interfaces:
             buffered = [operation for operation in interface.operations if any(item.buffer or item.captures_buffers for item in (operation.result, *(argument.type for argument in operation.arguments)))]
             implemented = interface.callback or interface.cpp_name not in self.call_only
-
-            if implemented and any(operation.async_contract for operation in buffered):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C async implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
 
             if implemented and any(item.captures_buffers and not item.buffer for operation in buffered for item in (operation.result, *(argument.type for argument in operation.arguments))):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"An Objective-C implementation receives a buffer only directly, and {interface.cpp_name} nests one in another value", span)
