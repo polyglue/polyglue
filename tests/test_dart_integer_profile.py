@@ -69,6 +69,7 @@ def test_the_native_profile_maps_only_signed_int64_to_int_at_both_extremes(tmp_p
     assert "final BigInt widest = BigInt.parse('18446744073709551615');" in constants
     assert "int add(Sample sample, int delta)" in interface
     assert "toSigned(64).toInt()" not in adapter
+    assert "scalar_values.dart" not in adapter
 
 
 def test_an_unknown_profile_is_rejected(tmp_path):

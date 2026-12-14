@@ -668,9 +668,8 @@ class DartProfile:
         nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
         return sorted({item.c_name for item in nested if item.record or item.nominal})
 
-    # A scalar needs the scalar codec directly or inside an optional or a packed list element, while arrays and lists of scalars convert through their own codecs.
-    @staticmethod
-    def needs_scalar_codec(types: Iterable[NativeType]) -> bool:
+    # A scalar needs the scalar codec directly or inside an optional or a packed list element, while arrays and lists of scalars convert through their own codecs. A native int64 crosses as a plain Dart int.
+    def needs_scalar_codec(self, types: Iterable[NativeType]) -> bool:
         pending = list(types)
 
         while pending:
@@ -684,7 +683,7 @@ class DartProfile:
                 pending.extend(nested for nested in (item.set_key, item.map_value) if nested is not None)
                 continue
 
-            if not (item.record or item.nominal or item.value_kind or item.interface or item.temporal or item.uuid) and item.c_name != "void":
+            if not (item.record or item.nominal or item.value_kind or item.interface or item.temporal or item.uuid or self.native_int(item)) and item.c_name != "void":
                 return True
 
         return False
