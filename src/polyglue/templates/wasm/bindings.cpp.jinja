@@ -50,14 +50,16 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_{{ "invoke" if rec
     return ::polyglue::Status::Ok;
 }
 {% endmacro %}
-{% macro start(operation) %}
+{% macro start(operation, receiver=true) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
 {% set output_width = profile.layout.width(operation.result) %}
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
 // Starts the operation for a JavaScript caller and publishes its token. JavaScript takes the result after the readiness signal.
-extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_{{ operation.function }}(std::uint32_t owner, std::uint32_t arguments, std::uint32_t inputHandle, std::uint32_t pending, std::uint32_t key) {
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_{{ operation.function }}({% if receiver %}std::uint32_t owner, {% endif %}std::uint32_t arguments, std::uint32_t inputHandle, std::uint32_t pending, std::uint32_t key) {
+{% if receiver %}
     ::polyglue::abi::Token token{};
+{% endif %}
     std::array<std::uint64_t, {{ input_width }}> input{};
     const auto inputLease = polyglue::wasm::ByteValueScope::owning(inputHandle);
     const auto* inputValues = inputLease.get();
@@ -66,11 +68,21 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_{{ operation
         return ::polyglue::Status::InvalidArgument;
     }
 
-    if (!polyglue::wasm::Values::valid(pending, sizeof(::polyglue::abi::Token)) || !polyglue::wasm::Values::readToken(owner, token) || !polyglue::wasm::Values::read(arguments, input)) {
+    if (!polyglue::wasm::Values::valid(pending, sizeof(::polyglue::abi::Token)){% if receiver %} || !polyglue::wasm::Values::readToken(owner, token){% endif %} || !polyglue::wasm::Values::read(arguments, input)) {
         return ::polyglue::Status::InvalidArgument;
     }
 
 {{ decode_arguments(operation, profile, "input.data()", packed_lists=profile.packed_lists(profile.glue)) }}
+{% set cancellation = profile.cancellation_index(operation) %}
+{% if not receiver %}
+    // A static operation starts on its statics provider in the context of the process runtime.
+    ::polyglue::abi::Token operation{};
+{% if cancellation %}
+    const auto started = {{ operation.function }}_observing(argument{{ cancellation }}{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+{% else %}
+    const auto started = {{ operation.function }}({% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}&operation);
+{% endif %}
+{% else %}
     ::polyglue::abi::Token context{};
     const auto runtime = polyglue_runtime_context(&context);
 
@@ -79,12 +91,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_start_{{ operation
     }
 
     ::polyglue::abi::Token operation{};
-{% set cancellation = profile.cancellation_index(operation) %}
 {% if cancellation %}
     // The declared token also cancels the caller's operation, so a token already cancelled fails the promise before the provider runs.
     const auto started = {{ operation.async_prefix }}_observing(context, token, argument{{ cancellation }}{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
 {% else %}
     const auto started = {{ operation.function }}(context, token{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+{% endif %}
 {% endif %}
     return started == ::polyglue::Status::Ok ? polyglue::wasm::AsyncWatch::start(operation, pending, key) : started;
 }
@@ -367,7 +379,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_supports_{{ interf
 {% endif %}
 {% endfor %}
 {% for operation in interface.statics %}
+{% if operation.async_contract %}
+{{ start(operation, false) }}
+{% else %}
 {{ consume(operation, false) }}
+{% endif %}
 {% endfor %}
 {% endfor %}
 {% for stream in plan.streams %}

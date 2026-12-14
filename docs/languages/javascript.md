@@ -818,6 +818,22 @@ ServiceRegistry.set(Courier, {
 - When C++ cancelled the call before it reached JavaScript, the implementation is not called.
 - Interfaces passed to an async operation stay bound until its promise settles.
 
+A `static async` operation of a C++ interface is a static method that returns a `Promise`, so you call it without an instance.
+
+📄 **IDL · Describe a Timer That Rings Later**
+
+```idl
+interface Timer +cpp {
+    static async alarm(label: string, minutes: int32): string;
+}
+```
+
+🟨 **TypeScript · Set an Alarm and Wait for It**
+
+```ts
+const alarm: string = await Timer.alarm("tea", 4);
+```
+
 A static operation can return an interface with async operations that JavaScript only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
 
 📄 **IDL · Describe an HTTP Client**
@@ -1102,7 +1118,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- Async static operations, and async operations whose values carry an interface inside a record, an optional or a result. No target generates them yet.
+- Async operations whose values carry an interface inside a record, an optional or a result. No target generates them yet.
 - Variants whose payload is a callback, a buffer, or interface references inside a `Result`, a map or a nested list. No target generates them yet.
 - Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.

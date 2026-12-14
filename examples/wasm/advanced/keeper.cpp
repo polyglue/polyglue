@@ -99,3 +99,13 @@ std::shared_ptr<app::advanced::Timer> app::advanced::Timer::shared() {
     static const auto instance = Timer::wrap(std::make_shared<fixture::CppTimer>());
     return instance;
 }
+
+// Sets the alarm and finishes the operation, or fails it with a message the caller receives.
+void app::advanced::Timer::alarm(std::string label, std::int32_t minutes, polyglue::Completion<std::string> completion) {
+    if (minutes <= 0) {
+        (void)completion.fail(polyglue::Status::InvalidArgument, "minutes must be positive");
+        return;
+    }
+
+    (void)completion.complete(label + " in " + std::to_string(minutes) + " minutes");
+}

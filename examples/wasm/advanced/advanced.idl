@@ -85,6 +85,8 @@ interface Feed +js {
 
 interface Timer +cpp {
     static shared(): Timer;
+    /// Sets an alarm later, or fails when the time is not positive.
+    static async alarm(label: string, minutes: int32): string;
     probe(size: int32, cancellation: CancellationToken): int32;
     async wait(size: int32, cancellation: CancellationToken): int32;
 }

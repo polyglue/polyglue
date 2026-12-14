@@ -90,6 +90,8 @@ async function verifyCancellation(api) {
     await turn();
     controller.abort();
     await rejects(hasStatus(api.PolyGlueStatus.Cancelled), () => pending, "Aborting later cancels the pending async call");
+    check((await api.Timer.alarm("tea", 4)) === "tea in 4 minutes", "JavaScript awaits a static async C++ operation");
+    await rejects((error) => hasStatus(api.PolyGlueStatus.InvalidArgument)(error) && error.details?.message === "minutes must be positive", () => api.Timer.alarm("tea", 0), "A failed static async operation keeps its status and message");
 }
 
 // A C++ stream is an AsyncIterable with demand and ordering, an early break cancels it, and a JavaScript AsyncIterable crosses through C++ and back.

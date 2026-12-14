@@ -14,6 +14,7 @@ export async function check(): Promise<bigint> {
     const same: PageTag = page;
     const counts: PageInt64 = keeper.counts(1);
     const probed: number = Timer.shared().probe(1, new AbortController().signal);
+    const alarm: Promise<string> = Timer.alarm("tea", 4);
     const stream: AsyncIterable<bigint> = keeper.count(3n);
     const feed: Feed = { values: async function* () { yield 1n; }, names: async function* () { yield "rex"; }, labels: async function* () { yield new Tag("a", 1); }, pages: async function* () { yield new TagPage([], 0n); }, dogs: async function* () { yield local; }, photos: async function* () { yield PolyGlueData.allocate(1); }, aborted: (signal: AbortSignal) => signal.aborted };
     const names: AsyncIterable<string> = keeper.relayNames(feed);
@@ -28,7 +29,7 @@ export async function check(): Promise<bigint> {
     // @ts-expect-error A stream carries the declared element type.
     const wrong: AsyncIterable<string> = keeper.count(1n);
 
-    let total = BigInt(checksum + photo.size) + counts.total + same.total + BigInt(probed + described.length + (animal?.legs() ?? 0)) + BigInt(keeper.check(feed));
+    let total = BigInt(checksum + photo.size) + counts.total + same.total + BigInt(probed + described.length + (await alarm).length + (animal?.legs() ?? 0)) + BigInt(keeper.check(feed));
 
     for await (const value of stream) {
         total += value;

@@ -639,12 +639,12 @@ export class WasmBridge {
         return this.#call(null, entryPoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode);
     }
 
-    // Starts an async operation on a native implementation. The promise settles after native code signals the terminal operation, and the providers the call lent stay bound until then.
+    // Starts an async operation on a native implementation, or a static one when the owner is null. The promise settles after native code signals the terminal operation, and the providers the call lent stay bound until then.
     invokeAsync(owner, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode, lent) {
         let pending;
 
         try {
-            pending = this.#startAsync(this.#find(owner).words, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode);
+            pending = this.#startAsync(owner === null ? null : this.#find(owner).words, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode);
         } catch (error) {
             pending = Promise.reject(error);
         }
@@ -694,16 +694,22 @@ export class WasmBridge {
             });
 
             try {
-                const width = tokenWidth + inputWidth + (inputValues ? 1 : 0);
+                const ownerWidth = owner === null ? 0 : tokenWidth;
+                // A static operation without arguments still allocates one word, because an allocation of zero bytes may return no address.
+                const width = Math.max(ownerWidth + inputWidth + (inputValues ? 1 : 0), 1);
                 this.#withWords(width, (address) => this.#withValues(inputValues ? inputWidth : 0, (inputHandle) => {
-                    const argumentsAt = address + tokenWidth * wordBytes;
+                    const argumentsAt = address + ownerWidth * wordBytes;
                     const descriptor = inputValues ? argumentsAt + inputWidth * wordBytes : 0;
                     const words = new BigUint64Array(inputWidth);
                     encode(words, ByteValues.native(this.#module, inputHandle, descriptor));
-                    this.#write(address, owner);
+
+                    if (owner !== null) {
+                        this.#write(address, owner);
+                    }
+
                     this.#write(argumentsAt, words);
                     this.#write(pending, new BigUint64Array(tokenWidth));
-                    check(this.#module[startPoint](address, argumentsAt, inputHandle, pending, key));
+                    check(owner === null ? this.#module[startPoint](argumentsAt, inputHandle, pending, key) : this.#module[startPoint](address, argumentsAt, inputHandle, pending, key));
                 }));
             } catch (error) {
                 this.#operations.delete(key);

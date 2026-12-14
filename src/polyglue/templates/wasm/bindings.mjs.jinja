@@ -185,7 +185,7 @@ const polyglueExchange = { bridge, implementation: false, lent: [] };
 {% endfor %}
 }
 {%- endset %}
-return bridge.invokeAsync({{ owner }}"_polyglue_wasm_start_{{ operation.function }}", "_polyglue_wasm_take_{{ operation.function }}", {{ width }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, {{ encoder }}, (output, outputValues) => {% if operation.result.c_name == "void" %}undefined{% else %}{{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %}, {{ "polyglueExchange.lent" if profile.lends(operation) else "[]" }});
+return bridge.invokeAsync({{ owner or "null, " }}"_polyglue_wasm_start_{{ operation.function }}", "_polyglue_wasm_take_{{ operation.function }}", {{ width }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, {{ encoder }}, (output, outputValues) => {% if operation.result.c_name == "void" %}undefined{% else %}{{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %}, {{ "polyglueExchange.lent" if profile.lends(operation) else "[]" }});
 {% elif profile.lends(operation) %}
 
 try {
