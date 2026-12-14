@@ -397,6 +397,20 @@ class PythonRetoucher(Retoucher):
         return printed
 ```
 
+A Python function passed as a callback receives buffers the same way.
+
+🐍 **Python · Tint a Photo in a Function**
+
+```python
+def tint(photo: PolyGlueData, negative: PolyGlueData) -> PolyGlueData:
+    offset = negative.to_bytes()[0]
+    photo.write(bytes(byte + offset for byte in photo.to_bytes()))
+    return PolyGlueData.copy(bytes([4, 2]))
+
+
+tinted = Darkroom.tint(tint)
+```
+
 ## Import Another Module
 
 A module can import the declarations of another module it depends on. Each module keeps its own Python package, and the importing package uses the dependency's classes, so a `framing.api.Mat` passes straight to an atelier operation. The dependency sets `targets.cpp.include_prefix`, because the glue of the importing module includes its C header.

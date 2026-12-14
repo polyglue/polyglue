@@ -664,6 +664,17 @@ class AtelierChecks:
         Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: retoucher.views[0].to_bytes(), "A view lent to a Python implementation ends with its call")
         Check.require(retoucher.pinned is not None and retoucher.pinned.to_bytes() == bytes([11, 12, 13]), "A Python implementation keeps a DataRef after its call")
 
+        negatives: list[PolyGlueData] = []
+
+        def tint(photo: PolyGlueData, negative: PolyGlueData) -> PolyGlueData:
+            offset = negative.to_bytes()[0]
+            photo.write(bytes(byte + offset for byte in photo.to_bytes()))
+            negatives.append(negative)
+            return PolyGlueData.copy(bytes([4, 2]))
+
+        Check.require(Darkroom.tint(tint) == "101112:42", "A Python function writes a lent view and hands C++ a DataRef")
+        Check.require(negatives[0].to_bytes() == bytes([9]), "A Python function keeps a DataRef after its call")
+
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod
     def times() -> None:

@@ -90,7 +90,9 @@ interface Kiln +cpp {
     frames(count: int32): Stream<DataRef>;
 }
 
-/// A darkroom implemented in C++. It reads and writes the shared bytes Python lends in place and keeps a shared photo.
+/// Tints a photo in place, given a shared negative, and returns a shared print.
+callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
 /// A retoucher implemented in Python. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +python {
     measure(photo: DataView): uint32;
@@ -99,9 +101,11 @@ interface Retoucher +python {
     print(size: int32): DataRef;
 }
 
+/// A darkroom implemented in C++. It reads and writes the shared bytes Python lends in place and keeps a shared photo.
 interface Darkroom +cpp {
     static create(): Darkroom;
     static retouch(retoucher: Retoucher): string;
+    static tint(tint: Tint): string;
     checksum(photo: DataView): uint32;
     invert(photo: MutableDataView): void;
     keep(photo: DataRef): void;

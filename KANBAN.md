@@ -3534,6 +3534,7 @@ Swift and Kotlin generate a typed `register`, `get` and `contains` per interface
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** 2026-12-14: Python functions passed as callbacks receive buffers the same way, proven by the `Tint` callback of `examples/python`.
 - **Progress:** 2026-12-14: JS/TS functions passed as callbacks receive buffers the same way, checked by the `Tint` callback of `examples/wasm/advanced` in the WASM workflow.
 - **Progress:** 2026-12-14: Dart functions passed as callbacks receive buffers the same way, run by the `Tint` callback of `examples/dart/buffers`.
 - **Progress:** 2026-12-14: Swift closures passed as callbacks receive buffers the same way, run by the `Tint` callback of `examples/apple/timeline`.
