@@ -135,6 +135,22 @@ class CppTimeline final : public Timeline {
         return std::to_string(measured) + ":" + std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":" + printed;
     }
 
+    // Lends a Swift closure a photo to tint and a shared negative, and reads the print it returns, so buffers reach a closure and come back.
+    std::string tint(Tint tint) override {
+        std::vector<std::uint8_t> photo{1, 2, 3};
+        const std::vector<std::uint8_t> negative{9};
+        const auto printed = tint(photo, polyglue::DataRef::copy(negative));
+        std::string result = std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":";
+        // clang-format off
+        printed.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        return result;
+    }
+
     int32_t notify(std::shared_ptr<Attendee> attendee, Reply reply) override {
         const auto day = std::chrono::year_month_day{std::chrono::year{2024}, std::chrono::February, std::chrono::day{29}};
         return attendee->heard(std::move(reply), day);

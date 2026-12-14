@@ -204,6 +204,17 @@ struct TimelineCheck {
         precondition(retouched == "6:111213:78", "A Swift implementation reads and writes lent views and hands C++ a DataRef")
         let pinned = try retoucher.pinned.withLock { try $0?.bytes() }
         precondition(pinned == Foundation.Data([11, 12, 13]), "A Swift implementation keeps a DataRef after its call")
+
+        let negative = Mutex<PolyGlueData?>(nil)
+        let tinted = try timeline.tint { photo, shade in
+            let offset = try shade.bytes()[0]
+            photo = Foundation.Data(photo.map { $0 + offset })
+            negative.withLock { $0 = shade }
+            return try PolyGlueData.copy(Foundation.Data([4, 2]))
+        }
+        precondition(tinted == "101112:42", "A Swift closure writes a lent view and hands C++ a DataRef")
+        let shade = try negative.withLock { try $0?.bytes() }
+        precondition(shade == Foundation.Data([9]), "A Swift closure keeps a DataRef after its call")
     }
 
     static func isCount(_ reply: Reply, _ expected: Int32) -> Bool {

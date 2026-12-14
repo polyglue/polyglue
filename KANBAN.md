@@ -3534,6 +3534,7 @@ Swift and Kotlin generate a typed `register`, `get` and `contains` per interface
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** 2026-12-14: Swift closures passed as callbacks receive buffers the same way, run by the `Tint` callback of `examples/apple/timeline`.
 - **Progress:** 2026-12-14: Objective-C blocks passed as callbacks receive buffers the same way, run by the `Tint` callback of `examples/apple/objc/timeline`.
 - **Progress:** 2026-12-14: Kotlin and Java lambdas passed as callbacks receive buffers the same way, run by the `Tint` callback of `examples/shelter` and `examples/java`.
 - **Progress:** 2026-12-14: synchronous Kotlin and Java implementations receive buffers through a JNI loan for views, a retained `DataRef` and a transferred result, run by the `Retoucher` of `examples/shelter` and `examples/java`.

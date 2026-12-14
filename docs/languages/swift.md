@@ -788,7 +788,7 @@ let copy = try gray.bytes()
 
 `PolyGlueData.copy(_:)` makes a snapshot of your `Data`, and `bytes()` copies the native bytes back into new `Data`. `withUnsafeBytes` and `withUnsafeMutableBytes` read or write in place while a lease pins the bytes, so the pointer is only valid inside the closure. `PolyGlueData.copyCount()` reports the copies the runtime made, which [examples/camera](../../examples/camera) and [examples/http](../../examples/http) check exactly. A Swift caller can also hold an interface with async operations that Swift only calls, such as the HTTP client the C++ factory returns.
 
-A Swift implementation receives buffers too. A `DataView` arrives as its own `Data`, so nothing you keep can outlive the caller's bytes. A `MutableDataView` arrives as `inout Data`, and the bytes you leave in it go back to the caller when your function returns. Keep its size, because a different size fails the call. A `DataRef` arrives as your own `PolyGlueData`, so you can keep it, and a `PolyGlueData` you return goes to C++ without a copy.
+A Swift implementation receives buffers too. A `DataView` arrives as its own `Data`, so nothing you keep can outlive the caller's bytes. A `MutableDataView` arrives as `inout Data`, and the bytes you leave in it go back to the caller when your function returns. Keep its size, because a different size fails the call. A `DataRef` arrives as your own `PolyGlueData`, so you can keep it, and a `PolyGlueData` you return goes to C++ without a copy. A closure passed as a callback receives buffers the same way. A buffer must be a direct parameter or result, not a field of a record.
 
 📄 **IDL · Describe a Retoucher Written in Swift**
 
@@ -827,13 +827,23 @@ final class SwiftRetoucher: Retoucher, Sendable {
 
 This comes from [SwiftRetoucher.swift](../../examples/apple/timeline/swift/SwiftRetoucher.swift).
 
+🍎 **Swift · Tint a Photo in a Closure**
+
+```swift
+let tinted = try timeline.tint { photo, shade in
+    let offset = try shade.bytes()[0]
+    photo = Foundation.Data(photo.map { $0 + offset })
+    return try PolyGlueData.copy(Foundation.Data([4, 2]))
+}
+```
+
 ## Not available yet
 
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - Interfaces inside the values of async operations, and overloads across inheritance
 - Generic records owned by another module
-- Swift closures and async implementations that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`
+- Swift async implementations that receive `DataView`, `MutableDataView` or `DataRef`, a buffer nested in a value an implementation or closure receives, and optionals, results and collections that hold a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
 - Inheriting an interface with async operations or an interface of another module

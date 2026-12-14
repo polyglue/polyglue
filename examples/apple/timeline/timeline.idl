@@ -73,6 +73,9 @@ variant Entry {
     Plus: optional<Guest>;
 }
 
+/// Tints a photo in place, given a shared negative, and returns a shared print.
+callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
 /// A Swift retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +swift {
     measure(photo: DataView): uint32;
@@ -109,6 +112,7 @@ interface Timeline +cpp {
     admit(entry: Entry): Entry;
     usher(attendee: Attendee): string;
     retouch(retoucher: Retoucher): string;
+    tint(tint: Tint): string;
 }
 
 interface Planner +cpp {
