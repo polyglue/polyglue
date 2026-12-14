@@ -331,7 +331,7 @@ def test_java_generates_cancellation_tokens(tmp_path):
     assert "final polyglue.support.CancellationToken cancellation = polyglue.support.CancellationToken.lease(polyglueInput, 0);" in triage
 
 
-# A stream result is a Flow.Publisher whose take function decodes each item, and the shared JNI glue copies text items from the event's view. A Java implementation returns a Flow.Publisher, which feeds a new native stream, and Java does not receive a stream from an async operation.
+# A stream result is a Flow.Publisher whose take function decodes each item, and the shared JNI glue copies text items from the event's view. A Java implementation returns a Flow.Publisher, which feeds a new native stream, and an async operation completes with a publisher.
 def test_java_generates_stream_publishers(tmp_path):
     source = "record Walk { dog: string; } interface Kennel +cpp { walks(): Stream<Walk>; names(): Stream<string>; }"
     output, _ = generate(tmp_path, source)
@@ -348,8 +348,8 @@ def test_java_generates_stream_publishers(tmp_path):
     assert "polyglue.support.StreamProducer.produce(polyglueValue, PolyGlueStreams::offer0), polyglueOutput, 0);" in (implemented / "java/app/ledger/BreederBinding.java").read_text(encoding="utf-8")
     assert "static int offer0(long[] producer, Walk item) {" in offers and "private static native int nativeOffer0(long[] producer, long[] words, byte[][] bytes);" in offers
 
-    with pytest.raises(SemanticError, match="Java collects streams that Kennel.later returns only from a synchronous operation"):
-        generate(tmp_path / "async", "interface Kennel +cpp { async later(): Stream<int32>; }")
+    later, _ = generate(tmp_path / "async", "interface Kennel +cpp { async later(): Stream<int32>; }")
+    assert "java.util.concurrent.CompletableFuture<java.util.concurrent.Flow.Publisher<java.lang.Integer>> later();" in (later / "java/app/ledger/Kennel.java").read_text(encoding="utf-8")
 
 
 # A caller lends a DataRef or view through its words and holds it for the call, a DataRef result is adopted, and a Java implementation of an operation with buffers fails before any output.

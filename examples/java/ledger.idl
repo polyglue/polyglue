@@ -247,6 +247,7 @@ interface Clinic +cpp {
     async treat(name: string, cancellation: CancellationToken): string;
     waiting(): bool;
     drop(): void;
+    async rounds(count: int32): Stream<string>;
 }
 
 /// Java implements the triage, and C++ passes it a token it may cancel.

@@ -255,7 +255,7 @@ public final class LedgerChecks {
     }
 
     // Java subscribes to C++ streams of records, text and scalars, a subscriber that cancels early stops the producer, and a failed stream reaches onError.
-    private static void verifyStreams() throws InterruptedException, TimeoutException {
+    private static void verifyStreams() throws ExecutionException, InterruptedException, TimeoutException {
         Kennel kennel = Kennel.create();
         Collector<Walk> walks = new Collector<Walk>(Integer.MAX_VALUE);
         kennel.walks(4).subscribe(walks);
@@ -293,6 +293,10 @@ public final class LedgerChecks {
         JavaBreeder breeder = new JavaBreeder();
         check(kennel.follow(breeder).equals("pup 0:0,pup 1:1,pup 2:2,[Rex][][\u00c9t\u00e9]"), "C++ reads the items of Java publishers in order");
         check(kennel.trip(breeder) == PolyGlueStatus.InvalidState.code(), "A publisher that fails ends the stream with its status");
+
+        Collector<String> rounds = new Collector<String>(Integer.MAX_VALUE);
+        Clinic.create().rounds(3).get(10, TimeUnit.SECONDS).subscribe(rounds);
+        check(rounds.await().items().equals(List.of("round 0", "round 1", "round 2")), "An async operation completes with a publisher of its stream");
         check(kennel.sample(breeder) == 3L, "C++ reads the first items of an endless Java publisher");
         long stopping = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
 
