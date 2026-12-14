@@ -46,10 +46,6 @@ class DartWebProfile:
             if interface.callback:
                 self.reject("callbacks")
 
-            # C++ implements every static operation, so only an instance operation can be an async operation Dart implements.
-            if interface.implementable_in("dart") and any(operation.async_contract is not None for operation in interface.operations):
-                self.reject("async operations implemented in Dart")
-
             for operation in (*interface.operations, *interface.statics):
                 for argument in operation.arguments:
                     self.value(argument.type)

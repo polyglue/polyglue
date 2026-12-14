@@ -88,6 +88,9 @@ JSObject polyglueWebLend{{ name }}(WebBridge bridge, {{ name }} value) {
 
     return bridge.options({
 {% for operation in interface.operations %}
+{% if operation.async_contract %}
+        '{{ operation.cpp_name }}': (({% for arg in operation.arguments %}JSAny? {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) => bridge.serve(() => value.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ web.from_js(arg.type, arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %}), {% if operation.result.c_name == "void" %}(_) => null{% else %}(result) => {{ web.to_js(operation.result, "result") }}{% endif %})).toJS,
+{% else %}
         '{{ operation.cpp_name }}': (({% for arg in operation.arguments %}JSAny? {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) {
             try {
 {% if operation.result.c_name == "void" %}
@@ -100,6 +103,7 @@ JSObject polyglueWebLend{{ name }}(WebBridge bridge, {{ name }} value) {
                 bridge.fail(error);
             }
         }).toJS,
+{% endif %}
 {% endfor %}
     });
 {% endif %}

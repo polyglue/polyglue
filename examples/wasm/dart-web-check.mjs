@@ -63,7 +63,7 @@ try {
     await page.evaluate(async (generatedFile) => {
         const module = await import(`/app/${generatedFile}`);
         await module.PolyGlue.load();
-        module.ServiceRegistry.set(module.Clock, { now: () => 2n ** 62n + 7n });
+        module.ServiceRegistry.set(module.Clock, { now: () => 2n ** 62n + 7n, tick: async (steps) => 2n ** 62n + 7n + BigInt(steps) });
         const script = document.createElement("script");
         script.src = "/app/main.dart.js";
         document.body.append(script);
@@ -77,6 +77,18 @@ try {
 
     if (now !== "-9223372036854775807") {
         throw new Error(`JavaScript read ${now} from the clock Dart set`);
+    }
+
+    const [ticked, refused] = await page.evaluate(async (generatedFile) => {
+        const module = await import(`/app/${generatedFile}`);
+        const clock = module.ServiceRegistry.get(module.Clock);
+        const answer = await clock.tick(3);
+        const failure = await clock.tick(-1).then(() => "resolved", (error) => error instanceof module.PolyGlueError ? error.status : String(error));
+        return [answer.toString(), failure];
+    }, generatedFile);
+
+    if (ticked !== "-9223372036854775804" || refused !== "invalidArgument") {
+        throw new Error(`JavaScript awaited ${ticked} and ${refused} from the async clock Dart set`);
     }
 
     console.log(`Dart Web and JavaScript share one WASM instance in Chromium ${browser.version()}`);

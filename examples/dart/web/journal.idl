@@ -61,6 +61,8 @@ interface Clock +cpp +dart +js {
     /// The time zone every clock reports, answered by C++.
     static zone(): string;
     now(): int64;
+    /// Waits for a number of steps and answers the time after them, or fails for a negative step count.
+    async tick(steps: int32): int64;
 }
 
 /// A journal implemented in C++ and created directly from Dart and JavaScript.

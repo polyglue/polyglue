@@ -158,6 +158,15 @@ def test_web_interfaces_dart_implements_declare_the_static_operations_cpp_answer
     assert "abstract interface class Clock {\n    static Future<BigInt> sync(int offset) => polyglueWebStaticClockSync(offset);\n\n    BigInt now();\n}" in clock
 
 
+def test_web_async_operations_dart_implements_answer_with_a_promise(tmp_path):
+    source = "interface Waiter +cpp +dart +js { async wait(steps: int32): int64; async rest(): void; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    waiter = (tmp_path / "dart/dart/lib/src/web/demo_waiter.dart").read_text(encoding="utf-8")
+
+    assert "'wait': ((JSAny? steps) => bridge.serve(() => value.wait((steps as JSNumber).toDartInt), (result) => bridge.bigint(result))).toJS," in waiter
+    assert "'rest': (() => bridge.serve(() => value.rest(), (_) => null)).toJS," in waiter
+
+
 def test_web_results_cross_as_ok_objects(tmp_path):
     source = "interface Desk +cpp { static make(): Desk; book(ticket: Result<int32, string>): Result<void, date>; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
@@ -170,15 +179,7 @@ def test_web_results_cross_as_ok_objects(tmp_path):
     assert "export 'package:polyglue_support/result.dart';" in barrel
 
 
-@pytest.mark.parametrize(
-    ("source", "extra", "message"),
-    [
-        ("record Photo { data: optional<DataRef>; }\n", "", "buffers"),
-        ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"),
-        ("callback Done(value: int32): void;\ninterface Worker +cpp { run(done: Done): void; }\n", "", "callbacks"),
-        ("interface Waiter +dart { async wait(): int32; }\n", "", "async operations implemented in Dart"),
-    ],
-)
+@pytest.mark.parametrize(("source", "extra", "message"), [("record Photo { data: optional<DataRef>; }\n", "", "buffers"), ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"), ("callback Done(value: int32): void;\ninterface Worker +cpp { run(done: Done): void; }\n", "", "callbacks")])
 def test_dart_web_rejects_what_it_does_not_carry_yet(tmp_path, source, extra, message):
     with pytest.raises(SemanticError, match=f"Dart Web does not support {message} yet"):
         Compiler.from_file(project(tmp_path / "module", source, extra=extra)).generate("dart", tmp_path / "dart")

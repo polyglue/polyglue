@@ -3,7 +3,7 @@ import { declareCreator } from "./polyglue.mjs";
 
 // Dart Web reaches the generated JavaScript module only through these calls. Each settles a failure into a plain result, so Dart never has to catch a JavaScript exception, whose shape differs between the Dart compilers.
 export function dartWebHost(module) {
-    const calls = Object.freeze({ call, callAsync, construct, bigint, text, bigints, texts, set, map, items, fail, declareCreator: declareDartCreator });
+    const calls = Object.freeze({ call, callAsync, construct, bigint, text, bigints, texts, set, map, items, fail, rejection, declareCreator: declareDartCreator });
     return Object.freeze({ module, calls });
 }
 
@@ -78,8 +78,13 @@ function items(values) {
 }
 
 // A Dart implementation reports its failure through this call, so the JavaScript bridge sees a PolyGlueError that keeps its status and details.
+// The failure of a Dart implementation, which a synchronous call throws and an async operation rejects with.
+function rejection(status, operation, phase, message) {
+    return new PolyGlueError(status, operation === null ? null : { operation, phase, message });
+}
+
 function fail(status, operation, phase, message) {
-    throw new PolyGlueError(status, operation === null ? null : { operation, phase, message });
+    throw rejection(status, operation, phase, message);
 }
 
 // The bridge rejects a value of the wrong shape with a TypeError or RangeError before it reaches the core, which Dart sees as an invalid argument.

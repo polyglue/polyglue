@@ -107,6 +107,22 @@ final class WebBridge {
     throw StateError('The JavaScript bridge did not raise the failure');
   }
 
+  /// Runs an async operation of a Dart implementation for the JavaScript bridge. The promise resolves with the converted result, or rejects with the PolyGlue failure, and any other error fails as providerFailed.
+  JSPromise<JSAny?> serve<T>(Future<T> Function() start, JSAny? Function(T value) convert) {
+    void run(JSFunction resolve, JSFunction reject) {
+      final converted = Future<T>.sync(start).then(convert);
+      converted.then((value) => resolve.callAsFunction(null, value), onError: (Object error) => reject.callAsFunction(null, _rejection(error)));
+    }
+
+    return JSPromise<JSAny?>(run.toJS);
+  }
+
+  JSObject _rejection(Object error) {
+    final failure = error is PolyGlueError ? error : const PolyGlueError(PolyGlueStatus.providerFailed);
+    final details = failure.details;
+    return _calls.callMethod<JSObject>('rejection'.toJS, failure.status.name.toJS, details?.operation.toJS, details?.phase.toJS, details?.message.toJS);
+  }
+
   JSAny? _settle(JSObject envelope) {
     if (envelope.getProperty<JSBoolean>('ok'.toJS).toDart) {
       return envelope.getProperty<JSAny?>('value'.toJS);

@@ -22,6 +22,16 @@ final class DartReader implements Reader {
 final class DartClock implements Clock {
   @override
   BigInt now() => BigInt.parse('-9223372036854775807');
+
+  @override
+  Future<BigInt> tick(int steps) async {
+    if (steps < 0) {
+      throw const PolyGlueError(PolyGlueStatus.invalidArgument);
+    }
+
+    await Future<void>.delayed(Duration.zero);
+    return now() + BigInt.from(steps);
+  }
 }
 
 /// The checks use only the public API, so the same library compiles for native and Web. JavaScript set the clock before Dart starts.
