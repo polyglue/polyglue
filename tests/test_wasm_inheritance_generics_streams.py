@@ -101,11 +101,7 @@ def test_wasm_streams_of_interface_references_lend_offered_items_and_adopt_taken
 
 @pytest.mark.parametrize(
     ("source", "message"),
-    [
-        ("interface Darkroom +cpp { async kept(): DataRef; }", "JavaScript passes buffers only in synchronous operations, and Darkroom.kept is async"),
-        ("interface Darkroom +cpp { kept(): optional<DataRef>; }", "JavaScript passes a DataRef only directly, and Darkroom.kept nests one in another value"),
-        ("interface Feed { async values(): int32; } interface Child : Feed { more(): int32; }", "Inheritance of interfaces with async operations is not implemented"),
-    ],
+    [("interface Darkroom +cpp { kept(): optional<DataRef>; }", "JavaScript passes a DataRef only directly, and Darkroom.kept nests one in another value"), ("interface Feed { async values(): int32; } interface Child : Feed { more(): int32; }", "Inheritance of interfaces with async operations is not implemented")],
 )
 def test_wasm_rejects_stream_elements_and_inheritance_it_cannot_carry(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message):

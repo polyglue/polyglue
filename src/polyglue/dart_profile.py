@@ -229,7 +229,7 @@ class DartProfile:
             if operation.result.stream_element is not None:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web streams, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
 
-    # Dart passes buffers directly in synchronous calls in both directions. A Dart implementation or function borrows a view for its call and keeps a DataRef it receives.
+    # Dart passes buffers directly in both directions. A Dart implementation or function borrows a view for its call and keeps a DataRef it receives.
     def validate_buffers(self, interface: NativeInterface, span: SourceSpan) -> None:
         for operation in (*interface.operations, *interface.statics):
             types = (operation.result, *(argument.type for argument in operation.arguments))
@@ -241,9 +241,6 @@ class DartProfile:
 
             if self.web:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web buffers, as {name} passes, are not implemented", span)
-
-            if operation.async_contract:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart passes buffers only in synchronous operations, and {name} is async", span)
 
             if any(item.captures_buffers and not item.buffer for item in types):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart passes a DataRef only directly, and {name} nests one in another value", span)

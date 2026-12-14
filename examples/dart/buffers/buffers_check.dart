@@ -51,6 +51,18 @@ final class DartRetoucher implements Retoucher {
   }
 }
 
+// Keeps the shared photo C++ passed after the operation ends, and answers with a new photo one brighter.
+final class DartLab implements Lab {
+  PolyGlueData? developed;
+
+  @override
+  Future<PolyGlueData> develop(PolyGlueData photo) async {
+    developed = photo;
+    await Future<void>.delayed(Duration.zero);
+    return PolyGlueData.copyOf(Uint8List.fromList([for (final byte in photo.toBytes()) byte + 1]));
+  }
+}
+
 Future<void> main() async {
   try {
     final darkroom = Darkroom.create();
@@ -122,6 +134,22 @@ Future<void> main() async {
     });
     check(tinted == '101112:42', 'A Dart function writes a lent view and hands C++ a DataRef');
     check(negative != null && same(negative!.toBytes(), [9]), 'A Dart function keeps a DataRef after its call');
+
+    // The isolate runs the Dart retoucher on its event loop, so the check yields until C++ sees the result.
+    final lab = DartLab();
+    ServiceRegistry.set<Lab>(lab);
+    darkroom.order();
+    var developed = '';
+
+    for (var tries = 0; tries < 1000 && developed.isEmpty; ++tries) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      developed = darkroom.developed();
+    }
+
+    final developedPhoto = lab.developed;
+    check(developed == '67' && developedPhoto != null && same(developedPhoto.toBytes(), [5, 6]), 'An async Dart implementation keeps the DataRef it receives and returns a new one');
+    final film = await darkroom.develop(PolyGlueData.copyOf(Uint8List.fromList([1, 2, 3])));
+    check(same(film.toBytes(), [2, 3]), 'An async C++ operation takes and returns a DataRef');
 
     print('Dart buffers passed');
   } finally {

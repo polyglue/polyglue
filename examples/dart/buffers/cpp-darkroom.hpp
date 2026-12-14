@@ -1,16 +1,20 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <polyglue/data-ref.hpp>
+#include <polyglue/service-registry.hpp>
 #include <span>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "darkroom.hpp"
 
 namespace darkroom {
 
-// Reads and writes the bytes Dart lends in place, keeps a shared reference to a photo and hands out new zero-filled photos.
-class CppDarkroom final : public Darkroom {
+// Reads and writes the bytes Dart lends in place, keeps a shared reference to a photo and hands out new zero-filled photos. It is a provider because it completes an async operation.
+class CppDarkroom final : public Darkroom::Provider {
    public:
     uint32_t checksum(std::span<const std::uint8_t> photo) override {
         uint32_t sum = 0;
@@ -40,8 +44,39 @@ class CppDarkroom final : public Darkroom {
         return polyglue::DataRef::allocate(static_cast<std::uint64_t>(size));
     }
 
+    // Completes with a slice of the photo Dart passed, which shares its bytes.
+    void develop(polyglue::DataRef photo, polyglue::Completion<polyglue::DataRef> completion) override {
+        (void)completion.complete(photo.slice(1, photo.size() - 1));
+    }
+
+    // Hands the Dart lab in its service slot a shared photo to develop. The isolate runs it after this call returns, so the darkroom keeps the pending result until developed() reads it.
+    void order() override {
+        const std::vector<std::uint8_t> photo{5, 6};
+        storedDevelopment.emplace(polyglue::ServiceRegistry::get<Lab>()->develop(polyglue::DataRef::copy(photo)));
+    }
+
+    // The developed photo as text, or an empty text while the Dart retoucher is still working.
+    std::string developed() override {
+        if (!storedDevelopment || !storedDevelopment->await_ready()) {
+            return "";
+        }
+
+        auto development = std::move(*storedDevelopment);
+        storedDevelopment.reset();
+        std::string result;
+        // clang-format off
+        development.get().read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        return result;
+    }
+
    private:
     polyglue::DataRef storedKept;
+    std::optional<polyglue::Future<polyglue::DataRef>> storedDevelopment;
 };
 
 }  // namespace darkroom

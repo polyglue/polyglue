@@ -109,6 +109,25 @@ async function verifyCourierReference(api, postOffice) {
     check((await postOffice.forward(courier).deliver(new api.Parcel("card", 1))) === "card by hand", "A JavaScript courier returned by C++ still answers its async operations");
 }
 
+// An async JavaScript implementation keeps the DataRef C++ passes and resolves with a new one, and an async C++ operation takes and returns a DataRef.
+async function verifyDevelop(api, postOffice) {
+    let kept = null;
+    const lab = {
+        async develop(photo) {
+            kept = photo;
+            await turn();
+            return api.PolyGlueData.copyOf(photo.toBytes().map((byte) => byte + 1));
+        },
+    };
+    postOffice.order(lab);
+    await turn();
+    await turn();
+    check(postOffice.developed() === "67" && kept.toBytes().join(",") === "5,6", "An async JavaScript implementation keeps the DataRef it receives and returns a new one");
+
+    const developed = await postOffice.develop(api.PolyGlueData.copyOf(new Uint8Array([1, 2, 3])));
+    check(developed.toBytes().join(",") === "2,3", "An async C++ operation takes and returns a DataRef");
+}
+
 // JavaScript functions are callbacks for C++, and C++ callbacks reach a JavaScript implementation as functions with their declared lifetimes.
 function verifyCallbacks(api, postOffice) {
     const steps = [];
@@ -176,6 +195,7 @@ export async function verifyInterop(api) {
     await verifyAsync(api, postOffice);
     await verifyCourier(api, api.ServiceRegistry, postOffice);
     await verifyCourierReference(api, postOffice);
+    await verifyDevelop(api, postOffice);
     verifyCallbacks(api, postOffice);
     await verifyFactories(api);
 }

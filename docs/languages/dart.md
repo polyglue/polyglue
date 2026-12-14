@@ -1238,6 +1238,34 @@ final tinted = Darkroom.tint((photo, shade) {
 
 This comes from [buffers_check.dart](../../examples/dart/buffers/buffers_check.dart).
 
+An async operation takes and returns a `DataRef` too, in both directions. The operation keeps its own reference until it completes, so an `async` implementation can read it after an `await`.
+
+📄 **IDL · Develop a Photo Asynchronously**
+
+```idl
+interface Lab +dart {
+    async develop(photo: DataRef): DataRef;
+}
+```
+
+🎯 **Dart · Develop the Photo C++ Passes**
+
+```dart
+final class DartLab implements Lab {
+  @override
+  Future<PolyGlueData> develop(PolyGlueData photo) async {
+    await Future<void>.delayed(Duration.zero);
+    return PolyGlueData.copyOf(Uint8List.fromList([for (final byte in photo.toBytes()) byte + 1]));
+  }
+}
+```
+
+🎯 **Dart · Develop a Photo in C++**
+
+```dart
+final film = await darkroom.develop(PolyGlueData.copyOf(Uint8List.fromList([1, 2, 3])));
+```
+
 ### Cancellation Tokens
 
 A `CancellationToken` parameter takes a `CancellationToken` from the package. A `CancellationSource` owns the right to cancel: create a token with `token()` and cancel once with `cancel()`.
@@ -1373,7 +1401,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Interface references inside the values of async operations and to interfaces with async operations.
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
-- Buffers in async operations, and a `DataRef` inside a record, optional, list or `Result`.
+- A `DataRef` inside a record, optional, list or `Result`.
 - A `CancellationToken` received by a Dart implementation, and cancellation tokens in Dart Web.
 - Async static operations.
 - `WeakRef`.

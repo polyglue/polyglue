@@ -5,7 +5,9 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <polyglue/data-ref.hpp>
 #include <polyglue/service-registry.hpp>
+#include <span>
 #include <string>
 #include <tasks.hpp>
 #include <utility>
@@ -67,6 +69,37 @@ class CppPostOffice final : public PostOffice::Provider {
 
     std::shared_ptr<Courier> forward(std::shared_ptr<Courier> courier) override {
         return courier;
+    }
+
+    // Completes with a slice of the photo JavaScript passed, which shares its bytes.
+    void develop(polyglue::DataRef photo, polyglue::Completion<polyglue::DataRef> completion) override {
+        (void)completion.complete(photo.slice(1, photo.size() - 1));
+    }
+
+    // Hands a JavaScript lab a shared photo to develop, and keeps the lab and the pending result until developed() reads it.
+    void order(std::shared_ptr<Lab> lab) override {
+        const std::vector<std::uint8_t> photo{5, 6};
+        storedDevelopment.emplace(lab->develop(polyglue::DataRef::copy(photo)));
+        storedLab = std::move(lab);
+    }
+
+    std::string developed() override {
+        if (!storedDevelopment || !storedDevelopment->await_ready()) {
+            throw polyglue::RuntimeError(polyglue::Status::NotReady);
+        }
+
+        auto development = std::move(*storedDevelopment);
+        storedDevelopment.reset();
+        storedLab.reset();
+        std::string result;
+        // clang-format off
+        development.get().read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        return result;
     }
 
     std::string collect() override {
@@ -143,6 +176,8 @@ class CppPostOffice final : public PostOffice::Provider {
     std::vector<std::pair<int32_t, polyglue::Completion<int32_t>>> storedPending;
     std::optional<polyglue::Future<std::string>> storedDelivery;
     std::optional<polyglue::Future<void>> storedCheck;
+    std::optional<polyglue::Future<polyglue::DataRef>> storedDevelopment;
+    std::shared_ptr<Lab> storedLab;
     std::shared_ptr<Courier> storedCourier;
     Progress storedProgress;
     static inline std::atomic<int32_t> storedOpened{0};

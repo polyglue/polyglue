@@ -27,10 +27,10 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ ("finish_" ~ operation.function)
     }
 
     const auto completed = {{ operation.async_prefix }}_complete(job.completion(), value);
-{% if operation.result.interface %}
+{% if operation.result.interface or operation.result.data_ref %}
 
     // Completing retains the result for the caller, so the owner token the Dart implementation transferred is released here.
-    const auto released = polyglue_provider_release(value);
+    const auto released = {{ "polyglue_data_release" if operation.result.data_ref else "polyglue_provider_release" }}(value);
     return completed != ::polyglue::Status::Ok ? completed : released;
 {% elif operation.result.captures_providers %}
 

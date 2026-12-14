@@ -8,7 +8,7 @@
 #include "cpp-darkroom.hpp"
 
 std::shared_ptr<darkroom::Darkroom> darkroom::Darkroom::create() {
-    return std::make_shared<CppDarkroom>();
+    return Darkroom::wrap(std::make_shared<CppDarkroom>());
 }
 
 // Lends a Dart function a photo to tint and a shared negative, and reads the print it returns, so buffers reach a Dart callback and come back.

@@ -108,7 +108,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ operation.
 {% if output_width %}
         std::array<std::uint64_t, {{ output_width }}> output{};
         [[maybe_unused]] auto* outputValues = target->values;
-{{ write_value(operation.result, "value", "output.data()", 0, "outputValues" if output_slots else "nullptr", jni=false, retain=operation.result.interface) | trim | indent(8, first=true) }}
+{{ write_value(operation.result, "value", "output.data()", 0, "outputValues" if output_slots else "nullptr", jni=false, retain=operation.result.interface or operation.result.data_ref) | trim | indent(8, first=true) }}
         polyglue::wasm::Values::write(target->result, output);
 {% endif %}
         return ::polyglue::Status::Ok;
@@ -183,7 +183,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_{{ operation.function 
         if (decoded == ::polyglue::Status::Ok) {
             (void){{ operation.async_prefix }}_complete(completion, value);
         }
-{% if operation.result.interface %}
+{% if operation.result.interface or operation.result.data_ref %}
 
         // Completing retains the result for the caller, so the owner JavaScript transferred is released here.
 {{ release_value(operation.result, "output.data()", 0, jni=false) | trim | indent(8, first=true) }}

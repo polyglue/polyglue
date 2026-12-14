@@ -1001,6 +1001,34 @@ const tinted = Darkroom.tint((photo, shade) => {
 
 This comes from [interop-check.mjs](../../examples/wasm/advanced/interop-check.mjs).
 
+An async operation takes and returns a `DataRef` too, in both directions. The operation keeps its own reference until it completes, so an `async` implementation can read it after an `await`.
+
+📄 **IDL · Develop a Photo Asynchronously**
+
+```idl
+interface Lab +js {
+    async develop(photo: DataRef): DataRef;
+}
+```
+
+🟨 **JavaScript · Develop the Photo C++ Passes**
+
+```js
+const lab = {
+    async develop(photo) {
+        return PolyGlueData.copyOf(photo.toBytes().map((byte) => byte + 1));
+    },
+};
+```
+
+🟨 **JavaScript · Develop a Photo in C++**
+
+```js
+const developed = await postOffice.develop(PolyGlueData.copyOf(new Uint8Array([1, 2, 3])));
+```
+
+This comes from [the tasks check](../../examples/wasm/tasks/interop-check.mjs).
+
 ### Modules
 
 A module can use the types of another module. Both modules share one WebAssembly instance: build their two `<module>-wasm.cpp` files, here `domain-wasm.cpp` and `accounts-wasm.cpp`, into one Emscripten module, with the support folder of one bundle.
@@ -1078,7 +1106,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Variants whose payload is a callback, a buffer, or interface references inside a `Result`, a map or a nested list. No target generates them yet.
 - Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
-- Buffers in async operations, and a `DataRef` inside a record, optional, list, result or stream item.
+- A `DataRef` inside a record, optional, list, result or stream item.
 - Generic records defined in another module. No target generates them yet.
 - Inheritance of interfaces with async operations, and inheriting an interface of another module. No target generates them yet.
 - A cancellable-start companion for a promise without a declared `CancellationToken`.

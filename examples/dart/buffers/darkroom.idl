@@ -9,6 +9,11 @@ interface Retoucher +dart {
     print(size: int32): DataRef;
 }
 
+/// A Dart photo lab in a service slot. C++ hands it shared photos to develop asynchronously.
+interface Lab +dart {
+    async develop(photo: DataRef): DataRef;
+}
+
 /// C++ edits photos in place. Dart lends the bytes of a PolyGlueData for each call, so they are never copied.
 interface Darkroom +cpp {
     static create(): Darkroom;
@@ -19,4 +24,7 @@ interface Darkroom +cpp {
     keep(photo: DataRef): void;
     kept(): DataRef;
     blank(size: int32): DataRef;
+    async develop(photo: DataRef): DataRef;
+    order(): void;
+    developed(): string;
 }
