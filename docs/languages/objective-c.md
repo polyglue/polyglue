@@ -1163,6 +1163,8 @@ The `objc` target rejects these IDL features today.
 - Async static operations.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
+- Callbacks as record fields, results or optional payloads.
+- An operation that overloads an inherited one.
 
 ## Next steps
 

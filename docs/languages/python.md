@@ -429,6 +429,11 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Python implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.
 - A list of interface references inside another value, sets and maps of values that hold references, and lists of records that hold them.
 - Weak references.
+- Async `static` operations.
+- Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
+- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
+- Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.
+- Instances of a generic record defined in another module.
 
 ## Next steps
 

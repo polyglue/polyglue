@@ -337,5 +337,10 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - Java implementations and callbacks that receive buffers, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
 - Java implementations of async operations that take a `CancellationToken`, because their own future already observes cancellation.
 - References to interfaces with async operations that Java implements. An interface Java only calls crosses as a reference.
+- Async `static` operations.
+- Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
+- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
+- Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.
+- Instances of a generic record defined in another module.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

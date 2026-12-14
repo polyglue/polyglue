@@ -605,6 +605,9 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 - Async `static` operations
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
+- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
+- Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one
+- Instances of a generic record defined in another module
 
 ## Next steps
 

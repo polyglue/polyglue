@@ -613,3 +613,16 @@ A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, su
 ## Constants
 
 Constants are members of a generated class named after the module, such as `ShopConstants` for the module `shop`, with their exact values, including the `long.MinValue` extreme and the bits of every float. A list constant is an `IReadOnlyList<T>`, an optional one is nullable, and an array or bytes constant is a `ReadOnlySpan<T>`, so no code can change it.
+
+## Not available yet
+
+The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
+
+- Async `static` operations.
+- Interface references inside the values of async operations. An async operation takes and returns an interface reference only directly.
+- References to an interface with async operations that C# implements. An interface C# only calls crosses as a reference.
+- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
+- Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.
+- Instances of a generic record defined in another module.
+- `WeakRef`.
+- Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
