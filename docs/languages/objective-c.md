@@ -1150,7 +1150,7 @@ NSData *copy = [gray bytesWithError:&error];
 
 `dataWithBytesOfData:error:` makes a snapshot of an `NSData`, and `bytesWithError:` copies the native bytes back. `readBytes:error:` and `writeBytes:error:` pass a pointer that is valid only inside the block, while a lease pins the bytes. `getCopies:bytes:` reports the copies the runtime made. [examples/camera](../../examples/camera) checks them exactly.
 
-An Objective-C implementation receives buffers too. A `DataView` arrives as its own `NSData *` and a `MutableDataView` as its own `NSMutableData *`. The bytes you leave in the mutable data go back to the caller when your method returns, so keep its length, because a different length fails the call. A `DataRef` arrives as your own `PolyGlueObjcData *`, so you can keep it, and one you return goes to C++ without a copy. A block passed as a callback receives buffers the same way. A buffer must be a direct parameter or result, not a field of a record.
+An Objective-C implementation receives buffers too. A `DataView` arrives as its own `NSData *` and a `MutableDataView` as its own `NSMutableData *`. The bytes you leave in the mutable data go back to the caller when your method returns, so keep its length, because a different length fails the call. A `DataRef` arrives as your own `PolyGlueObjcData *`, so you can keep it, and one you return goes to C++ without a copy. A block passed as a callback receives buffers the same way. A `DataRef` field of a record follows the same rules, so the implementation may keep the one it receives.
 
 📄 **IDL · Describe a Retoucher Written in Objective-C**
 
@@ -1260,7 +1260,7 @@ The `objc` target rejects these IDL features today.
 - Inheriting an interface with async operations or from another module, and generic instances owned by another module.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
-- A buffer nested in a value an implementation or block receives, and optionals, results and collections that hold a `DataRef`.
+- Optionals, results and collections that hold a `DataRef`.
 - Async static operations.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.

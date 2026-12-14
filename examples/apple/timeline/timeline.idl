@@ -76,6 +76,15 @@ variant Entry {
 /// Tints a photo in place, given a shared negative, and returns a shared print.
 callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
 
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+/// Mounts a proof and returns the mounted proof.
+callback Mount(proof: Proof): Proof;
+
 /// A Swift retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +swift {
     measure(photo: DataView): uint32;
@@ -83,6 +92,7 @@ interface Retoucher +swift {
     pin(photo: DataRef): void;
     print(size: int32): DataRef;
     async develop(photo: DataRef): DataRef;
+    frame(proof: Proof): Proof;
 }
 
 interface Attendee +cpp +swift {
@@ -115,6 +125,7 @@ interface Timeline +cpp {
     retouch(retoucher: Retoucher): string;
     tint(tint: Tint): string;
     develop(retoucher: Retoucher): string;
+    frame(retoucher: Retoucher, mount: Mount): string;
 }
 
 interface Planner +cpp {

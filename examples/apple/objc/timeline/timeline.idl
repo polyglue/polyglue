@@ -90,11 +90,21 @@ interface Timeline +cpp {
     retouch(retoucher: Retoucher): string;
     tint(tint: Tint): string;
     developWith(retoucher: Retoucher): string;
+    frame(retoucher: Retoucher, mount: Mount): string;
     async develop(photo: DataRef): DataRef;
 }
 
 /// Tints a photo in place, given a shared negative, and returns a shared print.
 callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
+
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+/// Mounts a proof and returns the mounted proof.
+callback Mount(proof: Proof): Proof;
 
 /// An Objective-C retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +objc {
@@ -103,6 +113,7 @@ interface Retoucher +objc {
     pin(photo: DataRef): void;
     print(size: int32): DataRef;
     async develop(photo: DataRef): DataRef;
+    frame(proof: Proof): Proof;
 }
 
 interface Guest +cpp +objc {

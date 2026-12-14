@@ -208,6 +208,15 @@ struct TimelineCheck {
         precondition(retouched == "6:111213:78", "A Swift implementation reads and writes lent views and hands C++ a DataRef")
         let pinned = try retoucher.pinned.withLock { try $0?.bytes() }
         precondition(pinned == Foundation.Data([11, 12, 13]), "A Swift implementation keeps a DataRef after its call")
+        let mountedPhoto = Mutex<PolyGlueData?>(nil)
+        let framed = try timeline.frame(retoucher: retoucher) { proof in
+            mountedPhoto.withLock { $0 = proof.photo }
+            return Proof(photo: try PolyGlueData.copy(Foundation.Data([7])), caption: proof.caption + " mounted")
+        }
+        let framedPhoto = try retoucher.framed.withLock { try $0?.bytes() }
+        let mountedBytes = try mountedPhoto.withLock { try $0?.bytes() }
+        precondition(framed == "dawn framed:67|dusk mounted:7", "A Swift implementation and closure receive and return a DataRef inside a record")
+        precondition(framedPhoto == Foundation.Data([5, 6]) && mountedBytes == Foundation.Data([5, 6]), "A Swift implementation and closure keep a DataRef from a record after the call")
         let developed = try timeline.develop(retoucher: retoucher)
         let kept = try retoucher.developed.withLock { try $0?.bytes() }
         precondition(developed == "67" && kept == Foundation.Data([5, 6]), "An async Swift implementation keeps the DataRef it receives and returns a new one")

@@ -176,6 +176,20 @@ static void checkVerdicts(TimelineTimeline *timeline) {
     const uint8_t brightened[] = {11, 12, 13};
     CHECK([[retoucher.pinned bytesWithError:&error] isEqualToData:[NSData dataWithBytes:brightened length:sizeof(brightened)]]);
 
+    // An Objective-C implementation and block receive a DataRef inside a record, keep it and return a record with a new one.
+    __block PolyGlueObjcData *mountedPhoto = nil;
+    NSString *framed = [timeline frame:retoucher
+                                 mount:^TimelineProof *_Nullable(TimelineProof *proof, NSError *_Nullable *_Nullable mountError) {
+                                     mountedPhoto = proof.photo;
+                                     const uint8_t mounted[] = {7};
+                                     PolyGlueObjcData *photo = [PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:mounted length:sizeof(mounted)] error:mountError];
+                                     return photo == nil ? nil : [[TimelineProof alloc] initWithPhoto:photo caption:[proof.caption stringByAppendingString:@" mounted"]];
+                                 }
+                                 error:&error];
+    const uint8_t proofPhoto[] = {5, 6};
+    NSData *expectedProof = [NSData dataWithBytes:proofPhoto length:sizeof(proofPhoto)];
+    CHECK([framed isEqualToString:@"dawn framed:67|dusk mounted:7"] && [[retoucher.framed bytesWithError:&error] isEqualToData:expectedProof] && [[mountedPhoto bytesWithError:&error] isEqualToData:expectedProof]);
+
     // An async Objective-C implementation keeps the DataRef C++ passes and completes with a new one.
     const uint8_t kept[] = {5, 6};
     CHECK([[timeline developWith:retoucher error:&error] isEqualToString:@"67"] && [[retoucher.developed bytesWithError:&error] isEqualToData:[NSData dataWithBytes:kept length:sizeof(kept)]]);

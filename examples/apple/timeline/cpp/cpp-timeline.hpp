@@ -150,6 +150,25 @@ class CppTimeline final : public Timeline {
         return result;
     }
 
+    // Hands a Swift retoucher and a Swift closure a proof that holds a shared photo, and reads the proofs they return, so a DataRef inside a record reaches Swift and comes back.
+    std::string frame(std::shared_ptr<Retoucher> retoucher, Mount mount) override {
+        const std::vector<std::uint8_t> photo{5, 6};
+        // clang-format off
+        const auto describe = [](const Proof& proof) {
+            std::string result = proof.caption + ":";
+            proof.photo.read([&](std::span<const std::uint8_t> bytes) {
+                for (const auto byte : bytes) {
+                    result += std::to_string(byte);
+                }
+            });
+            return result;
+        };
+        // clang-format on
+        const auto framed = retoucher->frame(Proof{polyglue::DataRef::copy(photo), "dawn"});
+        const auto mounted = mount(Proof{polyglue::DataRef::copy(photo), "dusk"});
+        return describe(framed) + "|" + describe(mounted);
+    }
+
     // Lends a Swift closure a photo to tint and a shared negative, and reads the print it returns, so buffers reach a closure and come back.
     std::string tint(Tint tint) override {
         std::vector<std::uint8_t> photo{1, 2, 3};

@@ -113,11 +113,7 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
         name = min(names & RESERVED_TYPES)
         raise SemanticError("SWIFT_NAME_COLLISION", f"Swift type conflicts with the native support module: {name}", span)
 
-    # A Swift implementation or closure receives a view as its own Data and a DataRef as a retained PolyGlueData. Buffers nested in other values and collections of owners are not implemented.
-    for interface in plan.interfaces:
-        if interface.implementable_in("swift") and any(nests_buffer(operation) for operation in interface.operations):
-            raise SemanticError("NATIVE_UNSUPPORTED", f"A Swift implementation receives a buffer only directly, and {interface.cpp_name} nests one in another value", span)
-
+    # A Swift implementation or closure receives a view as its own Data and a DataRef, direct or in a record, as a retained PolyGlueData. Collections of owners are not implemented.
     nested = (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)
 
     if any(value.captures_buffers for value in nested):
@@ -127,10 +123,6 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
     for interface in plan.interfaces:
         if interface.ancestors and interface.implementable_in("swift") and not interface.ancestors[0].implementable_in("swift"):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Swift implements {interface.cpp_name} but only calls its base {interface.ancestors[0].cpp_name}, so it cannot inherit it", span)
-
-
-def nests_buffer(operation: NativeOperation) -> bool:
-    return any(item.captures_buffers and not item.buffer for item in (operation.result, *(argument.type for argument in operation.arguments)))
 
 
 def swift_identifier(name: str) -> str:

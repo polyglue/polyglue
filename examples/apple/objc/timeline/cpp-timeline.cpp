@@ -186,6 +186,25 @@ std::string CppTimeline::retouch(std::shared_ptr<Retoucher> retoucher) {
     return std::to_string(measured) + ":" + std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":" + printed;
 }
 
+// Hands an Objective-C retoucher and block a proof that holds a shared photo, and reads the proofs they return, so a DataRef inside a record reaches Objective-C and comes back.
+std::string CppTimeline::frame(std::shared_ptr<Retoucher> retoucher, Mount mount) {
+    const std::vector<std::uint8_t> photo{5, 6};
+    // clang-format off
+    const auto describe = [](const Proof& proof) {
+        std::string result = proof.caption + ":";
+        proof.photo.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        return result;
+    };
+    // clang-format on
+    const auto framed = retoucher->frame(Proof{::polyglue::DataRef::copy(photo), "dawn"});
+    const auto mounted = mount(Proof{::polyglue::DataRef::copy(photo), "dusk"});
+    return describe(framed) + "|" + describe(mounted);
+}
+
 // Hands an Objective-C retoucher a shared photo to develop, awaits the shared photo it returns and reads it.
 std::string CppTimeline::developWith(std::shared_ptr<Retoucher> retoucher) {
     const std::vector<std::uint8_t> photo{5, 6};

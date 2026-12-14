@@ -31,6 +31,7 @@ class CppTimeline final : public Timeline::Provider {
     std::string retouch(std::shared_ptr<Retoucher> retoucher) override;
     std::string tint(Tint tint) override;
     std::string developWith(std::shared_ptr<Retoucher> retoucher) override;
+    std::string frame(std::shared_ptr<Retoucher> retoucher, Mount mount) override;
     void develop(::polyglue::DataRef photo, ::polyglue::Completion<::polyglue::DataRef> completion) override;
 };
 

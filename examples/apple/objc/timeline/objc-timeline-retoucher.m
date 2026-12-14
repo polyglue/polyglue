@@ -5,6 +5,7 @@
 }
 
 @synthesize developed = storedDeveloped;
+@synthesize framed = storedFramed;
 
 - (nullable PolyGlueObjcData *)pinned {
     return storedPinned;
@@ -49,6 +50,25 @@
     }
 
     return [PolyGlueObjcData dataWithBytesOfData:bytes error:error];
+}
+
+// Keeps the shared photo of the proof C++ passed and answers with a new proof one brighter.
+- (nullable TimelineProof *)frame:(TimelineProof *)proof error:(NSError *_Nullable *_Nullable)error {
+    storedFramed = proof.photo;
+    NSMutableData *bytes = [[proof.photo bytesWithError:error] mutableCopy];
+
+    if (bytes == nil) {
+        return nil;
+    }
+
+    uint8_t *framed = bytes.mutableBytes;
+
+    for (NSUInteger index = 0; index < bytes.length; index++) {
+        framed[index] += 1;
+    }
+
+    PolyGlueObjcData *photo = [PolyGlueObjcData dataWithBytesOfData:bytes error:error];
+    return photo == nil ? nil : [[TimelineProof alloc] initWithPhoto:photo caption:[proof.caption stringByAppendingString:@" framed"]];
 }
 
 // Keeps the shared photo C++ passed and answers on a global queue with a new photo one brighter.
