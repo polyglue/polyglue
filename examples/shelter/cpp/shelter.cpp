@@ -33,3 +33,15 @@ std::int32_t app::shelter::Setup::verifyGroomer() {
     const auto groomer = polyglue::ServiceRegistry::get<Groomer>();
     return groomer->groom("rex").get() == "groomed rex" ? 1 : 0;
 }
+
+// Awaits the stream an async Kotlin operation returns, then reads its brushes in order.
+std::string app::shelter::Setup::brushed() {
+    auto brushes = polyglue::ServiceRegistry::get<Groomer>()->brushes(3).get().subscribe();
+    std::string brushed;
+
+    while (const auto brush = brushes.next()) {
+        brushed += "[" + *brush + "]";
+    }
+
+    return brushed;
+}

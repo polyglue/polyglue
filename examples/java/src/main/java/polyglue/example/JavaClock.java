@@ -3,6 +3,7 @@ package polyglue.example;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Flow;
 import java.util.concurrent.atomic.AtomicInteger;
 import polyglue.example.ledger.Clock;
 
@@ -28,5 +29,11 @@ public final class JavaClock implements Clock {
     @Override
     public CompletableFuture<Instant> later(Duration by) {
         return CompletableFuture.supplyAsync(() -> NOW.plus(by));
+    }
+
+    // The publisher is ready on another thread, and C++ then reads ticks 1 to count from it.
+    @Override
+    public CompletableFuture<Flow.Publisher<Long>> ticks(int count) {
+        return CompletableFuture.supplyAsync(() -> new CountingPublisher<>(count, index -> index + 1, null));
     }
 }

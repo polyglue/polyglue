@@ -418,6 +418,7 @@ public final class LedgerChecks {
         check(!ServiceRegistry.contains(Clock.class) && JavaClock.created() == 0, "Nothing creates the named clock before a call reaches its slot");
         check(Checks.verifyClock() == 1, "The first C++ call creates the Java clock the IDL names and waits for its async answer");
         check(Checks.verifyClock() == 1 && JavaClock.created() == 1, "Later calls reach the same clock, which was created once");
+        check(Checks.ticked() == 1234L, "C++ awaits the publisher an async Java operation returns and reads its items in order");
         ServiceRegistry.clear(Clock.class);
         check(status(Checks::verifyClock) == PolyGlueStatus.MissingService && JavaClock.created() == 1, "A cleared slot is not filled again");
 

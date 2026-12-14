@@ -683,7 +683,7 @@ An `async` operation that returns `Stream<T>` is a `suspend` function that retur
 val rounds = clinic.rounds(3).toList()
 ```
 
-A stream can also carry interface references and `PolyGlueData` buffers in both directions. Each item holds its own reference. Kotlin implementations of async operations that return a stream are not available yet.
+A stream can also carry interface references and `PolyGlueData` buffers in both directions. Each item holds its own reference. An async operation that returns a stream is a `suspend` function that returns the `Flow`.
 
 ### Custom names
 
@@ -716,7 +716,7 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Optional and `bytes` constants
 - Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module
-- Kotlin implementations of async operations that return a stream, async callbacks, callbacks with interface references and callbacks outside operation parameters
+- Async callbacks, callbacks with interface references and callbacks outside operation parameters
 - Kotlin implementations and callbacks that receive `DataView`, `MutableDataView` or `DataRef`, async operations with buffers, and optionals, results and collections that hold a `DataRef`
 - A `CancellationToken` in an async operation that Kotlin implements
 - Async `static` operations, `WeakRef` and `private` declarations

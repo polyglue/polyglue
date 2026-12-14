@@ -101,7 +101,6 @@ class KotlinProfile:
 
         self.bindings = self.allocate_bindings(plan, names)
         self.streams = [stream.stream for stream in plan.streams]
-        self.check_streams(plan, span)
 
         # A Kotlin object passed as a base interface binds through the most derived interface it implements, so its provider advertises every view and a cast in another language finds it.
         self.descendants = {interface.c_name: sorted((other for other in plan.interfaces if other.implementable_in(self.language) and interface in other.ancestors), key=lambda other: -len(other.ancestors)) for interface in plan.interfaces}
@@ -326,18 +325,6 @@ class KotlinProfile:
     @staticmethod
     def held(operation: NativeOperation) -> list[NativeField]:
         return [argument for argument in operation.arguments if argument.type.cancellation or argument.type.buffer or argument.type.captures_buffers]
-
-    # A JVM caller collects a stream an operation returns, item by item, and a JVM implementation produces one from a Flow or a Flow.Publisher. No JVM implementation returns one from an async operation yet.
-    def check_streams(self, plan: NativePlan, span: SourceSpan) -> None:
-        language = self.language.capitalize()
-
-        for interface in plan.interfaces:
-            for operation in interface.operations + interface.statics:
-                if operation.result.stream_element is None:
-                    continue
-
-                if operation.async_contract and interface.implementable_in(self.language) and operation in interface.operations:
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"{language} cannot implement {interface.cpp_name}.{operation.cpp_name}, because returning a stream from an async operation in {language} is not implemented. Mark the interface with the language that implements it", span)
 
     # The stream types a JVM implementation returns, which each get an offer function that hands one item to the native stream.
     def produced_streams(self, plan: NativePlan) -> set[str]:

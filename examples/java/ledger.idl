@@ -75,6 +75,7 @@ interface Bank +cpp {
 interface Clock +java {
     now(): timestamp;
     async later(by: duration): timestamp;
+    async ticks(count: int32): Stream<int64>;
 }
 
 /// The vault names a Java class whose constructor fails, so its first call reports the failure with the constructor's message.
@@ -109,6 +110,7 @@ interface Checks +cpp {
     static verifyCashier(cashier: Cashier): int32;
     static verifyTriage(triage: Triage): int32;
     static verifyClock(): int32;
+    static ticked(): int64;
     static verifyNotifier(notifier: Notifier): int32;
 }
 

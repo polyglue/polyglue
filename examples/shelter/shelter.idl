@@ -74,6 +74,7 @@ interface Clinic +cpp {
 @kotlin.implementation("polyglue.example.KotlinGroomer")
 interface Groomer +kotlin {
     async groom(name: string): string;
+    async brushes(count: int32): Stream<string>;
 }
 
 /// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.
@@ -84,4 +85,5 @@ interface Kennel +kotlin {
 
 interface Setup +cpp {
     static verifyGroomer(): int32;
+    static brushed(): string;
 }

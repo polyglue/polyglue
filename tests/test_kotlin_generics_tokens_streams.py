@@ -96,9 +96,3 @@ def test_kotlin_implementations_produce_streams_from_flows(tmp_path):
     assert "polyglue.support.StreamProducer.produce(value, PolyGlueStreams::offer0).copyInto(output, 0)" in (directory / "WalkerBinding.kt").read_text(encoding="utf-8")
     assert "internal fun offer0(producer: kotlin.LongArray, item: Visit): kotlin.Int {" in streams and "return nativeOffer0(producer, words, bytes)" in streams
     assert "Java_app_zoo_PolyGlueStreams_nativeOffer0" in glue and "return polyglue::jni::Values::statusWord(zoo_stream_visit_offer(token, value));" in glue
-
-
-@pytest.mark.parametrize(("source", "message"), [("interface Sensor +kotlin { async later(): Stream<int32>; }", "Kotlin cannot implement Sensor.later, because returning a stream from an async operation in Kotlin is not implemented")])
-def test_kotlin_rejects_streams_it_cannot_collect(tmp_path, source, message):
-    with pytest.raises(SemanticError, match=message):
-        module(tmp_path, source).generate("kotlin", tmp_path / "out")

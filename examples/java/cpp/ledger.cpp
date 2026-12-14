@@ -72,6 +72,18 @@ std::int32_t app::ledger::Checks::verifyClock() {
     return later - now == std::chrono::microseconds(1500) ? 1 : 0;
 }
 
+// Awaits the stream an async Java operation returns, then adds its ticks in order.
+std::int64_t app::ledger::Checks::ticked() {
+    auto ticks = polyglue::ServiceRegistry::get<Clock>()->ticks(4).get().subscribe();
+    std::int64_t total = 0;
+
+    while (const auto tick = ticks.next()) {
+        total = total * 10 + *tick;
+    }
+
+    return total;
+}
+
 // A Java notifier passed as an argument answers C++ directly.
 std::int32_t app::ledger::Checks::verifyNotifier(std::shared_ptr<Notifier> notifier) {
     return notifier->deliver("direct") == 6 ? 1 : 0;

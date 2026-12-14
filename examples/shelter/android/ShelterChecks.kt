@@ -61,6 +61,7 @@ internal object ShelterChecks {
         check(!ServiceRegistry.contains(Groomer::class) && KotlinGroomer.created.get() == 0)
         check(Setup.verifyGroomer() == 1)
         check(Setup.verifyGroomer() == 1 && KotlinGroomer.created.get() == 1)
+        check(Setup.brushed() == "[brush 0][brush 1][brush 2]")
         ServiceRegistry.clear(Groomer::class)
         check(status { Setup.verifyGroomer() } == PolyGlueStatus.MissingService && KotlinGroomer.created.get() == 1)
     }
