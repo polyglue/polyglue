@@ -39,14 +39,14 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
         switch (operation) {
             case 0:
 {% if operation.result.c_name != "void" %}
-                final value = provider({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+                final value = provider({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.result_arguments %}
 {{ encode_result(operation.result, profile) }}
 {% else %}
-                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
+                {{ profile.hand_back(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
 {% endif %}
 {% else %}
-                provider({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+                provider({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% endif %}
                 return;
             default:

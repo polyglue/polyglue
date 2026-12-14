@@ -229,7 +229,7 @@ class DartProfile:
             if operation.result.stream_element is not None:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web streams, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
 
-    # Dart passes buffers directly in synchronous calls in both directions. A Dart implementation borrows a view for its call and keeps a DataRef it receives, and a Dart callback receives no buffer.
+    # Dart passes buffers directly in synchronous calls in both directions. A Dart implementation or function borrows a view for its call and keeps a DataRef it receives.
     def validate_buffers(self, interface: NativeInterface, span: SourceSpan) -> None:
         for operation in (*interface.operations, *interface.statics):
             types = (operation.result, *(argument.type for argument in operation.arguments))
@@ -241,9 +241,6 @@ class DartProfile:
 
             if self.web:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web buffers, as {name} passes, are not implemented", span)
-
-            if interface.callback:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart callbacks that receive buffers, as {name} does, are not implemented", span)
 
             if operation.async_contract:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart passes buffers only in synchronous operations, and {name} is async", span)
@@ -688,7 +685,7 @@ class DartProfile:
                 pending.extend(nested for nested in (item.set_key, item.map_value) if nested is not None)
                 continue
 
-            if not (item.record or item.nominal or item.value_kind or item.interface or item.temporal or item.uuid or self.native_int(item)) and item.c_name != "void":
+            if not (item.record or item.nominal or item.value_kind or item.interface or item.buffer or item.temporal or item.uuid or self.native_int(item)) and item.c_name != "void":
                 return True
 
         return False

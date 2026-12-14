@@ -113,6 +113,16 @@ Future<void> main() async {
       check(error.status == PolyGlueStatus.staleHandle, 'A view used after its call reports a stale handle');
     }
 
+    PolyGlueData? negative;
+    final tinted = Darkroom.tint((photo, shade) {
+      final offset = shade.toBytes()[0];
+      photo.write(Uint8List.fromList(photo.toBytes().map((byte) => byte + offset).toList()));
+      negative = shade;
+      return PolyGlueData.copyOf(Uint8List.fromList([4, 2]));
+    });
+    check(tinted == '101112:42', 'A Dart function writes a lent view and hands C++ a DataRef');
+    check(negative != null && same(negative!.toBytes(), [9]), 'A Dart function keeps a DataRef after its call');
+
     print('Dart buffers passed');
   } finally {
     await PolyGlue.close();
