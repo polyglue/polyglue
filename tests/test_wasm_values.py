@@ -60,6 +60,7 @@ def test_wasm_results_cross_inside_records_optionals_and_lists(tmp_path):
     js, types, cpp = generate(tmp_path)
 
     assert "this.points = snapshotResult(polyglueField1, (item) => requireInteger(item, 32, true), (item) => polyglueRequireDenial(item));" in js
+    assert "if (polygluePayload === null) { input[0] = 0n; } else { input[0] = 1n; { const polyglueResult = requireResult(polygluePayload); if (polyglueResult.ok) { input[0 + 1] = 0n;" in js
     assert "decodeOptional(input[0], () => decodeResult(input[0 + 1], () => globalThis.Object.freeze({ ok: true, value: decodeInteger(input[0 + 1 + 1], 32, true) })" in js
     assert "read: (polyglueWords, polyglueValues) => decodeResult(polyglueWords[0], () => globalThis.Object.freeze({ ok: true, value: decodeInteger(polyglueWords[1], 32, true) })" in js
     assert "pick(score: { readonly ok: true; readonly value: number } | { readonly ok: false; readonly error: Denial } | null)" in types

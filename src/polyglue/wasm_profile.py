@@ -432,7 +432,8 @@ class WasmProfile:
             return self.encode_result(native_type, value, words, offset, references, invalid, exchange)
 
         if native_type.optional_payload is not None:
-            payload = self.encode_value(native_type.optional_payload, "polygluePayload", words, f"{offset} + 1", references, invalid, exchange)
+            write = self.encode_result if native_type.optional_payload.result_arguments else self.encode_value
+            payload = write(native_type.optional_payload, "polygluePayload", words, f"{offset} + 1", references, invalid, exchange)
             return f"{{ const polygluePayload = {value}; if (polygluePayload === null) {{ {words}[{offset}] = 0n; }} else {{ {words}[{offset}] = 1n; {payload}; }} }}"
 
         return self.encode_value(native_type, value, words, offset, references, invalid, exchange) + ";"
