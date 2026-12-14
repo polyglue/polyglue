@@ -250,6 +250,19 @@ variant Holder {
 }
 
 /// A ledger implemented in C++. C# creates it with its static factory and calls it directly.
+/// A booth seats a teller at a window.
+record Booth {
+    teller: Teller;
+    window: int32;
+}
+
+/// A counter is closed, staffed by a teller or run from a booth, so variant cases that hold interface references cross.
+variant Counter {
+    Closed;
+    Staffed: Teller;
+    Run: Booth;
+}
+
 interface Ledger +cpp {
     static create(owner: string): Ledger;
     static greeting(name: string): string;
@@ -261,6 +274,7 @@ interface Ledger +cpp {
     static settle(outcome: Result<void, string>): string;
     static review(transfer: Transfer): Transfer;
     static switchMethod(method: Method): Method;
+    static rotate(counter: Counter): Counter;
     static methods(methods: list<Method>): list<Method>;
     static statement(count: int32): AmountPage;
     static convertWith(exchange: Exchange, cents: int64): int64;

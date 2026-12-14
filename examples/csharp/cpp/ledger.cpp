@@ -109,6 +109,19 @@ app::ledger::Method app::ledger::Ledger::switchMethod(Method method) {
     return Method{Method::Card{"4111"}};
 }
 
+// Moves a staffing teller to booth 4 and staffs the teller of a booth, so variant cases carry references both ways.
+app::ledger::Counter app::ledger::Ledger::rotate(Counter counter) {
+    if (const auto* staffed = std::get_if<Counter::Staffed>(&counter.value)) {
+        return Counter{Counter::Run{Booth{staffed->value, 4}}};
+    }
+
+    if (const auto* run = std::get_if<Counter::Run>(&counter.value)) {
+        return Counter{Counter::Staffed{run->value.teller}};
+    }
+
+    return Counter{Counter::Closed{}};
+}
+
 // Switches every method of a list, so variants cross inside a list.
 std::vector<app::ledger::Method> app::ledger::Ledger::methods(std::vector<Method> methods) {
     std::vector<Method> switched;
