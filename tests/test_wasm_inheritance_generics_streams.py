@@ -102,7 +102,6 @@ def test_wasm_streams_of_interface_references_lend_offered_items_and_adopt_taken
 @pytest.mark.parametrize(
     ("source", "message"),
     [
-        ("callback Inspect(photo: DataView): uint32; interface Darkroom +cpp { review(inspect: Inspect): void; }", "JavaScript callbacks that receive buffers, as Inspect.invoke does, are not implemented"),
         ("interface Darkroom +cpp { async kept(): DataRef; }", "JavaScript passes buffers only in synchronous operations, and Darkroom.kept is async"),
         ("interface Darkroom +cpp { kept(): optional<DataRef>; }", "JavaScript passes a DataRef only directly, and Darkroom.kept nests one in another value"),
         ("interface Feed { async values(): int32; } interface Child : Feed { more(): int32; }", "Inheritance of interfaces with async operations is not implemented"),

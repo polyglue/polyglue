@@ -987,6 +987,18 @@ const retoucher = {
 console.log(Darkroom.retouch(retoucher));
 ```
 
+A JavaScript function passed as a callback receives buffers the same way.
+
+🟨 **JavaScript · Tint a Photo in a Function**
+
+```js
+const tinted = Darkroom.tint((photo, shade) => {
+    const offset = shade.toBytes()[0];
+    photo.write(photo.toBytes().map((byte) => byte + offset));
+    return PolyGlueData.copyOf(new Uint8Array([4, 2]));
+});
+```
+
 This comes from [interop-check.mjs](../../examples/wasm/advanced/interop-check.mjs).
 
 ### Modules
@@ -1066,7 +1078,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Variants whose payload is a callback, a buffer, or interface references inside a `Result`, a map or a nested list. No target generates them yet.
 - Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
-- Buffers in a JavaScript callback, in async operations, and a `DataRef` inside a record, optional, list, result or stream item.
+- Buffers in async operations, and a `DataRef` inside a record, optional, list, result or stream item.
 - Generic records defined in another module. No target generates them yet.
 - Inheritance of interfaces with async operations, and inheriting an interface of another module. No target generates them yet.
 - A cancellable-start companion for a promise without a declared `CancellationToken`.

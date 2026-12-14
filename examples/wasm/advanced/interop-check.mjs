@@ -266,6 +266,16 @@ function verifyBuffers(api) {
     }
 
     check(ended, "A view lent to a JavaScript implementation ends with its call");
+
+    let negative = null;
+    const tinted = api.Darkroom.tint((photo, shade) => {
+        const offset = shade.toBytes()[0];
+        photo.write(photo.toBytes().map((byte) => byte + offset));
+        negative = shade;
+        return api.PolyGlueData.copyOf(new Uint8Array([4, 2]));
+    });
+    check(tinted === "101112:42", "A JavaScript function writes a lent view and hands C++ a DataRef");
+    check(negative !== null && negative.toBytes().join(",") === "9", "A JavaScript function keeps a DataRef after its call");
 }
 
 export async function verifyInterop(api) {

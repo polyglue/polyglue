@@ -119,7 +119,7 @@ class WasmProfile:
 
         WasmProfile.validate_buffers(plan, span)
 
-    # JavaScript passes buffers directly in synchronous calls in both directions. A JavaScript implementation borrows a view for its call and keeps a DataRef it receives, and an async call would hold the buffer past the call, which is not implemented.
+    # JavaScript passes buffers directly in synchronous calls in both directions. A JavaScript implementation or function borrows a view for its call and keeps a DataRef it receives, and an async call would hold the buffer past the call, which is not implemented.
     @staticmethod
     def validate_buffers(plan: NativePlan, span: SourceSpan) -> None:
         for interface in plan.interfaces:
@@ -129,9 +129,6 @@ class WasmProfile:
 
                 if not any(item.buffer or item.captures_buffers for item in types):
                     continue
-
-                if interface.callback:
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"JavaScript callbacks that receive buffers, as {name} does, are not implemented", span)
 
                 if operation.async_contract:
                     raise SemanticError("NATIVE_UNSUPPORTED", f"JavaScript passes buffers only in synchronous operations, and {name} is async", span)
