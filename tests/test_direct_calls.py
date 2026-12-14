@@ -142,9 +142,9 @@ def test_swift_types_wrap_optional_implementable_interfaces():
     ("target", "source", "message"),
     [
         ("objc", "interface Greeter +cpp +objc { static create(): Greeter; greet(): string; }", "Objective-C calls static operations only"),
-        ("dart", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { async badge(): Badge; }", "Async operations on the managed targets pass interface references only"),
+        ("dart", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { async badge(): Badge; }", "Async operations pass interface references only as a direct parameter or result"),
         ("dart", "interface Listener +cpp +dart { heard(): void; } record Badge { owner: Listener; } interface Desk +cpp { badge(): Badge; }", "Dart receives references only to interfaces it calls"),
-        ("swift", "interface Listener +swift { heard(): void; } record Tag { listener: Listener; } interface Desk +swift { async open(tag: Tag): void; }", "Async operations on the managed targets pass interface references only"),
+        ("swift", "interface Listener +swift { heard(): void; } record Tag { listener: Listener; } interface Desk +swift { async open(tag: Tag): void; }", "Async operations pass interface references only as a direct parameter or result"),
     ],
 )
 def test_unsupported_direct_calls_fail_before_writing(tmp_path, target, source, message):

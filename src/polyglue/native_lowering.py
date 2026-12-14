@@ -802,12 +802,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         function = f"{c_interface}_{c_method}"
         async_prefix = function if method.asynchronous else ""
 
-        # A managed target passes interface references directly and inside records, optionals and results, and async operations only directly. Callback references and lists of references still need C or C++.
-        references = [item for item in (result, *(argument.type for argument in arguments)) if item.captures_providers]
-
-        if method.asynchronous and target not in REFERENCE_TARGETS and any(not item.interface for item in references):
-            raise unsupported("Async operations on the managed targets pass interface references only as direct arguments and results. A reference inside a record, optional or result needs the C or C++ target", method.metadata.span)
-
         weak = [weak_position(item, method.metadata.span) for item in (result, *(argument.type for argument in arguments))]
 
         if any(weak) and (target not in REFERENCE_TARGETS or method.asynchronous):
