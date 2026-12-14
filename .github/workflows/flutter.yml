@@ -175,7 +175,8 @@ jobs:
             archive="$RUNNER_TEMP/flutter.zip"
             curl --fail --silent --show-error --location https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.1-stable.zip -o "$archive"
             printf '%s  %s\n' 33c1e3d4dd08f1136ddb9c7976cfd2b0ab20296f1565b78ba176a4cbb4e140eb "$archive" | sha256sum --check
-            unzip -q "$archive" -d "$RUNNER_TEMP"
+            # The Windows runner has no unzip, and the tar that Windows ships reads zip archives.
+            "$SYSTEMROOT/System32/tar.exe" -xf "$archive" -C "$RUNNER_TEMP"
           fi
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: Tests
