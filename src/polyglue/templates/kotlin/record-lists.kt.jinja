@@ -7,7 +7,7 @@ import polyglue.support.RecordListWriter
 {% set element = list.record_element %}
 {% set width = profile.layout.width(element) %}
 {% set slots = profile.layout.byte_slots(element) | map(attribute=0) | list %}
-{% set handles = element.captures_providers %}
+{% set handles = profile.exchanges(element) %}
 {% set slot_array = "kotlin.intArrayOf(" ~ (slots | join(", ")) ~ ")" %}
 {% set words_used = not (element.value_kind or element.array_element or element.list_element) %}
 internal fun polyglueWrite_{{ list.c_name }}(value: {{ profile.type(list) }}, failure: kotlin.Int{% if handles %}, exchange: polyglue.support.PolyGlueExchange{% endif %}): kotlin.ByteArray {
@@ -18,7 +18,7 @@ internal fun polyglueWrite_{{ list.c_name }}(value: {{ profile.type(list) }}, fa
 {% if slots %}
         val bytes = kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }})
 {% endif %}
-        {{ profile.encode(element, "item", "words", 0, "bytes" if slots else "null", "failure", "exchange") }}
+        {{ profile.encode_field(element, "item", "words", 0, "bytes" if slots else "null", "failure", "exchange") }}
         writer.element(words, {{ "bytes" if slots else "null" }}, failure)
     }
 
@@ -41,7 +41,7 @@ internal fun polyglueRead_{{ list.c_name }}(value: kotlin.ByteArray?{% if handle
 {% if slots %}
         val bytes = reader.bytes()
 {% endif %}
-        items.add({{ profile.decode(element, "words", 0, "bytes" if slots else "null", "exchange") }})
+        items.add({{ profile.decode_field(element, "words", 0, "bytes" if slots else "null", "exchange") }})
     }
 
     reader.finish()

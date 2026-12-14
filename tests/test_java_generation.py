@@ -146,7 +146,7 @@ def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(t
     assert (alone / "kotlin/ledger/Point.kt").is_file()
 
 
-@pytest.mark.parametrize(("source", "message"), [("record Box<T> { value: T; } specialize Box<int32> as IntBox; specialize Box<int32> as Count;", "IntBox and Count cannot name the same instance"), ("interface Store +cpp { send(photos: list<DataRef>): void; }", "Java containers of buffers")])
+@pytest.mark.parametrize(("source", "message"), [("record Box<T> { value: T; } specialize Box<int32> as IntBox; specialize Box<int32> as Count;", "IntBox and Count cannot name the same instance")])
 def test_java_rejects_declarations_it_does_not_generate_yet(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message) as error:
         generate(tmp_path, source)

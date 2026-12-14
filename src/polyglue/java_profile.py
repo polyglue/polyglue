@@ -62,41 +62,9 @@ class JavaProfile(KotlinProfile):
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: "Mapping[tuple[str, ...], JavaProfile] | None" = None, header: str | None = None) -> None:
         self.aliases = InstanceNaming.alias_names(plan, "Java", span)
         plan = InstanceNaming.plan(plan, self.aliases)
-        self.check_plan(plan, span)
         self.check_names(plan, span)
         super().__init__(plan, span, package=package, min_sdk=JAVA_TIME_SDK, imports=imports, header=header)
         self.package_declaration = self.package
-
-    # The first Java backend covers values, interfaces and service slots. The other declarations fail before any output instead of producing code that cannot compile.
-    @staticmethod
-    def check_plan(plan: NativePlan, span: SourceSpan) -> None:
-        for record in plan.records:
-            for field in record.fields:
-                JavaProfile.check_type(field.type, f"{record.type.cpp_name}.{field.cpp_name}", span)
-
-        for interface in plan.interfaces:
-            for operation in interface.operations + interface.statics:
-                place = f"{interface.cpp_name}.{operation.cpp_name}"
-                JavaProfile.check_type(operation.result.stream_element or operation.result, place, span)
-
-                for argument in operation.arguments:
-                    JavaProfile.check_type(argument.type, place, span)
-
-    # Java has no type aliases, so a generic instance with a specialize name is the class of that name, such as ProductPage for Page<Product>.
-    # Java passes scalar arrays, lists, sets and maps of values, records, nested containers and interface references. Containers of buffers, streams and weak references fail before any output.
-    @staticmethod
-    def check_type(native_type: NativeType, place: str, span: SourceSpan) -> None:
-        payload = native_type.optional_payload or native_type
-        containers = (payload.stream_element, payload.weak_target)
-        parts = tuple(part for part in (payload.record_element, payload.map_value) if part is not None)
-        keyed = payload.map_value is not None or payload.set_key is not None
-        referenced = bool(parts or keyed) and payload.captures_buffers
-
-        if any(item is not None for item in containers) or referenced:
-            raise SemanticError("NATIVE_UNSUPPORTED", f"Java containers of buffers, streams and weak references, as {place} uses, are not implemented yet", span)
-
-        for part in parts:
-            JavaProfile.check_type(part, place, span)
 
     # Java has no keyword escape, so a declaration named like a keyword cannot be emitted, and an operation named like a member of java.lang.Object would override it.
     @staticmethod
@@ -434,9 +402,9 @@ class JavaProfile(KotlinProfile):
 
     # Every encoding is one statement, so templates place it as written.
     # A DataRef field of a record follows the exchange: a caller lends its bytes for the call, and an implementation transfers a new owner that the glue releases after its caller retains what it keeps.
-    def encode_field(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str) -> str:
+    def encode_field(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
         if native_type.data_ref:
-            return f"System.arraycopy(polyglue.support.PolyGlueData.toWords({value}, polyglueExchange), 0, {words}, {offset}, 4);"
+            return f"System.arraycopy(polyglue.support.PolyGlueData.toWords({value}, {exchange}), 0, {words}, {offset}, 4);"
 
         return self.encode(native_type, value, words, offset, references, failure)
 

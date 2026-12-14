@@ -3534,6 +3534,7 @@ Swift and Kotlin generate a typed `register`, `get` and `contains` per interface
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** 2026-12-14: Kotlin and Java carry a `DataRef` inside optionals, lists and results, checked by `examples/shelter` and `examples/java`, so every target carries one inside records, optionals, lists and results.
 - **Progress:** 2026-12-14: Swift and Objective-C carry a `DataRef` inside optionals, lists and results, checked by both Apple timelines, and a map value that holds a `DataRef` now fails clearly on the managed targets until one proves it.
 - **Progress:** 2026-12-14: JS/TS passes a `DataRef` inside records, optionals, lists and results in both directions, checked by `examples/wasm/advanced`, so every target now carries a record that holds a `DataRef`.
 - **Progress:** 2026-12-14: Dart Native passes a `DataRef` inside records, optionals, lists and results in both directions, and Python results that hold one, checked by `examples/dart/buffers` and `examples/python`.

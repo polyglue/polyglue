@@ -1,8 +1,11 @@
 package polyglue.example;
 
+import java.util.ArrayList;
+import java.util.List;
 import polyglue.example.ledger.Retoucher;
 import polyglue.example.ledger.Snapshot;
 import polyglue.support.PolyGlueData;
+import polyglue.support.PolyGlueResult;
 
 // A Java retoucher. It reads and brightens the photos C++ lends it, keeps the shared photos it pins or frames and prints new shared photos.
 final class JavaRetoucher implements Retoucher {
@@ -10,6 +13,7 @@ final class JavaRetoucher implements Retoucher {
     private PolyGlueData storedMeasured;
     private PolyGlueData storedPinned;
     private PolyGlueData storedFramed;
+    private final List<PolyGlueData> storedKept = new ArrayList<>();
 
     PolyGlueData measured() {
         return storedMeasured;
@@ -22,6 +26,11 @@ final class JavaRetoucher implements Retoucher {
     // The shared photo of the last snapshot C++ passed to frame, which the retoucher keeps after the call.
     PolyGlueData framed() {
         return storedFramed;
+    }
+
+    // The shared photos C++ passed to gather and choose, which the retoucher keeps after the calls.
+    List<PolyGlueData> kept() {
+        return storedKept;
     }
 
     @Override
@@ -75,5 +84,33 @@ final class JavaRetoucher implements Retoucher {
         }
 
         return new Snapshot(snapshot.label() + " framed", PolyGlueData.copyOf(bytes));
+    }
+
+    @Override
+    public List<PolyGlueData> gather(List<PolyGlueData> photos, PolyGlueData extra) {
+        storedKept.addAll(photos);
+        List<PolyGlueData> gathered = new ArrayList<>();
+
+        if (extra != null) {
+            gathered.add(extra);
+        }
+
+        for (int index = photos.size() - 1; index >= 0; index--) {
+            gathered.add(photos.get(index));
+        }
+
+        return gathered;
+    }
+
+    @Override
+    public PolyGlueResult<PolyGlueData, String> choose(PolyGlueData photo) {
+        storedKept.add(photo);
+        byte[] bytes = photo.toByteArray();
+
+        for (int index = 0; index < bytes.length; index++) {
+            bytes[index] *= 2;
+        }
+
+        return PolyGlueResult.success(PolyGlueData.copyOf(bytes));
     }
 }

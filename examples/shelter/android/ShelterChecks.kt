@@ -268,6 +268,12 @@ internal object ShelterChecks {
         }
         check(framed == "dawn framed:67|dusk mounted:7") { "A Kotlin implementation and lambda receive and return a DataRef inside a record" }
         check(retoucher.framed?.toByteArray()?.toList() == listOf<Byte>(5, 6) && mountedPhoto?.toByteArray()?.toList() == listOf<Byte>(5, 6)) { "A Kotlin implementation and lambda keep a DataRef from a record after the call" }
+        check(shelter.collect(retoucher) == "321|6") { "A Kotlin implementation receives and returns a DataRef inside a list, an optional and a result" }
+        check(retoucher.kept.map { it.toByteArray().toList() } == listOf(listOf<Byte>(1), listOf<Byte>(2), listOf<Byte>(3))) { "A Kotlin implementation keeps a DataRef from a list and a result after the call" }
+        val bundled = shelter.bundle(Proof(PolyGlueData.copyOf(byteArrayOf(8)), "dusk"), PolyGlueData.copyOf(byteArrayOf(9)))
+        check(bundled.map { it.toByteArray().toList() } == listOf(listOf<Byte>(8), listOf<Byte>(9))) { "A Kotlin caller passes and receives a DataRef inside a record, an optional and a list" }
+        val chosenPhoto = shelter.choosePhoto(PolyGlueData.copyOf(byteArrayOf(4)))
+        check(chosenPhoto is PolyGlueResult.Success && chosenPhoto.value.toByteArray().toList() == listOf<Byte>(4) && shelter.choosePhoto(null) == PolyGlueResult.Failure("missing")) { "A Kotlin caller receives a DataRef inside a result" }
 
         val rounds = shelter.rounds(listOf(listOf(Visit("ana", 3), Visit("bo", 5)), listOf(Visit("cy", 1))))
         check(rounds == listOf(listOf(Visit("cy", 1)), listOf(Visit("ana", 3), Visit("bo", 5)), emptyList()))

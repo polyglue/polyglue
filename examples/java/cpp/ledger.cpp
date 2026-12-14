@@ -60,6 +60,38 @@ std::string app::ledger::Darkroom::frame(std::shared_ptr<Retoucher> retoucher, M
     return describe(framed) + "|" + describe(mounted);
 }
 
+// Hands a Java retoucher a list, an optional and a result that hold shared photos, and reads what it returns, so a DataRef inside a collection reaches Java and comes back.
+std::string app::ledger::Darkroom::collect(std::shared_ptr<Retoucher> retoucher) {
+    std::string result;
+    // clang-format off
+    const auto append = [&](const polyglue::DataRef& data) {
+        data.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+    };
+    // clang-format on
+    const std::vector<std::uint8_t> first{1};
+    const std::vector<std::uint8_t> second{2};
+    const std::vector<std::uint8_t> extra{3};
+
+    for (const auto& gathered : retoucher->gather({polyglue::DataRef::copy(first), polyglue::DataRef::copy(second)}, polyglue::DataRef::copy(extra))) {
+        append(gathered);
+    }
+
+    result += "|";
+    const auto chosen = retoucher->choose(polyglue::DataRef::copy(extra));
+
+    if (chosen.isSuccess()) {
+        append(chosen.value());
+    } else {
+        result += chosen.error();
+    }
+
+    return result;
+}
+
 std::shared_ptr<app::ledger::Darkroom> app::ledger::Darkroom::create() {
     return std::make_shared<CppDarkroom>();
 }

@@ -3,6 +3,7 @@ package polyglue.example
 import polyglue.example.shelter.Proof
 import polyglue.example.shelter.Retoucher
 import polyglue.support.PolyGlueData
+import polyglue.support.PolyGlueResult
 
 // A Kotlin retoucher. It reads and brightens the photos C++ lends it, keeps the shared photos it pins or frames and prints new shared photos.
 internal class KotlinRetoucher : Retoucher {
@@ -16,6 +17,9 @@ internal class KotlinRetoucher : Retoucher {
     // The shared photo of the last proof C++ passed to frame, which the retoucher keeps after the call.
     var framed: PolyGlueData? = null
         private set
+
+    // The shared photos C++ passed to gather and choose, which the retoucher keeps after the calls.
+    val kept = mutableListOf<PolyGlueData>()
 
     override fun measure(photo: PolyGlueData): UInt {
         measured = photo
@@ -39,5 +43,15 @@ internal class KotlinRetoucher : Retoucher {
     override fun frame(proof: Proof): Proof {
         framed = proof.photo
         return Proof(PolyGlueData.copyOf(proof.photo.toByteArray().map { (it + 1).toByte() }.toByteArray()), "${proof.caption} framed")
+    }
+
+    override fun gather(photos: List<PolyGlueData>, extra: PolyGlueData?): List<PolyGlueData> {
+        kept.addAll(photos)
+        return listOfNotNull(extra) + photos.reversed()
+    }
+
+    override fun choose(photo: PolyGlueData): PolyGlueResult<PolyGlueData, String> {
+        kept.add(photo)
+        return PolyGlueResult.Success(PolyGlueData.copyOf(photo.toByteArray().map { (it * 2).toByte() }.toByteArray()))
     }
 }

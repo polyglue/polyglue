@@ -263,6 +263,41 @@ class CppShelter final : public Shelter {
         return describe(framed) + "|" + describe(mounted);
     }
 
+    // Hands a Kotlin retoucher a list, an optional and a result that hold shared photos, and reads what it returns, so a DataRef inside a collection reaches Kotlin and comes back.
+    std::string collect(std::shared_ptr<Retoucher> retoucher) override {
+        std::string result;
+        const std::vector<std::uint8_t> first{1};
+        const std::vector<std::uint8_t> second{2};
+        const std::vector<std::uint8_t> extra{3};
+
+        for (const auto& gathered : retoucher->gather({polyglue::DataRef::copy(first), polyglue::DataRef::copy(second)}, polyglue::DataRef::copy(extra))) {
+            result += bytes(gathered);
+        }
+
+        const auto chosen = retoucher->choose(polyglue::DataRef::copy(extra));
+        return result + "|" + (chosen.isSuccess() ? bytes(chosen.value()) : chosen.error());
+    }
+
+    // The photo of the proof, followed by the extra photo when there is one.
+    std::vector<polyglue::DataRef> bundle(Proof proof, std::optional<polyglue::DataRef> extra) override {
+        std::vector<polyglue::DataRef> bundled{std::move(proof.photo)};
+
+        if (extra) {
+            bundled.push_back(std::move(*extra));
+        }
+
+        return bundled;
+    }
+
+    // The photo when there is one, or a failure that says it is missing.
+    polyglue::Result<polyglue::DataRef, std::string> choosePhoto(std::optional<polyglue::DataRef> photo) override {
+        if (!photo) {
+            return polyglue::Result<polyglue::DataRef, std::string>::failure("missing");
+        }
+
+        return polyglue::Result<polyglue::DataRef, std::string>::success(std::move(*photo));
+    }
+
     std::string walkSpot(std::shared_ptr<Walker> walker) override {
         const auto placed = walker->place(Spot{Spot::Held{std::make_shared<CppDog>("rex")}});
         const auto* tagged = std::get_if<Spot::Tagged>(&placed.value);
@@ -460,10 +495,15 @@ class CppShelter final : public Shelter {
    private:
     // The caption of a proof followed by the bytes of its photo.
     static std::string describe(const Proof& proof) {
-        std::string result = proof.caption + ":";
+        return proof.caption + ":" + bytes(proof.photo);
+    }
+
+    // The bytes of a shared photo as decimal digits.
+    static std::string bytes(const polyglue::DataRef& photo) {
+        std::string result;
         // clang-format off
-        proof.photo.read([&](std::span<const std::uint8_t> bytes) {
-            for (const auto byte : bytes) {
+        photo.read([&](std::span<const std::uint8_t> view) {
+            for (const auto byte : view) {
                 result += std::to_string(byte);
             }
         });

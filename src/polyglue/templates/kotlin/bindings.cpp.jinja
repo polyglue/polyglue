@@ -43,7 +43,7 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
 {% endif %}
 {% if output_width %}
     [[maybe_unused]] polyglue::jni::ByteArrays outputValues(env, resultBytes);
-{% if (operation.result.record_element or operation.result.map_value) and operation.result.captures_providers %}
+{% if (operation.result.record_element or operation.result.map_value) and (operation.result.captures_providers or operation.result.captures_buffers) %}
 
     // The words of a list or map carry no reference, so they reach Kotlin first, and a failed list write releases the references it retained.
     if (!polyglue::jni::Values::write(env, result, output)) {
@@ -64,7 +64,7 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
 {% endif %}
 
 {% endif %}
-{% if (operation.result.record_element or operation.result.map_value) and operation.result.captures_providers %}
+{% if (operation.result.record_element or operation.result.map_value) and (operation.result.captures_providers or operation.result.captures_buffers) %}
 {% elif operation.result.interface %}
     // Kotlin adopts the returned reference, so it is released here only when the words cannot reach Kotlin.
     if (!polyglue::jni::Values::write(env, result, output)) {

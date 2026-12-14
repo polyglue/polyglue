@@ -5,7 +5,7 @@
 {% set exchanges = lends or held or profile.exchanges(operation.result) %}
 {% set core %}
 {% for arg in held %}
-polyglueExchange.held.add(`{{ arg.cpp_name }}`)
+{% if arg.type.optional_payload %}`{{ arg.cpp_name }}`?.let { polyglueExchange.held.add(it) }{% else %}polyglueExchange.held.add(`{{ arg.cpp_name }}`){% endif +%}
 {% endfor %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "polyglueInput", offset, "polyglueInputBytes", "1") }}
@@ -233,7 +233,7 @@ internal object {{ profile.binding(interface) }} {
             val polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.field_width(operation.arguments) }}){% else %}null{% endif +%}
 {% set async_core %}
 {% for arg in profile.held(operation) %}
-polyglueExchange.held.add(`{{ arg.cpp_name }}`)
+{% if arg.type.optional_payload %}`{{ arg.cpp_name }}`?.let { polyglueExchange.held.add(it) }{% else %}polyglueExchange.held.add(`{{ arg.cpp_name }}`){% endif +%}
 {% endfor %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
 {{ profile.encode(arg.type, "`" ~ arg.cpp_name ~ "`", "polyglueInput", offset, "polyglueInputBytes", "1") }}

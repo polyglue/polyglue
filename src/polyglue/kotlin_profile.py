@@ -81,9 +81,6 @@ class KotlinProfile:
             if interface.implementable_in(self.language) and any(not ancestor.implementable_in(self.language) for ancestor in interface.ancestors):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
 
-        if any(value.captures_buffers for value in (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)):
-            raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} optionals, results and collections that hold a DataRef are not implemented", span)
-
         self.bindings = self.allocate_bindings(plan, names)
         self.streams = [stream.stream for stream in plan.streams]
 
@@ -485,19 +482,19 @@ class KotlinProfile:
     def provides_values(self, operation: NativeOperation) -> bool:
         return any(self.exchanges(item) for item in (operation.result, *(argument.type for argument in operation.arguments)))
 
-    # A DataRef field of a record follows the exchange: a caller adopts the bytes native code returned, and an implementation retains the bytes its caller lent.
-    def decode_field(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+    # A DataRef inside a record, an optional, a result or a list follows the exchange: a caller adopts the bytes native code returned, and an implementation retains the bytes its caller lent.
+    def decode_field(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         if native_type.data_ref:
-            return f"polyglue.support.PolyGlueData.fromWords({words}, {offset}, polyglueExchange)"
+            return f"polyglue.support.PolyGlueData.fromWords({words}, {offset}, {exchange})"
 
-        return self.decode(native_type, words, offset, references)
+        return self.decode(native_type, words, offset, references, exchange)
 
-    # A DataRef field of a record follows the exchange: a caller lends its bytes for the call, and an implementation transfers a new owner that the glue releases after its caller retains what it keeps.
-    def encode_field(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str) -> str:
+    # A DataRef inside a record, an optional, a result or a list follows the exchange: a caller lends its bytes for the call, and an implementation transfers a new owner that the glue releases after its caller retains what it keeps.
+    def encode_field(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
         if native_type.data_ref:
-            return f"polyglue.support.PolyGlueData.toWords({value}, polyglueExchange).copyInto({words}, {offset})"
+            return f"polyglue.support.PolyGlueData.toWords({value}, {exchange}).copyInto({words}, {offset})"
 
-        return self.encode(native_type, value, words, offset, references, failure)
+        return self.encode(native_type, value, words, offset, references, failure, exchange)
 
     # The arguments a Kotlin closure receives, which borrow views and retain a DataRef like any Kotlin implementation.
     def decoded_arguments(self, operation: NativeOperation, words: str, references: str) -> str:

@@ -2,10 +2,12 @@
 #define POLYGLUE_EXAMPLE_CPP_DARKROOM_HPP
 
 #include <cstdint>
+#include <optional>
 #include <polyglue/data-ref.hpp>
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "ledger.hpp"
 
@@ -49,6 +51,26 @@ class CppDarkroom final : public Darkroom {
 
     Snapshot develop(std::string label) override {
         return Snapshot{std::move(label), storedKept};
+    }
+
+    // The photo of the snapshot, followed by the extra photo when there is one.
+    std::vector<polyglue::DataRef> bundle(Snapshot snapshot, std::optional<polyglue::DataRef> extra) override {
+        std::vector<polyglue::DataRef> bundled{std::move(snapshot.photo)};
+
+        if (extra) {
+            bundled.push_back(std::move(*extra));
+        }
+
+        return bundled;
+    }
+
+    // The photo when there is one, or a failure that says it is missing.
+    polyglue::Result<polyglue::DataRef, std::string> choosePhoto(std::optional<polyglue::DataRef> photo) override {
+        if (!photo) {
+            return polyglue::Result<polyglue::DataRef, std::string>::failure("missing");
+        }
+
+        return polyglue::Result<polyglue::DataRef, std::string>::success(std::move(*photo));
     }
 
    private:

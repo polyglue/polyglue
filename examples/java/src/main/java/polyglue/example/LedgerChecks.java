@@ -409,6 +409,12 @@ public final class LedgerChecks {
             mounted[0] = snapshot.photo();
             return new Snapshot(snapshot.label() + " mounted", PolyGlueData.copyOf(new byte[] {7}));
         });
+        check("321|6".equals(Darkroom.collect(retoucher)), "A Java implementation receives and returns a DataRef inside a list, an optional and a result");
+        check(retoucher.kept().size() == 3 && retoucher.kept().get(0).toByteArray()[0] == 1 && retoucher.kept().get(1).toByteArray()[0] == 2 && retoucher.kept().get(2).toByteArray()[0] == 3, "A Java implementation keeps a DataRef from a list and a result after the call");
+        List<PolyGlueData> bundled = darkroom.bundle(new Snapshot("dusk", PolyGlueData.copyOf(new byte[] {8})), PolyGlueData.copyOf(new byte[] {9}));
+        check(bundled.size() == 2 && bundled.get(0).toByteArray()[0] == 8 && bundled.get(1).toByteArray()[0] == 9, "A Java caller passes and receives a DataRef inside a record, an optional and a list");
+        PolyGlueResult<PolyGlueData, String> chosenPhoto = darkroom.choosePhoto(PolyGlueData.copyOf(new byte[] {4}));
+        check(chosenPhoto instanceof PolyGlueResult.Success<PolyGlueData, String> success && success.value().toByteArray()[0] == 4 && darkroom.choosePhoto(null).equals(PolyGlueResult.failure("missing")), "A Java caller receives a DataRef inside a result");
         check("dawn framed:67|dusk mounted:7".equals(framed), "A Java implementation and lambda receive and return a DataRef inside a record");
         check(Arrays.equals(retoucher.framed().toByteArray(), new byte[] {5, 6}) && Arrays.equals(mounted[0].toByteArray(), new byte[] {5, 6}), "A Java implementation and lambda keep a DataRef from a record after the call");
     }
