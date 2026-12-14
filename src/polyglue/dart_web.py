@@ -3,6 +3,7 @@ from collections.abc import Iterable
 from jinja2 import Environment
 
 from polyglue.dart_profile import TYPES, DartProfile
+from polyglue.instance_naming import InstanceNaming
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
 from polyglue.native_operation import NativeOperation
@@ -21,6 +22,8 @@ class DartWebProfile:
     """Generates the Dart Web implementation, which reaches the same WASM core through the generated JavaScript bundle with the public API of the native package."""
 
     def __init__(self, profile: DartProfile, plan: NativePlan, span: SourceSpan) -> None:
+        # Dart and JavaScript have no generic records, so both name each concrete instance after its C name, such as BoxInt32 for Box<int32>.
+        plan = InstanceNaming.plan(plan)
         self.profile = profile
         self.span = span
         self.records = {record.type.c_name: record for record in plan.records}
@@ -30,9 +33,6 @@ class DartWebProfile:
     def check(self, plan: NativePlan) -> None:
         if plan.imports:
             self.reject("imports from other modules")
-
-        if plan.aliases:
-            self.reject("specialize aliases")
 
         for constant in plan.constants:
             if not self.scalar(constant.type):
@@ -78,9 +78,6 @@ class DartWebProfile:
             if getattr(payload, attribute):
                 self.reject(name)
 
-        if payload.generic:
-            self.reject("generic records")
-
         for child in DartWebProfile.children(payload):
             self.value(child)
 
@@ -114,8 +111,10 @@ class DartWebProfile:
         return native_type.boolean or bool(native_type.float_width) or native_type.c_name in TYPES or native_type.value_kind == "POLYGLUE_VALUE_UTF8" or bool(native_type.nominal)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
+        plan = InstanceNaming.plan(plan)
         record_template = environment.get_template("dart/record.dart.jinja")
         variant_template = environment.get_template("dart/variant.dart.jinja")
+        alias_template = environment.get_template("dart/alias.dart.jinja")
         interface_template = environment.get_template("dart/web/interface.dart.jinja")
         members = plan.enum_member_names
         files = {"dart/lib/src/web/service_registry.dart": environment.get_template("dart/web/bindings.dart.jinja").render(web=self, plan=plan).encode("utf-8")}
@@ -123,6 +122,9 @@ class DartWebProfile:
         for record in plan.records:
             template = variant_template if record.type.variant else record_template
             add_output_file(files, f"dart/lib/src/web/{record.type.c_name}.dart", template.render(record=record, profile=self.profile, web=self, members=members), self.profile.span)
+
+        for alias in plan.aliases:
+            add_output_file(files, f"dart/lib/src/web/{alias.c_name}.dart", alias_template.render(alias=alias, profile=self.profile, web=self), self.profile.span)
 
         for interface in plan.interfaces:
             add_output_file(files, f"dart/lib/src/web/{interface.c_name}.dart", interface_template.render(interface=interface, profile=self.profile, web=self), self.profile.span)

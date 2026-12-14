@@ -40,6 +40,15 @@ variant Mood {
     Trip: Visit;
 }
 
+/// One page of items with the number of pages after it.
+record Page<T> {
+    items: list<T>;
+    left: int32;
+}
+
+/// A page of journal entries.
+specialize Page<Entry> as EntryPage;
+
 /// Hears about entries, implemented in Dart, JavaScript or C++.
 interface Reader +cpp +dart +js {
     heard(entry: Entry): void;
@@ -72,6 +81,8 @@ interface Journal +cpp {
     book(day: date, ticket: Result<int64, string>): Result<list<Visit>, Tone>;
     /// Raises a score by one, keeps every other mood and adds a quiet one after it.
     feel(mood: Mood): list<Mood>;
+    /// Returns the titles of a page of entries, with one page fewer left.
+    titles(page: EntryPage): Page<string>;
     /// Confirms a booking, or fails with a reason.
     confirm(ready: bool): Result<void, string>;
 }

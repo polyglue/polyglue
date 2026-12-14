@@ -104,6 +104,16 @@ class CppJournal final : public Journal {
         return {mood, Mood{Mood::Quiet{}}};
     }
 
+    Page<std::string> titles(EntryPage page) override {
+        std::vector<std::string> names;
+
+        for (const auto& entry : page.items) {
+            names.push_back(entry.title);
+        }
+
+        return Page<std::string>(std::move(names), page.left - 1);
+    }
+
     polyglue::Result<void, std::string> confirm(bool ready) override {
         if (!ready) {
             return polyglue::Result<void, std::string>::failure("not ready");

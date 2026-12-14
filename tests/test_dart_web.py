@@ -121,6 +121,17 @@ def test_web_variants_cross_as_tagged_objects(tmp_path):
     assert "'Dot' => const ShapeDot()," in shape and "_ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor)," in shape
 
 
+def test_web_generic_instances_and_aliases_use_the_javascript_instance_names(tmp_path):
+    source = "record Box<T> { value: T; }\nspecialize Box<string> as Label;\ninterface Shelf +cpp { static make(): Shelf; keep(label: Label): Box<int32>; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    lib = tmp_path / "dart/dart/lib"
+    barrel = (lib / "demo_web.dart").read_text(encoding="utf-8")
+
+    assert "export 'src/demo_label.dart' if (dart.library.js_interop) 'src/web/demo_label.dart';" in barrel
+    assert "import 'demo_box_string.dart';" in (lib / "src/web/demo_label.dart").read_text(encoding="utf-8")
+    assert "bridge.construct('BoxString', [value.value.toJS])" in (lib / "src/web/demo_box_string.dart").read_text(encoding="utf-8")
+
+
 def test_web_results_cross_as_ok_objects(tmp_path):
     source = "interface Desk +cpp { static make(): Desk; book(ticket: Result<int32, string>): Result<void, date>; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
@@ -137,8 +148,6 @@ def test_web_results_cross_as_ok_objects(tmp_path):
     ("source", "extra", "message"),
     [
         ("record Photo { data: optional<DataRef>; }\n", "", "buffers"),
-        ("record Box<T> { value: T; }\nrecord Holder { box: Box<int32>; }\n", "", "generic records"),
-        ("specialize Box<int32> as IntBox;\nrecord Box<T> { value: T; }\n", "", "specialize aliases"),
         ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"),
         ("interface Thing +cpp { size(): int32; }\nrecord Holder { thing: Thing; }\n", "", "interface references inside records"),
         ("record Blob { data: optional<bytes>; }\n", "", "optional bytes and optional floating-point record fields"),

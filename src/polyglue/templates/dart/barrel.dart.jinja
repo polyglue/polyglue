@@ -26,7 +26,7 @@ export 'src/{{ definition.type.c_name }}.dart';
 export 'src/{{ record.type.c_name }}.dart'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ record.type.c_name }}.dart'{% endif %} show {{ record.type.cpp_name }}{% if record.type.variant %}{% for case in record.fields %}, {{ profile.case_name(record, case) }}{% endfor %}{% endif %};
 {% endfor %}
 {% for alias in plan.aliases %}
-export 'src/{{ alias.c_name }}.dart';
+export 'src/{{ alias.c_name }}.dart'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ alias.c_name }}.dart'{% endif %};
 {% endfor %}
 {% for interface in plan.interfaces %}
 export 'src/{{ interface.c_name }}.dart'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ interface.c_name }}.dart'{% endif %};
