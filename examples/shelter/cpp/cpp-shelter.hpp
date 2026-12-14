@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/data-ref.hpp>
@@ -176,6 +177,25 @@ class CppShelter final : public Shelter {
         auto spare = leash.spare.has_value() ? std::nullopt : std::optional(leash.collars);
         std::ranges::reverse(leash.collars);
         return Leash{std::move(leash.collars), std::move(spare)};
+    }
+
+    // Keeps every run and adds a C++ dog in the east run, so a map carries both lent and new references.
+    std::map<std::string, std::shared_ptr<Dog>> runs(std::map<std::string, std::shared_ptr<Dog>> runs) override {
+        runs.emplace("east", std::make_shared<CppDog>("bo"));
+        return runs;
+    }
+
+    // Hands a Kotlin walker a yard with one C++ dog and joins the runs and dogs of the yard it returns.
+    std::string walkYard(std::shared_ptr<Walker> walker) override {
+        const auto fenced = walker->fence(Yard{{{"north", std::make_shared<CppDog>("rex")}}});
+        std::string names;
+
+        for (const auto& [run, dog] : fenced.runs) {
+            const auto entry = run + ":" + dog->name();
+            names += names.empty() ? entry : "," + entry;
+        }
+
+        return names;
     }
 
     // Hands a Kotlin walker a leash with one C++ dog and joins the dogs and tags of the collars and spares it returns.

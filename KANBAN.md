@@ -5780,6 +5780,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Kotlin passes maps whose values hold interface references, directly and inside records, in both directions. The `shelter` example passes a yard of dogs to C++ and back and from its own implementation.
 - **Progress:** 2026-12-14: Kotlin passes lists of records that hold interface references, directly and inside records and optionals, in both directions. The `shelter` example passes collars, records that hold a dog, to C++ and back and from its own implementation.
 - **Progress:** 2026-12-14: Kotlin passes lists of interface references inside records, optionals and results in both directions. A Kotlin implementation that returns a proxy now retains a new reference, so returning the same proxy twice no longer fails with `StaleHandle`.
 - **Progress:** 2026-12-14: Kotlin implements async operations that declare a `CancellationToken`. The token stays lent until the operation completes, and the sample implementation observes the caller's cancellation while it runs.
@@ -5811,6 +5812,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Java passes maps whose values hold interface references, directly and inside records, in both directions. The `java` example passes a board of notifiers to C++ and back and from its own implementation.
 - **Progress:** 2026-12-14: Java passes lists of records that hold interface references, directly and inside records and optionals, in both directions. The `java` example passes seats, records that hold a notifier, to C++ and back and from its own implementation.
 - **Progress:** 2026-12-14: Java passes lists of interface references inside records, optionals and results in both directions. A Java implementation that returns a proxy now retains a new reference, so returning the same proxy twice no longer fails with `StaleHandle`.
 - **Progress:** 2026-12-14: Java implements async operations that declare a `CancellationToken`. The token stays lent until the operation completes, and the sample implementation observes the caller's cancellation while it runs.
@@ -5916,6 +5918,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Python passes maps whose values hold interface references, directly and inside records, in both directions. The `atelier` example passes a pegboard of tools to C++ and back and from its own implementation.
 - **Progress:** 2026-12-14: Python passes lists of records that hold interface references, directly and inside records and optionals, in both directions. The `atelier` example passes shelves of tools to C++ and back and from its own implementation.
 - **Progress:** 2026-12-14: Python passes lists of interface references inside records, optionals and results in both directions, and a direct list of records that hold references now fails generation as the guide states instead of passing the check unproven.
 - **Progress:** 2026-12-14: Python passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `atelier` example passes a Python postman, lent on the running event loop, to C++, which awaits it and returns it.

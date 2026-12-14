@@ -128,6 +128,20 @@ std::int32_t app::ledger::Checks::verifyClerk(std::shared_ptr<Clerk> clerk) {
     return spoken == 4 && recorder->last() == "picked" ? 1 : 0;
 }
 
+// C++ hands a Java dispatcher a board with one C++ recorder and reads back the channels the dispatcher returns.
+std::int32_t app::ledger::Checks::verifyDispatcher(std::shared_ptr<Dispatcher> dispatcher) {
+    auto recorder = std::make_shared<CppRecorder>();
+    const auto routed = dispatcher->route(Board{{{"audit", recorder}}});
+
+    if (routed.channels.size() != 2 || !routed.channels.contains("java") || !routed.channels.contains("audit")) {
+        return 0;
+    }
+
+    const auto spoken = routed.channels.at("java")->deliver("java");
+    routed.channels.at("audit")->deliver("routed");
+    return spoken == 4 && recorder->last() == "routed" ? 1 : 0;
+}
+
 // C++ hands a Java usher a row with one C++ recorder and reads back the seats and spares the usher returns.
 std::int32_t app::ledger::Checks::verifyUsher(std::shared_ptr<Usher> usher) {
     auto recorder = std::make_shared<CppRecorder>();

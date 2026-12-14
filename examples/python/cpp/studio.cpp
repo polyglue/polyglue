@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <chrono>
+#include <map>
 #include <memory>
 #include <polyglue/cancellation-source.hpp>
 #include <polyglue/runtime-error.hpp>
@@ -231,6 +232,25 @@ std::string atelier::Studio::tend(std::shared_ptr<Steward> steward) {
         }
 
         names += names.empty() ? group : "|" + group;
+    }
+
+    return names;
+}
+
+// Keeps every peg and hangs a C++ ruler on the spare peg, so a map carries both lent and new references.
+std::map<std::string, std::shared_ptr<atelier::Tool>> atelier::Studio::pegs(std::map<std::string, std::shared_ptr<Tool>> pegs) {
+    pegs.emplace("spare", std::make_shared<CppRuler>());
+    return pegs;
+}
+
+// Hands a Python rigger a pegboard with one C++ ruler and joins the pegs and tool names of the board it returns.
+std::string atelier::Studio::mount(std::shared_ptr<Rigger> rigger) {
+    const auto hung = rigger->hang(Pegboard{{{"left", std::make_shared<CppRuler>()}}});
+    std::string names;
+
+    for (const auto& [peg, tool] : hung.pegs) {
+        const auto entry = peg + ":" + tool->name();
+        names += names.empty() ? entry : "," + entry;
     }
 
     return names;

@@ -225,6 +225,10 @@ internal object ShelterChecks {
         val leash = shelter.leash(Leash(collars, null))
         check(leash.collars.map { it.tag } == listOf("green", "red", "blue") && leash.spare?.map { it.dog.name() } == listOf("ace", "rex", "bo"))
         check(shelter.walkLeash(KotlinWalker()) == "pup:blue,rex:red|rex:red")
+
+        val runs = shelter.runs(mapOf("west" to dogs[0], "north" to dogs[1]))
+        check(runs.keys == setOf("east", "north", "west") && runs.getValue("west").name() == "rex" && runs.getValue("east").bark(1) == "woof")
+        check(shelter.walkYard(KotlinWalker()) == "north:rex,south:pup")
     }
 
     // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.

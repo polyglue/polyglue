@@ -43,9 +43,9 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
 {% endif %}
 {% if output_width %}
     [[maybe_unused]] polyglue::jni::ByteArrays outputValues(env, resultBytes);
-{% if operation.result.record_element and operation.result.captures_providers %}
+{% if (operation.result.record_element or operation.result.map_value) and operation.result.captures_providers %}
 
-    // The words of a list carry no reference, so they reach Kotlin first, and a failed list write releases the references it retained.
+    // The words of a list or map carry no reference, so they reach Kotlin first, and a failed list write releases the references it retained.
     if (!polyglue::jni::Values::write(env, result, output)) {
         return ::polyglue::Status::InvalidArgument;
     }
@@ -64,7 +64,7 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
 {% endif %}
 
 {% endif %}
-{% if operation.result.record_element and operation.result.captures_providers %}
+{% if (operation.result.record_element or operation.result.map_value) and operation.result.captures_providers %}
 {% elif operation.result.interface %}
     // Kotlin adopts the returned reference, so it is released here only when the words cannot reach Kotlin.
     if (!polyglue::jni::Values::write(env, result, output)) {
@@ -223,6 +223,42 @@ static ::polyglue::Status {{ ("read_" ~ keyed.c_name) | camel }}(polyglue::jni::
 {% for owned in (false, true) %}
 static ::polyglue::Status {{ ("write_" ~ keyed.c_name) | camel }}(const {{ (keyed.owned_name if owned else keyed.c_name) | cpp_abi }}& value, polyglue::jni::ByteArrays& references, std::size_t index) noexcept {
     static constexpr std::array<std::uint32_t, {{ slots | length }}> slots{ {{ slots | join(", ") }} };
+{% if owned and value and value.interface %}
+    std::vector<::polyglue::abi::Token> retained;
+
+    try {
+        retained.reserve(static_cast<std::size_t>(value.count));
+    } catch (const std::bad_alloc&) {
+        return ::polyglue::Status::ResourceExhausted;
+    }
+
+    // Each reference is retained for Kotlin, which adopts it, and a failed map releases the references it already retained.
+    const auto write = [&value, &retained](std::uint64_t at, std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> ::polyglue::Status {
+{{ write_value(key, "value.items[at].key", "words", 0, "values", owned, jni=false) | trim | indent(8, first=true) }}
+        ::polyglue::abi::Token token{};
+        const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value.items[at].value, &token));
+
+        if (kept != ::polyglue::Status::Ok) {
+            return kept;
+        }
+
+        retained.push_back(token);
+        words[{{ key_width }}] = token.origin[0];
+        words[{{ key_width + 1 }}] = token.origin[1];
+        words[{{ key_width + 2 }}] = token.context;
+        words[{{ key_width + 3 }}] = token.ticket;
+        return ::polyglue::Status::Ok;
+    };
+    const auto status = polyglue::jni::RecordLists::write(references, index, value.count, {{ profile.layout.entry_width(keyed) }}, slots.data(), slots.size(), write);
+
+    if (status != ::polyglue::Status::Ok) {
+        for (const auto& token : retained) {
+            polyglue_provider_release(token);
+        }
+    }
+
+    return status;
+{% else %}
     const auto write = [&value](std::uint64_t at, [[maybe_unused]] std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> ::polyglue::Status {
 {{ write_value(key, "value.items[at].key" if value else "value.items[at]", "words", 0, "values", owned, jni=false) | trim | indent(8, first=true) }}
 {% if value %}
@@ -231,6 +267,7 @@ static ::polyglue::Status {{ ("write_" ~ keyed.c_name) | camel }}(const {{ (keye
         return ::polyglue::Status::Ok;
     };
     return polyglue::jni::RecordLists::write(references, index, value.count, {{ profile.layout.entry_width(keyed) }}, slots.data(), slots.size(), write);
+{% endif %}
 }
 
 {% endfor %}

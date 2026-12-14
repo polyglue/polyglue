@@ -106,9 +106,6 @@ class KotlinProfile:
         self.element_layouts = self.list_element_layouts(self.merged, span)
         self.nested_keyed = self.element_keyed(self.merged)
 
-        if any(keyed.captures_providers for keyed in plan.keyed):
-            raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin maps whose values hold interface references are not implemented", span)
-
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         # Kotlin names each concrete generic instance after its C name, such as PageUser, and the JNI glue only uses C names.
         plan = InstanceNaming.plan(plan)
@@ -435,11 +432,8 @@ class KotlinProfile:
             word = f"{words}[{offset}]"
             return f"kotlin.Float.fromBits({word}.toInt())" if native_type.float_width == 32 else f"kotlin.Double.fromBits({word})"
 
-        if native_type.record_element is not None:
+        if native_type.record_element is not None or native_type.set_key is not None:
             return f"polyglueRead_{native_type.c_name}({references}?.get({offset}){handles})"
-
-        if native_type.set_key is not None:
-            return f"polyglueRead_{native_type.c_name}({references}?.get({offset}))"
 
         if native_type.array_element is not None:
             return f"polyglueRead_{native_type.c_name}({references}?.get({offset}))"
@@ -514,11 +508,8 @@ class KotlinProfile:
             bits = f"{value}.toRawBits()"
             return f"{words}[{offset}] = {bits}.toUInt().toLong()" if native_type.float_width == 32 else f"{words}[{offset}] = {bits}"
 
-        if native_type.record_element is not None:
+        if native_type.record_element is not None or native_type.set_key is not None:
             return f"{references}[{offset}] = polyglueWrite_{native_type.c_name}({value}, {failure}{handles})"
-
-        if native_type.set_key is not None:
-            return f"{references}[{offset}] = polyglueWrite_{native_type.c_name}({value}, {failure})"
 
         if native_type.array_element is not None:
             if native_type.identity[0] == "list":

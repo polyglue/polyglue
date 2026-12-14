@@ -92,15 +92,11 @@ class PythonProfile:
 
         for constant in plan.constants:
             self.check_name(constant.cpp_name)
-            self.check_value(constant.type)
 
         for record in plan.records:
             self.check_name(record.type.cpp_name)
 
             for field in record.fields:
-                if field.type.c_name != "void":
-                    self.check_value(field.type)
-
                 if not record.type.variant:
                     self.check_name(field.cpp_name)
 
@@ -140,10 +136,6 @@ class PythonProfile:
 
             for argument in operation.arguments:
                 self.check_name(argument.cpp_name)
-                self.check_value(argument.type)
-
-            if operation.result.c_name != "void":
-                self.check_value(operation.result)
 
     # Python lends buffers to native implementations in synchronous calls and receives a DataRef they return. A Python implementation would receive a view that must be revoked when its call returns, which is not implemented.
     def check_buffers(self, interface: NativeInterface, operation: NativeOperation) -> None:
@@ -170,14 +162,6 @@ class PythonProfile:
     def check_name(self, name: str) -> None:
         if keyword.iskeyword(name):
             raise SemanticError("PYTHON_NAME_COLLISION", f"{name} is a Python keyword. Rename it with @python.name", self.span)
-
-    # A packed list, set or map crosses as one byte value. A list of interface references or of records that hold them crosses anywhere a value does, whose glue retains or releases each reference, and a set or map that holds references is not implemented yet.
-    def check_value(self, native_type: NativeType) -> None:
-        for item in PythonProfile.nested_types(native_type):
-            parts = [part for part in (item.set_key, item.map_value) if part is not None]
-
-            if any(part.captures_providers for part in parts):
-                raise self.unsupported("Python sets and maps of values that hold interface references are not implemented yet")
 
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", message, self.span)
@@ -555,13 +539,15 @@ class PythonProfile:
         key = native_type.record_element or native_type.set_key
         assert key is not None
 
+        # A packed value that holds references lends or transfers them, and borrows or adopts them, as the call that carries it does.
+        mode, owned = ("dynamic", "owned") if native_type.captures_providers else ("transfer", True)
+
         if native_type.map_value is None:
             slots = tuple(self.layout.element_slots(key)) if native_type.record_element is not None else tuple(self.layout.entry_slots(native_type))
             width = self.layout.width(key) if native_type.record_element is not None else self.layout.entry_width(native_type)
-            mode, owned = ("dynamic", "owned") if native_type.captures_providers else ("transfer", True)
             return self.encode(key, "item", "0", mode), self.decode(key, "0", owned), width, slots
 
         offset = self.layout.width(key)
-        write = "\n".join((self.encode(key, "item[0]", "0"), self.encode(native_type.map_value, "item[1]", str(offset))))
-        read = f"({self.decode(key, '0')}, {self.decode(native_type.map_value, str(offset))})"
+        write = "\n".join((self.encode(key, "item[0]", "0"), self.encode(native_type.map_value, "item[1]", str(offset), mode)))
+        read = f"({self.decode(key, '0')}, {self.decode(native_type.map_value, str(offset), owned)})"
         return write, read, self.layout.entry_width(native_type), tuple(self.layout.entry_slots(native_type))

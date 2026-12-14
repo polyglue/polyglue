@@ -233,6 +233,16 @@ interface Steward +python {
     arrange(aisle: Aisle): Aisle;
 }
 
+/// A pegboard hangs tools by their peg, so maps whose values hold interface references cross directly and inside a record.
+record Pegboard {
+    pegs: map<string, Tool>;
+}
+
+/// Rigs a pegboard, implemented in Python, so maps with references cross into Python and back.
+interface Rigger +python {
+    hang(board: Pegboard): Pegboard;
+}
+
 /// A hand either holds a tool or is empty.
 variant Grip {
     Held: Tool;
@@ -299,6 +309,8 @@ interface Studio +cpp {
     static shelves(shelves: list<Shelf>): list<Shelf>;
     static aisle(aisle: Aisle): Aisle;
     static tend(steward: Steward): string;
+    static pegs(pegs: map<string, Tool>): map<string, Tool>;
+    static mount(rigger: Rigger): string;
     static grip(held: bool): Grip;
     static draw(open: bool): Result<Tool, SeatError>;
     static arrange(): string;

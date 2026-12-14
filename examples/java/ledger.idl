@@ -83,6 +83,7 @@ interface Ledger +cpp {
     reorder(desk: Desk): Desk;
     seats(seats: list<Seat>): list<Seat>;
     row(row: Row): Row;
+    channels(channels: map<string, Notifier>): map<string, Notifier>;
 }
 
 /// The bank is implemented in C++. Java creates one with create(), reaches the one shared bank with shared() or through its service slot, and awaits its async operations.
@@ -150,6 +151,7 @@ interface Checks +cpp {
     static verifyRoster(roster: Roster): int32;
     static verifyClerk(clerk: Clerk): int32;
     static verifyUsher(usher: Usher): int32;
+    static verifyDispatcher(dispatcher: Dispatcher): int32;
     static delay(clock: Clock, by: duration): duration;
     static relay(clock: Clock): Clock;
 }
@@ -157,6 +159,16 @@ interface Checks +cpp {
 /// Java implements the roster, and C++ hands it a list of C++ ledgers to put in order.
 interface Roster +java {
     order(ledgers: list<Ledger>): list<Ledger>;
+}
+
+/// A board keeps notifiers by their channel, so maps whose values hold interface references cross directly and inside a record.
+record Board {
+    channels: map<string, Notifier>;
+}
+
+/// Java implements the dispatcher, and C++ hands it a board with one C++ recorder.
+interface Dispatcher +java {
+    route(board: Board): Board;
 }
 
 /// Java implements the usher, and C++ hands it a row with one seat for a C++ recorder.

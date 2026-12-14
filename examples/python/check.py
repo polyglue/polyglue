@@ -40,6 +40,7 @@ from atelier.api import (
     Mood,
     Order,
     PagePoint,
+    Pegboard,
     Point,
     PointPage,
     Postman,
@@ -47,6 +48,7 @@ from atelier.api import (
     Printer,
     Profile,
     Reservation,
+    Rigger,
     Ruler,
     SeatError,
     ShapeCircle,
@@ -376,6 +378,14 @@ class AtelierChecks:
                 return Aisle(shelves=(Shelf(label="py", tool=PythonTool(), spare=PythonBrush()), *aisle.shelves), spare=aisle.shelves)
 
         Check.require(Studio.tend(PythonSteward()) == "py:pencil+python dot,top:ruler|top:ruler", "A Python implementation receives records with references in a list and returns them with its own")
+        pegs = Studio.pegs({"top": PythonTool(), "low": ruler})
+        Check.require(sorted(pegs) == ["low", "spare", "top"] and pegs["top"].name() == "pencil" and pegs["spare"].name() == "ruler", "A map with Python and C++ tools crosses both ways")
+
+        class PythonRigger(Rigger):
+            def hang(self, board: Pegboard) -> Pegboard:
+                return Pegboard(pegs={**board.pegs, "right": PythonTool()})
+
+        Check.require(Studio.mount(PythonRigger()) == "left:ruler,right:pencil", "A Python implementation receives a map of C++ tools and returns it with its own")
         Check.require(Studio.stack(PythonCupboard()) == "pencil,ruler,sable|ruler,sable|sable,ruler", "A Python implementation receives lists of references inside a record and returns them, even twice, with its own")
 
         ServiceRegistry.set(Tool, PythonBrush())

@@ -63,6 +63,11 @@ record Leash {
     spare: optional<list<Collar>>;
 }
 
+/// A yard keeps dogs by their run, so maps whose values hold interface references cross directly and inside a record.
+record Yard {
+    runs: map<string, Dog>;
+}
+
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
 interface Walker +kotlin {
     visits(count: int32): Stream<Visit>;
@@ -74,6 +79,7 @@ interface Walker +kotlin {
     judge(verdict: Verdict, done: Result<void, Visit>): Verdict;
     gather(pack: Pack): Pack;
     tie(leash: Leash): Leash;
+    fence(yard: Yard): Yard;
 }
 
 interface Shelter +cpp {
@@ -95,6 +101,8 @@ interface Shelter +cpp {
     collars(collars: list<Collar>): list<Collar>;
     leash(leash: Leash): Leash;
     walkLeash(walker: Walker): string;
+    runs(runs: map<string, Dog>): map<string, Dog>;
+    walkYard(walker: Walker): string;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;
     follow(walker: Walker): int32;

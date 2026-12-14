@@ -437,7 +437,7 @@ val tags = inventory.tags(setOf(1, 2))
 val groups = inventory.groups(mapOf("north" to setOf(1uL, 2uL)))
 ```
 
-Keys can be `bool`, integers, `string` and enums. Strings compare by their exact Unicode characters, so `"\u00e9"` and `"e\u0301"` are two keys. Every set and map you receive is read-only. When native code sends the same key twice, the call fails with `PolyGlueStatus.InvalidDescriptor` instead of keeping one of them. Map values can be any type Kotlin passes, including other sets and maps, except interfaces.
+Keys can be `bool`, integers, `string` and enums. Strings compare by their exact Unicode characters, so `"\u00e9"` and `"e\u0301"` are two keys. Every set and map you receive is read-only. When native code sends the same key twice, the call fails with `PolyGlueStatus.InvalidDescriptor` instead of keeping one of them. Map values can be any type Kotlin passes, including other sets and maps and interfaces.
 
 ### Overloads
 
@@ -775,7 +775,7 @@ A mutable view needs the only reference to its storage, so a slice or a second r
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- List elements that hold lists of records or interfaces, and map values that hold interfaces
+- List elements that hold lists of records or interfaces
 - Variant cases that hold callbacks, buffers or records with interfaces
 - Lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module

@@ -32,13 +32,6 @@ def test_kotlin_sets_and_maps_cross_as_packed_entries_and_reject_repeated_keys(t
     assert "#include <polyglue/jni-record-lists.hpp>" in shim
 
 
-def test_kotlin_rejects_maps_whose_values_hold_references(tmp_path):
-    source = "interface Reader +cpp { name(): string; } interface Service { run(values: map<string, Reader>): int32; }"
-
-    with pytest.raises(SemanticError, match="Kotlin maps whose values hold interface references are not implemented"):
-        module(tmp_path, source).validate("kotlin")
-
-
 def test_kotlin_emits_overloads_that_stay_distinct_after_jvm_erasure(tmp_path):
     source = "enum Kind { Tool = 1 } interface Service +cpp { static make(id: int32): Service; static make(name: string): Service; find(id: int32): string; find(id: optional<int32>): string; find(name: string): string; find(kind: Kind, limit: optional<int32>): string; }"
     output = tmp_path / "bundle"

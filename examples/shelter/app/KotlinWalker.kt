@@ -14,6 +14,7 @@ import polyglue.example.shelter.Shelter
 import polyglue.example.shelter.Verdict
 import polyglue.example.shelter.Visit
 import polyglue.example.shelter.Walker
+import polyglue.example.shelter.Yard
 import polyglue.support.PolyGlueData
 import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
@@ -40,6 +41,9 @@ internal class KotlinWalker : Walker {
 
     // A new collar for a Kotlin pup leads the leash, and the collars it received become the spares.
     override fun tie(leash: Leash): Leash = Leash(listOf(Collar(KotlinPup(), "blue")) + leash.collars, leash.collars)
+
+    // A Kotlin pup takes the south run, and the dogs it received keep theirs.
+    override fun fence(yard: Yard): Yard = Yard(yard.runs + ("south" to KotlinPup()))
 
     override fun failing(): Flow<Int> = flow {
         emit(1)

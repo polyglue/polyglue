@@ -189,6 +189,11 @@ polyglue_provider_release({{ value }});
 for (std::uint64_t {{ index }} = 0; {{ index }} < {{ value }}.count; ++{{ index }}) {
 {{ release_decoded(type.record_element, value ~ ".items[" ~ index ~ "]", jni=jni, depth=depth + 1) | trim | indent(4, first=true) }}
 }
+{% elif type.map_value %}
+{% set index = "index" ~ depth %}
+for (std::uint64_t {{ index }} = 0; {{ index }} < {{ value }}.count; ++{{ index }}) {
+{{ release_decoded(type.map_value, value ~ ".items[" ~ index ~ "].value", jni=jni, depth=depth + 1) | trim | indent(4, first=true) }}
+}
 {% endif %}
 {%- endmacro %}
 {% macro codec(layout, profile, jni=true, packed_lists=false) %}

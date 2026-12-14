@@ -190,10 +190,11 @@ final class PolyGlueCodecs {
 {% set key_width = profile.layout.width(key) %}
 {% set slots = profile.layout.entry_slots(keyed) %}
 {% set slot_array = "new int[] {" ~ (slots | join(", ")) ~ "}" %}
+{% set exchange = ", polyglue.support.PolyGlueExchange polyglueExchange" if keyed.captures_providers else "" %}
 {% if value %}
 
     // A map crosses as a packed list of entries, each its key followed by its value.
-    static byte[] {{ profile.codec("write", keyed) }}({{ profile.type(keyed) }} value, int failure) {
+    static byte[] {{ profile.codec("write", keyed) }}({{ profile.type(keyed) }} value, int failure{{ exchange }}) {
         {{ profile.type(keyed) }} entries = polyglue.support.Values.require(value);
         polyglue.support.RecordListWriter writer = new polyglue.support.RecordListWriter(entries.size(), {{ slot_array }});
 
@@ -213,7 +214,7 @@ final class PolyGlueCodecs {
     }
 
     // Native code may send the same key twice, which a Java map cannot hold, so a repeated key fails instead of replacing the earlier entry.
-    static {{ profile.type(keyed) }} {{ profile.codec("read", keyed) }}(byte[] value) {
+    static {{ profile.type(keyed) }} {{ profile.codec("read", keyed) }}(byte[] value{{ exchange }}) {
         polyglue.support.RecordListReader reader = new polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }});
         java.util.Map<{{ profile.boxed(key) }}, {{ profile.boxed(value) }}> entries = new java.util.LinkedHashMap<>();
 

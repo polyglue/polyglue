@@ -19,6 +19,7 @@ import polyglue.example.ledger.Animal;
 import polyglue.example.ledger.Bank;
 import polyglue.example.ledger.Cashier;
 import polyglue.example.ledger.Basket;
+import polyglue.example.ledger.Board;
 import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clinic;
 import polyglue.example.ledger.Darkroom;
@@ -425,6 +426,9 @@ public final class LedgerChecks {
         check(seats.size() == 3 && "bo".equals(seats.get(0).name()) && seats.get(0).notifier().deliver("seat") == 4 && "seat".equals(second.lastMessage()) && seats.get(2).notifier().deliver("x") == 1, "A list of records with Java and C++ notifiers crosses both ways");
         Row row = ledger.row(new Row(seats, null));
         check("cpp".equals(row.seats().get(0).name()) && row.spare().size() == 3 && "bo".equals(row.spare().get(0).name()), "A list of records with notifiers crosses inside a record and an optional");
+        Map<String, Notifier> channels = ledger.channels(Map.of("mail", notifier, "sms", second));
+        check(channels.keySet().equals(Set.of("audit", "mail", "sms")) && channels.get("sms").deliver("text") == 4 && "text".equals(second.lastMessage()) && channels.get("audit").deliver("x") == 1, "A map with Java and C++ notifiers crosses both ways");
+        check(Checks.verifyDispatcher(board -> new Board(Map.of("java", new JavaNotifier(), "audit", board.channels().get("audit")))) == 1, "A Java dispatcher receives a board of C++ notifiers and returns it with its own");
         check(Checks.verifyUsher(given -> new Row(List.of(new Seat(new JavaNotifier(), "java"), given.seats().get(0)), given.seats())) == 1, "A Java usher receives a row of C++ notifiers and returns it with its own");
         check(Checks.verifyClerk(desk -> new Desk(List.of(new JavaNotifier(), desk.notifiers().get(0)), desk.notifiers(), PolyGlueResult.success(desk.notifiers()))) == 1, "A Java clerk receives C++ notifiers and returns them with its own inside a record, an optional and a result");
 
