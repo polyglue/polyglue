@@ -597,6 +597,8 @@ Readings readings(int32_t count) override {
 }
 ```
 
+Without a worker thread, as in WebAssembly, `send` cannot wait. Offer each value with `producer.offer(value)`, which returns `Status::NotReady` while the reader has not asked for more, and call `producer.watch(ready)` so `ready` runs once when the reader asks again or cancels. [stream-pump.hpp](../../examples/dart/web/cpp/stream-pump.hpp) produces the streams of the Dart Web journal this way.
+
 ### Buffers
 
 📄 **IDL · Describe an Image That Reads and Changes Pixels**

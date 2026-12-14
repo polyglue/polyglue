@@ -3,6 +3,8 @@
 
 #include <polyglue/stream.h>
 
+#include <functional>
+#include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <polyglue/stream-signal.hpp>
@@ -40,9 +42,26 @@ class StreamProducer {
         }
     }
 
+    // Calls ready once when the reader may take another item or has cancelled, so a producer without a thread, as in WebAssembly, offers again then instead of waiting in send. It runs at once when the reader is already waiting, and it must not throw.
+    Status watch(std::function<void()> ready) {
+        auto owned = std::make_unique<std::function<void()>>(std::move(ready));
+        abi::Notification notification{owned.get(), StreamProducer::notify, StreamProducer::forget};
+        const auto status = static_cast<Status>(polyglue_stream_producer_watch(storedProducer, &notification));
+
+        if (status == Status::Ok) {
+            (void)owned.release();
+        }
+
+        return status;
+    }
+
     Status end(Status status = Status::Ok) noexcept { return static_cast<Status>(polyglue_stream_end(storedProducer, status)); }
 
    private:
+    static void POLYGLUE_CALL notify(void* data) noexcept { (*static_cast<std::function<void()>*>(data))(); }
+
+    static void POLYGLUE_CALL forget(void* data) noexcept { const std::unique_ptr<std::function<void()>> owned(static_cast<std::function<void()>*>(data)); }
+
     friend class StreamSource<T, Traits>;
 
     explicit StreamProducer(abi::Token producer) noexcept : storedProducer(producer) {}

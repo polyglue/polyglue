@@ -62,6 +62,9 @@ final class WebBridge {
 
   JSAny? call(JSObject target, String method, List<JSAny?> arguments) => _settle(_calls.callMethod<JSObject>('call'.toJS, target, method.toJS, arguments.toJS));
 
+  /// Reads a property whose getter may fail, with the failure as its PolyGlueError.
+  JSAny? property(JSObject target, String name) => _settle(_calls.callMethod<JSObject>('property'.toJS, target, name.toJS));
+
   Future<JSAny?> callAsync(JSObject target, String method, List<JSAny?> arguments) async {
     final envelope = await _calls.callMethod<JSPromise<JSObject>>('callAsync'.toJS, target, method.toJS, arguments.toJS).toDart;
     return _settle(envelope);

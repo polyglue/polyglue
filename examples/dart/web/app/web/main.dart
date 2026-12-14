@@ -19,6 +19,13 @@ Future<void> main() async {
     check(error.status == PolyGlueStatus.invalidState, 'Loading another binary fails with invalidState');
   }
 
-  await verifyJournal();
+  // The browser reports an uncaught Dart error without its message, so the page prints it first.
+  try {
+    await verifyJournal();
+  } catch (error) {
+    print('Dart Web journal failed: $error');
+    rethrow;
+  }
+
   print('Dart Web journal passed');
 }

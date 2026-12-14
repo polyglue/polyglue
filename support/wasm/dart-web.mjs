@@ -3,13 +3,22 @@ import { declareCreator } from "./polyglue.mjs";
 
 // Dart Web reaches the generated JavaScript module only through these calls. Each settles a failure into a plain result, so Dart never has to catch a JavaScript exception, whose shape differs between the Dart compilers.
 export function dartWebHost(module) {
-    const calls = Object.freeze({ call, callAsync, construct, bigint, text, bigints, texts, set, map, items, iterate, next, close, fail, rejection, declareCreator: declareDartCreator });
+    const calls = Object.freeze({ call, property, callAsync, construct, bigint, text, bigints, texts, set, map, items, iterate, next, close, fail, rejection, declareCreator: declareDartCreator });
     return Object.freeze({ module, calls });
 }
 
 function call(target, method, args) {
     try {
         return { ok: true, value: target[method](...args) };
+    } catch (error) {
+        return failure(error);
+    }
+}
+
+// Reads a property whose getter may fail, such as the size of a released PolyGlueData.
+function property(target, name) {
+    try {
+        return { ok: true, value: target[name] };
     } catch (error) {
         return failure(error);
     }

@@ -1,9 +1,6 @@
 from pathlib import Path
 
-import pytest
-
 from polyglue.compiler import Compiler
-from polyglue.semantic_error import SemanticError
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/dart/buffers/module.yaml"
 
@@ -38,9 +35,3 @@ def test_dart_lends_buffers_to_native_implementations(tmp_path):
     assert "final polyglueExchange = PolyGlueExchange.implementation(bridge);" in tint
     assert "final value = provider(PolyGlueData.borrow(input, 0), PolyGlueData.receive(polyglueExchange, input, 4));" in tint and "value.send(polyglueExchange, output, 0);" in tint
     assert "import 'package:polyglue_support/scalar_values.dart';" not in tint
-
-
-@pytest.mark.parametrize(("source", "settings", "message"), [("interface Editor +cpp { checksum(photo: DataView): uint32; }", "{package: demo, web: true}", "Dart Web buffers, as Editor.checksum passes, are not implemented")])
-def test_dart_rejects_buffers_it_cannot_pass(tmp_path, source, settings, message):
-    with pytest.raises(SemanticError, match=message):
-        Compiler.from_file(project(tmp_path, source, settings)).generate("dart", tmp_path / "out")

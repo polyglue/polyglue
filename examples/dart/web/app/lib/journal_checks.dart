@@ -32,6 +32,9 @@ final class DartClock implements Clock {
     await Future<void>.delayed(Duration.zero);
     return now() + BigInt.from(steps);
   }
+
+  @override
+  int checksum(PolyGlueData photo) => photo.toBytes().fold(0, (sum, pixel) => sum + pixel);
 }
 
 /// The checks use only the public API, so the same library compiles for native and Web. JavaScript set the clock before Dart starts.
@@ -102,7 +105,13 @@ Future<void> verifyJournal() async {
   final open = journal.peek(3, source.token());
   source.cancel();
   final token = source.token();
-  check(open == 3 && token.isCancelled && journal.peek(3, token) == -1, 'C++ observes a token from a Dart CancellationSource');
+  check(open == 3 && token.isCancelled, 'A Dart CancellationSource cancels its tokens');
+  try {
+    journal.peek(3, token);
+    check(false, 'A call with a cancelled token fails');
+  } on PolyGlueError catch (error) {
+    check(error.status == PolyGlueStatus.cancelled, 'A call with a cancelled token fails with cancelled before C++ runs, as in JavaScript');
+  }
   final browsed = <String>[];
   final seen = journal.browse((entry, index) {
     browsed.add('$index:${entry.title}');
@@ -113,6 +122,13 @@ Future<void> verifyJournal() async {
   journal.follow(counts.add);
   journal.add(entry);
   check(counts.length == 1 && counts.single == BigInt.two, 'C++ keeps a Dart function and calls it after the call returned');
+  final photo = PolyGlueData.copyOf(Uint8List.fromList([1, 2, 250]));
+  check(journal.brighten(photo, 10) == 3 && photo.toBytes().join(',') == '11,12,4', 'C++ writes the shared bytes of a Dart PolyGlueData in place');
+  check(journal.coverPhoto() == null, 'A journal has no cover before Dart lends one');
+  journal.cover(photo);
+  photo.release();
+  final cover = journal.coverPhoto();
+  check(cover != null && cover.size == 3 && cover.toBytes().join(',') == '11,12,4', 'C++ keeps its own reference after Dart releases its own');
   final streamed = await journal.entries().map((entry) => entry.title).toList();
   final firstStreamed = await journal.entries().first;
   check(streamed.join(',') == 'first,first' && firstStreamed.title == 'first', 'Dart Web reads a C++ stream of records and cancels it after the first item');

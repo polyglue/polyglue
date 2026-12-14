@@ -21,6 +21,9 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 TEMPORAL_TYPES = {"date": ("PolyGlueDate", "polyglue_date"), "timestamp": ("PolyGlueTimestamp", "polyglue_timestamp"), "duration": ("PolyGlueDuration", "polyglue_duration")}
+# The support files whose Web versions replace the native ones.
+WEB_SUPPORT = {"cancellation": "web_cancellation", "polyglue_data": "web_data"}
+
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
 RESERVED_TYPES = {
     "BigInt",
@@ -199,7 +202,6 @@ class DartProfile:
 
             self.validate_inheritance(interface, span)
             self.validate_cancellation(interface, span)
-            self.validate_buffers(interface, span)
 
         constants = [DartProfile.constant_name(constant) for constant in plan.constants]
         reserved_constants = sorted(set(constants) & DART_KEYWORDS)
@@ -217,17 +219,6 @@ class DartProfile:
 
         if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
-
-    # Dart passes buffers in both directions, a DataRef also inside other values. A Dart implementation or function borrows a view for its call and keeps a DataRef it receives.
-    def validate_buffers(self, interface: NativeInterface, span: SourceSpan) -> None:
-        for operation in (*interface.operations, *interface.statics):
-            types = (operation.result, *(argument.type for argument in operation.arguments))
-
-            if not any(item.buffer or item.captures_buffers for item in types):
-                continue
-
-            if self.web:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web buffers, as {interface.cpp_name}.{operation.cpp_name} passes, are not implemented", span)
 
     # Dart passes a token to an implementation in another language, which observes it during the call or retains it for an async operation. A Dart implementation would receive a token that native code lends for one call, which is not implemented.
     def validate_cancellation(self, interface: NativeInterface, span: SourceSpan) -> None:
@@ -280,7 +271,7 @@ class DartProfile:
         environment.filters["dart_default"] = self.default
         members = plan.enum_member_names
         paths = {"bindings.cpp": f"{module_file_stem(plan.module)}-dart.cpp", "pubspec.yaml": "dart/pubspec.yaml", "barrel.dart": f"dart/lib/{self.package}.dart", "bindings.dart": "dart/lib/src/service_registry.dart"}
-        files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan).encode("utf-8") for template, path in paths.items()}
+        files = {path: environment.get_template(f"dart/{template}.jinja").render(profile=self, plan=plan, web_support=WEB_SUPPORT).encode("utf-8") for template, path in paths.items()}
 
         if self.owns_support:
             files["dart-support/pubspec.yaml"] = environment.get_template("dart/support-pubspec.yaml.jinja").render(version=metadata_version("polyglue")).encode("utf-8")

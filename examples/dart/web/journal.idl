@@ -69,6 +69,8 @@ interface Clock +cpp +dart +js {
     now(): int64;
     /// Waits for a number of steps and answers the time after them, or fails for a negative step count.
     async tick(steps: int32): int64;
+    /// The sum of the bytes of a photo the clock stamps.
+    checksum(photo: DataView): uint32;
 }
 
 /// A journal implemented in C++ and created directly from Dart and JavaScript.
@@ -105,6 +107,11 @@ interface Journal +cpp {
     browse(browser: Browse): int32;
     /// Keeps a listener that hears the count after each later add.
     follow(@ownership("retained") listener: Grew): void;
+    /// Adds an amount to every byte of a photo in place and answers its size.
+    brighten(photo: MutableDataView, amount: uint8): uint32;
+    /// Keeps its own reference to a cover photo.
+    cover(photo: DataRef): void;
+    coverPhoto(): optional<DataRef>;
     /// Streams the entries in the order they were added.
     entries(): Stream<Entry>;
     /// Confirms a booking, or fails with a reason.

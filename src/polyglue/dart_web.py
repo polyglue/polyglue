@@ -2,7 +2,7 @@ from collections.abc import Iterable
 
 from jinja2 import Environment
 
-from polyglue.dart_profile import TYPES, DartProfile
+from polyglue.dart_profile import TYPES, WEB_SUPPORT, DartProfile
 from polyglue.instance_naming import InstanceNaming
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
@@ -13,9 +13,6 @@ from polyglue.native_type import NativeType
 from polyglue.output_files import add_output_file
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
-
-# The value kinds Dart Web does not carry yet, with the name its diagnostic uses.
-UNSUPPORTED = (("buffer", "buffers"), ("weak_target", "weak references"))
 
 
 class DartWebProfile:
@@ -38,10 +35,6 @@ class DartWebProfile:
             if not self.scalar(constant.type):
                 self.reject("constants that are not scalars or text")
 
-        for record in plan.records:
-            for field in record.fields:
-                self.value(field.type)
-
         for interface in plan.interfaces:
             # Dart Web reads the streams native code returns, and a Dart implementation cannot produce one yet.
             if interface.implementable_in("dart") and any(operation.result.stream_element is not None for operation in interface.operations):
@@ -50,22 +43,6 @@ class DartWebProfile:
             # Dart Web passes its functions to native code, and a Dart implementation cannot receive a native callback yet.
             if interface.implementable_in("dart") and not interface.callback and any(argument.type.callback for operation in interface.operations for argument in operation.arguments):
                 self.reject("callbacks that a Dart implementation receives")
-
-            for operation in (*interface.operations, *interface.statics):
-                for argument in operation.arguments:
-                    self.value(argument.type)
-
-                self.value(operation.result)
-
-    def value(self, native_type: NativeType) -> None:
-        payload = native_type.optional_payload or native_type
-
-        for attribute, name in UNSUPPORTED:
-            if getattr(payload, attribute):
-                self.reject(name)
-
-        for child in DartWebProfile.children(payload):
-            self.value(child)
 
     # The element of a list, which crosses as a JavaScript array, or of a scalar array, which crosses as a typed array.
     @staticmethod
@@ -137,7 +114,7 @@ class DartWebProfile:
     def support_imports(types: Iterable[NativeType]) -> list[str]:
         listed = list(types)
         names = DartProfile.type_imports(listed) + DartProfile.value_result_imports(listed)
-        return ["web_cancellation" if name == "cancellation" else name for name in names]
+        return [WEB_SUPPORT.get(name, name) for name in names]
 
     @staticmethod
     def services(plan: NativePlan) -> list[NativeInterface]:
@@ -240,6 +217,10 @@ class DartWebProfile:
         if native_type.temporal == "timestamp":
             return f"bridge.bigint({value}.microsecondsSinceEpoch)"
 
+        # A buffer crosses as the JavaScript PolyGlueData it wraps, so the bytes are never copied.
+        if native_type.buffer:
+            return f"{value}.jsData"
+
         # A token crosses as the AbortSignal of its source, which the generated JavaScript bundle observes.
         if native_type.cancellation:
             return f"{value}.abortSignal"
@@ -300,6 +281,9 @@ class DartWebProfile:
         if element is not None:
             typed = self.profile.type(native_type)
             return f"{typed}.fromList(({value} as JS{typed.removesuffix('List')}Array).toDart)"
+
+        if native_type.buffer:
+            return f"PolyGlueData.wrap({value} as JSObject)"
 
         if native_type.stream_element is not None:
             item = f"item{depth + 1}"

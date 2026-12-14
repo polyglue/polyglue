@@ -9,15 +9,18 @@
 #include <memory>
 #include <optional>
 #include <polyglue/bool-array.hpp>
+#include <polyglue/data-ref.hpp>
 #include <polyglue/result.hpp>
-#include <polyglue/stream-source.hpp>
 #include <polyglue/time.hpp>
 #include <polyglue/uuid.hpp>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <variant>
 #include <vector>
+
+#include "stream-pump.hpp"
 
 namespace app::journal {
 
@@ -50,17 +53,24 @@ class CppJournal final : public Journal {
         return seen;
     }
 
-    // WebAssembly has no threads, so the stream holds every entry before it is returned.
     decltype(std::declval<Journal&>().entries()) entries() override {
-        using Entries = decltype(std::declval<Journal&>().entries());
-        auto [producer, source] = Entries::create(static_cast<uint32_t>(storedEntries.size()) + 1);
+        return StreamPump<Entry, detail::StreamJournalEntryCodec>::start(storedEntries);
+    }
 
-        for (const auto& entry : storedEntries) {
-            (void)producer.send(entry);
+    uint32_t brighten(std::span<std::uint8_t> photo, uint8_t amount) override {
+        for (auto& pixel : photo) {
+            pixel = static_cast<uint8_t>(pixel + amount);
         }
 
-        (void)producer.end();
-        return std::move(source);
+        return static_cast<uint32_t>(photo.size());
+    }
+
+    void cover(polyglue::DataRef photo) override {
+        storedCover = std::move(photo);
+    }
+
+    std::optional<polyglue::DataRef> coverPhoto() override {
+        return storedCover;
     }
 
     void follow(Grew listener) override {
@@ -190,6 +200,7 @@ class CppJournal final : public Journal {
     std::string storedOwner;
     std::vector<Entry> storedEntries;
     Grew storedListener;
+    std::optional<polyglue::DataRef> storedCover;
 };
 
 }  // namespace app::journal

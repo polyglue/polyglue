@@ -14,7 +14,7 @@ export 'package:polyglue_support/polyglue_error.dart';
 export 'package:polyglue_support/result.dart';
 export 'package:polyglue_support/void_result.dart';
 {% for name in profile.exported_types(plan) %}
-export 'package:polyglue_support/{{ name }}.dart'{% if profile.web and name == "cancellation" %} if (dart.library.js_interop) 'package:polyglue_support/web_cancellation.dart'{% endif %};
+export 'package:polyglue_support/{{ name }}.dart'{% if profile.web and name in web_support %} if (dart.library.js_interop) 'package:polyglue_support/{{ web_support[name] }}.dart'{% endif %};
 {% endfor %}
 {% if plan.constants %}
 export 'src/constants.dart';
