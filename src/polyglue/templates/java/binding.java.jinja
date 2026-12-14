@@ -149,7 +149,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
         return new Proxy(owner{% if interface.has_async %}, polyglue.support.ServiceRegistry.context(){% endif %});
     }
 
-    // Writes a reference as the exchange says: a caller lends it until the call returns, holding a proxy's owner so the collector keeps it, and an implementation transfers an owner token for its result.
+    // Writes a reference as the exchange says: a caller lends it until the call returns, holding a proxy's owner so the collector keeps it, and an implementation transfers an owner token for its result, retaining a new one for a proxy so it stays usable.
     public static long[] write({{ interface.cpp_name }} value, polyglue.support.PolyGlueExchange exchange) {
         polyglue.support.Values.require(value);
 
@@ -157,7 +157,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
             polyglue.support.PolyGlueProvider owner = ((polyglue.support.PolyGlueReference) value).owner();
 
             if (exchange.isImplementation()) {
-                return owner.transfer();
+                return polyglue.support.PolyGlueProvider.retain(owner.borrow(), 0).transfer();
             }
 
             exchange.held().add(owner);

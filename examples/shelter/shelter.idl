@@ -45,6 +45,13 @@ record Verdict {
     pending: optional<Result<void, Visit>>;
 }
 
+/// A pack of dogs, with lists of interface references inside a record, an optional and a result.
+record Pack {
+    dogs: list<Dog>;
+    spare: optional<list<Dog>>;
+    picked: Result<list<Dog>, Refusal>;
+}
+
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
 interface Walker +kotlin {
     visits(count: int32): Stream<Visit>;
@@ -54,6 +61,7 @@ interface Walker +kotlin {
     residents(): Stream<Resident>;
     photos(): Stream<DataRef>;
     judge(verdict: Verdict, done: Result<void, Visit>): Verdict;
+    gather(pack: Pack): Pack;
 }
 
 interface Shelter +cpp {
@@ -70,6 +78,8 @@ interface Shelter +cpp {
     pick(score: optional<Result<int32, Refusal>>): optional<Result<int32, Refusal>>;
     settle(done: Result<void, Visit>): string;
     ask(walker: Walker, verdict: Verdict): Verdict;
+    regroup(pack: Pack): Pack;
+    herd(walker: Walker, pack: Pack): Pack;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;
     follow(walker: Walker): int32;

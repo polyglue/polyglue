@@ -76,6 +76,15 @@ class CppLedger final : public Ledger {
         return notifiers;
     }
 
+    // The notifiers reverse, a desk without spares keeps its notifiers as spares, and the first notifier is picked, or an empty desk is blocked.
+    Desk reorder(Desk desk) override {
+        using Picked = polyglue::Result<std::vector<std::shared_ptr<Notifier>>, Decline>;
+        auto spare = desk.spare.has_value() ? std::nullopt : std::optional(desk.notifiers);
+        auto picked = desk.notifiers.empty() ? Picked::failure(Decline::Blocked) : Picked::success({desk.notifiers.front()});
+        std::ranges::reverse(desk.notifiers);
+        return Desk{std::move(desk.notifiers), std::move(spare), std::move(picked)};
+    }
+
     std::vector<std::shared_ptr<Ledger>> branches(std::vector<std::string> owners) override {
         std::vector<std::shared_ptr<Ledger>> ledgers;
 

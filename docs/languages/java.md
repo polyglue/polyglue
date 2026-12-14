@@ -293,7 +293,7 @@ CompletableFuture<HttpResponse> response = HttpClient.shared().fetch("https://ex
 
 ## Lists of Interfaces
 
-An operation can take or return a whole `list<T>` of interface references, in both directions. Java receives a read-only `List<T>`, and every reference in it is released like any other.
+An operation can take or return a `list<T>` of interface references in both directions, as a whole value or inside a record, an optional or a result. Java receives a read-only `List<T>`, and every reference in it is released like any other. A Java implementation can return a reference it received, even several times, and keeps using it afterwards.
 
 📄 **IDL · Describe Notifiers and Branches**
 
@@ -301,10 +301,21 @@ An operation can take or return a whole `list<T>` of interface references, in bo
 interface Ledger +cpp {
     broadcast(notifiers: list<Notifier>, message: string): int32;
     branches(owners: list<string>): list<Ledger>;
+    reorder(desk: Desk): Desk;
 }
 
 interface Roster +java {
     order(ledgers: list<Ledger>): list<Ledger>;
+}
+
+record Desk {
+    notifiers: list<Notifier>;
+    spare: optional<list<Notifier>>;
+    picked: Result<list<Notifier>, Decline>;
+}
+
+interface Clerk +java {
+    arrange(desk: Desk): Desk;
 }
 ```
 
@@ -314,6 +325,8 @@ interface Roster +java {
 int delivered = ledger.broadcast(List.of(email, sms), "all");
 List<Ledger> branches = ledger.branches(List.of("north", "south"));
 Roster roster = ledgers -> List.of(ledgers.get(1), ledgers.get(0));
+Desk reordered = ledger.reorder(new Desk(List.of(email, sms), null, PolyGlueResult.failure(Decline.Expired)));
+Clerk clerk = desk -> new Desk(List.of(new JavaNotifier(), desk.notifiers().get(0)), desk.notifiers(), PolyGlueResult.success(desk.notifiers()));
 ```
 
 These snippets come from the [Java example](../../examples/java), where C++ calls each Java notifier, creates the branches and hands a Java roster its own ledgers.
@@ -376,7 +389,7 @@ A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStat
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- Lists of interface references inside records, optionals, results and async operations, sets and maps that hold interface references, and containers of buffers.
+- Lists of records that hold interface references, lists of interfaces in async operations, sets and maps that hold interface references, and containers of buffers.
 - `WeakRef`.
 - Java implementations and callbacks that receive buffers, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
 - Async `static` operations.

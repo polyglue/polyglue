@@ -393,7 +393,29 @@ val availabilities = canvas.availabilities()
 val drawn = canvas.draw(listOf(Point(1, 2), Point(3, 4)))
 ```
 
-Every list you receive is read-only. An enum or flags element that the IDL does not declare fails with `PolyGlueStatus.InvalidArgument`. A list of interfaces works as a whole argument or result of a synchronous operation. A list element cannot hold another list of records or interfaces yet.
+Every list you receive is read-only. An enum or flags element that the IDL does not declare fails with `PolyGlueStatus.InvalidArgument`. A list of interfaces works as an argument or result of a synchronous operation and inside a record, an optional or a result. A Kotlin implementation can return a reference it received, even several times, and keeps using it afterwards. A list element cannot hold another list of records or interfaces yet. This code comes from [examples/shelter](../../examples/shelter).
+
+📄 **IDL · Describe a Pack of Dogs**
+
+```idl
+record Pack {
+    dogs: list<Dog>;
+    spare: optional<list<Dog>>;
+    picked: Result<list<Dog>, Refusal>;
+}
+
+interface Walker +kotlin {
+    gather(pack: Pack): Pack;
+}
+```
+
+🤖 **Kotlin · Regroup a Pack in C++ and Gather One in Kotlin**
+
+```kotlin
+val regrouped = shelter.regroup(Pack(dogs, null, PolyGlueResult.Failure(Refusal.Closed)))
+
+override fun gather(pack: Pack): Pack = Pack(listOf(KotlinDog("pup")) + pack.dogs, pack.dogs, PolyGlueResult.Success(pack.dogs.reversed()))
+```
 
 ### Sets and maps
 
@@ -755,13 +777,11 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - List elements that hold lists of records or interfaces, and map values that hold interfaces
 - Variant cases that hold callbacks, buffers or records with interfaces
-- Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
+- Lists of records that hold interfaces, lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
 - Kotlin implementations and callbacks that receive `DataView`, `MutableDataView` or `DataRef`, async operations with buffers, and optionals, results and collections that hold a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
-
-A desktop JVM build is planned.
 
 ## Next steps
 

@@ -135,10 +135,10 @@ internal object {{ profile.binding(interface) }} {
     // Retains a reference that native code lends to a Kotlin implementation for one call, so the implementation may keep it as long as it needs.
     internal fun retain(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.retain(words, offset){% if interface.has_async %}, polyglue.support.ServiceRegistry.context{% endif %})
 
-    // Gives native code an owner token for the result of a Kotlin implementation. A returned proxy hands its reference over, and a Kotlin object becomes a new provider.
+    // Gives native code an owner token for the result of a Kotlin implementation. A returned proxy retains a new reference and stays usable, and a Kotlin object becomes a new provider.
     internal fun transfer(value: {{ interface.cpp_name }}): kotlin.LongArray {
         if (value is polyglue.support.PolyGlueReference) {
-            return value.owner.transfer()
+            return polyglue.support.PolyGlueProvider.retain(value.owner.borrow(), 0).transfer()
         }
 {% for derived in profile.descendants[interface.c_name] %}
 

@@ -263,14 +263,13 @@ class KotlinProfile:
     def uses_words(parts: tuple[NativeType, ...]) -> bool:
         return any(not (part.value_kind or part.array_element is not None or part.list_element is not None or part.set_key is not None or part.record_element is not None) for part in parts)
 
-    # A Kotlin implementation transfers the owner tokens of its result, and they are released after submit only for a list of references that is the whole result.
-    @staticmethod
-    def check_reference_lists(plan: NativePlan, span: SourceSpan) -> None:
+    # Lists of interface references cross anywhere a value does, while lists of records that hold references are not implemented yet.
+    def check_reference_lists(self, plan: NativePlan, span: SourceSpan) -> None:
         records = {record.type.c_name: record for record in plan.records}
 
         def nested(native_type: NativeType) -> bool:
             if native_type.record_element is not None:
-                return native_type.record_element.captures_providers
+                return native_type.record_element.captures_providers and not native_type.record_element.interface
 
             inner = [*native_type.result_arguments]
 
@@ -291,7 +290,7 @@ class KotlinProfile:
         positions = [item for operation in operations for item in (operation.result, *(argument.type for argument in operation.arguments))]
 
         if any(nested(item) for item in values) or any(direct(item) for item in positions):
-            raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin passes a list of interface references only as a whole synchronous argument or result", span)
+            raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} lists of records that hold interface references are not implemented", span)
 
     # The internal binding object of an interface is a private helper, so it takes the first free name instead of reserving one the module might use.
     @staticmethod

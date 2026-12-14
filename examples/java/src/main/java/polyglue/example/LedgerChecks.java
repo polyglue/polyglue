@@ -32,6 +32,7 @@ import polyglue.example.pantry.Scale;
 import polyglue.example.ledger.Snapshot;
 import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Decline;
+import polyglue.example.ledger.Desk;
 import polyglue.example.ledger.Dog;
 import polyglue.example.ledger.Inventory;
 import polyglue.example.ledger.Ledger;
@@ -412,6 +413,13 @@ public final class LedgerChecks {
         List<Ledger> branches = ledger.branches(List.of("north", "south"));
         check(branches.size() == 2 && branches.get(1).announce(notifier, "hi") == 9 && "south: hi".equals(notifier.lastMessage()), "A list of C++ ledgers reaches Java");
         check(Checks.verifyRoster(ledgers -> List.of(ledgers.get(1), ledgers.get(0))) == 1, "A Java implementation receives and returns a list of C++ ledgers");
+
+        Desk reordered = ledger.reorder(new Desk(List.of(notifier, second), null, PolyGlueResult.failure(Decline.Expired)));
+        check(reordered.notifiers().get(0).deliver("two") == 3 && "two".equals(second.lastMessage()) && reordered.spare().size() == 2, "Lists of Java notifiers return from C++ inside a record and an optional");
+        check(((PolyGlueResult.Success<List<Notifier>, Decline>) reordered.picked()).value().get(0).deliver("first") == 5 && "first".equals(notifier.lastMessage()), "A list of Java notifiers returns from C++ inside a result");
+        Desk blocked = ledger.reorder(new Desk(List.of(), List.of(notifier), PolyGlueResult.success(List.of(second))));
+        check(blocked.notifiers().isEmpty() && blocked.spare() == null && blocked.picked().equals(PolyGlueResult.failure(Decline.Blocked)), "An empty desk is blocked and keeps no spares");
+        check(Checks.verifyClerk(desk -> new Desk(List.of(new JavaNotifier(), desk.notifiers().get(0)), desk.notifiers(), PolyGlueResult.success(desk.notifiers()))) == 1, "A Java clerk receives C++ notifiers and returns them with its own inside a record, an optional and a result");
 
         PolyGlueRuntimeError empty = error(() -> ledger.find(""));
         check(empty.status() == PolyGlueStatus.ProviderFailed && "ledger.Ledger.find".equals(empty.details().operation()) && "A member name is required".equals(empty.details().message()), "A C++ failure reaches Java with the operation and safe message it published");

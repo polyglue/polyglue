@@ -108,7 +108,7 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name or ("provide_" ~ operation.
 
     // The managed implementation transferred owner tokens for the references and shared bytes in its result, and the caller retains what it keeps during submit.
     const auto submitted = submit(resultCookie, value);
-    WordBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(output.data(), 0);
+    WordBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(value);
     return submitted;
 {% else %}
     return {{ "submit(resultCookie, value)" if operation.result.owned_name else "status" }};

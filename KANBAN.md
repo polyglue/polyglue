@@ -5780,6 +5780,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Kotlin passes lists of interface references inside records, optionals and results in both directions. A Kotlin implementation that returns a proxy now retains a new reference, so returning the same proxy twice no longer fails with `StaleHandle`.
 - **Progress:** 2026-12-14: Kotlin implements async operations that declare a `CancellationToken`. The token stays lent until the operation completes, and the sample implementation observes the caller's cancellation while it runs.
 - **Progress:** 2026-12-14: Kotlin passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `shelter` example passes a Kotlin groomer to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Kotlin passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, and lists of dates, timestamps, durations, uuid values, sets and maps. The `shelter` example checks both on the desktop JVM.
@@ -5809,6 +5810,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Java passes lists of interface references inside records, optionals and results in both directions. A Java implementation that returns a proxy now retains a new reference, so returning the same proxy twice no longer fails with `StaleHandle`.
 - **Progress:** 2026-12-14: Java implements async operations that declare a `CancellationToken`. The token stays lent until the operation completes, and the sample implementation observes the caller's cancellation while it runs.
 - **Progress:** 2026-12-14: Java passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `java` example passes a Java clock to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Java passes a whole list of interface references as an argument or result in both call directions. The `java` example checks Java notifiers in a C++ list, C++ ledgers in a Java list and a Java implementation that receives and returns them.
@@ -5951,6 +5953,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: The native glue now releases the owner tokens a C# implementation transfers for references inside lists in its result, which it leaked before.
 - **Progress:** 2026-12-14: C# passes and receives references to an interface with async operations that it implements, as direct arguments and results. The C# example passes a C# exchange to C++, which awaits it and returns it.
 - **Finished:** 2026-12-08
 

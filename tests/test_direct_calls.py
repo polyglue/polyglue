@@ -145,7 +145,7 @@ def test_swift_types_wrap_optional_implementable_interfaces():
         ("dart", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { async badge(): Badge; }", "Async operations on the managed targets pass interface references only"),
         ("dart", "interface Listener +cpp +dart { heard(): void; } record Badge { owner: Listener; } interface Desk +cpp { badge(): Badge; }", "Dart receives references only to interfaces it calls"),
         ("wasm", "interface Greeter +cpp { greet(): string; } record Crew { members: list<Greeter>; } interface Desk +cpp { crew(): Crew; }", "Lists, sets and maps whose elements hold interface references"),
-        ("kotlin", "interface Greeter +cpp { greet(): string; } record Crew { members: list<Greeter>; } interface Desk +cpp { crew(): Crew; }", "Kotlin passes a list of interface references only"),
+        ("kotlin", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } record Crew { badges: list<Badge>; } interface Desk +cpp { crew(): Crew; }", "Kotlin lists of records that hold interface references"),
         ("swift", "interface Listener +swift { heard(): void; } record Tag { listener: Listener; } interface Desk +swift { async open(tag: Tag): void; }", "Async operations on the managed targets pass interface references only"),
     ],
 )
@@ -335,7 +335,7 @@ interface Hub +cpp {
             (),
         ),
         ("dart", "dart/lib/src/greetings_echo_adapter.dart", ("final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);", "writeSubscription(value, output, 0, outputValues, PolyGlueStatus.invalidDescriptor, polyglueExchange);"), ()),
-        ("dart", "greetings-dart.cpp", ("WordBridge::releaseGreetingsSubscription(output.data(), 0);",), ()),
+        ("dart", "greetings-dart.cpp", ("WordBridge::releaseGreetingsSubscription(value);",), ()),
         (
             "wasm",
             "greetings.mjs",

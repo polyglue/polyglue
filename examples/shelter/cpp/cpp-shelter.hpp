@@ -151,6 +151,19 @@ class CppShelter final : public Shelter {
         return walker->judge(std::move(verdict), polyglue::Result<void, Visit>::failure(Visit{"rain", 7}));
     }
 
+    // The dogs reverse, a pack without spares keeps its dogs as spares, and the first dog is picked, or an empty pack is full.
+    Pack regroup(Pack pack) override {
+        using Picked = polyglue::Result<std::vector<std::shared_ptr<Dog>>, Refusal>;
+        auto spare = pack.spare.has_value() ? std::nullopt : std::optional(pack.dogs);
+        auto picked = pack.dogs.empty() ? Picked::failure(Refusal::Full) : Picked::success({pack.dogs.front()});
+        std::ranges::reverse(pack.dogs);
+        return Pack{std::move(pack.dogs), std::move(spare), std::move(picked)};
+    }
+
+    Pack herd(std::shared_ptr<Walker> walker, Pack pack) override {
+        return walker->gather(std::move(pack));
+    }
+
     int32_t tally(Page<std::string> names) override {
         int32_t letters = 0;
 

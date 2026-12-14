@@ -177,6 +177,20 @@ polyglue_data_release(::polyglue::abi::Token{ { {{ word }}({{ words }}[{{ offset
 polyglue::detail::WordReferences::release({{ word }}({{ words }}[{{ offset }}]), {{ word }}({{ words }}[{{ offset }} + 1]), {{ word }}({{ words }}[{{ offset }} + 2]), {{ word }}({{ words }}[{{ offset }} + 3]));
 {% endif %}
 {%- endmacro %}
+{% macro release_decoded(type, value, jni=true, depth=0) -%}
+{% if type.record or type.result_arguments or type.optional_payload or type.variant %}
+{{ "JniBridge" if jni else "WordBridge" }}::{{ ("release_" ~ type.c_name) | camel }}({{ value }});
+{% elif type.data_ref %}
+polyglue_data_release({{ value }});
+{% elif type.interface %}
+polyglue_provider_release({{ value }});
+{% elif type.record_element %}
+{% set index = "index" ~ depth %}
+for (std::uint64_t {{ index }} = 0; {{ index }} < {{ value }}.count; ++{{ index }}) {
+{{ release_decoded(type.record_element, value ~ ".items[" ~ index ~ "]", jni=jni, depth=depth + 1) | trim | indent(4, first=true) }}
+}
+{% endif %}
+{%- endmacro %}
 {% macro codec(layout, profile, jni=true, packed_lists=false) %}
 {% set type = layout.type if layout.type is defined else layout %}
 {% set optional = type.optional_payload %}
@@ -257,6 +271,41 @@ static void {{ ("release_" ~ type.c_name) | camel }}([[maybe_unused]] const {{ "
 {% else %}
 {% for field, offset in profile.layout.fields(layout.fields) if field.type.captures_providers or field.type.captures_buffers %}
 {{ release_value(field.type, "words", "offset + " ~ offset, jni=jni) | trim | indent(4, first=true) }}
+{% endfor %}
+{% endif %}
+}
+
+// Releases the references a decoded value holds, including those in its lists, such as the owner tokens a managed implementation transferred for its result.
+static void {{ ("release_" ~ type.c_name) | camel }}([[maybe_unused]] const {{ type.c_name | cpp_abi }}& value) noexcept {
+{% if variant %}
+    switch (value.tag) {
+{% for case in layout.fields if case.type.captures_providers or case.type.captures_buffers %}
+        case {{ layout.fields.index(case) }}: {
+{{ release_decoded(case.type, "value.payload." ~ case.c_member, jni=jni) | trim | indent(12, first=true) }}
+            return;
+        }
+{% endfor %}
+        default:
+            return;
+    }
+{% elif optional %}
+    if (value.present != 0) {
+{{ release_decoded(optional, "value.value", jni=jni) | trim | indent(8, first=true) }}
+    }
+{% elif result %}
+    switch (value.tag) {
+{% for field, payload in branches if payload.captures_providers or payload.captures_buffers %}
+        case {{ 0 if field == "success" else 1 }}: {
+{{ release_decoded(payload, "value.payload." ~ field, jni=jni) | trim | indent(12, first=true) }}
+            return;
+        }
+{% endfor %}
+        default:
+            return;
+    }
+{% else %}
+{% for field in layout.fields if field.type.captures_providers or field.type.captures_buffers %}
+{{ release_decoded(field.type, "value." ~ field.c_name, jni=jni) | trim | indent(4, first=true) }}
 {% endfor %}
 {% endif %}
 }

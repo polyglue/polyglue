@@ -113,6 +113,21 @@ std::int32_t app::ledger::Checks::verifyRoster(std::shared_ptr<Roster> roster) {
     return recorder->last() == "south: first" ? 1 : 0;
 }
 
+// C++ hands a Java clerk a desk with one C++ recorder and reads back the notifiers the clerk arranged in a record, an optional and a result.
+std::int32_t app::ledger::Checks::verifyClerk(std::shared_ptr<Clerk> clerk) {
+    using Picked = polyglue::Result<std::vector<std::shared_ptr<Notifier>>, Decline>;
+    auto recorder = std::make_shared<CppRecorder>();
+    const auto arranged = clerk->arrange(Desk{{recorder}, std::nullopt, Picked::failure(Decline::Expired)});
+
+    if (arranged.notifiers.size() != 2 || !arranged.spare.has_value() || arranged.spare->size() != 1 || !arranged.picked.isSuccess() || arranged.picked.value().size() != 1) {
+        return 0;
+    }
+
+    const auto spoken = arranged.notifiers.front()->deliver("java");
+    arranged.picked.value().front()->deliver("picked");
+    return spoken == 4 && recorder->last() == "picked" ? 1 : 0;
+}
+
 // C++ reads the business results a Java cashier returns: a value, a typed error and a success without a value.
 std::int32_t app::ledger::Checks::verifyCashier(std::shared_ptr<Cashier> cashier) {
     const auto charged = cashier->charge(Payment{Payment::Points{40}});

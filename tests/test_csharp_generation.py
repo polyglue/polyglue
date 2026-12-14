@@ -94,6 +94,17 @@ interface Checks +cpp {
     assert "private static readonly uint Contract = PolyGlueHost.Status != (uint)PolyGlueStatus.Ok ? PolyGlueHost.Status : CheckContract(" in native
 
 
+def test_csharp_glue_releases_the_references_an_implementation_returns_inside_lists(tmp_path):
+    source = "interface Shelf { name(): string; } enum Why { Lost = 1 } record Rack { shelves: list<Shelf>; spare: optional<list<Shelf>>; outcome: Result<list<Shelf>, Why>; } interface Store +csharp { rack(): Rack; }"
+    Compiler(project(tmp_path / "rack", source)).generate("csharp", tmp_path / "out")
+    glue = (tmp_path / "out/demo-csharp.cpp").read_text(encoding="utf-8")
+
+    assert "WordBridge::releaseDemoRack(value);" in glue
+    assert "polyglue_provider_release(value.shelves.items[index0]);" in glue
+    assert "if (value.present != 0) {" in glue
+    assert "polyglue_provider_release(value.payload.success.items[index0]);" in glue
+
+
 def test_csharp_enums_and_flags_check_every_value(tmp_path):
     source = """
 enum Mode {

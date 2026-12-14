@@ -50,6 +50,13 @@ interface Notifier +cpp +java {
     deliver(message: string): int32;
 }
 
+/// A desk of notifiers, with lists of interface references inside a record, an optional and a result.
+record Desk {
+    notifiers: list<Notifier>;
+    spare: optional<list<Notifier>>;
+    picked: Result<list<Notifier>, Decline>;
+}
+
 /// The ledger is implemented in C++. Java creates it with a static factory and calls it directly.
 interface Ledger +cpp {
     static create(owner: string): Ledger;
@@ -62,6 +69,7 @@ interface Ledger +cpp {
     broadcast(notifiers: list<Notifier>, message: string): int32;
     rotate(notifiers: list<Notifier>): list<Notifier>;
     branches(owners: list<string>): list<Ledger>;
+    reorder(desk: Desk): Desk;
 }
 
 /// The bank is implemented in C++. Java creates one with create(), reaches the one shared bank with shared() or through its service slot, and awaits its async operations.
@@ -127,6 +135,7 @@ interface Checks +cpp {
     static ticked(): int64;
     static verifyNotifier(notifier: Notifier): int32;
     static verifyRoster(roster: Roster): int32;
+    static verifyClerk(clerk: Clerk): int32;
     static delay(clock: Clock, by: duration): duration;
     static relay(clock: Clock): Clock;
 }
@@ -134,6 +143,11 @@ interface Checks +cpp {
 /// Java implements the roster, and C++ hands it a list of C++ ledgers to put in order.
 interface Roster +java {
     order(ledgers: list<Ledger>): list<Ledger>;
+}
+
+/// Java implements the clerk, and C++ hands it a desk of C++ notifiers to arrange.
+interface Clerk +java {
+    arrange(desk: Desk): Desk;
 }
 
 /// A batch of readings with every array and list kind Java maps.

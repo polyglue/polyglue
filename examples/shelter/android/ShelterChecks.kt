@@ -17,6 +17,7 @@ import polyglue.example.shelter.Clinic
 import polyglue.example.shelter.Dog
 import polyglue.example.shelter.Groomer
 import polyglue.example.shelter.Kennel
+import polyglue.example.shelter.Pack
 import polyglue.example.shelter.PageString
 import polyglue.example.shelter.Refusal
 import polyglue.example.shelter.Setup
@@ -138,6 +139,7 @@ internal object ShelterChecks {
         verifyGenerics(shelter)
         verifyAgenda(shelter)
         verifyVerdicts(shelter)
+        verifyPacks(shelter)
         verifyStreams(shelter)
     }
 
@@ -200,6 +202,21 @@ internal object ShelterChecks {
         check(shelter.settle(PolyGlueResult.Success(Unit)) == "done" && shelter.settle(PolyGlueResult.Failure(Visit("lia", 1))) == "lia")
         val asked = shelter.ask(KotlinWalker(), verdict)
         check(asked.pending == PolyGlueResult.Failure(Visit("rain", 7)) && asked.points == PolyGlueResult.Success(4))
+    }
+
+    // Lists of interface references cross inside a record, an optional and a result, to C++ and back and from a Kotlin implementation.
+    private fun verifyPacks(shelter: Shelter) {
+        val dogs = listOf(KotlinDog("rex"), checkNotNull(Dog.cast(shelter.admit("ace", true))))
+        val regrouped = shelter.regroup(Pack(dogs, null, PolyGlueResult.Failure(Refusal.Closed)))
+        val picked = regrouped.picked as PolyGlueResult.Success
+        check(regrouped.dogs.map { it.bark(1) + it.name() } == listOf("wooface", "arfrex") && regrouped.spare?.map { it.name() } == listOf("rex", "ace") && picked.value.single().name() == "rex")
+
+        val empty = shelter.regroup(Pack(emptyList(), dogs, PolyGlueResult.Success(dogs)))
+        check(empty.dogs.isEmpty() && empty.spare == null && empty.picked == PolyGlueResult.Failure(Refusal.Full))
+
+        val herded = shelter.herd(KotlinWalker(), Pack(dogs, null, PolyGlueResult.Failure(Refusal.Closed)))
+        val gathered = herded.picked as PolyGlueResult.Success
+        check(herded.dogs.map { it.name() } == listOf("pup", "rex", "ace") && herded.spare?.map { it.name() } == listOf("rex", "ace") && gathered.value.map { it.name() } == listOf("ace", "rex"))
     }
 
     // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.

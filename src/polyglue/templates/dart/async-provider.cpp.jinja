@@ -35,7 +35,7 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ ("finish_" ~ operation.function)
 {% elif operation.result.captures_providers %}
 
     // Completing retains the references in the result for the caller, so the owner tokens the Dart implementation transferred are released here.
-    WordBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(job.output(), 0);
+    WordBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(value);
     return completed;
 {% else %}
     return completed;

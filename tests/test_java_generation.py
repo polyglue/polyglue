@@ -147,12 +147,7 @@ def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(t
 
 
 @pytest.mark.parametrize(
-    ("source", "message"),
-    [
-        ("record Box<T> { value: T; } specialize Box<int32> as IntBox; specialize Box<int32> as Count;", "IntBox and Count cannot name the same instance"),
-        ("interface Shelf +cpp { size(): int32; } record Rack { shelves: list<Shelf>; } interface Store +cpp { load(): Rack; }", "Java containers of references"),
-        ("interface Shelf +cpp { size(): int32; } interface Store +cpp { send(values: map<string, Shelf>): void; }", "Java containers of references"),
-    ],
+    ("source", "message"), [("record Box<T> { value: T; } specialize Box<int32> as IntBox; specialize Box<int32> as Count;", "IntBox and Count cannot name the same instance"), ("interface Shelf +cpp { size(): int32; } interface Store +cpp { send(values: map<string, Shelf>): void; }", "Java containers of references")]
 )
 def test_java_rejects_declarations_it_does_not_generate_yet(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message) as error:

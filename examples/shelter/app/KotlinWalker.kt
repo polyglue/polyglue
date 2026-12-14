@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
+import polyglue.example.shelter.Pack
 import polyglue.example.shelter.Resident
 import polyglue.example.shelter.Shelter
 import polyglue.example.shelter.Verdict
@@ -30,6 +31,9 @@ internal class KotlinWalker : Walker {
 
     // The walker keeps the verdict but records why the walk is not done as the pending outcome.
     override fun judge(verdict: Verdict, done: PolyGlueResult<Unit, Visit>): Verdict = Verdict(verdict.points, verdict.note, verdict.history, done)
+
+    // A new Kotlin pup leads the pack, the dogs become the spares, and the reversed dogs are picked.
+    override fun gather(pack: Pack): Pack = Pack(listOf(KotlinDog("pup")) + pack.dogs, pack.dogs, PolyGlueResult.Success(pack.dogs.reversed()))
 
     override fun failing(): Flow<Int> = flow {
         emit(1)

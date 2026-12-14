@@ -44,7 +44,7 @@ static ::polyglue::abi::Status {{ ("finish_" ~ provide_name) | camel }}([[maybe_
 {% elif operation.result.captures_providers or operation.result.captures_buffers %}
 
     // Completing retains the references and shared bytes in the result for the caller, so the owner tokens the {{ language }} implementation transferred are released here.
-    WordBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(job.output(), 0);
+    WordBridge::{{ ("release_" ~ operation.result.c_name) | camel }}(value);
     return completed;
 {% else %}
     return completed;

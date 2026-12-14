@@ -77,19 +77,19 @@ class JavaProfile(KotlinProfile):
         for interface in plan.interfaces:
             for operation in interface.operations + interface.statics:
                 place = f"{interface.cpp_name}.{operation.cpp_name}"
-                JavaProfile.check_type(operation.result.stream_element or operation.result, place, span, direct=True)
+                JavaProfile.check_type(operation.result.stream_element or operation.result, place, span)
 
                 for argument in operation.arguments:
-                    JavaProfile.check_type(argument.type, place, span, direct=True)
+                    JavaProfile.check_type(argument.type, place, span)
 
     # Java has no type aliases, so a generic instance with a specialize name is the class of that name, such as ProductPage for Page<Product>.
-    # Java passes scalar arrays, lists, sets and maps of values, records and nested containers, and a list of interfaces as a whole argument or result. Other containers of references or buffers and other kinds fail before any output.
+    # Java passes scalar arrays, lists, sets and maps of values, records and nested containers, and lists of interfaces. Other containers of references or buffers and other kinds fail before any output.
     @staticmethod
-    def check_type(native_type: NativeType, place: str, span: SourceSpan, *, direct: bool = False) -> None:
+    def check_type(native_type: NativeType, place: str, span: SourceSpan) -> None:
         payload = native_type.optional_payload or native_type
         containers = (payload.stream_element, payload.weak_target)
         parts = tuple(part for part in (payload.record_element, payload.map_value) if part is not None)
-        interfaces = direct and native_type.record_element is not None and native_type.record_element.interface
+        interfaces = payload.record_element is not None and payload.record_element.interface
         referenced = (parts or payload.set_key is not None) and (payload.captures_providers or payload.captures_buffers) and not interfaces
 
         if any(item is not None for item in containers) or referenced:
