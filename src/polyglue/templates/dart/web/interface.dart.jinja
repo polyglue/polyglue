@@ -57,12 +57,13 @@ import 'package:polyglue_support/web_bridge.dart';
 {% endif %}
 {% for operation in interface.statics %}
 
-{{ returns(operation) }} {{ web.static_function(interface, operation) }}({{ parameters(operation) }}) {
+{{ returns(operation) }} {{ web.static_function(interface, operation) }}({{ parameters(operation) }}){{ " async" if operation.async_contract }} {
     final bridge = polyglueModuleBridge;
+{% set invoke = ("await bridge.callAsync" if operation.async_contract else "bridge.call") ~ "(bridge.token('" ~ name ~ "'), '" ~ operation.cpp_name ~ "', [" ~ values(operation) ~ "])" %}
 {% if operation.result.c_name == "void" %}
-    bridge.call(bridge.token('{{ name }}'), '{{ operation.cpp_name }}', [{{ values(operation) }}]);
+    {{ invoke }};
 {% else %}
-    final result = bridge.call(bridge.token('{{ name }}'), '{{ operation.cpp_name }}', [{{ values(operation) }}]);
+    final result = {{ invoke }};
     return {{ web.from_js(operation.result, "result") }};
 {% endif %}
 }

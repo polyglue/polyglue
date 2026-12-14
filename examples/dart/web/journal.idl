@@ -47,5 +47,7 @@ interface Archive +cpp {
     static create(): Archive;
     static shared(): Archive;
     static opened(): int32;
+    /// Files a note later, or fails when the shelf is not positive.
+    static async file(note: string, shelf: int32): string;
     async total(): uint64;
 }

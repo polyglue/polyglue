@@ -57,6 +57,13 @@ Future<void> verifyJournal() async {
   final created = Archive.create();
   check(Archive.opened() == opened + 1, 'create() opens a new archive');
   check(await created.total() == total && await shared.total() == total, 'A created archive and the first shared reference both answer');
+  check(await Archive.file('trip', 2) == 'trip on shelf 2', 'Dart Web awaits a static async C++ operation');
+  try {
+    await Archive.file('trip', 0);
+    check(false, 'A static async operation fails when the C++ side refuses it');
+  } on PolyGlueError catch (error) {
+    check(error.status == PolyGlueStatus.invalidArgument && error.details?.message == 'shelf must be positive', 'A failed static async operation keeps its status and message');
+  }
 
   ServiceRegistry.set<Clock>(DartClock());
 }

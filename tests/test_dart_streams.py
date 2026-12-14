@@ -53,12 +53,8 @@ def test_dart_implementations_produce_streams(tmp_path):
     assert "final value = await provider.laps(decodeInt(input[0], 32, true));\n                polyglueModuleBridge.writeStream(value, output + 0, 'polyglue_dart_offer_kennel_stream_int64', 1, false," in pacer
 
 
-WEB_STREAM = ("interface Sensor +cpp { readings(): Stream<int32>; }", "{package: demo, web: true}", "Dart Web streams, as Sensor.readings returns, are not implemented")
-WEB_ASYNC_STATIC = ("interface Sensor +cpp { static async calibrate(): int32; }", "{package: demo, web: true}", "Dart Web async static operations, as Sensor.calibrate declares, are not implemented")
-
-
-@pytest.mark.parametrize(("source", "settings", "message"), [WEB_STREAM, WEB_ASYNC_STATIC])
-def test_dart_rejects_web_operations_it_cannot_call(tmp_path, source, settings, message):
+@pytest.mark.parametrize(("source", "settings", "message"), [("interface Sensor +cpp { readings(): Stream<int32>; }", "{package: demo, web: true}", "Dart Web streams, as Sensor.readings returns, are not implemented")])
+def test_dart_rejects_streams_it_cannot_listen_to(tmp_path, source, settings, message):
     config = project(tmp_path, source, settings)
 
     with pytest.raises(SemanticError, match=message):
