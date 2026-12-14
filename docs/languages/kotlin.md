@@ -719,6 +719,7 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Kotlin implementations and callbacks that receive `DataView`, `MutableDataView` or `DataRef`, async operations with buffers, and optionals, results and collections that hold a `DataRef`
 - A `CancellationToken` in an async operation that Kotlin implements
 - Async `static` operations, `WeakRef` and `private` declarations
+- `Result` parameters, and `Result` inside records, lists and optionals.
 
 A desktop JVM build is planned.
 

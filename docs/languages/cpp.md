@@ -605,7 +605,6 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 - Async `static` operations
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
-- `Result` inside records, lists, optionals and async values
 
 ## Next steps
 
