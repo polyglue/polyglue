@@ -37,7 +37,7 @@ def test_dart_lends_buffers_to_native_implementations(tmp_path):
     ("source", "settings", "message"),
     [
         ("interface Editor +cpp { checksum(photo: DataView): uint32; }", "{package: demo, web: true}", "Dart Web buffers, as Editor.checksum passes, are not implemented"),
-        ("interface Editor +dart { checksum(photo: DataView): uint32; }", "{package: demo}", "Dart cannot implement Editor.checksum, because receiving a buffer in Dart is not implemented"),
+        ("callback Inspect(photo: DataView): uint32; interface Editor +cpp { review(inspect: Inspect): void; }", "{package: demo}", "Dart callbacks that receive buffers, as Inspect.invoke does, are not implemented"),
         ("interface Editor +cpp { async load(): DataRef; }", "{package: demo}", "Dart passes buffers only in synchronous operations, and Editor.load is async"),
         ("interface Editor +cpp { load(): optional<DataRef>; }", "{package: demo}", "Dart passes a DataRef only directly, and Editor.load nests one in another value"),
     ],

@@ -362,6 +362,32 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data
     // clang-format on
 }
 
+// Copies bytes Dart lends for this call into the shared bytes at an offset under a write lease. Bytes past the end fail instead of being cut.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_write(const polyglue_token* owner, std::uint64_t offset, const std::uint8_t* source, std::uint64_t length) {
+    if (owner == nullptr || (source == nullptr && length != 0)) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    // clang-format off
+    return polyglue::detail::DataLease::write(*owner, [offset, source, length](polyglue::abi::MutableBytesView view) noexcept -> polyglue::Status {
+        if (offset > view.size || length > view.size - offset) {
+            return polyglue::Status::InvalidArgument;
+        }
+
+        if (length != 0) {
+            std::memcpy(view.data + offset, source, static_cast<std::size_t>(length));
+        }
+
+        return polyglue::Status::Ok;
+    });
+    // clang-format on
+}
+
+// A new reference to the same storage, so a Dart implementation keeps a DataRef its caller lent, or hands one to its caller.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data_retain(const polyglue_token* owner, polyglue_token* retained) {
+    return owner == nullptr || retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_data_retain(*owner, retained);
+}
+
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_data_copy_count(std::uint64_t* copies, std::uint64_t* bytes) {
     polyglue_data_copy_count(copies, bytes);
 }

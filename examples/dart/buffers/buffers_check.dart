@@ -22,6 +22,35 @@ bool same(Uint8List actual, List<int> expected) {
   return true;
 }
 
+// Keeps what C++ lends, so the check can prove a view ends with its call while a DataRef stays.
+final class DartRetoucher implements Retoucher {
+  final List<PolyGlueData> views = [];
+  PolyGlueData? pinned;
+
+  @override
+  int measure(PolyGlueData photo) {
+    views.add(photo);
+    return photo.toBytes().fold(0, (sum, byte) => sum + byte);
+  }
+
+  @override
+  void brighten(PolyGlueData photo) {
+    photo.write(Uint8List.fromList([for (final byte in photo.toBytes()) byte + 10]));
+  }
+
+  @override
+  void pin(PolyGlueData photo) {
+    pinned = photo;
+  }
+
+  @override
+  PolyGlueData print(int size) {
+    final printed = PolyGlueData.allocate(size);
+    printed.write(Uint8List.fromList([for (var index = 0; index < size; ++index) 7 + index]));
+    return printed;
+  }
+}
+
 Future<void> main() async {
   try {
     final darkroom = Darkroom.create();
@@ -70,6 +99,18 @@ Future<void> main() async {
       check(false, 'A released photo cannot be sliced');
     } on PolyGlueError catch (error) {
       check(error.status == PolyGlueStatus.staleHandle, 'A released slice reports a stale handle');
+    }
+
+    final retoucher = DartRetoucher();
+    check(Darkroom.retouch(retoucher) == '6:111213:78', 'A Dart implementation reads and writes lent views and hands C++ a DataRef');
+    final pinned = retoucher.pinned;
+    check(pinned != null && same(pinned.toBytes(), [11, 12, 13]), 'A Dart implementation keeps a DataRef after its call');
+
+    try {
+      retoucher.views.single.toBytes();
+      check(false, 'A view lent to a Dart implementation ends with its call');
+    } on PolyGlueError catch (error) {
+      check(error.status == PolyGlueStatus.staleHandle, 'A view used after its call reports a stale handle');
     }
 
     print('Dart buffers passed');

@@ -229,7 +229,7 @@ class DartProfile:
             if operation.result.stream_element is not None:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web streams, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
 
-    # Dart lends buffers to native implementations in synchronous calls and receives a DataRef they return. A Dart implementation would receive a view that must be revoked when its call returns, which is not implemented.
+    # Dart passes buffers directly in synchronous calls in both directions. A Dart implementation borrows a view for its call and keeps a DataRef it receives, and a Dart callback receives no buffer.
     def validate_buffers(self, interface: NativeInterface, span: SourceSpan) -> None:
         for operation in (*interface.operations, *interface.statics):
             types = (operation.result, *(argument.type for argument in operation.arguments))
@@ -242,8 +242,8 @@ class DartProfile:
             if self.web:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web buffers, as {name} passes, are not implemented", span)
 
-            if interface.callback or (interface.implementable_in("dart") and operation in interface.operations):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart cannot implement {name}, because receiving a buffer in Dart is not implemented. Mark the interface with the language that implements it", span)
+            if interface.callback:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart callbacks that receive buffers, as {name} does, are not implemented", span)
 
             if operation.async_contract:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart passes buffers only in synchronous operations, and {name} is async", span)
@@ -909,6 +909,23 @@ class DartProfile:
         succeeded = "" if success.c_name == "void" else " " + self.encode(success, f"{value}.value", words, branch, references, invalid, exchange)
         failed = self.encode(failure, f"{value}.error", words, branch, references, invalid, exchange)
         return f"if ({value}.isSuccess) {{ {words}[{offset}] = 0;{succeeded} }} else {{ {words}[{offset}] = 1; {failed} }}"
+
+    # A Dart implementation borrows a view for its call and retains a DataRef its caller lent, so it may keep the DataRef.
+    def receive(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+        if native_type.data_ref:
+            return f"PolyGlueData.retain({words}, {offset})"
+
+        if native_type.buffer:
+            return f"PolyGlueData.borrow({words}, {offset})"
+
+        return self.decode(native_type, words, offset, references)
+
+    # A DataRef a Dart implementation returns hands its native caller a new reference.
+    def hand_back(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
+        if native_type.data_ref:
+            return f"{value}.transfer({words}, {offset});"
+
+        return self.encode(native_type, value, words, offset, references, invalid)
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         if native_type.result_arguments:

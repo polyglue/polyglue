@@ -1180,7 +1180,49 @@ final inverted = photo.toBytes();
 - `PolyGlueData.copyOf` and `toBytes()` are the only copies. `PolyGlueData.copyCount()` returns the copies the runtime made and their total size.
 - `PolyGlueData.allocate(size)` creates zero-filled storage, and `slice(offset, length)` refers to a range of the same storage.
 - Storage that another reference shares cannot be written. A `MutableDataView` call on it throws a `PolyGlueError` with `PolyGlueStatus.invalidState`.
+- `write(bytes, offset)` copies bytes into the storage. Bytes past the end throw `PolyGlueStatus.invalidArgument`.
 - The collector frees a `PolyGlueData` when nothing refers to it. `release()` frees this reference at once, a second call does nothing and a later use throws `PolyGlueStatus.staleHandle`. The storage lives on while a slice or native code still holds it.
+
+A Dart implementation receives buffers too. A `DataView` or `MutableDataView` is a `PolyGlueData` that lives only for the call: read or write it there, because any use after the call returns throws `PolyGlueStatus.staleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `DataRef` it returns goes to C++ without a copy.
+
+📄 **IDL · Describe a Retoucher Written in Dart**
+
+```idl
+interface Retoucher +dart {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+}
+```
+
+🎯 **Dart · Retouch the Photo C++ Lends**
+
+```dart
+final class DartRetoucher implements Retoucher {
+  PolyGlueData? pinned;
+
+  @override
+  int measure(PolyGlueData photo) => photo.toBytes().fold(0, (sum, byte) => sum + byte);
+
+  @override
+  void brighten(PolyGlueData photo) {
+    photo.write(Uint8List.fromList([for (final byte in photo.toBytes()) byte + 10]));
+  }
+
+  @override
+  void pin(PolyGlueData photo) {
+    pinned = photo;
+  }
+
+  @override
+  PolyGlueData print(int size) {
+    final printed = PolyGlueData.allocate(size);
+    printed.write(Uint8List.fromList([for (var index = 0; index < size; ++index) 7 + index]));
+    return printed;
+  }
+}
+```
 
 This comes from [buffers_check.dart](../../examples/dart/buffers/buffers_check.dart).
 
@@ -1319,7 +1361,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Interface references inside the values of async operations and to interfaces with async operations.
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
-- Buffers in a Dart implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list or `Result`.
+- Buffers in a Dart callback, in async operations, and a `DataRef` inside a record, optional, list or `Result`.
 - A `CancellationToken` received by a Dart implementation, and cancellation tokens in Dart Web.
 - Async static operations.
 - `WeakRef`.

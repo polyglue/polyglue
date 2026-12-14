@@ -110,7 +110,7 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
 {% if profile.exchanges(operation) %}
                 final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);
 {% endif %}
-{% set call %}provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %}){% endset %}
+{% set call %}provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %}){% endset %}
 {% if profile.receives_callbacks(operation) %}
 {% set call = "polyglueExchange.closeAfter(() => " ~ call ~ ")" %}
 {% endif %}
@@ -119,7 +119,7 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
 {% if operation.result.result_arguments %}
 {{ encode_result(operation.result, profile) }}
 {% else %}
-                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
+                {{ profile.hand_back(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
 {% endif %}
 {% else %}
                 {{ call }};

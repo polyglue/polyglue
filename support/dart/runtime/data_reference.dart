@@ -6,8 +6,8 @@ part of 'polyglue_data.dart';
 ///
 /// The collector releases the reference once nothing refers to it, and [release] releases it at once.
 final class PolyGlueData implements Finalizable {
-  PolyGlueData._(this._natives, this._handle) {
-    _natives.finalizer.attach(this, _handle.cast(), detach: this);
+  PolyGlueData._(this._natives, this._handle, this._borrowed) {
+    _finalizer.attach(this, _handle.cast(), detach: this);
   }
 
   /// New zero-filled storage of the given size, owned by the process runtime.
@@ -44,6 +44,24 @@ final class PolyGlueData implements Finalizable {
     });
   }
 
+  /// Borrows a view native code lent a Dart implementation for one call. The runtime ends the loan when the call returns, so a later use throws [PolyGlueStatus.staleHandle]. Generated code calls it.
+  factory PolyGlueData.borrow(Pointer<Uint64> words, int offset) {
+    final natives = _DataNatives.instance;
+    final token = natives.storage(32).cast<Uint64>();
+
+    for (var index = 0; index < 4; ++index) {
+      token[index] = words[offset + index];
+    }
+
+    return PolyGlueData._(natives, token.cast(), true);
+  }
+
+  /// Retains a DataRef native code lent a Dart implementation, so the implementation may keep it after its call. Generated code calls it.
+  factory PolyGlueData.retain(Pointer<Uint64> words, int offset) {
+    final natives = _DataNatives.instance;
+    return natives.create((owner) => natives.retain((words + offset).cast(), owner));
+  }
+
   /// The copies the runtime has made since the process started, and their total size in bytes, in that order.
   static (int, int) copyCount() {
     final natives = _DataNatives.instance;
@@ -59,6 +77,7 @@ final class PolyGlueData implements Finalizable {
 
   final _DataNatives _natives;
   Pointer<PolyGlueToken> _handle;
+  final bool _borrowed;
 
   /// The number of bytes.
   int get size {
@@ -93,6 +112,19 @@ final class PolyGlueData implements Finalizable {
     }
   }
 
+  /// Copies [bytes] into the shared bytes at [offset]. Bytes past the end throw [PolyGlueStatus.invalidArgument], and bytes another owner also holds are read-only and throw [PolyGlueStatus.invalidState].
+  void write(Uint8List bytes, [int offset = 0]) {
+    final handle = _borrow();
+    final source = _natives.storage(bytes.length).cast<Uint8>();
+
+    try {
+      source.asTypedList(bytes.length).setAll(0, bytes);
+      PolyGlueError.check(_natives.write(handle, offset, source, bytes.length));
+    } finally {
+      _natives.free(source.cast());
+    }
+  }
+
   /// Releases this reference at once. A second call does nothing, and a later use throws [PolyGlueStatus.staleHandle]. The storage lives on while a slice or native code still refers to it.
   void release() {
     final handle = _handle;
@@ -101,10 +133,18 @@ final class PolyGlueData implements Finalizable {
       return;
     }
 
-    PolyGlueError.check(_natives.release(handle));
-    _natives.finalizer.detach(this);
+    if (!_borrowed) {
+      PolyGlueError.check(_natives.release(handle));
+    }
+
+    _finalizer.detach(this);
     _natives.free(handle.cast());
     _handle = nullptr;
+  }
+
+  /// Writes a new reference into the words of a call, which native code owns from then on. Generated code calls it for a DataRef a Dart implementation returns.
+  void transfer(Pointer<Uint64> words, int offset) {
+    PolyGlueError.check(_natives.retain(_borrow(), (words + offset).cast()));
   }
 
   /// Copies the owner token into the words of a call. Generated code calls it while the call holds this reference, and native code retains the reference it keeps.
@@ -115,6 +155,8 @@ final class PolyGlueData implements Finalizable {
       words[offset + index] = handle[index];
     }
   }
+
+  NativeFinalizer get _finalizer => _borrowed ? _natives.storageFinalizer : _natives.finalizer;
 
   Pointer<PolyGlueToken> _borrow() {
     final handle = _handle;
