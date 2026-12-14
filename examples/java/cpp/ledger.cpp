@@ -96,7 +96,11 @@ std::int32_t app::ledger::Checks::verifyCashier(std::shared_ptr<Cashier> cashier
     const auto refunded = cashier->refund(1);
     const auto refused = cashier->refund(-1);
     const bool values = charged.isSuccess() && charged.value() == 40 && !declined.isSuccess() && declined.error() == Decline::Expired;
-    return values && refunded.isSuccess() && !refused.isSuccess() && refused.error() == "no such charge" ? 1 : 0;
+    using Score = polyglue::Result<std::int32_t, Decline>;
+    const auto verdict = Verdict{Score::success(4), polyglue::Result<std::string, std::string>::failure("late"), {Score::success(1), Score::failure(Decline::Blocked)}, std::nullopt};
+    const auto judged = cashier->judge(verdict, polyglue::Result<void, std::string>::failure("rain"));
+    const bool verdicts = judged.points.isSuccess() && judged.points.value() == 4 && !judged.note.isSuccess() && judged.note.error() == "late" && judged.history.size() == 2 && judged.pending.has_value() && !judged.pending->isSuccess() && judged.pending->error() == "rain";
+    return values && verdicts && refunded.isSuccess() && !refused.isSuccess() && refused.error() == "no such charge" ? 1 : 0;
 }
 
 // C++ lends a live token and then a cancelled one to a Java triage, which reads each during its call.

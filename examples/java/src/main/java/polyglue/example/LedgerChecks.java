@@ -57,6 +57,7 @@ import polyglue.example.ledger.Walk;
 import polyglue.example.ledger.Visitor;
 import polyglue.example.ledger.Volunteer;
 import polyglue.example.ledger.Vault;
+import polyglue.example.ledger.Verdict;
 import polyglue.support.CancellationSource;
 import polyglue.support.CancellationToken;
 import polyglue.support.PolyGlueData;
@@ -77,6 +78,7 @@ public final class LedgerChecks {
             verifyCollections();
             verifyKeyed();
             verifyAgenda();
+            verifyVerdicts();
             verifyConstants();
             verifyVariantsAndResults();
             verifyCallbacks();
@@ -130,6 +132,19 @@ public final class LedgerChecks {
         check(statistics.reversed(List.of("x", "y", "z")).equals(List.of("z", "y", "x")), "A list of text comes back from C++");
         check(Arrays.equals(statistics.shares(List.of(Sharing.Read, Sharing.Audit)), new short[] {255, 255}), "A list of flags crosses and an unsigned array comes back");
         check(status(() -> statistics.echo(new Readings(samples, new boolean[0], new double[0], new long[] {4294967296L}, List.of(), List.of(), List.of(), List.of(), null, List.of(), List.of()))) == PolyGlueStatus.InvalidArgument, "An unsigned element outside its range is rejected");
+    }
+
+    // Results cross inside records, optionals and lists, as parameters and through an async operation.
+    private static void verifyVerdicts() throws InterruptedException, ExecutionException, TimeoutException {
+        Statistics statistics = Statistics.create();
+        Verdict verdict = new Verdict(PolyGlueResult.success(4), PolyGlueResult.failure("late"), List.of(PolyGlueResult.success(1), PolyGlueResult.failure(Decline.Blocked)), null);
+        Verdict reviewed = statistics.review(verdict);
+        check(reviewed.points().equals(PolyGlueResult.success(5)) && reviewed.note().equals(PolyGlueResult.failure("late")) && reviewed.pending() == null, "A reviewed verdict keeps its failures and updates its successes");
+        check(reviewed.history().equals(List.of(PolyGlueResult.failure(Decline.Blocked), PolyGlueResult.success(1))), "A list of results keeps every outcome");
+        check(statistics.pick(PolyGlueResult.success(3)).equals(PolyGlueResult.success(6)) && statistics.pick(PolyGlueResult.failure(Decline.Expired)).equals(PolyGlueResult.failure(Decline.Expired)) && statistics.pick(null) == null, "An optional result crosses both ways");
+        check(statistics.close(PolyGlueResult.success(null)).equals("done") && statistics.close(PolyGlueResult.failure("rain")).equals("rain"), "A result parameter crosses");
+        List<PolyGlueResult<Integer, Decline>> ranked = Bank.shared().rank(verdict, List.of(PolyGlueResult.success(7), PolyGlueResult.failure(Decline.Expired))).get(5, TimeUnit.SECONDS);
+        check(ranked.equals(List.of(PolyGlueResult.success(4), PolyGlueResult.failure(Decline.Expired), PolyGlueResult.success(7))), "An async operation takes and completes with results");
     }
 
     // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.
@@ -580,6 +595,12 @@ public final class LedgerChecks {
         @Override
         public PolyGlueResult<Void, String> refund(int id) {
             return id < 0 ? PolyGlueResult.failure("no such charge") : PolyGlueResult.success(null);
+        }
+
+        // The cashier keeps the verdict but records why the charge is not done as the pending outcome.
+        @Override
+        public Verdict judge(Verdict verdict, PolyGlueResult<Void, String> done) {
+            return new Verdict(verdict.points(), verdict.note(), verdict.history(), done);
         }
     }
 

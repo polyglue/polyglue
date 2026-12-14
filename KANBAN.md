@@ -5777,6 +5777,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Kotlin passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, and lists of dates, timestamps, durations, uuid values, sets and maps. The `shelter` example checks both on the desktop JVM.
 
 #### Description
 
@@ -5803,6 +5804,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Java passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, and lists of dates, timestamps, durations, uuid values, sets and maps. The `java` example checks both on the desktop JVM.
 
 #### Description
 

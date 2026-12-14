@@ -59,41 +59,40 @@ final class PolyGlueCodecs {
 {% endfor %}
 {% for result in plan.results %}
 {% set success, error = result.result_arguments %}
+{% set has_bytes = profile.layout.byte_slots(result) %}
 {% set exchange = ", polyglue.support.PolyGlueExchange polyglueExchange" if result.captures_providers else "" %}
+{% set failed = ("java.lang.Void" if success.c_name == "void" else profile.boxed(success)) ~ ", " ~ profile.boxed(error) %}
 
-    // A business result is the whole result of its operation: the first word says whether it succeeded, and the value or error follows.
-    static {{ profile.type(result) }} {{ profile.codec("read", result) }}(long[] words, byte[][] references{{ exchange }}) {
-        switch ((int) words[0]) {
+    // A business result is a tag word, 0 for success and 1 for failure, followed by the value or error.
+    static {{ profile.type(result) }} {{ profile.codec("read", result) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
+        switch ((int) words[offset]) {
             case 0:
-                return polyglue.support.PolyGlueResult.success({{ "null" if success.c_name == "void" else profile.decode(success, "words", 1, "references") }});
+                return polyglue.support.PolyGlueResult.success({{ "null" if success.c_name == "void" else profile.decode(success, "words", "offset + 1", "references") }});
             case 1:
-                return polyglue.support.PolyGlueResult.failure({{ profile.decode(error, "words", 1, "references") }});
+                return polyglue.support.PolyGlueResult.failure({{ profile.decode(error, "words", "offset + 1", "references") }});
             default:
                 throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor);
         }
     }
 
-    static void {{ profile.codec("write", result) }}({{ profile.type(result) }} value, long[] words, byte[][] references, int failure{{ exchange }}) {
+    static void {{ profile.codec("write", result) }}({{ profile.type(result) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(result) %}, int failure{% endif %}{{ exchange }}) {
 {% if success.c_name == "void" %}
         if (value instanceof polyglue.support.PolyGlueResult.Success) {
-            words[0] = 0L;
+            words[offset] = 0L;
             return;
         }
 {% else %}
         if (value instanceof polyglue.support.PolyGlueResult.Success<{{ profile.boxed(success) }}, {{ profile.boxed(error) }}> success) {
-            words[0] = 0L;
-            {{ profile.encode(success, "success.value()", "words", 1, "references", "failure") }}
+            words[offset] = 0L;
+            {{ profile.encode(success, "success.value()", "words", "offset + 1", "references", "failure") }}
             return;
         }
 {% endif %}
 
-        if (value instanceof polyglue.support.PolyGlueResult.Failure<{{ "java.lang.Void" if success.c_name == "void" else profile.boxed(success) }}, {{ profile.boxed(error) }}> error) {
-            words[0] = 1L;
-            {{ profile.encode(error, "error.error()", "words", 1, "references", "failure") }}
-            return;
-        }
-
-        throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.of(failure));
+        // The result is sealed, so anything but a success is a failure, and a null result fails like a null record.
+        final polyglue.support.PolyGlueResult.Failure<{{ failed }}> error = (polyglue.support.PolyGlueResult.Failure<{{ failed }}>) java.util.Objects.requireNonNull(value, "result");
+        words[offset] = 1L;
+        {{ profile.encode(error, "error.error()", "words", "offset + 1", "references", "failure") }}
     }
 {% endfor %}
 {% for array in plan.arrays %}

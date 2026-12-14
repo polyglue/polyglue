@@ -274,6 +274,36 @@ CompletableFuture<HttpResponse> response = HttpClient.shared().fetch("https://ex
 
 [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) checks `create()` and `shared()` on the C++ bank.
 
+## Results Inside Values
+
+A result can be a parameter, a record field, a list element, an optional payload or part of an async operation's values, as well as a return value. A `Result<void, E>` succeeds with `PolyGlueResult.success(null)`.
+
+📄 **IDL · Describe a Verdict That Holds Results**
+
+```idl
+record Verdict {
+    points: Result<int32, Decline>;
+    note: Result<string, string>;
+    history: list<Result<int32, Decline>>;
+    pending: optional<Result<void, string>>;
+}
+
+interface Statistics +cpp {
+    review(verdict: Verdict): Verdict;
+    close(done: Result<void, string>): string;
+}
+```
+
+☕ **Java · Review a Verdict and Close It**
+
+```java
+Verdict verdict = new Verdict(PolyGlueResult.success(4), PolyGlueResult.failure("late"), List.of(PolyGlueResult.success(1), PolyGlueResult.failure(Decline.Blocked)), null);
+Verdict reviewed = statistics.review(verdict);
+String closed = statistics.close(PolyGlueResult.success(null));
+```
+
+These snippets come from the [Java example](../../examples/java), where C++ reviews the verdict and a Java cashier receives one from C++.
+
 ## Modules That Import Other Modules
 
 📄 **IDL · Describe a Kitchen That Uses the Pantry Module**
@@ -307,6 +337,5 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - Java implementations and callbacks that receive buffers, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
 - Java implementations of async operations that take a `CancellationToken`, because their own future already observes cancellation.
 - References to interfaces with async operations that Java implements. An interface Java only calls crosses as a reference.
-- `Result` parameters, and `Result` inside records, lists and optionals.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

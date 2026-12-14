@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -74,6 +75,28 @@ class CppStatistics final : public Statistics {
 
     Page<std::string> echoPage(Page<std::string> page) override {
         return page;
+    }
+
+    // A successful score gains one point and a successful note an exclamation mark, while each failure passes through unchanged and the history reverses.
+    Verdict review(Verdict verdict) override {
+        using Score = polyglue::Result<std::int32_t, Decline>;
+        using Note = polyglue::Result<std::string, std::string>;
+        const auto points = verdict.points.isSuccess() ? Score::success(verdict.points.value() + 1) : verdict.points;
+        const auto note = verdict.note.isSuccess() ? Note::success(verdict.note.value() + "!") : verdict.note;
+        std::ranges::reverse(verdict.history);
+        return Verdict{points, note, std::move(verdict.history), std::move(verdict.pending)};
+    }
+
+    std::optional<polyglue::Result<std::int32_t, Decline>> pick(std::optional<polyglue::Result<std::int32_t, Decline>> score) override {
+        if (!score.has_value() || !score->isSuccess()) {
+            return score;
+        }
+
+        return polyglue::Result<std::int32_t, Decline>::success(score->value() * 2);
+    }
+
+    std::string close(polyglue::Result<void, std::string> done) override {
+        return done.isSuccess() ? "done" : done.error();
     }
 
     Agenda reverse(Agenda agenda) override {

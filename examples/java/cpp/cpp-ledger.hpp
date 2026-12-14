@@ -1,6 +1,7 @@
 #ifndef POLYGLUE_EXAMPLE_JAVA_CPP_LEDGER_HPP
 #define POLYGLUE_EXAMPLE_JAVA_CPP_LEDGER_HPP
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <ledger.hpp>
@@ -10,6 +11,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace app::ledger {
 
@@ -80,6 +82,13 @@ class CppBank final : public Bank::Provider {
     void total(std::int64_t first, std::int64_t second, polyglue::Completion<std::int64_t> completion) override { (void)completion.complete(first + second); }
 
     void fail(polyglue::Completion<std::int32_t> completion) override { (void)completion.fail(polyglue::Status::ProviderFailed, "The bank is offline"); }
+
+    // The ranking puts the verdict's points first and the scores after them in reverse order.
+    void rank(Verdict verdict, std::vector<polyglue::Result<std::int32_t, Decline>> scores, polyglue::Completion<std::vector<polyglue::Result<std::int32_t, Decline>>> completion) override {
+        std::ranges::reverse(scores);
+        scores.insert(scores.begin(), verdict.points);
+        (void)completion.complete(std::move(scores));
+    }
 
    private:
     static inline std::atomic<std::int32_t> storedOpened{0};

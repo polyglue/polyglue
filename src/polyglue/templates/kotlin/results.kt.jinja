@@ -3,25 +3,26 @@
 
 {% for result in plan.results %}
 {% set success, failure = result.result_arguments %}
-internal fun polyglueRead_{{ result.c_name }}(words: kotlin.LongArray, {% if not profile.layout.byte_slots(result) %}@Suppress("UNUSED_PARAMETER") {% endif %}bytes: kotlin.Array<kotlin.ByteArray?>?{% if result.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}): {{ profile.type(result) }} {
-    return when (words[0]) {
-        0L -> polyglue.support.PolyGlueResult.Success({{ "kotlin.Unit" if success.c_name == "void" else profile.decode(success, "words", 1, "bytes") }})
-        1L -> polyglue.support.PolyGlueResult.Failure({{ profile.decode(failure, "words", 1, "bytes") }})
+{% set has_bytes = profile.layout.byte_slots(result) %}
+internal fun polyglueRead_{{ result.c_name }}(words: kotlin.LongArray, offset: kotlin.Int{% if has_bytes %}, bytes: kotlin.Array<kotlin.ByteArray?>?{% endif %}{% if result.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}): {{ profile.type(result) }} {
+    return when (words[offset]) {
+        0L -> polyglue.support.PolyGlueResult.Success({{ "kotlin.Unit" if success.c_name == "void" else profile.decode(success, "words", "offset + 1", "bytes") }})
+        1L -> polyglue.support.PolyGlueResult.Failure({{ profile.decode(failure, "words", "offset + 1", "bytes") }})
         else -> throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)
     }
 }
 
-internal fun polyglueWrite_{{ result.c_name }}(value: {{ profile.type(result) }}, words: kotlin.LongArray, {% if not profile.layout.byte_slots(result) %}@Suppress("UNUSED_PARAMETER") {% endif %}bytes: kotlin.Array<kotlin.ByteArray?>?{% if result.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}) {
+internal fun polyglueWrite_{{ result.c_name }}(value: {{ profile.type(result) }}, words: kotlin.LongArray, offset: kotlin.Int{% if has_bytes %}, bytes: kotlin.Array<kotlin.ByteArray?>{% endif %}{% if profile.needs_failure_status(result) %}, failure: kotlin.Int{% endif %}{% if result.captures_providers %}, polyglueExchange: polyglue.support.PolyGlueExchange{% endif %}) {
     when (value) {
         is polyglue.support.PolyGlueResult.Success -> {
-            words[0] = 0L
+            words[offset] = 0L
 {% if success.c_name != "void" %}
-            {{ profile.encode(success, "value.value", "words", 1, "(bytes ?: throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor))" if profile.layout.byte_slots(success) else "bytes", "2") }}
+            {{ profile.encode(success, "value.value", "words", "offset + 1", "bytes", "failure") }}
 {% endif %}
         }
         is polyglue.support.PolyGlueResult.Failure -> {
-            words[0] = 1L
-            {{ profile.encode(failure, "value.error", "words", 1, "(bytes ?: throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor))" if profile.layout.byte_slots(failure) else "bytes", "2") }}
+            words[offset] = 1L
+            {{ profile.encode(failure, "value.error", "words", "offset + 1", "bytes", "failure") }}
         }
     }
 }

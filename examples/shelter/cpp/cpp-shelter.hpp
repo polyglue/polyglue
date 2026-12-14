@@ -125,6 +125,32 @@ class CppShelter final : public Shelter {
         return agenda;
     }
 
+    // A successful score gains one point and a successful note an exclamation mark, while each failure passes through unchanged and the history reverses.
+    Verdict review(Verdict verdict) override {
+        using Score = polyglue::Result<int32_t, Refusal>;
+        using Note = polyglue::Result<std::string, Visit>;
+        const auto points = verdict.points.isSuccess() ? Score::success(verdict.points.value() + 1) : verdict.points;
+        const auto note = verdict.note.isSuccess() ? Note::success(verdict.note.value() + "!") : verdict.note;
+        std::ranges::reverse(verdict.history);
+        return Verdict{points, note, std::move(verdict.history), std::move(verdict.pending)};
+    }
+
+    std::optional<polyglue::Result<int32_t, Refusal>> pick(std::optional<polyglue::Result<int32_t, Refusal>> score) override {
+        if (!score.has_value() || !score->isSuccess()) {
+            return score;
+        }
+
+        return polyglue::Result<int32_t, Refusal>::success(score->value() * 2);
+    }
+
+    std::string settle(polyglue::Result<void, Visit> done) override {
+        return done.isSuccess() ? "done" : done.error().name;
+    }
+
+    Verdict ask(std::shared_ptr<Walker> walker, Verdict verdict) override {
+        return walker->judge(std::move(verdict), polyglue::Result<void, Visit>::failure(Visit{"rain", 7}));
+    }
+
     int32_t tally(Page<std::string> names) override {
         int32_t letters = 0;
 
@@ -328,6 +354,13 @@ class CppClinic final : public Clinic::Provider {
     }
 
     // Completes with a stream whose rounds a worker thread sends as Kotlin asks for them.
+    // The ranking puts the verdict's points first and the scores after them in reverse order.
+    void rank(Verdict verdict, std::vector<polyglue::Result<int32_t, Refusal>> scores, polyglue::Completion<std::vector<polyglue::Result<int32_t, Refusal>>> completion) override {
+        std::ranges::reverse(scores);
+        scores.insert(scores.begin(), verdict.points);
+        (void)completion.complete(std::move(scores));
+    }
+
     void rounds(int32_t count, polyglue::Completion<Rounds> completion) override {
         auto [producer, source] = Rounds::create(2);
 

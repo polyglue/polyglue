@@ -29,8 +29,8 @@ def test_c_and_cpp_pass_business_results_as_arguments(tmp_path):
 def test_result_parameters_outside_c_and_cpp_are_rejected(tmp_path):
     config = write_module(tmp_path, "enum Fault { Bad = 1, } interface Judge { score(points: Result<int32, Fault>): int32; }")
 
-    with pytest.raises(SemanticError, match="Result parameters currently require the C, C\\+\\+, C#, Dart, JS/TS, Python or Swift target"):
-        Compiler.from_file(config).generate("kotlin", tmp_path / "out")
+    with pytest.raises(SemanticError, match="Result parameters currently require the C, C\\+\\+, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target"):
+        Compiler.from_file(config).generate("objc", tmp_path / "out")
 
 
 # A record embeds its result fields, so each result layout comes before the record, and the ABI inventory sizes it in place.
@@ -51,7 +51,7 @@ def test_c_and_cpp_records_hold_business_results_as_fields(tmp_path):
 def test_result_record_fields_outside_c_and_cpp_are_rejected(tmp_path):
     config = write_module(tmp_path, "enum Fault { Bad = 1, } record Verdict { points: Result<int32, Fault>; } interface Judge { score(verdict: Verdict): int32; }")
 
-    with pytest.raises(SemanticError, match="Result record fields currently require the C, C\\+\\+, C#, Dart, JS/TS, Python or Swift target"):
+    with pytest.raises(SemanticError, match="Result record fields currently require the C, C\\+\\+, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target"):
         Compiler.from_file(config).generate("objc", tmp_path / "out")
 
 
@@ -96,12 +96,28 @@ def test_dart_passes_results_inside_records_optionals_and_lists(tmp_path):
     assert glue.count("static ::polyglue::Status readRefereeResult5Int32Denial(") == 1
 
 
+# A JVM result reads and writes its tag word at the offset of the value that holds it, and a list element's result has its own in-memory codec.
+def test_kotlin_and_java_pass_results_inside_records_and_lists(tmp_path):
+    config = write_module(tmp_path, "enum Fault { Bad = 1, } record Verdict { points: Result<int32, Fault>; history: list<Result<string, Fault>>; } interface Judge +cpp { review(verdict: Verdict): Verdict; }")
+    compiler = Compiler.from_file(config)
+    compiler.generate("kotlin", tmp_path / "kotlin")
+    compiler.generate("java", tmp_path / "java")
+    results = (tmp_path / "kotlin/kotlin/outcomes/_polyglue-results.kt").read_text(encoding="utf-8")
+    glue = (tmp_path / "kotlin/outcomes-kotlin.cpp").read_text(encoding="utf-8")
+    codecs = (tmp_path / "java/java/outcomes/PolyGlueCodecs.java").read_text(encoding="utf-8")
+
+    assert "internal fun polyglueRead_outcomes_result_5_int32_fault(words: kotlin.LongArray, offset: kotlin.Int): polyglue.support.PolyGlueResult<kotlin.Int, Fault> {" in results
+    assert glue.index("class WordBridge {") < glue.index("static ::polyglue::Status readOutcomesResult6StringFault([[maybe_unused]] const std::uint64_t* words")
+    assert "PolyGlueCodecs.writeOutcomesResult5Int32Fault(value.points(), words, offset + 0);" in codecs
+    assert "static polyglue.support.PolyGlueResult<java.lang.Integer, Fault> readOutcomesResult5Int32Fault(long[] words, int offset) {" in codecs
+
+
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("interface Judge { pick(note: optional<Result<int32, Fault>>): int32; }", "kotlin", "Results inside optionals and lists currently require the C, C\\+\\+, C#, Dart, JS/TS, Python or Swift target"),
-        ("interface Judge { async tally(): list<Result<int32, Fault>>; }", "objc", "Results inside optionals and lists currently require the C, C\\+\\+, C#, Dart, JS/TS, Python or Swift target"),
-        ("record Box { items: list<Result<int32, Fault>>; } interface Judge { box(): Box; }", "java", "Result record fields currently require the C, C\\+\\+, C#, Dart, JS/TS, Python or Swift target"),
+        ("interface Judge { pick(note: optional<Result<int32, Fault>>): int32; }", "objc", "Results inside optionals and lists currently require the C, C\\+\\+, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target"),
+        ("interface Judge { async tally(): list<Result<int32, Fault>>; }", "objc", "Results inside optionals and lists currently require the C, C\\+\\+, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target"),
+        ("record Box { items: list<Result<int32, Fault>>; } interface Judge { box(): Box; }", "objc", "Result record fields currently require the C, C\\+\\+, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target"),
     ],
 )
 def test_nested_results_on_targets_without_result_values_are_rejected(tmp_path, source, target, message):

@@ -211,7 +211,7 @@ class KotlinProfile:
     def record_lists(plan: NativePlan) -> list[NativeType]:
         return [layout for layout in plan.value_layouts if isinstance(layout, NativeType) and layout.record_element is not None and layout.optional_payload is None]
 
-    # The elements of a list cross through the in-memory word codecs, so every record and optional an element contains needs one.
+    # The elements of a list cross through the in-memory word codecs, so every record, optional and result an element contains needs one.
     @staticmethod
     def list_element_layouts(plan: NativePlan, span: SourceSpan) -> frozenset[str]:
         records = {record.type.c_name: record for record in plan.records}
@@ -230,6 +230,10 @@ class KotlinProfile:
             if item.optional_payload is not None and item.c_name not in names:
                 names.add(item.c_name)
                 pending.append(item.optional_payload)
+
+            if item.result_arguments and item.c_name not in names:
+                names.add(item.c_name)
+                pending.extend(argument for argument in item.result_arguments if argument.c_name != "void")
 
             if item.record and item.c_name not in names:
                 names.add(item.c_name)
@@ -456,12 +460,10 @@ class KotlinProfile:
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         handles = f", {exchange}" if native_type.captures_providers else ""
 
-        if native_type.optional_payload is not None:
+        # An optional or a result reads its tag word at the offset and its payload after it.
+        if native_type.optional_payload is not None or native_type.result_arguments:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
             return f"polyglueRead_{native_type.c_name}({words}, {offset}{payload}{handles})"
-
-        if native_type.result_arguments:
-            return f"polyglueRead_{native_type.c_name}({words}, {references}{handles})"
 
         if native_type.boolean:
             return f"polyglue.support.decodeBoolean({words}[{offset}])"
@@ -534,16 +536,13 @@ class KotlinProfile:
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
         handles = f", {exchange}" if native_type.captures_providers else ""
 
-        if native_type.optional_payload is not None:
+        if native_type.optional_payload is not None or native_type.result_arguments:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
 
             if self.needs_failure_status(native_type):
                 payload += f", {failure}"
 
             return f"polyglueWrite_{native_type.c_name}({value}, {words}, {offset}{payload}{handles})"
-
-        if native_type.result_arguments:
-            return f"polyglueWrite_{native_type.c_name}({value}, {words}, {references}{handles})"
 
         if native_type.boolean:
             return f"{words}[{offset}] = if ({value}) 1L else 0L"

@@ -518,6 +518,34 @@ when (val outcome = signIn.login("ana", "secret")) {
 
 An implementation returns `PolyGlueResult.Success("Ana")` or `PolyGlueResult.Failure(LoginError.InvalidCredentials)`.
 
+A result can also be a parameter, a record field, a list element, an optional payload or part of an async operation's values. A `Result<void, E>` succeeds with `PolyGlueResult.Success(Unit)`.
+
+📄 **IDL · Describe a Verdict That Holds Results**
+
+```idl
+record Verdict {
+    points: Result<int32, Refusal>;
+    note: Result<string, Visit>;
+    history: list<Result<int32, Refusal>>;
+    pending: optional<Result<void, Visit>>;
+}
+
+interface Shelter +cpp {
+    review(verdict: Verdict): Verdict;
+    settle(done: Result<void, Visit>): string;
+}
+```
+
+🤖 **Kotlin · Review a Verdict and Settle It**
+
+```kotlin
+val verdict = Verdict(PolyGlueResult.Success(4), PolyGlueResult.Failure(Visit("ana", 3)), listOf(PolyGlueResult.Success(1), PolyGlueResult.Failure(Refusal.Full)), null)
+val reviewed = shelter.review(verdict)
+val settled = shelter.settle(PolyGlueResult.Success(Unit))
+```
+
+These snippets come from the [shelter example](../../examples/shelter), where C++ reviews the verdict and a Kotlin walker receives one from C++.
+
 ### Variants
 
 📄 **IDL · Describe a Time Slot That Is Free or Busy**
@@ -719,7 +747,6 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Kotlin implementations and callbacks that receive `DataView`, `MutableDataView` or `DataRef`, async operations with buffers, and optionals, results and collections that hold a `DataRef`
 - A `CancellationToken` in an async operation that Kotlin implements
 - Async `static` operations, `WeakRef` and `private` declarations
-- `Result` parameters, and `Result` inside records, lists and optionals.
 
 A desktop JVM build is planned.
 

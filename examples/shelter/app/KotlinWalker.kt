@@ -7,9 +7,11 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
 import polyglue.example.shelter.Resident
 import polyglue.example.shelter.Shelter
+import polyglue.example.shelter.Verdict
 import polyglue.example.shelter.Visit
 import polyglue.example.shelter.Walker
 import polyglue.support.PolyGlueData
+import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 
@@ -25,6 +27,9 @@ internal class KotlinWalker : Walker {
     }
 
     override fun names(): Flow<String> = flowOf("rex", "", "ä")
+
+    // The walker keeps the verdict but records why the walk is not done as the pending outcome.
+    override fun judge(verdict: Verdict, done: PolyGlueResult<Unit, Visit>): Verdict = Verdict(verdict.points, verdict.note, verdict.history, done)
 
     override fun failing(): Flow<Int> = flow {
         emit(1)

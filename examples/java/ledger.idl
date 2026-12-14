@@ -68,6 +68,7 @@ interface Bank +cpp {
     static opened(): int32;
     async total(first: int64, second: int64): int64;
     async fail(): int32;
+    async rank(verdict: Verdict, scores: list<Result<int32, Decline>>): list<Result<int32, Decline>>;
 }
 
 /// Java implements the clock. The first call through its empty service slot creates the class named here, so C++ reaches it there without any setup.
@@ -99,10 +100,19 @@ enum Decline {
     Blocked = 1,
 }
 
+/// A verdict on a charge, with business outcomes as results.
+record Verdict {
+    points: Result<int32, Decline>;
+    note: Result<string, string>;
+    history: list<Result<int32, Decline>>;
+    pending: optional<Result<void, string>>;
+}
+
 /// Java implements the cashier, and C++ calls it to check business results coming back from Java.
 interface Cashier +java {
     charge(payment: Payment): Result<int64, Decline>;
     refund(id: int32): Result<void, string>;
+    judge(verdict: Verdict, done: Result<void, string>): Verdict;
 }
 
 /// The checks only have static operations. They run on the C++ side.
@@ -171,6 +181,9 @@ interface Statistics +cpp {
     echoPage(page: Page<string>): Page<string>;
     countMembers(page: MemberPage): int32;
     reverse(agenda: Agenda): Agenda;
+    review(verdict: Verdict): Verdict;
+    pick(score: optional<Result<int32, Decline>>): optional<Result<int32, Decline>>;
+    close(done: Result<void, string>): string;
 }
 
 /// The public constants Java reads, with every literal kind it maps.

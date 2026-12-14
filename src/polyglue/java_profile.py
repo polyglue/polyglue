@@ -370,13 +370,9 @@ class JavaProfile(KotlinProfile):
         handles = f", {exchange}" if native_type.captures_providers else ""
         word = f"{words}[{offset}]"
 
-        if native_type.optional_payload is not None or native_type.record:
+        if native_type.optional_payload is not None or native_type.record or native_type.result_arguments:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
             return f"PolyGlueCodecs.{self.codec('read', native_type)}({words}, {offset}{payload}{handles})"
-
-        # A business result is always the whole result of an operation, so it starts at the first word.
-        if native_type.result_arguments:
-            return f"PolyGlueCodecs.{self.codec('read', native_type)}({words}, {references}{handles})"
 
         if native_type.boolean:
             return f"polyglue.support.Values.decodeBoolean({word})"
@@ -440,16 +436,13 @@ class JavaProfile(KotlinProfile):
         handles = f", {exchange}" if native_type.captures_providers else ""
         word = f"{words}[{offset}]"
 
-        if native_type.optional_payload is not None or native_type.record:
+        if native_type.optional_payload is not None or native_type.record or native_type.result_arguments:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
 
             if self.needs_failure_status(native_type):
                 payload += f", {failure}"
 
             return f"PolyGlueCodecs.{self.codec('write', native_type)}({value}, {words}, {offset}{payload}{handles});"
-
-        if native_type.result_arguments:
-            return f"PolyGlueCodecs.{self.codec('write', native_type)}({value}, {words}, {references}, {failure}{handles});"
 
         if native_type.boolean:
             return f"{word} = {value} ? 1L : 0L;"

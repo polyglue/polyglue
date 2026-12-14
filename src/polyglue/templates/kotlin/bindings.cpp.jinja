@@ -186,11 +186,11 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg i
 namespace {{ plan.namespace }}::detail {
 
 {% if profile.element_layouts or profile.nested_keyed %}
-// The in-memory codecs of the records, optionals, sets and maps inside list elements and map entries, which cross as words and byte slots unpacked from one byte array.
+// The in-memory codecs of the records, optionals, results, sets and maps inside list elements and map entries, which cross as words and byte slots unpacked from one byte array.
 class WordBridge {
    public:
 {% filter indent(4, first=true) %}
-{% for layout in plan.value_layouts if (layout.type.c_name if layout.type is defined else layout.c_name) in profile.element_layouts %}
+{% for layout in plan.word_codecs if (layout.type.c_name if layout.type is defined else layout.c_name) in profile.element_layouts %}
 {{ codec(layout, profile, jni=false, packed_lists=true) | trim }}
 
 {% endfor %}
@@ -207,7 +207,7 @@ class JniBridge {
    public:
 {% filter indent(4, first=true) %}
 {% set record_lists = profile.record_lists(plan) %}
-{% for layout in plan.value_layouts if layout not in record_lists and layout not in plan.keyed %}
+{% for layout in plan.word_codecs %}
 {{ codec(layout, profile) | trim }}
 
 {% endfor %}
@@ -305,10 +305,6 @@ static ::polyglue::Status {{ ("write_" ~ list.c_name) | camel }}(const {{ (list.
 {% endif %}
 
 {% endfor %}
-{% endfor %}
-{% for result in plan.results %}
-{{ codec(result, profile) | trim }}
-
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% set implementable = interface.implementable_in(profile.language) %}

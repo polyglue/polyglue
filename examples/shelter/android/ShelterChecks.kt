@@ -18,8 +18,11 @@ import polyglue.example.shelter.Dog
 import polyglue.example.shelter.Groomer
 import polyglue.example.shelter.Kennel
 import polyglue.example.shelter.PageString
+import polyglue.example.shelter.Refusal
 import polyglue.example.shelter.Setup
 import polyglue.example.shelter.Shelter
+import polyglue.example.shelter.Verdict
+import polyglue.example.shelter.Visit
 import polyglue.example.shelter.VisitPage
 import polyglue.example.shelter.Watch
 import polyglue.example.shelter.clear
@@ -27,6 +30,7 @@ import polyglue.example.shelter.contains
 import polyglue.example.shelter.get
 import polyglue.support.CancellationSource
 import polyglue.support.CancellationToken
+import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 import polyglue.support.ServiceRegistry
@@ -56,6 +60,7 @@ internal object ShelterChecks {
         verifyRelease()
         verifyCancellation(Clinic.shared())
         verifyAsyncStream(Clinic.shared())
+        verifyAsyncResults(Clinic.shared())
         verifyFactories()
         verifyGroomer()
         verifyKennel()
@@ -108,6 +113,7 @@ internal object ShelterChecks {
         verifyInheritance(shelter)
         verifyGenerics(shelter)
         verifyAgenda(shelter)
+        verifyVerdicts(shelter)
         verifyStreams(shelter)
     }
 
@@ -158,6 +164,18 @@ internal object ShelterChecks {
         val page: VisitPage = shelter.visits(2)
         check(page.total == 2 && page.items.map { it.name } == listOf("visit 0", "visit 1") && page.items[1].minutes == 20)
         check(shelter.tally(PageString(listOf("ab", "cde"))) == 5 && shelter.tally(PageString(listOf("x"), 10)) == 11)
+    }
+
+    // Results cross inside records, optionals and lists and as parameters, in both call directions.
+    private fun verifyVerdicts(shelter: Shelter) {
+        val verdict = Verdict(PolyGlueResult.Success(4), PolyGlueResult.Failure(Visit("ana", 3)), listOf(PolyGlueResult.Success(1), PolyGlueResult.Failure(Refusal.Full)), null)
+        val reviewed = shelter.review(verdict)
+        check(reviewed.points == PolyGlueResult.Success(5) && reviewed.note == PolyGlueResult.Failure(Visit("ana", 3)) && reviewed.pending == null)
+        check(reviewed.history == listOf(PolyGlueResult.Failure(Refusal.Full), PolyGlueResult.Success(1)))
+        check(shelter.pick(PolyGlueResult.Success(3)) == PolyGlueResult.Success(6) && shelter.pick(PolyGlueResult.Failure(Refusal.Closed)) == PolyGlueResult.Failure(Refusal.Closed) && shelter.pick(null) == null)
+        check(shelter.settle(PolyGlueResult.Success(Unit)) == "done" && shelter.settle(PolyGlueResult.Failure(Visit("lia", 1))) == "lia")
+        val asked = shelter.ask(KotlinWalker(), verdict)
+        check(asked.pending == PolyGlueResult.Failure(Visit("rain", 7)) && asked.points == PolyGlueResult.Success(4))
     }
 
     // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.
@@ -219,6 +237,13 @@ internal object ShelterChecks {
     }
 
     // An async operation that returns a stream is a suspend function that returns a Flow, collected like any other.
+    // An async operation takes a record and a list holding results and completes with a list of results.
+    private fun verifyAsyncResults(clinic: Clinic) = runBlocking {
+        val verdict = Verdict(PolyGlueResult.Failure(Refusal.Closed), PolyGlueResult.Success("ok"), emptyList(), PolyGlueResult.Success(Unit))
+        val ranked = clinic.rank(verdict, listOf(PolyGlueResult.Success(1), PolyGlueResult.Failure(Refusal.Full)))
+        check(ranked == listOf(PolyGlueResult.Failure(Refusal.Closed), PolyGlueResult.Failure(Refusal.Full), PolyGlueResult.Success(1)))
+    }
+
     private fun verifyAsyncStream(clinic: Clinic) = runBlocking {
         withTimeout(15_000) {
             check(clinic.rounds(3).toList() == listOf("round 0", "round 1", "round 2"))

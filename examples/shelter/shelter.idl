@@ -32,6 +32,19 @@ record Agenda {
     tables: list<map<string, int32>>;
 }
 
+enum Refusal {
+    Closed = 1,
+    Full = 2,
+}
+
+/// A verdict on a visit, with business outcomes as results.
+record Verdict {
+    points: Result<int32, Refusal>;
+    note: Result<string, Visit>;
+    history: list<Result<int32, Refusal>>;
+    pending: optional<Result<void, Visit>>;
+}
+
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
 interface Walker +kotlin {
     visits(count: int32): Stream<Visit>;
@@ -40,6 +53,7 @@ interface Walker +kotlin {
     endless(): Stream<int64>;
     residents(): Stream<Resident>;
     photos(): Stream<DataRef>;
+    judge(verdict: Verdict, done: Result<void, Visit>): Verdict;
 }
 
 interface Shelter +cpp {
@@ -52,6 +66,10 @@ interface Shelter +cpp {
     visits(count: int32): VisitPage;
     tally(names: Page<string>): int32;
     reverse(agenda: Agenda): Agenda;
+    review(verdict: Verdict): Verdict;
+    pick(score: optional<Result<int32, Refusal>>): optional<Result<int32, Refusal>>;
+    settle(done: Result<void, Visit>): string;
+    ask(walker: Walker, verdict: Verdict): Verdict;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;
     follow(walker: Walker): int32;
@@ -79,6 +97,7 @@ interface Clinic +cpp {
     drop(): void;
     ask(watch: Watch, cancellation: CancellationToken): bool;
     async rounds(count: int32): Stream<string>;
+    async rank(verdict: Verdict, scores: list<Result<int32, Refusal>>): list<Result<int32, Refusal>>;
 }
 
 /// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.
