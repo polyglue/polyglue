@@ -3,7 +3,7 @@ import { declareCreator } from "./polyglue.mjs";
 
 // Dart Web reaches the generated JavaScript module only through these calls. Each settles a failure into a plain result, so Dart never has to catch a JavaScript exception, whose shape differs between the Dart compilers.
 export function dartWebHost(module) {
-    const calls = Object.freeze({ call, callAsync, construct, bigint, text, bigints, texts, set, map, items, fail, rejection, declareCreator: declareDartCreator });
+    const calls = Object.freeze({ call, callAsync, construct, bigint, text, bigints, texts, set, map, items, iterate, next, close, fail, rejection, declareCreator: declareDartCreator });
     return Object.freeze({ module, calls });
 }
 
@@ -78,6 +78,24 @@ function items(values) {
 }
 
 // A Dart implementation reports its failure through this call, so the JavaScript bridge sees a PolyGlueError that keeps its status and details.
+function iterate(iterable) {
+    return iterable[Symbol.asyncIterator]();
+}
+
+// The next step of a stream, settled into a result so a failure reaches Dart with its PolyGlue status.
+async function next(iterator) {
+    try {
+        return { ok: true, value: await iterator.next() };
+    } catch (error) {
+        return failure(error);
+    }
+}
+
+// Ends a stream the Dart listener cancelled, which cancels the native stream.
+async function close(iterator) {
+    await iterator.return();
+}
+
 // The failure of a Dart implementation, which a synchronous call throws and an async operation rejects with.
 function rejection(status, operation, phase, message) {
     return new PolyGlueError(status, operation === null ? null : { operation, phase, message });

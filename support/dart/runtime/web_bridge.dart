@@ -107,6 +107,33 @@ final class WebBridge {
     throw StateError('The JavaScript bridge did not raise the failure');
   }
 
+  /// Reads the AsyncIterable a call returned as a Dart stream. A paused listener stops reading, a cancelled listener cancels the native stream, and a failed stream ends with its PolyGlueError.
+  Stream<T> stream<T>(JSAny? iterable, T Function(JSAny? item) convert) async* {
+    final iterator = _calls.callMethod<JSObject>('iterate'.toJS, iterable);
+    var finished = false;
+
+    try {
+      for (;;) {
+        final envelope = await _calls.callMethod<JSPromise<JSObject>>('next'.toJS, iterator).toDart;
+        final step = _settle(envelope) as JSObject;
+
+        if (step.getProperty<JSBoolean>('done'.toJS).toDart) {
+          finished = true;
+          return;
+        }
+
+        yield convert(step.getProperty<JSAny?>('value'.toJS));
+      }
+    } catch (_) {
+      finished = true;
+      rethrow;
+    } finally {
+      if (!finished) {
+        await _calls.callMethod<JSPromise<JSAny?>>('close'.toJS, iterator).toDart;
+      }
+    }
+  }
+
   /// Runs an async operation of a Dart implementation for the JavaScript bridge. The promise resolves with the converted result, or rejects with the PolyGlue failure, and any other error fails as providerFailed.
   JSPromise<JSAny?> serve<T>(Future<T> Function() start, JSAny? Function(T value) convert) {
     void run(JSFunction resolve, JSFunction reject) {

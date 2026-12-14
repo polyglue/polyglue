@@ -1422,7 +1422,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 - Retained and one-shot callbacks received by a Dart implementation.
-- In Dart Web: interface inheritance, callbacks that a Dart implementation receives, streams, buffers, weak references and imports from other modules. Each fails at generation time.
+- In Dart Web: interface inheritance, callbacks that a Dart implementation receives, streams that a Dart implementation returns, buffers, weak references and imports from other modules. Each fails at generation time.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
 
 ## Next steps

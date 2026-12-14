@@ -1,9 +1,6 @@
 from pathlib import Path
 
-import pytest
-
 from polyglue.compiler import Compiler
-from polyglue.semantic_error import SemanticError
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/dart/streams/module.yaml"
 
@@ -51,11 +48,3 @@ def test_dart_implementations_produce_streams(tmp_path):
     # An async Dart implementation hands the stream it resolves to the same writer, and completing the operation takes the source.
     pacer = (bundle / "dart/lib/src/kennel_pacer_adapter.dart").read_text(encoding="utf-8")
     assert "final value = await provider.laps(decodeInt(input[0], 32, true));\n                polyglueModuleBridge.writeStream(value, output + 0, 'polyglue_dart_offer_kennel_stream_int64', 1, false," in pacer
-
-
-@pytest.mark.parametrize(("source", "settings", "message"), [("interface Sensor +cpp { readings(): Stream<int32>; }", "{package: demo, web: true}", "Dart Web streams, as Sensor.readings returns, are not implemented")])
-def test_dart_rejects_streams_it_cannot_listen_to(tmp_path, source, settings, message):
-    config = project(tmp_path, source, settings)
-
-    with pytest.raises(SemanticError, match=message):
-        Compiler.from_file(config).generate("dart", tmp_path / "out")

@@ -4,6 +4,8 @@
 #include <atomic>
 #include <cstdint>
 #include <journal.hpp>
+#include <polyglue/stream-source.hpp>
+#include <utility>
 
 namespace app::journal {
 
@@ -21,6 +23,23 @@ class CppArchive final : public Archive::Provider {
 
     void total(polyglue::Completion<uint64_t> completion) override {
         (void)completion.complete(UINT64_C(18446744073709551557));
+    }
+
+    // WebAssembly has no threads, so the stream holds every shelf number before the operation completes.
+    void shelves(int32_t count, polyglue::Completion<polyglue::StreamSource<int64_t, detail::StreamInt64Codec>> completion) override {
+        if (count < 0) {
+            (void)completion.fail(polyglue::Status::InvalidArgument, "count must not be negative");
+            return;
+        }
+
+        auto [producer, source] = polyglue::StreamSource<int64_t, detail::StreamInt64Codec>::create(static_cast<uint32_t>(count) + 1);
+
+        for (int32_t shelf = 1; shelf <= count; ++shelf) {
+            (void)producer.send(shelf);
+        }
+
+        (void)producer.end();
+        (void)completion.complete(std::move(source));
     }
 
    private:

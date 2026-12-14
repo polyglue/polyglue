@@ -15,7 +15,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 # The value kinds Dart Web does not carry yet, with the name its diagnostic uses.
-UNSUPPORTED = (("stream", "streams"), ("buffer", "buffers"), ("weak_target", "weak references"))
+UNSUPPORTED = (("buffer", "buffers"), ("weak_target", "weak references"))
 
 
 class DartWebProfile:
@@ -43,6 +43,10 @@ class DartWebProfile:
                 self.value(field.type)
 
         for interface in plan.interfaces:
+            # Dart Web reads the streams native code returns, and a Dart implementation cannot produce one yet.
+            if interface.implementable_in("dart") and any(operation.result.stream_element is not None for operation in interface.operations):
+                self.reject("streams that a Dart implementation returns")
+
             # Dart Web passes its functions to native code, and a Dart implementation cannot receive a native callback yet.
             if interface.implementable_in("dart") and not interface.callback and any(argument.type.callback for operation in interface.operations for argument in operation.arguments):
                 self.reject("callbacks that a Dart implementation receives")
@@ -73,11 +77,11 @@ class DartWebProfile:
     def sequence(native_type: NativeType) -> bool:
         return native_type.identity[0] == "list" or native_type.list_element is not None or native_type.record_element is not None
 
-    # The types a value holds: the element of a list or array, the key of a set, the key and value of a map, and the success and error of a Result.
+    # The types a value holds: the element of a list, array or stream, the key of a set, the key and value of a map, and the success and error of a Result.
     @staticmethod
     def children(native_type: NativeType) -> list[NativeType]:
         element = DartWebProfile.element(native_type)
-        return [child for child in (element, native_type.set_key, native_type.map_value, *native_type.result_arguments) if child is not None and child.c_name != "void"]
+        return [child for child in (element, native_type.stream_element, native_type.set_key, native_type.map_value, *native_type.result_arguments) if child is not None and child.c_name != "void"]
 
     # Every value a type holds, so the declarations of nested records and enums are imported.
     @staticmethod
@@ -296,6 +300,10 @@ class DartWebProfile:
         if element is not None:
             typed = self.profile.type(native_type)
             return f"{typed}.fromList(({value} as JS{typed.removesuffix('List')}Array).toDart)"
+
+        if native_type.stream_element is not None:
+            item = f"item{depth + 1}"
+            return f"bridge.stream({value}, ({item}) => {self.from_js(native_type.stream_element, item, depth + 1)})"
 
         if native_type.record:
             return f"polyglueWebRead{native_type.cpp_name}(bridge, {value} as JSObject)"

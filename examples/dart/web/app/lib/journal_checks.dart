@@ -113,6 +113,17 @@ Future<void> verifyJournal() async {
   journal.follow(counts.add);
   journal.add(entry);
   check(counts.length == 1 && counts.single == BigInt.two, 'C++ keeps a Dart function and calls it after the call returned');
+  final streamed = await journal.entries().map((entry) => entry.title).toList();
+  final firstStreamed = await journal.entries().first;
+  check(streamed.join(',') == 'first,first' && firstStreamed.title == 'first', 'Dart Web reads a C++ stream of records and cancels it after the first item');
+  final shelves = await (await Archive.shared().shelves(3)).toList();
+  check(shelves.join(',') == '1,2,3', 'Dart Web awaits an async C++ stream');
+  try {
+    await Archive.shared().shelves(-1);
+    check(false, 'An async stream fails when the C++ side refuses it');
+  } on PolyGlueError catch (error) {
+    check(error.status == PolyGlueStatus.invalidArgument, 'A refused async stream keeps its status');
+  }
   final scales = journal.scales();
   check(scales.length == 2 && scales[0] == BigInt.parse('18446744073709551615') && scales[1] == BigInt.zero, 'An unsigned 64-bit array stays exact');
 

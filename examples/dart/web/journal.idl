@@ -105,6 +105,8 @@ interface Journal +cpp {
     browse(browser: Browse): int32;
     /// Keeps a listener that hears the count after each later add.
     follow(@ownership("retained") listener: Grew): void;
+    /// Streams the entries in the order they were added.
+    entries(): Stream<Entry>;
     /// Confirms a booking, or fails with a reason.
     confirm(ready: bool): Result<void, string>;
 }
@@ -129,4 +131,6 @@ interface Archive +cpp {
     /// Files a note later, or fails when the shelf is not positive.
     static async file(note: string, shelf: int32): string;
     async total(): uint64;
+    /// Streams the shelf numbers from one to a count, or fails for a negative count.
+    async shelves(count: int32): Stream<int64>;
 }

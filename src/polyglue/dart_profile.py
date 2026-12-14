@@ -198,8 +198,6 @@ class DartProfile:
                 self.validate_references(interface, span)
 
             self.validate_inheritance(interface, span)
-
-            self.validate_streams(interface, span)
             self.validate_cancellation(interface, span)
             self.validate_buffers(interface, span)
 
@@ -219,15 +217,6 @@ class DartProfile:
 
         if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
-
-    # Dart Native listens to and produces streams, and the glue retains a reference or DataRef item before its event is cleared. Dart Web has no streams yet.
-    def validate_streams(self, interface: NativeInterface, span: SourceSpan) -> None:
-        if not self.web:
-            return
-
-        for operation in (*interface.operations, *interface.statics):
-            if operation.result.stream_element is not None:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web streams, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
 
     # Dart passes buffers in both directions, a DataRef also inside other values. A Dart implementation or function borrows a view for its call and keeps a DataRef it receives.
     def validate_buffers(self, interface: NativeInterface, span: SourceSpan) -> None:

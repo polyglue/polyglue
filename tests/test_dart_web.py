@@ -8,6 +8,15 @@ from polyglue.semantic_error import SemanticError
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
+# Declarations Dart Web does not carry yet, with the name its diagnostic uses.
+REJECTED = [
+    ("record Photo { data: optional<DataRef>; }\n", "buffers"),
+    ("const Sizes: list<int32> = [1, 2];\n", "constants that are not scalars or text"),
+    ("callback Go(): void;\ninterface Job +dart { run(go: Go): void; }\n", "callbacks that a Dart implementation receives"),
+    ("interface Feed +dart { items(): Stream<int32>; }\n", "streams that a Dart implementation returns"),
+]
+
+
 def project(path: Path, source: str, settings: str = "{package: demo_web, web: true}", extra: str = "") -> Path:
     path.mkdir()
     (path / "demo.idl").write_text(source, encoding="utf-8")
@@ -189,6 +198,15 @@ def test_web_functions_cross_to_native_code_as_javascript_functions(tmp_path):
     assert "Each" not in (lib / "src/web/service_registry.dart").read_text(encoding="utf-8")
 
 
+def test_web_streams_read_the_async_iterable_a_call_returns(tmp_path):
+    source = "record Item { name: string; }\ninterface Shelf +cpp { static make(): Shelf; items(): Stream<Item>; async sizes(): Stream<int64>; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    shelf = (tmp_path / "dart/dart/lib/src/web/demo_shelf.dart").read_text(encoding="utf-8")
+
+    assert "return bridge.stream(result, (item1) => polyglueWebReadItem(bridge, item1 as JSObject));" in shelf
+    assert "return bridge.stream(result, (item1) => bridge.dartBigInt(item1));" in shelf
+
+
 def test_web_results_cross_as_ok_objects(tmp_path):
     source = "interface Desk +cpp { static make(): Desk; book(ticket: Result<int32, string>): Result<void, date>; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
@@ -201,7 +219,7 @@ def test_web_results_cross_as_ok_objects(tmp_path):
     assert "export 'package:polyglue_support/result.dart';" in barrel
 
 
-@pytest.mark.parametrize(("source", "message"), [("record Photo { data: optional<DataRef>; }\n", "buffers"), ("const Sizes: list<int32> = [1, 2];\n", "constants that are not scalars or text"), ("callback Go(): void;\ninterface Job +dart { run(go: Go): void; }\n", "callbacks that a Dart implementation receives")])
+@pytest.mark.parametrize(("source", "message"), REJECTED)
 def test_dart_web_rejects_what_it_does_not_carry_yet(tmp_path, source, message):
     with pytest.raises(SemanticError, match=f"Dart Web does not support {message} yet"):
         Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")

@@ -10,6 +10,7 @@
 #include <optional>
 #include <polyglue/bool-array.hpp>
 #include <polyglue/result.hpp>
+#include <polyglue/stream-source.hpp>
 #include <polyglue/time.hpp>
 #include <polyglue/uuid.hpp>
 #include <set>
@@ -47,6 +48,19 @@ class CppJournal final : public Journal {
         }
 
         return seen;
+    }
+
+    // WebAssembly has no threads, so the stream holds every entry before it is returned.
+    decltype(std::declval<Journal&>().entries()) entries() override {
+        using Entries = decltype(std::declval<Journal&>().entries());
+        auto [producer, source] = Entries::create(static_cast<uint32_t>(storedEntries.size()) + 1);
+
+        for (const auto& entry : storedEntries) {
+            (void)producer.send(entry);
+        }
+
+        (void)producer.end();
+        return std::move(source);
     }
 
     void follow(Grew listener) override {
