@@ -32,8 +32,11 @@ from atelier.api import (
     Darkroom,
     Easel,
     Gallery,
+    Grip,
     GripEmpty,
     GripHeld,
+    Gripper,
+    GripShelved,
     Guest,
     Inventory,
     Kiln,
@@ -322,6 +325,17 @@ class AtelierChecks:
         Check.require(Studio.pick(None) is None and Studio.pick(PythonTool()).name() == "pencil", "Optional references cross both ways")
         held = Studio.grip(True)
         Check.require(isinstance(held, GripHeld) and isinstance(held.value, Ruler) and isinstance(Studio.grip(False), GripEmpty), "A variant case holds a reference")
+        shelved = Studio.regrip(GripHeld(value=PythonTool()))
+        Check.require(isinstance(shelved, GripShelved) and shelved.value.label == "cpp" and shelved.value.tool.name() == "pencil", "A variant case holds a record with a Python reference")
+        regripped = Studio.regrip(shelved)
+        made = Studio.regrip(GripEmpty())
+        Check.require(isinstance(regripped, GripHeld) and regripped.value.name() == "pencil" and isinstance(made, GripHeld) and made.value.name() == "ruler", "Variant cases with references cross both ways")
+
+        class PythonGripper(Gripper):
+            def flip(self, grip: Grip) -> Grip:
+                return GripShelved(value=Shelf(label="python", tool=grip.value, spare=None)) if isinstance(grip, GripHeld) else GripEmpty()
+
+        Check.require(Studio.flip_with(PythonGripper()) == "python:ruler", "A Python implementation receives and returns variant cases with references")
         drawn = Studio.draw(True)
         Check.require(isinstance(drawn, Success) and drawn.value.name() == "ruler" and Studio.draw(False) == Failure(SeatError.CLOSED), "A Result holds a reference")
         Check.require(Studio.arrange() == "oak ruler,pencil,sable blue", "A Python implementation reads a borrowed reference in a record and hands references over in its result")

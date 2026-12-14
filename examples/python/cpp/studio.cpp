@@ -260,6 +260,26 @@ atelier::Grip atelier::Studio::grip(bool held) {
     return held ? Grip{Grip::Held{std::make_shared<CppRuler>()}} : Grip{Grip::Empty{}};
 }
 
+// Shelves a held tool and holds the tool of a shelf, so variant cases carry references both ways.
+atelier::Grip atelier::Studio::regrip(Grip grip) {
+    if (const auto* held = std::get_if<Grip::Held>(&grip.value)) {
+        return Grip{Grip::Shelved{Shelf{"cpp", held->value, std::nullopt}}};
+    }
+
+    if (const auto* shelved = std::get_if<Grip::Shelved>(&grip.value)) {
+        return Grip{Grip::Held{shelved->value.tool}};
+    }
+
+    return Grip{Grip::Held{std::make_shared<CppRuler>()}};
+}
+
+// Hands a Python gripper a held C++ ruler and names the shelf and tool it returns.
+std::string atelier::Studio::flipWith(std::shared_ptr<Gripper> gripper) {
+    const auto flipped = gripper->flip(Grip{Grip::Held{std::make_shared<CppRuler>()}});
+    const auto* shelved = std::get_if<Grip::Shelved>(&flipped.value);
+    return shelved == nullptr ? "" : shelved->value.label + ":" + shelved->value.tool->name();
+}
+
 polyglue::Result<std::shared_ptr<atelier::Tool>, atelier::SeatError> atelier::Studio::draw(bool open) {
     using Drawn = polyglue::Result<std::shared_ptr<Tool>, SeatError>;
     return open ? Drawn::success(std::make_shared<CppRuler>()) : Drawn::failure(SeatError::Closed);

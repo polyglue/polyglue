@@ -5814,6 +5814,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Java passes variant cases that hold an interface reference or a record that holds one, in both directions. The `java` example rotates a staffed post and a seated post through C++.
 - **Progress:** 2026-12-14: Java passes nested lists of records that hold interface references in both directions, and no longer reports a Kotlin message for them. The `java` example passes rows of seats through C++.
 - **Progress:** 2026-12-14: Java passes maps whose values hold interface references, directly and inside records, in both directions. The `java` example passes a board of notifiers to C++ and back and from its own implementation.
 - **Progress:** 2026-12-14: Java passes lists of records that hold interface references, directly and inside records and optionals, in both directions. The `java` example passes seats, records that hold a notifier, to C++ and back and from its own implementation.
@@ -5924,6 +5925,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Python passes variant cases that hold a record with references, in both directions. The `atelier` example shelves a held tool through C++ and a Python gripper.
 - **Progress:** 2026-12-14: Python passes maps whose values hold interface references, directly and inside records, in both directions. The `atelier` example passes a pegboard of tools to C++ and back and from its own implementation.
 - **Progress:** 2026-12-14: Python passes lists of records that hold interface references, directly and inside records and optionals, in both directions. The `atelier` example passes shelves of tools to C++ and back and from its own implementation.
 - **Progress:** 2026-12-14: Python passes lists of interface references inside records, optionals and results in both directions, and a direct list of records that hold references now fails generation as the guide states instead of passing the check unproven.

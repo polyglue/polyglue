@@ -94,6 +94,19 @@ class CppLedger final : public Ledger {
         return seats;
     }
 
+    // Seats a staffing notifier and staffs the notifier of a seat, so variant cases carry references both ways.
+    Post rotate(Post post) override {
+        if (const auto* staffed = std::get_if<Post::Staffed>(&post.value)) {
+            return Post{Post::Seated{Seat{staffed->value, "cpp"}}};
+        }
+
+        if (const auto* seated = std::get_if<Post::Seated>(&post.value)) {
+            return Post{Post::Staffed{seated->value.notifier}};
+        }
+
+        return Post{Post::Staffed{std::make_shared<CppRecorder>()}};
+    }
+
     // Reverses the rows and adds one with a C++ recorder, so nested lists of records that hold references cross both ways.
     std::vector<std::vector<Seat>> sections(std::vector<std::vector<Seat>> rows) override {
         std::ranges::reverse(rows);

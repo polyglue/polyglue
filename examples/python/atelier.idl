@@ -247,6 +247,12 @@ interface Rigger +python {
 variant Grip {
     Held: Tool;
     Empty;
+    Shelved: Shelf;
+}
+
+/// Turns a grip into another case, implemented in Python, so variant cases with references cross into Python and back.
+interface Gripper +python {
+    flip(grip: Grip): Grip;
 }
 
 /// A tool that only C++ makes, so Python calls it.
@@ -312,6 +318,8 @@ interface Studio +cpp {
     static pegs(pegs: map<string, Tool>): map<string, Tool>;
     static mount(rigger: Rigger): string;
     static grip(held: bool): Grip;
+    static regrip(grip: Grip): Grip;
+    static flipWith(gripper: Gripper): string;
     static draw(open: bool): Result<Tool, SeatError>;
     static arrange(): string;
     static send(parcel: string): string;

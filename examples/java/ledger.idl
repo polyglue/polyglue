@@ -85,6 +85,7 @@ interface Ledger +cpp {
     row(row: Row): Row;
     channels(channels: map<string, Notifier>): map<string, Notifier>;
     sections(rows: list<list<Seat>>): list<list<Seat>>;
+    rotate(post: Post): Post;
 }
 
 /// The bank is implemented in C++. Java creates one with create(), reaches the one shared bank with shared() or through its service slot, and awaits its async operations.
@@ -160,6 +161,13 @@ interface Checks +cpp {
 /// Java implements the roster, and C++ hands it a list of C++ ledgers to put in order.
 interface Roster +java {
     order(ledgers: list<Ledger>): list<Ledger>;
+}
+
+/// A post is open, staffed by a notifier or held by a seat, so variant cases that hold interface references cross.
+variant Post {
+    Open;
+    Staffed: Notifier;
+    Seated: Seat;
 }
 
 /// A board keeps notifiers by their channel, so maps whose values hold interface references cross directly and inside a record.
