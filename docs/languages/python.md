@@ -482,6 +482,18 @@ asyncio.run(main())
 
 A failure raises `PolyGlueError` with its status and message. Cancelling the task ends the await at once with `asyncio.CancelledError` and asks C++ to cancel the work. A declared `CancellationToken` argument also cancels the call, and C++ can read it to stop its work.
 
+A `static async` operation of a C++ interface becomes an `async def` static method, so you await it without creating an instance.
+
+🐍 **Python · Await a Static Bake**
+
+```python
+from atelier.api import Kiln
+
+
+async def main() -> None:
+    print(await Kiln.bake("vase", 3))
+```
+
 ## Implement Async Operations
 
 A Python class implements an `async` operation with an `async def` method. Set it in its service slot inside a running event loop. Its coroutines run on that loop, whichever thread starts them. A `PolyGlueError` keeps its status, and any other exception reaches the caller as `PROVIDER_FAILED`.
@@ -525,7 +537,6 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Callbacks that return a stream.
 - Lists of interface references in async operations.
 - Weak references.
-- Async `static` operations.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
 - Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.

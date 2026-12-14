@@ -46,6 +46,7 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
+ASYNC_STATIC_TARGETS = {"c", "cpp", "python"}
 ASYNC_REFERENCE_TARGETS = {"csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
 # These targets accept an overload only with an explicit target name on it.
@@ -374,6 +375,10 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
             if operation.result.stream:
                 streams.setdefault(operation.result.stream, operation.result)
+
+    # A static async operation runs on the contract of its statics provider, so the interface that declares it takes that contract's prefix and async identity.
+    started = {operation.entry: operation for interface in interfaces if interface.statics_of for operation in interface.operations if operation.async_contract}
+    interfaces = [replace(interface, statics=tuple(replace(operation, async_prefix=started[operation.function].async_prefix, async_contract=started[operation.function].async_contract) if operation.async_prefix else operation for operation in interface.statics)) for interface in interfaces]
 
     lowered_constants = []
 
@@ -767,7 +772,7 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if method.name in overloaded and target in NAMED_OVERLOAD_TARGETS and target_name(method.metadata, target) is None:
             raise unsupported(f"Overloaded operation {method.name} needs @{name_namespace(target)}.name on every overload for the {target} target", method.metadata.span)
 
-        if method.static and method.asynchronous and target not in REFERENCE_TARGETS:
+        if method.static and method.asynchronous and target not in ASYNC_STATIC_TARGETS:
             raise unsupported("Async static operations are not implemented for this target yet", method.metadata.span)
 
         c_method, cpp_method = naming.names(method.metadata, method.name, method.metadata.span, "async_methods" if method.asynchronous else "methods")

@@ -588,6 +588,15 @@ class AtelierChecks:
     # Python iterates C++ streams with async for, one item at a time, and a stream closed early stops its producer.
     @staticmethod
     async def streamed() -> None:
+        Check.require(await Kiln.bake("vase", 3) == "vase baked for 3 minutes", "Python awaits a static async C++ operation")
+
+        try:
+            await Kiln.bake("vase", 0)
+        except PolyGlueError as error:
+            Check.require(error.status is PolyGlueStatus.INVALID_ARGUMENT and error.message == "minutes must be positive", "A failed static async operation raises its status and message")
+        else:
+            raise AssertionError("A failed static async operation raises PolyGlueError")
+
         kiln = Kiln.create()
         Check.require([piece async for piece in kiln.fire(3)] == [Point(0, 0), Point(1, 2), Point(2, 4)], "A stream of records arrives in order")
         Check.require([name async for name in kiln.names()] == ["vase", "", "\u00c9t\u00e9"], "A stream of text keeps empty and non-ASCII items")

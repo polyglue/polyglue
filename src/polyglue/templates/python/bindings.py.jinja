@@ -10,7 +10,7 @@ try:
 {{ profile.encode(argument.type, argument.cpp_name, offset | string) | indent(4, first=true) }}
 {% endfor %}
     call = polyglue_async_call.AsyncCall(lambda words, values: {{ profile.decode(operation.result, "0") if operation.result.c_name != "void" else "None" }}, {{ declared or "None" }})
-    started = polyglue_native().{{ "start_" ~ operation.function }}(self.polyglue_token, words, values, call.token.polyglue_token, call)
+    started = polyglue_native().{{ "start_" ~ operation.function }}({{ "self.polyglue_token" if receiver else "None" }}, words, values, call.token.polyglue_token, call)
 finally:
     exchange.close()
 

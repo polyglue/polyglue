@@ -5969,6 +5969,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Python awaits async static operations of C++ interfaces as `async def` static methods, checked by `Kiln.bake` in `examples/python`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `atelier` example regrips a rack and a spare.
 - **Progress:** 2026-12-14: Python passes variant cases that hold a record with references, in both directions. The `atelier` example shelves a held tool through C++ and a Python gripper.
 - **Progress:** 2026-12-14: Python passes maps whose values hold interface references, directly and inside records, in both directions. The `atelier` example passes a pegboard of tools to C++ and back and from its own implementation.

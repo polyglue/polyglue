@@ -306,12 +306,13 @@ class Module {
         return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, &call, details);
     }
 
-    static ::polyglue::abi::Status {{ ("begin_" ~ operation.function) | camel }}(const ::polyglue::abi::Token* owner, [[maybe_unused]] const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, ::polyglue::abi::Token cancellation, polyglue::python::AsyncCall* call) noexcept {
+    static ::polyglue::abi::Status {{ ("begin_" ~ operation.function) | camel }}({% if receiver %}const ::polyglue::abi::Token* owner, {% endif %}[[maybe_unused]] const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, ::polyglue::abi::Token cancellation, polyglue::python::AsyncCall* call) noexcept {
         if (!polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
             return ::polyglue::Status::InvalidArgument;
         }
 
 {{ decode_arguments(operation, profile, packed_lists=packed | length > 0) | indent(4, first=true) }}
+{% if receiver %}
         ::polyglue::abi::Token context{};
         const auto runtime = polyglue_runtime_context(&context);
 
@@ -321,6 +322,11 @@ class Module {
 
         ::polyglue::abi::Token operation{};
         const auto started = {{ operation.async_prefix }}_observing(context, *owner, cancellation{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+{% else %}
+        // A static operation starts on its statics provider in the context of the process runtime.
+        ::polyglue::abi::Token operation{};
+        const auto started = {{ operation.function }}_observing(cancellation{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, &operation);
+{% endif %}
 
         if (started != ::polyglue::Status::Ok) {
             return started;
@@ -333,7 +339,7 @@ class Module {
     static PyObject* {{ ("start_" ~ operation.function) | camel }}(PyObject*, PyObject* arguments) noexcept {
         polyglue::python::AsyncStart start;
 
-        if (!start.parse(arguments, true, {{ input_width }}, {{ input_width if input_slots else 0 }})) {
+        if (!start.parse(arguments, {{ "true" if receiver else "false" }}, {{ input_width }}, {{ input_width if input_slots else 0 }})) {
             return nullptr;
         }
 
@@ -344,7 +350,7 @@ class Module {
         }
 
         auto* saved = PyEval_SaveThread();
-        const auto status = Module::{{ ("begin_" ~ operation.function) | camel }}(start.owner(), start.arguments(), start.inputValues(), start.cancellation(), call);
+        const auto status = Module::{{ ("begin_" ~ operation.function) | camel }}({% if receiver %}start.owner(), {% endif %}start.arguments(), start.inputValues(), start.cancellation(), call);
         PyEval_RestoreThread(saved);
 
         if (status != ::polyglue::Status::Ok) {

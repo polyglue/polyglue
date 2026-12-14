@@ -30,6 +30,7 @@ ASYNC_SUFFIXES = (
     "start_completion_tracked",
     "take",
 )
+STATIC_ASYNC_SUFFIXES = ("observing", "start", "start_completion", "take")
 STREAM_SUFFIXES = ("destroy", "event", "event_clear", "offer", "take")
 HEADER_SUFFIXES = ("H", "HPP", "ALIGNOF", "STATIC_ASSERT", "ZERO")
 
@@ -142,7 +143,10 @@ def interface_symbols(interface: NativeInterface) -> Iterator[tuple[str, str, tu
         if operation.result.owned_name:
             yield f"{operation.function}_submit", operation_owner, identity
 
-        if operation.async_prefix:
+        # The async helpers of a static operation belong to its statics provider, and the interface keeps only the functions that start it and take its result.
+        if operation.async_prefix and operation in interface.statics:
+            yield from ((f"{operation.function}_{suffix}", operation_owner, identity) for suffix in STATIC_ASYNC_SUFFIXES)
+        elif operation.async_prefix:
             yield from ((f"{operation.async_prefix}_{suffix}", operation_owner, identity) for suffix in ASYNC_SUFFIXES)
 
 

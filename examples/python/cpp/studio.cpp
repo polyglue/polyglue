@@ -551,6 +551,16 @@ std::int32_t atelier::Kiln::burning() {
     return CppKiln::burning();
 }
 
+// Bakes the clay and finishes the operation, or fails it with a message the caller receives.
+void atelier::Kiln::bake(std::string clay, std::int32_t minutes, polyglue::Completion<std::string> completion) {
+    if (minutes <= 0) {
+        (void)completion.fail(polyglue::Status::InvalidArgument, "minutes must be positive");
+        return;
+    }
+
+    (void)completion.complete(clay + " baked for " + std::to_string(minutes) + " minutes");
+}
+
 std::shared_ptr<atelier::Gallery> atelier::Gallery::create() {
     return Gallery::wrap(std::make_shared<CppGallery>());
 }

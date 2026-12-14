@@ -83,6 +83,8 @@ interface Kiln +cpp {
     static create(): Kiln;
     /// The firing workers still running, so a check proves that a stream closed early stops its producer.
     static burning(): int32;
+    /// Bakes a piece of clay later, or fails when the time is not positive.
+    static async bake(clay: string, minutes: int32): string;
     fire(count: int32): Stream<Point>;
     names(): Stream<string>;
     cracked(): Stream<int32>;
