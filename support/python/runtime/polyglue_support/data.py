@@ -52,6 +52,23 @@ class PolyGlueData(NativeReference):
         PolyGlueError.check(status)
         return PolyGlueData(token, True)
 
+    # A reference of its own to a DataRef the caller lent a Python implementation, so the implementation may keep it after its call.
+    @staticmethod
+    def retained(token: Token) -> "PolyGlueData":
+        status, retained = NativeBinary.open().data_retain(token)
+        PolyGlueError.check(status)
+        return PolyGlueData(retained, True)
+
+    # The words of a new reference a Python implementation hands its native caller, which owns it from then on.
+    @staticmethod
+    def transfer(value: object) -> list[int]:
+        if not isinstance(value, PolyGlueData):
+            raise TypeError(f"Expected PolyGlueData, got {type(value).__name__}")
+
+        status, token = NativeBinary.open().data_retain(value.polyglue_token)
+        PolyGlueError.check(status)
+        return list(token)
+
     # The words a call lends to native code. The buffer stays owned by its holder, which keeps it alive for the call.
     @staticmethod
     def lend(value: object) -> list[int]:

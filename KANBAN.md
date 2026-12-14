@@ -3534,6 +3534,7 @@ Swift and Kotlin generate a typed `register`, `get` and `contains` per interface
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** 2026-12-14: Python implementations receive buffers. A view is a borrowed `PolyGlueData` over a runtime loan that goes stale when the call returns, a `DataRef` argument is retained and a returned `DataRef` is transferred. Proven by the `Retoucher` of `examples/python`.
 - **Progress:** Swift (`Data`, `inout Data`, `PolyGlueData`), Objective-C (`NSData`, `NSMutableData`, `PolyGlueObjcData`) and Kotlin (`PolyGlueData` under a JNI read or write lease, explicit counted `ByteArray` copies) call C++ operations taking `DataView`, `MutableDataView` and `DataRef`, including a `DataRef` record field, proven by the camera callers in all three and the HTTP Swift caller with exact copy counts. Java, Python and C# gained buffers in their parity cards. Hosted CI on `150a5dd` passed every workflow for what is implemented. JS/TS passes `PolyGlueData` to synchronous native operations, adopts returned `DataRef` and streams them since 2026-12-14. Still open: Dart Web has no buffers, JS/TS and Dart pass buffers only directly in synchronous operations, and Swift and Objective-C implementations do not receive buffers.
 
 #### Description
@@ -4619,6 +4620,7 @@ C and C++ generate public constants. Swift, Objective-C, Kotlin, Dart and WASM s
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** 2026-12-14: Async inheritance needs four parts. First, the core async prepare must select a base view as sync calls do, and the invocation must carry that view's table. Second, C++ needs a derived `Provider` that extends the base `Provider`, or the base class itself when the base is synchronous. Third, `wrap` must build a derived table with the base async entries. Fourth, every managed template needs the same tables and inherited async calls.
 - **Progress:** Kotlin, Swift, Objective-C and JS/TS generate interface inheritance with base views, upcasts that keep the provider and casts that return the same implementation or null, and C++ now binds an implementation passed as a base with its most derived table. Every managed target, Dart included, now has inheritance. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: Inheritance of interfaces with async operations and bases from another module are still rejected.
 
 #### Description

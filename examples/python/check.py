@@ -53,6 +53,7 @@ from atelier.api import (
     Printer,
     Profile,
     Reservation,
+    Retoucher,
     Rigger,
     Ruler,
     SeatError,
@@ -637,6 +638,31 @@ class AtelierChecks:
         blank.release()
         Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: blank.size, "A released buffer is stale")
         Check.rejects(lambda: darkroom.checksum(b"raw"), "A view takes a PolyGlueData, not bytes")
+
+        class PythonRetoucher(Retoucher):
+            def __init__(self) -> None:
+                self.views: list[PolyGlueData] = []
+                self.pinned: PolyGlueData | None = None
+
+            def measure(self, photo: PolyGlueData) -> int:
+                self.views.append(photo)
+                return sum(photo.to_bytes())
+
+            def brighten(self, photo: PolyGlueData) -> None:
+                photo.write(bytes(byte + 10 for byte in photo.to_bytes()))
+
+            def pin(self, photo: PolyGlueData) -> None:
+                self.pinned = photo
+
+            def print(self, size: int) -> PolyGlueData:
+                printed = PolyGlueData.allocate(size)
+                printed.write(bytes(range(7, 7 + size)))
+                return printed
+
+        retoucher = PythonRetoucher()
+        Check.require(Darkroom.retouch(retoucher) == "6:111213:78", "A Python implementation reads and writes lent views and hands C++ a DataRef")
+        Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: retoucher.views[0].to_bytes(), "A view lent to a Python implementation ends with its call")
+        Check.require(retoucher.pinned is not None and retoucher.pinned.to_bytes() == bytes([11, 12, 13]), "A Python implementation keeps a DataRef after its call")
 
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod

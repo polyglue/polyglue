@@ -137,7 +137,7 @@ class PythonProfile:
             for argument in operation.arguments:
                 self.check_name(argument.cpp_name)
 
-    # Python lends buffers to native implementations in synchronous calls and receives a DataRef they return. A Python implementation would receive a view that must be revoked when its call returns, which is not implemented.
+    # Python passes buffers directly in synchronous calls in both directions. A Python implementation borrows a view for its call and keeps a DataRef it receives.
     def check_buffers(self, interface: NativeInterface, operation: NativeOperation) -> None:
         types = (operation.result, *(argument.type for argument in operation.arguments))
 
@@ -145,9 +145,6 @@ class PythonProfile:
             return
 
         name = f"{interface.cpp_name}.{operation.cpp_name}"
-
-        if interface.implementable_in("python") and operation in interface.operations:
-            raise self.unsupported(f"Python cannot implement {name}, because receiving a buffer in Python is not implemented. Mark the interface with the language that implements it")
 
         if operation.async_contract:
             raise self.unsupported(f"Python passes buffers only in synchronous operations, and {name} is async")
@@ -377,7 +374,7 @@ class PythonProfile:
             return f"words[{offset} : {offset} + 4] = polyglue_cancellation_token.CancellationToken.lend({value})"
 
         if native_type.buffer:
-            return f"words[{offset} : {offset} + 4] = polyglue_data.PolyGlueData.lend({value})"
+            return f"words[{offset} : {offset} + 4] = polyglue_data.PolyGlueData.{'transfer' if mode == 'transfer' else 'lend'}({value})"
 
         if native_type.record and native_type.captures_providers:
             transfer = {"lend": "False", "transfer": "True"}.get(mode, "transfer")
@@ -444,9 +441,13 @@ class PythonProfile:
         if native_type.uuid:
             return f"polyglue_words.Words.decode_uuid(words[{offset}], words[{offset} + 1])"
 
-        # Python only calls operations with buffers, so a DataRef it receives is an owner token native code transferred to it.
+        # A DataRef a native result transfers is adopted, and one a native caller lends a Python implementation is retained so the implementation may keep it.
         if native_type.data_ref:
-            return f"polyglue_data.PolyGlueData(polyglue_token(words, {offset}), True)"
+            return f"polyglue_data.PolyGlueData(polyglue_token(words, {offset}), True)" if owned is True else f"polyglue_data.PolyGlueData.retained(polyglue_token(words, {offset}))"
+
+        # A view names a loan the runtime revokes when the call returns, so a Python implementation borrows it and any later use fails as a stale handle.
+        if native_type.buffer:
+            return f"polyglue_data.PolyGlueData(polyglue_token(words, {offset}), False)"
 
         # A Python implementation borrows the token native code lends for the call, and retain() keeps it.
         if native_type.cancellation:

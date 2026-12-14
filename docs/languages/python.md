@@ -365,6 +365,38 @@ print(photo.to_bytes())
 
 The collector releases the bytes when nothing uses the `PolyGlueData`. Call `release()` to free a large buffer at once, for example after you send a photo.
 
+A Python implementation receives buffers too. A `DataView` or `MutableDataView` is a `PolyGlueData` that lives only for the call: read or write it there, because any use after the call returns fails with `STALE_HANDLE`. A `DataRef` it receives is its own reference, so it can keep it. A `DataRef` it returns goes to C++ without a copy.
+
+📄 **IDL · Retouch a Photo in Python**
+
+```idl
+interface Retoucher +python {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+}
+```
+
+🐍 **Python · Retouch the Photo C++ Lends**
+
+```python
+class PythonRetoucher(Retoucher):
+    def measure(self, photo: PolyGlueData) -> int:
+        return sum(photo.to_bytes())
+
+    def brighten(self, photo: PolyGlueData) -> None:
+        photo.write(bytes(byte + 10 for byte in photo.to_bytes()))
+
+    def pin(self, photo: PolyGlueData) -> None:
+        self.pinned = photo
+
+    def print(self, size: int) -> PolyGlueData:
+        printed = PolyGlueData.allocate(size)
+        printed.write(bytes(range(7, 7 + size)))
+        return printed
+```
+
 ## Import Another Module
 
 A module can import the declarations of another module it depends on. Each module keeps its own Python package, and the importing package uses the dependency's classes, so a `framing.api.Mat` passes straight to an atelier operation. The dependency sets `targets.cpp.include_prefix`, because the glue of the importing module includes its C header.
@@ -452,7 +484,7 @@ async def main() -> None:
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Callbacks that return a stream.
-- Python implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.
+- Buffers in async operations and a `DataRef` inside another value.
 - Lists of interface references in async operations.
 - Weak references.
 - Async `static` operations.

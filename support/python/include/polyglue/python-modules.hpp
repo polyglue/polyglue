@@ -56,6 +56,7 @@ class Modules {
         {"data_allocate", Data::allocate, METH_O, nullptr},
         {"data_copy", Data::copy, METH_O, nullptr},
         {"data_size", Data::size, METH_O, nullptr},
+        {"data_retain", Data::retain, METH_O, nullptr},
         {"data_slice", Data::slice, METH_VARARGS, nullptr},
         {"data_read", Data::read, METH_O, nullptr},
         {"data_write", Data::write, METH_VARARGS, nullptr},

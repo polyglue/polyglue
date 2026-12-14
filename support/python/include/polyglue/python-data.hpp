@@ -60,6 +60,18 @@ class Data {
         return Py_BuildValue("(IK)", static_cast<unsigned int>(status), static_cast<unsigned long long>(size));
     }
 
+    // A new reference to the same storage, so a Python implementation keeps a DataRef its caller lent, or hands one to its caller.
+    static PyObject* retain(PyObject*, PyObject* argument) noexcept {
+        abi::Token owner{};
+
+        if (!Words::readToken(argument, owner)) {
+            return nullptr;
+        }
+
+        abi::Token retained{};
+        return Data::tokenResult(polyglue_data_retain(owner, &retained), retained);
+    }
+
     static PyObject* slice(PyObject*, PyObject* arguments) noexcept {
         PyObject* words = nullptr;
         unsigned long long offset = 0;
