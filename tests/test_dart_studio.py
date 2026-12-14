@@ -73,13 +73,8 @@ def test_dart_imports_only_the_codecs_nested_values_need(tmp_path):
     assert "polyglue_date" not in barrel
 
 
-@pytest.mark.parametrize(
-    ("source", "message"),
-    [
-        ("variant Shape { Circle: int32; } record ShapeCircle { size: int32; } interface Service { run(shape: Shape): void; }", "The Dart variant case class collides with another name: ShapeCircle"),
-        ("interface Listener +dart { hear(): void; } interface Hub +cpp { static create(): Hub; listen(listeners: list<Listener>): void; }", "Dart lists of interface references, or of values that hold them, are not implemented"),
-    ],
-)
-def test_dart_rejects_colliding_variant_cases_and_lists_of_references(tmp_path, source, message):
-    with pytest.raises(SemanticError, match=message):
+def test_dart_rejects_colliding_variant_cases(tmp_path):
+    source = "variant Shape { Circle: int32; } record ShapeCircle { size: int32; } interface Service { run(shape: Shape): void; }"
+
+    with pytest.raises(SemanticError, match="The Dart variant case class collides with another name: ShapeCircle"):
         Compiler.from_file(project(tmp_path / "rejected", source)).generate("dart", tmp_path / "rejected-dart")

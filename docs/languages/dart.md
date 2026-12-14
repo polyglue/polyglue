@@ -643,7 +643,7 @@ final studio = Studio.create();
 final tags = studio.reverse([Tag('one', 1), Tag('two', 2)]);
 ```
 
-A `list<optional<Tag>>` keeps its absent elements as `null`. Lists of interface references, and lists of records that hold them, are not available yet.
+A `list<optional<Tag>>` keeps its absent elements as `null`. A list of interface references, a list of records that hold them and a map whose values hold them cross the same way, in both directions. Dart passes the implementations it owns and receives references only to interfaces it calls, and an implementation can return a reference it received, even several times, and keep using it.
 
 ### Variants
 
@@ -1315,10 +1315,8 @@ In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@c
 
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
-- Lists of interface references, and lists of records that hold them.
 - Variant cases with interface references.
-- Map values with interface references.
-- Interface references in lists, inside the values of async operations and to interfaces with async operations.
+- Interface references inside the values of async operations and to interfaces with async operations.
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
 - Buffers in a Dart implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list or `Result`.

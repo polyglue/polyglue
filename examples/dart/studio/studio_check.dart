@@ -32,6 +32,25 @@ final class DartCaddy implements Caddy {
   Brush again() => stored ?? (throw StateError('No brush was kept'));
 }
 
+// Paints with its own color, so C++ proves it called each Dart implementation it received in a list or a map.
+final class DartPainter implements Painter {
+  DartPainter(this.color);
+
+  final String color;
+
+  @override
+  String paint() => color;
+}
+
+// Returns the brushes twice, the tips as they came and one more slot, so C++ proves Dart received and returned lists, lists of records and maps of its references.
+final class DartPacker implements Packer {
+  @override
+  Kit pack(Kit kit) => Kit([...kit.brushes, ...kit.brushes], kit.tips, {...kit.slots, 'right': kit.brushes.first});
+
+  @override
+  List<Brush> line(List<Brush> brushes) => [...brushes.reversed, brushes.first];
+}
+
 // Sorts tags by weight and turns each shape into another case, so C++ can prove Dart received and returned lists of records and variants.
 final class DartSorter implements Sorter {
   @override
@@ -187,6 +206,18 @@ Future<void> main() async {
 
     final caddy = DartCaddy();
     check(studio.carry(caddy) == 'swish swish swish' && caddy.again().stroke() == 'swish', 'A Dart implementation returns the same C++ reference three times and keeps using it');
+
+    final dab = studio.brush('dab');
+    final flick = studio.brush('flick');
+    final kit = studio.kit(Kit([dab, flick], [Tip(flick, 3)], {'a': dab}));
+    final sounds = kit.brushes.map((brush) => brush.stroke()).join(',');
+    check(sounds == 'flick,dab,dab' && kit.tips.single.brush.stroke() == 'flick' && kit.slots.keys.join(',') == 'a,spare' && kit.slots['spare']?.stroke() == 'dab', 'Lists, lists of records and maps of C++ references cross both ways');
+    check(studio.packUp(DartPacker()) == 'swish,swish|flick:2|left:swoop,right:swish|drag,tap,tap', 'A Dart implementation receives lists, lists of records and maps of C++ references and returns them, some twice');
+    final lined = studio.line([dab, flick]);
+    final hung = studio.hang({'low': flick});
+    final red = DartPainter('red');
+    check(studio.paintAll([red, DartPainter('blue')], {'b': red, 'a': DartPainter('green')}) == 'red,blue,a:green,b:red', 'C++ calls Dart implementations it receives in a list and a map');
+    check(lined.map((brush) => brush.stroke()).join(',') == 'flick,dab' && hung.keys.join(',') == 'low,top' && hung['top']?.stroke() == 'dot' && hung['low']?.stroke() == 'flick', 'Direct lists and maps of C++ references cross both ways');
   } finally {
     await PolyGlue.close();
   }

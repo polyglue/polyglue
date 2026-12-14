@@ -40,6 +40,30 @@ interface Brush +cpp {
 }
 
 /// Keeps the brush C++ hands it and returns it on every call, so a Dart implementation returns the same C++ reference more than once.
+/// A tip holds a brush and its size, so lists of records that hold interface references cross.
+record Tip {
+    brush: Brush;
+    size: int32;
+}
+
+/// A kit carries brushes in a list, in a list of tips and by their slot in a map.
+record Kit {
+    brushes: list<Brush>;
+    tips: list<Tip>;
+    slots: map<string, Brush>;
+}
+
+/// Dart implements the painter, and C++ receives Dart painters in a list and a map.
+interface Painter +dart {
+    paint(): string;
+}
+
+/// Dart implements the packer, and C++ hands it a kit of C++ brushes.
+interface Packer +dart {
+    pack(kit: Kit): Kit;
+    line(brushes: list<Brush>): list<Brush>;
+}
+
 interface Caddy +dart {
     keep(brush: Brush): Brush;
     again(): Brush;
@@ -75,4 +99,10 @@ interface Studio +cpp {
     flipWith(sorter: Sorter, shape: Shape): Shape;
     plan(agenda: Agenda): Agenda;
     carry(caddy: Caddy): string;
+    brush(sound: string): Brush;
+    kit(kit: Kit): Kit;
+    packUp(packer: Packer): string;
+    line(brushes: list<Brush>): list<Brush>;
+    hang(slots: map<string, Brush>): map<string, Brush>;
+    paintAll(painters: list<Painter>, named: map<string, Painter>): string;
 }

@@ -54,13 +54,9 @@ def test_dart_overloads_need_a_distinct_dart_name_on_each_operation(tmp_path):
     assert error.value.code == "NATIVE_NAME_COLLISION"
 
 
-@pytest.mark.parametrize(
-    ("source", "message"),
-    [("interface Listener +dart { run(): void; } record Board { listeners: map<string, Listener>; } interface Store +cpp { static create(): Store; show(board: Board): void; }", "Dart map values with interface references are not implemented"), ("record Map { size: int32; }", "Dart bindings reserve the type name: Map")],
-)
-def test_dart_rejects_map_values_with_references_and_core_collection_names(tmp_path, source, message):
-    with pytest.raises(SemanticError, match=message):
-        Compiler.from_file(project(tmp_path / "demo", source)).generate("dart", tmp_path / "dart")
+def test_dart_rejects_core_collection_names(tmp_path):
+    with pytest.raises(SemanticError, match="Dart bindings reserve the type name: Map"):
+        Compiler.from_file(project(tmp_path / "demo", "record Map { size: int32; }")).generate("dart", tmp_path / "dart")
 
 
 def test_dart_releases_names_the_generated_code_never_references(tmp_path):

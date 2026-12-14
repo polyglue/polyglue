@@ -109,10 +109,79 @@ class CppStudio final : public Studio {
 
     // A Dart caddy keeps a C++ brush and returns it three times, and each returned reference still reaches the brush.
     std::string carry(std::shared_ptr<Caddy> caddy) override {
-        const auto kept = caddy->keep(std::make_shared<CppBrush>());
+        const auto kept = caddy->keep(std::make_shared<CppBrush>("swish"));
         const auto first = caddy->again();
         const auto second = caddy->again();
         return kept->stroke() + " " + first->stroke() + " " + second->stroke();
+    }
+
+    std::shared_ptr<Brush> brush(std::string sound) override {
+        return std::make_shared<CppBrush>(std::move(sound));
+    }
+
+    // Reverses the brushes and adds a new one, and keeps the first brush in the spare slot, so lists and maps carry both lent and new references.
+    Kit kit(Kit kit) override {
+        std::ranges::reverse(kit.brushes);
+        auto added = std::make_shared<CppBrush>("dab");
+        kit.brushes.push_back(added);
+        kit.slots.emplace("spare", added);
+        return kit;
+    }
+
+    // Hands a Dart packer a kit of C++ brushes and joins the sounds of the brushes, tips and slots it returns.
+    std::string packUp(std::shared_ptr<Packer> packer) override {
+        const auto packed = packer->pack(Kit{{std::make_shared<CppBrush>("swish")}, {Tip{std::make_shared<CppBrush>("flick"), 2}}, {{"left", std::make_shared<CppBrush>("swoop")}}});
+        std::string brushes;
+        std::string tips;
+        std::string slots;
+
+        for (const auto& brush : packed.brushes) {
+            brushes += (brushes.empty() ? "" : ",") + brush->stroke();
+        }
+
+        for (const auto& tip : packed.tips) {
+            tips += (tips.empty() ? "" : ",") + tip.brush->stroke() + ":" + std::to_string(tip.size);
+        }
+
+        for (const auto& [slot, brush] : packed.slots) {
+            slots += (slots.empty() ? "" : ",") + slot + ":" + brush->stroke();
+        }
+
+        const auto lined = packer->line({std::make_shared<CppBrush>("tap"), std::make_shared<CppBrush>("drag")});
+        std::string sounds;
+
+        for (const auto& brush : lined) {
+            sounds += (sounds.empty() ? "" : ",") + brush->stroke();
+        }
+
+        return brushes + "|" + tips + "|" + slots + "|" + sounds;
+    }
+
+    // Calls every Dart painter in the list and then in the map, in key order.
+    std::string paintAll(std::vector<std::shared_ptr<Painter>> painters, std::map<std::string, std::shared_ptr<Painter>> named) override {
+        std::string strokes;
+
+        for (const auto& painter : painters) {
+            strokes += (strokes.empty() ? "" : ",") + painter->paint();
+        }
+
+        for (const auto& [name, painter] : named) {
+            strokes += "," + name + ":" + painter->paint();
+        }
+
+        return strokes;
+    }
+
+    // Reverses the brushes, so a direct list result carries the references Dart lent.
+    std::vector<std::shared_ptr<Brush>> line(std::vector<std::shared_ptr<Brush>> brushes) override {
+        std::ranges::reverse(brushes);
+        return brushes;
+    }
+
+    // Keeps every slot and adds a new brush in the top slot, so a direct map result carries both lent and new references.
+    std::map<std::string, std::shared_ptr<Brush>> hang(std::map<std::string, std::shared_ptr<Brush>> slots) override {
+        slots.emplace("top", std::make_shared<CppBrush>("dot"));
+        return slots;
     }
 
    private:

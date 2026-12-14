@@ -5856,6 +5856,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Dart Native passes lists of interface references, lists of records that hold them and maps whose values hold them, directly and inside records, in both directions. The `studio` example passes a kit of C++ brushes to C++ and back and through a Dart packer that returns some twice, and C++ calls Dart painters it receives in a list and a map.
 - **Progress:** 2026-12-14: A Dart implementation that returns a proxy now retains a new owner, so returning the same C++ reference more than once no longer fails with `StaleHandle`, and the Dart object keeps using it. The `studio` example proves it with a caddy that returns one C++ brush three times.
 
 #### Description

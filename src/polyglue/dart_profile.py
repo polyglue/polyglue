@@ -203,13 +203,6 @@ class DartProfile:
             self.validate_cancellation(interface, span)
             self.validate_buffers(interface, span)
 
-        # A packed list element that holds interface references would need the exchange of its call, so Dart rejects it.
-        if any(native_type.record_element.captures_providers for native_type in DartProfile.record_lists(plan) if native_type.record_element is not None):
-            raise SemanticError("NATIVE_UNSUPPORTED", "Dart lists of interface references, or of values that hold them, are not implemented", span)
-
-        if any(keyed.captures_providers for keyed in DartProfile.keyed(plan)):
-            raise SemanticError("NATIVE_UNSUPPORTED", "Dart map values with interface references are not implemented", span)
-
         constants = [DartProfile.constant_name(constant) for constant in plan.constants]
         reserved_constants = sorted(set(constants) & DART_KEYWORDS)
 
@@ -293,12 +286,12 @@ class DartProfile:
                 if referenced.implementable_in("dart"):
                     raise SemanticError("NATIVE_UNSUPPORTED", f"Dart receives references only to interfaces it calls, and Dart can implement {referenced.cpp_name}. Leave +dart out of its markers", span)
 
-    # The interfaces a value references, directly or through optionals, results and record fields.
+    # The interfaces a value references, directly or through optionals, results, lists, map values and record fields.
     def referenced_names(self, native_type: NativeType) -> set[str]:
         if native_type.interface:
             return {native_type.interface}
 
-        nested = [item for item in (native_type.optional_payload, *native_type.result_arguments) if item is not None]
+        nested = [item for item in (native_type.optional_payload, native_type.record_element, native_type.map_value, *native_type.result_arguments) if item is not None]
 
         if native_type.record and native_type.captures_providers:
             nested += [field.type for field in self.records[native_type.c_name].fields]
@@ -423,7 +416,7 @@ class DartProfile:
         assert element is not None
         slots = ", ".join(str(slot) for slot in self.layout.element_slots(element))
         write = self.encode(element, "polyglueItem", "polyglueWords", 0, "polyglueValues", invalid, exchange)
-        read = self.decode(element, "polyglueWords", 0, "polyglueValues", exchange)
+        read = self.packed_decode(element, 0, exchange)
         return f"RecordListCodec<{self.type(element)}>({self.layout.width(element)}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read})"
 
     # The packed codec of a set or a map: a set element is its key, and a map entry is its key followed by its value.
@@ -442,9 +435,16 @@ class DartProfile:
         offset = self.layout.width(key)
         write = " ".join((self.encode(key, "polyglueItem.key", "polyglueWords", 0, "polyglueValues", invalid, exchange), self.encode(value, "polyglueItem.value", "polyglueWords", offset, "polyglueValues", invalid, exchange)))
         read_key = self.decode(key, "polyglueWords", 0, "polyglueValues", exchange)
-        read_value = self.decode(value, "polyglueWords", offset, "polyglueValues", exchange)
+        read_value = self.packed_decode(value, offset, exchange)
         entry = f"MapEntry<{self.type(key)}, {self.type(value)}>"
         return f"RecordListCodec<{entry}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {entry}({read_key}, {read_value}))"
+
+    # Dart only sends the references of the interfaces it can implement and never reads them, so a packed element that holds one has no reader, and reading it fails.
+    def packed_decode(self, native_type: NativeType, offset: int, exchange: str) -> str:
+        if not self.readable(native_type):
+            return "throw const PolyGlueError(PolyGlueStatus.invalidDescriptor)"
+
+        return self.decode(native_type, "polyglueWords", offset, "polyglueValues", exchange)
 
     # Dart names constants in camelCase (section 7.2).
     @staticmethod
@@ -497,9 +497,9 @@ class DartProfile:
         returns = [native_type for operation in operations for native_type in (operation.result.result_arguments or (operation.result,))]
         return returns + [argument.type for operation in operations for argument in operation.arguments]
 
-    # The interfaces whose references an interface's operations pass, each with whether Dart can implement it. The interfaces an adapter library declares itself are left out.
+    # The interfaces whose references an interface's operations pass, directly or in their optionals, streams, lists and maps. The interfaces an adapter library declares itself are left out.
     def referenced_interfaces(self, interface: NativeInterface) -> list[NativeInterface]:
-        payloads = (native_type.stream_element or native_type.optional_payload or native_type for native_type in DartProfile.operation_types(interface))
+        payloads = (item for native_type in DartProfile.operation_types(interface) for item in DartProfile.nested_types(native_type))
         declared = {member.c_name for member in self.adapter_members(interface)}
         names = {payload.interface for payload in payloads if payload.interface and payload.interface not in declared}
         return [self.interfaces[name] for name in sorted(names)]
@@ -663,9 +663,9 @@ class DartProfile:
     def readable(self, native_type: NativeType) -> bool:
         return all(self.call_only(self.interfaces[name]) for name in self.referenced_names(native_type))
 
-    # The interfaces a record's fields reference directly or through an optional, whose adapters read and write those references.
+    # The interfaces a record holds directly or in its optionals, lists and maps, whose adapters convert them.
     def record_references(self, record: NativeRecord) -> list[NativeInterface]:
-        names = {(field.type.optional_payload or field.type).interface for field in record.fields if (field.type.optional_payload or field.type).interface}
+        names = {item.interface for field in record.fields for item in DartProfile.nested_types(field.type) if item.interface}
         return [self.interfaces[name] for name in sorted(names)]
 
     @staticmethod
