@@ -1,9 +1,6 @@
 from pathlib import Path
 
-import pytest
-
 from polyglue.compiler import Compiler
-from polyglue.semantic_error import SemanticError
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/native-result-parameters/module.yaml"
 
@@ -26,13 +23,6 @@ def test_c_and_cpp_pass_business_results_as_arguments(tmp_path):
     assert "virtual int32_t score(::polyglue::Result<int32_t, ::outcomes::Fault> points, ::polyglue::Result<::outcomes::Note, ::outcomes::Fault> note, ::polyglue::Result<void, ::outcomes::Fault> done) = 0;" in cpp
 
 
-def test_result_parameters_outside_c_and_cpp_are_rejected(tmp_path):
-    config = write_module(tmp_path, "enum Fault { Bad = 1, } interface Judge { score(points: Result<int32, Fault>): int32; }")
-
-    with pytest.raises(SemanticError, match="Result parameters currently require the C, C\\+\\+, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target"):
-        Compiler.from_file(config).generate("objc", tmp_path / "out")
-
-
 # A record embeds its result fields, so each result layout comes before the record, and the ABI inventory sizes it in place.
 def test_c_and_cpp_records_hold_business_results_as_fields(tmp_path):
     bundle = tmp_path / "cpp"
@@ -46,13 +36,6 @@ def test_c_and_cpp_records_hold_business_results_as_fields(tmp_path):
     assert "    ::polyglue::Result<::outcomes::Note, ::outcomes::Fault> note;" in cpp
     assert cpp.index("struct Conversion<outcomes_result_4_note_fault> {") < cpp.index("struct Conversion<outcomes_verdict> {")
     assert '"name": "outcomes_result_4_note_fault"' in (bundle / "polyglue-abi.json").read_text(encoding="utf-8")
-
-
-def test_result_record_fields_outside_c_and_cpp_are_rejected(tmp_path):
-    config = write_module(tmp_path, "enum Fault { Bad = 1, } record Verdict { points: Result<int32, Fault>; } interface Judge { score(verdict: Verdict): int32; }")
-
-    with pytest.raises(SemanticError, match="Result record fields currently require the C, C\\+\\+, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target"):
-        Compiler.from_file(config).generate("objc", tmp_path / "out")
 
 
 # An async operation captures a result argument like any other argument and completes with nested results.
@@ -110,18 +93,3 @@ def test_kotlin_and_java_pass_results_inside_records_and_lists(tmp_path):
     assert glue.index("class WordBridge {") < glue.index("static ::polyglue::Status readOutcomesResult6StringFault([[maybe_unused]] const std::uint64_t* words")
     assert "PolyGlueCodecs.writeOutcomesResult5Int32Fault(value.points(), words, offset + 0);" in codecs
     assert "static polyglue.support.PolyGlueResult<java.lang.Integer, Fault> readOutcomesResult5Int32Fault(long[] words, int offset) {" in codecs
-
-
-@pytest.mark.parametrize(
-    ("source", "target", "message"),
-    [
-        ("interface Judge { pick(note: optional<Result<int32, Fault>>): int32; }", "objc", "Results inside optionals and lists currently require the C, C\\+\\+, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target"),
-        ("interface Judge { async tally(): list<Result<int32, Fault>>; }", "objc", "Results inside optionals and lists currently require the C, C\\+\\+, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target"),
-        ("record Box { items: list<Result<int32, Fault>>; } interface Judge { box(): Box; }", "objc", "Result record fields currently require the C, C\\+\\+, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target"),
-    ],
-)
-def test_nested_results_on_targets_without_result_values_are_rejected(tmp_path, source, target, message):
-    config = write_module(tmp_path, "enum Fault { Bad = 1, } " + source)
-
-    with pytest.raises(SemanticError, match=message):
-        Compiler.from_file(config).generate(target, tmp_path / "out")

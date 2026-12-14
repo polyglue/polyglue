@@ -47,7 +47,6 @@ from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
-RESULT_VALUE_TARGETS = {"c", "cpp", "csharp", "dart", "java", "kotlin", "python", "swift", "wasm"}
 # Direct buffers cross on every target. A DataRef nested in a record crosses on the targets in RECORD_BUFFER_TARGETS (section 12).
 RECORD_BUFFER_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "swift"}
 # These targets accept an overload only with an explicit target name on it.
@@ -305,11 +304,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         fields = tuple(replace(field, type=resolve_record_type(field.type, types)) for field in record.fields)
         collect_layouts(layouts, arrays, lists, (field.type for field in fields))
 
+        # A Result field reuses the result codecs of the C ABI. Its layout comes before the record that embeds it.
         for field in fields:
-            # A Result field reuses the result codecs of the C ABI. Its layout comes before the record that embeds it.
-            if (field.type.result_arguments or nested_result(field.type)) and target not in RESULT_VALUE_TARGETS:
-                raise unsupported("Result record fields currently require the C, C++, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target", entries[identity][0].span if identity in entries else source_span)
-
             if field.type.result_arguments:
                 results[field.type.c_name] = field.type
                 embed_result(layouts, arrays, lists, field.type)
@@ -718,12 +714,6 @@ def collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[
             layouts.setdefault(candidate.c_name, candidate)
 
 
-# A result an optional or a list holds, at any depth, as opposed to a result an operation takes or returns directly.
-def nested_result(native_type: NativeType) -> bool:
-    inner = (native_type.optional_payload, native_type.record_element)
-    return any(item is not None and (bool(item.result_arguments) or nested_result(item)) for item in inner)
-
-
 # A result that a record, an optional or a list embeds joins the value layouts after the types it holds, while a result an operation returns or takes directly follows them.
 def embed_result(layouts: dict[str, NativeRecord | NativeType], arrays: dict[str, NativeType], lists: dict[str, NativeType], native_type: NativeType) -> None:
     if not native_type.result_arguments:
@@ -790,10 +780,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if target == "swift":
             arguments = swift_arguments(method, arguments, naming.policy.labels)
 
-        # A Result parameter reuses the result codecs of the C ABI, in synchronous and async operations alike.
-        if any(argument.type.result_arguments for argument in arguments) and target not in RESULT_VALUE_TARGETS:
-            raise unsupported("Result parameters currently require the C, C++, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target", method.metadata.span)
-
         # An overload without an explicit C name gets a stable C name derived from its argument types. C++ keeps real overloads whose mapped parameters differ.
         if method.name in overloaded and explicit_name(method.metadata, "c") is None:
             c_method = "_".join((c_method, *(signature_part(argument.type, prefix) for argument in arguments))) if arguments else f"{c_method}_void"
@@ -820,10 +806,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         if method.asynchronous and target not in REFERENCE_TARGETS and any(not item.interface for item in references):
             raise unsupported("Async operations on the managed targets pass interface references only as direct arguments and results. A reference inside a record, optional or result needs the C or C++ target", method.metadata.span)
-
-        # A result inside an optional or a list reuses the result codecs of the C ABI.
-        if any(nested_result(item) for item in (result, *(argument.type for argument in arguments))) and target not in RESULT_VALUE_TARGETS:
-            raise unsupported("Results inside optionals and lists currently require the C, C++, C#, Dart, Java, JS/TS, Kotlin, Python or Swift target", method.metadata.span)
 
         weak = [weak_position(item, method.metadata.span) for item in (result, *(argument.type for argument in arguments))]
 

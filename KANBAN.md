@@ -5754,6 +5754,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Objective-C passes `Result` values as parameters, record fields, list elements and optional payloads in both call directions, and rejects a list element of another class. The Objective-C timeline example checks them from Objective-C and from Swift through the imported module.
 - **Progress:** 2026-12-14: Objective-C reads streams from synchronous and async operations as `PolyGlueObjcStream`, with `nextWithCompletion:` that Swift imports as `next() async throws`, `cancel`, boxed scalar items, `NSNull` for absent optional items and interface items. The `tasks` example checks a whole stream, a failed one, early cancellation, interface items, optional items, an async result and the Swift import. Objective-C implementations produce streams from producer blocks, directly or through the completion block of an async operation, which the `Batcher` of the `tasks` example checks. Since 2026-12-14 Objective-C completes async operations with streams and generates optional and `bytes` constants as nullable objects and `NSData`, checked by the `tasks` and `catalog` examples.
 
 #### Description

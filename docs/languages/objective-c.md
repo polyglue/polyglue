@@ -665,6 +665,35 @@ if (found == nil) {
 
 A business failure is a result object, and a runtime failure is a `nil` return with an `NSError`. An Objective-C implementation returns `[DemoBookFaultResult failureWithError:DemoFaultMissing]` for a business failure, and C++ receives a `polyglue::Result` failure. When it returns `nil` with an error instead, C++ receives a runtime error.
 
+A result can also be a parameter, a record field, a list element or an optional payload. A list of results is an `NSArray` of result objects, and an element of another class fails the call with an `NSError`.
+
+📄 **IDL · Describe a Verdict That Holds Results**
+
+```idl
+record Verdict {
+    points: Result<int32, Mood>;
+    note: Result<string, Point>;
+    history: list<Result<int32, Mood>>;
+    pending: optional<Result<void, Point>>;
+}
+
+interface Timeline +cpp {
+    review(verdict: Verdict): Verdict;
+    settle(done: Result<void, Point>): string;
+}
+```
+
+🅾️ **Objective-C · Review a Verdict and Settle It**
+
+```objc
+NSArray<TimelineInt32MoodResult *> *history = @[[TimelineInt32MoodResult successWithValue:1], [TimelineInt32MoodResult failureWithError:TimelineMoodBusy]];
+TimelineVerdict *verdict = [[TimelineVerdict alloc] initWithPoints:[TimelineInt32MoodResult successWithValue:4] note:[TimelineStringPointResult failureWithError:corner] history:history pending:nil];
+TimelineVerdict *reviewed = [timeline review:verdict error:&error];
+NSString *settled = [timeline settle:[TimelineVoidPointResult success] error:&error];
+```
+
+These snippets come from the [Objective-C timeline example](../../examples/apple/objc/timeline), where C++ reviews the verdict and an Objective-C guest receives one from C++.
+
 ### Sets and maps
 
 `set<K>` becomes an `NSSet` and `map<K, V>` an `NSDictionary`. A boolean, number or enum key or value is an `NSNumber`. Sets and maps can nest, sit in records and optionals, and hold records and lists as values.
@@ -1125,7 +1154,6 @@ NSData *copy = [gray bytesWithError:&error];
 
 The `objc` target rejects these IDL features today.
 
-- `Result` outside a direct return.
 - Variant payloads with interfaces, callbacks or buffers.
 - Inheriting an interface with async operations or from another module, and generic instances owned by another module.
 - References to an interface with async operations that Objective-C implements. An interface Objective-C only calls crosses as a reference.

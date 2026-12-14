@@ -109,4 +109,30 @@ Agenda CppTimeline::consult(std::shared_ptr<Guest> guest, Agenda agenda) {
     return guest->plan(std::move(agenda));
 }
 
+// A successful score gains one point and a successful note an exclamation mark, while each failure passes through unchanged and the history reverses.
+Verdict CppTimeline::review(Verdict verdict) {
+    using Score = ::polyglue::Result<int32_t, Mood>;
+    using Note = ::polyglue::Result<std::string, Point>;
+    const auto points = verdict.points.isSuccess() ? Score::success(verdict.points.value() + 1) : verdict.points;
+    const auto note = verdict.note.isSuccess() ? Note::success(verdict.note.value() + "!") : verdict.note;
+    std::ranges::reverse(verdict.history);
+    return Verdict{points, note, std::move(verdict.history), std::move(verdict.pending)};
+}
+
+std::optional<::polyglue::Result<int32_t, Mood>> CppTimeline::pick(std::optional<::polyglue::Result<int32_t, Mood>> score) {
+    if (!score.has_value() || !score->isSuccess()) {
+        return score;
+    }
+
+    return ::polyglue::Result<int32_t, Mood>::success(score->value() * 2);
+}
+
+std::string CppTimeline::settle(::polyglue::Result<void, Point> done) {
+    return done.isSuccess() ? "done" : "stopped at " + std::to_string(static_cast<int>(done.error().x));
+}
+
+Verdict CppTimeline::ask(std::shared_ptr<Guest> guest, Verdict verdict) {
+    return guest->judge(std::move(verdict), ::polyglue::Result<void, Point>::failure(Point{7.0, 1.0}));
+}
+
 }  // namespace objc_timeline::fixture

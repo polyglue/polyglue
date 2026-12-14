@@ -831,7 +831,7 @@ Status: Kotlin generates lists of enums and flags as read-only `List<E>` crossin
 
 Status: C and C++ generate records that list themselves, directly or through other records, with forward declarations of the records, their lists and their helpers. A record that reaches itself through an optional or map value is rejected, and the managed targets reject records that list themselves. C and C++ also generate optional constants and `bytes` constants, where a `bytes` literal is a list of numbers from 0 to 255. Dart also generates them, with nullable types for optionals and read-only `Uint8List` views for `bytes`. Dart and Java also generate them, other managed targets reject them, and `bytes` field defaults are not rendered yet.
 
-Status: C and C++ also take `Result<T, E>` as a parameter, as a record field and as an optional payload or list element, in synchronous and async operations, validated at the call like any other argument. A result a record, optional or list embeds is emitted among the value layouts, before the value that holds it. Python takes them in the same positions as the `Success` and `Failure` support values, and the other managed targets reject these positions with `NATIVE_UNSUPPORTED`.
+Status: every target takes `Result<T, E>` as a parameter, as a record field and as an optional payload or list element, in synchronous and async operations, validated at the call like any other argument. A result a record, optional or list embeds is emitted among the value layouts, before the value that holds it. Python takes them as the `Success` and `Failure` support values, and every other managed target as its own generated or support result type.
 
 ### 5.4 Equality, keys and numeric conversion
 

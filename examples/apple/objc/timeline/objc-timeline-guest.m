@@ -23,4 +23,10 @@
     return [[TimelineAgenda alloc] initWithDays:days starts:starts lengths:lengths ids:ids groups:groups tables:tables];
 }
 
+// The guest keeps the verdict but records why it is not done as the pending outcome.
+- (nullable TimelineVerdict *)judge:(TimelineVerdict *)verdict done:(TimelineVoidPointResult *)done error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    return [[TimelineVerdict alloc] initWithPoints:verdict.points note:verdict.note history:verdict.history pending:done];
+}
+
 @end

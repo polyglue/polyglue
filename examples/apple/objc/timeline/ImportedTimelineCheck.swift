@@ -20,6 +20,10 @@ struct ImportedTimelineCheck {
             precondition(following == next && ObjcDate(year: 2023, month: 2, day: 29) == nil)
             let shifted = try timeline.shift(ObjcTimestamp(microsecondsSinceEpoch: -1), by: ObjcDuration(nanoseconds: -1500))
             precondition(shifted.microsecondsSinceEpoch == -3)
+            let verdict = Verdict(points: .success(4), note: .failure(Point(x: 3, y: 4)), history: [.success(1), .failure(.Busy)], pending: nil)
+            let reviewed = try timeline.review(verdict)
+            let settled = try timeline.settle(.success())
+            precondition(reviewed.points == .success(5) && reviewed.history == [.failure(.Busy), .success(1)] && settled == "done")
             print("Imported Swift variants and time passed")
         }
     }

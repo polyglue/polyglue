@@ -41,6 +41,13 @@ record Agenda {
     tables: list<map<string, int32>>;
 }
 
+record Verdict {
+    points: Result<int32, Mood>;
+    note: Result<string, Point>;
+    history: list<Result<int32, Mood>>;
+    pending: optional<Result<void, Point>>;
+}
+
 interface Timeline +cpp {
     static create(): Timeline;
     echo(entry: Entry): Entry;
@@ -54,9 +61,14 @@ interface Timeline +cpp {
     visit(guest: Guest, event: Event): Entry;
     reverse(agenda: Agenda): Agenda;
     consult(guest: Guest, agenda: Agenda): Agenda;
+    review(verdict: Verdict): Verdict;
+    pick(score: optional<Result<int32, Mood>>): optional<Result<int32, Mood>>;
+    settle(done: Result<void, Point>): string;
+    ask(guest: Guest, verdict: Verdict): Verdict;
 }
 
 interface Guest +cpp +objc {
     visit(event: Event, entry: Entry, day: date): Entry;
     plan(agenda: Agenda): Agenda;
+    judge(verdict: Verdict, done: Result<void, Point>): Verdict;
 }

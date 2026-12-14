@@ -132,6 +132,33 @@ static void checkAgenda(TimelineTimeline *timeline) {
     CHECK([timeline reverse:wrong error:&error] == nil && error.code == 1);
 }
 
+// Results cross inside records, optionals and lists, as parameters and back from an Objective-C guest.
+static void checkVerdicts(TimelineTimeline *timeline) {
+    NSError *error = nil;
+    TimelinePoint *corner = [[TimelinePoint alloc] initWithX:3 y:4];
+    NSArray<TimelineInt32MoodResult *> *history = @[[TimelineInt32MoodResult successWithValue:1], [TimelineInt32MoodResult failureWithError:TimelineMoodBusy]];
+    TimelineVerdict *verdict = [[TimelineVerdict alloc] initWithPoints:[TimelineInt32MoodResult successWithValue:4] note:[TimelineStringPointResult failureWithError:corner] history:history pending:nil];
+
+    TimelineVerdict *reviewed = [timeline review:verdict error:&error];
+    CHECK(error == nil && [reviewed.points isEqual:[TimelineInt32MoodResult successWithValue:5]] && [reviewed.note isEqual:verdict.note] && reviewed.pending == nil);
+    CHECK([reviewed.history isEqualToArray:@[history[1], history[0]]]);
+
+    TimelineInt32MoodResult *picked = nil;
+    CHECK([timeline pick:[TimelineInt32MoodResult successWithValue:3] result:&picked error:&error] && [picked isEqual:[TimelineInt32MoodResult successWithValue:6]]);
+    CHECK([timeline pick:history[1] result:&picked error:&error] && [picked isEqual:history[1]]);
+    CHECK([timeline pick:nil result:&picked error:&error] && picked == nil);
+
+    CHECK([[timeline settle:[TimelineVoidPointResult success] error:&error] isEqualToString:@"done"]);
+    CHECK([[timeline settle:[TimelineVoidPointResult failureWithError:corner] error:&error] isEqualToString:@"stopped at 3"]);
+
+    TimelineVerdict *asked = [timeline ask:[ObjcTimelineGuest new] verdict:verdict error:&error];
+    CHECK(error == nil && [asked.points isEqual:verdict.points] && [asked.history isEqualToArray:history] && [asked.pending isEqual:[TimelineVoidPointResult failureWithError:[[TimelinePoint alloc] initWithX:7 y:1]]]);
+
+    // A history element of the wrong class fails at the boundary instead of being read as a result.
+    TimelineVerdict *wrong = [[TimelineVerdict alloc] initWithPoints:verdict.points note:verdict.note history:(NSArray<TimelineInt32MoodResult *> *)@[corner] pending:nil];
+    CHECK([timeline review:wrong error:&error] == nil && error.code == 1);
+}
+
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
@@ -142,6 +169,7 @@ int main(void) {
         checkInstants(timeline);
         checkRecords(timeline);
         checkAgenda(timeline);
+        checkVerdicts(timeline);
         printf("Objective-C variants and time passed in time zone %s\n", [NSTimeZone localTimeZone].name.UTF8String);
     }
 
