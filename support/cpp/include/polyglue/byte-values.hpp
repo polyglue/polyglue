@@ -11,6 +11,7 @@
 #include <cstring>
 #include <memory>
 #include <new>
+#include <utility>
 #include <vector>
 
 namespace polyglue::detail {
@@ -53,6 +54,27 @@ class ByteValues {
         }
 
         publish(index, value);
+        return Status::Ok;
+    }
+
+    // Copies every slot that borrows memory it does not own, so the values stay valid after the borrowed memory is released.
+    Status ownBorrowed() noexcept {
+        for (auto& slot : slots) {
+            if (!slot.present || slot.storage || slot.view.size == 0) {
+                continue;
+            }
+
+            std::unique_ptr<void, decltype(&std::free)> storage{std::malloc(static_cast<std::size_t>(slot.view.size)), std::free};
+
+            if (!storage) {
+                return Status::ResourceExhausted;
+            }
+
+            std::memcpy(storage.get(), slot.view.data, static_cast<std::size_t>(slot.view.size));
+            slot.view.data = static_cast<const std::uint8_t*>(storage.get());
+            slot.storage = std::move(storage);
+        }
+
         return Status::Ok;
     }
 
