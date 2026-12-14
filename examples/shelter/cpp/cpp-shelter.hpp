@@ -202,8 +202,19 @@ class CppShelter final : public Shelter {
 // Checks declared tokens: a cancelled token never reaches checkup, treat keeps one start pending until its token cancels, and ask lends its token to a Kotlin watch.
 class CppClinic final : public Clinic::Provider {
    public:
+    using Rounds = decltype(std::declval<Walker&>().names());
+
     CppClinic() noexcept {
         ++storedOpened;
+    }
+
+    CppClinic(const CppClinic&) = delete;
+    CppClinic& operator=(const CppClinic&) = delete;
+
+    ~CppClinic() override {
+        for (auto& worker : workers) {
+            worker.join();
+        }
     }
 
     // The clinics C++ has opened, so a check can prove that shared() opens one clinic and create() opens a new one each time.
@@ -242,7 +253,25 @@ class CppClinic final : public Clinic::Provider {
         return watch->stopped(cancellation);
     }
 
+    // Completes with a stream whose rounds a worker thread sends as Kotlin asks for them.
+    void rounds(int32_t count, polyglue::Completion<Rounds> completion) override {
+        auto [producer, source] = Rounds::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                if (producer.send("round " + std::to_string(index)) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        (void)completion.complete(std::move(source));
+    }
+
    private:
+    std::vector<std::thread> workers;
     std::optional<polyglue::CancellationToken> token;
     std::optional<polyglue::Completion<std::string>> pending;
     static inline std::atomic<std::int32_t> storedOpened{0};

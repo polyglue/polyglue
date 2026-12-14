@@ -59,6 +59,7 @@ RESERVED_MEMBERS = {"clone", "equals", "finalize", "getClass", "hashCode", "noti
 class JavaProfile(KotlinProfile):
     language = "java"
     produces_streams = False
+    async_streams = False
 
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: "Mapping[tuple[str, ...], JavaProfile] | None" = None, header: str | None = None) -> None:
         self.aliases = InstanceNaming.alias_names(plan, "Java", span)

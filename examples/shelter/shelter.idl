@@ -61,6 +61,7 @@ interface Clinic +cpp {
     waiting(): bool;
     drop(): void;
     ask(watch: Watch, cancellation: CancellationToken): bool;
+    async rounds(count: int32): Stream<string>;
 }
 
 /// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.

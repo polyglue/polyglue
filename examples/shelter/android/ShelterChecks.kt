@@ -50,6 +50,7 @@ internal object ShelterChecks {
         verifyShelter()
         verifyRelease()
         verifyCancellation(Clinic.shared())
+        verifyAsyncStream(Clinic.shared())
         verifyFactories()
         verifyGroomer()
         verifyKennel()
@@ -193,6 +194,14 @@ internal object ShelterChecks {
     // The flow lives only in this function, so nothing refers to it once the function returns.
     private fun dropWalks(shelter: Shelter) {
         shelter.walks(1_000)
+    }
+
+    // An async operation that returns a stream is a suspend function that returns a Flow, collected like any other.
+    private fun verifyAsyncStream(clinic: Clinic) = runBlocking {
+        withTimeout(15_000) {
+            check(clinic.rounds(3).toList() == listOf("round 0", "round 1", "round 2"))
+            check(clinic.rounds(1_000).take(2).toList() == listOf("round 0", "round 1"))
+        }
     }
 
     // A declared token reaches C++ without cancel authority, a later cancellation ends the pending start, and a cancelled token never enters the provider.

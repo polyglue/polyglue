@@ -54,8 +54,8 @@ def test_kotlin_rejects_async_implementations_that_take_a_token(tmp_path):
         module(tmp_path, "interface Clinic { async treat(cancellation: CancellationToken): int32; }").generate("kotlin", tmp_path / "out")
 
 
-def test_kotlin_collects_synchronous_streams_as_flows(tmp_path):
-    source = "record Visit { name: string; minutes: int32; } interface Shelter +cpp { static create(): Shelter; walks(count: int32): Stream<Visit>; refusals(): Stream<int32>; }"
+def test_kotlin_collects_streams_as_flows(tmp_path):
+    source = "record Visit { name: string; minutes: int32; } interface Shelter +cpp { static create(): Shelter; walks(count: int32): Stream<Visit>; refusals(): Stream<int32>; async later(): Stream<int32>; }"
     output = tmp_path / "out"
     module(tmp_path, source).generate("kotlin", output)
     directory = output / "kotlin/app/zoo"
@@ -68,6 +68,7 @@ def test_kotlin_collects_synchronous_streams_as_flows(tmp_path):
     assert "if (status == 0 && event[0] == 1) polyglueReadVisit(words, 0, bytes) else null" in streams
     assert "Java_app_zoo_PolyGlueStreams_nativeTake1" in glue and "zoo_stream_int32_event_clear" in glue
     assert "polyglue_stream_release(nativeResult);" in glue
+    assert "suspend fun `later`(): kotlinx.coroutines.flow.Flow<kotlin.Int>" in (directory / "Shelter.kt").read_text(encoding="utf-8")
 
 
 # A Kotlin implementation returns a Flow, which a pump offers to a new native stream one item at a time.
@@ -87,7 +88,7 @@ def test_kotlin_implementations_produce_streams_from_flows(tmp_path):
 @pytest.mark.parametrize(
     ("source", "message"),
     [
-        ("interface Sensor +cpp { async later(): Stream<int32>; }", "Kotlin collects streams that Sensor.later returns only from a synchronous operation"),
+        ("interface Sensor +kotlin { async later(): Stream<int32>; }", "Kotlin cannot implement Sensor.later, because returning a stream from an async operation in Kotlin is not implemented"),
         ("interface Probe +cpp { name(): string; } interface Sensor +cpp { static create(): Sensor; probes(): Stream<Probe>; }", "Kotlin streams of interface references, as Sensor.probes returns, are not implemented"),
     ],
 )

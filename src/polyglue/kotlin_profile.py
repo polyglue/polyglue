@@ -31,6 +31,8 @@ class KotlinProfile:
     language = "kotlin"
     # Whether an implementation in this language can return a stream, which Kotlin produces from a Flow.
     produces_streams = True
+    # Whether a caller in this language receives the stream an async operation returns, which Kotlin does as a suspend function that returns a Flow.
+    async_streams = True
 
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: "Mapping[tuple[str, ...], KotlinProfile] | None" = None, header: str | None = None) -> None:
         plan = InstanceNaming.plan(plan)
@@ -329,7 +331,7 @@ class KotlinProfile:
     def held(operation: NativeOperation) -> list[NativeField]:
         return [argument for argument in operation.arguments if argument.type.cancellation or argument.type.buffer or argument.type.captures_buffers]
 
-    # A JVM caller collects a stream an operation returns synchronously, item by item, and a Kotlin implementation produces one from a Flow. An async start keeps its own result, so it needs another language.
+    # A JVM caller collects a stream an operation returns, item by item, and a Kotlin implementation produces one from a Flow. Java receives streams only from synchronous operations, and no JVM implementation returns one from an async operation yet.
     def check_streams(self, plan: NativePlan, span: SourceSpan) -> None:
         language = self.language.capitalize()
 
@@ -338,8 +340,11 @@ class KotlinProfile:
                 if operation.result.stream_element is None:
                     continue
 
-                if operation.async_contract:
+                if operation.async_contract and not self.async_streams:
                     raise SemanticError("NATIVE_UNSUPPORTED", f"{language} collects streams that {interface.cpp_name}.{operation.cpp_name} returns only from a synchronous operation", span)
+
+                if operation.async_contract and interface.implementable_in(self.language) and operation in interface.operations:
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"{language} cannot implement {interface.cpp_name}.{operation.cpp_name}, because returning a stream from an async operation in {language} is not implemented. Mark the interface with the language that implements it", span)
 
                 if interface.implementable_in(self.language) and operation in interface.operations and not self.produces_streams:
                     raise SemanticError("NATIVE_UNSUPPORTED", f"{language} cannot implement {interface.cpp_name}.{operation.cpp_name}, because producing a stream from {language} is not implemented. Mark the interface with the language that implements it", span)

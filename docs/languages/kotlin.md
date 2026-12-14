@@ -675,7 +675,15 @@ override fun visits(count: Int): Flow<Visit> = flow {
 }
 ```
 
-Async operations that return streams and streams of interface references are not available yet.
+An `async` operation that returns `Stream<T>` is a `suspend` function that returns a `Flow<T>`. Await it, then collect the flow the same way.
+
+🤖 **Kotlin · Collect Rounds From an Async Stream**
+
+```kotlin
+val rounds = clinic.rounds(3).toList()
+```
+
+Streams of interface references and Kotlin implementations of async operations that return a stream are not available yet.
 
 ### Custom names
 
@@ -708,7 +716,7 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Optional and `bytes` constants
 - Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module
-- Async streams, streams of interface references, async callbacks, callbacks with interface references and callbacks outside operation parameters
+- Kotlin implementations of async operations that return a stream, streams of interface references, async callbacks, callbacks with interface references and callbacks outside operation parameters
 - Kotlin implementations and callbacks that receive `DataView`, `MutableDataView` or `DataRef`, async operations with buffers, and optionals, results and collections that hold a `DataRef`
 - A `CancellationToken` in an async operation that Kotlin implements
 - Async `static` operations, `WeakRef` and `private` declarations

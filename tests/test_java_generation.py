@@ -331,7 +331,7 @@ def test_java_generates_cancellation_tokens(tmp_path):
     assert "final polyglue.support.CancellationToken cancellation = polyglue.support.CancellationToken.lease(polyglueInput, 0);" in triage
 
 
-# A stream result is a Flow.Publisher whose take function decodes each item, and the shared JNI glue copies text items from the event's view. A Java implementation cannot produce a stream yet.
+# A stream result is a Flow.Publisher whose take function decodes each item, and the shared JNI glue copies text items from the event's view. A Java implementation cannot produce a stream yet, and Java does not receive one from an async operation.
 def test_java_generates_stream_publishers(tmp_path):
     source = "record Walk { dog: string; } interface Kennel +cpp { walks(): Stream<Walk>; names(): Stream<string>; }"
     output, _ = generate(tmp_path, source)
@@ -345,6 +345,9 @@ def test_java_generates_stream_publishers(tmp_path):
 
     with pytest.raises(SemanticError, match="Java cannot implement Kennel.walks, because producing a stream from Java is not implemented"):
         generate(tmp_path / "implemented", "record Walk { dog: string; } interface Kennel +java { walks(): Stream<Walk>; }")
+
+    with pytest.raises(SemanticError, match="Java collects streams that Kennel.later returns only from a synchronous operation"):
+        generate(tmp_path / "async", "interface Kennel +cpp { async later(): Stream<int32>; }")
 
 
 # A caller lends a DataRef or view through its words and holds it for the call, a DataRef result is adopted, and a Java implementation of an operation with buffers fails before any output.
