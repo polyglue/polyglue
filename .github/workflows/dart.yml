@@ -190,6 +190,29 @@ jobs:
           dart run bin/result_check.dart
           dart compile exe bin/result_check.dart -o result-check.exe
           ./result-check.exe
+      - name: Native integer profile
+        shell: bash
+        run: |
+          work="$PWD/build/dart-pedometer"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/dart/pedometer/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/dart/pedometer/module.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_PEDOMETER_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/dart/pedometer/pubspec.yaml examples/dart/pedometer/pubspec.lock "$work/app/"
+          cp examples/dart/pedometer/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/pedometer_check.dart
+          dart compile exe bin/pedometer_check.dart -o pedometer-check.exe
+          ./pedometer-check.exe
       - name: Streams
         shell: bash
         run: |

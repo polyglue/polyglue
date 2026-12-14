@@ -2170,7 +2170,7 @@ Convert external types through explicit adapters on Swift, Objective-C, Kotlin, 
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 3
-- **Progress:** `portable` (default, unchanged output) and `native` (signed `int64` as `int` everywhere, `uint64` stays `BigInt`) are implemented, and `native` with `web: true` is rejected. Python tests cover both and 2^53+1. Dart compile and run proof is still missing. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: No workflow compiles and runs a Dart module with `integer_profile: native` yet.
+- **Progress:** `portable` (default, unchanged output) and `native` (signed `int64` as `int` everywhere, `uint64` stays `BigInt`) are implemented, and `native` with `web: true` is rejected. Python tests cover both and 2^53+1. Since 2026-12-14 `examples/dart/pedometer` runs a module with `integer_profile: native` in the Dart workflow on Linux, macOS and Windows, with the JIT and as an executable: int64 above 2^53 and at both extremes in parameters, results, lists, optionals, record fields and a Dart implementation C++ calls, while uint64 stays an exact BigInt.
 
 #### Description
 

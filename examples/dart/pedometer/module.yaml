@@ -1,0 +1,7 @@
+module:
+  name: pedometer
+sources: [pedometer.idl]
+targets:
+  cpp: {}
+  dart:
+    integer_profile: native

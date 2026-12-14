@@ -433,6 +433,18 @@ targets:
 
 With `native`, `int64` fields, parameters, results and constants are `int`, `array<int64>` is an `Int64List` and `list<int64>` is a `List<int>`. `uint64` stays `BigInt`, because a Dart `int` cannot hold values above `9223372036854775807`. The `native` profile cannot be combined with `web: true`.
 
+🎯 **Dart · Count Steps Beyond 2^53**
+
+```dart
+final pedometer = Pedometer.create();
+const steps = 9007199254740993;
+
+print(pedometer.add(steps) == steps);
+print(pedometer.serial());
+```
+
+This comes from [pedometer_check.dart](../../examples/dart/pedometer/pedometer_check.dart), which CI runs with the JIT and as a compiled executable.
+
 ## Features
 
 ### Records and field defaults

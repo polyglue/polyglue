@@ -1,0 +1,22 @@
+/// One day of walking. With the native integer profile Dart reads the signed count as int.
+record Day {
+    steps: int64;
+    serial: uint64;
+}
+
+/// Dart implements the stride, and C++ calls it with exact 64-bit values.
+interface Stride +dart {
+    length(meters: int64): int64;
+}
+
+/// A C++ step counter. Signed 64-bit values are Dart int, and unsigned ones stay BigInt.
+interface Pedometer +cpp {
+    static create(): Pedometer;
+    add(steps: int64): int64;
+    lowest(): int64;
+    serial(): uint64;
+    total(days: list<int64>): int64;
+    best(days: list<int64>): optional<int64>;
+    today(): Day;
+    measure(stride: Stride, meters: int64): int64;
+}
