@@ -124,14 +124,14 @@ async function verifyStreams(api, keeper) {
         names.push(name);
     }
 
-    check(JSON.stringify(names) === JSON.stringify(["rex", "", "\u00e9t\u00e9"]), "A JavaScript stream of text reaches C++ and comes back, including empty and non-ASCII text");
+    check(JSON.stringify(names) === JSON.stringify(["rex", "", "\u00e9t\u00e9"]), `A JavaScript stream of text reaches C++ and comes back, including empty and non-ASCII text, not ${JSON.stringify(names)}`);
     const labels = [];
 
     for await (const tag of keeper.relayLabels(feed)) {
         labels.push(`${tag.label}:${tag.weight}`);
     }
 
-    check(labels.join(",") === "a:1,b:2", "A JavaScript stream of records with text reaches C++ and comes back");
+    check(labels.join(",") === "a:1,b:2", `A JavaScript stream of records with text reaches C++ and comes back, not ${labels.join(",")}`);
     check(keeper.check(feed) === 1 && entries === 1, "A JavaScript feed sees an open token as an open signal, and a cancelled token stops the call before it reaches JavaScript");
 }
 
