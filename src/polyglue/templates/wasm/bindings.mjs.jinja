@@ -356,7 +356,7 @@ function polyglueRetain{{ interface.cpp_name }}(bridge, words, offset) {
     return polyglueProxy{{ interface.cpp_name }}(bridge, bridge.retain(words.subarray(offset, offset + 4)));
 }
 
-// A JavaScript implementation hands native code an owner for its result. A returned proxy hands its owner over, and a JavaScript object becomes a new provider.
+// A JavaScript implementation hands native code an owner for its result. A returned proxy retains a new owner and stays usable, and a JavaScript object becomes a new provider.
 function polyglueTransfer{{ interface.cpp_name }}(bridge, value) {
     const owner = polyglueProxyOwners.get(value);
 
@@ -365,7 +365,7 @@ function polyglueTransfer{{ interface.cpp_name }}(bridge, value) {
             throw new PolyGlueError(PolyGlueStatus.InvalidOrigin);
         }
 
-        return bridge.transfer(owner.retained);
+        return bridge.transfer(bridge.retain(bridge.words(owner.retained)));
     }
 
 {% if implementable %}

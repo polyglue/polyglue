@@ -5883,6 +5883,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: JS/TS passes lists of interface references as arguments and results and inside records, optionals and results in both directions. A JavaScript implementation that returns a proxy now retains a new owner, so returning the same proxy twice no longer fails.
 - **Progress:** 2026-12-14: JavaScript and TypeScript passes and receives references to an interface with async operations that it implements, as direct arguments and results. The WASM `tasks` example passes a JavaScript courier to C++, which awaits it and returns it.
 
 #### Description

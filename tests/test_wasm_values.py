@@ -87,7 +87,7 @@ def test_wasm_lists_of_records_sets_and_maps_cross_packed_and_overloads_keep_the
     [
         ("interface Library { find(id: int32): int32; find(name: string): int32; }", "needs @javascript.name on every overload"),
         ('interface Library { @javascript.name("lookup") find(id: int32): int32; @javascript.name("lookup") find(name: string): int32; }', "Native identifier collision: lookup"),
-        ("interface Greeter +cpp { greet(): string; } interface Desk +cpp { crew(): list<Greeter>; }", "whose elements hold interface references"),
+        ("interface Greeter +cpp { greet(): string; } interface Desk +cpp { crew(): map<string, Greeter>; }", "whose elements hold interface references"),
     ],
 )
 def test_wasm_rejects_unnamed_overloads_colliding_names_and_lists_of_references(tmp_path, source, message):

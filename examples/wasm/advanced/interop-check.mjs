@@ -33,6 +33,23 @@ function verifyInheritance(api, keeper) {
     check(keeper.describe(local) === "Bo has 3 legs", "A JavaScript Dog crosses as an Animal and C++ calls its inherited operation");
 }
 
+// Lists of interface references cross as arguments and results and inside a record, an optional and a result, to C++ and back and from a JavaScript implementation.
+function verifyPacks(api, keeper) {
+    const local = { name: () => "Bo", legs: () => 3, bark: () => "yip" };
+    const lined = keeper.line([local, api.Dog.cast(keeper.adopt())]);
+    check(lined.length === 3 && lined[0].bark(1) === "woof" && lined[1].bark(1) === "yip" && lined[2].name() === "Rex", "A list of dogs keeps JavaScript objects and C++ references in order");
+
+    const regrouped = keeper.regroup(new api.Pack([local, lined[0]], { ok: false, error: api.Refusal.Closed }));
+    check(regrouped.dogs.map((dog) => dog.name()).join(",") === "Rex,Bo" && regrouped.spare?.map((dog) => dog.name()).join(",") === "Bo,Rex", "Lists of dogs cross inside a record and an optional");
+    check(regrouped.picked.ok && regrouped.picked.value.length === 1 && regrouped.picked.value[0].name() === "Bo", "A list of dogs crosses inside a result and reaches the JavaScript object");
+
+    const emptied = keeper.regroup(new api.Pack([], { ok: true, value: [local] }, { spare: [local] }));
+    check(emptied.dogs.length === 0 && emptied.spare === null && !emptied.picked.ok && emptied.picked.error === api.Refusal.Full, "An empty pack is full and keeps no spares");
+
+    const walker = { gather: (pack) => new api.Pack([local, ...pack.dogs], { ok: true, value: pack.dogs.slice().reverse() }, { spare: pack.dogs }) };
+    check(keeper.herd(walker) === "Bo,Rex|Rex|Rex", "A JavaScript walker receives C++ dogs inside a record and returns them, even twice, with its own");
+}
+
 // A specialize alias and the concrete classes of generic records cross in both directions.
 function verifyGenerics(api, keeper) {
     const page = keeper.tags(3);
@@ -207,6 +224,7 @@ function verifyBuffers(api) {
 export async function verifyInterop(api) {
     const keeper = api.Keeper.create();
     verifyInheritance(api, keeper);
+    verifyPacks(api, keeper);
     verifyGenerics(api, keeper);
     await verifyCancellation(api);
     verifyBuffers(api);

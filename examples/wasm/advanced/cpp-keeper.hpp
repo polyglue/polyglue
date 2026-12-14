@@ -1,11 +1,15 @@
 #ifndef APP_ADVANCED_CPP_KEEPER_HPP
 #define APP_ADVANCED_CPP_KEEPER_HPP
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <polyglue/cancellation-source.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "advanced.hpp"
 #include "count-pump.hpp"
@@ -21,6 +25,46 @@ class CppKeeper final : public Keeper {
 
     std::string describe(std::shared_ptr<Animal> animal) override {
         return animal->name() + " has " + std::to_string(animal->legs()) + " legs";
+    }
+
+    // Reverses the dogs and adds a C++ dog, so a list carries both lent and new references.
+    std::vector<std::shared_ptr<Dog>> line(std::vector<std::shared_ptr<Dog>> dogs) override {
+        std::ranges::reverse(dogs);
+        dogs.push_back(std::make_shared<CppDog>());
+        return dogs;
+    }
+
+    // The dogs reverse, a pack without spares keeps its dogs as spares, and the first dog is picked, or an empty pack is full.
+    Pack regroup(Pack pack) override {
+        using Picked = polyglue::Result<std::vector<std::shared_ptr<Dog>>, Refusal>;
+        auto spare = pack.spare.has_value() ? std::nullopt : std::optional(pack.dogs);
+        auto picked = pack.dogs.empty() ? Picked::failure(Refusal::Full) : Picked::success({pack.dogs.front()});
+        std::ranges::reverse(pack.dogs);
+        return Pack{std::move(pack.dogs), std::move(spare), std::move(picked)};
+    }
+
+    // Hands a JavaScript walker one C++ dog and joins the names of the dogs, spares and picked dogs it returns.
+    std::string herd(std::shared_ptr<Walker> walker) override {
+        using Picked = polyglue::Result<std::vector<std::shared_ptr<Dog>>, Refusal>;
+        const auto gathered = walker->gather(Pack{{std::make_shared<CppDog>()}, std::nullopt, Picked::failure(Refusal::Closed)});
+
+        if (!gathered.spare.has_value() || !gathered.picked.isSuccess()) {
+            return "";
+        }
+
+        std::string names;
+
+        for (const auto* dogs : {&gathered.dogs, &gathered.spare.value(), &gathered.picked.value()}) {
+            std::string group;
+
+            for (const auto& dog : *dogs) {
+                group += group.empty() ? dog->name() : "," + dog->name();
+            }
+
+            names += names.empty() ? group : "|" + group;
+        }
+
+        return names;
     }
 
     Page<Tag> tags(int32_t count) override {

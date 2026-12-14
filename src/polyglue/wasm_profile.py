@@ -117,9 +117,11 @@ class WasmProfile:
         if reserved:
             raise SemanticError("WASM_NAME_COLLISION", f"TypeScript declarations cannot name a parameter with the reserved JavaScript word: {reserved[0]}", span)
 
-        # A packed list, set or map element that holds interface references would need the exchange of its call inside the packed bytes, so JavaScript rejects it.
-        if any(WasmProfile.element(native_type).captures_providers for native_type in WasmProfile.packed(plan)):
-            raise SemanticError("NATIVE_UNSUPPORTED", "Lists, sets and maps whose elements hold interface references currently require the C or C++ target", span)
+        # A list of interface references packs each reference through the exchange of its call. Other packed elements that hold references are not implemented yet.
+        interface_lists = [native_type for native_type in WasmProfile.record_lists(plan) if native_type.record_element.interface]
+
+        if any(WasmProfile.element(native_type).captures_providers for native_type in WasmProfile.packed(plan) if native_type not in interface_lists):
+            raise SemanticError("NATIVE_UNSUPPORTED", "Lists of records, sets and maps whose elements hold interface references currently require the C or C++ target", span)
 
         WasmProfile.validate_buffers(plan, span)
 

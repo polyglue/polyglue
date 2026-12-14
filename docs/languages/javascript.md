@@ -564,7 +564,30 @@ const arranged: Shelf = bookshelf.arrange(shelf);
 const first: Book | undefined = arranged.books[0];
 ```
 
-A list whose elements hold interface references is not available yet.
+A list of interface references crosses as an argument or result of a synchronous operation and inside a record, an optional or a result. Each element is a proxy or a JavaScript object, and a JavaScript implementation can return a reference it received, even several times, and keep using it afterwards. This code comes from [examples/wasm/advanced](../../examples/wasm/advanced).
+
+📄 **IDL · Describe a Pack of Dogs**
+
+```idl
+record Pack {
+    dogs: list<Dog>;
+    spare: optional<list<Dog>>;
+    picked: Result<list<Dog>, Refusal>;
+}
+
+interface Walker +js {
+    gather(pack: Pack): Pack;
+}
+```
+
+🟨 **TypeScript · Regroup a Pack and Gather One in JavaScript**
+
+```ts
+const regrouped: Pack = keeper.regroup(new Pack([local, rex], { ok: false, error: Refusal.Closed }));
+const walker: Walker = { gather: (pack) => new Pack([local, ...pack.dogs], { ok: true, value: pack.dogs.slice().reverse() }, { spare: pack.dogs }) };
+```
+
+A list of records that hold interface references is not available yet.
 
 ### Sets and maps
 
@@ -1008,7 +1031,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 
 - Async static operations, and async operations whose values carry an interface inside a record, an optional or a result. No managed target generates them yet.
 - Variants whose payload is an interface reference, a callback or a buffer. No target generates them yet.
-- Interface references inside lists, sets and maps.
+- Lists of records that hold interface references, lists of interfaces in async operations, and sets and maps that hold interface references.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - Buffers in a JavaScript implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list, result or stream item.
 - Generic records defined in another module. No target generates them yet.
