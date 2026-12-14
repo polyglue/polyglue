@@ -361,6 +361,7 @@ The app imports the generated module and awaits `PolyGlue.load()` before native 
 | `duration` | `bigint` of nanoseconds |
 | `uuid` | `string` in canonical lowercase form, such as `"123e4567-e89b-12d3-a456-426614174000"`. Any other spelling fails with a `TypeError`. |
 | `interface Store` | `Store` |
+| `DataView`, `MutableDataView`, `DataRef` | `PolyGlueData` |
 | `void` | `void` |
 
 Integers are exact. A 64-bit value must be a `bigint`, and a smaller integer must be a whole `number` in range. A wrong type throws a `TypeError` and an out-of-range value throws a `RangeError`. A `float32` value is rounded to the nearest float32, and a finite value too large for float32 is rejected.
@@ -869,6 +870,42 @@ for await (const value of keeper.count(40n)) {
 }
 ```
 
+### Buffers
+
+`DataView`, `MutableDataView` and `DataRef` parameters take a `PolyGlueData`. It holds one reference to shared bytes in the app binary's memory, so a call lends them to C++ without copying. A `DataRef` result is a new `PolyGlueData` that shares the same bytes.
+
+📄 **IDL · Describe a Darkroom**
+
+```idl
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    checksum(photo: DataView): uint32;
+    invert(photo: MutableDataView): void;
+    keep(photo: DataRef): void;
+    kept(): DataRef;
+}
+```
+
+🟨 **JavaScript · Edit a Photo in Place**
+
+```js
+const darkroom = Darkroom.create();
+const photo = PolyGlueData.copyOf(new Uint8Array([1, 2, 3, 250]));
+
+console.log(darkroom.checksum(photo));
+darkroom.invert(photo);
+darkroom.keep(photo.slice(1, 2));
+console.log(darkroom.kept().toBytes());
+```
+
+- `PolyGlueData.copyOf(bytes)` copies a `Uint8Array` once, and `PolyGlueData.allocate(size)` makes zero-filled storage.
+- `size`, `slice(offset, length)` and `toBytes()` read the buffer. A slice shares the same bytes, and `toBytes()` is an explicit copy.
+- A view only exists during its call. C++ that keeps a `DataRef` holds its own reference, so the bytes stay alive after you release yours.
+- The garbage collector releases a `PolyGlueData` you no longer use. Call `release()` to free a large buffer at once. A second `release()` does nothing, and a later use throws `PolyGlueStatus.StaleHandle`.
+- A stream of `DataRef` items gives each item as its own `PolyGlueData`, and a JavaScript stream can yield them too.
+
+This comes from [interop-check.mjs](../../examples/wasm/advanced/interop-check.mjs).
+
 ### Modules
 
 A module can use the types of another module. Both modules share one WebAssembly instance: build their two `<module>-wasm.cpp` files, here `domain-wasm.cpp` and `accounts-wasm.cpp`, into one Emscripten module, with the support folder of one bundle.
@@ -947,8 +984,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Variants whose payload is an interface reference, a callback or a buffer. No target generates them yet.
 - Interface references inside lists, sets and maps.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
-- `DataView`, `MutableDataView` and `DataRef`.
-- Streams whose items hold a buffer. A JavaScript stream carries scalars, enums, flags, uuids, text, bytes, lists, sets, maps and interface references, and optionals and records of them.
+- Buffers in a JavaScript implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list, result or stream item.
 - Generic records defined in another module. No target generates them yet.
 - Inheritance of interfaces with async operations, and inheriting an interface of another module. No target generates them yet.
 - A cancellable-start companion for a promise without a declared `CancellationToken`.

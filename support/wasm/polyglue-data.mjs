@@ -1,0 +1,95 @@
+import { PolyGlueError } from "./polyglue-error.mjs";
+import { PolyGlueStatus } from "./polyglue-status.mjs";
+import { polyglueRuntime } from "./polyglue.mjs";
+
+// Only the support code creates PolyGlueData, so a token always belongs to a live bridge. Every module of an app has its own support copy, so the owners live on the global object and a buffer from one module crosses through another.
+const creation = globalThis.Symbol("PolyGlueData");
+const ownersKey = globalThis.Symbol.for("polyglue.data");
+globalThis[ownersKey] ??= new globalThis.WeakMap();
+const owners = globalThis[ownersKey];
+
+function ownerOf(data) {
+    const owner = owners.get(data);
+
+    if (owner === undefined) {
+        throw new globalThis.TypeError("Expected a PolyGlueData");
+    }
+
+    return owner;
+}
+
+/**
+ * A reference to shared native bytes. A call lends them to native code without copying, and native code that keeps them holds its own reference.
+ *
+ * The garbage collector releases the reference when nothing uses this object. Call release() to free large buffers at once.
+ */
+export class PolyGlueData {
+    constructor(key, bridge, token) {
+        if (key !== creation) {
+            throw new globalThis.TypeError("Create a PolyGlueData with PolyGlueData.allocate or PolyGlueData.copyOf");
+        }
+
+        owners.set(this, { bridge, token });
+        globalThis.Object.freeze(this);
+    }
+
+    /** New zero-filled storage of the given size. */
+    static allocate(size) {
+        const bridge = polyglueRuntime("PolyGlueData");
+        return new PolyGlueData(creation, bridge, bridge.allocateData(size));
+    }
+
+    /** An explicit snapshot of the bytes. The runtime counts it as one copy. */
+    static copyOf(bytes) {
+        if (!(bytes instanceof globalThis.Uint8Array)) {
+            throw new globalThis.TypeError("Expected a Uint8Array");
+        }
+
+        const bridge = polyglueRuntime("PolyGlueData");
+        return new PolyGlueData(creation, bridge, bridge.copyData(bytes));
+    }
+
+    /** The copies the runtime has made since the process started, and their total size in bytes. */
+    static copyCount() {
+        return polyglueRuntime("PolyGlueData").dataCopyCount();
+    }
+
+    /** The number of bytes. */
+    get size() {
+        const { bridge, token } = ownerOf(this);
+        return bridge.dataSize(token);
+    }
+
+    /** A reference to a range of the same storage, so the bytes are not copied. */
+    slice(offset, length) {
+        const { bridge, token } = ownerOf(this);
+        return new PolyGlueData(creation, bridge, bridge.sliceData(token, offset, length));
+    }
+
+    /** An explicit copy of the bytes into a new Uint8Array. */
+    toBytes() {
+        const { bridge, token } = ownerOf(this);
+        return bridge.readData(token);
+    }
+
+    /** Releases this reference at once. A second call does nothing, and a later use throws a PolyGlueError with StaleHandle. The storage lives on while a slice or native code still refers to it. */
+    release() {
+        ownerOf(this).token.release();
+    }
+}
+
+// Takes over the DataRef owner a call result or a stream item carries. Generated code calls it.
+export function adoptData(bridge, words, offset) {
+    return new PolyGlueData(creation, bridge, bridge.adoptData(words.subarray(offset, offset + 4)));
+}
+
+// The owner words of a buffer a call lends to native code. A buffer of another PolyGlue instance cannot cross.
+export function lendData(bridge, value) {
+    const { bridge: owner, token } = ownerOf(value);
+
+    if (owner !== bridge) {
+        throw new PolyGlueError(PolyGlueStatus.InvalidOrigin);
+    }
+
+    return bridge.words(token);
+}

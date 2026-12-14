@@ -71,6 +71,11 @@ class CppKeeper final : public Keeper {
         return feed->dogs();
     }
 
+    // Each photo is a shared buffer the stream keeps, so JavaScript reads it after the item was taken.
+    decltype(std::declval<Feed&>().photos()) relayPhotos(std::shared_ptr<Feed> feed) override {
+        return feed->photos();
+    }
+
     // A JavaScript feed sees an open token as an open signal, and a token cancelled before the call stops the call before it reaches JavaScript.
     int32_t check(std::shared_ptr<Feed> feed) override {
         polyglue::CancellationSource cancelled;

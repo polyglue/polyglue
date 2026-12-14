@@ -48,8 +48,7 @@ from polyglue.variant_body import VariantBody
 REFERENCE_TARGETS = {"c", "cpp"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
 RESULT_VALUE_TARGETS = {"c", "cpp", "csharp", "python"}
-# Direct buffers cross on these targets. A DataRef nested in a record crosses on the targets in RECORD_BUFFER_TARGETS (section 12).
-BUFFER_TARGETS = {"c", "cpp", "csharp", "dart", "java", "kotlin", "objc", "python", "swift"}
+# Direct buffers cross on every target. A DataRef nested in a record crosses on the targets in RECORD_BUFFER_TARGETS (section 12).
 RECORD_BUFFER_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "swift"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
@@ -835,10 +834,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if any(weak) and (target not in REFERENCE_TARGETS or method.asynchronous):
             raise unsupported("WeakRef currently crosses synchronous operations on the C or C++ target", method.metadata.span)
 
-        # JavaScript copies each stream item out of its event before the event is cleared, and it has no retained copy for an item that holds a buffer.
-        if result.stream and target == "wasm" and (result.stream_element.buffer or result.stream_element.captures_buffers):
-            raise unsupported("JavaScript streams of buffers currently require the C or C++ target", method.metadata.span)
-
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
 
         if tokens > 1:
@@ -846,9 +841,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         # An async operation retains direct DataRef arguments and results. Views and nested owners stay synchronous.
         nested = (item for item in (result, *(argument.type for argument in arguments)) if (item.buffer and item.buffer != "reference") or (item.captures_buffers and not item.buffer))
-
-        if target not in BUFFER_TARGETS and any(item.buffer or item.captures_buffers for item in (result, *(argument.type for argument in arguments))):
-            raise unsupported("Buffers are not implemented for this target yet", method.metadata.span)
 
         if method.asynchronous and any(nested):
             raise unsupported("Async operations pass DataRef only as a direct parameter or result", method.metadata.span)

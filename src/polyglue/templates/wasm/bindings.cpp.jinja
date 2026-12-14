@@ -1,5 +1,5 @@
 {% from "tagged-word-codecs.cpp.jinja" import codec, keyed_codec, read_value, record_list_codec, release_value, write_value %}
-{% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
+{% from "native-word-operations.cpp.jinja" import call_native, provide, decode_arguments %}
 {% macro base_table(owner, chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ profile.provide_name(owner, operation) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% macro consume(operation, receiver) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
@@ -30,14 +30,18 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_{{ "invoke" if rec
 {% endif %}
 
 {{ decode_arguments(operation, profile, "input.data()", packed_lists=profile.packed_lists(profile.glue)) }}
-    const auto status = {{ operation.function }}({{ profile.call_arguments(operation, receiver) }});
+{{ call_native(operation, receiver, output_width, "JavaScript", owner="token") | trim | indent(4, first=true) }}
 
     if (status != ::polyglue::Status::Ok) {
         return status;
     }
-{% if operation.result.owned_name and not operation.result.interface and not operation.result.stream_element %}
+{% if operation.result.owned_name and not operation.result.interface and not operation.result.stream_element and not operation.result.data_ref %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name | cpp_abi }}, decltype(&{{ release }})> owned(&value, {{ release }});
+{% endif %}
+{% if operation.result.data_ref %}
+
+    // JavaScript adopts the returned DataRef and releases it on release or when the collector drops it.
 {% endif %}
 {% if output_width %}
 {{ write_value(operation.result, "value", "output.data()", 0, "outputValues", owned=true, jni=false) | trim | indent(4, first=true) }}
@@ -216,6 +220,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_{{ operation.function 
 {% endif %}
 #include <emscripten.h>
 #include <memory>
+{% if profile.uses_buffers(plan) %}
+#include <polyglue/data-lease.hpp>
+{% endif %}
 {% if profile.packed_lists(profile.glue) %}
 #include <polyglue/list-views.hpp>
 {% endif %}

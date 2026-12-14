@@ -4,6 +4,8 @@ import { PolyGlueStatus, codeOf, statusOf } from "./polyglue-status.mjs";
 
 export const abiVersion = 5;
 const tokenWidth = 4;
+const providerRelease = "_polyglue_wasm_provider_release";
+const dataRelease = "_polyglue_wasm_data_release";
 const wordBytes = 8;
 const providerFailed = codeOf(PolyGlueStatus.ProviderFailed);
 const statusLast = codeOf(PolyGlueStatus.MissingBinary);
@@ -41,6 +43,15 @@ function unready(language, service, name) {
     return `${service.slice(dot + 1)} is implemented in JavaScript by ${name}, and the app has not imported the generated module of ${module} yet. Import it before native code calls this service, or set the service in its slot`;
 }
 
+// A buffer size or offset is a safe non-negative integer, so it converts to a 64-bit native size exactly.
+function requireSize(value) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+        throw new RangeError("Expected a non-negative safe integer size");
+    }
+
+    return value;
+}
+
 function check(status) {
     if (status !== 0) {
         throw new PolyGlueError(statusOf(status));
@@ -56,7 +67,7 @@ export class WasmBridge {
     #operations = new Map();
     #scopes = [];
     // Every owning token is registered here, so the garbage collector releases its native owner once no proxy or callback references the token. The held value is the token's entry, which never references the token, and the collector cannot report a status.
-    #owners = new FinalizationRegistry((entry) => this.#module._polyglue_wasm_provider_release(...entry.words));
+    #owners = new FinalizationRegistry((entry) => this.#module[entry.releasePoint](...entry.words));
     #nextKey = 1;
 
     // Instantiates the app binary once. Each module checks its own contract on its first call, so the modules of one app share this instance.
@@ -179,6 +190,75 @@ export class WasmBridge {
     // Takes over an owner that a native call returned in its result words.
     adopt(words) {
         return this.#token(words.slice(0, tokenWidth));
+    }
+
+    // Takes over a DataRef owner that native code wrote into call words. The garbage collector releases it when no PolyGlueData references the token.
+    adoptData(words) {
+        return this.#token(words.slice(0, tokenWidth), false, dataRelease);
+    }
+
+    // New zero-filled shared storage in the process runtime.
+    allocateData(size) {
+        const length = requireSize(size);
+
+        return this.#withWords(tokenWidth, (output) => {
+            this.#write(output, new BigUint64Array(tokenWidth));
+            check(this.#module._polyglue_wasm_data_allocate(BigInt(length), output));
+            return this.#token(this.#read(output, tokenWidth), false, dataRelease);
+        });
+    }
+
+    // Copies the bytes into new shared storage through scratch memory, so linear memory holds the only copy native code sees.
+    copyData(bytes) {
+        return this.#withBytes(bytes.length, (address) => {
+            this.#module.HEAPU8.set(bytes, address);
+
+            return this.#withWords(tokenWidth, (output) => {
+                this.#write(output, new BigUint64Array(tokenWidth));
+                check(this.#module._polyglue_wasm_data_copy(address, bytes.length, output));
+                return this.#token(this.#read(output, tokenWidth), false, dataRelease);
+            });
+        });
+    }
+
+    dataSize(token) {
+        const words = this.#find(token).words;
+
+        return this.#withWords(1, (output) => {
+            check(this.#module._polyglue_wasm_data_size(...words, output));
+            return Number(this.#read(output, 1)[0]);
+        });
+    }
+
+    sliceData(token, offset, length) {
+        const words = this.#find(token).words;
+        const start = requireSize(offset);
+        const count = requireSize(length);
+
+        return this.#withWords(tokenWidth, (output) => {
+            this.#write(output, new BigUint64Array(tokenWidth));
+            check(this.#module._polyglue_wasm_data_slice(...words, BigInt(start), BigInt(count), output));
+            return this.#token(this.#read(output, tokenWidth), false, dataRelease);
+        });
+    }
+
+    // An explicit copy of the bytes into a new Uint8Array. A size that changes between the two native calls fails instead of truncating.
+    readData(token) {
+        const size = this.dataSize(token);
+        const words = this.#find(token).words;
+
+        return this.#withBytes(size, (address) => {
+            check(this.#module._polyglue_wasm_data_read(...words, address, size));
+            return this.#module.HEAPU8.slice(address, address + size);
+        });
+    }
+
+    dataCopyCount() {
+        return this.#withWords(2, (output) => {
+            check(this.#module._polyglue_wasm_data_copy_count(output));
+            const [copies, bytes] = this.#read(output, 2);
+            return { copies: Number(copies), bytes: Number(bytes) };
+        });
     }
 
     // Turns an AbortSignal into a native cancellation source for one call. The token words go into the call, and the call releases the source when it or its promise settles. Aborting only requests cancellation and grants no other authority.
@@ -756,13 +836,13 @@ export class WasmBridge {
         return this.#token(this.#read(address, tokenWidth));
     }
 
-    #token(words, borrowed = false) {
+    #token(words, borrowed = false, releasePoint = providerRelease) {
         if (words.length !== tokenWidth || words[3] === 0n) {
             throw new PolyGlueError(PolyGlueStatus.InternalError);
         }
 
         const token = Object.freeze({ release: () => this.#release(token) });
-        const entry = { words, releasing: false, borrowed };
+        const entry = { words, releasing: false, borrowed, releasePoint };
         attachmentsByToken.set(token, this);
         this.#tokens.set(token, entry);
 
@@ -807,7 +887,7 @@ export class WasmBridge {
         entry.releasing = true;
 
         try {
-            const status = this.#module._polyglue_wasm_provider_release(...entry.words);
+            const status = this.#module[entry.releasePoint](...entry.words);
             check(status);
             this.#tokens.delete(token);
             this.#owners.unregister(token);
@@ -918,6 +998,21 @@ export class WasmBridge {
             for (const token of scope) {
                 token.release();
             }
+        }
+    }
+
+    // Scratch bytes for one native call. An empty range still gets a valid address, so native code never sees a null pointer for data it must not read.
+    #withBytes(size, use) {
+        const address = this.#module._malloc(size === 0 ? 1 : size) >>> 0;
+
+        if (address === 0) {
+            throw new PolyGlueError(PolyGlueStatus.ResourceExhausted);
+        }
+
+        try {
+            return use(address);
+        } finally {
+            this.#module._free(address);
         }
     }
 

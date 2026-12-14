@@ -24,6 +24,12 @@ class Values {
         return offset != 0 && offset % alignof(std::uint64_t) == 0 && offset <= memory && size <= memory - offset;
     }
 
+    // A byte range has no alignment, and an empty range may start anywhere.
+    static bool validBytes(std::uint32_t offset, std::uint64_t size) noexcept {
+        const auto memory = emscripten_get_heap_size();
+        return size == 0 || (offset != 0 && offset <= memory && size <= memory - offset);
+    }
+
     static bool readToken(std::uint32_t offset, abi::Token& result) noexcept {
         if (!valid(offset, sizeof(result))) {
             return false;

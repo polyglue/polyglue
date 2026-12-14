@@ -110,6 +110,10 @@ async function verifyStreams(api, keeper) {
             yield new api.TagPage([new api.Tag("rex", 1), new api.Tag("\u00e9t\u00e9", 2)], 2n);
             yield new api.TagPage([], 0n);
         },
+        async *photos() {
+            yield api.PolyGlueData.copyOf(new Uint8Array([7, 8]));
+            yield api.PolyGlueData.allocate(3);
+        },
         async *dogs() {
             for (const name of ["Bo", "Max"]) {
                 yield { name: () => name, legs: () => 4, bark: (times) => "yip".repeat(times) };
@@ -155,7 +159,49 @@ async function verifyStreams(api, keeper) {
     }
 
     check(dogs.map((dog) => `${dog.name()}:${dog.bark(2)}`).join(",") === "Bo:yipyip,Max:yipyip", "A JavaScript stream of interface references reaches C++ and comes back, and each dog answers after its item was read");
+    const photos = [];
+
+    for await (const photo of keeper.relayPhotos(feed)) {
+        photos.push(photo);
+    }
+
+    check(photos.map((photo) => photo.toBytes().join("+")).join(",") === "7+8,0+0+0", "A JavaScript stream of shared buffers reaches C++ and comes back, and each buffer stays readable after its item was read");
     check(keeper.check(feed) === 1 && entries === 1, "A JavaScript feed sees an open token as an open signal, and a cancelled token stops the call before it reaches JavaScript");
+}
+
+// A PolyGlueData lends its bytes to C++ without a copy. C++ keeps its own reference, and a released reference fails as a stale handle.
+function verifyBuffers(api) {
+    const darkroom = api.Darkroom.create();
+    const photo = api.PolyGlueData.copyOf(new Uint8Array([1, 2, 3, 250]));
+    const before = api.PolyGlueData.copyCount();
+    check(photo.size === 4 && darkroom.checksum(photo) === 256, "C++ reads the bytes a PolyGlueData lends");
+    darkroom.invert(photo);
+    check(photo.toBytes().join(",") === "254,253,252,5", "C++ writes the lent bytes in place");
+    check(api.PolyGlueData.copyCount().copies === before.copies, "Lending a buffer to C++ copies nothing");
+    darkroom.keep(photo.slice(1, 2));
+    photo.release();
+    photo.release();
+    let stale = false;
+
+    try {
+        void photo.size;
+    } catch (error) {
+        stale = error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle;
+    }
+
+    check(stale, "A released PolyGlueData fails as a stale handle, and a second release does nothing");
+    check(darkroom.kept().toBytes().join(",") === "253,252", "C++ keeps a slice, which outlives the released photo and returns as a reference to the same storage");
+    const blank = darkroom.blank(3);
+    check(blank.size === 3 && blank.toBytes().every((byte) => byte === 0), "C++ returns new zero-filled storage");
+    let rejected = false;
+
+    try {
+        darkroom.checksum(new Uint8Array(2));
+    } catch (error) {
+        rejected = error instanceof TypeError;
+    }
+
+    check(rejected, "A view parameter takes only a PolyGlueData");
 }
 
 export async function verifyInterop(api) {
@@ -163,5 +209,6 @@ export async function verifyInterop(api) {
     verifyInheritance(api, keeper);
     verifyGenerics(api, keeper);
     await verifyCancellation(api);
+    verifyBuffers(api);
     await verifyStreams(api, keeper);
 }

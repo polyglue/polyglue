@@ -65,6 +65,28 @@ export class PolyGlueDate {
     toString(): string;
 }
 
+/**
+ * A reference to shared native bytes. A call lends them to native code without copying.
+ * The garbage collector releases the reference when nothing uses it, and release() frees a large buffer at once.
+ */
+export class PolyGlueData {
+    private constructor();
+    /** New zero-filled storage of the given size. */
+    static allocate(size: number): PolyGlueData;
+    /** An explicit snapshot of the bytes. The runtime counts it as one copy. */
+    static copyOf(bytes: globalThis.Uint8Array): PolyGlueData;
+    /** The copies the runtime has made since the process started, and their total size in bytes. */
+    static copyCount(): { readonly copies: number; readonly bytes: number };
+    /** The number of bytes. */
+    readonly size: number;
+    /** A reference to a range of the same storage, so the bytes are not copied. */
+    slice(offset: number, length: number): PolyGlueData;
+    /** An explicit copy of the bytes into a new Uint8Array. */
+    toBytes(): globalThis.Uint8Array;
+    /** Releases this reference at once. A second call does nothing. */
+    release(): void;
+}
+
 /** A timestamp is a bigint of UTC microseconds. These conversions never round, so a value finer than a millisecond does not convert to a Date. */
 export class PolyGlueTimestamp {
     private constructor();

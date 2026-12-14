@@ -1152,7 +1152,6 @@ def test_buffers_lower_to_views_and_shared_references(tmp_path):
     [
         ("interface Processor { async keep(data: optional<DataRef>): void; }", "cpp", "Async operations pass DataRef only as a direct parameter or result"),
         ("record Frame { pixels: DataRef; } interface Processor { async load(): Frame; }", "cpp", "Async operations pass DataRef only as a direct parameter or result"),
-        ("interface Processor +cpp { keep(data: DataRef): void; }", "wasm", "Buffers are not implemented for this target yet"),
         ("record Frame { pixels: DataRef; }", "dart", "A DataRef inside a record is not implemented for this target yet"),
     ],
 )

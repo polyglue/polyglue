@@ -72,6 +72,21 @@ def test_wasm_streams_are_async_iterables_backed_by_typed_take_and_offer_exports
     assert "polyglue_token_clear" not in cpp
 
 
+def test_wasm_buffers_lend_polyglue_data_for_one_call_and_adopt_returned_data_refs(tmp_path):
+    js, types, cpp = generate(EXAMPLES / "wasm/advanced/module.yaml", tmp_path / "bundle")
+    invert = cpp.split("polyglue_wasm_invoke_advanced_darkroom_invert(")[1].split("\n}\n")[0]
+    kept = cpp.split("polyglue_wasm_invoke_advanced_darkroom_kept(")[1].split("\n}\n")[0]
+
+    # A view is a scoped lease on the DataRef JavaScript lent, and a returned DataRef is never cleared, because JavaScript adopts it.
+    assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in invert
+    assert "return advanced_darkroom_invert(token, view1, details);" in invert
+    assert "owned(&value" not in kept
+    assert "input.set(lendData(bridge, polyglueArg1), 0);" in js
+    assert "(output, outputValues) => adoptData(bridge, output, 0));" in js
+    assert 'import { PolyGlueData, adoptData, lendData } from "./support/wasm/polyglue-data.mjs";' in js
+    assert "    checksum(photo: PolyGlueData): number;" in types
+
+
 def test_wasm_streams_of_interface_references_lend_offered_items_and_adopt_taken_ones(tmp_path):
     js, _, cpp = generate(module(tmp_path, "interface Hook { run(): void; } interface Feed { hooks(): Stream<Hook>; }"), tmp_path / "bundle")
     producer = js.split("function polyglueProduceDemoStreamHook(")[1].split("\n}\n")[0]
@@ -84,7 +99,15 @@ def test_wasm_streams_of_interface_references_lend_offered_items_and_adopt_taken
     assert "return release;" in producer
 
 
-@pytest.mark.parametrize(("source", "message"), [("interface Feed { photos(): Stream<DataRef>; }", "JavaScript streams of buffers"), ("interface Feed { async values(): int32; } interface Child : Feed { more(): int32; }", "Inheritance of interfaces with async operations is not implemented")])
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ("interface Darkroom +js { checksum(photo: DataView): uint32; }", "JavaScript cannot implement Darkroom.checksum, because receiving a buffer in JavaScript is not implemented"),
+        ("interface Darkroom +cpp { async kept(): DataRef; }", "JavaScript passes buffers only in synchronous operations, and Darkroom.kept is async"),
+        ("interface Darkroom +cpp { kept(): optional<DataRef>; }", "JavaScript passes a DataRef only directly, and Darkroom.kept nests one in another value"),
+        ("interface Feed { async values(): int32; } interface Child : Feed { more(): int32; }", "Inheritance of interfaces with async operations is not implemented"),
+    ],
+)
 def test_wasm_rejects_stream_elements_and_inheritance_it_cannot_carry(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message):
         generate(module(tmp_path, source), tmp_path / "bundle")

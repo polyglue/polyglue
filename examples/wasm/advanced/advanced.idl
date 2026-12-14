@@ -28,6 +28,7 @@ interface Feed +js {
     labels(): Stream<Tag>;
     pages(): Stream<TagPage>;
     dogs(): Stream<Dog>;
+    photos(): Stream<DataRef>;
     aborted(cancellation: CancellationToken): bool;
 }
 
@@ -49,5 +50,16 @@ interface Keeper +cpp {
     relayLabels(feed: Feed): Stream<Tag>;
     relayPages(feed: Feed): Stream<TagPage>;
     relayDogs(feed: Feed): Stream<Dog>;
+    relayPhotos(feed: Feed): Stream<DataRef>;
     check(feed: Feed): int32;
+}
+
+/// C++ edits photos in place. JavaScript lends the bytes of a PolyGlueData for each call, so they are never copied.
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    checksum(photo: DataView): uint32;
+    invert(photo: MutableDataView): void;
+    keep(photo: DataRef): void;
+    kept(): DataRef;
+    blank(size: int32): DataRef;
 }

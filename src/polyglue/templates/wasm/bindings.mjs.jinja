@@ -1,6 +1,7 @@
 {% if plan.has_owned_values %}
 import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% endif %}snapshotBytes{% if plan.lists %}, snapshotValueList{% endif %} } from "./support/wasm/byte-values.mjs";
 {% endif %}
+import { PolyGlueData{% if profile.uses_buffers(plan) %}, adoptData, lendData{% endif %} } from "./support/wasm/polyglue-data.mjs";
 import { PolyGlueDate } from "./support/wasm/polyglue-date.mjs";
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
@@ -15,7 +16,7 @@ import { {{ names | join(", ") }}, polyglueContract as polyglueDependencyContrac
 {% endfor %}
 import { decodeBoolean, decodeFloat, decodeInteger, {% if profile.keyed(plan) %}decodeMap, {% endif %}{% if plan.optionals %}decodeOptional, {% endif %}{% if plan.results %}decodeResult, {% endif %}{% if profile.keyed(plan) %}decodeSet, {% endif %}{% if profile.uses_uuid(plan) %}decodeUuid, {% endif %}encodeFloat{% if profile.uses_uuid(plan) %}, encodeUuid{% endif %}{% if profile.record_lists(plan) %}, requireArray{% endif %}, requireBoolean{% if profile.keyed(plan) %}, requireEntries{% endif %}, requireFloat, requireInteger{% if profile.keyed(plan) %}, requireKeys{% endif %}{% if profile.record_lists(plan) %}, requireList{% endif %}{% if profile.keyed(plan) %}, requireMap{% endif %}, requireObject, requireRecord{% if plan.results %}, requireResult{% endif %}{% if profile.keyed(plan) %}, requireSet{% endif %}{% if profile.uses_uuid(plan) %}, requireUuid{% endif %} } from "./support/wasm/word-values.mjs";
 
-export { PolyGlue, PolyGlueDate, PolyGlueError, PolyGlueStatus, PolyGlueTimestamp, ServiceRegistry };
+export { PolyGlue, PolyGlueData, PolyGlueDate, PolyGlueError, PolyGlueStatus, PolyGlueTimestamp, ServiceRegistry };
 
 {% include "wasm/enums.mjs.jinja" %}
 {% for constant in plan.constants %}

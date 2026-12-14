@@ -121,6 +121,28 @@ class WasmProfile:
         if any(WasmProfile.element(native_type).captures_providers for native_type in WasmProfile.packed(plan)):
             raise SemanticError("NATIVE_UNSUPPORTED", "Lists, sets and maps whose elements hold interface references currently require the C or C++ target", span)
 
+        WasmProfile.validate_buffers(plan, span)
+
+    # JavaScript lends a PolyGlueData to a synchronous native call and adopts a DataRef it returns or streams. A JavaScript implementation would receive a view that must be revoked when its call returns, and an async call would hold the buffer past the call, which are not implemented.
+    @staticmethod
+    def validate_buffers(plan: NativePlan, span: SourceSpan) -> None:
+        for interface in plan.interfaces:
+            for operation in (*interface.operations, *interface.statics):
+                types = (operation.result, *(argument.type for argument in operation.arguments))
+                name = f"{interface.cpp_name}.{operation.cpp_name}"
+
+                if not any(item.buffer or item.captures_buffers for item in types):
+                    continue
+
+                if interface.callback or (interface.implementable_in("js") and operation in interface.operations):
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"JavaScript cannot implement {name}, because receiving a buffer in JavaScript is not implemented. Mark the interface with the language that implements it", span)
+
+                if operation.async_contract:
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"JavaScript passes buffers only in synchronous operations, and {name} is async", span)
+
+                if any(item.captures_buffers and not item.buffer for item in types):
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"JavaScript passes a DataRef only directly, and {name} nests one in another value", span)
+
     # The glue of an importing module carries its own codecs for the composite values of its dependencies, so it sees the layouts of every dependency before its own. C names carry their module prefix, so only a dependency reached twice repeats a layout.
     @staticmethod
     def merge(plan: NativePlan, imports: "Mapping[tuple[str, ...], WasmProfile]") -> NativePlan:
@@ -187,6 +209,11 @@ class WasmProfile:
     def uses_uuid(plan: NativePlan) -> bool:
         return any(native_type.uuid for native_type in plan_types(plan))
 
+    # A bundle imports PolyGlueData, and its glue the data lease, only when one of its types names a buffer.
+    @staticmethod
+    def uses_buffers(plan: NativePlan) -> bool:
+        return any(native_type.buffer for native_type in plan_types(plan))
+
     @staticmethod
     def packed(plan: NativePlan) -> list[NativeType]:
         return WasmProfile.record_lists(plan) + WasmProfile.keyed(plan)
@@ -228,6 +255,9 @@ class WasmProfile:
 
         if native_type.stream_element is not None:
             return f"globalThis.AsyncIterable<{WasmProfile.js_type(native_type.stream_element)}>"
+
+        if native_type.buffer:
+            return "PolyGlueData"
 
         if native_type.boolean:
             return "boolean"
@@ -330,17 +360,6 @@ class WasmProfile:
         return any(argument.type.cancellation for argument in operation.arguments)
 
     @staticmethod
-    def call_arguments(operation: NativeOperation, receiver: bool) -> str:
-        names = ["token"] if receiver else []
-        names += [f"argument{index}" for index in range(1, len(operation.arguments) + 1)]
-
-        if operation.result.c_name != "void":
-            names.append("&value")
-
-        names.append("details")
-        return ", ".join(names)
-
-    @staticmethod
     def validate(native_type: NativeType, value: str) -> str:
         if native_type.optional_payload is not None:
             present = WasmProfile.validate(native_type.optional_payload, value)
@@ -423,6 +442,10 @@ class WasmProfile:
         if native_type.stream_element is not None:
             return f"{words}.set(polyglueProduce{WasmProfile.stream_name(native_type)}(bridge, {value}), {offset})"
 
+        # A buffer lends its owner token for the call, and native code retains it only to keep it.
+        if native_type.buffer:
+            return f"{words}.set(lendData(bridge, {value}), {offset})"
+
         # An AbortSignal becomes a native cancellation source for the call, released when the call or its promise settles.
         if native_type.cancellation:
             return f"{words}.set({exchange}.bridge.cancellation({value}, {exchange}.lent), {offset})"
@@ -502,6 +525,10 @@ class WasmProfile:
         # A JavaScript implementation receives a native callback as a function with the lifetime its parameter declares.
         if native_type.callback:
             return f'polyglueReceive{native_type.cpp_name}({exchange}, {words}, {offset}, "{native_type.lifetime}")'
+
+        # A returned DataRef, and a stream item retained before its event was cleared, belong to JavaScript from here.
+        if native_type.data_ref:
+            return f"adoptData(bridge, {words}, {offset})"
 
         # The exchange decides the ownership: a caller adopts the owner a call returns, and a JavaScript implementation retains an argument native code lends for its call.
         if native_type.interface:
