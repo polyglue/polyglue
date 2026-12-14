@@ -544,6 +544,9 @@ public static class Program
         Expect.True(Bank.Opened() == opened + 1, "Create() opens a new bank");
         Expect.True(await created.SettleAsync(4) == new Amount(400, "BRL"), "A created bank answers an async call");
         Expect.True(await shared.SettleAsync(5) == new Amount(500, "BRL"), "The first shared reference still works");
+        Expect.True(await Bank.AuditAsync(250) == "audited 250", "C# awaits a static async C++ operation");
+        var refused = await Expect.ThrowsAsync<PolyGlueException>(() => Bank.AuditAsync(-1));
+        Expect.True(refused.Status == PolyGlueStatus.InvalidArgument && refused.Message.EndsWith("cents must not be negative", StringComparison.Ordinal), "A failed static async operation keeps its status and message");
     }
 
     private static void VerifyConstants()

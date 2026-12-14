@@ -46,7 +46,6 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-ASYNC_STATIC_TARGETS = {"c", "cpp", "dart", "java", "kotlin", "objc", "python", "swift", "wasm"}
 ASYNC_REFERENCE_TARGETS = {"csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
 # These targets accept an overload only with an explicit target name on it.
@@ -771,9 +770,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         # A target without faithful overloads needs an explicit name on every overload, never a silent numbering.
         if method.name in overloaded and target in NAMED_OVERLOAD_TARGETS and target_name(method.metadata, target) is None:
             raise unsupported(f"Overloaded operation {method.name} needs @{name_namespace(target)}.name on every overload for the {target} target", method.metadata.span)
-
-        if method.static and method.asynchronous and target not in ASYNC_STATIC_TARGETS:
-            raise unsupported("Async static operations are not implemented for this target yet", method.metadata.span)
 
         c_method, cpp_method = naming.names(method.metadata, method.name, method.metadata.span, "async_methods" if method.asynchronous else "methods")
         arguments = lower_fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, naming, parameters=True, results=results)

@@ -328,6 +328,8 @@ interface Bank +cpp {
     static create(): Bank;
     static shared(): Bank;
     static opened(): int32;
+    /// Audits an amount later, or fails when the amount is negative.
+    static async audit(cents: int64): string;
     async settle(delay: int32): Amount;
     async deposit(slip: DataRef): DataRef;
     async close(): void;

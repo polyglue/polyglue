@@ -6023,6 +6023,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: C# awaits async static operations of C++ interfaces as static methods that return a `Task`, checked by `Bank.AuditAsync` in `examples/csharp`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The C# ledger rotates a shift and a relief.
 - **Progress:** 2026-12-14: C# passes variant cases that hold an interface reference or a record that holds one, in both directions. The C# ledger rotates a staffed counter and a booth through C++.
 - **Progress:** 2026-12-14: The native glue now releases the owner tokens a C# implementation transfers for references inside lists in its result, which it leaked before.

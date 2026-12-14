@@ -1308,9 +1308,6 @@ def test_async_static_operations_start_on_the_statics_provider_in_the_process_ru
     assert "inline ::polyglue::Future<::std::string> Weather::forecast(int32_t polyglueArg1) {" in cpp
     assert "::demo::Weather::forecast(::std::move(copied1), ::std::move(completionOwner));" in statics
 
-    with pytest.raises(SemanticError, match="Async static operations are not implemented for this target yet"):
-        compiler.validate("csharp")
-
 
 def test_interface_inheritance_rejects_a_base_from_another_module(tmp_path):
     config = layered_project(tmp_path / "layered", "import domain.Clock; interface Watch : Clock { tick(): void; }")

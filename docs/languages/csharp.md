@@ -326,6 +326,22 @@ var response = await HttpClient.Shared().FetchAsync("https://example.com");
 
 [Program.cs](../../examples/csharp/app/Program.cs) checks `Create()` and `Shared()` on the C++ bank.
 
+A `static async` operation of a C++ interface is a static method that returns a `Task`, so you call it without an instance. It also takes an optional `CancellationToken`.
+
+📄 **IDL · Describe a Bank That Audits Later**
+
+```idl
+interface Bank +cpp {
+    static async audit(cents: int64): string;
+}
+```
+
+🟪 **C# · Audit an Amount**
+
+```csharp
+var report = await Bank.AuditAsync(250);
+```
+
 ### ⏳ Implement Async Operations in C#
 
 A C# class implements an async operation with a method that returns a `Task`. Its last parameter is a `CancellationToken`, which is cancelled when the caller cancels the call. When the IDL declares a `CancellationToken` parameter, the method receives that token instead.
@@ -631,7 +647,6 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- Async `static` operations.
 - Interface references inside the values of async operations. An async operation takes and returns an interface reference only directly.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
 - Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.

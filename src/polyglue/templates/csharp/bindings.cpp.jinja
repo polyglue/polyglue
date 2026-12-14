@@ -152,12 +152,13 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 {% set output_slots = profile.layout.byte_slots(operation.result) %}
 {% set receiver = operation in interface.operations %}
 {% if operation.async_contract %}
-extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_start_{{ operation.function }}(const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, polyglue_token* pending) {
-    if (owner == nullptr || pending == nullptr{% if input_width %} || arguments == nullptr{% endif %} || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_start_{{ operation.function }}({% if receiver %}const polyglue_token* owner, {% endif %}const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, polyglue_token* pending) {
+    if ({% if receiver %}owner == nullptr || {% endif %}pending == nullptr{% if input_width %} || arguments == nullptr{% endif %} || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
         return ::polyglue::Status::InvalidArgument;
     }
 
 {{ decode_arguments(operation, profile, packed_lists=packed) }}
+{% if receiver %}
     ::polyglue::abi::Token context{};
     const auto runtime = polyglue_runtime_context(&context);
 
@@ -166,6 +167,10 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
     }
 
     return {{ operation.function }}(context, *owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, pending);
+{% else %}
+    // A static operation starts on its statics provider in the context of the process runtime.
+    return {{ operation.function }}({% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}pending);
+{% endif %}
 }
 
 // Hands the settled result to C#, which decodes it while the words and byte values live. A failure also returns the details its provider published.

@@ -435,3 +435,13 @@ std::shared_ptr<app::ledger::Bank> app::ledger::Bank::shared() {
 int32_t app::ledger::Bank::opened() {
     return CppBank::opened();
 }
+
+// Audits the amount and finishes the operation, or fails it with a message the caller receives.
+void app::ledger::Bank::audit(int64_t cents, polyglue::Completion<std::string> completion) {
+    if (cents < 0) {
+        (void)completion.fail(polyglue::Status::InvalidArgument, "cents must not be negative");
+        return;
+    }
+
+    (void)completion.complete("audited " + std::to_string(cents));
+}

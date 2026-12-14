@@ -16,7 +16,7 @@
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
             {{ profile.encode(arg.type, profile.escape(arg.cpp_name), "call.Input", offset | string, "call.InputValues") }}
 {% endfor %}
-            status = PolyGlueNative.{{ profile.native_name(operation, "Start") }}(call.Lease(owner), call.Input, call.InputValues, operation.Pending);
+            status = PolyGlueNative.{{ profile.native_name(operation, "Start") }}({% if receiver %}call.Lease(owner), {% endif %}call.Input, call.InputValues, operation.Pending);
 {% if profile.declared_token(operation) %}
 
             if (status == (uint)PolyGlueStatus.Ok)
