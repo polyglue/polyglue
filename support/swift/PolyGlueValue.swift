@@ -46,6 +46,40 @@ extension PolyGlueSupport {
             return Foundation.Data(bytes: address, count: bytes.count)
         }
 
+        // A Swift implementation receives the bytes of a view it was lent as its own Data, so nothing it keeps can outlive the caller's bytes.
+        package static func buffer(_ view: polyglue_bytes_view) throws -> Foundation.Data {
+            try buffer(view.data, Swift.Int(view.size))
+        }
+
+        package static func buffer(_ view: polyglue_mutable_bytes_view) throws -> Foundation.Data {
+            try buffer(view.data, Swift.Int(view.size))
+        }
+
+        // Copies the Data a Swift implementation changed back into the caller's mutable view. A view keeps its size, so a different count fails.
+        package static func writeBack(_ value: Foundation.Data, into view: polyglue_mutable_bytes_view) throws {
+            guard value.count == Swift.Int(view.size) else {
+                throw PolyGlueRuntimeError(.invalidArgument)
+            }
+
+            guard let target = view.data, !value.isEmpty else {
+                return
+            }
+
+            value.copyBytes(to: target, count: value.count)
+        }
+
+        private static func buffer(_ address: Swift.UnsafePointer<Swift.UInt8>?, _ count: Swift.Int) throws -> Foundation.Data {
+            guard count > 0 else {
+                return Foundation.Data()
+            }
+
+            guard let address else {
+                throw PolyGlueRuntimeError(.invalidArgument)
+            }
+
+            return Foundation.Data(bytes: address, count: count)
+        }
+
         package static func text(_ owner: polyglue_token) throws -> Swift.String {
             try read(owner, kind: POLYGLUE_VALUE_UTF8) { cookie, view in
                 PolyGlueSupport.Values.write(cookie, reading: view, decode: PolyGlueSupport.Values.text)

@@ -73,6 +73,14 @@ variant Entry {
     Plus: optional<Guest>;
 }
 
+/// A Swift retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
+interface Retoucher +swift {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+}
+
 interface Attendee +cpp +swift {
     heard(reply: Reply, day: date): int32;
     seat(entry: Entry): Entry;
@@ -100,6 +108,7 @@ interface Timeline +cpp {
     invite(name: string): Guest;
     admit(entry: Entry): Entry;
     usher(attendee: Attendee): string;
+    retouch(retoucher: Retoucher): string;
 }
 
 interface Planner +cpp {

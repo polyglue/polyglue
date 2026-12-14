@@ -79,8 +79,8 @@ def test_kotlin_views_lend_a_data_ref_under_a_scoped_lease_in_the_jni_glue(tmp_p
 @pytest.mark.parametrize(
     ("target", "source", "message"),
     [
-        ("swift", "interface Sink { take(data: DataView): void; }", "Swift implementations of operations with buffers are not implemented"),
-        ("swift", "callback Visit(data: DataRef): void; interface Walker +cpp { walk(visit: Visit): void; }", "Swift implementations of operations with buffers are not implemented: Visit"),
+        ("swift", "callback Visit(data: DataRef): void; interface Walker +cpp { walk(visit: Visit): void; }", "Swift closures and async implementations of operations with buffers are not implemented: Visit"),
+        ("swift", "interface Sink +swift { async take(data: DataRef): void; }", "Swift closures and async implementations of operations with buffers are not implemented: Sink"),
         ("swift", "interface Keeper +cpp { keep(data: optional<DataRef>): void; }", "Swift optionals, results and collections that hold a DataRef are not implemented"),
         ("objc", "interface Sink { take(data: DataView): void; }", "Objective-C implementations of operations with buffers are not implemented"),
         ("objc", "interface Keeper +cpp { keep(data: list<DataRef>): void; }", "Objective-C optionals, results and collections that hold a DataRef are not implemented"),

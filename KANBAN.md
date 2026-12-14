@@ -3534,6 +3534,7 @@ Swift and Kotlin generate a typed `register`, `get` and `contains` per interface
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** 2026-12-14: synchronous Swift implementations receive buffers: a view as `Data`, a mutable view as `inout Data` copied back on return and a `DataRef` as a retained `PolyGlueData`, run by the `Retoucher` of `examples/apple/timeline`.
 - **Progress:** 2026-12-14: JS/TS implementations receive buffers the same way, with a dispatch-scoped borrow for views, checked by the `Retoucher` of `examples/wasm/advanced` in the WASM workflow.
 - **Progress:** 2026-12-14: Dart Native implementations receive buffers the same way, proven by the `Retoucher` of `examples/dart/buffers`.
 - **Progress:** 2026-12-14: Python implementations receive buffers. A view is a borrowed `PolyGlueData` over a runtime loan that goes stale when the call returns, a `DataRef` argument is retained and a returned `DataRef` is transferred. Proven by the `Retoucher` of `examples/python`.

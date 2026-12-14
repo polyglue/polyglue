@@ -198,6 +198,12 @@ struct TimelineCheck {
 
         let ushered = try timeline.usher(attendee: attendee)
         precondition(ushered == "Rui:3")
+
+        let retoucher = SwiftRetoucher()
+        let retouched = try timeline.retouch(retoucher: retoucher)
+        precondition(retouched == "6:111213:78", "A Swift implementation reads and writes lent views and hands C++ a DataRef")
+        let pinned = try retoucher.pinned.withLock { try $0?.bytes() }
+        precondition(pinned == Foundation.Data([11, 12, 13]), "A Swift implementation keeps a DataRef after its call")
     }
 
     static func isCount(_ reply: Reply, _ expected: Int32) -> Bool {

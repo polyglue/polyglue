@@ -247,7 +247,7 @@ jobs:
           cmake -S examples/apple/timeline/cpp -B "$work/timeline-native" -DPOLYGLUE_GENERATED_DIR="$work/timeline-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/timeline-native" --parallel --target timeline-core
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/timeline/swift/TimelineCheck.swift "$work/modules/libTimeline.a" "$work/modules/libPolyGlue.a" "$work/timeline-native/libtimeline-core.a" "$work/timeline-native/support/libpolyglue-runtime.a" -lc++ -o "$work/timeline"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/timeline/swift/TimelineCheck.swift examples/apple/timeline/swift/SwiftRetoucher.swift "$work/modules/libTimeline.a" "$work/modules/libPolyGlue.a" "$work/timeline-native/libtimeline-core.a" "$work/timeline-native/support/libpolyglue-runtime.a" -lc++ -o "$work/timeline"
           "$work/timeline" | grep -Fq "Swift timeline passed"
           TZ=America/Sao_Paulo "$work/timeline" | grep -Fq "Swift timeline passed"
 

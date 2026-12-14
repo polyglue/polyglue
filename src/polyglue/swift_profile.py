@@ -113,10 +113,10 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
         name = min(names & RESERVED_TYPES)
         raise SemanticError("SWIFT_NAME_COLLISION", f"Swift type conflicts with the native support module: {name}", span)
 
-    # Swift passes buffers to native code. Receiving a borrowed view in a Swift implementation or closure needs a revocable view, which is not implemented yet, and collections of owners are not either.
+    # A Swift implementation receives a view as its own Data and a DataRef as a retained PolyGlueData in a synchronous call. A Swift closure or async implementation that receives buffers is not implemented, and collections of owners are not either.
     for interface in plan.interfaces:
-        if interface.implementable_in("swift") and any(swift_buffers(operation) for operation in interface.operations):
-            raise SemanticError("NATIVE_UNSUPPORTED", f"Swift implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
+        if interface.implementable_in("swift") and any(swift_buffers(operation) and (interface.callback or operation.async_contract) for operation in interface.operations):
+            raise SemanticError("NATIVE_UNSUPPORTED", f"Swift closures and async implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
 
     nested = (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)
 

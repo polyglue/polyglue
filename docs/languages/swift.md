@@ -788,13 +788,52 @@ let copy = try gray.bytes()
 
 `PolyGlueData.copy(_:)` makes a snapshot of your `Data`, and `bytes()` copies the native bytes back into new `Data`. `withUnsafeBytes` and `withUnsafeMutableBytes` read or write in place while a lease pins the bytes, so the pointer is only valid inside the closure. `PolyGlueData.copyCount()` reports the copies the runtime made, which [examples/camera](../../examples/camera) and [examples/http](../../examples/http) check exactly. A Swift caller can also hold an interface with async operations that Swift only calls, such as the HTTP client the C++ factory returns.
 
+A Swift implementation receives buffers too. A `DataView` arrives as its own `Data`, so nothing you keep can outlive the caller's bytes. A `MutableDataView` arrives as `inout Data`, and the bytes you leave in it go back to the caller when your function returns. Keep its size, because a different size fails the call. A `DataRef` arrives as your own `PolyGlueData`, so you can keep it, and a `PolyGlueData` you return goes to C++ without a copy.
+
+📄 **IDL · Describe a Retoucher Written in Swift**
+
+```idl
+interface Retoucher +swift {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+}
+```
+
+🍎 **Swift · Retouch the Photo C++ Lends**
+
+```swift
+final class SwiftRetoucher: Retoucher, Sendable {
+    let pinned = Mutex<PolyGlueData?>(nil)
+
+    func measure(photo: Foundation.Data) throws -> Swift.UInt32 {
+        photo.reduce(0) { $0 + Swift.UInt32($1) }
+    }
+
+    func brighten(photo: inout Foundation.Data) throws {
+        photo = Foundation.Data(photo.map { $0 + 10 })
+    }
+
+    func pin(photo: PolyGlueData) throws {
+        pinned.withLock { $0 = photo }
+    }
+
+    func print(size: Swift.Int32) throws -> PolyGlueData {
+        try PolyGlueData.copy(Foundation.Data((0..<Swift.UInt8(size)).map { 7 + $0 }))
+    }
+}
+```
+
+This comes from [SwiftRetoucher.swift](../../examples/apple/timeline/swift/SwiftRetoucher.swift).
+
 ## Not available yet
 
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - Interfaces inside the values of async operations, and overloads across inheritance
 - Generic records owned by another module
-- Swift implementations and closures that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`
+- Swift closures and async implementations that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
 - Inheriting an interface with async operations or an interface of another module

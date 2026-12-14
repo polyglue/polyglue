@@ -6,7 +6,9 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <polyglue/data-ref.hpp>
 #include <set>
+#include <span>
 #include <string>
 #include <variant>
 #include <vector>
@@ -114,6 +116,23 @@ class CppTimeline final : public Timeline {
         const auto seated = attendee->seat(Entry{Entry::Invited{std::make_shared<CppGuest>("Rui")}});
         const auto* pass = std::get_if<Entry::Seated>(&seated.value);
         return pass == nullptr ? "" : pass->value.guest->name() + ":" + std::to_string(pass->value.seat);
+    }
+
+    // Lends a Swift retoucher views of a photo, pins a shared photo with it and reads the photo it prints, so buffers reach a Swift implementation and come back.
+    std::string retouch(std::shared_ptr<Retoucher> retoucher) override {
+        std::vector<std::uint8_t> photo{1, 2, 3};
+        const auto measured = retoucher->measure(photo);
+        retoucher->brighten(photo);
+        retoucher->pin(polyglue::DataRef::copy(photo));
+        std::string printed;
+        // clang-format off
+        retoucher->print(2).read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                printed += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        return std::to_string(measured) + ":" + std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":" + printed;
     }
 
     int32_t notify(std::shared_ptr<Attendee> attendee, Reply reply) override {

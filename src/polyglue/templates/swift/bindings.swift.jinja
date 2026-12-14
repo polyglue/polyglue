@@ -6,8 +6,8 @@
 {% if type.data_ref %}{{ value }}.borrow(){% elif type.scoped_view %}polyglueView{{ index }}{% elif type.cancellation %}{{ value }}.borrow(){% elif type.interface and not nested %}polyglueLent{{ index }}.borrow(){% elif type.owned_name %}polyglueView{{ index }}{% elif type.temporal %}{{ value }}.{{ temporal_fields[type.temporal] }}{% elif type.uuid %}polyglue_uuid(bytes: {{ value }}.uuid){% elif type.record %}polyglueToNative({{ value }}){% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro from_c(type, value, retained=false) -%}
-{% if type.c_name in throwing_types or type.value_kind or (type.interface and (retained or type.interface in descendants) and not type.callback) or type.lifetime == "retained" or type.cancellation or (type.data_ref and retained) %}try {% endif -%}
-{% if type.data_ref %}PolyGlueData({{ "retaining" if retained else "taking" }}: {{ value }}){% elif type.cancellation %}PolyGlueCancellationToken(retaining: {{ value }}){% elif type.stream %}PolyGlueStream(source: {{ value }}, take: polyglueTake_{{ type.stream }}){% elif type.callback %}polyglue_swift_{{ "retained" if type.lifetime == "retained" else "scoped" }}_{{ type.interface }}({{ value }}){% elif type.interface in descendants %}polyglueAdopt_{{ type.interface }}(PolyGlueSupport.Provider({{ "retaining" if retained else "taking" }}: {{ value }})){% elif type.interface %}{{ (type | swift_type) if type.cpp_name in call_only else "polyglue_swift_" ~ type.interface ~ "_Proxy" }}(provider: PolyGlueSupport.Provider({{ "retaining" if retained else "taking" }}: {{ value }})){% elif type.temporal %}{{ type | swift_type }}({{ temporal_fields[type.temporal] }}: {{ value }}){% elif type.uuid %}Foundation.UUID(uuid: {{ value }}.bytes){% elif type.array_element or type.list_element or type.record_element or type.set_key %}polyglueFromNative_{{ type.c_name }}({{ value }}){% elif type.value_kind %}PolyGlueSupport.Values.{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record or type.nominal or type.result_arguments or type.optional_payload %}polyglueFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
+{% if type.c_name in throwing_types or type.value_kind or (type.interface and (retained or type.interface in descendants) and not type.callback) or type.lifetime == "retained" or type.cancellation or (type.data_ref and retained) or type.scoped_view %}try {% endif -%}
+{% if type.scoped_view %}PolyGlueSupport.Values.buffer({{ value }}){% elif type.data_ref %}PolyGlueData({{ "retaining" if retained else "taking" }}: {{ value }}){% elif type.cancellation %}PolyGlueCancellationToken(retaining: {{ value }}){% elif type.stream %}PolyGlueStream(source: {{ value }}, take: polyglueTake_{{ type.stream }}){% elif type.callback %}polyglue_swift_{{ "retained" if type.lifetime == "retained" else "scoped" }}_{{ type.interface }}({{ value }}){% elif type.interface in descendants %}polyglueAdopt_{{ type.interface }}(PolyGlueSupport.Provider({{ "retaining" if retained else "taking" }}: {{ value }})){% elif type.interface %}{{ (type | swift_type) if type.cpp_name in call_only else "polyglue_swift_" ~ type.interface ~ "_Proxy" }}(provider: PolyGlueSupport.Provider({{ "retaining" if retained else "taking" }}: {{ value }})){% elif type.temporal %}{{ type | swift_type }}({{ temporal_fields[type.temporal] }}: {{ value }}){% elif type.uuid %}Foundation.UUID(uuid: {{ value }}.bytes){% elif type.array_element or type.list_element or type.record_element or type.set_key %}polyglueFromNative_{{ type.c_name }}({{ value }}){% elif type.value_kind %}PolyGlueSupport.Values.{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record or type.nominal or type.result_arguments or type.optional_payload %}polyglueFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro with_view(type, value) -%}
 {{ "polyglueWithLent" if type.interface else "PolyGlueSupport.Values.withMutableView" if type.buffer == "mutable" else "polyglueWithNative" if type.record or type.result_arguments or type.optional_payload or type.array_element or type.list_element or type.record_element or type.set_key else "PolyGlueSupport.Values.withView" }}({{ "&" if type.buffer == "mutable" }}{{ value }})
@@ -111,6 +111,9 @@ package func polyglueAdopt_{{ interface.c_name }}(_ provider: PolyGlueSupport.Pr
     return {{ construct(interface) }}
 }
 {% endmacro %}
+{% macro provided_call(op) -%}
+provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_argument }}{% if arg.type.buffer == "mutable" %}&polyglueBuffer{{ loop.index }}{% else %}{{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
+{%- endmacro %}
 {% macro sync_thunk(interface, op, name) %}
 package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}{% if op.result.owned_name %}, _ submit: {{ op.function }}_submit?, _ resultCookie: Swift.UnsafeMutableRawPointer?{% elif op.result.c_name != "void" %}, _ result: Swift.UnsafeMutablePointer<{{ c_type(op.result) }}>?{% endif %}, _ details: Swift.UnsafeMutablePointer<Swift.OpaquePointer?>?) -> polyglue_status {
     guard let cookie{% if op.result.owned_name %}, let submit, let resultCookie{% elif op.result.c_name != "void" %}, let result{% endif %} else {
@@ -126,8 +129,15 @@ package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op
 {% endif %}
 
     do {
+{% for arg in op.arguments if arg.type.buffer == "mutable" %}
+        // A Swift implementation edits its own copy of the lent bytes, which goes back into the caller's view when it returns.
+        var polyglueBuffer{{ op.arguments.index(arg) + 1 }} = try PolyGlueSupport.Values.buffer(arg{{ op.arguments.index(arg) + 1 }})
+{% endfor %}
 {% if op.result.c_name != "void" %}
-        let value = try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_argument }}{{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
+        let value = try {{ provided_call(op) }}
+{% for arg in op.arguments if arg.type.buffer == "mutable" %}
+        try PolyGlueSupport.Values.writeBack(polyglueBuffer{{ op.arguments.index(arg) + 1 }}, into: arg{{ op.arguments.index(arg) + 1 }})
+{% endfor %}
 {% if op.result.interface %}
         // The lent reference stays alive until the caller has retained the result during submit.
         let lent = try polyglueLend(value)
@@ -142,6 +152,9 @@ package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op
         }
 
         return status
+{% elif op.result.data_ref %}
+        // The caller retains the shared bytes it keeps during submit, so the Swift reference is lent.
+        return submit(resultCookie, value.borrow())
 {% elif op.result.owned_name %}
         return {% if op.result.captures_list or op.result.captures_providers %}try {% endif %}{{ with_view(op.result, "value") }} { native in
             submit(resultCookie, native)
@@ -151,7 +164,10 @@ package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op
         return POLYGLUE_OK
 {% endif %}
 {% else %}
-        try provider.{{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_argument }}{{ from_c(arg.type, "arg" ~ loop.index, retained=true) }}{% if not loop.last %}, {% endif %}{% endfor %})
+        try {{ provided_call(op) }}
+{% for arg in op.arguments if arg.type.buffer == "mutable" %}
+        try PolyGlueSupport.Values.writeBack(polyglueBuffer{{ op.arguments.index(arg) + 1 }}, into: arg{{ op.arguments.index(arg) + 1 }})
+{% endfor %}
         return POLYGLUE_OK
 {% endif %}
     } catch {
