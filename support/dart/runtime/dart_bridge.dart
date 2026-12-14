@@ -244,6 +244,12 @@ final class DartBridge {
     return _own(_newToken((output) => _retain(words.cast<PolyGlueToken>(), output)));
   }
 
+  /// Retains a new owner token for the reference another owner holds, so a Dart implementation hands native code its own token and keeps using the reference.
+  ProviderOwner retainCopy(ProviderOwner owner) {
+    _checkOwner(owner);
+    return owner._borrow((_, token) => _own(_newToken((output) => _retain(token, output))));
+  }
+
   /// Writes the token of an owner into the result words of a Dart implementation and hands it to native code, which releases it after delivering the result.
   void transferOwner(ProviderOwner owner, Pointer<Uint64> words) {
     _checkOwner(owner);

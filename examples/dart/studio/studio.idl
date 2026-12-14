@@ -34,6 +34,17 @@ interface Sorter +dart {
     flip(shape: Shape, day: date): Shape;
 }
 
+/// A brush that only C++ makes.
+interface Brush +cpp {
+    stroke(): string;
+}
+
+/// Keeps the brush C++ hands it and returns it on every call, so a Dart implementation returns the same C++ reference more than once.
+interface Caddy +dart {
+    keep(brush: Brush): Brush;
+    again(): Brush;
+}
+
 /// A palette that Dart implements. The IDL names its class, so the generated code creates it on the isolate that first used this module, the first time C++ calls its service.
 @dart.implementation("DartPalette")
 interface Palette +dart {
@@ -63,4 +74,5 @@ interface Studio +cpp {
     sortWith(sorter: Sorter, tags: list<Tag>): list<Tag>;
     flipWith(sorter: Sorter, shape: Shape): Shape;
     plan(agenda: Agenda): Agenda;
+    carry(caddy: Caddy): string;
 }

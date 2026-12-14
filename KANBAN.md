@@ -5852,6 +5852,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: A Dart implementation that returns a proxy now retains a new owner, so returning the same C++ reference more than once no longer fails with `StaleHandle`, and the Dart object keeps using it. The `studio` example proves it with a caddy that returns one C++ brush three times.
 
 #### Description
 

@@ -13,6 +13,7 @@
 #include <variant>
 #include <vector>
 
+#include "cpp-brush.hpp"
 #include "studio.hpp"
 
 namespace app::studio {
@@ -104,6 +105,14 @@ class CppStudio final : public Studio {
     Shape flipWith(std::shared_ptr<Sorter> sorter, Shape shape) override {
         const std::chrono::year_month_day leapDay{std::chrono::year{2024}, std::chrono::February, std::chrono::day{29}};
         return sorter->flip(std::move(shape), leapDay);
+    }
+
+    // A Dart caddy keeps a C++ brush and returns it three times, and each returned reference still reaches the brush.
+    std::string carry(std::shared_ptr<Caddy> caddy) override {
+        const auto kept = caddy->keep(std::make_shared<CppBrush>());
+        const auto first = caddy->again();
+        const auto second = caddy->again();
+        return kept->stroke() + " " + first->stroke() + " " + second->stroke();
     }
 
    private:

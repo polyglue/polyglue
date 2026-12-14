@@ -170,10 +170,11 @@ DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
 {% endfor %}
 {% if not interface.pure_static and (not interface.has_async or call_only) %}
 
-/// Writes a reference of {{ interface.cpp_name }} into call words. A caller lends it for the call, and a Dart implementation hands native code an owner for its result, so a returned proxy hands its reference over.
+/// Writes a reference of {{ interface.cpp_name }} into call words. A caller lends it for the call, and a Dart implementation hands native code an owner for its result, so a returned proxy retains a new reference and stays usable.
 void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {
 {% if call_only %}
-    final owner = (value as NativeReference).nativeOwner;
+    final proxyOwner = (value as NativeReference).nativeOwner;
+    final owner = exchange.implementation ? exchange.bridge.retainCopy(proxyOwner) : proxyOwner;
 
     if (!exchange.implementation) {
         exchange.held.add(owner);
@@ -182,7 +183,7 @@ void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interfa
     final ProviderOwner owner;
 
     if (value case final NativeReference reference) {
-        owner = reference.nativeOwner;
+        owner = exchange.implementation ? exchange.bridge.retainCopy(reference.nativeOwner) : reference.nativeOwner;
 
         if (!exchange.implementation) {
             exchange.held.add(owner);

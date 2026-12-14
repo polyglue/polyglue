@@ -18,6 +18,20 @@ bool throws<E extends Object>(void Function() change) {
   }
 }
 
+// Keeps the C++ brush it receives and returns it on every call, so C++ proves a Dart implementation can return one reference many times and keep using it.
+final class DartCaddy implements Caddy {
+  Brush? stored;
+
+  @override
+  Brush keep(Brush brush) {
+    stored = brush;
+    return brush;
+  }
+
+  @override
+  Brush again() => stored ?? (throw StateError('No brush was kept'));
+}
+
 // Sorts tags by weight and turns each shape into another case, so C++ can prove Dart received and returned lists of records and variants.
 final class DartSorter implements Sorter {
   @override
@@ -168,6 +182,9 @@ Future<void> main() async {
     check(sorted.map((tag) => tag.label).join(',') == 'light,middle,heavy', 'C++ passes a list of records to a Dart implementation and receives its list');
     check(studio.flipWith(DartSorter(), ShapeLabel('abc')) == ShapeCircle(Tag('abc', 3)), 'C++ passes a variant and a date to Dart and receives a variant');
     check(studio.flipWith(DartSorter(), const ShapeEmpty()) == const ShapeEmpty(), 'A case without payload crosses both ways');
+
+    final caddy = DartCaddy();
+    check(studio.carry(caddy) == 'swish swish swish' && caddy.again().stroke() == 'swish', 'A Dart implementation returns the same C++ reference three times and keeps using it');
   } finally {
     await PolyGlue.close();
   }
