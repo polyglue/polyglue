@@ -106,6 +106,44 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_data_read(std::uin
     // clang-format on
 }
 
+// Copies bytes JavaScript placed in scratch memory into the shared bytes at an offset under a write lease. Bytes past the end fail instead of being cut.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_data_write(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket, std::uint64_t offset, std::uint32_t source, std::uint32_t length) {
+    if (!wasm::Values::validBytes(source, length)) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    // clang-format off
+    return polyglue::detail::DataLease::write({{originLow, originHigh}, context, ticket}, [offset, source, length](polyglue::abi::MutableBytesView view) noexcept -> polyglue::Status {
+        if (offset > view.size || length > view.size - offset) {
+            return polyglue::Status::InvalidArgument;
+        }
+
+        if (length != 0) {
+            std::memcpy(view.data + offset, reinterpret_cast<const void*>(source), length);
+        }
+
+        return polyglue::Status::Ok;
+    });
+    // clang-format on
+}
+
+// A new reference to the same storage, so a JavaScript implementation keeps a DataRef its caller lent, or hands one to its caller.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_data_retain(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket, std::uint32_t output) {
+    polyglue::abi::Token retained{};
+
+    if (!wasm::Values::valid(output, sizeof(polyglue::abi::Token))) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    const auto status = polyglue_data_retain({{originLow, originHigh}, context, ticket}, &retained);
+
+    if (status == polyglue::Status::Ok) {
+        wasm::Values::writeToken(output, retained);
+    }
+
+    return status;
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_data_release(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket) {
     return polyglue_data_release({{originLow, originHigh}, context, ticket});
 }

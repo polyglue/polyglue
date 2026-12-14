@@ -1,7 +1,7 @@
 {% if plan.has_owned_values %}
 import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% endif %}snapshotBytes{% if plan.lists %}, snapshotValueList{% endif %} } from "./support/wasm/byte-values.mjs";
 {% endif %}
-import { PolyGlueData{% if profile.uses_buffers(plan) %}, adoptData, lendData{% endif %} } from "./support/wasm/polyglue-data.mjs";
+import { PolyGlueData{% if profile.uses_buffers(plan) %}, adoptData, borrowData, lendData, retainData, transferData{% endif %} } from "./support/wasm/polyglue-data.mjs";
 import { PolyGlueDate } from "./support/wasm/polyglue-date.mjs";
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
@@ -240,10 +240,10 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
             return new globalThis.BigUint64Array();
 {% else %}
 {% set body %}
-const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
+const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.c_name != "void" %}
 const output = new globalThis.BigUint64Array({{ profile.layout.width(operation.result) }});
-{{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
+{{ profile.hand_back(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
 return output;
 {% else %}
 // A void operation ignores the returned value, as TypeScript allows, but a provider must not answer asynchronously.

@@ -253,6 +253,26 @@ export class WasmBridge {
         });
     }
 
+    // Copies the bytes into the shared storage at an offset through scratch memory.
+    writeData(token, offset, bytes) {
+        const words = this.#find(token).words;
+        const start = requireSize(offset);
+
+        this.#withBytes(bytes.length, (address) => {
+            this.#module.HEAPU8.set(bytes, address);
+            check(this.#module._polyglue_wasm_data_write(...words, BigInt(start), address, bytes.length));
+        });
+    }
+
+    // A new owner of the DataRef in the given words, so a JavaScript implementation keeps one its caller lent, or hands one to its caller.
+    retainData(words) {
+        return this.#withWords(tokenWidth, (output) => {
+            this.#write(output, new BigUint64Array(tokenWidth));
+            check(this.#module._polyglue_wasm_data_retain(...words.slice(0, tokenWidth), output));
+            return this.#token(this.#read(output, tokenWidth), false, dataRelease);
+        });
+    }
+
     dataCopyCount() {
         return this.#withWords(2, (output) => {
             check(this.#module._polyglue_wasm_data_copy_count(output));

@@ -83,6 +83,8 @@ export class PolyGlueData {
     slice(offset: number, length: number): PolyGlueData;
     /** An explicit copy of the bytes into a new Uint8Array. */
     toBytes(): globalThis.Uint8Array;
+    /** Copies the bytes into the storage at an offset. Bytes past the end throw InvalidArgument, and bytes another owner also holds are read-only and throw InvalidState. */
+    write(bytes: globalThis.Uint8Array, offset?: number): void;
     /** Releases this reference at once. A second call does nothing. */
     release(): void;
 }

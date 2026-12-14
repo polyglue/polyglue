@@ -119,7 +119,7 @@ class WasmProfile:
 
         WasmProfile.validate_buffers(plan, span)
 
-    # JavaScript lends a PolyGlueData to a synchronous native call and adopts a DataRef it returns or streams. A JavaScript implementation would receive a view that must be revoked when its call returns, and an async call would hold the buffer past the call, which are not implemented.
+    # JavaScript passes buffers directly in synchronous calls in both directions. A JavaScript implementation borrows a view for its call and keeps a DataRef it receives, and an async call would hold the buffer past the call, which is not implemented.
     @staticmethod
     def validate_buffers(plan: NativePlan, span: SourceSpan) -> None:
         for interface in plan.interfaces:
@@ -130,8 +130,8 @@ class WasmProfile:
                 if not any(item.buffer or item.captures_buffers for item in types):
                     continue
 
-                if interface.callback or (interface.implementable_in("js") and operation in interface.operations):
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"JavaScript cannot implement {name}, because receiving a buffer in JavaScript is not implemented. Mark the interface with the language that implements it", span)
+                if interface.callback:
+                    raise SemanticError("NATIVE_UNSUPPORTED", f"JavaScript callbacks that receive buffers, as {name} does, are not implemented", span)
 
                 if operation.async_contract:
                     raise SemanticError("NATIVE_UNSUPPORTED", f"JavaScript passes buffers only in synchronous operations, and {name} is async", span)
@@ -413,6 +413,23 @@ class WasmProfile:
 
         width, signed = TYPES[native_type.c_name]
         return f"requireInteger({value}, {width}, {signed})"
+
+    # A JavaScript implementation borrows a view for its call and retains a DataRef its caller lent, so it may keep the DataRef.
+    def receive(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+        if native_type.data_ref:
+            return f"retainData(bridge, {words}, {offset})"
+
+        if native_type.buffer:
+            return f"borrowData(bridge, {words}, {offset})"
+
+        return self.decode(native_type, words, offset, references)
+
+    # A DataRef a JavaScript implementation returns hands its native caller a new reference.
+    def hand_back(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
+        if native_type.data_ref:
+            return f"{words}.set(transferData(bridge, {value}), {offset});"
+
+        return self.encode(native_type, value, words, offset, references, invalid)
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
         if native_type.result_arguments:

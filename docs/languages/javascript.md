@@ -953,6 +953,39 @@ console.log(darkroom.kept().toBytes());
 - A view only exists during its call. C++ that keeps a `DataRef` holds its own reference, so the bytes stay alive after you release yours.
 - The garbage collector releases a `PolyGlueData` you no longer use. Call `release()` to free a large buffer at once. A second `release()` does nothing, and a later use throws `PolyGlueStatus.StaleHandle`.
 - A stream of `DataRef` items gives each item as its own `PolyGlueData`, and a JavaScript stream can yield them too.
+- `write(bytes, offset)` copies a `Uint8Array` into the storage. Bytes past the end throw `PolyGlueStatus.InvalidArgument`.
+
+A JavaScript implementation receives buffers too. A `DataView` or `MutableDataView` is a `PolyGlueData` that lives only for the call: read or write it there, because any use after the call returns throws `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `DataRef` it returns goes to C++ without a copy.
+
+📄 **IDL · Describe a Retoucher Written in JavaScript**
+
+```idl
+interface Retoucher +js {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+}
+```
+
+🟨 **JavaScript · Retouch the Photo C++ Lends**
+
+```js
+let pinned = null;
+const retoucher = {
+    measure: (photo) => photo.toBytes().reduce((sum, byte) => sum + byte, 0),
+    brighten: (photo) => photo.write(photo.toBytes().map((byte) => byte + 10)),
+    pin: (photo) => {
+        pinned = photo;
+    },
+    print: (size) => {
+        const printed = PolyGlueData.allocate(size);
+        printed.write(new Uint8Array(size).map((_, index) => 7 + index));
+        return printed;
+    },
+};
+console.log(Darkroom.retouch(retoucher));
+```
 
 This comes from [interop-check.mjs](../../examples/wasm/advanced/interop-check.mjs).
 
@@ -1033,7 +1066,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Variants whose payload is a callback, a buffer, or interface references inside a `Result`, a map or a nested list. No target generates them yet.
 - Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
-- Buffers in a JavaScript implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list, result or stream item.
+- Buffers in a JavaScript callback, in async operations, and a `DataRef` inside a record, optional, list, result or stream item.
 - Generic records defined in another module. No target generates them yet.
 - Inheritance of interfaces with async operations, and inheriting an interface of another module. No target generates them yet.
 - A cancellable-start companion for a promise without a declared `CancellationToken`.

@@ -222,6 +222,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_{{ operation.function 
 #include <memory>
 {% if profile.uses_buffers(plan) %}
 #include <polyglue/data-lease.hpp>
+#include <polyglue/data-loan.hpp>
 {% endif %}
 {% if profile.packed_lists(profile.glue) %}
 #include <polyglue/list-views.hpp>

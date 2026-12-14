@@ -83,7 +83,7 @@ def test_wasm_buffers_lend_polyglue_data_for_one_call_and_adopt_returned_data_re
     assert "owned(&value" not in kept
     assert "input.set(lendData(bridge, polyglueArg1), 0);" in js
     assert "(output, outputValues) => adoptData(bridge, output, 0));" in js
-    assert 'import { PolyGlueData, adoptData, lendData } from "./support/wasm/polyglue-data.mjs";' in js
+    assert 'import { PolyGlueData, adoptData, borrowData, lendData, retainData, transferData } from "./support/wasm/polyglue-data.mjs";' in js
     assert "    checksum(photo: PolyGlueData): number;" in types
 
 
@@ -102,7 +102,7 @@ def test_wasm_streams_of_interface_references_lend_offered_items_and_adopt_taken
 @pytest.mark.parametrize(
     ("source", "message"),
     [
-        ("interface Darkroom +js { checksum(photo: DataView): uint32; }", "JavaScript cannot implement Darkroom.checksum, because receiving a buffer in JavaScript is not implemented"),
+        ("callback Inspect(photo: DataView): uint32; interface Darkroom +cpp { review(inspect: Inspect): void; }", "JavaScript callbacks that receive buffers, as Inspect.invoke does, are not implemented"),
         ("interface Darkroom +cpp { async kept(): DataRef; }", "JavaScript passes buffers only in synchronous operations, and Darkroom.kept is async"),
         ("interface Darkroom +cpp { kept(): optional<DataRef>; }", "JavaScript passes a DataRef only directly, and Darkroom.kept nests one in another value"),
         ("interface Feed { async values(): int32; } interface Child : Feed { more(): int32; }", "Inheritance of interfaces with async operations is not implemented"),

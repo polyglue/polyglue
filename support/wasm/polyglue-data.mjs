@@ -72,6 +72,16 @@ export class PolyGlueData {
         return bridge.readData(token);
     }
 
+    /** Copies the bytes of a Uint8Array into the storage at an offset. Bytes past the end throw InvalidArgument, and bytes another owner also holds are read-only and throw InvalidState. */
+    write(bytes, offset = 0) {
+        if (!(bytes instanceof globalThis.Uint8Array)) {
+            throw new globalThis.TypeError("Expected a Uint8Array");
+        }
+
+        const { bridge, token } = ownerOf(this);
+        bridge.writeData(token, offset, bytes);
+    }
+
     /** Releases this reference at once. A second call does nothing, and a later use throws a PolyGlueError with StaleHandle. The storage lives on while a slice or native code still refers to it. */
     release() {
         ownerOf(this).token.release();
@@ -81,6 +91,27 @@ export class PolyGlueData {
 // Takes over the DataRef owner a call result or a stream item carries. Generated code calls it.
 export function adoptData(bridge, words, offset) {
     return new PolyGlueData(creation, bridge, bridge.adoptData(words.subarray(offset, offset + 4)));
+}
+
+// Borrows a view native code lent a JavaScript implementation. The view ends when the call returns, so a later use throws StaleHandle. Generated code calls it.
+export function borrowData(bridge, words, offset) {
+    return new PolyGlueData(creation, bridge, bridge.borrow(words.subarray(offset, offset + 4)));
+}
+
+// Retains a DataRef native code lent a JavaScript implementation, so the implementation may keep it after its call. Generated code calls it.
+export function retainData(bridge, words, offset) {
+    return new PolyGlueData(creation, bridge, bridge.retainData(words.subarray(offset, offset + 4)));
+}
+
+// The owner words of a new reference a JavaScript implementation hands its native caller, which owns it from then on.
+export function transferData(bridge, value) {
+    const { bridge: owner, token } = ownerOf(value);
+
+    if (owner !== bridge) {
+        throw new PolyGlueError(PolyGlueStatus.InvalidOrigin);
+    }
+
+    return bridge.transfer(bridge.retainData(bridge.words(token)));
 }
 
 // The owner words of a buffer a call lends to native code. A buffer of another PolyGlue instance cannot cross.

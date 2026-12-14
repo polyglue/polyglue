@@ -237,6 +237,35 @@ function verifyBuffers(api) {
     }
 
     check(rejected, "A view parameter takes only a PolyGlueData");
+
+    const views = [];
+    let pinned = null;
+    const retoucher = {
+        measure: (view) => {
+            views.push(view);
+            return view.toBytes().reduce((sum, byte) => sum + byte, 0);
+        },
+        brighten: (view) => view.write(view.toBytes().map((byte) => byte + 10)),
+        pin: (shared) => {
+            pinned = shared;
+        },
+        print: (size) => {
+            const printed = api.PolyGlueData.allocate(size);
+            printed.write(new Uint8Array(size).map((_, index) => 7 + index));
+            return printed;
+        },
+    };
+    check(api.Darkroom.retouch(retoucher) === "6:111213:78", "A JavaScript implementation reads and writes lent views and hands C++ a DataRef");
+    check(pinned !== null && pinned.toBytes().join(",") === "11,12,13", "A JavaScript implementation keeps a DataRef after its call");
+    let ended = false;
+
+    try {
+        views[0].toBytes();
+    } catch (error) {
+        ended = error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle;
+    }
+
+    check(ended, "A view lent to a JavaScript implementation ends with its call");
 }
 
 export async function verifyInterop(api) {
