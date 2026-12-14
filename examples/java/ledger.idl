@@ -80,6 +80,7 @@ interface Clock +java {
     now(): timestamp;
     async later(by: duration): timestamp;
     async ticks(count: int32): Stream<int64>;
+    async idle(token: CancellationToken): bool;
 }
 
 /// The vault names a Java class whose constructor fails, so its first call reports the failure with the constructor's message.

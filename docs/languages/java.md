@@ -254,6 +254,23 @@ public CompletableFuture<Instant> later(Duration by) {
 }
 ```
 
+An async operation that declares a `CancellationToken` lends it to the Java implementation until the returned future completes. Cancelling the token also cancels the caller's call.
+
+☕ **Java · Idle Until the Caller Cancels**
+
+```java
+@Override
+public CompletableFuture<Boolean> idle(CancellationToken token) {
+    return CompletableFuture.supplyAsync(() -> {
+        while (!token.isCancelled()) {
+            Thread.onSpinWait();
+        }
+
+        return true;
+    });
+}
+```
+
 A static operation can return an interface with async operations that Java only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
 
 📄 **IDL · Describe an HTTP Client**
@@ -362,7 +379,6 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - Lists of interface references inside records, optionals, results and async operations, sets and maps that hold interface references, and containers of buffers.
 - `WeakRef`.
 - Java implementations and callbacks that receive buffers, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
-- Java implementations of async operations that take a `CancellationToken`, because their own future already observes cancellation.
 - Async `static` operations.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.

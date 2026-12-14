@@ -678,7 +678,21 @@ source.cancel()
 
 The garbage collector frees a source and a token when nothing refers to them. A call that uses a token keeps it until the call returns. `release()` frees one at once, a second call does nothing and a later use throws `PolyGlueStatus.StaleHandle`. Releasing a source never cancels, and its tokens keep observing it.
 
-A token passed to C++ grants no cancel authority. A call with a token that is already cancelled never enters the implementation and throws `PolyGlueStatus.Cancelled`, and cancelling while an async call waits ends it the same way. A Kotlin implementation receives the token lent for its call and checks `isCancelled`, and `retain()` keeps observing after the call. A Kotlin implementation of an async operation observes coroutine cancellation instead, so Kotlin cannot implement an async operation that declares a token.
+A token passed to C++ grants no cancel authority. A call with a token that is already cancelled never enters the implementation and throws `PolyGlueStatus.Cancelled`, and cancelling while an async call waits ends it the same way. A Kotlin implementation receives the token lent for its call and checks `isCancelled`, and `retain()` keeps observing after the call. In an async operation the token stays valid until the operation completes. Cancelling it also cancels the coroutine, so an implementation that keeps reading the token after a suspension does so in a `NonCancellable` section. This code comes from [examples/shelter](../../examples/shelter).
+
+🤖 **Kotlin · Rest Until the Caller Cancels**
+
+```kotlin
+override suspend fun rest(token: CancellationToken): Boolean {
+    withContext(NonCancellable) {
+        while (!token.isCancelled) {
+            delay(1)
+        }
+    }
+
+    return true
+}
+```
 
 ### Streams
 
@@ -745,7 +759,6 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Instances of a generic record defined in another module
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
 - Kotlin implementations and callbacks that receive `DataView`, `MutableDataView` or `DataRef`, async operations with buffers, and optionals, results and collections that hold a `DataRef`
-- A `CancellationToken` in an async operation that Kotlin implements
 - Async `static` operations, `WeakRef` and `private` declarations
 
 A desktop JVM build is planned.

@@ -1,7 +1,4 @@
-import pytest
-
 from polyglue.compiler import Compiler
-from polyglue.semantic_error import SemanticError
 
 
 def module(tmp_path, source: str) -> Compiler:
@@ -47,11 +44,6 @@ def test_kotlin_async_calls_observe_both_the_declared_token_and_the_coroutine(tm
     assert "polyglue.support.AsyncConsumer.await(context, null, {" in clinic
     assert "nativeLink(declared.borrow(), source, observer)" in consumer
     assert "CancellationException" not in consumer
-
-
-def test_kotlin_rejects_async_implementations_that_take_a_token(tmp_path):
-    with pytest.raises(SemanticError, match="Kotlin cannot implement the async operations of Clinic that take a CancellationToken"):
-        module(tmp_path, "interface Clinic { async treat(cancellation: CancellationToken): int32; }").generate("kotlin", tmp_path / "out")
 
 
 def test_kotlin_collects_streams_as_flows(tmp_path):

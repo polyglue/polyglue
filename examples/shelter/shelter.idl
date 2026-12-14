@@ -105,6 +105,7 @@ interface Clinic +cpp {
 interface Groomer +kotlin {
     async groom(name: string): string;
     async brushes(count: int32): Stream<string>;
+    async rest(token: CancellationToken): bool;
 }
 
 /// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.

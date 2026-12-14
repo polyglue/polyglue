@@ -77,12 +77,6 @@ class KotlinProfile:
             self.check_erasure(interface.cpp_name, interface.operations, span)
             self.check_erasure(interface.cpp_name, interface.statics, span)
 
-            # A JVM implementation of an async operation already observes the cancellation of its own coroutine or future, and a lent token could not outlive the start of the operation.
-            if interface.implementable_in(self.language) and any(operation.async_contract and any(argument.type.cancellation for argument in operation.arguments) for operation in interface.operations):
-                raise SemanticError(
-                    "NATIVE_UNSUPPORTED", f"{self.language.capitalize()} cannot implement the async operations of {interface.cpp_name} that take a CancellationToken, because its implementation observes the cancellation of its own async result. Mark the interface with the language that implements it", span
-                )
-
             # A JVM caller passes buffers to native code. Receiving a borrowed view in a JVM implementation needs a revocable view, which is not implemented yet.
             buffered = any(item.buffer or item.captures_buffers for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments)))
 

@@ -77,6 +77,27 @@ internal object ShelterChecks {
         val groomer = KotlinGroomer()
         check(Setup.groomWith(groomer, "fido") == "groomed fido")
         check(runBlocking { Setup.relay(groomer).groom("max") } == "groomed max")
+        verifyDeclaredToken(groomer)
+    }
+
+    // A Kotlin implementation reads the declared token of its async operation while it runs, and cancelling that token also cancels the call.
+    private fun verifyDeclaredToken(groomer: KotlinGroomer) = runBlocking {
+        withTimeout(15_000) {
+            val source = CancellationSource()
+            val resting = async { runCatching { Setup.relay(groomer).rest(source.token()) } }
+
+            while (!KotlinGroomer.resting.get()) {
+                delay(1)
+            }
+
+            source.cancel()
+            val failure = resting.await().exceptionOrNull() as? PolyGlueRuntimeError
+            check(failure?.status == PolyGlueStatus.Cancelled)
+
+            while (!KotlinGroomer.rested.get()) {
+                delay(1)
+            }
+        }
     }
 
     // A constructor that throws fails the first call with its message, and later calls say that a failed creation is not retried.

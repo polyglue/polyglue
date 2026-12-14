@@ -463,6 +463,21 @@ public final class LedgerChecks {
         check(Checks.delay(clock, Duration.ofMillis(2)).equals(Duration.ofMillis(2)), "C++ awaits an async operation of a Java clock passed as a reference");
         check(Checks.relay(clock).later(Duration.ofSeconds(1)).get(5, TimeUnit.SECONDS).equals(clock.now().plusSeconds(1)), "A Java clock returned by C++ still answers its async operations");
 
+        // Cancelling the declared token cancels the call, and the Java implementation reads that token while it runs.
+        CancellationSource idle = new CancellationSource();
+        CompletableFuture<Boolean> idling = Checks.relay(clock).idle(idle.token());
+
+        while (!JavaClock.idling()) {
+            Thread.onSpinWait();
+        }
+
+        idle.cancel();
+        check(error(idling).status() == PolyGlueStatus.Cancelled, "Cancelling a declared token cancels the call to a Java implementation");
+
+        while (!JavaClock.idled()) {
+            Thread.onSpinWait();
+        }
+
         // An observer runs once at once and after every set, notify and clear of its slot, until it is closed.
         java.util.concurrent.atomic.AtomicInteger changes = new java.util.concurrent.atomic.AtomicInteger();
         polyglue.support.ServiceChanges observation = ServiceRegistry.observe(Triage.class, changes::incrementAndGet);

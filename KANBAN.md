@@ -5780,6 +5780,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Kotlin implements async operations that declare a `CancellationToken`. The token stays lent until the operation completes, and the sample implementation observes the caller's cancellation while it runs.
 - **Progress:** 2026-12-14: Kotlin passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `shelter` example passes a Kotlin groomer to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Kotlin passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, and lists of dates, timestamps, durations, uuid values, sets and maps. The `shelter` example checks both on the desktop JVM.
 
@@ -5808,6 +5809,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Java implements async operations that declare a `CancellationToken`. The token stays lent until the operation completes, and the sample implementation observes the caller's cancellation while it runs.
 - **Progress:** 2026-12-14: Java passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `java` example passes a Java clock to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Java passes a whole list of interface references as an argument or result in both call directions. The `java` example checks Java notifiers in a C++ list, C++ ledgers in a Java list and a Java implementation that receives and returns them.
 - **Progress:** 2026-12-14: Java passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, and lists of dates, timestamps, durations, uuid values, sets and maps. The `java` example checks both on the desktop JVM.
