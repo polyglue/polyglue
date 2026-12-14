@@ -7,9 +7,9 @@
 #include <polyglue/runtime-error.hpp>
 #include <string>
 
+#include "advanced.hpp"
 #include "count-pump.hpp"
 #include "cpp-dog.hpp"
-#include "advanced.hpp"
 
 namespace app::advanced::fixture {
 
@@ -51,6 +51,15 @@ class CppKeeper final : public Keeper {
 
     Int64Stream relay(std::shared_ptr<Feed> feed) override {
         return feed->values();
+    }
+
+    // Text and record items cross their own byte values in each direction, so JavaScript reads back the names and tags it produced.
+    decltype(std::declval<Feed&>().names()) relayNames(std::shared_ptr<Feed> feed) override {
+        return feed->names();
+    }
+
+    decltype(std::declval<Feed&>().labels()) relayLabels(std::shared_ptr<Feed> feed) override {
+        return feed->labels();
     }
 
     // A JavaScript feed sees an open token as an open signal, and a token cancelled before the call stops the call before it reaches JavaScript.

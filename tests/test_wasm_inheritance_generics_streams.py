@@ -73,7 +73,12 @@ def test_wasm_streams_are_async_iterables_backed_by_typed_take_and_offer_exports
 
 
 @pytest.mark.parametrize(
-    ("source", "message"), [("interface Feed { names(): Stream<string>; }", "JavaScript streams carry scalars, enums, flags, uuids and records of them"), ("interface Feed { async values(): int32; } interface Child : Feed { more(): int32; }", "Inheritance of interfaces with async operations is not implemented")]
+    ("source", "message"),
+    [
+        ("interface Hook { run(): void; } interface Feed { hooks(): Stream<Hook>; }", "JavaScript streams of interface references or buffers"),
+        ("record Page { items: list<string>; } interface Feed { pages(): Stream<optional<Page>>; }", "JavaScript streams whose items hold lists, sets or maps"),
+        ("interface Feed { async values(): int32; } interface Child : Feed { more(): int32; }", "Inheritance of interfaces with async operations is not implemented"),
+    ],
 )
 def test_wasm_rejects_stream_elements_and_inheritance_it_cannot_carry(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message):

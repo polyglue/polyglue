@@ -24,6 +24,8 @@ specialize Page<Tag> as TagPage;
 
 interface Feed +js {
     values(): Stream<int64>;
+    names(): Stream<string>;
+    labels(): Stream<Tag>;
     aborted(cancellation: CancellationToken): bool;
 }
 
@@ -41,5 +43,7 @@ interface Keeper +cpp {
     counts(count: int32): Page<int64>;
     count(limit: int64): Stream<int64>;
     relay(feed: Feed): Stream<int64>;
+    relayNames(feed: Feed): Stream<string>;
+    relayLabels(feed: Feed): Stream<Tag>;
     check(feed: Feed): int32;
 }

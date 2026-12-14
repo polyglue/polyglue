@@ -407,8 +407,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_offer_{{ stream.st
         return ::polyglue::Status::InvalidArgument;
     }
 
+{% if profile.packed_lists(profile.glue) %}
+    [[maybe_unused]] polyglue::detail::ListViews lists(inputValues);
+{% endif %}
     {{ element.c_name | cpp_abi }} value{};
-{{ read_value(element, "value", "input.data()", 0, "inputValues", "", "::polyglue::Status::InvalidArgument", jni=false) | trim | indent(4, first=true) }}
+{{ read_value(element, "value", "input.data()", 0, "inputValues", "", "::polyglue::Status::InvalidArgument", jni=false, packed_lists=profile.packed_lists(profile.glue)) | trim | indent(4, first=true) }}
     return {{ stream.stream }}_offer(token, value);
 }
 

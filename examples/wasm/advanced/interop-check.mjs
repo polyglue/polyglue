@@ -99,6 +99,13 @@ async function verifyStreams(api, keeper) {
                 returned = true;
             }
         },
+        async *names() {
+            yield* ["rex", "", "\u00e9t\u00e9"];
+        },
+        async *labels() {
+            yield new api.Tag("a", 1);
+            yield new api.Tag("b", 2);
+        },
         aborted: (signal) => {
             entries += 1;
             return signal.aborted;
@@ -111,6 +118,20 @@ async function verifyStreams(api, keeper) {
     }
 
     check(relayed.join(",") === "10,11,12" && returned, "A JavaScript stream reaches C++ and comes back in order");
+    const names = [];
+
+    for await (const name of keeper.relayNames(feed)) {
+        names.push(name);
+    }
+
+    check(JSON.stringify(names) === JSON.stringify(["rex", "", "\u00e9t\u00e9"]), "A JavaScript stream of text reaches C++ and comes back, including empty and non-ASCII text");
+    const labels = [];
+
+    for await (const tag of keeper.relayLabels(feed)) {
+        labels.push(`${tag.label}:${tag.weight}`);
+    }
+
+    check(labels.join(",") === "a:1,b:2", "A JavaScript stream of records with text reaches C++ and comes back");
     check(keeper.check(feed) === 1 && entries === 1, "A JavaScript feed sees an open token as an open signal, and a cancelled token stops the call before it reaches JavaScript");
 }
 

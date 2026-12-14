@@ -835,9 +835,9 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if any(weak) and (target not in REFERENCE_TARGETS or method.asynchronous):
             raise unsupported("WeakRef currently crosses synchronous operations on the C or C++ target", method.metadata.span)
 
-        # JavaScript reads each stream item out of its event before the event is cleared, so an item that owns bytes or holds a reference needs the C or C++ target.
-        if result.stream and target == "wasm" and (result.stream_element.owned_name or result.stream_element.captures_providers or result.stream_element.buffer):
-            raise unsupported("JavaScript streams carry scalars, enums, flags, uuids and records of them. Other stream elements currently require the C or C++ target", method.metadata.span)
+        # JavaScript copies each stream item out of its event before the event is cleared, and it has no retained copy for an item that holds a reference or a buffer.
+        if result.stream and target == "wasm" and (result.stream_element.captures_providers or result.stream_element.buffer or result.stream_element.captures_buffers):
+            raise unsupported("JavaScript streams of interface references or buffers currently require the C or C++ target", method.metadata.span)
 
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
 
