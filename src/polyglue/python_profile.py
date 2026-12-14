@@ -137,7 +137,7 @@ class PythonProfile:
             for argument in operation.arguments:
                 self.check_name(argument.cpp_name)
 
-    # Python passes buffers directly in synchronous calls in both directions. A Python implementation borrows a view for its call and keeps a DataRef it receives.
+    # Python passes buffers directly in both directions. A Python implementation borrows a view for its call and keeps a DataRef it receives.
     def check_buffers(self, interface: NativeInterface, operation: NativeOperation) -> None:
         types = (operation.result, *(argument.type for argument in operation.arguments))
 
@@ -145,9 +145,6 @@ class PythonProfile:
             return
 
         name = f"{interface.cpp_name}.{operation.cpp_name}"
-
-        if operation.async_contract:
-            raise self.unsupported(f"Python passes buffers only in synchronous operations, and {name} is async")
 
         if any(item.captures_buffers and not item.buffer for item in types):
             raise self.unsupported(f"Python passes a buffer only directly, and {name} nests one in another value")

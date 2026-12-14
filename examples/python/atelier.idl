@@ -64,6 +64,7 @@ interface Courier +python {
     async weigh(parcel: string): int32;
     async lend(name: string): Tool;
     async wait(token: CancellationToken): bool;
+    async develop(photo: DataRef): DataRef;
 }
 
 /// A potter implemented in Python, whose async generators C++ reads as streams while they run on the event loop the potter was set on.
@@ -302,6 +303,7 @@ interface Gallery +cpp {
     cancelled(): bool;
     async lend(title: string): Tool;
     async refuse(code: int32): int32;
+    async develop(photo: DataRef): DataRef;
 }
 
 interface Studio +cpp {
@@ -338,6 +340,7 @@ interface Studio +cpp {
     static draw(open: bool): Result<Tool, SeatError>;
     static arrange(): string;
     static send(parcel: string): string;
+    static developed(): string;
     static throwPots(): string;
     static dropPot(): int32;
     static sample(): int64;

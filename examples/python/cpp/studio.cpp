@@ -329,6 +329,21 @@ std::string atelier::Studio::send(std::string parcel) {
     return delivered + "," + courier->lend("chisel").get()->name();
 }
 
+// Hands the Python courier a shared photo on a worker thread, awaits the shared photo its coroutine returns and reads it.
+std::string atelier::Studio::developed() {
+    const std::vector<std::uint8_t> photo{5, 6};
+    const auto developed = polyglue::ServiceRegistry::get<Courier>()->develop(polyglue::DataRef::copy(photo)).get();
+    std::string result;
+    // clang-format off
+    developed.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
+}
+
 // Reads the streams of the Python potter on a worker thread, while their async generators run on the event loop of the Python thread that set it.
 std::string atelier::Studio::throwPots() {
     const auto potter = polyglue::ServiceRegistry::get<Potter>();

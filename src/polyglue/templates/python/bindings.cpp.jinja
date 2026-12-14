@@ -290,10 +290,10 @@ class Module {
 
 {% endif %}
 {% if output_width %}
-{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false, retain=operation.result.interface) | trim | indent(12, first=true) }}
+{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false, retain=operation.result.interface or operation.result.data_ref) | trim | indent(12, first=true) }}
 {% endif %}
             const auto delivered = target.materialize({% if output_width %}words{% else %}std::span<const std::uint64_t>{}{% endif %}, {{ "values.get()" if output_slots else "nullptr" }}, {{ output_width if output_slots else 0 }});
-{% if operation.result.interface %}
+{% if operation.result.interface or operation.result.data_ref %}
 
             if (delivered != ::polyglue::Status::Ok) {
 {{ release_value(operation.result, "words", 0, jni=false) | trim | indent(16, first=true) }}

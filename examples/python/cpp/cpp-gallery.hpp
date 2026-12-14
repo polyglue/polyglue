@@ -7,6 +7,7 @@
 #include <mutex>
 #include <optional>
 #include <polyglue/cancellation-token.hpp>
+#include <polyglue/data-ref.hpp>
 #include <polyglue/status.hpp>
 #include <string>
 #include <utility>
@@ -26,6 +27,11 @@ class CppGallery final : public Gallery::Provider {
         const std::scoped_lock lock(storedMutex);
         storedToken.emplace(std::move(token));
         storedHeld.emplace(std::move(completion));
+    }
+
+    // Completes with a slice of the photo Python passed, which shares its bytes.
+    void develop(polyglue::DataRef photo, polyglue::Completion<polyglue::DataRef> completion) override {
+        (void)completion.complete(photo.slice(1, photo.size() - 1));
     }
 
     bool resume(std::string answer) override {

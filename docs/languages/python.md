@@ -411,6 +411,31 @@ def tint(photo: PolyGlueData, negative: PolyGlueData) -> PolyGlueData:
 tinted = Darkroom.tint(tint)
 ```
 
+An async operation takes and returns a `DataRef` too, in both directions. The operation keeps its own reference until it completes, so a coroutine can read it after an `await`.
+
+📄 **IDL · Develop a Photo Asynchronously**
+
+```idl
+interface Courier +python {
+    async develop(photo: DataRef): DataRef;
+}
+```
+
+🐍 **Python · Develop the Photo C++ Passes**
+
+```python
+class PythonCourier(Courier):
+    async def develop(self, photo: PolyGlueData) -> PolyGlueData:
+        await asyncio.sleep(0)
+        return PolyGlueData.copy(bytes(byte + 1 for byte in photo.to_bytes()))
+```
+
+🐍 **Python · Develop a Photo in C++**
+
+```python
+developed = await gallery.develop(PolyGlueData.copy(bytes([1, 2, 3])))
+```
+
 ## Import Another Module
 
 A module can import the declarations of another module it depends on. Each module keeps its own Python package, and the importing package uses the dependency's classes, so a `framing.api.Mat` passes straight to an atelier operation. The dependency sets `targets.cpp.include_prefix`, because the glue of the importing module includes its C header.
@@ -498,7 +523,7 @@ async def main() -> None:
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Callbacks that return a stream.
-- Buffers in async operations and a `DataRef` inside another value.
+- A `DataRef` inside another value.
 - Lists of interface references in async operations.
 - Weak references.
 - Async `static` operations.

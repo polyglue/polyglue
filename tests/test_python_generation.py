@@ -162,7 +162,6 @@ def test_python_package_cannot_take_the_name_of_the_app_binary(tmp_path):
         ("interface Animal +cpp { name(): string; } interface Dog : Animal +python { bark(): string; }", "NATIVE_UNSUPPORTED", "Python can implement Dog only when it can also implement every interface it inherits"),
         ("interface Clock +cpp { release(): void; }", "PYTHON_NAME_COLLISION", "Clock.release collides with a member of the generated Python proxy"),
         ("callback Ticks(): Stream<int32>;", "NATIVE_UNSUPPORTED", "Python callbacks that return a stream are not implemented yet: Ticks"),
-        ("interface Scanner +cpp { async scan(photo: DataRef): void; }", "NATIVE_UNSUPPORTED", "Python passes buffers only in synchronous operations, and Scanner.scan is async"),
         ("interface Scanner +cpp { scan(photo: optional<DataRef>): void; }", "NATIVE_UNSUPPORTED", "Python passes a buffer only directly, and Scanner.scan nests one in another value"),
         ("record Item { pass: int32; }", "PYTHON_NAME_COLLISION", "pass is a Python keyword"),
         ("interface Listener +python { heard(): void; } record ListenerProxy { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ListenerProxy collides"),

@@ -482,6 +482,8 @@ class AtelierChecks:
     @staticmethod
     async def awaited(gallery: Gallery) -> None:
         Check.require(await gallery.price("Dawn") == 400, "An async result completed at once reaches the coroutine")
+        developed = await gallery.develop(PolyGlueData.copy(bytes([1, 2, 3])))
+        Check.require(developed.to_bytes() == bytes([2, 3]), "An async C++ operation takes and returns a DataRef")
         tool = await gallery.lend("Dawn")
         Check.require(isinstance(tool, Ruler) and tool.length() == 30, "An async interface result becomes the most derived proxy")
 
@@ -532,6 +534,7 @@ class AtelierChecks:
     async def implemented() -> None:
         ServiceRegistry.set(Courier, PythonCourier())
         Check.require(await asyncio.to_thread(Studio.send, "box") == "box delivered,pencil", "C++ awaits Python coroutines, including one that hands over a Python implementation")
+        Check.require(await asyncio.to_thread(Studio.developed) == "67" and PythonCourier.developed is not None and PythonCourier.developed.to_bytes() == bytes([5, 6]), "An async Python implementation keeps the DataRef it receives and returns a new one")
         Check.require(await asyncio.to_thread(Studio.weigh, "box") == "1 PolyGlue status INVALID_ARGUMENT (1): box is too heavy", "A coroutine's PolyGlueError reaches C++ with its status and message")
 
         courier = ServiceRegistry.get(Courier)
