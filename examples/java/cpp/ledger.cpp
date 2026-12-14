@@ -121,6 +121,21 @@ std::shared_ptr<app::ledger::Clock> app::ledger::Checks::relay(std::shared_ptr<C
     return clock;
 }
 
+// Hands the Java clock a shared photo to develop, awaits the shared photo it returns and reads it.
+std::string app::ledger::Checks::developed() {
+    const std::vector<std::uint8_t> photo{5, 6};
+    const auto developed = polyglue::ServiceRegistry::get<Clock>()->develop(polyglue::DataRef::copy(photo)).get();
+    std::string result;
+    // clang-format off
+    developed.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
+}
+
 // Awaits the stream an async Java operation returns, then adds its ticks in order.
 std::int64_t app::ledger::Checks::ticked() {
     auto ticks = polyglue::ServiceRegistry::get<Clock>()->ticks(4).get().subscribe();

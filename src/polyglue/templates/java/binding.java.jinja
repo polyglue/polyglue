@@ -106,7 +106,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
                         final byte[][] polyglueBytes = {% if profile.layout.byte_slots(operation.result) %}new byte[{{ profile.layout.width(operation.result) }}][]{% else %}null{% endif %};
                         return polyglue.support.AsyncProvider.dispatch(polyglueExecution, () -> polyglueProvider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }}), polyglueValue -> {
 {% if operation.result.c_name != "void" %}
-                            {{ profile.encode(operation.result, "polyglueValue", "polyglueWords", 0, "polyglueBytes", "2", "polyglueProvided") }}
+                            {{ profile.hand_back(operation.result, "polyglueValue", "polyglueWords", 0, "polyglueBytes", "2", "polyglueProvided") }}
 {% endif %}
                         }, polyglueStatus -> nativeFinish({{ loop.index0 }}, polyglueCompletion, polyglueExecution, polyglueStatus, polyglueWords, polyglueBytes));
 {% else %}

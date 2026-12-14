@@ -218,6 +218,39 @@ public PolyGlueData print(int size) {
 
 This comes from [JavaRetoucher.java](../../examples/java/src/main/java/polyglue/example/JavaRetoucher.java).
 
+An async operation takes and returns a `DataRef` too, in both directions. The operation keeps its own reference until it completes, so the future may read it on another thread.
+
+📄 **IDL · Develop a Photo Asynchronously**
+
+```idl
+interface Clock +java {
+    async develop(photo: DataRef): DataRef;
+}
+```
+
+☕ **Java · Develop the Photo C++ Passes**
+
+```java
+@Override
+public CompletableFuture<PolyGlueData> develop(PolyGlueData photo) {
+    return CompletableFuture.supplyAsync(() -> {
+        byte[] bytes = photo.toByteArray();
+
+        for (int index = 0; index < bytes.length; index++) {
+            bytes[index] += 1;
+        }
+
+        return PolyGlueData.copyOf(bytes);
+    });
+}
+```
+
+☕ **Java · Develop a Photo in C++**
+
+```java
+PolyGlueData developed = bank.develop(PolyGlueData.copyOf(new byte[] {1, 2, 3})).get(5, TimeUnit.SECONDS);
+```
+
 ## Service slots
 
 Every interface has one service slot that every language shares. Reach it through the interface class.
@@ -436,7 +469,7 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
 - Lists of interfaces in async operations, and containers of buffers.
 - `WeakRef`.
-- A buffer nested in a value a Java implementation or lambda receives or returns, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
+- A buffer nested in a value a Java implementation or lambda receives or returns, and optionals, results and collections that hold a `DataRef`.
 - Async `static` operations.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.

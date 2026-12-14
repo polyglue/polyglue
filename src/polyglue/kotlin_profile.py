@@ -81,9 +81,6 @@ class KotlinProfile:
             if (interface.callback or interface.implementable_in(self.language)) and any(item.captures_buffers and not item.buffer for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"A {self.language.capitalize()} implementation receives a buffer only directly, and {interface.cpp_name} nests one in another value", span)
 
-            if any(operation.async_contract and any(item.buffer for item in (operation.result, *(argument.type for argument in operation.arguments))) for operation in interface.operations):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} async operations with buffers are not implemented: {interface.cpp_name}", span)
-
             # A class that implements a derived interface also implements its bases, so a base the language may only call cannot have a derived interface it implements.
             if interface.implementable_in(self.language) and any(not ancestor.implementable_in(self.language) for ancestor in interface.ancestors):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)

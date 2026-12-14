@@ -75,10 +75,10 @@ internal object {{ profile.binding(interface) }} {
                         val bytes = {% if profile.layout.byte_slots(operation.result) %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ profile.layout.width(operation.result) }}){% else %}null{% endif +%}
                         polyglue.support.AsyncProvider.dispatch(scope, execute, words, bytes, {
 {% if operation.result.c_name != "void" %}
-                            val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %})
-                            {{ profile.encode(operation.result, "value", "words", 0, "bytes", "2", "polyglueProvided") }}
+                            val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                            {{ profile.hand_back(operation.result, "value", "words", 0, "bytes", "2", "polyglueProvided") }}
 {% else %}
-                            provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                            provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
                         }, { status, result, resultBytes -> nativeFinish({{ loop.index0 }}, complete, execute, status, result, resultBytes) })
 {% else %}

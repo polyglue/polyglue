@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import polyglue.example.shelter.Groomer
 import polyglue.support.CancellationToken
+import polyglue.support.PolyGlueData
 
 // The IDL names this groomer with @kotlin.implementation, so the first C++ call through the empty Groomer slot creates it. It is its own coroutine scope, so its async operations run on the default dispatcher.
 internal class KotlinGroomer : Groomer, CoroutineScope {
@@ -41,6 +42,13 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
         return true
     }
 
+    // Keeps the shared photo C++ passed after the operation ends, and answers with a new photo one brighter.
+    override suspend fun rinse(photo: PolyGlueData): PolyGlueData {
+        delay(1)
+        rinsedPhoto = photo
+        return PolyGlueData.copyOf(photo.toByteArray().map { (it + 1).toByte() }.toByteArray())
+    }
+
     override suspend fun brushes(count: Int): Flow<String> {
         delay(1)
         return flow {
@@ -57,5 +65,9 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
         // Whether a groomer started resting, and whether it then saw its declared token cancelled.
         val resting = AtomicBoolean()
         val rested = AtomicBoolean()
+
+        // The shared photo the last rinse kept.
+        @Volatile
+        var rinsedPhoto: PolyGlueData? = null
     }
 }

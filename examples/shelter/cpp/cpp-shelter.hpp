@@ -492,6 +492,11 @@ class CppClinic final : public Clinic::Provider {
         pending.emplace(std::move(completion));
     }
 
+    // Completes with a slice of the photo Kotlin passed, which shares its bytes.
+    void develop(polyglue::DataRef photo, polyglue::Completion<polyglue::DataRef> completion) override {
+        (void)completion.complete(photo.slice(1, photo.size() - 1));
+    }
+
     bool waiting() override {
         return pending.has_value();
     }

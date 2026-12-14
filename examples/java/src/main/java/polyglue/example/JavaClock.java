@@ -6,8 +6,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Flow;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import polyglue.example.ledger.Clock;
 import polyglue.support.CancellationToken;
+import polyglue.support.PolyGlueData;
 
 // The IDL names this clock with @java.implementation, so the first C++ call through the empty Clock slot creates it. It answers later on another thread, so C++ waits for a Java future that another thread completes.
 public final class JavaClock implements Clock {
@@ -15,9 +17,15 @@ public final class JavaClock implements Clock {
     private static final AtomicInteger CREATED = new AtomicInteger();
     private static final AtomicBoolean IDLING = new AtomicBoolean();
     private static final AtomicBoolean IDLED = new AtomicBoolean();
+    private static final AtomicReference<PolyGlueData> DEVELOPED = new AtomicReference<>();
 
     public JavaClock() {
         CREATED.incrementAndGet();
+    }
+
+    // The shared photo the last develop call kept after it returned.
+    static PolyGlueData developed() {
+        return DEVELOPED.get();
     }
 
     // How many clocks were created, so the checks can prove the slot created exactly one.
@@ -33,6 +41,21 @@ public final class JavaClock implements Clock {
     @Override
     public CompletableFuture<Instant> later(Duration by) {
         return CompletableFuture.supplyAsync(() -> NOW.plus(by));
+    }
+
+    // Keeps the shared photo C++ passed and answers on another thread with a new photo one brighter.
+    @Override
+    public CompletableFuture<PolyGlueData> develop(PolyGlueData photo) {
+        DEVELOPED.set(photo);
+        return CompletableFuture.supplyAsync(() -> {
+            byte[] bytes = photo.toByteArray();
+
+            for (int index = 0; index < bytes.length; index++) {
+                bytes[index] += 1;
+            }
+
+            return PolyGlueData.copyOf(bytes);
+        });
     }
 
     // Idles on another thread until the caller cancels the token it declared, which stays valid until the returned future completes.

@@ -170,6 +170,9 @@ class CppBank final : public Bank::Provider {
 
     void fail(polyglue::Completion<std::int32_t> completion) override { (void)completion.fail(polyglue::Status::ProviderFailed, "The bank is offline"); }
 
+    // Completes with a slice of the photo Java passed, which shares its bytes.
+    void develop(polyglue::DataRef photo, polyglue::Completion<polyglue::DataRef> completion) override { (void)completion.complete(photo.slice(1, photo.size() - 1)); }
+
     // The ranking puts the verdict's points first and the scores after them in reverse order.
     void rank(Verdict verdict, std::vector<polyglue::Result<std::int32_t, Decline>> scores, polyglue::Completion<std::vector<polyglue::Result<std::int32_t, Decline>>> completion) override {
         std::ranges::reverse(scores);

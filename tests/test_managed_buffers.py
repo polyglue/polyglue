@@ -102,7 +102,6 @@ def test_kotlin_implementations_borrow_views_retain_data_refs_and_transfer_resul
         ("objc", "record Snapshot { photo: DataRef; } interface Sink +objc { take(snapshot: Snapshot): void; }", "An Objective-C implementation receives a buffer only directly, and Sink nests one in another value"),
         ("objc", "interface Keeper +cpp { keep(data: list<DataRef>): void; }", "Objective-C optionals, results and collections that hold a DataRef are not implemented"),
         ("kotlin", "record Snapshot { photo: DataRef; } interface Sink +kotlin { take(snapshot: Snapshot): void; }", "A Kotlin implementation receives a buffer only directly, and Sink nests one in another value"),
-        ("kotlin", "interface Loader +cpp { async load(data: DataRef): void; }", "Kotlin async operations with buffers are not implemented"),
         ("kotlin", "interface Keeper +cpp { keep(data: optional<DataRef>): void; }", "Kotlin optionals, results and collections that hold a DataRef are not implemented"),
     ],
 )

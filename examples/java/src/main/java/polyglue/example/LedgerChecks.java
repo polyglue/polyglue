@@ -499,6 +499,7 @@ public final class LedgerChecks {
     private static void verifyServices() throws InterruptedException, ExecutionException, TimeoutException {
         Bank bank = Bank.shared();
         check(bank.total(40, 2).get(5, TimeUnit.SECONDS) == 42L, "An async C++ result completes the Java future");
+        check(Arrays.equals(bank.develop(PolyGlueData.copyOf(new byte[] {1, 2, 3})).get(5, TimeUnit.SECONDS).toByteArray(), new byte[] {2, 3}), "An async C++ operation takes and returns a DataRef");
         PolyGlueRuntimeError refused = error(bank.fail());
         check(refused.status() == PolyGlueStatus.ProviderFailed, "An async C++ failure fails the Java future with its status");
         check(refused.details() != null && "The bank is offline".equals(refused.details().message()), "An async C++ failure carries its message to Java");
@@ -507,6 +508,7 @@ public final class LedgerChecks {
         check(Checks.verifyClock() == 1, "The first C++ call creates the Java clock the IDL names and waits for its async answer");
         check(Checks.verifyClock() == 1 && JavaClock.created() == 1, "Later calls reach the same clock, which was created once");
         check(Checks.ticked() == 1234L, "C++ awaits the publisher an async Java operation returns and reads its items in order");
+        check("67".equals(Checks.developed()) && Arrays.equals(JavaClock.developed().toByteArray(), new byte[] {5, 6}), "An async Java implementation keeps the DataRef it receives and returns a new one");
         ServiceRegistry.clear(Clock.class);
         check(status(Checks::verifyClock) == PolyGlueStatus.MissingService && JavaClock.created() == 1, "A cleared slot is not filled again");
 

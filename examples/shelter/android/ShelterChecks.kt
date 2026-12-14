@@ -77,6 +77,7 @@ internal object ShelterChecks {
         check(Setup.verifyGroomer() == 1)
         check(Setup.verifyGroomer() == 1 && KotlinGroomer.created.get() == 1)
         check(Setup.brushed() == "[brush 0][brush 1][brush 2]")
+        check(Setup.rinsed() == "67" && KotlinGroomer.rinsedPhoto?.toByteArray()?.toList() == listOf<Byte>(5, 6)) { "An async Kotlin implementation keeps the DataRef it receives and returns a new one" }
         ServiceRegistry.clear(Groomer::class)
         check(status { Setup.verifyGroomer() } == PolyGlueStatus.MissingService && KotlinGroomer.created.get() == 1)
         val groomer = KotlinGroomer()
@@ -345,6 +346,8 @@ internal object ShelterChecks {
             val token = source.token()
             check(clinic.checkup("rex", token) == "checked rex")
             check(clinic.treat("rex", token) == "treated rex")
+            val developed = clinic.develop(PolyGlueData.copyOf(byteArrayOf(1, 2, 3)))
+            check(developed.toByteArray().toList() == listOf<Byte>(2, 3)) { "An async C++ operation takes and returns a DataRef" }
 
             val watch = KotlinWatch()
             check(!clinic.ask(watch, token))

@@ -11,7 +11,7 @@ static ::polyglue::abi::Status deliver_{{ operation.function }}(polyglue::jni::A
         std::array<jlong, {{ output_width }}> words{};
         const auto copy = [&]([[maybe_unused]] polyglue::jni::ByteArrays& bytes) noexcept -> ::polyglue::Status {
 {% if output_width %}
-{{ write_value(operation.result, "value", "words.data()", 0, "bytes", retain=operation.result.interface) | trim | indent(12, first=true) }}
+{{ write_value(operation.result, "value", "words.data()", 0, "bytes", retain=operation.result.interface or operation.result.data_ref) | trim | indent(12, first=true) }}
 {% endif %}
             return ::polyglue::Status::Ok;
         };

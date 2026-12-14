@@ -811,6 +811,31 @@ internal class KotlinRetoucher : Retoucher {
 
 This comes from [KotlinRetoucher.kt](../../examples/shelter/app/KotlinRetoucher.kt), which runs on the desktop JVM and on Android.
 
+An async operation takes and returns a `DataRef` too, in both directions. The operation keeps its own reference until it completes, so a `suspend` implementation can read it after a delay.
+
+📄 **IDL · Rinse a Photo Asynchronously**
+
+```idl
+interface Groomer +kotlin {
+    async rinse(photo: DataRef): DataRef;
+}
+```
+
+🤖 **Kotlin · Rinse the Photo C++ Passes**
+
+```kotlin
+override suspend fun rinse(photo: PolyGlueData): PolyGlueData {
+    delay(1)
+    return PolyGlueData.copyOf(photo.toByteArray().map { (it + 1).toByte() }.toByteArray())
+}
+```
+
+🤖 **Kotlin · Develop a Photo in C++**
+
+```kotlin
+val developed = clinic.develop(PolyGlueData.copyOf(byteArrayOf(1, 2, 3)))
+```
+
 ## Not available yet
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
@@ -819,7 +844,7 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
-- A buffer nested in a value a Kotlin implementation or lambda receives or returns, async operations with buffers, and optionals, results and collections that hold a `DataRef`
+- A buffer nested in a value a Kotlin implementation or lambda receives or returns, and optionals, results and collections that hold a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
 
 ## Next steps

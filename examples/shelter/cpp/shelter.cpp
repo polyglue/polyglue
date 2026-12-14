@@ -1,7 +1,11 @@
+#include <cstdint>
 #include <memory>
+#include <polyglue/data-ref.hpp>
 #include <polyglue/service-registry.hpp>
+#include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "cpp-shelter.hpp"
 
@@ -43,6 +47,21 @@ std::string app::shelter::Setup::groomWith(std::shared_ptr<Groomer> groomer, std
 
 std::shared_ptr<app::shelter::Groomer> app::shelter::Setup::relay(std::shared_ptr<Groomer> groomer) {
     return groomer;
+}
+
+// Hands the Kotlin groomer a shared photo to rinse, awaits the shared photo it returns and reads it.
+std::string app::shelter::Setup::rinsed() {
+    const std::vector<std::uint8_t> photo{5, 6};
+    const auto rinsed = polyglue::ServiceRegistry::get<Groomer>()->rinse(polyglue::DataRef::copy(photo)).get();
+    std::string result;
+    // clang-format off
+    rinsed.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
 }
 
 // Awaits the stream an async Kotlin operation returns, then reads its brushes in order.
