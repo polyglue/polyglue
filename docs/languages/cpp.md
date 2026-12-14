@@ -349,6 +349,39 @@ class DiskPhotoLoader final : public app::demo::PhotoLoader::Provider {
 
 `completion.fail(status)` reports a failure. PolyGlue never starts a thread for you: run blocking work on your own executor.
 
+### Static async operations
+
+A `static async` operation of a `+cpp` interface has two declarations. You define the one that takes a `Completion`, and every language, C++ included, calls the one that returns a `polyglue::Future`. This code is based on [examples/native-async-statics](../../examples/native-async-statics).
+
+📄 **IDL · Describe a Weather Station That Forecasts Later**
+
+```idl
+interface Weather +cpp {
+    static async forecast(city: string, days: int32): string;
+}
+```
+
+🟦 **C++ · Define the Forecast**
+
+```cpp
+void weather::Weather::forecast(std::string city, std::int32_t days, polyglue::Completion<std::string> completion) {
+    if (days <= 0) {
+        (void)completion.fail(polyglue::Status::InvalidArgument, "days must be positive");
+        return;
+    }
+
+    (void)completion.complete(city + ": sunny for " + std::to_string(days) + " days");
+}
+```
+
+🟦 **C++ · Ask for a Forecast and Wait for It**
+
+```cpp
+std::string forecast = weather::Weather::forecast("Lisbon", 3).get();
+```
+
+Compile the generated `weather.cpp` with your code, as for any static operation.
+
 ### Cancellation
 
 📄 **IDL · Describe a Download You Can Cancel**
@@ -602,7 +635,6 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 
 ## Not available yet
 
-- Async `static` operations
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback

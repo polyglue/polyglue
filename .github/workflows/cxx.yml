@@ -46,6 +46,14 @@ jobs:
           cmake --build build/async-consumer --parallel
           ctest --test-dir build/async-consumer --output-on-failure --output-junit junit.xml
 
+      - name: Static async operations
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-async-statics/module.yaml --target cpp --output build/generated-async-statics
+          cmake -S examples/native-async-statics -B build/async-statics-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-async-statics" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/async-statics-consumer --parallel
+          ctest --test-dir build/async-statics-consumer --output-on-failure --output-junit junit.xml
+
       - name: Interface references
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

@@ -1,5 +1,8 @@
-extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.function }}(void* cookie, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
+{% set owner_class = static_owner | default("") %}
+extern "C" {% if not owner_class %}inline {% endif %}polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.function }}(void*{% if not owner_class %} cookie{% endif %}, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
+{% if not owner_class %}
     auto& provider = *static_cast<polyglue_holder_{{ interface.c_name }}*>(cookie)->provider;
+{% endif %}
     const auto submit = [](::polyglue::abi::Token ticket, {{ qualified(operation.result) }}*{% if operation.result.c_name != "void" %} value{% endif %}) noexcept {
 {% if operation.result.captures_list or operation.result.captures_providers %}
         ::polyglue::abi::ErrorDetails* details = nullptr;
@@ -31,7 +34,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.fun
 {% for arg in operation.arguments %}
         auto copied{{ loop.index }} = {{ from_c(arg.type, "arg" ~ loop.index) }};
 {% endfor %}
-        provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}::std::move(copied{{ loop.index }}), {% endfor %}::std::move(completionOwner));
+        {%+ if owner_class %}::{{ plan.namespace }}::{{ owner_class }}::{% else %}provider.{% endif %}{{ operation.cpp_name }}({% for arg in operation.arguments %}::std::move(copied{{ loop.index }}), {% endfor %}::std::move(completionOwner));
     } catch (const ::std::bad_alloc&) {
         if (completionOwner.valid()) {
             (void)completionOwner.fail(::polyglue::Status::ResourceExhausted);

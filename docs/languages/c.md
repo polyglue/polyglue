@@ -832,6 +832,37 @@ polyglue_cancel_source_release(source);
 
 A call that starts with an already cancelled token returns `POLYGLUE_CANCELLED` without entering the provider. Sync operations can take a token too, and the provider checks it with `polyglue_cancel_token_requested`. `polyglue_context_close` returns `POLYGLUE_DRAIN_PENDING` while async work is still running.
 
+### Static async operations
+
+An interface marked `+cpp` can declare a `static async` operation. C calls it without a context or a provider, because the static operations run on one provider in the process runtime. This snippet comes from [examples/native-async-statics](../../examples/native-async-statics).
+
+📄 **IDL · Describe a Weather Station That Forecasts Later**
+
+```idl
+interface Weather +cpp {
+    static async forecast(city: string, days: int32): string;
+}
+```
+
+The function keeps the operation name and takes the arguments, then the same completion function as an instance operation. `_take`, `_observing` and the plain start that returns an operation handle work the same way.
+
+⚙️ **C · Ask for a Forecast and Get It in a Function**
+
+```c
+static void POLYGLUE_CALL forecasted(void *user, polyglue_status status, polyglue_token *result, const polyglue_error_details *details) {
+    (void)user;
+    (void)details;
+
+    if (status == POLYGLUE_OK) {
+        polyglue_value_read(*result, POLYGLUE_VALUE_UTF8, print_text, NULL);
+        polyglue_value_clear(result);
+    }
+}
+
+const polyglue_bytes_view city = {(const uint8_t *)"Porto", 5};
+weather_weather_forecast_start_completion(city, 2, forecasted, NULL);
+```
+
 ### Results
 
 `Result<T, E>` returns either a success value or a business error. C uses `tag` 0 for success and `tag` 1 for failure.
@@ -1264,7 +1295,6 @@ polyglue_weak_upgrade(weak, &owner, &present);
 
 These IDL features are not generated for C. The generator stops with a diagnostic and writes nothing.
 
-- Async `static` operations fail with `NATIVE_UNSUPPORTED`. Synchronous `static` operations work, as the [IDL feature guide](../idl-feature-guide.md) shows.
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations fails with `NATIVE_UNSUPPORTED`.
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback fail with `NATIVE_UNSUPPORTED`.

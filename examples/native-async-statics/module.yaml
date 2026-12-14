@@ -1,0 +1,6 @@
+module:
+  name: weather
+sources:
+  - weather.idl
+targets:
+  cpp: {}

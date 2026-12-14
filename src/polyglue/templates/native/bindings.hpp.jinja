@@ -40,6 +40,27 @@ extern "C" {% if not owner %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ 
     }
 }
 {% endmacro %}
+{% macro take_result(operation) -%}
+const auto take = [](::polyglue::abi::Token operation, {% if operation.result.c_name == "void" %}void*{% else %}::std::optional<{{ qualified(operation.result) }}>* output{% endif %}, ::polyglue::abi::ErrorDetails** details) noexcept {
+{% if operation.result.c_name == "void" %}
+    return {{ operation.async_prefix }}_take(operation, details);
+{% else %}
+    const auto materialize = [](void* cookie, ::polyglue::abi::Token, {{ operation.result.c_name | cpp_abi }} value) noexcept -> ::polyglue::abi::Status {
+        try {
+            static_cast<::std::optional<{{ qualified(operation.result) }}>*>(cookie)->emplace({{ from_c(operation.result, "value") }});
+            return ::polyglue::Status::Ok;
+        } catch (const ::polyglue::RuntimeError& error) {
+            return error.status();
+        } catch (const ::std::bad_alloc&) {
+            return ::polyglue::Status::ResourceExhausted;
+        } catch (...) {
+            return ::polyglue::Status::InvalidDescriptor;
+        }
+    };
+    return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, output, details);
+{% endif %}
+};
+{%- endmacro %}
 {% macro proxy_method(operation) %}
     {{ qualified(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) override {
 {% if operation.result.c_name != "void" %}
@@ -268,9 +289,18 @@ struct {{ stream.stream_codec }};
     virtual ~{{ interface.cpp_name }}() = default;
 {% endif %}
 {% for operation in interface.statics %}
+{% if operation.async_prefix %}
+
+    // The application defines this static operation and finishes it through the completion, and every language calls it.
+{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    static void {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type, local=true) }} {{ arg.cpp_name }}, {% endfor %}::polyglue::Completion<{{ qualified(operation.result, local=true) }}> completion);
+
+    // Starts the static operation through the process runtime, as every other language does.
+    static ::polyglue::Future<{{ qualified(operation.result, local=true) }}> {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type, local=true) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% else %}
 
     // The application defines this static operation, and every language calls it.
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    static {{ qualified(operation.result, local=true) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ qualified(arg.type, local=true) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
+{% endif %}
 {% endfor %}
 {% if interface.statics %}
 
@@ -644,6 +674,12 @@ inline ::std::shared_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::cas
 }
 
 {% endif %}
+{% endfor %}
+{% for interface in statics %}
+{% for operation in interface.operations if operation.async_prefix %}
+{% include "native/cpp-async-static.hpp.jinja" %}
+
+{% endfor %}
 {% endfor %}
 }  // namespace {{ plan.namespace }}
 {% if plan.interfaces | rejectattr("callback") | list %}

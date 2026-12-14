@@ -767,8 +767,8 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
         if method.name in overloaded and target in NAMED_OVERLOAD_TARGETS and target_name(method.metadata, target) is None:
             raise unsupported(f"Overloaded operation {method.name} needs @{name_namespace(target)}.name on every overload for the {target} target", method.metadata.span)
 
-        if method.static and method.asynchronous:
-            raise unsupported("Async static operations are not implemented", method.metadata.span)
+        if method.static and method.asynchronous and target not in REFERENCE_TARGETS:
+            raise unsupported("Async static operations are not implemented for this target yet", method.metadata.span)
 
         c_method, cpp_method = naming.names(method.metadata, method.name, method.metadata.span, "async_methods" if method.asynchronous else "methods")
         arguments = lower_fields(((parameter.name, parameter.type, parameter.metadata) for parameter in method.parameters), scope, types, prefix, naming, parameters=True, results=results)
@@ -843,10 +843,16 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 def statics_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph) -> NativeInterface:
     c_interface = f"{interface.c_name}_statics"
     cpp_name = f"{interface.cpp_name}Statics"
-    operations = tuple(replace(operation, function=c_interface + operation.function.removeprefix(interface.c_name), entry=operation.function) for operation in interface.statics)
+    operations = []
+
+    for operation in interface.statics:
+        function = c_interface + operation.function.removeprefix(interface.c_name)
+        operations.append(replace(operation, function=function, entry=operation.function, async_prefix=function if operation.async_prefix else ""))
+
+    operations = tuple(operations)
 
     graph.add(interface_node(identity, c_interface, cpp_name, list(operations), "interface", None))
-    return NativeInterface(c_interface, cpp_name, operations, b"", False, implementations=interface.implementations, statics_of=interface.cpp_name)
+    return NativeInterface(c_interface, cpp_name, operations, b"", any(operation.async_prefix for operation in operations), implementations=interface.implementations, statics_of=interface.cpp_name)
 
 
 def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph, sealed: Mapping[tuple[str, ...], NativeInterface], span: SourceSpan, symbols: dict[str, SourceSpan | None]) -> NativeInterface:

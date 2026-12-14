@@ -1,4 +1,4 @@
-{% from "native/bindings.hpp.jinja" import bridge with context %}
+{% from "native/bindings.hpp.jinja" import bridge, from_c, qualified, to_c with context %}
 #include {{ cpp_header }}
 
 #include <polyglue/runtime.hpp>
@@ -11,7 +11,12 @@
 
 namespace {{ plan.namespace }}::detail {
 {% for operation in interface.operations %}
+{% if operation.async_prefix %}
+{% set static_owner = interface.statics_of %}
+{% include "native/cpp-async-bridge.hpp.jinja" %}
+{% else %}
 {{ bridge(interface, operation, "polyglue_bridge_" ~ operation.function, owner=interface.statics_of) }}
+{% endif %}
 {% endfor %}
 
 // The static operations of {{ interface.statics_of }} reach every language through one provider that lives as long as the process runtime.

@@ -8,6 +8,7 @@ from polyglue.native_field import NativeField
 from polyglue.native_import import NativeImport
 from polyglue.native_interface import NativeInterface
 from polyglue.native_note import NativeNote
+from polyglue.native_operation import NativeOperation
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 
@@ -73,26 +74,31 @@ class NativePlan:
     def enum_member_names(self) -> dict[tuple[str, int], str]:
         return {(definition.type.c_name, member.value): member.cpp_name for definition in self.enums for member in definition.members}
 
+    # The instance and static operations of every interface, because both need the support headers of the types they carry.
+    @property
+    def operations(self) -> tuple[NativeOperation, ...]:
+        return tuple(operation for interface in self.interfaces for operation in (*interface.operations, *interface.statics))
+
     @property
     def has_async(self) -> bool:
-        return any(interface.has_async for interface in self.interfaces)
+        return any(interface.has_async for interface in self.interfaces) or any(operation.async_prefix for operation in self.operations)
 
     @property
     def uses_buffers(self) -> bool:
         types = [field.type for record in self.records for field in record.fields]
-        types.extend(item.type for interface in self.interfaces for operation in interface.operations for item in operation.arguments)
-        types.extend(operation.result for interface in self.interfaces for operation in interface.operations)
+        types.extend(item.type for operation in self.operations for item in operation.arguments)
+        types.extend(operation.result for operation in self.operations)
         types.extend(stream.stream_element for stream in self.streams if stream.stream_element is not None)
         return any(native_type.buffer or native_type.captures_buffers for native_type in types)
 
     @property
     def uses_cancellation(self) -> bool:
-        return any(argument.type.cancellation for interface in self.interfaces for operation in interface.operations for argument in operation.arguments)
+        return any(argument.type.cancellation for operation in self.operations for argument in operation.arguments)
 
     @property
     def has_owned_values(self) -> bool:
         owned_constants = any((constant.type.optional_payload or constant.type).owned_name for constant in self.constants)
-        return owned_constants or any(record.type.owned_name for record in self.records) or any(operation.result.owned_name or any(argument.type.owned_name for argument in operation.arguments) for interface in self.interfaces for operation in interface.operations)
+        return owned_constants or any(record.type.owned_name for record in self.records) or any(operation.result.owned_name or any(argument.type.owned_name for argument in operation.arguments) for operation in self.operations)
 
     # Imported checked types come from dependency plans, so a local record that holds one is checked too.
     def checked_types(self, imported: frozenset[str] = frozenset()) -> frozenset[str]:

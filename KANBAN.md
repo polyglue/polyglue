@@ -5716,6 +5716,7 @@ The owner reviewed `docs/idl-feature-guide.md` on 2026-12-01. The separate "Impl
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: C calls async static operations of `+cpp` interfaces without a context or provider, with `_take`, `_observing` and `_start_completion`, checked by `examples/native-async-statics` in the C++ workflow.
 
 #### Description
 
@@ -5738,6 +5739,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: C++ generates async static operations: the application defines the form that takes a `Completion`, and every caller uses the form that returns a `polyglue::Future`, checked by `examples/native-async-statics` under sanitizers in the C++ workflow.
 
 #### Description
 

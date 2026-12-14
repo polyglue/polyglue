@@ -211,6 +211,7 @@ Every template can also use these helpers:
 | `native/deprecations-push.jinja` | `cpp` | Partial | None |
 | `native/cpp-async-bridge.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/cpp-async-method.hpp.jinja` | `cpp` | Partial | The including template's variables |
+| `native/cpp-async-static.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/enums.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `native/enums.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/keyed.h.jinja` | `c`, `cpp` | Partial | The including template's variables |

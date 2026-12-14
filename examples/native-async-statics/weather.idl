@@ -1,0 +1,8 @@
+/// A weather station implemented in C++. Every language asks it for a forecast without creating an instance.
+interface Weather +cpp {
+    /// Describes the weather of a city for the next days, or fails when the number of days is not positive.
+    static async forecast(city: string, days: int32): string;
+
+    /// Downloads new weather data.
+    static async refresh(): void;
+}

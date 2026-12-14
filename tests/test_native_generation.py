@@ -207,7 +207,6 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ('callback Done(): void; interface Service { run(@ownership("retained") @ownership("retained") done: Done): void; }', "ANNOTATION_DUPLICATE"),
         ('interface Service { run(@ownership("retained") count: int32): void; }', "NATIVE_UNSUPPORTED"),
         ("interface Service { static load(): int32; loadData(): int32; }", "STATIC_WITHOUT_NATIVE"),
-        ("interface Service +cpp { static async load(): int32; loadData(): int32; }", "NATIVE_UNSUPPORTED"),
         ("interface Service +ruby { loadData(): int32; }", "UNKNOWN_IMPLEMENTATION"),
         ("interface Service +cpp +kotlin +cpp { loadData(): int32; }", "DUPLICATE_IMPLEMENTATION"),
         ("record ServiceStatics { id: int32; } interface Service +cpp { static load(): int32; loadData(): int32; }", "NATIVE_NAME_COLLISION"),
@@ -1294,6 +1293,23 @@ def test_interface_inheritance_orders_bases_and_advertises_views(tmp_path):
 def test_interface_inheritance_rejects_unsupported_hierarchies(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate(target)
+
+
+def test_async_static_operations_start_on_the_statics_provider_in_the_process_runtime(tmp_path):
+    compiler = Compiler.from_file(project(tmp_path / "input", "interface Weather +cpp { static async forecast(days: int32): string; }"))
+    compiler.generate("cpp", tmp_path / "cpp")
+    header = (tmp_path / "cpp" / "demo.h").read_text(encoding="utf-8")
+    cpp = (tmp_path / "cpp" / "demo.hpp").read_text(encoding="utf-8")
+    statics = (tmp_path / "cpp" / "demo.cpp").read_text(encoding="utf-8")
+
+    assert "static inline polyglue_status demo_weather_forecast(int32_t arg1, polyglue_token *operation) {" in header
+    assert "return demo_weather_statics_forecast_start(context, owner, cancellation, arg1, operation);" in header
+    assert "static void forecast(int32_t days, ::polyglue::Completion<::std::string> completion);" in cpp
+    assert "inline ::polyglue::Future<::std::string> Weather::forecast(int32_t polyglueArg1) {" in cpp
+    assert "::demo::Weather::forecast(::std::move(copied1), ::std::move(completionOwner));" in statics
+
+    with pytest.raises(SemanticError, match="Async static operations are not implemented for this target yet"):
+        compiler.validate("swift")
 
 
 def test_interface_inheritance_rejects_a_base_from_another_module(tmp_path):
