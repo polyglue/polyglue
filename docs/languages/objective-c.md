@@ -888,6 +888,28 @@ while let loaf = try await loaves.next() {
 
 Swift imports `nextWithCompletion:` as `next() async throws`, which returns `nil` at the end. The `tasks` example checks every case in the `objective-c.yml` workflow: a whole stream, a failed one, early cancellation, interface items, optional items and an async result.
 
+An implementation returns a stream it builds with `streamWithProducer:`. PolyGlue runs the producer block once for each item the reader needs. The block calls `deliver` once, from any thread: with the item, with `nil` to end the stream, or with an error to fail it. An error in `PolyGlueObjcErrorDomain` ends the stream with its status, and any other error ends it with `ProviderFailed`. When the reader cancels, the block is not called again.
+
+📄 **IDL · Describe an Oven That Objective-C Implements**
+
+```idl
+interface Oven +objc {
+    rolls(count: int32): Stream<int64>;
+}
+```
+
+🅾️ **Objective-C · Send the Rolls**
+
+```objc
+- (nullable PolyGlueObjcStream<NSNumber *> *)rolls:(int32_t)count error:(NSError **)error {
+    __block int64_t next = 1;
+
+    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(NSNumber *, NSError *)) {
+        deliver(next <= count ? @(next++) : nil, nil);
+    }];
+}
+```
+
 ### Interfaces
 
 An interface without markers, or one marked `+objc`, becomes a protocol that you implement, plus a service class that sets and gets it. An interface Objective-C does not implement becomes a class you call, as in [Create and call C++ objects](#create-and-call-c-objects).

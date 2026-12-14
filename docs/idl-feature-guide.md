@@ -2891,7 +2891,7 @@ class CppOrderFeed final : public shop::OrderFeed {
 };
 ```
 
-Kotlin, Java, Swift, C#, JS/TS and Python can implement a stream too. Each returns its own lazy sequence, and PolyGlue reads it only as the reader asks for items. When the reader stops early, the sequence stops too.
+Kotlin, Java, Swift, Objective-C, C#, JS/TS and Python can implement a stream too. Each returns its own lazy sequence, and PolyGlue reads it only as the reader asks for items. When the reader stops early, the sequence stops too.
 
 🤖 **Kotlin · Implement the Order Feed**
 
@@ -2968,7 +2968,21 @@ public final class JavaOrderFeed implements OrderFeed {
 
 Java returns any `Flow.Publisher`. `CountingPublisher` here is a small publisher from [examples/java](../examples/java) that publishes items as they are requested.
 
-C, Objective-C and Dart read streams but cannot implement them yet.
+🅾️ **Objective-C · Implement the Order Feed**
+
+```objc
+- (nullable PolyGlueObjcStream<NSNumber *> *)updates:(int32_t)count error:(NSError **)error {
+    __block int32_t next = 0;
+
+    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(NSNumber *, NSError *)) {
+        deliver(next < count ? @(next++) : nil, nil);
+    }];
+}
+```
+
+Objective-C builds the stream from a producer block. PolyGlue runs the block once for each item it needs, and the block calls `deliver` with the item, with `nil` to end the stream, or with an error to fail it. This code comes from [examples/apple/objc/tasks](../examples/apple/objc/tasks).
+
+C and Dart read streams but cannot implement them yet.
 
 🟦 **C++ · Read the Order Updates**
 

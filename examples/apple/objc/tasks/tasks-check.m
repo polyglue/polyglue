@@ -1,5 +1,6 @@
 #import "objc-taster.h"
 #import "objc-baker.h"
+#import "objc-oven.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -219,6 +220,28 @@ static void checkStreams(TasksBakery *bakery) {
     }
 }
 
+// C++ reads the streams an Objective-C oven returns: items in order, an empty text, a failure with its status, and a cancellation that stops the producer block.
+static void checkProducedStreams(TasksBakery *bakery) {
+    NSError *error = nil;
+    ObjcOven *oven = [[ObjcOven alloc] init];
+
+    int64_t rolled = 0;
+    CHECK([bakery rolled:oven result:&rolled error:&error] && rolled == 1234);
+    CHECK([[bakery named:oven error:&error] isEqualToString:@"[rye][][bun]"]);
+
+    int32_t spoiled = 0;
+    CHECK([bakery spoiled:oven result:&spoiled error:&error] && spoiled == PolyGlueStatusInvalidState);
+
+    int64_t total = 0;
+    CHECK([bakery stopEarly:oven result:&total error:&error] && total == 6);
+
+    // The pump asks once ahead of demand, so the producer block runs at most four times and then never again.
+    [NSThread sleepForTimeInterval:0.2];
+    const NSInteger asked = oven.asked;
+    [NSThread sleepForTimeInterval:0.2];
+    CHECK(asked <= 4 && oven.asked == asked);
+}
+
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
@@ -228,6 +251,7 @@ int main(void) {
         checkCompletions(bakery);
         checkCallbacks(bakery);
         checkStreams(bakery);
+        checkProducedStreams(bakery);
 
         CHECK([TasksBakerService set:[[ObjcBaker alloc] init] error:&error]);
         int32_t served = 0;

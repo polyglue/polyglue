@@ -194,9 +194,6 @@ class ObjcProfile:
 
                     selectors.add(selector)
 
-            if interface.implementable_in("objc") and any(operation.result.stream for operation in interface.operations):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C cannot implement {interface.cpp_name}, because producing a stream from Objective-C is not implemented. Mark the interface with the language that implements it", span)
-
             # Objective-C calls static operations through the class of a call-only interface.
             if interface.implementable_in("objc") and interface.statics:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C calls static operations only on an interface it cannot implement. Remove +objc from {interface.cpp_name} or move the static operations", span)
@@ -376,6 +373,11 @@ class ObjcProfile:
     @staticmethod
     def uses_data(types: list[NativeType]) -> bool:
         return any(native_type.buffer for native_type in types)
+
+    # The stream types an Objective-C implementation returns, which each get a writer that offers one item to the native stream.
+    @staticmethod
+    def produced_streams(plan: NativePlan) -> set[str]:
+        return {operation.result.stream for interface in plan.interfaces if interface.implementable_in("objc") for operation in interface.operations if operation.result.stream}
 
     @staticmethod
     def uses_streams(types: list[NativeType]) -> bool:

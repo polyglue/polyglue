@@ -98,6 +98,57 @@ int32_t CppBakery::visit(std::shared_ptr<objc_tasks::Taster> taster) {
     return taster->taste(step, 3);
 }
 
+// Reads the rolls an Objective-C producer block delivers, in order.
+int64_t CppBakery::rolled(std::shared_ptr<objc_tasks::Oven> oven) {
+    auto rolls = oven->rolls(4).subscribe();
+    int64_t total = 0;
+
+    while (const auto roll = rolls.next()) {
+        total = total * 10 + *roll;
+    }
+
+    return total;
+}
+
+// Joins the names an Objective-C producer block delivers, including an empty one.
+std::string CppBakery::named(std::shared_ptr<objc_tasks::Oven> oven) {
+    auto names = oven->names().subscribe();
+    std::string joined;
+
+    while (const auto name = names.next()) {
+        joined += "[" + *name + "]";
+    }
+
+    return joined;
+}
+
+// An Objective-C producer that delivers an error ends the stream with the status of that error.
+int32_t CppBakery::spoiled(std::shared_ptr<objc_tasks::Oven> oven) {
+    auto items = oven->spoiled().subscribe();
+
+    try {
+        while (items.next()) {
+        }
+    } catch (const polyglue::RuntimeError& failure) {
+        return static_cast<int32_t>(failure.status());
+    }
+
+    return 0;
+}
+
+// Reads three items of an endless Objective-C stream and cancels, so the producer block is not asked again.
+int64_t CppBakery::stopEarly(std::shared_ptr<objc_tasks::Oven> oven) {
+    auto items = oven->endless().subscribe();
+    int64_t total = 0;
+
+    for (int index = 0; index < 3; ++index) {
+        total += items.next().value_or(0);
+    }
+
+    items.cancel();
+    return total;
+}
+
 // The Objective-C baker completes on its own queue, and each failure it reports reaches C++ with its status.
 int32_t CppBakery::serve() {
     const auto baker = polyglue::ServiceRegistry::get<objc_tasks::Baker>();

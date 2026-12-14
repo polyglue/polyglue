@@ -1,0 +1,111 @@
+#import <polyglue/objc-bridge-private.h>
+#import <polyglue/objc-stream-pump-private.h>
+#include <polyglue/service.h>
+
+// One step runs at a time: the next read starts only after the previous item was offered, so the pump holds at most one item.
+@implementation PolyGlueObjcStreamPump {
+    PolyGlueObjcStream *storedStream;
+    polyglue::ObjcStreamOffer storedOffer;
+    polyglue::abi::Token storedProducer;
+    id storedItem;
+}
+
++ (polyglue::Status)pump:(PolyGlueObjcStream *)stream offer:(polyglue::ObjcStreamOffer)offer source:(polyglue::abi::Token *)source {
+    polyglue::abi::Token context{};
+    polyglue::abi::Token producer{};
+    auto status = static_cast<polyglue::Status>(polyglue_runtime_context(&context));
+
+    if (status == polyglue::Status::Ok) {
+        status = static_cast<polyglue::Status>(polyglue_stream_create(context, polyglue::abi::streamDefaultCapacity, &producer, source));
+    }
+
+    if (status != polyglue::Status::Ok) {
+        return status;
+    }
+
+    PolyGlueObjcStreamPump *pump = [[self alloc] initWithStream:stream offer:offer producer:producer];
+    [pump next];
+    return polyglue::Status::Ok;
+}
+
+- (instancetype)initWithStream:(PolyGlueObjcStream *)stream offer:(polyglue::ObjcStreamOffer)offer producer:(polyglue::abi::Token)producer {
+    self = [super init];
+
+    if (self != nil) {
+        storedStream = stream;
+        storedOffer = offer;
+        storedProducer = producer;
+    }
+
+    return self;
+}
+
+// Reads the next item. The completion block keeps the pump alive until the item arrives.
+- (void)next {
+    [storedStream nextWithCompletion:^(id _Nullable item, NSError *_Nullable error) {
+      if (item == nil) {
+          [self finish:error == nil ? polyglue::Status::Ok : polyglue::ObjcBridge::asyncFailure(error)];
+          return;
+      }
+
+      self->storedItem = item;
+      [self offer];
+    }];
+}
+
+// Offers the held item, or waits for the reader's demand when the stream has no room for it yet.
+- (void)offer {
+    const auto status = storedOffer(storedProducer, storedItem);
+
+    if (status == polyglue::Status::NotReady) {
+        void *cookie = (__bridge_retained void *)self;
+        polyglue::abi::Notification notification{cookie, [](void *data) { [PolyGlueObjcStreamPump signal:data]; }, [](void *data) { [PolyGlueObjcStreamPump destroy:data]; }};
+        const auto watched = static_cast<polyglue::Status>(polyglue_stream_producer_watch(storedProducer, &notification));
+
+        if (watched != polyglue::Status::Ok) {
+            [PolyGlueObjcStreamPump destroy:cookie];
+            [storedStream cancel];
+            [self finish:watched];
+        }
+
+        return;
+    }
+
+    storedItem = nil;
+
+    // A reader that cancelled, or an item the stream refused, stops the Objective-C stream as well.
+    if (status != polyglue::Status::Ok) {
+        [storedStream cancel];
+        [self finish:status];
+        return;
+    }
+
+    [self next];
+}
+
+// A reader that cancelled has already ended the stream, so only the producer's own outcome is reported.
+- (void)finish:(polyglue::Status)status {
+    (void)polyglue_stream_end(storedProducer, status);
+    (void)polyglue_stream_release(storedProducer);
+    storedProducer = {};
+}
+
+// The runtime signals on the thread that made room, so the offer continues on a global queue.
++ (void)signal:(void *)cookie {
+    @autoreleasepool {
+        PolyGlueObjcStreamPump *pump = (__bridge PolyGlueObjcStreamPump *)cookie;
+
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+          [pump offer];
+        });
+    }
+}
+
++ (void)destroy:(void *)cookie {
+    @autoreleasepool {
+        PolyGlueObjcStreamPump *pump = (__bridge_transfer PolyGlueObjcStreamPump *)cookie;
+        (void)pump;
+    }
+}
+
+@end

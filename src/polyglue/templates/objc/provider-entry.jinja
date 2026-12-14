@@ -55,6 +55,22 @@
                     }
 
                     return submit(resultCookie, owner);
+{% elif operation.result.stream %}
+                    // The caller adopts the source when submit succeeds, so a refused source is released here, which stops the pump.
+                    ::polyglue::abi::Token source{};
+                    const auto pumped = [PolyGlueObjcStreamPump pump:value offer:&polyglue::ObjcStreamWriter<{{ operation.result.stream }}_event>::offer source:&source];
+
+                    if (pumped != ::polyglue::Status::Ok) {
+                        return pumped;
+                    }
+
+                    const auto submitted = submit(resultCookie, source);
+
+                    if (submitted != ::polyglue::Status::Ok) {
+                        (void)polyglue_stream_release(source);
+                    }
+
+                    return submitted;
 {% elif operation.result.owned_name %}
                     polyglue::ObjcValues capture(::polyglue::Status::InvalidDescriptor);
                     return submit(resultCookie, {{ from_objc(operation.result, "value") }});

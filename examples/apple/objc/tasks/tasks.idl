@@ -32,6 +32,14 @@ interface Taster +cpp +objc {
     taste(step: Step, count: int32): int32;
 }
 
+/// Objective-C implements the oven, and C++ reads the streams it returns one item at a time.
+interface Oven +objc {
+    rolls(count: int32): Stream<int64>;
+    names(): Stream<string>;
+    spoiled(): Stream<int32>;
+    endless(): Stream<int64>;
+}
+
 /// C++ implements the bakery that Objective-C calls with completion blocks, callback blocks and streams. Objective-C reaches the one shared bakery object with shared().
 interface Bakery +cpp {
     static shared(): Bakery;
@@ -56,4 +64,8 @@ interface Bakery +cpp {
     tickets(count: int32): Stream<Receipt>;
     labels(): Stream<optional<string>>;
     async batch(count: int32): Stream<string>;
+    rolled(oven: Oven): int64;
+    named(oven: Oven): string;
+    spoiled(oven: Oven): int32;
+    stopEarly(oven: Oven): int64;
 }

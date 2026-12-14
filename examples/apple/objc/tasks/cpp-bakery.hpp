@@ -45,6 +45,10 @@ class CppBakery final : public objc_tasks::Bakery::Provider {
     Tickets tickets(int32_t count) override;
     Labels labels() override;
     void batch(int32_t count, polyglue::Completion<Batch> completion) override;
+    int64_t rolled(std::shared_ptr<objc_tasks::Oven> oven) override;
+    std::string named(std::shared_ptr<objc_tasks::Oven> oven) override;
+    int32_t spoiled(std::shared_ptr<objc_tasks::Oven> oven) override;
+    int64_t stopEarly(std::shared_ptr<objc_tasks::Oven> oven) override;
 
    private:
     std::mutex storedLock;

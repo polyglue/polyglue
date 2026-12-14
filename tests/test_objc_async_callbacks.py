@@ -126,6 +126,12 @@ def test_streams_are_read_once_with_completion_blocks_and_boxed_items(tmp_path):
     assert "*item = polyglue::ObjcConversion<demo_optional_string>::toObjc(event.value) ?: [NSNull null];" in reader
 
 
-def test_objc_rejects_implementing_an_operation_that_returns_a_stream(tmp_path):
-    with pytest.raises(SemanticError, match="producing a stream from Objective-C is not implemented"):
-        generate(tmp_path, "interface Feed +objc { numbers(): Stream<int64>; }")
+# A stream an Objective-C implementation returns is pumped into a new native stream through a writer that unboxes each item.
+def test_objc_implementations_produce_streams(tmp_path):
+    objc = generate(tmp_path, "interface Feed +objc { numbers(): Stream<int64>; names(): Stream<optional<string>>; }")
+    reader = (objc / "records-private.h").read_text(encoding="utf-8")
+    interfaces = (objc / "demo-feed.mm").read_text(encoding="utf-8")
+
+    assert "return static_cast<Status>(demo_stream_int64_offer(producer, capture.captureNumber<int64_t>(item)));" in reader
+    assert "NSString * _Nullable payload = item == [NSNull null] ? nil : item;" in reader
+    assert "[PolyGlueObjcStreamPump pump:value offer:&polyglue::ObjcStreamWriter<demo_stream_int64_event>::offer source:&source]" in interfaces

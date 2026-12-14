@@ -12,6 +12,9 @@
 #include <polyglue/objc-provider-private.h>
 {% if plan.streams %}
 #include <polyglue/objc-stream-private.h>
+{% if profile.produced_streams(plan) %}
+#include <polyglue/objc-stream-pump-private.h>
+{% endif %}
 
 #include <memory>
 {% endif %}
@@ -552,6 +555,40 @@ struct ObjcStreamReader<{{ stream.stream }}_event> {
         return true;
     }
 };
+{% if stream.stream in profile.produced_streams(plan) %}
+
+// Converts one item an Objective-C implementation produces and offers it. An absent optional item is NSNull.
+template <>
+struct ObjcStreamWriter<{{ stream.stream }}_event> {
+    static Status offer(::polyglue::abi::Token producer, id item) {
+        try {
+            @try {
+                ObjcValues capture(Status::InvalidDescriptor);
+{% if element.optional_payload %}
+                {{ profile.parameter_type(element) }} payload = item == [NSNull null] ? nil : item;
+                return static_cast<Status>({{ stream.stream }}_offer(producer, {{ from_objc(element, "payload") }}));
+{% elif element.value_kind %}
+                capture.requireObject(item, [{{ "NSString" if element.value_kind == "POLYGLUE_VALUE_UTF8" else "NSData" }} class]);
+                {{ profile.type(element) }}object = item;
+                return static_cast<Status>({{ stream.stream }}_offer(producer, {{ from_objc(element, "object") }}));
+{% elif profile.is_object(element) or element.list_element or element.array_element %}
+                {{ require(element, "item") }}
+                {{ profile.type(element) }}{% if not profile.type(element).endswith("*") %} {% endif %}object = item;
+                return static_cast<Status>({{ stream.stream }}_offer(producer, {{ from_objc(element, "object") }}));
+{% else %}
+                return static_cast<Status>({{ stream.stream }}_offer(producer, {{ unboxed(element, "item") }}));
+{% endif %}
+            } @catch (id) {
+                return Status::InvalidDescriptor;
+            }
+        } catch (const RuntimeError& failure) {
+            return failure.status();
+        } catch (const std::bad_alloc&) {
+            return Status::ResourceExhausted;
+        }
+    }
+};
+{% endif %}
 {% endfor %}
 }  // namespace polyglue
 

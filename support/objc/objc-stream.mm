@@ -5,6 +5,7 @@
     polyglue::abi::Token storedSource;
     polyglue::abi::Token storedSubscription;
     polyglue::ObjcStreamTake storedTake;
+    void (^storedProducer)(void (^)(id _Nullable, NSError *_Nullable));
     void (^storedPending)(id _Nullable, NSError *_Nullable);
     BOOL storedRequested;
     BOOL storedFinished;
@@ -22,7 +23,26 @@
     return self;
 }
 
++ (instancetype)streamWithProducer:(void (^)(void (^)(id _Nullable, NSError *_Nullable)))producer {
+    return [[self alloc] initWithProducer:producer];
+}
+
+- (instancetype)initWithProducer:(void (^)(void (^)(id _Nullable, NSError *_Nullable)))producer {
+    self = [super init];
+
+    if (self != nil) {
+        storedProducer = [producer copy];
+    }
+
+    return self;
+}
+
 - (void)nextWithCompletion:(void (^)(id _Nullable, NSError *_Nullable))completion {
+    if (storedProducer != nil) {
+        [self produceWithCompletion:completion];
+        return;
+    }
+
     auto status = polyglue::Status::Ok;
     BOOL ended = NO;
 
@@ -83,6 +103,54 @@
     if (pending != nil) {
         [PolyGlueObjcStream deliver:pending item:nil status:polyglue::Status::Cancelled];
     }
+}
+
+// Runs the producer once for the waiting read. The stream stays alive until the producer delivers, and a delivery after a cancellation finds no waiting read.
+- (void)produceWithCompletion:(void (^)(id _Nullable, NSError *_Nullable))completion {
+    auto status = polyglue::Status::Ok;
+    BOOL ended = NO;
+
+    @synchronized(self) {
+        if (storedCancelled) {
+            status = polyglue::Status::Cancelled;
+        } else if (storedFinished) {
+            ended = YES;
+        } else if (storedPending != nil) {
+            status = polyglue::Status::InvalidState;
+        } else {
+            storedPending = [completion copy];
+        }
+    }
+
+    if (ended || status != polyglue::Status::Ok) {
+        [PolyGlueObjcStream deliver:completion item:nil status:status];
+        return;
+    }
+
+    storedProducer(^(id _Nullable item, NSError *_Nullable error) {
+      [self produced:item error:error];
+    });
+}
+
+- (void)produced:(id _Nullable)item error:(NSError *_Nullable)error {
+    void (^completion)(id _Nullable, NSError *_Nullable) = nil;
+
+    @synchronized(self) {
+        completion = storedPending;
+        storedPending = nil;
+
+        if (completion != nil && item == nil) {
+            storedFinished = YES;
+        }
+    }
+
+    if (completion == nil) {
+        return;
+    }
+
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+      completion(item, item == nil ? error : nil);
+    });
 }
 
 // Moves the source into a subscription the first time the stream is read or cancelled. The caller holds the lock.
