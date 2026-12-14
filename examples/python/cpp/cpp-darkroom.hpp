@@ -1,11 +1,13 @@
 #ifndef ATELIER_CPP_DARKROOM_HPP
 #define ATELIER_CPP_DARKROOM_HPP
 
-#include <cstdint>
 #include <atelier.hpp>
+#include <cstdint>
+#include <optional>
 #include <polyglue/data-ref.hpp>
 #include <span>
 #include <utility>
+#include <vector>
 
 namespace atelier {
 
@@ -38,6 +40,17 @@ class CppDarkroom final : public Darkroom {
 
     polyglue::DataRef blank(std::int32_t size) override {
         return polyglue::DataRef::allocate(static_cast<std::uint64_t>(size));
+    }
+
+    // The photo of the proof, followed by the extra photo when there is one.
+    std::vector<polyglue::DataRef> bundle(Proof proof, std::optional<polyglue::DataRef> extra) override {
+        std::vector<polyglue::DataRef> bundled{std::move(proof.photo)};
+
+        if (extra) {
+            bundled.push_back(std::move(*extra));
+        }
+
+        return bundled;
     }
 
    private:

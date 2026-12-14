@@ -365,7 +365,7 @@ print(photo.to_bytes())
 
 The collector releases the bytes when nothing uses the `PolyGlueData`. Call `release()` to free a large buffer at once, for example after you send a photo.
 
-A Python implementation receives buffers too. A `DataView` or `MutableDataView` is a `PolyGlueData` that lives only for the call: read or write it there, because any use after the call returns fails with `STALE_HANDLE`. A `DataRef` it receives is its own reference, so it can keep it. A `DataRef` it returns goes to C++ without a copy.
+A Python implementation receives buffers too. A `DataView` or `MutableDataView` is a `PolyGlueData` that lives only for the call: read or write it there, because any use after the call returns fails with `STALE_HANDLE`. A `DataRef` it receives is its own reference, so it can keep it. A `DataRef` it returns goes to C++ without a copy. A `DataRef` inside a record, an optional or a list follows the same rules in both directions.
 
 📄 **IDL · Retouch a Photo in Python**
 

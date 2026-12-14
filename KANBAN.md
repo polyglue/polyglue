@@ -3534,6 +3534,7 @@ Swift and Kotlin generate a typed `register`, `get` and `contains` per interface
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** 2026-12-14: Python passes a `DataRef` inside records, optionals and lists in both directions, checked by `examples/python`.
 - **Progress:** 2026-12-14: Swift and Objective-C implementations, closures and blocks receive and return a `DataRef` inside a record, checked by both Apple timelines.
 - **Progress:** 2026-12-14: Kotlin and Java implementations and lambdas receive and return a `DataRef` inside a record, checked by `examples/shelter` and `examples/java`.
 - **Progress:** 2026-12-14: Python async operations take and return a `DataRef` in both directions, checked by `examples/python`.

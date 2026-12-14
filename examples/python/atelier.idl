@@ -94,12 +94,20 @@ interface Kiln +cpp {
 /// Tints a photo in place, given a shared negative, and returns a shared print.
 callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
 
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
 /// A retoucher implemented in Python. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +python {
     measure(photo: DataView): uint32;
     brighten(photo: MutableDataView): void;
     pin(photo: DataRef): void;
     print(size: int32): DataRef;
+    frame(proof: Proof): Proof;
+    gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
 }
 
 /// A darkroom implemented in C++. It reads and writes the shared bytes Python lends in place and keeps a shared photo.
@@ -107,11 +115,13 @@ interface Darkroom +cpp {
     static create(): Darkroom;
     static retouch(retoucher: Retoucher): string;
     static tint(tint: Tint): string;
+    static frame(retoucher: Retoucher): string;
     checksum(photo: DataView): uint32;
     invert(photo: MutableDataView): void;
     keep(photo: DataRef): void;
     kept(): DataRef;
     blank(size: int32): DataRef;
+    bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
 }
 
 /// A postman created the first time a call reaches its empty service slot. Its coroutines run on the event loop of the thread that made that call.

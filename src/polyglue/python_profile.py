@@ -132,22 +132,13 @@ class PythonProfile:
             if operation.result.stream_element is not None and interface.callback:
                 raise self.unsupported(f"Python callbacks that return a stream are not implemented yet: {interface.cpp_name}")
 
-            self.check_buffers(interface, operation)
-
             for argument in operation.arguments:
                 self.check_name(argument.cpp_name)
 
-    # Python passes buffers directly in both directions. A Python implementation borrows a view for its call and keeps a DataRef it receives.
-    def check_buffers(self, interface: NativeInterface, operation: NativeOperation) -> None:
-        types = (operation.result, *(argument.type for argument in operation.arguments))
-
-        if not any(item.buffer or item.captures_buffers for item in types):
-            return
-
-        name = f"{interface.cpp_name}.{operation.cpp_name}"
-
-        if any(item.captures_buffers and not item.buffer for item in types):
-            raise self.unsupported(f"Python passes a buffer only directly, and {name} nests one in another value")
+    # A value that holds interface references or shared bytes lends or transfers them, and adopts or retains them, as the call that carries it decides.
+    @staticmethod
+    def exchanges(native_type: NativeType) -> bool:
+        return native_type.captures_providers or native_type.captures_buffers
 
     def check_generated(self, name: str, names: set[str]) -> None:
         if name in names:
@@ -335,7 +326,7 @@ class PythonProfile:
             kind = "text" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "byte"
             return f"values[{offset}] = polyglue_words.Words.encode_{kind}_list({value})"
 
-        if (native_type.record_element is not None or native_type.set_key is not None) and native_type.captures_providers:
+        if (native_type.record_element is not None or native_type.set_key is not None) and PythonProfile.exchanges(native_type):
             transfer = {"lend": "False", "transfer": "True"}.get(mode, "transfer")
             return f"values[{offset}] = polyglue_write_{native_type.c_name}({value}, exchange, {transfer})"
 
@@ -370,10 +361,14 @@ class PythonProfile:
         if native_type.cancellation:
             return f"words[{offset} : {offset} + 4] = polyglue_cancellation_token.CancellationToken.lend({value})"
 
+        # A DataRef inside a value a codec writes is lent or transferred as the call that carries it decides at run time.
+        if native_type.data_ref and mode == "dynamic":
+            return f"words[{offset} : {offset} + 4] = (polyglue_data.PolyGlueData.transfer if transfer else polyglue_data.PolyGlueData.lend)({value})"
+
         if native_type.buffer:
             return f"words[{offset} : {offset} + 4] = polyglue_data.PolyGlueData.{'transfer' if mode == 'transfer' else 'lend'}({value})"
 
-        if native_type.record and native_type.captures_providers:
+        if native_type.record and PythonProfile.exchanges(native_type):
             transfer = {"lend": "False", "transfer": "True"}.get(mode, "transfer")
             return f"{self.named(native_type.c_name, f'polyglue_write_{native_type.c_name}')}({value}, words, values, {offset}, exchange, {transfer})"
 
@@ -411,7 +406,7 @@ class PythonProfile:
             kind = "text" if native_type.list_element.value_kind == "POLYGLUE_VALUE_UTF8" else "byte"
             return f"polyglue_words.Words.decode_{kind}_list(values[{offset}])"
 
-        if (native_type.record_element is not None or native_type.set_key is not None) and native_type.captures_providers:
+        if (native_type.record_element is not None or native_type.set_key is not None) and PythonProfile.exchanges(native_type):
             return f"polyglue_read_{native_type.c_name}(values[{offset}], {owned})"
 
         if native_type.record_element is not None or native_type.set_key is not None:
@@ -439,8 +434,15 @@ class PythonProfile:
             return f"polyglue_words.Words.decode_uuid(words[{offset}], words[{offset} + 1])"
 
         # A DataRef a native result transfers is adopted, and one a native caller lends a Python implementation is retained so the implementation may keep it.
+        if native_type.data_ref and owned is True:
+            return f"polyglue_data.PolyGlueData(polyglue_token(words, {offset}), True)"
+
+        if native_type.data_ref and owned is False:
+            return f"polyglue_data.PolyGlueData.retained(polyglue_token(words, {offset}))"
+
+        # A record codec decides at run time through its owned argument.
         if native_type.data_ref:
-            return f"polyglue_data.PolyGlueData(polyglue_token(words, {offset}), True)" if owned is True else f"polyglue_data.PolyGlueData.retained(polyglue_token(words, {offset}))"
+            return f"(polyglue_data.PolyGlueData(polyglue_token(words, {offset}), True) if {owned} else polyglue_data.PolyGlueData.retained(polyglue_token(words, {offset})))"
 
         # A view names a loan the runtime revokes when the call returns, so a Python implementation borrows it and any later use fails as a stale handle.
         if native_type.buffer:
@@ -450,7 +452,7 @@ class PythonProfile:
         if native_type.cancellation:
             return f"polyglue_cancellation_token.CancellationToken(polyglue_token(words, {offset}), False)"
 
-        if native_type.record and native_type.captures_providers:
+        if native_type.record and PythonProfile.exchanges(native_type):
             return f"{self.named(native_type.c_name, f'polyglue_read_{native_type.c_name}')}(words, values, {offset}, {owned})"
 
         if native_type.record:
@@ -538,7 +540,7 @@ class PythonProfile:
         assert key is not None
 
         # A packed value that holds references lends or transfers them, and borrows or adopts them, as the call that carries it does.
-        mode, owned = ("dynamic", "owned") if native_type.captures_providers else ("transfer", True)
+        mode, owned = ("dynamic", "owned") if PythonProfile.exchanges(native_type) else ("transfer", True)
 
         if native_type.map_value is None:
             slots = tuple(self.layout.element_slots(key)) if native_type.record_element is not None else tuple(self.layout.entry_slots(native_type))

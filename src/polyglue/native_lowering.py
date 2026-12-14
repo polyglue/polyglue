@@ -49,7 +49,7 @@ REFERENCE_TARGETS = {"c", "cpp"}
 ASYNC_REFERENCE_TARGETS = {"csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
 # Direct buffers cross on every target. A DataRef nested in a record crosses on the targets in RECORD_BUFFER_TARGETS (section 12).
-RECORD_BUFFER_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "swift"}
+RECORD_BUFFER_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
