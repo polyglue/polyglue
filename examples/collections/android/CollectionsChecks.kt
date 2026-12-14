@@ -3,13 +3,18 @@ package polyglue.example
 import polyglue.example.collections.Availability
 import polyglue.example.collections.BIGGEST
 import polyglue.example.collections.Catalog
+import polyglue.example.collections.FLOOR
+import polyglue.example.collections.HEADER
 import polyglue.example.collections.Item
 import polyglue.example.collections.LABELS
 import polyglue.example.collections.LOWEST
 import polyglue.example.collections.NEGATIVE_ZERO
 import polyglue.example.collections.PREFERRED
+import polyglue.example.collections.RETRIES
 import polyglue.example.collections.Reader
 import polyglue.example.collections.Relay
+import polyglue.example.collections.SIGNATURE
+import polyglue.example.collections.SILENCE
 import polyglue.example.collections.STEPS
 import polyglue.example.collections.Sharing
 import polyglue.example.collections.Shelf
@@ -33,6 +38,10 @@ internal object CollectionsChecks {
         check(LABELS == listOf("north", "south") && STEPS.contentEquals(shortArrayOf(Short.MIN_VALUE, 7)))
         STEPS[0] = 1
         check(STEPS[0] == Short.MIN_VALUE)
+        check(SIGNATURE.contentEquals(byteArrayOf(80, 0, -1)) && HEADER?.contentEquals(byteArrayOf(0, -1)) == true)
+        SIGNATURE[0] = 0
+        check(SIGNATURE[0] == 80.toByte())
+        check(RETRIES == 3 && SILENCE == null && FLOOR == Long.MIN_VALUE)
 
         val catalog = Catalog.create()
         check(catalog.availabilities(listOf(Availability.Ready, Availability.Busy, Availability.Busy)) == listOf(Availability.Busy, Availability.Busy, Availability.Ready))

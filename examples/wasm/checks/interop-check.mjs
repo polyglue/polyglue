@@ -27,6 +27,8 @@ function verifyConstants(api) {
     check(api.DEFAULT_AVAILABILITY === api.Availability.Auto && api.WRITE_SHARING === api.Sharing.Write, "enum and flags constants differ");
     check(sameItems(api.NAMES, ["a", "b"]) && sameItems(api.SAMPLES, [1, -2, 3]) && sameItems(api.AVAILABILITIES, [api.Availability.On, api.Availability.Off]), "collection constants differ");
     check([api.NAMES, api.SAMPLES, api.AVAILABILITIES].every(Object.isFrozen), "collection constants must be frozen");
+    check(sameItems(api.SIGNATURE, [80, 0, 255]) && sameItems(api.HEADER, [0, 255]) && Object.isFrozen(api.SIGNATURE), "bytes constants differ");
+    check(api.RETRIES === 3 && api.SILENCE === null && api.FLOOR === -9223372036854775808n, "optional constants differ");
     throws((error) => error instanceof TypeError, () => api.NAMES.push("c"), "a constant list must not change");
 }
 

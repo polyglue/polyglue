@@ -4,7 +4,9 @@
 {% for constant in plan.constants %}
 {% set element = constant.type.array_element or constant.type.list_element %}
 {% set name = profile.constant_name(constant) %}
-{% if constant.type.value_kind and not element %}
+{% if constant.type.optional_payload %}
+{{ profile.type(constant.type) }}_Nullable const {{ name }} = {{ profile.constant_object(constant.type, constant.default, plan.enum_member_names) }};
+{% elif constant.type.value_kind and not element %}
 {{ profile.type(constant.type) }}const {{ name }} = {{ profile.constant_object(constant.type, constant.default, plan.enum_member_names) }};
 {% elif profile.is_array(constant.type) %}
 {% if constant.default.payload %}

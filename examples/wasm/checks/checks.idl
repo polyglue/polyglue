@@ -18,6 +18,11 @@ const WRITE_SHARING: Sharing = Sharing.Write;
 const NAMES: list<string> = ["a", "b"];
 const SAMPLES: array<int32> = [1, -2, 3];
 const AVAILABILITIES: list<Availability> = [Availability.On, Availability.Off];
+const SIGNATURE: bytes = [80, 0, 255];
+const RETRIES: optional<int32> = 3;
+const SILENCE: optional<string> = null;
+const FLOOR: optional<int64> = -9223372036854775808;
+const HEADER: optional<bytes> = [0, 255];
 
 interface Account +cpp +js {
     static create(): Account;

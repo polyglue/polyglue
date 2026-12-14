@@ -1,4 +1,5 @@
 import Collections
+import Foundation
 import Synchronization
 
 final class SwiftViewer: Viewer, Sendable {
@@ -35,6 +36,8 @@ struct CollectionsCheck {
         precondition(defaultAvailability == .active && writeSharing == .write)
         precondition(primes == [2, 3, 5, 7] && nothing.isEmpty && labels == ["a", "", "ç"] && availabilities == [.pending, .active])
         precondition(weights.map(\.bitPattern) == [0.5, -0.0, 1e308].map { (value: Double) in value.bitPattern })
+        precondition(signature == Data([80, 0, 255]) && header == Data([0, 255]))
+        precondition(retries == 3 && silence == nil && floor == Int64.min)
 
         // A constant is a value, so changing a copy leaves the shared constant intact.
         var copy = primes

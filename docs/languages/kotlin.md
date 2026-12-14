@@ -447,7 +447,7 @@ import com.example.greetings.MAX_RETRIES
 val limit = MAX_RETRIES
 ```
 
-Constants are top-level `val`s named in `SCREAMING_SNAKE_CASE`. Java code reads them from the class named after the module, such as `ShopConstants` for the module `shop`. A list constant is read-only, and an array constant returns a new copy each time you read it.
+Constants are top-level `val`s named in `SCREAMING_SNAKE_CASE`. Java code reads them from the class named after the module, such as `ShopConstants` for the module `shop`. A list constant is read-only, and an array or `bytes` constant returns a new copy each time you read it. An `optional` constant is nullable and `null` when the IDL sets it to `null`.
 
 ### Async operations
 
@@ -713,7 +713,6 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - List elements that hold lists of records or interfaces, and map values that hold interfaces
 - Variant cases that hold callbacks, buffers or records with interfaces
-- Optional and `bytes` constants
 - Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters

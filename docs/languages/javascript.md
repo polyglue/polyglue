@@ -653,7 +653,7 @@ console.log(next.day.toString(), PolyGlueTimestamp.toDate(next.at));
 
 ### Constants
 
-A public constant becomes a frozen export named in SCREAMING_SNAKE_CASE. A 64-bit constant is a `bigint` with its exact value, a float keeps its exact value and sign, including `-0`, and a list or array constant is a frozen array.
+A public constant becomes a frozen export named in SCREAMING_SNAKE_CASE. A 64-bit constant is a `bigint` with its exact value, a float keeps its exact value and sign, including `-0`, a list or array constant is a frozen array, a `bytes` constant is a frozen array of numbers, and an `optional` constant is `null` when the IDL sets it to `null`.
 
 📄 **IDL · Describe a Largest Number and a List of Names**
 

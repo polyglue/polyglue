@@ -4586,7 +4586,7 @@ C and C++ generate the temporal types. Swift, Objective-C, Kotlin, Dart and WASM
 - **Priority:** high
 - **Complexity:** 5
 - **Finished:** 2026-12-08
-- **Progress:** Swift, Objective-C, Kotlin, Dart and JS/TS expose immutable constants with exact int64 and uint64 extremes and float bits including -0, and C and C++ now also generate optional and bytes constants through a new bytes literal. Managed targets still reject optional and bytes constants.
+- **Progress:** Swift, Objective-C, Kotlin, Dart and JS/TS expose immutable constants with exact int64 and uint64 extremes and float bits including -0, and C and C++ now also generate optional and bytes constants through a new bytes literal. Since 2026-12-14 every target generates optional and bytes constants: Dart, Java, Python and C# before, and Kotlin, Swift, Objective-C and JS/TS through the collections, catalog and checks samples.
 
 #### Description
 
@@ -5738,6 +5738,10 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - [ ] Every feature is proven by the Swift workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the Swift implementation and usage of every feature.
 
+#### Progress
+
+- 2026-12-14: Swift generates optional and `bytes` constants, checked by `examples/apple/collections` in the Swift workflow.
+
 #### Attachments
 
 - None
@@ -5749,7 +5753,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-14: Objective-C reads streams from synchronous and async operations as `PolyGlueObjcStream`, with `nextWithCompletion:` that Swift imports as `next() async throws`, `cancel`, boxed scalar items, `NSNull` for absent optional items and interface items. The `tasks` example checks a whole stream, a failed one, early cancellation, interface items, optional items, an async result and the Swift import. Objective-C implementations produce streams from producer blocks, directly or through the completion block of an async operation, which the `Batcher` of the `tasks` example checks.
+- **Progress:** 2026-12-14: Objective-C reads streams from synchronous and async operations as `PolyGlueObjcStream`, with `nextWithCompletion:` that Swift imports as `next() async throws`, `cancel`, boxed scalar items, `NSNull` for absent optional items and interface items. The `tasks` example checks a whole stream, a failed one, early cancellation, interface items, optional items, an async result and the Swift import. Objective-C implementations produce streams from producer blocks, directly or through the completion block of an async operation, which the `Batcher` of the `tasks` example checks. Since 2026-12-14 Objective-C completes async operations with streams and generates optional and `bytes` constants as nullable objects and `NSData`, checked by the `tasks` and `catalog` examples.
 
 #### Description
 
@@ -5782,6 +5786,10 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - [ ] The "Not available yet" section of the Kotlin guide is empty and removed.
 - [ ] Every feature is proven by the Kotlin workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the Kotlin implementation and usage of every feature.
+
+#### Progress
+
+- 2026-12-14: Kotlin generates optional and `bytes` constants, with a new copy of a `bytes` constant on each read, checked by `examples/collections` on the Android emulator in the Kotlin workflow.
 
 #### Attachments
 
@@ -5871,6 +5879,10 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - [ ] The "Not available yet" section of the JavaScript and TypeScript guide is empty and removed.
 - [ ] Every feature is proven by the JavaScript and TypeScript workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the JavaScript and TypeScript implementation and usage of every feature.
+
+#### Progress
+
+- 2026-12-14: JS/TS generates optional and `bytes` constants, a `bytes` constant as a frozen array of numbers, checked by `examples/wasm/checks` in Node, Chromium and the TypeScript check of the WASM workflow.
 
 #### Attachments
 

@@ -1,4 +1,4 @@
-import { Sharing, Book, Account, Denial, Event, Failure, Holder, Bookshelf, AVAILABILITIES, Availability, NAMES, Planner, PolyGlue, PolyGlueDate, PolyGlueTimestamp, SMALLEST, ServiceRegistry, Shape, Shelf } from "./bundle/checks.mjs";
+import { Sharing, Book, Account, Denial, Event, Failure, Holder, Bookshelf, AVAILABILITIES, Availability, FLOOR, HEADER, NAMES, Planner, PolyGlue, PolyGlueDate, PolyGlueTimestamp, SMALLEST, ServiceRegistry, Shape, Shelf } from "./bundle/checks.mjs";
 
 // A result is a discriminated union, so TypeScript reaches the value or the error only after checking ok.
 export async function check(): Promise<number> {
@@ -37,11 +37,14 @@ export async function check(): Promise<number> {
     const untagged: ReturnType<Account["reset"]> = {};
     // @ts-expect-error A constant list is read-only.
     NAMES.push("c");
+    // @ts-expect-error A bytes constant is read-only.
+    HEADER?.fill(0);
+    const floor: bigint | null = FLOOR;
     // @ts-expect-error A list of enums does not accept a plain number.
     account.availabilities([5]);
     const smallest: bigint = SMALLEST;
     const first: Availability | undefined = AVAILABILITIES[0];
-    return total + Number(smallest > 0n) + (first ?? 0) + missing + Number(untagged.ok) + (await planShapes()) + shelve();
+    return total + Number(smallest > 0n) + Number(floor ?? 0n) + (first ?? 0) + missing + Number(untagged.ok) + (await planShapes()) + shelve();
 }
 
 // A variant is a discriminated union on its tag, a date is a calendar wrapper and a timestamp and a duration are bigint.

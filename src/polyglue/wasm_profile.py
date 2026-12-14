@@ -617,7 +617,7 @@ class WasmProfile:
         failed = f"{{ ok: false, error: {self.decode(failure, words, 1, references, exchange)} }}"
         return f"decodeResult({words}[0], () => globalThis.Object.freeze({succeeded}), () => globalThis.Object.freeze({failed}))"
 
-    # A constant is a frozen value, and a list or array constant is a frozen JavaScript array, so no caller mutates shared storage.
+    # A constant is a frozen value, and a list, array or bytes constant is a frozen JavaScript array, so no caller mutates shared storage.
     @staticmethod
     def constant_value(native_type: NativeType, value: SourceValue) -> str:
         payload = value.payload
@@ -628,7 +628,15 @@ class WasmProfile:
             items = ", ".join(WasmProfile.constant_value(element, item) for item in payload)
             return f"globalThis.Object.freeze([{items}])"
 
+        if payload is None:
+            return "null"
+
         assert isinstance(payload, int | bytes)
+        native_type = native_type.optional_payload or native_type
+
+        if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+            assert isinstance(payload, bytes)
+            return f"globalThis.Object.freeze([{', '.join(str(byte) for byte in payload)}])"
 
         if isinstance(payload, bytes):
             return json.dumps(payload.decode("utf-8"))
@@ -647,9 +655,13 @@ class WasmProfile:
     @staticmethod
     def constant_type(native_type: NativeType) -> str:
         element = native_type.array_element or native_type.list_element
+        single = native_type.optional_payload or native_type
 
         if element is not None and native_type.identity[0] != "list":
             return f"globalThis.ReadonlyArray<{WasmProfile.js_type(element)}>"
+
+        if single.value_kind == "POLYGLUE_VALUE_BYTES":
+            return f"globalThis.ReadonlyArray<number>{' | null' if native_type.optional_payload is not None else ''}"
 
         return WasmProfile.js_type(native_type)
 

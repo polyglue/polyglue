@@ -394,8 +394,17 @@ class ObjcProfile:
     def variant_tag(self, variant: NativeType) -> str:
         return f"{self.prefix}{variant.cpp_name}Tag"
 
-    # A string constant is built from its exact UTF-8 bytes, so embedded NUL and every scalar value survive.
+    # A string or bytes constant is built from its exact bytes, so embedded NUL and every scalar value survive. An absent optional is nil.
     def constant_object(self, native_type: NativeType, value: ScalarValue, members: dict[tuple[str, int], str]) -> str:
+        native_type = native_type.optional_payload or native_type
+
+        if value.payload is None:
+            return "nil"
+
+        if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+            assert isinstance(value.payload, bytes)
+            return f"[NSData dataWithBytes:{c_string(value.payload)} length:{len(value.payload)}]"
+
         if isinstance(value.payload, bytes):
             return f"[[NSString alloc] initWithBytes:{c_string(value.payload)} length:{len(value.payload)} encoding:NSUTF8StringEncoding]"
 

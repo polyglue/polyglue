@@ -742,7 +742,7 @@ A date outside 0001-01-01 to 9999-12-31 that comes from another language fails t
 
 ### Constants
 
-Public constants use the prefix and PascalCase, such as `DemoLowest` for `LOWEST`, and Swift sees them in camelCase, such as `lowest`. Scalars, enums and flags are `static const` values in `constants.h`, with exact integer limits and float bits, including `-0`. Strings, lists and arrays are immutable objects created once when the library loads.
+Public constants use the prefix and PascalCase, such as `DemoLowest` for `LOWEST`, and Swift sees them in camelCase, such as `lowest`. Scalars, enums and flags are `static const` values in `constants.h`, with exact integer limits and float bits, including `-0`. Strings, `bytes`, lists, arrays and optionals are immutable objects created once when the library loads: `bytes` is an `NSData`, and an optional is a nullable object, such as an `NSNumber`, that is `nil` when the IDL sets it to `null`.
 
 📄 **IDL · Describe the Lowest Number, a Favorite Shelf and a Greeting**
 

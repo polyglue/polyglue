@@ -30,6 +30,11 @@ static void checkConstants(void) {
     CHECK(![CatalogShelves isKindOfClass:[NSMutableArray class]]);
     CHECK([CatalogWords isEqualToArray:(@[@"one", @"two"])]);
     CHECK(CatalogLimits.count == 2 && [CatalogLimits valueAtIndex:0] == INT64_MIN && [CatalogLimits valueAtIndex:1] == INT64_MAX);
+    const uint8_t signature[] = {80, 0, 255};
+    const uint8_t header[] = {0, 255};
+    CHECK([CatalogSignature isEqualToData:[NSData dataWithBytes:signature length:sizeof(signature)]] && ![CatalogSignature isKindOfClass:[NSMutableData class]]);
+    CHECK([CatalogHeader isEqualToData:[NSData dataWithBytes:header length:sizeof(header)]]);
+    CHECK([CatalogRetries isEqualToNumber:@3] && CatalogSilence == nil && CatalogFloor.longLongValue == INT64_MIN);
 }
 
 static void checkResults(CatalogCatalog *catalog) {

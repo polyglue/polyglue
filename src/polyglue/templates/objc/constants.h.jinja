@@ -15,8 +15,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 {% for constant in plan.constants %}
-{{ notes.doc(constant.c_name) }}{% if constant.type.array_element or constant.type.list_element or constant.type.value_kind %}
-FOUNDATION_EXPORT {{ profile.type(constant.type) }}const {{ profile.constant_name(constant) }} NS_SWIFT_NAME({{ profile.constant_swift_name(constant) }});
+{{ notes.doc(constant.c_name) }}{% if constant.type.array_element or constant.type.list_element or constant.type.value_kind or constant.type.optional_payload %}
+FOUNDATION_EXPORT {{ profile.type(constant.type) }}{% if constant.type.optional_payload %}_Nullable {% endif %}const {{ profile.constant_name(constant) }} NS_SWIFT_NAME({{ profile.constant_swift_name(constant) }});
 {% else %}
 static const {{ profile.type(constant.type) }} {{ profile.constant_name(constant) }} NS_SWIFT_NAME({{ profile.constant_swift_name(constant) }}) = {{ profile.constant_value(constant.type, constant.default, plan.enum_member_names) }};
 {% endif %}

@@ -65,13 +65,33 @@ def test_absent_optional_bytes_constant_stays_null_in_dart(tmp_path):
     assert "final Uint8List? packet = null;" in constants
 
 
+# Kotlin and JS/TS hand out bytes constants that no caller can change, Objective-C builds immutable NSData and every target keeps an absent optional and the int64 minimum exact.
+def test_optional_and_bytes_constants_become_managed_values(tmp_path):
+    compiler = Compiler.from_file(project(tmp_path / "input", SOURCE))
+    compiler.generate("kotlin", tmp_path / "kotlin")
+    compiler.generate("objc", tmp_path / "objc")
+    compiler.generate("wasm", tmp_path / "wasm")
+    kotlin = (tmp_path / "kotlin" / "kotlin" / "demo" / "demo-constants.kt").read_text(encoding="utf-8")
+    objc = (tmp_path / "objc" / "objc" / "constants.mm").read_text(encoding="utf-8")
+    script = (tmp_path / "wasm" / "demo.mjs").read_text(encoding="utf-8")
+    declarations = (tmp_path / "wasm" / "demo.d.mts").read_text(encoding="utf-8")
+
+    assert "public val BLOB: kotlin.ByteArray\n    get() = kotlin.byteArrayOf(97, 0, -1)" in kotlin
+    assert "public val PACKET: kotlin.ByteArray?\n    get() = kotlin.byteArrayOf(1, 2)" in kotlin
+    assert "public val NOTHING: kotlin.Int? = null" in kotlin and "public val LOW: kotlin.Long? = kotlin.Long.MIN_VALUE" in kotlin
+    assert 'NSData *const DemoBlob = [NSData dataWithBytes:"a\\000\\377" length:3];' in objc
+    assert "NSNumber *_Nullable const DemoNothing = nil;" in objc and "NSNumber *_Nullable const DemoLow = @(INT64_MIN);" in objc
+    assert 'NSData *_Nullable const DemoPacket = [NSData dataWithBytes:"\\001\\002" length:2];' in objc
+    assert "export const BLOB = globalThis.Object.freeze([97, 0, 255]);" in script
+    assert "export const NOTHING = null;" in script and "export const LOW = -9223372036854775808n;" in script
+    assert "export declare const PACKET: globalThis.ReadonlyArray<number> | null;" in declarations
+
+
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
         ("const Blob: bytes = [256]; interface Service { run(): void; }", "cpp", "outside \\[0, 255\\]"),
         ('const Blob: bytes = "ab"; interface Service { run(): void; }', "cpp", "Invalid literal for bytes"),
-        ("const Some: optional<int32> = 5; interface Service { run(): void; }", "kotlin", "Optional and bytes constants currently require the C, C\\+\\+, C#, Dart, Java or Python target"),
-        ("const Blob: bytes = [1]; interface Service { run(): void; }", "swift", "Optional and bytes constants currently require the C, C\\+\\+, C#, Dart, Java or Python target|Public constants currently require"),
         ("record Value { data: bytes = [1]; } interface Service { run(): void; }", "cpp", "Expected a scalar record default or explicit null"),
     ],
 )

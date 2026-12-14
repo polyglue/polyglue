@@ -548,7 +548,7 @@ precondition(maxItems == 128 && smallest == Int64.min)
 precondition(primes == [2, 3, 5, 7] && defaultAvailability == .active)
 ```
 
-A list constant is a Swift value, so changing a copy never changes the constant.
+A list constant is a Swift value, so changing a copy never changes the constant. A `bytes` constant is `Data`, and an `optional` constant is `nil` when the IDL sets it to `null`.
 
 ### Callbacks
 

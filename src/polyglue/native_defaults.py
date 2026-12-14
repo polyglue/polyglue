@@ -101,6 +101,12 @@ def kotlin_default(field: NativeField, members: dict[tuple[str, int], str]) -> s
         name = KOTLIN_ARRAY_ELEMENTS[element.identity[0]]
         return f"kotlin.{name[0].lower() + name[1:]}ArrayOf({values})"
 
+    # A Kotlin byte is signed, so each byte above 127 is written as its two's complement value.
+    if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
+        assert isinstance(payload, bytes)
+        values = ", ".join(str(byte - 256 if byte > 127 else byte) for byte in payload)
+        return f"kotlin.byteArrayOf({values})"
+
     if isinstance(payload, bytes):
         utf16 = payload.decode("utf-8").encode("utf-16-be")
         escaped = "".join(f"\\u{utf16[index : index + 2].hex()}" for index in range(0, len(utf16), 2))

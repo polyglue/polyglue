@@ -26,6 +26,11 @@ const SPECIAL: Tag = Tag.Sale;
 const SHELVES: list<Shelf> = [Shelf.Back, Shelf.Front];
 const WORDS: list<string> = ["one", "two"];
 const LIMITS: array<int64> = [-9223372036854775808, 9223372036854775807];
+const SIGNATURE: bytes = [80, 0, 255];
+const RETRIES: optional<int32> = 3;
+const SILENCE: optional<string> = null;
+const FLOOR: optional<int64> = -9223372036854775808;
+const HEADER: optional<bytes> = [0, 255];
 
 interface Reader +cpp +objc {
     read(book: Book): int32;
