@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <thread>
 #include <utility>
@@ -158,6 +159,23 @@ class CppSensor final : public app::telemetry::Sensor {
         });
 
         return std::move(source);
+    }
+
+    // Awaits the stream an async Swift operation returns, then adds its numbers in order.
+    std::int64_t awaited() override {
+        auto subscription = polyglue::ServiceRegistry::get<app::telemetry::Pager>()->pages(4).get().subscribe();
+        std::int64_t total = 0;
+
+        for (;;) {
+            subscription.request(1);
+            const auto number = subscription.next();
+
+            if (!number) {
+                return total;
+            }
+
+            total = total * 10 + *number;
+        }
     }
 
     // Reads the probes a Swift feed relays and joins their names.

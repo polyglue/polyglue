@@ -29,6 +29,7 @@ interface Sensor +cpp {
     frames(count: int32): Stream<DataRef>;
     relayed(feed: Feed): string;
     sizes(feed: Feed): int64;
+    awaited(): int64;
 }
 
 /// Implemented in Swift, so C++ reads Swift sequences as streams.
@@ -38,4 +39,9 @@ interface Feed +swift {
     failing(): Stream<int64>;
     relay(count: int32): Stream<Probe>;
     frames(): Stream<DataRef>;
+}
+
+/// Implemented in Swift and reached through its service slot, so C++ awaits the stream it returns.
+interface Pager +swift {
+    async pages(count: int32): Stream<int64>;
 }

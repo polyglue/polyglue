@@ -91,6 +91,8 @@ def test_streams_read_and_feed_native_streams(tmp_path):
     assert "    telemetry_stream_data_ref_offer(producer, value.borrow())" in source
 
 
-def test_swift_streams_reject_async_implementations(tmp_path):
-    with pytest.raises(SemanticError, match="Swift implementations of async operations that return a stream are not implemented: Feed"):
-        generate(tmp_path, "interface Feed +swift { async items(): Stream<int64>; }")
+# The completion adopts the source of a stream an async Swift implementation returns.
+def test_swift_async_implementations_return_streams(tmp_path):
+    source = generate(tmp_path, "interface Feed +swift { async items(): Stream<int64>; }")
+
+    assert "let source = try PolyGlueSupport.StreamPump.source(value, offer: polyglueOffer_demo_stream_int64)\n            _ = demo_feed_items_complete(completion, source)" in source

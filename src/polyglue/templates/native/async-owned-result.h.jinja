@@ -15,6 +15,10 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
     {{ operation.result.c_name }} *data = ({{ operation.result.c_name }} *)malloc(sizeof(*data) + (size_t)size);
 
     if (!data) {
+{% if operation.result.stream %}
+        /* The completion owns the source it was given, so a source it cannot store is released. */
+        (void)polyglue_stream_release(result);
+{% endif %}
         status = {{ operation.async_prefix }}_fail(completion, POLYGLUE_RESOURCE_EXHAUSTED);
         return status == POLYGLUE_OK ? POLYGLUE_RESOURCE_EXHAUSTED : status;
     }

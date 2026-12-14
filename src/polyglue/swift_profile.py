@@ -123,10 +123,6 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
     if any(value.captures_buffers for value in nested):
         raise SemanticError("NATIVE_UNSUPPORTED", "Swift optionals, results and collections that hold a DataRef are not implemented", span)
 
-    for interface in plan.interfaces:
-        if interface.implementable_in("swift") and any(operation.async_contract and operation.result.stream for operation in interface.operations):
-            raise SemanticError("NATIVE_UNSUPPORTED", f"Swift implementations of async operations that return a stream are not implemented: {interface.cpp_name}", span)
-
     # A Swift protocol can refine another protocol but not a class, so an interface Swift implements cannot inherit one Swift only calls.
     for interface in plan.interfaces:
         if interface.ancestors and interface.implementable_in("swift") and not interface.ancestors[0].implementable_in("swift"):

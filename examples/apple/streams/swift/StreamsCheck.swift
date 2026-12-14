@@ -146,6 +146,8 @@ enum StreamsCheck {
         verify(frames == [Foundation.Data([0]), Foundation.Data([1, 1]), Foundation.Data([2, 2, 2])], "Swift reads shared buffers from a stream")
         verify(try sensor.relayed(feed: SwiftFeed(sensor: sensor)) == "probe 0,probe 1,probe 2", "C++ reads references a Swift sequence relays")
         verify(try sensor.sizes(feed: SwiftFeed(sensor: sensor)) == 5, "C++ reads buffers a Swift sequence produces")
+        try ServiceRegistry.set(Pager.self, SwiftPager())
+        verify(try sensor.awaited() == 1234, "C++ awaits the stream an async Swift operation returns")
     }
 
     static func feeding() throws {
@@ -153,6 +155,20 @@ enum StreamsCheck {
         verify(try sensor.total(feed: SwiftFeed(sensor: sensor)) == 15, "C++ reads a Swift sequence in order")
         verify(try sensor.joined(feed: SwiftFeed(sensor: sensor)) == "äbc", "C++ reads Swift strings, including an empty one")
         verify(try sensor.failure(feed: SwiftFeed(sensor: sensor)) == Int32(PolyGlueStatus.invalidState.rawValue), "A Swift sequence that throws ends the stream with its status")
+    }
+}
+
+// A Swift pager whose async operation returns its stream only after a suspension, so C++ awaits it and then reads 1 to count.
+final class SwiftPager: Pager, Sendable {
+    func pages(count: Int32) async throws -> PolyGlueStream<Int64> {
+        await Task.yield()
+        return PolyGlueStream(AsyncStream { continuation in
+            for value in 1...Int64(count) {
+                continuation.yield(value)
+            }
+
+            continuation.finish()
+        })
     }
 }
 

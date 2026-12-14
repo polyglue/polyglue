@@ -691,7 +691,7 @@ for try await reading in try sensor.readings(count: 5) {
 }
 ```
 
-A Swift implementation returns any `AsyncSequence` wrapped in `PolyGlueStream`. PolyGlue reads it in a task and waits for the reader's demand, and a sequence that throws ends the stream with its status.
+A Swift implementation returns any `AsyncSequence` wrapped in `PolyGlueStream`. PolyGlue reads it in a task and waits for the reader's demand, and a sequence that throws ends the stream with its status. An `async` operation that returns a stream is an `async` method that returns the `PolyGlueStream`.
 
 🍎 **Swift · Send Numbers as a Stream**
 
