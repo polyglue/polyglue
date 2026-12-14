@@ -12,10 +12,13 @@
 
 namespace polyglue::jni {
 
-// Wakes the Kotlin collector of a stream when its subscription has an event, by calling signal() on a Kotlin object that the notification keeps alive.
+// Wakes the Kotlin collector of a stream when its subscription has an event, or the Kotlin producer of a stream when its subscriber has demand, by calling signal() on a Kotlin object that the notification keeps alive.
 class StreamSignal {
    public:
-    static Status watch(JNIEnv* env, abi::Token subscription, jobject target) noexcept {
+    // The stream function that registers the notification: polyglue_stream_watch for a subscription and polyglue_stream_producer_watch for a producer.
+    using Watcher = decltype(&polyglue_stream_watch);
+
+    static Status watch(JNIEnv* env, abi::Token ticket, jobject target, Watcher watcher) noexcept {
         JavaVM* vm = nullptr;
 
         if (target == nullptr || env->GetJavaVM(&vm) != JNI_OK) {
@@ -52,7 +55,7 @@ class StreamSignal {
         }
 
         abi::Notification notification{signal, notify, destroy};
-        const auto status = static_cast<Status>(polyglue_stream_watch(subscription, &notification));
+        const auto status = static_cast<Status>(watcher(ticket, &notification));
 
         if (status != Status::Ok) {
             GlobalReferences::release(env, root);

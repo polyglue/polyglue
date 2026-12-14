@@ -3167,7 +3167,7 @@ flowchart TD
     U --> Z
 ```
 
-Status (Kotlin): a synchronous operation that returns `Stream<T>` returns a `Flow<T>` that subscribes when collected, requests one item at a time, suspends until the stream signals an event, cancels the producer when the collector stops early and throws a failed terminal status. Async streams, streams of interface references and Kotlin producers are planned.
+Status (Kotlin): a synchronous operation that returns `Stream<T>` returns a `Flow<T>` that subscribes when collected, requests one item at a time, suspends until the stream signals an event, cancels the producer when the collector stops early and throws a failed terminal status. A Kotlin implementation returns a `Flow<T>`, which the support collects on the default dispatcher and offers to a new native stream one item at a time, only when the subscriber has demand. A subscriber that cancels stops the flow, and a flow that throws ends the stream with its status. Async streams and streams of interface references are planned.
 
 Status (Java): a synchronous operation that returns `Stream<T>` returns a `java.util.concurrent.Flow.Publisher<T>` that accepts one subscriber, requests from native code only what the subscriber asked for, delivers every signal from one drain at a time, cancels the producer when the subscriber cancels and reports a failed terminal status through `onError`. Async streams, streams of interface references and Java producers are planned.
 

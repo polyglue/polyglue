@@ -70,11 +70,24 @@ def test_kotlin_collects_synchronous_streams_as_flows(tmp_path):
     assert "polyglue_stream_release(nativeResult);" in glue
 
 
+# A Kotlin implementation returns a Flow, which a pump offers to a new native stream one item at a time.
+def test_kotlin_implementations_produce_streams_from_flows(tmp_path):
+    source = "record Visit { name: string; minutes: int32; } interface Walker +kotlin { visits(count: int32): Stream<Visit>; }"
+    output = tmp_path / "out"
+    module(tmp_path, source).generate("kotlin", output)
+    directory = output / "kotlin/app/zoo"
+    streams = (directory / "_polyglue-streams.kt").read_text(encoding="utf-8")
+    glue = (output / "zoo-kotlin.cpp").read_text(encoding="utf-8")
+
+    assert "polyglue.support.StreamProducer.produce(value, PolyGlueStreams::offer0).copyInto(output, 0)" in (directory / "WalkerBinding.kt").read_text(encoding="utf-8")
+    assert "internal fun offer0(producer: kotlin.LongArray, item: Visit): kotlin.Int {" in streams and "return nativeOffer0(producer, words, bytes)" in streams
+    assert "Java_app_zoo_PolyGlueStreams_nativeOffer0" in glue and "return polyglue::jni::Values::statusWord(zoo_stream_visit_offer(token, value));" in glue
+
+
 @pytest.mark.parametrize(
     ("source", "message"),
     [
         ("interface Sensor +cpp { async later(): Stream<int32>; }", "Kotlin collects streams that Sensor.later returns only from a synchronous operation"),
-        ("interface Sensor { ticks(): Stream<int32>; }", "Kotlin cannot implement Sensor.ticks, because producing a stream from Kotlin is not implemented"),
         ("interface Probe +cpp { name(): string; } interface Sensor +cpp { static create(): Sensor; probes(): Stream<Probe>; }", "Kotlin streams of interface references, as Sensor.probes returns, are not implemented"),
     ],
 )

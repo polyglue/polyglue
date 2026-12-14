@@ -58,6 +58,7 @@ RESERVED_MEMBERS = {"clone", "equals", "finalize", "getClass", "hashCode", "noti
 # Java shares the JNI glue, the word layout and the binding names of the Kotlin backend, so both reach the same C ABI the same way. Java renders its own public types, codecs and bindings.
 class JavaProfile(KotlinProfile):
     language = "java"
+    produces_streams = False
 
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: "Mapping[tuple[str, ...], JavaProfile] | None" = None, header: str | None = None) -> None:
         self.aliases = InstanceNaming.alias_names(plan, "Java", span)

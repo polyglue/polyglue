@@ -22,6 +22,14 @@ record Page<T> {
 
 specialize Page<Visit> as VisitPage;
 
+/// Kotlin implements the walker, and C++ reads the flows it returns as streams.
+interface Walker +kotlin {
+    visits(count: int32): Stream<Visit>;
+    names(): Stream<string>;
+    failing(): Stream<int32>;
+    endless(): Stream<int64>;
+}
+
 interface Shelter +cpp {
     static create(): Shelter;
     static alive(): int32;
@@ -33,6 +41,10 @@ interface Shelter +cpp {
     tally(names: Page<string>): int32;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;
+    follow(walker: Walker): int32;
+    roll(walker: Walker): string;
+    trip(walker: Walker): int32;
+    stopEarly(walker: Walker): int64;
 }
 
 interface Watch {

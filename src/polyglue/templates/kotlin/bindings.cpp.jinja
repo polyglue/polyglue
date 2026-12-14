@@ -570,4 +570,31 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_PolyGlueStreams_nativ
 
     return polyglue::jni::Values::statusWord(polyglue::jni::Values::write(env, words, output) ? ::polyglue::Status::Ok : ::polyglue::Status::InvalidArgument);
 }
+{% if stream.stream in profile.produced_streams(plan) %}
+
+// Offers one item a Kotlin producer wrote into words. The stream copies the item, so the Kotlin arrays are read only during this call. A stream without room answers NOT_READY, and Kotlin waits for the producer watch.
+extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_PolyGlueStreams_nativeOffer{{ profile.stream_index(stream) }}(JNIEnv* env, jobject, jlongArray producer, jlongArray words, jobjectArray bytes) {
+    ::polyglue::abi::Token token{};
+    std::array<jlong, {{ width }}> input{};
+
+    if (!polyglue::jni::Values::readToken(env, producer, token) || !polyglue::jni::Values::read(env, words, input) || !polyglue::jni::ByteArrays::matches(env, bytes, {{ width if slots else 0 }})) {
+        return polyglue::jni::Values::statusWord(::polyglue::Status::InvalidArgument);
+    }
+
+    [[maybe_unused]] polyglue::jni::ByteArrays references(env, bytes);
+    [[maybe_unused]] std::array<polyglue::jni::ByteArrays::Snapshot, {{ width if slots else 0 }}> buffers{};
+    {{ element.c_name | cpp_abi }} value{};
+    const auto read = [&]() noexcept -> ::polyglue::Status {
+{{ read_value(element, "value", "input.data()", 0, "references", "buffers.data()", "::polyglue::Status::InvalidArgument") | trim | indent(8, first=true) }}
+        return ::polyglue::Status::Ok;
+    };
+    const auto status = read();
+
+    if (status != ::polyglue::Status::Ok) {
+        return polyglue::jni::Values::statusWord(status);
+    }
+
+    return polyglue::jni::Values::statusWord({{ stream.stream }}_offer(token, value));
+}
+{% endif %}
 {% endfor %}

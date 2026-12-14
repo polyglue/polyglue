@@ -166,6 +166,19 @@ internal object ShelterChecks {
         }
 
         verifyDroppedStream(shelter)
+        verifyProducedStreams(shelter)
+    }
+
+    // C++ reads the flows a Kotlin implementation returns: items arrive in order, a thrown status ends the stream, and cancelling an endless stream stops its flow.
+    private fun verifyProducedStreams(shelter: Shelter) = runBlocking {
+        withTimeout(15_000) {
+            val walker = KotlinWalker()
+            check(shelter.follow(walker) == 1234)
+            check(shelter.roll(walker) == "[rex][][ä]")
+            check(shelter.trip(walker) == PolyGlueStatus.InvalidState.code)
+            check(shelter.stopEarly(walker) == 3L)
+            walker.stopped.await()
+        }
     }
 
     // A flow dropped without a collector still owns its source, so the collector releases it and the C++ producer that waits for demand stops.

@@ -147,6 +147,52 @@ class CppShelter final : public Shelter {
         return std::move(source);
     }
 
+    // Adds the minutes of the visits a Kotlin flow produces, in order.
+    int32_t follow(std::shared_ptr<Walker> walker) override {
+        auto subscription = walker->visits(4).subscribe();
+        int32_t minutes = 0;
+
+        while (const auto visit = subscription.next()) {
+            minutes = minutes * 10 + visit->minutes;
+        }
+
+        return minutes;
+    }
+
+    std::string roll(std::shared_ptr<Walker> walker) override {
+        auto subscription = walker->names().subscribe();
+        std::string names;
+
+        while (const auto name = subscription.next()) {
+            names += "[" + *name + "]";
+        }
+
+        return names;
+    }
+
+    // Returns the status of a Kotlin flow that throws after one item.
+    int32_t trip(std::shared_ptr<Walker> walker) override {
+        auto subscription = walker->failing().subscribe();
+
+        try {
+            while (subscription.next()) {
+            }
+
+            return 0;
+        } catch (const polyglue::RuntimeError& error) {
+            return static_cast<int32_t>(error.status());
+        }
+    }
+
+    // Reads two items of an endless Kotlin flow, then cancels it.
+    int64_t stopEarly(std::shared_ptr<Walker> walker) override {
+        auto subscription = walker->endless().subscribe();
+        const auto first = subscription.next();
+        const auto second = subscription.next();
+        subscription.cancel();
+        return first.value_or(0) + second.value_or(0);
+    }
+
    private:
     std::vector<std::thread> workers;
     static inline std::atomic<std::int32_t> storedAlive{0};

@@ -1,3 +1,4 @@
+#include <polyglue/service.h>
 #include <polyglue/stream.h>
 
 #include <cstdint>
@@ -46,7 +47,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeWatch(J
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 
-    return polyglue::jni::Values::statusWord(polyglue::jni::StreamSignal::watch(env, token, signal));
+    return polyglue::jni::Values::statusWord(polyglue::jni::StreamSignal::watch(env, token, signal, polyglue_stream_watch));
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeCancel(JNIEnv* env, jclass, jlongArray subscription) {
@@ -63,6 +64,63 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeRelease
     polyglue::abi::Token token{};
 
     if (!polyglue::jni::Values::readToken(env, ticket, token)) {
+        return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
+    }
+
+    return polyglue::jni::Values::statusWord(polyglue_stream_release(token));
+}
+
+// Creates a stream for a Kotlin or Java producer in the process runtime and writes its producer and source tickets.
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamProducer_nativeCreate(JNIEnv* env, jclass, jlongArray producer, jlongArray source) {
+    polyglue::abi::Token context{};
+    const auto opened = polyglue_runtime_context(&context);
+
+    if (opened != polyglue::Status::Ok) {
+        return polyglue::jni::Values::statusWord(opened);
+    }
+
+    polyglue::abi::Token producerTicket{};
+    polyglue::abi::Token sourceTicket{};
+    const auto status = polyglue_stream_create(context, polyglue::abi::streamDefaultCapacity, &producerTicket, &sourceTicket);
+
+    if (status != polyglue::Status::Ok) {
+        return polyglue::jni::Values::statusWord(status);
+    }
+
+    if (!polyglue::jni::Values::writeToken(env, producer, producerTicket) || !polyglue::jni::Values::writeToken(env, source, sourceTicket)) {
+        polyglue_stream_end(producerTicket, polyglue::Status::Cancelled);
+        polyglue_stream_release(producerTicket);
+        polyglue_stream_release(sourceTicket);
+        return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
+    }
+
+    return polyglue::jni::Values::statusWord(polyglue::Status::Ok);
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamProducer_nativeWatch(JNIEnv* env, jclass, jlongArray producer, jobject signal) {
+    polyglue::abi::Token token{};
+
+    if (!polyglue::jni::Values::readToken(env, producer, token)) {
+        return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
+    }
+
+    return polyglue::jni::Values::statusWord(polyglue::jni::StreamSignal::watch(env, token, signal, polyglue_stream_producer_watch));
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamProducer_nativeEnd(JNIEnv* env, jclass, jlongArray producer, jint status) {
+    polyglue::abi::Token token{};
+
+    if (!polyglue::jni::Values::readToken(env, producer, token)) {
+        return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
+    }
+
+    return polyglue::jni::Values::statusWord(polyglue_stream_end(token, static_cast<polyglue::Status>(status)));
+}
+
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamProducer_nativeRelease(JNIEnv* env, jclass, jlongArray producer) {
+    polyglue::abi::Token token{};
+
+    if (!polyglue::jni::Values::readToken(env, producer, token)) {
         return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
     }
 

@@ -29,6 +29,8 @@ TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.t
 class KotlinProfile:
     # The JVM language whose implementations the shared JNI glue binds.
     language = "kotlin"
+    # Whether an implementation in this language can return a stream, which Kotlin produces from a Flow.
+    produces_streams = True
 
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: "Mapping[tuple[str, ...], KotlinProfile] | None" = None, header: str | None = None) -> None:
         plan = InstanceNaming.plan(plan)
@@ -327,7 +329,7 @@ class KotlinProfile:
     def held(operation: NativeOperation) -> list[NativeField]:
         return [argument for argument in operation.arguments if argument.type.cancellation or argument.type.buffer or argument.type.captures_buffers]
 
-    # A JVM caller collects a stream an operation returns synchronously, item by item. An async start keeps its own result and a JVM implementation would have to produce the stream, so both need another language.
+    # A JVM caller collects a stream an operation returns synchronously, item by item, and a Kotlin implementation produces one from a Flow. An async start keeps its own result, so it needs another language.
     def check_streams(self, plan: NativePlan, span: SourceSpan) -> None:
         language = self.language.capitalize()
 
@@ -339,11 +341,15 @@ class KotlinProfile:
                 if operation.async_contract:
                     raise SemanticError("NATIVE_UNSUPPORTED", f"{language} collects streams that {interface.cpp_name}.{operation.cpp_name} returns only from a synchronous operation", span)
 
-                if interface.implementable_in(self.language) and operation in interface.operations:
+                if interface.implementable_in(self.language) and operation in interface.operations and not self.produces_streams:
                     raise SemanticError("NATIVE_UNSUPPORTED", f"{language} cannot implement {interface.cpp_name}.{operation.cpp_name}, because producing a stream from {language} is not implemented. Mark the interface with the language that implements it", span)
 
                 if operation.result.stream_element.captures_providers:
                     raise SemanticError("NATIVE_UNSUPPORTED", f"{language} streams of interface references, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
+
+    # The stream types a Kotlin implementation returns, which each get an offer function that hands one item to the native stream.
+    def produced_streams(self, plan: NativePlan) -> set[str]:
+        return {operation.result.stream for interface in plan.interfaces if interface.implementable_in(self.language) for operation in interface.operations if operation.result.stream_element is not None}
 
     # Each stream type the module returns has its own take function in the package's PolyGlueStreams object.
     def stream_index(self, native_type: NativeType) -> int:
@@ -594,6 +600,10 @@ class KotlinProfile:
                 payload += f", {failure}"
 
             return f"{self.qualified(native_type, f'polyglueWrite{native_type.cpp_name}')}({value}, {words}, {offset}{payload}{handles})"
+
+        # A Kotlin implementation's flow is pumped into a new native stream, whose source ticket native code takes over.
+        if native_type.stream_element is not None:
+            return f"polyglue.support.StreamProducer.produce({value}, PolyGlueStreams::offer{self.stream_index(native_type)}).copyInto({words}, {offset})"
 
         # A Kotlin caller lends a closure for the call, and native code retains it when its parameter keeps it.
         if native_type.callback:

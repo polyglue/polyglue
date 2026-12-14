@@ -1,6 +1,7 @@
 {% include "kotlin/package.kt.jinja" %}
 
-// Each stream type the module returns gets a take function that reads one event of a subscription, and a flow that collects the stream through it.
+// Each stream type the module returns gets a take function that reads one event of a subscription, and a flow that collects the stream through it. A stream type a Kotlin implementation returns also gets an offer function that hands one item to the native stream.
+{% set produced = profile.produced_streams(plan) %}
 internal object PolyGlueStreams {
 {% for stream in plan.streams %}
 {% set element = stream.stream_element %}
@@ -15,6 +16,18 @@ internal object PolyGlueStreams {
     }
 
     private external fun nativeTake{{ loop.index0 }}(subscription: kotlin.LongArray, event: kotlin.IntArray, words: kotlin.LongArray, bytes: kotlin.Array<kotlin.ByteArray?>?): kotlin.Int
+{% if stream.stream in produced %}
+
+    // Writes one item a Kotlin flow produced and offers it to the native stream, which copies it during the call.
+    internal fun offer{{ loop.index0 }}(producer: kotlin.LongArray, item: {{ profile.type(element) }}): kotlin.Int {
+        val words = kotlin.LongArray({{ width }})
+        val bytes = {% if slots %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }}){% else %}null{% endif +%}
+        {{ profile.encode(element, "item", "words", 0, "bytes" if slots else "null", "1") }}
+        return nativeOffer{{ loop.index0 }}(producer, words, bytes)
+    }
+
+    private external fun nativeOffer{{ loop.index0 }}(producer: kotlin.LongArray, words: kotlin.LongArray, bytes: kotlin.Array<kotlin.ByteArray?>?): kotlin.Int
+{% endif %}
 {% if not loop.last %}
 
 {% endif %}

@@ -663,7 +663,19 @@ val walks = shelter.walks(5).toList()
 val firstTwo = shelter.walks(1_000).take(2).toList()
 ```
 
-Async operations that return streams, streams of interface references and Kotlin implementations that produce streams are not available yet.
+A Kotlin implementation returns any `Flow<T>`. PolyGlue collects it on the default dispatcher and offers each item only when the reader asks for one. When the reader cancels, the flow stops with a cancellation, and a flow that throws ends the stream with its status. This code comes from [examples/shelter](../../examples/shelter).
+
+🤖 **Kotlin · Send Visits as a Stream**
+
+```kotlin
+override fun visits(count: Int): Flow<Visit> = flow {
+    for (index in 1..count) {
+        emit(Visit("walk $index", index))
+    }
+}
+```
+
+Async operations that return streams and streams of interface references are not available yet.
 
 ### Custom names
 
@@ -696,7 +708,7 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Optional and `bytes` constants
 - Lists of interfaces inside records, optionals, results or async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module
-- Async streams, streams of interface references, streams a Kotlin implementation produces, async callbacks, callbacks with interface references and callbacks outside operation parameters
+- Async streams, streams of interface references, async callbacks, callbacks with interface references and callbacks outside operation parameters
 - Kotlin implementations and callbacks that receive `DataView`, `MutableDataView` or `DataRef`, async operations with buffers, and optionals, results and collections that hold a `DataRef`
 - A `CancellationToken` in an async operation that Kotlin implements
 - Async `static` operations, `WeakRef` and `private` declarations
