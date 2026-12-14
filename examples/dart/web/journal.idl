@@ -93,6 +93,8 @@ interface Journal +cpp {
     swap(desk: Desk): Desk;
     /// Adds a day and one unit of budget to a plan.
     stretch(plan: Plan): Plan;
+    /// Answers the size, or -1 once the caller cancelled.
+    peek(size: int32, cancellation: CancellationToken): int32;
     /// Confirms a booking, or fails with a reason.
     confirm(ready: bool): Result<void, string>;
 }

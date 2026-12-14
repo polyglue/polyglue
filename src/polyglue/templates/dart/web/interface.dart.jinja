@@ -22,7 +22,7 @@ import '{{ source }}';
 {% if interface.statics %}
 import 'service_registry.dart';
 {% endif %}
-{% for name in profile.type_imports(types) + profile.value_result_imports(types) %}
+{% for name in web.support_imports(types) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if not call_only %}

@@ -98,6 +98,11 @@ Future<void> verifyJournal() async {
   final plan = journal.stretch(Plan());
   check(plan.days.join(',') == '1,2,3' && plan.budget == BigInt.parse('9007199254740994'), 'Records carry list and 64-bit field defaults');
   check(Clock.zone() == 'UTC', 'An interface Dart implements has static operations C++ answers');
+  final source = CancellationSource();
+  final open = journal.peek(3, source.token());
+  source.cancel();
+  final token = source.token();
+  check(open == 3 && token.isCancelled && journal.peek(3, token) == -1, 'C++ observes a token from a Dart CancellationSource');
   final scales = journal.scales();
   check(scales.length == 2 && scales[0] == BigInt.parse('18446744073709551615') && scales[1] == BigInt.zero, 'An unsigned 64-bit array stays exact');
 

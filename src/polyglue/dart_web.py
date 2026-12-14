@@ -15,7 +15,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 # The value kinds Dart Web does not carry yet, with the name its diagnostic uses.
-UNSUPPORTED = (("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
+UNSUPPORTED = (("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("weak_target", "weak references"))
 
 
 class DartWebProfile:
@@ -125,6 +125,13 @@ class DartWebProfile:
     def validates(self, types: Iterable[NativeType]) -> bool:
         return any(not DartWebProfile.children(payload) and self.profile.validate(payload, "value") != "value" for payload in (native_type.optional_payload or native_type for native_type in types))
 
+    # The support files a web file names, with the web cancellation types in place of the native ones.
+    @staticmethod
+    def support_imports(types: Iterable[NativeType]) -> list[str]:
+        listed = list(types)
+        names = DartProfile.type_imports(listed) + DartProfile.value_result_imports(listed)
+        return ["web_cancellation" if name == "cancellation" else name for name in names]
+
     @staticmethod
     def services(plan: NativePlan) -> list[NativeInterface]:
         return [interface for interface in plan.interfaces if not interface.pure_static]
@@ -208,6 +215,10 @@ class DartWebProfile:
 
         if native_type.temporal == "timestamp":
             return f"bridge.bigint({value}.microsecondsSinceEpoch)"
+
+        # A token crosses as the AbortSignal of its source, which the generated JavaScript bundle observes.
+        if native_type.cancellation:
+            return f"{value}.abortSignal"
 
         # A uuid crosses as its canonical lowercase text.
         if native_type.uuid:

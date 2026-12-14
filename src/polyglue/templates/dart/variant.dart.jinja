@@ -27,7 +27,7 @@ import '{{ source }}';
 {% if record.type.owned_name and not web_mode %}
 import 'package:polyglue_support/dart_bridge.dart';
 {% endif %}
-{% for name in (profile.type_imports(types) + profile.value_result_imports(types) if web_mode else profile.support_imports(types)) %}
+{% for name in (web.support_imports(types) if web_mode else profile.support_imports(types)) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if (web.validates(types) if web_mode else profile.needs_scalar_codec(types)) %}

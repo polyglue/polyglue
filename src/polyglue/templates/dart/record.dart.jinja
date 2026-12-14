@@ -62,7 +62,7 @@ import 'package:polyglue_support/dart_bridge.dart';
 {% if wrapped_fields %}
 import 'package:polyglue_support/field_value.dart' as _polyglueFields;
 {% endif %}
-{% for name in (profile.type_imports if web_mode else profile.support_imports)(record.fields | map(attribute="type")) + profile.value_result_imports(record.fields | map(attribute="type")) %}
+{% for name in (web.support_imports(record.fields | map(attribute="type")) if web_mode else profile.support_imports(record.fields | map(attribute="type")) + profile.value_result_imports(record.fields | map(attribute="type"))) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if (web.checks_scalars(record) if web_mode else profile.needs_scalar_codec(record.fields | map(attribute="type"))) %}

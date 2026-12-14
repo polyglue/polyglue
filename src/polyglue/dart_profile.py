@@ -250,9 +250,6 @@ class DartProfile:
 
             name = f"{interface.cpp_name}.{operation.cpp_name}"
 
-            if self.web:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web cancellation tokens, as {name} takes, are not implemented", span)
-
             if operation in provided:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart cannot implement {name}, because receiving a CancellationToken in Dart is not implemented. Mark the interface with the language that implements it", span)
 

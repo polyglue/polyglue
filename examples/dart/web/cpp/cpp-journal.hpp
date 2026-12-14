@@ -130,6 +130,10 @@ class CppJournal final : public Journal {
         return plan;
     }
 
+    int32_t peek(int32_t size, polyglue::CancellationToken cancellation) override {
+        return cancellation.requested() ? -1 : size;
+    }
+
     polyglue::Result<void, std::string> confirm(bool ready) override {
         if (!ready) {
             return polyglue::Result<void, std::string>::failure("not ready");
