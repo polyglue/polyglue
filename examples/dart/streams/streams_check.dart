@@ -84,6 +84,10 @@ Future<void> main() async {
     check(await trainer.route(walker).timeout(const Duration(seconds: 10)) == 'rex:10+park+lake,bo:5', 'C++ reads records with text and lists from a Dart stream');
     check(await trainer.failure(walker).timeout(const Duration(seconds: 10)) == PolyGlueStatus.invalidState.code, 'A Dart stream that fails ends with the status of its error');
     check(await trainer.stopEarly(walker).timeout(const Duration(seconds: 10)) == BigInt.from(6), 'C++ reads the first items of an endless Dart stream');
+    final drills = await (await trainer.drills(3)).toList().timeout(const Duration(seconds: 10));
+    check(drills.join(',') == '1,2,3', 'Dart listens to a stream an async operation returns');
+    final badges = await (await trainer.badges(2)).toList().timeout(const Duration(seconds: 10));
+    check(badges.length == 2 && badges[1].name() == 'badge 1', 'An async operation returns a stream of interface references that Dart keeps');
     await settle(() => walker.endlessStopped);
     trainer.release();
 

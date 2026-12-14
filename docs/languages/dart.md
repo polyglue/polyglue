@@ -1009,6 +1009,7 @@ await for (final walk in kennel.walks(5)) {
 - A stream that the producer ends with a failure throws a `PolyGlueError` with that status.
 - A stream nobody listens to is released when the collector frees it.
 - A stream of interface references or `DataRef` items hands Dart a reference it owns, like the result of a call, so each object stays valid after the next item arrives.
+- An async operation returns a `Future<Stream<T>>`. Await it, then listen to the stream.
 
 🎯 **Dart · Keep the Tags**
 
@@ -1256,7 +1257,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Interface references in lists, inside the values of async operations and to interfaces with async operations.
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
-- Streams returned by async operations, and Dart implementations that return streams of interface references or buffers.
+- Dart implementations that return streams from async operations or streams of interface references or buffers.
 - Buffers in a Dart implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list or `Result`.
 - A `CancellationToken` received by a Dart implementation, and cancellation tokens in Dart Web.
 - Async static operations.

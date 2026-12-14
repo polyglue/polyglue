@@ -227,7 +227,7 @@ class DartProfile:
         if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
 
-    # Dart listens to a stream an operation returns synchronously, and the glue retains a reference or DataRef item before its event is cleared. A Dart implementation produces a stream from a Dart Stream, but not yet one of references or buffers, and an async start keeps its own result, so these need another language.
+    # Dart listens to a stream a synchronous or async operation returns, and the glue retains a reference or DataRef item before its event is cleared. A Dart implementation produces a stream from a Dart Stream, but not yet one of references or buffers or one an async operation returns, so these need another language.
     def validate_streams(self, interface: NativeInterface, span: SourceSpan) -> None:
         for operation in (*interface.operations, *interface.statics):
             element = operation.result.stream_element
@@ -240,8 +240,8 @@ class DartProfile:
             if self.web:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web streams, as {name} returns, are not implemented", span)
 
-            if operation.async_contract:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart listens to streams that {name} returns only from a synchronous operation", span)
+            if operation.async_contract and interface.implementable_in("dart"):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart cannot implement {name}, because returning a stream from an async Dart operation is not implemented. Mark the interface with the language that implements it", span)
 
             if interface.implementable_in("dart") and operation in interface.operations and (element.captures_providers or element.captures_buffers or element.buffer):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart cannot implement {name}, because returning a stream of interface references or buffers from Dart is not implemented. Mark the interface with the language that implements it", span)
@@ -400,6 +400,13 @@ class DartProfile:
     def nested_types(native_type: NativeType) -> list[NativeType]:
         inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value, native_type.stream_element) if item is not None]
         return [native_type, *(nested for item in inner for nested in DartProfile.nested_types(item))]
+
+    # Reads the stream source a call result carries in its words. Each item is decoded like a call result, so Dart owns the references it holds.
+    def read_stream(self, native_type: NativeType, words: str, bridge: str) -> str:
+        element = native_type.stream_element
+        assert element is not None
+        decode = self.decode(element, "item", 0, "itemValues", f"PolyGlueExchange.caller({bridge})")
+        return f"{bridge}.readStream({words}, 'polyglue_dart_take_{native_type.stream}', (item, itemValues) => {decode})"
 
     # The support files of the date and time wrappers a declaration names.
     @staticmethod

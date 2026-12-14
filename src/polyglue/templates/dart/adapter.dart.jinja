@@ -265,7 +265,7 @@ _bridge.invokeAsync(_owner, 'polyglue_dart_start_{{ operation.function }}', 'pol
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
     {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "PolyGlueStatus.invalidArgument") }}
 {% endfor %}
-}, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% elif operation.result.result_arguments %}=> {{ decode_result(operation.result, profile) }}{% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %})
+}, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% elif operation.result.result_arguments %}=> {{ decode_result(operation.result, profile) }}{% elif operation.result.stream_element %}=> {{ profile.read_stream(operation.result, "output", "_bridge") }}{% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %})
 {%- endset %}
 {% if profile.exchanges(operation) %}
         // The Dart implementations lent to the operation stay open until it completes.

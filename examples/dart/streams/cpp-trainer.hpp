@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "cpp-tag.hpp"
 #include "kennel.hpp"
 
 namespace kennel {
@@ -15,6 +16,9 @@ namespace kennel {
 // Takes each stream from the Dart walker during the call and reads it on its own worker thread, because a blocking read on the isolate would stop the Dart producer.
 class CppTrainer final : public Trainer::Provider {
    public:
+    using Drills = decltype(std::declval<Walker&>().steps(0));
+    using Badges = decltype(std::declval<Kennel&>().tags(0));
+
     CppTrainer() = default;
     CppTrainer(const CppTrainer&) = delete;
     CppTrainer& operator=(const CppTrainer&) = delete;
@@ -70,6 +74,40 @@ class CppTrainer final : public Trainer::Provider {
 
             (void)completion.complete(0);
         });
+    }
+
+    // Completes at once with a stream that a worker thread fills, so Dart listens to a stream an async operation returns.
+    void drills(int32_t count, polyglue::Completion<Drills> completion) override {
+        auto [producer, source] = Drills::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int64_t drill = 1; drill <= count; ++drill) {
+                if (producer.send(drill) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        (void)completion.complete(std::move(source));
+    }
+
+    // Each badge is a reference to a new C++ tag, which Dart keeps after the item is read.
+    void badges(int32_t count, polyglue::Completion<Badges> completion) override {
+        auto [producer, source] = Badges::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                if (producer.send(std::make_shared<CppTag>("badge " + std::to_string(index))) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        (void)completion.complete(std::move(source));
     }
 
     // Reads three items of an endless Dart stream and cancels, so Dart cancels its own subscription.

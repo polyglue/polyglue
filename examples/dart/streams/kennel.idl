@@ -38,4 +38,6 @@ interface Trainer +cpp {
     async route(walker: Walker): string;
     async failure(walker: Walker): int32;
     async stopEarly(walker: Walker): int64;
+    async drills(count: int32): Stream<int64>;
+    async badges(count: int32): Stream<Tag>;
 }

@@ -29,6 +29,10 @@ def test_dart_listens_to_streams_that_native_operations_return(tmp_path):
     assert "_bridge.readStream(output, 'polyglue_dart_take_kennel_stream_walk', (item, itemValues) => readWalk(item, 0, itemValues))" in adapter
     assert "import 'kennel_walk.dart';" in adapter
     assert "    Stream<Walk> walks(int count);" in adapter
+    # An async operation's stream reaches Dart through the same reader, and the native delivery hands Dart its source.
+    trainer = (bundle / "dart/lib/src/kennel_trainer_adapter.dart").read_text(encoding="utf-8")
+    assert "}, (output, outputValues) => _bridge.readStream(output, 'polyglue_dart_take_kennel_stream_tag', (item, itemValues) => polyglueReadTag(PolyGlueExchange.caller(_bridge), item, 0)));" in trainer
+    assert "    Future<Stream<Tag>> badges(int count);" in trainer
 
 
 # A Dart implementation's stream feeds a new native stream through the bridge, and the glue offers each item it reads from the words Dart wrote.
@@ -48,7 +52,7 @@ def test_dart_implementations_produce_streams(tmp_path):
     ("source", "settings", "message"),
     [
         ("interface Sensor +cpp { readings(): Stream<int32>; }", "{package: demo, web: true}", "Dart Web streams, as Sensor.readings returns, are not implemented"),
-        ("interface Sensor +cpp { async readings(): Stream<int32>; }", "{package: demo}", "Dart listens to streams that Sensor.readings returns only from a synchronous operation"),
+        ("interface Sensor +dart { async readings(): Stream<int32>; }", "{package: demo}", "Dart cannot implement Sensor.readings, because returning a stream from an async Dart operation is not implemented"),
         ("interface Sensor +dart { photos(): Stream<DataRef>; }", "{package: demo}", "Dart cannot implement Sensor.photos, because returning a stream of interface references or buffers from Dart is not implemented"),
     ],
 )
