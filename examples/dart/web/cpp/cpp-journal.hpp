@@ -31,7 +31,26 @@ class CppJournal final : public Journal {
 
     int32_t add(Entry entry) override {
         storedEntries.push_back(std::move(entry));
+
+        if (storedListener) {
+            storedListener(static_cast<int64_t>(storedEntries.size()));
+        }
+
         return static_cast<int32_t>(storedEntries.size());
+    }
+
+    int32_t browse(Browse browser) override {
+        int32_t seen = 0;
+
+        while (seen < static_cast<int32_t>(storedEntries.size()) && browser(storedEntries[static_cast<size_t>(seen)], seen)) {
+            ++seen;
+        }
+
+        return seen;
+    }
+
+    void follow(Grew listener) override {
+        storedListener = std::move(listener);
     }
 
     std::optional<Entry> last() override {
@@ -156,6 +175,7 @@ class CppJournal final : public Journal {
    private:
     std::string storedOwner;
     std::vector<Entry> storedEntries;
+    Grew storedListener;
 };
 
 }  // namespace app::journal

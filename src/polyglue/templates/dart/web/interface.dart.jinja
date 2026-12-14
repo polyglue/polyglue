@@ -25,7 +25,7 @@ import 'service_registry.dart';
 {% for name in web.support_imports(types) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
-{% if not call_only %}
+{% if not call_only or web.takes_callbacks(interface) %}
 import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
 {% if not interface.pure_static %}

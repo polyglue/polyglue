@@ -103,6 +103,16 @@ Future<void> verifyJournal() async {
   source.cancel();
   final token = source.token();
   check(open == 3 && token.isCancelled && journal.peek(3, token) == -1, 'C++ observes a token from a Dart CancellationSource');
+  final browsed = <String>[];
+  final seen = journal.browse((entry, index) {
+    browsed.add('$index:${entry.title}');
+    return false;
+  });
+  check(seen == 0 && browsed.join(',') == '0:first', 'C++ calls a Dart function with a record and stops when it answers false');
+  final counts = <BigInt>[];
+  journal.follow(counts.add);
+  journal.add(entry);
+  check(counts.length == 1 && counts.single == BigInt.two, 'C++ keeps a Dart function and calls it after the call returned');
   final scales = journal.scales();
   check(scales.length == 2 && scales[0] == BigInt.parse('18446744073709551615') && scales[1] == BigInt.zero, 'An unsigned 64-bit array stays exact');
 

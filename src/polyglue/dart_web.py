@@ -15,7 +15,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 # The value kinds Dart Web does not carry yet, with the name its diagnostic uses.
-UNSUPPORTED = (("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("weak_target", "weak references"))
+UNSUPPORTED = (("stream", "streams"), ("buffer", "buffers"), ("weak_target", "weak references"))
 
 
 class DartWebProfile:
@@ -43,8 +43,9 @@ class DartWebProfile:
                 self.value(field.type)
 
         for interface in plan.interfaces:
-            if interface.callback:
-                self.reject("callbacks")
+            # Dart Web passes its functions to native code, and a Dart implementation cannot receive a native callback yet.
+            if interface.implementable_in("dart") and not interface.callback and any(argument.type.callback for operation in interface.operations for argument in operation.arguments):
+                self.reject("callbacks that a Dart implementation receives")
 
             for operation in (*interface.operations, *interface.statics):
                 for argument in operation.arguments:
@@ -96,6 +97,7 @@ class DartWebProfile:
         record_template = environment.get_template("dart/record.dart.jinja")
         variant_template = environment.get_template("dart/variant.dart.jinja")
         alias_template = environment.get_template("dart/alias.dart.jinja")
+        callback_template = environment.get_template("dart/callback.dart.jinja")
         interface_template = environment.get_template("dart/web/interface.dart.jinja")
         members = plan.enum_member_names
         files = {"dart/lib/src/web/service_registry.dart": environment.get_template("dart/web/bindings.dart.jinja").render(web=self, plan=plan).encode("utf-8")}
@@ -108,7 +110,8 @@ class DartWebProfile:
             add_output_file(files, f"dart/lib/src/web/{alias.c_name}.dart", alias_template.render(alias=alias, profile=self.profile, web=self), self.profile.span)
 
         for interface in plan.interfaces:
-            add_output_file(files, f"dart/lib/src/web/{interface.c_name}.dart", interface_template.render(interface=interface, profile=self.profile, web=self), self.profile.span)
+            template = callback_template if interface.callback else interface_template
+            add_output_file(files, f"dart/lib/src/web/{interface.c_name}.dart", template.render(interface=interface, profile=self.profile, web=self), self.profile.span)
 
         return files
 
@@ -134,7 +137,7 @@ class DartWebProfile:
 
     @staticmethod
     def services(plan: NativePlan) -> list[NativeInterface]:
-        return [interface for interface in plan.interfaces if not interface.pure_static]
+        return [interface for interface in plan.interfaces if not interface.pure_static and not interface.callback]
 
     def imports(self, types: Iterable[NativeType]) -> list[str]:
         payloads = [leaf for native_type in types for leaf in DartWebProfile.leaves(native_type)]
@@ -145,12 +148,19 @@ class DartWebProfile:
     def binary(types: Iterable[NativeType]) -> bool:
         return any(leaf.value_kind == "POLYGLUE_VALUE_BYTES" or (leaf.array_element is not None and not DartWebProfile.sequence(leaf)) for native_type in types for leaf in DartWebProfile.leaves(native_type))
 
+    # The types an interface's operations name, with the arguments and result of each callback they take, which the interface file converts.
+    def operation_types(self, interface: NativeInterface) -> list[NativeType]:
+        types = [native_type for operation in (*interface.operations, *interface.statics) for native_type in (operation.result, *(argument.type for argument in operation.arguments))]
+        callbacks = [self.interfaces[native_type.interface] for native_type in types if native_type.callback]
+        return types + [native_type for callback in callbacks for native_type in self.operation_types(callback)]
+
+    # A Dart function that native code calls reports the PolyGlueError it throws.
     @staticmethod
-    def operation_types(interface: NativeInterface) -> list[NativeType]:
-        return [native_type for operation in (*interface.operations, *interface.statics) for native_type in (operation.result, *(argument.type for argument in operation.arguments))]
+    def takes_callbacks(interface: NativeInterface) -> bool:
+        return any(argument.type.callback for operation in (*interface.operations, *interface.statics) for argument in operation.arguments)
 
     def interface_imports(self, interface: NativeInterface) -> list[str]:
-        return [name for name in self.imports(DartWebProfile.operation_types(interface)) if name != f"{interface.c_name}.dart"]
+        return [name for name in self.imports(self.operation_types(interface)) if name != f"{interface.c_name}.dart"]
 
     # A pure-static interface whose statics take and return nothing never names a JavaScript type.
     @staticmethod
@@ -205,6 +215,16 @@ class DartWebProfile:
 
         if native_type.record:
             return f"polyglueWebWrite{native_type.cpp_name}(bridge, {value})"
+
+        # A callback crosses as a JavaScript function that converts its arguments and result, and reports the PolyGlueError the Dart function throws.
+        if native_type.callback:
+            operation = self.interfaces[native_type.interface].operations[0]
+            names = [f"{argument.cpp_name}{depth + 1}" for argument in operation.arguments]
+            parameters = ", ".join(f"JSAny? {name}" for name in names)
+            arguments = ", ".join(self.from_js(argument.type, name, depth + 1) for argument, name in zip(operation.arguments, names, strict=True))
+            answer = f"result{depth + 1}"
+            body = f"{value}({arguments});" if operation.result.c_name == "void" else f"final {answer} = {value}({arguments}); return {self.to_js(operation.result, answer, depth + 1)};"
+            return f"(({parameters}) {{ try {{ {body} }} on PolyGlueError catch (error) {{ bridge.fail(error); }} }}).toJS"
 
         if native_type.interface:
             return f"polyglueWebLend{self.interfaces[native_type.interface].cpp_name}(bridge, {value})"

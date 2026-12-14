@@ -51,6 +51,12 @@ record Page<T> {
 /// A page of journal entries.
 specialize Page<Entry> as EntryPage;
 
+/// Sees one entry with its place, and answers whether to go on.
+callback Browse(entry: Entry, index: int32): bool;
+
+/// Hears the number of entries after each later add.
+callback Grew(count: int64): void;
+
 /// Hears about entries, implemented in Dart, JavaScript or C++.
 interface Reader +cpp +dart +js {
     heard(entry: Entry): void;
@@ -95,6 +101,10 @@ interface Journal +cpp {
     stretch(plan: Plan): Plan;
     /// Answers the size, or -1 once the caller cancelled.
     peek(size: int32, cancellation: CancellationToken): int32;
+    /// Shows every entry to the browser until it answers false, and returns how many it saw.
+    browse(browser: Browse): int32;
+    /// Keeps a listener that hears the count after each later add.
+    follow(@ownership("retained") listener: Grew): void;
     /// Confirms a booking, or fails with a reason.
     confirm(ready: bool): Result<void, string>;
 }

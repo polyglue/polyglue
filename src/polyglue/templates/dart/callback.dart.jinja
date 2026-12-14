@@ -4,15 +4,16 @@
 
 {% endif %}{% set types = profile.operation_types(interface) %}
 {% set operation = interface.operations[0] %}
+{% set web_mode = web is defined and web %}
 {% if profile.uses_binary(types) %}
 import 'dart:typed_data';
 
 {% endif %}
-{% for name in profile.result_imports(interface) + profile.type_imports(types) %}
+{% for name in (web.support_imports(types) if web_mode else profile.result_imports(interface) + profile.type_imports(types)) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% for name in profile.model_imports(types) %}
-import '{{ profile.source(name) }}';
+import '{{ web.source(name) if web_mode else profile.source(name) }}';
 {% endfor %}
 
 /// A Dart function that native code calls while this isolate is calling into native code.

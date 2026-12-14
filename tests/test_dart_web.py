@@ -177,6 +177,18 @@ def test_web_tokens_cross_as_the_abort_signal_of_their_source(tmp_path):
     assert "export 'package:polyglue_support/cancellation.dart' if (dart.library.js_interop) 'package:polyglue_support/web_cancellation.dart';" in barrel
 
 
+def test_web_functions_cross_to_native_code_as_javascript_functions(tmp_path):
+    source = "record Item { name: string; }\ncallback Each(item: Item, index: int32): bool;\ninterface Shelf +cpp { static make(): Shelf; walk(each: Each): int32; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    lib = tmp_path / "dart/dart/lib"
+    shelf = (lib / "src/web/demo_shelf.dart").read_text(encoding="utf-8")
+
+    assert "import 'demo_item.dart';" in shelf and "import 'package:polyglue_support/polyglue_error.dart';" in shelf
+    assert "[((JSAny? item1, JSAny? index1) { try { final result1 = each(polyglueWebReadItem(bridge, item1 as JSObject), (index1 as JSNumber).toDartInt); return result1.toJS; } on PolyGlueError catch (error) { bridge.fail(error); } }).toJS]" in shelf
+    assert "typedef Each = bool Function(Item item, int index);" in (lib / "src/web/demo_each.dart").read_text(encoding="utf-8")
+    assert "Each" not in (lib / "src/web/service_registry.dart").read_text(encoding="utf-8")
+
+
 def test_web_results_cross_as_ok_objects(tmp_path):
     source = "interface Desk +cpp { static make(): Desk; book(ticket: Result<int32, string>): Result<void, date>; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
@@ -189,10 +201,10 @@ def test_web_results_cross_as_ok_objects(tmp_path):
     assert "export 'package:polyglue_support/result.dart';" in barrel
 
 
-@pytest.mark.parametrize(("source", "extra", "message"), [("record Photo { data: optional<DataRef>; }\n", "", "buffers"), ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"), ("callback Done(value: int32): void;\ninterface Worker +cpp { run(done: Done): void; }\n", "", "callbacks")])
-def test_dart_web_rejects_what_it_does_not_carry_yet(tmp_path, source, extra, message):
+@pytest.mark.parametrize(("source", "message"), [("record Photo { data: optional<DataRef>; }\n", "buffers"), ("const Sizes: list<int32> = [1, 2];\n", "constants that are not scalars or text"), ("callback Go(): void;\ninterface Job +dart { run(go: Go): void; }\n", "callbacks that a Dart implementation receives")])
+def test_dart_web_rejects_what_it_does_not_carry_yet(tmp_path, source, message):
     with pytest.raises(SemanticError, match=f"Dart Web does not support {message} yet"):
-        Compiler.from_file(project(tmp_path / "module", source, extra=extra)).generate("dart", tmp_path / "dart")
+        Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
 
 
 def test_dart_web_rejects_a_callback_interface_and_imports(tmp_path):
