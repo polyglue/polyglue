@@ -124,6 +124,12 @@ class CppJournal final : public Journal {
         return Desk{*desk.spare, desk.main};
     }
 
+    Plan stretch(Plan plan) override {
+        plan.days.push_back(static_cast<int32_t>(plan.days.size()) + 1);
+        plan.budget += 1;
+        return plan;
+    }
+
     polyglue::Result<void, std::string> confirm(bool ready) override {
         if (!ready) {
             return polyglue::Result<void, std::string>::failure("not ready");

@@ -142,6 +142,14 @@ def test_web_records_import_the_interfaces_they_hold(tmp_path):
     assert "Desk(polyglueWebAdoptPen(bridge, bridge.field(value, 'pen') as JSObject), spare: " in desk
 
 
+def test_web_records_read_defaulted_fields_as_supplied_values(tmp_path):
+    source = "record Plan { days: list<int32> = [1]; budget: int64 = 9007199254740993; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    plan = (tmp_path / "dart/dart/lib/src/web/demo_plan.dart").read_text(encoding="utf-8")
+
+    assert "Plan(days: _polyglueFields.FieldValue([for (final item1 in (bridge.field(value, 'days') as JSArray<JSAny?>).toDart) (item1 as JSNumber).toDartInt]), budget: _polyglueFields.FieldValue(bridge.dartBigInt(bridge.field(value, 'budget'))));" in plan
+
+
 def test_web_results_cross_as_ok_objects(tmp_path):
     source = "interface Desk +cpp { static make(): Desk; book(ticket: Result<int32, string>): Result<void, date>; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
@@ -159,7 +167,6 @@ def test_web_results_cross_as_ok_objects(tmp_path):
     [
         ("record Photo { data: optional<DataRef>; }\n", "", "buffers"),
         ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"),
-        ("record Sizes { values: list<int32> = [1]; }\n", "", "record field defaults that are not compile-time constants"),
         ("callback Done(value: int32): void;\ninterface Worker +cpp { run(done: Done): void; }\n", "", "callbacks"),
         ("interface Thing +cpp +dart { static count(): int32; size(): int32; }\n", "", "static operations on an interface Dart implements"),
         ("interface Waiter +dart { async wait(): int32; }\n", "", "async operations implemented in Dart"),

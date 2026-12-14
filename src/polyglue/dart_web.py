@@ -40,9 +40,6 @@ class DartWebProfile:
 
         for record in plan.records:
             for field in record.fields:
-                if self.profile.wraps_default(field):
-                    self.reject("record field defaults that are not compile-time constants")
-
                 self.value(field.type)
 
         for interface in plan.interfaces:

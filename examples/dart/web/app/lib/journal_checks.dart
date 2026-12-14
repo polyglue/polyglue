@@ -85,6 +85,8 @@ Future<void> verifyJournal() async {
   final swapped = journal.swap(Desk(journal, spare: spare));
   final alone = journal.swap(Desk(spare));
   check(swapped.main.owner() == 'bea' && swapped.spare?.owner() == journal.owner() && alone.main.owner() == 'bea' && alone.spare == null, 'Records carry interface references both ways');
+  final plan = journal.stretch(Plan());
+  check(plan.days.join(',') == '1,2,3' && plan.budget == BigInt.parse('9007199254740994'), 'Records carry list and 64-bit field defaults');
   final scales = journal.scales();
   check(scales.length == 2 && scales[0] == BigInt.parse('18446744073709551615') && scales[1] == BigInt.zero, 'An unsigned 64-bit array stays exact');
 

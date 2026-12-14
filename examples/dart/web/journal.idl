@@ -87,8 +87,16 @@ interface Journal +cpp {
     titles(page: EntryPage): Page<string>;
     /// Swaps the journals a desk holds, keeping the main one when there is no spare.
     swap(desk: Desk): Desk;
+    /// Adds a day and one unit of budget to a plan.
+    stretch(plan: Plan): Plan;
     /// Confirms a booking, or fails with a reason.
     confirm(ready: bool): Result<void, string>;
+}
+
+/// A travel plan whose days and budget have defaults.
+record Plan {
+    days: list<int32> = [1, 2];
+    budget: int64 = 9007199254740993;
 }
 
 /// A desk with its main journal and an optional spare.

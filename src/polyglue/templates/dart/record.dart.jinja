@@ -126,7 +126,7 @@ JSObject polyglueWebWrite{{ record.type.cpp_name }}(WebBridge bridge, {{ record.
 
 /// Reads a JavaScript record the generated bundle returned, checking each field the way the native package does.
 {{ record.type.cpp_name }} polyglueWebRead{{ record.type.cpp_name }}(WebBridge bridge, JSObject value) {
-    return {{ record.type.cpp_name }}({% for field in positional %}{{ web.from_js(field.type, "bridge.field(value, '" ~ field.cpp_name ~ "')") }}{% if not loop.last or named %}, {% endif %}{% endfor %}{% for field in named %}{{ field.cpp_name }}: {{ web.from_js(field.type, "bridge.field(value, '" ~ field.cpp_name ~ "')") }}{% if not loop.last %}, {% endif %}{% endfor %});
+    return {{ record.type.cpp_name }}({% for field in positional %}{{ web.from_js(field.type, "bridge.field(value, '" ~ field.cpp_name ~ "')") }}{% if not loop.last or named %}, {% endif %}{% endfor %}{% for field in named %}{{ field.cpp_name }}: {% if profile.wraps_default(field) %}_polyglueFields.FieldValue({% endif %}{{ web.from_js(field.type, "bridge.field(value, '" ~ field.cpp_name ~ "')") }}{% if profile.wraps_default(field) %}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
 }
 {% else %}
 {% if profile.readable(record.type) %}
