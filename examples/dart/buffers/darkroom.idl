@@ -30,6 +30,8 @@ interface Darkroom +cpp {
     static retouch(retoucher: Retoucher): string;
     static tint(tint: Tint): string;
     static frame(retoucher: Retoucher): string;
+    /// Develops a roll later, or fails when the time is not positive.
+    static async expose(roll: string, seconds: int32): string;
     checksum(photo: DataView): uint32;
     invert(photo: MutableDataView): void;
     keep(photo: DataRef): void;

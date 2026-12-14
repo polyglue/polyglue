@@ -11,6 +11,16 @@ std::shared_ptr<darkroom::Darkroom> darkroom::Darkroom::create() {
     return Darkroom::wrap(std::make_shared<CppDarkroom>());
 }
 
+// Develops the roll and finishes the operation, or fails it with a message the caller receives.
+void darkroom::Darkroom::expose(std::string roll, std::int32_t seconds, polyglue::Completion<std::string> completion) {
+    if (seconds <= 0) {
+        (void)completion.fail(polyglue::Status::InvalidArgument, "seconds must be positive");
+        return;
+    }
+
+    (void)completion.complete(roll + " exposed for " + std::to_string(seconds) + " seconds");
+}
+
 // Lends a Dart function a photo to tint and a shared negative, and reads the print it returns, so buffers reach a Dart callback and come back.
 std::string darkroom::Darkroom::tint(Tint tint) {
     std::vector<std::uint8_t> photo{1, 2, 3};

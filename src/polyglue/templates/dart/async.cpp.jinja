@@ -1,5 +1,5 @@
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_start_{{ operation.function }}(polyglue::dart::Attachment* attachment, const polyglue_token* owner, const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, polyglue_token* pending) {
-    if (attachment == nullptr || owner == nullptr{% if input_width %} || arguments == nullptr{% endif %} || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_start_{{ operation.function }}(polyglue::dart::Attachment* attachment, {% if receiver %}const polyglue_token* owner, {% endif %}const std::uint64_t* arguments, const polyglue::detail::ByteValues* inputValues, polyglue_token* pending) {
+    if (attachment == nullptr{% if receiver %} || owner == nullptr{% endif %}{% if input_width %} || arguments == nullptr{% endif %} || !polyglue::detail::ByteValues::matches(inputValues, {{ input_width if input_slots else 0 }})) {
         return ::polyglue::Status::InvalidArgument;
     }
 
@@ -7,6 +7,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_star
         return ::polyglue::Status::InvalidState;
     }
 {{ decode_arguments(operation, profile, packed_lists=profile.packed_lists(profile.glue)) }}
+{% if receiver %}
     ::polyglue::abi::Token context{};
     const auto runtime = polyglue_runtime_context(&context);
 
@@ -16,6 +17,11 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_star
 
     const polyglue::dart::Entry entry(attachment);
     return {{ operation.function }}(context, *owner{% for arg in operation.arguments %}, argument{{ loop.index }}{% endfor %}, pending);
+{% else %}
+    // A static operation starts on its statics provider in the context of the process runtime.
+    const polyglue::dart::Entry entry(attachment);
+    return {{ operation.function }}({% for arg in operation.arguments %}argument{{ loop.index }}, {% endfor %}pending);
+{% endif %}
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ operation.function }}(const polyglue_token* pending, polyglue::dart::Materialize decode, polyglue_error_details** details) {

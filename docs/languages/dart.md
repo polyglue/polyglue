@@ -902,6 +902,22 @@ interface Store {
 final text = await ServiceRegistry.get<Store>().load(7);
 ```
 
+A `static async` operation of a C++ interface is a static method that returns a `Future`, so you call it without an instance.
+
+📄 **IDL · Describe a Darkroom That Develops Later**
+
+```idl
+interface Darkroom +cpp {
+    static async expose(roll: string, seconds: int32): string;
+}
+```
+
+🎯 **Dart · Develop a Roll and Wait for It**
+
+```dart
+final developed = await Darkroom.expose('portra', 8);
+```
+
 A static operation can return an interface with async operations that Dart only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps.
 
 📄 **IDL · Describe an HTTP Client**
@@ -1402,12 +1418,11 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
 - A `CancellationToken` received by a Dart implementation, and cancellation tokens in Dart Web.
-- Async static operations.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 - Retained and one-shot callbacks received by a Dart implementation.
-- In Dart Web: interface inheritance, lists, arrays, sets, maps, variants, `Result`, dates and times, uuid values, callbacks, streams, buffers, cancellation tokens, weak references, generic records, specialize aliases, imports from other modules, interface references inside records, optional `bytes` and floating-point record fields, async operations implemented in Dart and static operations on an interface Dart implements. Each fails at generation time.
+- In Dart Web: interface inheritance, lists, arrays, sets, maps, variants, `Result`, dates and times, uuid values, callbacks, streams, buffers, cancellation tokens, async static operations, weak references, generic records, specialize aliases, imports from other modules, interface references inside records, optional `bytes` and floating-point record fields, async operations implemented in Dart and static operations on an interface Dart implements. Each fails at generation time.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
 
 ## Next steps

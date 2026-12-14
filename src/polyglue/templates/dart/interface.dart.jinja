@@ -27,7 +27,7 @@ import '{{ interface.c_name }}_adapter.dart';
 
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract interface class {{ interface.cpp_name }}{% if interface.base %} implements {{ interface.ancestors[0].cpp_name }}{% endif %} {
 {% for operation in interface.statics %}
-    static {{ profile.type(operation.result) }} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) => {{ profile.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
+    static {% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) => {{ profile.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
 
 {% endfor %}
 {% for operation in interface.operations %}

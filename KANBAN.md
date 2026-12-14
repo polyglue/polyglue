@@ -5905,6 +5905,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Dart Native awaits async static operations of C++ interfaces as static methods that return a `Future`, checked by `Darkroom.expose` in `examples/dart/buffers`. Dart Web still rejects them.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `studio` example regrips a bundle and a spare in Dart Native.
 - **Progress:** 2026-12-14: Dart Native passes variant cases that hold an interface reference or a record that holds one, in both directions, which generated code that did not compile before. The `studio` example swaps a held brush and a tip through C++ and a Dart packer.
 - **Progress:** 2026-12-14: Dart Native passes lists of interface references, lists of records that hold them and maps whose values hold them, directly and inside records, in both directions. The `studio` example passes a kit of C++ brushes to C++ and back and through a Dart packer that returns some twice, and C++ calls Dart painters it receives in a list and a map.

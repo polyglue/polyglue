@@ -2,6 +2,8 @@ part of 'dart_bridge.dart';
 
 typedef _StartNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
 typedef _StartDart = int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
+typedef _StaticStartNative = Uint32 Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
+typedef _StaticStartDart = int Function(Pointer<DartAttachment>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>);
 typedef _MaterializeNative = Uint32 Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>);
 typedef _TakeNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
 typedef _TakeDart = int Function(Pointer<PolyGlueToken>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
@@ -12,6 +14,31 @@ extension DartAsyncCalls on DartBridge {
     _checkOwner(owner);
 
     final start = _library.lookupFunction<_StartNative, _StartDart>(startSymbol);
+    return _startAsync(takeSymbol, decode, () => owner._borrow((attachment, provider) => _encodeStart(inputWidth, hasInputValues, encode, (words, input, pending) => start(attachment, provider, words, input, pending))));
+  }
+
+  /// Starts a static async operation, which needs no provider of its own.
+  Future<R> invokeStaticAsync<R>(String startSymbol, String takeSymbol, int inputWidth, bool hasInputValues, void Function(Pointer<Uint64>, DartByteValues) encode, R Function(Pointer<Uint64>, DartByteValues) decode) {
+    _ensureOpen();
+
+    final start = _library.lookupFunction<_StaticStartNative, _StaticStartDart>(startSymbol);
+    return _startAsync(takeSymbol, decode, () => _encodeStart(inputWidth, hasInputValues, encode, (words, input, pending) => start(_attachment, words, input, pending)));
+  }
+
+  Pointer<PolyGlueToken> _encodeStart(int inputWidth, bool hasInputValues, void Function(Pointer<Uint64>, DartByteValues) encode, int Function(Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<PolyGlueToken>) start) {
+    final words = _allocateBytes(8 * (inputWidth + 1)).cast<Uint64>();
+
+    try {
+      return _withValues(hasInputValues ? inputWidth : 0, (input) {
+        encode(words, input);
+        return _newToken((pending) => start(words, input._values, pending));
+      });
+    } finally {
+      _free(words.cast());
+    }
+  }
+
+  Future<R> _startAsync<R>(String takeSymbol, R Function(Pointer<Uint64>, DartByteValues) decode, Pointer<PolyGlueToken> Function() begin) {
     final take = _library.lookupFunction<_TakeNative, _TakeDart>(takeSymbol);
     final key = _allocateKey();
     final outcome = Completer<R>();
@@ -19,18 +46,7 @@ extension DartAsyncCalls on DartBridge {
     _operations[key] = () => _finishAsync(operation, take, decode, outcome);
 
     try {
-      operation = owner._borrow((attachment, provider) {
-        final words = _allocateBytes(8 * (inputWidth + 1)).cast<Uint64>();
-
-        try {
-          return _withValues(hasInputValues ? inputWidth : 0, (input) {
-            encode(words, input);
-            return _newToken((pending) => start(attachment, provider, words, input._values, pending));
-          });
-        } finally {
-          _free(words.cast());
-        }
-      });
+      operation = begin();
     } catch (_) {
       _operations.remove(key);
       rethrow;

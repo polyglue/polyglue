@@ -143,6 +143,13 @@ Future<void> main() async {
     check(Darkroom.retouch(retoucher) == '6:111213:78', 'A Dart implementation reads and writes lent views and hands C++ a DataRef');
     final pinned = retoucher.pinned;
     check(pinned != null && same(pinned.toBytes(), [11, 12, 13]), 'A Dart implementation keeps a DataRef after its call');
+    check(await Darkroom.expose('portra', 8) == 'portra exposed for 8 seconds', 'Dart awaits a static async C++ operation');
+    try {
+      await Darkroom.expose('portra', 0);
+      check(false, 'A static async operation fails when the C++ side refuses it');
+    } on PolyGlueError catch (error) {
+      check(error.status == PolyGlueStatus.invalidArgument && error.details?.message == 'seconds must be positive', 'A failed static async operation keeps its status and message');
+    }
     check(Darkroom.frame(retoucher) == 'dawn framed:67|321|6|dawn:5|noon:7', 'A Dart implementation receives and returns a DataRef inside a record, a list, an optional, a result and a map');
     final keptBytes = retoucher.kept.map((data) => data.toBytes()).toList();
     check(keptBytes.length == 5 && same(keptBytes[0], [5, 6]) && same(keptBytes[1], [1]) && same(keptBytes[2], [2]) && same(keptBytes[3], [3]) && same(keptBytes[4], [6]), 'A Dart implementation keeps a DataRef from other values after the call');
