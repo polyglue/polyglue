@@ -570,6 +570,19 @@ auditor->mark(receipt);
 auditor->archive(polyglue::DataRef::copy(receipt));
 ```
 
+A C# delegate passed as a callback receives buffers the same way.
+
+🟪 **C# · Tint a Receipt in a Delegate**
+
+```csharp
+var tinted = Scanner.Tint((receipt, stamp) =>
+{
+    var offset = stamp.ToArray()[0];
+    receipt.Write(receipt.ToArray().Select(value => (byte)(value + offset)).ToArray());
+    return PolyGlueData.Copy([4, 2]);
+});
+```
+
 ## Import Another Module
 
 A module can use the records, enums and interfaces of another module of the app. Every module keeps its own namespace, and all of them compile into one native library and one .NET assembly with one copy of the `support/csharp/runtime` folder.

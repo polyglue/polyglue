@@ -110,9 +110,13 @@ record Attachment {
     image: DataRef;
 }
 
+/// Tints a receipt image in place, given a shared stamp, and returns a shared print.
+callback Tint(receipt: MutableDataView, stamp: DataRef): DataRef;
+
 /// Scans receipt images in C++. It reads and writes the shared bytes C# lends in place and keeps a shared receipt.
 interface Scanner +cpp {
     static create(): Scanner;
+    static tint(tint: Tint): string;
     checksum(receipt: DataView): uint32;
     invert(receipt: MutableDataView): void;
     keep(receipt: DataRef): void;

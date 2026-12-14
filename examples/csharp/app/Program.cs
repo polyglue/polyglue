@@ -457,6 +457,17 @@ public static class Program
         var front = PolyGlueData.Copy([1, 2]);
         var bundled = scanner.Bundle(new Attachment("lunch", front), PolyGlueData.Copy([3]));
         Expect.True(bundled.Count == 2 && bundled[0].ToArray().SequenceEqual((byte[])[1, 2]) && bundled[1].ToArray().SequenceEqual((byte[])[3]) && scanner.Bundle(new Attachment("lunch", front), null).Count == 1, "Shared bytes reach C++ inside a record and an optional and come back in a list");
+        PolyGlueData? stamped = null;
+        var tinted = Scanner.Tint((receipt, stamp) =>
+        {
+            var offset = stamp.ToArray()[0];
+            receipt.Write(receipt.ToArray().Select(value => (byte)(value + offset)).ToArray());
+            stamped = stamp;
+            return PolyGlueData.Copy([4, 2]);
+        });
+        Expect.True(tinted == "101112:42", "A C# delegate writes a lent view and hands C++ a DataRef");
+        Expect.True(stamped!.ToArray().SequenceEqual((byte[])[9]), "A C# delegate keeps a DataRef after its call");
+
         Expect.True(scanner.Pick(bundled, 1).Value.ToArray().SequenceEqual((byte[])[3]) && scanner.Pick(bundled, 5) == PolyGlueResult<PolyGlueData, Refusal>.Failure(Refusal.Overdrawn), "Shared bytes cross C++ in a list and return in a Result");
     }
 

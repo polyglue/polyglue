@@ -8,6 +8,7 @@
 #include <polyglue/data-ref.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -298,6 +299,22 @@ std::int32_t app::ledger::Ticker::running() {
 
 std::shared_ptr<app::ledger::Scanner> app::ledger::Scanner::create() {
     return std::make_shared<CppScanner>();
+}
+
+// Lends a C# delegate a receipt to tint and a shared stamp, and reads the print it returns, so buffers reach a C# callback and come back.
+std::string app::ledger::Scanner::tint(Tint tint) {
+    std::vector<std::uint8_t> receipt{1, 2, 3};
+    const std::vector<std::uint8_t> stamp{9};
+    const auto printed = tint(receipt, polyglue::DataRef::copy(stamp));
+    std::string result = std::to_string(receipt[0]) + std::to_string(receipt[1]) + std::to_string(receipt[2]) + ":";
+    // clang-format off
+    printed.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
 }
 
 std::shared_ptr<app::ledger::Scheduler> app::ledger::Scheduler::create() {
