@@ -1043,6 +1043,28 @@ final class DartWalker implements Walker {
 }
 ```
 
+An async operation of a Dart implementation returns a `Future<Stream<T>>`, and PolyGlue reads the stream once the future completes.
+
+📄 **IDL · Describe a Pacer That Dart Implements**
+
+```idl
+interface Pacer +dart {
+    async laps(count: int32): Stream<int64>;
+}
+```
+
+🎯 **Dart · Send the Laps Later**
+
+```dart
+final class DartPacer implements Pacer {
+  @override
+  Future<Stream<BigInt>> laps(int count) async {
+    await Future<void>.delayed(Duration.zero);
+    return Stream<BigInt>.fromIterable([for (var lap = 1; lap <= count; ++lap) BigInt.from(lap)]);
+  }
+}
+```
+
 A Dart implementation runs on its isolate, so native code must not block the isolate while it reads the stream. In [examples/dart/streams](../../examples/dart/streams), a C++ trainer takes the stream during an async call and reads it on a worker thread, while Dart awaits the result.
 
 ### Inheritance
@@ -1257,7 +1279,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Interface references in lists, inside the values of async operations and to interfaces with async operations.
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
-- Dart implementations that return streams from async operations or streams of interface references or buffers.
+- Dart implementations that return streams of interface references or buffers.
 - Buffers in a Dart implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list or `Result`.
 - A `CancellationToken` received by a Dart implementation, and cancellation tokens in Dart Web.
 - Async static operations.

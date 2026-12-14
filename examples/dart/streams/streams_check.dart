@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:kennel/kennel.dart';
 
+import 'dart_pacer.dart';
 import 'dart_walker.dart';
 
 void check(bool condition, String message) {
@@ -88,6 +89,8 @@ Future<void> main() async {
     check(drills.join(',') == '1,2,3', 'Dart listens to a stream an async operation returns');
     final badges = await (await trainer.badges(2)).toList().timeout(const Duration(seconds: 10));
     check(badges.length == 2 && badges[1].name() == 'badge 1', 'An async operation returns a stream of interface references that Dart keeps');
+    ServiceRegistry.set<Pacer>(DartPacer());
+    check(await trainer.paced().timeout(const Duration(seconds: 10)) == BigInt.from(1234), 'C++ reads a stream a Dart async operation returns');
     await settle(() => walker.endlessStopped);
     trainer.release();
 

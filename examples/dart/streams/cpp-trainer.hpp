@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <polyglue/runtime-error.hpp>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <thread>
 #include <utility>
@@ -108,6 +109,20 @@ class CppTrainer final : public Trainer::Provider {
         });
 
         (void)completion.complete(std::move(source));
+    }
+
+    // Starts the async operation of the Dart pacer in the service slot and reads the stream it returns on a worker thread, because the isolate runs the pacer after this call returns.
+    void paced(polyglue::Completion<int64_t> completion) override {
+        workers.emplace_back([laps = polyglue::ServiceRegistry::get<Pacer>()->laps(4), completion = std::move(completion)]() mutable {
+            auto subscription = laps.get().subscribe();
+            int64_t total = 0;
+
+            while (const auto lap = subscription.next()) {
+                total = total * 10 + *lap;
+            }
+
+            (void)completion.complete(total);
+        });
     }
 
     // Reads three items of an endless Dart stream and cancels, so Dart cancels its own subscription.

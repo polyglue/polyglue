@@ -31,6 +31,11 @@ interface Walker +dart {
     endless(): Stream<int64>;
 }
 
+/// Dart implements the pacer in a service slot, and its async operation returns a stream.
+interface Pacer +dart {
+    async laps(count: int32): Stream<int64>;
+}
+
 /// The trainer is implemented in C++. Each async operation takes a stream from the Dart walker during the call and reads it on a worker thread, so the isolate stays free to produce the items.
 interface Trainer +cpp {
     static create(): Trainer;
@@ -40,4 +45,5 @@ interface Trainer +cpp {
     async stopEarly(walker: Walker): int64;
     async drills(count: int32): Stream<int64>;
     async badges(count: int32): Stream<Tag>;
+    async paced(): int64;
 }
