@@ -1401,6 +1401,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Interface references inside the values of async operations and to interfaces with async operations.
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
+- A map value that holds a `DataRef`.
 - A `CancellationToken` received by a Dart implementation, and cancellation tokens in Dart Web.
 - Async static operations.
 - `WeakRef`.

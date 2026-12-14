@@ -7,6 +7,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, nullable) PolyGlueObjcData *pinned;
 @property(atomic, readonly, nullable) PolyGlueObjcData *developed;
 @property(nonatomic, readonly, nullable) PolyGlueObjcData *framed;
+@property(nonatomic, readonly) NSArray<PolyGlueObjcData *> *kept;
 @end
 
 NS_ASSUME_NONNULL_END

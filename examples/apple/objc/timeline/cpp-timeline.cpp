@@ -205,6 +205,58 @@ std::string CppTimeline::frame(std::shared_ptr<Retoucher> retoucher, Mount mount
     return describe(framed) + "|" + describe(mounted);
 }
 
+// Hands an Objective-C retoucher a list, an optional and a result that hold shared photos, and reads what it returns, so a DataRef inside a collection reaches Objective-C and comes back.
+std::string CppTimeline::collect(std::shared_ptr<Retoucher> retoucher) {
+    std::string result;
+    // clang-format off
+    const auto append = [&](const ::polyglue::DataRef& data) {
+        data.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+    };
+    // clang-format on
+    const std::vector<std::uint8_t> first{1};
+    const std::vector<std::uint8_t> second{2};
+    const std::vector<std::uint8_t> extra{3};
+
+    for (const auto& gathered : retoucher->gather({::polyglue::DataRef::copy(first), ::polyglue::DataRef::copy(second)}, ::polyglue::DataRef::copy(extra))) {
+        append(gathered);
+    }
+
+    result += "|";
+    const auto chosen = retoucher->choose(::polyglue::DataRef::copy(extra));
+
+    if (chosen.isSuccess()) {
+        append(chosen.value());
+    } else {
+        result += chosen.error();
+    }
+
+    return result;
+}
+
+// The photo of the proof, followed by the extra photo when there is one.
+std::vector<::polyglue::DataRef> CppTimeline::bundlePhotos(Proof proof, std::optional<::polyglue::DataRef> extra) {
+    std::vector<::polyglue::DataRef> bundled{std::move(proof.photo)};
+
+    if (extra) {
+        bundled.push_back(std::move(*extra));
+    }
+
+    return bundled;
+}
+
+// The photo when there is one, or a failure that says it is missing.
+::polyglue::Result<::polyglue::DataRef, std::string> CppTimeline::choosePhoto(std::optional<::polyglue::DataRef> photo) {
+    if (!photo) {
+        return ::polyglue::Result<::polyglue::DataRef, std::string>::failure("missing");
+    }
+
+    return ::polyglue::Result<::polyglue::DataRef, std::string>::success(std::move(*photo));
+}
+
 // Hands an Objective-C retoucher a shared photo to develop, awaits the shared photo it returns and reads it.
 std::string CppTimeline::developWith(std::shared_ptr<Retoucher> retoucher) {
     const std::vector<std::uint8_t> photo{5, 6};

@@ -4,7 +4,7 @@ package func polyglueWithNative<Output>(_ value: {{ optional | swift_type }}, _ 
         return try body({{ optional.c_name }}_none())
     }
 
-{% if payload.owned_name %}
+{% if payload.owned_name and not payload.data_ref %}
     return try {{ with_view(payload, "payload") }} { polyglueView1 in
         try body({{ optional.c_name }}_some({{ to_c(payload, "payload", 1, nested=true) }}))
     }

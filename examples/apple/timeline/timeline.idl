@@ -93,6 +93,8 @@ interface Retoucher +swift {
     print(size: int32): DataRef;
     async develop(photo: DataRef): DataRef;
     frame(proof: Proof): Proof;
+    gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
+    choose(photo: DataRef): Result<DataRef, string>;
 }
 
 interface Attendee +cpp +swift {
@@ -126,6 +128,9 @@ interface Timeline +cpp {
     tint(tint: Tint): string;
     develop(retoucher: Retoucher): string;
     frame(retoucher: Retoucher, mount: Mount): string;
+    collect(retoucher: Retoucher): string;
+    bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
+    pick(photo: optional<DataRef>): Result<DataRef, string>;
 }
 
 interface Planner +cpp {

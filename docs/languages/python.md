@@ -523,7 +523,7 @@ async def main() -> None:
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Callbacks that return a stream.
-- A `DataRef` inside another value.
+- A map value that holds a `DataRef`.
 - Lists of interface references in async operations.
 - Weak references.
 - Async `static` operations.

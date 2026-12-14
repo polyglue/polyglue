@@ -190,6 +190,18 @@ static void checkVerdicts(TimelineTimeline *timeline) {
     NSData *expectedProof = [NSData dataWithBytes:proofPhoto length:sizeof(proofPhoto)];
     CHECK([framed isEqualToString:@"dawn framed:67|dusk mounted:7"] && [[retoucher.framed bytesWithError:&error] isEqualToData:expectedProof] && [[mountedPhoto bytesWithError:&error] isEqualToData:expectedProof]);
 
+    // An Objective-C implementation receives and returns a DataRef inside a list, an optional and a result, and a caller passes and receives them.
+    CHECK([[timeline collect:retoucher error:&error] isEqualToString:@"321|6"] && retoucher.kept.count == 3);
+    const uint8_t bundledFirst[] = {8};
+    const uint8_t bundledExtra[] = {9};
+    PolyGlueObjcData *bundledPhoto = [PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:bundledFirst length:1] error:&error];
+    PolyGlueObjcData *bundledExtraPhoto = [PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:bundledExtra length:1] error:&error];
+    NSArray<PolyGlueObjcData *> *bundled = [timeline bundlePhotos:[[TimelineProof alloc] initWithPhoto:bundledPhoto caption:@"dusk"] extra:bundledExtraPhoto error:&error];
+    CHECK(bundled.count == 2 && [[bundled[0] bytesWithError:&error] isEqualToData:[NSData dataWithBytes:bundledFirst length:1]] && [[bundled[1] bytesWithError:&error] isEqualToData:[NSData dataWithBytes:bundledExtra length:1]]);
+    TimelineDatarefStringResult *chosenPhoto = [timeline choosePhoto:bundledPhoto error:&error];
+    TimelineDatarefStringResult *missing = [timeline choosePhoto:nil error:&error];
+    CHECK(chosenPhoto.isSuccess && [[chosenPhoto.value bytesWithError:&error] isEqualToData:[NSData dataWithBytes:bundledFirst length:1]] && !missing.isSuccess && [missing.error isEqualToString:@"missing"]);
+
     // An async Objective-C implementation keeps the DataRef C++ passes and completes with a new one.
     const uint8_t kept[] = {5, 6};
     CHECK([[timeline developWith:retoucher error:&error] isEqualToString:@"67"] && [[retoucher.developed bytesWithError:&error] isEqualToData:[NSData dataWithBytes:kept length:sizeof(kept)]]);

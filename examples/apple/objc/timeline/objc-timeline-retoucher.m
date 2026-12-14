@@ -6,6 +6,17 @@
 
 @synthesize developed = storedDeveloped;
 @synthesize framed = storedFramed;
+@synthesize kept = storedKept;
+
+- (instancetype)init {
+    self = [super init];
+
+    if (self != nil) {
+        storedKept = @[];
+    }
+
+    return self;
+}
 
 - (nullable PolyGlueObjcData *)pinned {
     return storedPinned;
@@ -69,6 +80,38 @@
 
     PolyGlueObjcData *photo = [PolyGlueObjcData dataWithBytesOfData:bytes error:error];
     return photo == nil ? nil : [[TimelineProof alloc] initWithPhoto:photo caption:[proof.caption stringByAppendingString:@" framed"]];
+}
+
+// Keeps the shared photos C++ passed and answers with the extra photo first and the others reversed.
+- (nullable NSArray<PolyGlueObjcData *> *)gather:(NSArray<PolyGlueObjcData *> *)photos extra:(PolyGlueObjcData *_Nullable)extra error:(NSError *_Nullable *_Nullable)error {
+    storedKept = [storedKept arrayByAddingObjectsFromArray:photos];
+    NSMutableArray<PolyGlueObjcData *> *gathered = [NSMutableArray array];
+
+    if (extra != nil) {
+        [gathered addObject:extra];
+    }
+
+    [gathered addObjectsFromArray:photos.reverseObjectEnumerator.allObjects];
+    return gathered;
+}
+
+// Keeps the shared photo C++ passed and answers with a new photo twice as bright.
+- (nullable TimelineDatarefStringResult *)choose:(PolyGlueObjcData *)photo error:(NSError *_Nullable *_Nullable)error {
+    storedKept = [storedKept arrayByAddingObject:photo];
+    NSMutableData *bytes = [[photo bytesWithError:error] mutableCopy];
+
+    if (bytes == nil) {
+        return nil;
+    }
+
+    uint8_t *doubled = bytes.mutableBytes;
+
+    for (NSUInteger index = 0; index < bytes.length; index++) {
+        doubled[index] *= 2;
+    }
+
+    PolyGlueObjcData *chosen = [PolyGlueObjcData dataWithBytesOfData:bytes error:error];
+    return chosen == nil ? nil : [TimelineDatarefStringResult successWithValue:chosen];
 }
 
 // Keeps the shared photo C++ passed and answers on a global queue with a new photo one brighter.

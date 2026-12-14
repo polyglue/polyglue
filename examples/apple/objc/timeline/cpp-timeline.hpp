@@ -3,8 +3,10 @@
 #include "objc-timeline.hpp"
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace objc_timeline::fixture {
 
@@ -32,6 +34,9 @@ class CppTimeline final : public Timeline::Provider {
     std::string tint(Tint tint) override;
     std::string developWith(std::shared_ptr<Retoucher> retoucher) override;
     std::string frame(std::shared_ptr<Retoucher> retoucher, Mount mount) override;
+    std::string collect(std::shared_ptr<Retoucher> retoucher) override;
+    std::vector<::polyglue::DataRef> bundlePhotos(Proof proof, std::optional<::polyglue::DataRef> extra) override;
+    ::polyglue::Result<::polyglue::DataRef, std::string> choosePhoto(std::optional<::polyglue::DataRef> photo) override;
     void develop(::polyglue::DataRef photo, ::polyglue::Completion<::polyglue::DataRef> completion) override;
 };
 

@@ -216,6 +216,22 @@ struct TimelineCheck {
         let framedPhoto = try retoucher.framed.withLock { try $0?.bytes() }
         let mountedBytes = try mountedPhoto.withLock { try $0?.bytes() }
         precondition(framed == "dawn framed:67|dusk mounted:7", "A Swift implementation and closure receive and return a DataRef inside a record")
+        let collected = try timeline.collect(retoucher: retoucher)
+        precondition(collected == "321|6", "A Swift implementation receives and returns a DataRef inside a list, an optional and a result")
+        let keptBytes = try retoucher.kept.withLock { try $0.map { try $0.bytes() } }
+        precondition(keptBytes == [Foundation.Data([1]), Foundation.Data([2]), Foundation.Data([3])], "A Swift implementation keeps a DataRef from a list and a result after the call")
+        let bundled = try timeline.bundle(proof: Proof(photo: try PolyGlueData.copy(Foundation.Data([8])), caption: "dusk"), extra: try PolyGlueData.copy(Foundation.Data([9])))
+        let bundledBytes = try bundled.map { try $0.bytes() }
+        precondition(bundledBytes == [Foundation.Data([8]), Foundation.Data([9])], "A Swift caller passes and receives a DataRef inside a record, an optional and a list")
+        let picked = try timeline.pick(photo: try PolyGlueData.copy(Foundation.Data([4])))
+        let missing = try timeline.pick(photo: nil)
+
+        guard case .success(let pickedPhoto) = picked, case .failure(let reason) = missing else {
+            preconditionFailure("A Swift caller receives a DataRef inside a result")
+        }
+
+        let pickedBytes = try pickedPhoto.bytes()
+        precondition(pickedBytes == Foundation.Data([4]) && reason == "missing", "A Swift caller receives a DataRef inside a result")
         precondition(framedPhoto == Foundation.Data([5, 6]) && mountedBytes == Foundation.Data([5, 6]), "A Swift implementation and closure keep a DataRef from a record after the call")
         let developed = try timeline.develop(retoucher: retoucher)
         let kept = try retoucher.developed.withLock { try $0?.bytes() }

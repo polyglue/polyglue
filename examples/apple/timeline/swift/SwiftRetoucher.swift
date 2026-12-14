@@ -7,6 +7,7 @@ final class SwiftRetoucher: Retoucher, Sendable {
     let pinned = Mutex<PolyGlueData?>(nil)
     let developed = Mutex<PolyGlueData?>(nil)
     let framed = Mutex<PolyGlueData?>(nil)
+    let kept = Mutex<[PolyGlueData]>([])
 
     func measure(photo: Foundation.Data) throws -> Swift.UInt32 {
         photo.reduce(0) { $0 + Swift.UInt32($1) }
@@ -28,6 +29,18 @@ final class SwiftRetoucher: Retoucher, Sendable {
     func frame(proof: Proof) throws -> Proof {
         framed.withLock { $0 = proof.photo }
         return Proof(photo: try PolyGlueData.copy(Foundation.Data(try proof.photo.bytes().map { $0 + 1 })), caption: proof.caption + " framed")
+    }
+
+    // Keeps the shared photos C++ passed and answers with the extra photo first and the others reversed.
+    func gather(photos: [PolyGlueData], extra: PolyGlueData?) throws -> [PolyGlueData] {
+        kept.withLock { $0.append(contentsOf: photos) }
+        return (extra.map { [$0] } ?? []) + photos.reversed()
+    }
+
+    // Keeps the shared photo C++ passed and answers with a new photo twice as bright.
+    func choose(photo: PolyGlueData) throws -> PolyGlueResult<PolyGlueData, Swift.String> {
+        kept.withLock { $0.append(photo) }
+        return .success(try PolyGlueData.copy(Foundation.Data(try photo.bytes().map { $0 * 2 })))
     }
 
     // Keeps the shared photo C++ passed after the operation ends, and answers with a new photo one brighter.

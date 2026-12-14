@@ -113,12 +113,6 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
         name = min(names & RESERVED_TYPES)
         raise SemanticError("SWIFT_NAME_COLLISION", f"Swift type conflicts with the native support module: {name}", span)
 
-    # A Swift implementation or closure receives a view as its own Data and a DataRef, direct or in a record, as a retained PolyGlueData. Collections of owners are not implemented.
-    nested = (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)
-
-    if any(value.captures_buffers for value in nested):
-        raise SemanticError("NATIVE_UNSUPPORTED", "Swift optionals, results and collections that hold a DataRef are not implemented", span)
-
     # A Swift protocol can refine another protocol but not a class, so an interface Swift implements cannot inherit one Swift only calls.
     for interface in plan.interfaces:
         if interface.ancestors and interface.implementable_in("swift") and not interface.ancestors[0].implementable_in("swift"):

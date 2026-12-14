@@ -83,10 +83,6 @@ class ObjcProfile:
         data_types = {"ObjcData"} if plan.uses_buffers else set()
         self.import_types = IMPORT_TYPES | time_types | cancellation_types | service_types | data_types
 
-        # An Objective-C implementation or block receives a view as its own NSData and a DataRef, direct or in a record, as a retained PolyGlueObjcData. Collections of owners are not implemented.
-        if any(value.captures_buffers for value in (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)):
-            raise SemanticError("NATIVE_UNSUPPORTED", "Objective-C optionals, results and collections that hold a DataRef are not implemented", span)
-
         if self.module in SYSTEM_MODULES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
 

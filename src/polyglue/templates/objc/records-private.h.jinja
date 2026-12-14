@@ -201,7 +201,7 @@ struct ObjcConversion<{{ optional.c_name | cpp_abi }}> {
 
 {% if payload.record %}
         capture.requireObject(value, [{{ profile.name(payload) }} class]);
-{% elif payload.temporal or payload.uuid %}
+{% elif payload.temporal or payload.uuid or payload.data_ref %}
         capture.requireObject(value, [{{ profile.type(payload) | replace(" *", "") }} class]);
 {% endif %}
         return {{ optional.c_name }}_some({% if profile.is_object(payload) %}{{ from_objc(payload, "value") }}{% elif payload.boolean %}capture.captureBoolean(value){% else %}capture.captureNumber<{{ payload.c_name | cpp_abi }}>(value){% endif %});
@@ -275,7 +275,7 @@ inline {{ element.c_name | cpp_abi }} ObjcConversion<{{ list.c_name | cpp_abi }}
 {% else %}
 {% if element.record %}
     capture.requireObject(value, [{{ profile.name(element) }} class]);
-{% elif element.temporal or element.uuid or element.result_arguments %}
+{% elif element.temporal or element.uuid or element.result_arguments or element.data_ref %}
     capture.requireObject(value, [{{ profile.type(element) | replace(" *", "") }} class]);
 {% elif element.set_key %}
     capture.requireObject(value, [{{ "NSDictionary" if element.map_value else "NSSet" }} class]);
