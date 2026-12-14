@@ -39,6 +39,21 @@ interface Walker +js {
     gather(pack: Pack): Pack;
 }
 
+/// A collar ties a dog to a tag, so lists of records that hold interface references cross directly and inside another record.
+record Collar {
+    dog: Dog;
+    tag: string;
+}
+
+record Leash {
+    collars: list<Collar>;
+}
+
+/// JavaScript implements the groomer, and C++ hands it a leash with one C++ dog.
+interface Groomer +js {
+    tie(leash: Leash): Leash;
+}
+
 interface Feed +js {
     values(): Stream<int64>;
     names(): Stream<string>;
@@ -72,6 +87,8 @@ interface Keeper +cpp {
     line(dogs: list<Dog>): list<Dog>;
     regroup(pack: Pack): Pack;
     herd(walker: Walker): string;
+    collars(collars: list<Collar>): list<Collar>;
+    groom(groomer: Groomer): string;
 }
 
 /// C++ edits photos in place. JavaScript lends the bytes of a PolyGlueData for each call, so they are never copied.

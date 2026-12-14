@@ -117,11 +117,9 @@ class WasmProfile:
         if reserved:
             raise SemanticError("WASM_NAME_COLLISION", f"TypeScript declarations cannot name a parameter with the reserved JavaScript word: {reserved[0]}", span)
 
-        # A list of interface references packs each reference through the exchange of its call. Other packed elements that hold references are not implemented yet.
-        interface_lists = [native_type for native_type in WasmProfile.record_lists(plan) if native_type.record_element.interface]
-
-        if any(WasmProfile.element(native_type).captures_providers for native_type in WasmProfile.packed(plan) if native_type not in interface_lists):
-            raise SemanticError("NATIVE_UNSUPPORTED", "Lists of records, sets and maps whose elements hold interface references currently require the C or C++ target", span)
+        # A list packs each reference its elements hold through the exchange of its call. Sets and maps whose elements hold references are not implemented yet.
+        if any(keyed.captures_providers for keyed in WasmProfile.keyed(plan)):
+            raise SemanticError("NATIVE_UNSUPPORTED", "Sets and maps whose elements hold interface references currently require the C or C++ target", span)
 
         WasmProfile.validate_buffers(plan, span)
 
@@ -224,15 +222,6 @@ class WasmProfile:
     @staticmethod
     def packed_lists(plan: NativePlan) -> bool:
         return bool(plan.lists) or bool(WasmProfile.packed(plan))
-
-    # The element a packed list, set or map stores: a list element, a set key or a map value.
-    @staticmethod
-    def element(native_type: NativeType) -> NativeType:
-        if native_type.record_element is not None:
-            return native_type.record_element
-
-        assert native_type.set_key is not None
-        return native_type.map_value or native_type.set_key
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["wasm_default"] = wasm_default

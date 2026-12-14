@@ -48,6 +48,11 @@ function verifyPacks(api, keeper) {
 
     const walker = { gather: (pack) => new api.Pack([local, ...pack.dogs], { ok: true, value: pack.dogs.slice().reverse() }, { spare: pack.dogs }) };
     check(keeper.herd(walker) === "Bo,Rex|Rex|Rex", "A JavaScript walker receives C++ dogs inside a record and returns them, even twice, with its own");
+
+    const collars = keeper.collars([new api.Collar(local, "blue"), new api.Collar(lined[0], "red")]);
+    check(collars.map((collar) => `${collar.dog.name()}:${collar.tag}`).join(",") === "Rex:red,Bo:blue,Rex:green" && collars[1].dog.bark(1) === "yip", "A list of records with dogs crosses both ways");
+    const groomer = { tie: (leash) => new api.Leash([new api.Collar(local, "blue"), ...leash.collars, ...leash.collars]) };
+    check(keeper.groom(groomer) === "Bo:blue,Rex:red,Rex:red", "A JavaScript groomer receives records with C++ dogs in a list and returns them, even twice, with its own");
 }
 
 // A specialize alias and the concrete classes of generic records cross in both directions.

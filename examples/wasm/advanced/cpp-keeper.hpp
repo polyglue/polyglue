@@ -43,6 +43,26 @@ class CppKeeper final : public Keeper {
         return Pack{std::move(pack.dogs), std::move(spare), std::move(picked)};
     }
 
+    // Reverses the collars and adds one for a C++ dog, so a list of records carries both lent and new references.
+    std::vector<Collar> collars(std::vector<Collar> collars) override {
+        std::ranges::reverse(collars);
+        collars.push_back(Collar{std::make_shared<CppDog>(), "green"});
+        return collars;
+    }
+
+    // Hands a JavaScript groomer a leash with one C++ dog and joins the dogs and tags of the collars it returns.
+    std::string groom(std::shared_ptr<Groomer> groomer) override {
+        const auto tied = groomer->tie(Leash{{Collar{std::make_shared<CppDog>(), "red"}}});
+        std::string names;
+
+        for (const auto& collar : tied.collars) {
+            const auto entry = collar.dog->name() + ":" + collar.tag;
+            names += names.empty() ? entry : "," + entry;
+        }
+
+        return names;
+    }
+
     // Hands a JavaScript walker one C++ dog and joins the names of the dogs, spares and picked dogs it returns.
     std::string herd(std::shared_ptr<Walker> walker) override {
         using Picked = polyglue::Result<std::vector<std::shared_ptr<Dog>>, Refusal>;

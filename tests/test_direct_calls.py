@@ -144,7 +144,7 @@ def test_swift_types_wrap_optional_implementable_interfaces():
         ("objc", "interface Greeter +cpp +objc { static create(): Greeter; greet(): string; }", "Objective-C calls static operations only"),
         ("dart", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { async badge(): Badge; }", "Async operations on the managed targets pass interface references only"),
         ("dart", "interface Listener +cpp +dart { heard(): void; } record Badge { owner: Listener; } interface Desk +cpp { badge(): Badge; }", "Dart receives references only to interfaces it calls"),
-        ("wasm", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } record Crew { badges: list<Badge>; } interface Desk +cpp { crew(): Crew; }", "Lists of records, sets and maps whose elements hold interface references"),
+        ("wasm", "interface Greeter +cpp { greet(): string; } record Crew { members: map<string, Greeter>; } interface Desk +cpp { crew(): Crew; }", "Sets and maps whose elements hold interface references"),
         ("kotlin", "interface Greeter +cpp { greet(): string; } record Crew { members: map<string, Greeter>; } interface Desk +cpp { crew(): Crew; }", "Kotlin maps whose values hold interface references"),
         ("swift", "interface Listener +swift { heard(): void; } record Tag { listener: Listener; } interface Desk +swift { async open(tag: Tag): void; }", "Async operations on the managed targets pass interface references only"),
     ],
