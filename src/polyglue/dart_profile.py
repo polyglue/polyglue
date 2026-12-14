@@ -227,7 +227,7 @@ class DartProfile:
         if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
 
-    # Dart listens to a stream an operation returns synchronously, reading each item before its event is cleared, and a Dart implementation produces one from a Dart Stream. An async start keeps its own result, and an item that holds a reference or a buffer would outlive its event, so these need another language.
+    # Dart listens to a stream an operation returns synchronously, and the glue retains a reference or DataRef item before its event is cleared. A Dart implementation produces a stream from a Dart Stream, but not yet one of references or buffers, and an async start keeps its own result, so these need another language.
     def validate_streams(self, interface: NativeInterface, span: SourceSpan) -> None:
         for operation in (*interface.operations, *interface.statics):
             element = operation.result.stream_element
@@ -243,8 +243,8 @@ class DartProfile:
             if operation.async_contract:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart listens to streams that {name} returns only from a synchronous operation", span)
 
-            if element.captures_providers or element.captures_buffers or element.buffer:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart streams of interface references or buffers, as {name} returns, are not implemented", span)
+            if interface.implementable_in("dart") and operation in interface.operations and (element.captures_providers or element.captures_buffers or element.buffer):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart cannot implement {name}, because returning a stream of interface references or buffers from Dart is not implemented. Mark the interface with the language that implements it", span)
 
     # Dart lends buffers to native implementations in synchronous calls and receives a DataRef they return. A Dart implementation would receive a view that must be revoked when its call returns, which is not implemented.
     def validate_buffers(self, interface: NativeInterface, span: SourceSpan) -> None:
@@ -502,7 +502,7 @@ class DartProfile:
 
     # The interfaces whose references an interface's operations pass, each with whether Dart can implement it. The interfaces an adapter library declares itself are left out.
     def referenced_interfaces(self, interface: NativeInterface) -> list[NativeInterface]:
-        payloads = (native_type.optional_payload or native_type for native_type in DartProfile.operation_types(interface))
+        payloads = (native_type.stream_element or native_type.optional_payload or native_type for native_type in DartProfile.operation_types(interface))
         declared = {member.c_name for member in self.adapter_members(interface)}
         names = {payload.interface for payload in payloads if payload.interface and payload.interface not in declared}
         return [self.interfaces[name] for name in sorted(names)]

@@ -982,9 +982,14 @@ record Walk {
     minutes: int32;
 }
 
+interface Tag +cpp {
+    name(): string;
+}
+
 interface Kennel +cpp {
     static create(): Kennel;
     walks(count: int32): Stream<Walk>;
+    tags(count: int32): Stream<Tag>;
 }
 ```
 
@@ -1003,6 +1008,14 @@ await for (final walk in kennel.walks(5)) {
 - Stopping early, with `take`, `break` or `cancel`, cancels the stream, and the next `send` of the C++ producer fails.
 - A stream that the producer ends with a failure throws a `PolyGlueError` with that status.
 - A stream nobody listens to is released when the collector frees it.
+- A stream of interface references or `DataRef` items hands Dart a reference it owns, like the result of a call, so each object stays valid after the next item arrives.
+
+🎯 **Dart · Keep the Tags**
+
+```dart
+final tags = await kennel.tags(2).toList();
+print(tags.map((tag) => tag.name()).join(', '));
+```
 
 This comes from [streams_check.dart](../../examples/dart/streams/streams_check.dart).
 
@@ -1243,7 +1256,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Interface references in lists, inside the values of async operations and to interfaces with async operations.
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
-- Streams returned by async operations, and streams of interface references or buffers.
+- Streams returned by async operations, and Dart implementations that return streams of interface references or buffers.
 - Buffers in a Dart implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list or `Result`.
 - A `CancellationToken` received by a Dart implementation, and cancellation tokens in Dart Web.
 - Async static operations.

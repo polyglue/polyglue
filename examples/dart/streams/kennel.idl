@@ -6,6 +6,11 @@ record Walk {
     rating: optional<int32>;
 }
 
+/// A tag a dog wears, implemented in C++ and streamed to Dart as a reference.
+interface Tag +cpp {
+    name(): string;
+}
+
 /// The kennel is implemented in C++, and Dart listens to the walks and names it streams.
 interface Kennel +cpp {
     static create(): Kennel;
@@ -14,6 +19,8 @@ interface Kennel +cpp {
     walks(count: int32): Stream<Walk>;
     names(): Stream<string>;
     closures(): Stream<int32>;
+    tags(count: int32): Stream<Tag>;
+    photos(count: int32): Stream<DataRef>;
 }
 
 /// Dart implements the walker, and C++ reads the streams it returns one item at a time.

@@ -2,12 +2,15 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <optional>
+#include <polyglue/data-ref.hpp>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "cpp-tag.hpp"
 #include "kennel.hpp"
 
 namespace kennel {
@@ -18,6 +21,8 @@ class CppKennel final : public Kennel {
     using Walks = decltype(std::declval<Kennel&>().walks(0));
     using Names = decltype(std::declval<Kennel&>().names());
     using Closures = decltype(std::declval<Kennel&>().closures());
+    using Tags = decltype(std::declval<Kennel&>().tags(0));
+    using Photos = decltype(std::declval<Kennel&>().photos(0));
 
     CppKennel() = default;
     CppKennel(const CppKennel&) = delete;
@@ -73,6 +78,42 @@ class CppKennel final : public Kennel {
     Closures closures() override {
         auto [producer, source] = Closures::create();
         (void)producer.end(polyglue::Status::ProviderFailed);
+        return std::move(source);
+    }
+
+    // Each item is a reference to a new C++ tag, which Dart keeps after the item is read.
+    Tags tags(int32_t count) override {
+        auto [producer, source] = Tags::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                if (producer.send(std::make_shared<CppTag>("tag " + std::to_string(index))) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    // Each item owns its own shared bytes, filled with its index.
+    Photos photos(int32_t count) override {
+        auto [producer, source] = Photos::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                const std::vector<std::uint8_t> bytes(static_cast<std::size_t>(index + 1), static_cast<std::uint8_t>(index));
+
+                if (producer.send(polyglue::DataRef::copy(bytes)) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
         return std::move(source);
     }
 

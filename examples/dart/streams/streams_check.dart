@@ -69,6 +69,12 @@ Future<void> main() async {
       check(error.message.contains('already been listened'), 'A second listen fails');
     }
 
+    // References and shared buffers stay valid after their items were read.
+    final tags = await kennel.tags(2).toList().timeout(const Duration(seconds: 10));
+    check(tags.length == 2 && tags[0].name() == 'tag 0' && tags[1].name() == 'tag 1', 'A stream of interface references keeps each C++ object');
+    final photos = await kennel.photos(3).toList().timeout(const Duration(seconds: 10));
+    check(photos.length == 3 && photos[2].size == 3 && photos[2].toBytes()[0] == 2, 'A stream of DataRef items shares each buffer');
+
     kennel.release();
 
     // C++ reads the streams a Dart walker returns on its own threads, while this isolate produces the items.

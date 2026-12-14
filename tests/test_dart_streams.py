@@ -49,7 +49,7 @@ def test_dart_implementations_produce_streams(tmp_path):
     [
         ("interface Sensor +cpp { readings(): Stream<int32>; }", "{package: demo, web: true}", "Dart Web streams, as Sensor.readings returns, are not implemented"),
         ("interface Sensor +cpp { async readings(): Stream<int32>; }", "{package: demo}", "Dart listens to streams that Sensor.readings returns only from a synchronous operation"),
-        ("interface Peer +cpp { id(): int32; } interface Sensor +cpp { readings(): Stream<Peer>; }", "{package: demo}", "Dart streams of interface references or buffers, as Sensor.readings returns, are not implemented"),
+        ("interface Sensor +dart { photos(): Stream<DataRef>; }", "{package: demo}", "Dart cannot implement Sensor.photos, because returning a stream of interface references or buffers from Dart is not implemented"),
     ],
 )
 def test_dart_rejects_streams_it_cannot_listen_to(tmp_path, source, settings, message):

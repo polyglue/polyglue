@@ -228,7 +228,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offe
 }
 {% endif %}
 
-// Takes the next event of a {{ element.cpp_name or element.c_name | cpp_abi }} stream and hands Dart a copy of its item, read through the event's views before the event is cleared. NOT_READY tells Dart to watch and wait.
+// Takes the next event of a {{ element.cpp_name or element.c_name | cpp_abi }} stream and hands Dart a copy of its item, read through the event's views before the event is cleared, with a reference or DataRef retained for Dart. NOT_READY tells Dart to watch and wait.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ stream.stream }}(const polyglue_token* subscription, std::uint32_t* event, polyglue::dart::Materialize decode) {
     if (subscription == nullptr || event == nullptr || decode == nullptr) {
         return ::polyglue::Status::InvalidArgument;
@@ -259,7 +259,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
 
 {% endif %}
     const auto write = [&]() noexcept -> ::polyglue::Status {
-{{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false) | trim | indent(8, first=true) }}
+{{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false, retain=element.interface or element.data_ref) | trim | indent(8, first=true) }}
         return ::polyglue::Status::Ok;
     };
     const auto written = write();
