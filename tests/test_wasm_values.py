@@ -83,14 +83,9 @@ def test_wasm_lists_of_records_sets_and_maps_cross_packed_and_overloads_keep_the
 
 
 @pytest.mark.parametrize(
-    ("source", "message"),
-    [
-        ("interface Library { find(id: int32): int32; find(name: string): int32; }", "needs @javascript.name on every overload"),
-        ('interface Library { @javascript.name("lookup") find(id: int32): int32; @javascript.name("lookup") find(name: string): int32; }', "Native identifier collision: lookup"),
-        ("interface Greeter +cpp { greet(): string; } interface Desk +cpp { crew(): map<string, Greeter>; }", "whose elements hold interface references"),
-    ],
+    ("source", "message"), [("interface Library { find(id: int32): int32; find(name: string): int32; }", "needs @javascript.name on every overload"), ('interface Library { @javascript.name("lookup") find(id: int32): int32; @javascript.name("lookup") find(name: string): int32; }', "Native identifier collision: lookup")]
 )
-def test_wasm_rejects_unnamed_overloads_colliding_names_and_lists_of_references(tmp_path, source, message):
+def test_wasm_rejects_unnamed_overloads_and_colliding_names(tmp_path, source, message):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: shelf}\nsources: [shelf.idl]\n", encoding="utf-8")
     (tmp_path / "shelf.idl").write_text(source, encoding="utf-8")

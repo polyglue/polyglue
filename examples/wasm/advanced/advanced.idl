@@ -49,6 +49,16 @@ record Leash {
     collars: list<Collar>;
 }
 
+/// A yard keeps dogs by their run, so maps whose values hold interface references cross directly and inside a record.
+record Yard {
+    runs: map<string, Dog>;
+}
+
+/// JavaScript implements the fencer, and C++ hands it a yard with one C++ dog.
+interface Fencer +js {
+    fence(yard: Yard): Yard;
+}
+
 /// JavaScript implements the groomer, and C++ hands it a leash with one C++ dog.
 interface Groomer +js {
     tie(leash: Leash): Leash;
@@ -89,6 +99,8 @@ interface Keeper +cpp {
     herd(walker: Walker): string;
     collars(collars: list<Collar>): list<Collar>;
     groom(groomer: Groomer): string;
+    runs(runs: map<string, Dog>): map<string, Dog>;
+    walkYard(fencer: Fencer): string;
 }
 
 /// C++ edits photos in place. JavaScript lends the bytes of a PolyGlueData for each call, so they are never copied.

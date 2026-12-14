@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/cancellation-source.hpp>
@@ -48,6 +49,25 @@ class CppKeeper final : public Keeper {
         std::ranges::reverse(collars);
         collars.push_back(Collar{std::make_shared<CppDog>(), "green"});
         return collars;
+    }
+
+    // Keeps every run and adds a C++ dog in the east run, so a map carries both lent and new references.
+    std::map<std::string, std::shared_ptr<Dog>> runs(std::map<std::string, std::shared_ptr<Dog>> runs) override {
+        runs.emplace("east", std::make_shared<CppDog>());
+        return runs;
+    }
+
+    // Hands a JavaScript fencer a yard with one C++ dog and joins the runs and dogs of the yard it returns.
+    std::string walkYard(std::shared_ptr<Fencer> fencer) override {
+        const auto fenced = fencer->fence(Yard{{{"north", std::make_shared<CppDog>()}}});
+        std::string names;
+
+        for (const auto& [run, dog] : fenced.runs) {
+            const auto entry = run + ":" + dog->name();
+            names += names.empty() ? entry : "," + entry;
+        }
+
+        return names;
     }
 
     // Hands a JavaScript groomer a leash with one C++ dog and joins the dogs and tags of the collars it returns.

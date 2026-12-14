@@ -117,10 +117,6 @@ class WasmProfile:
         if reserved:
             raise SemanticError("WASM_NAME_COLLISION", f"TypeScript declarations cannot name a parameter with the reserved JavaScript word: {reserved[0]}", span)
 
-        # A list packs each reference its elements hold through the exchange of its call. Sets and maps whose elements hold references are not implemented yet.
-        if any(keyed.captures_providers for keyed in WasmProfile.keyed(plan)):
-            raise SemanticError("NATIVE_UNSUPPORTED", "Sets and maps whose elements hold interface references currently require the C or C++ target", span)
-
         WasmProfile.validate_buffers(plan, span)
 
     # JavaScript lends a PolyGlueData to a synchronous native call and adopts a DataRef it returns or streams. A JavaScript implementation would receive a view that must be revoked when its call returns, and an async call would hold the buffer past the call, which are not implemented.

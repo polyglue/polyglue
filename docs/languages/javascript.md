@@ -587,7 +587,7 @@ const regrouped: Pack = keeper.regroup(new Pack([local, rex], { ok: false, error
 const walker: Walker = { gather: (pack) => new Pack([local, ...pack.dogs], { ok: true, value: pack.dogs.slice().reverse() }, { spare: pack.dogs }) };
 ```
 
-A list of records that hold interface references crosses the same way.
+A list of records that hold interface references, and a map whose values hold them, cross the same way.
 
 ### Sets and maps
 
@@ -1031,7 +1031,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 
 - Async static operations, and async operations whose values carry an interface inside a record, an optional or a result. No managed target generates them yet.
 - Variants whose payload is an interface reference, a callback or a buffer. No target generates them yet.
-- Lists of interfaces in async operations, and sets and maps that hold interface references.
+- Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - Buffers in a JavaScript implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list, result or stream item.
 - Generic records defined in another module. No target generates them yet.
