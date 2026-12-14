@@ -110,6 +110,11 @@ async function verifyStreams(api, keeper) {
             yield new api.TagPage([new api.Tag("rex", 1), new api.Tag("\u00e9t\u00e9", 2)], 2n);
             yield new api.TagPage([], 0n);
         },
+        async *dogs() {
+            for (const name of ["Bo", "Max"]) {
+                yield { name: () => name, legs: () => 4, bark: (times) => "yip".repeat(times) };
+            }
+        },
         aborted: (signal) => {
             entries += 1;
             return signal.aborted;
@@ -143,6 +148,13 @@ async function verifyStreams(api, keeper) {
     }
 
     check(pages.join(",") === "rex:1+\u00e9t\u00e9:2/2,/0", `A JavaScript stream of records holding lists reaches C++ and comes back, not ${pages.join(",")}`);
+    const dogs = [];
+
+    for await (const dog of keeper.relayDogs(feed)) {
+        dogs.push(dog);
+    }
+
+    check(dogs.map((dog) => `${dog.name()}:${dog.bark(2)}`).join(",") === "Bo:yipyip,Max:yipyip", "A JavaScript stream of interface references reaches C++ and comes back, and each dog answers after its item was read");
     check(keeper.check(feed) === 1 && entries === 1, "A JavaScript feed sees an open token as an open signal, and a cancelled token stops the call before it reaches JavaScript");
 }
 

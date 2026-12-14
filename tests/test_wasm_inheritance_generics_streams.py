@@ -72,10 +72,19 @@ def test_wasm_streams_are_async_iterables_backed_by_typed_take_and_offer_exports
     assert "polyglue_token_clear" not in cpp
 
 
-@pytest.mark.parametrize(
-    ("source", "message"),
-    [("interface Hook { run(): void; } interface Feed { hooks(): Stream<Hook>; }", "JavaScript streams of interface references or buffers"), ("interface Feed { async values(): int32; } interface Child : Feed { more(): int32; }", "Inheritance of interfaces with async operations is not implemented")],
-)
+def test_wasm_streams_of_interface_references_lend_offered_items_and_adopt_taken_ones(tmp_path):
+    js, _, cpp = generate(module(tmp_path, "interface Hook { run(): void; } interface Feed { hooks(): Stream<Hook>; }"), tmp_path / "bundle")
+    producer = js.split("function polyglueProduceDemoStreamHook(")[1].split("\n}\n")[0]
+
+    # A taken reference outlives its cleared event, and JavaScript adopts it like a call result.
+    assert "polyglue_provider_retain(event.value, &retained)" in cpp
+    assert "polyglueReadHook({ bridge, implementation: false, lent: [] }, output, 0)" in js
+    # An offered item lends its reference only until native code copies it.
+    assert "input.set(polyglueWriteHook(polyglueExchange, item), 0);" in producer
+    assert "return release;" in producer
+
+
+@pytest.mark.parametrize(("source", "message"), [("interface Feed { photos(): Stream<DataRef>; }", "JavaScript streams of buffers"), ("interface Feed { async values(): int32; } interface Child : Feed { more(): int32; }", "Inheritance of interfaces with async operations is not implemented")])
 def test_wasm_rejects_stream_elements_and_inheritance_it_cannot_carry(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message):
         generate(module(tmp_path, source), tmp_path / "bundle")

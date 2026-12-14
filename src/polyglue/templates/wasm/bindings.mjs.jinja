@@ -135,12 +135,31 @@ export const {{ alias.cpp_name }} = {{ alias.type.cpp_name }};
 {% set element = stream.stream_element %}
 // The private helpers of {{ profile.js_type(stream) }}: a caller reads a native stream as an AsyncIterable, and a JavaScript implementation hands its AsyncIterable to native code.
 function polyglueStream{{ profile.stream_name(stream) }}(bridge, words, offset) {
-    return bridge.stream(words.subarray(offset, offset + 4), "_polyglue_wasm_take_{{ stream.stream }}", {{ profile.layout.width(element) }}, {{ "true" if profile.layout.byte_slots(element) else "false" }}, (output, outputValues) => {{ profile.decode(element, "output", 0, "outputValues") }});
+    return bridge.stream(words.subarray(offset, offset + 4), "_polyglue_wasm_take_{{ stream.stream }}", {{ profile.layout.width(element) }}, {{ "true" if profile.layout.byte_slots(element) else "false" }}, (output, outputValues) => {{ profile.decode(element, "output", 0, "outputValues", "{ bridge, implementation: false, lent: [] }") }});
 }
 
 function polyglueProduce{{ profile.stream_name(stream) }}(bridge, value) {
     return bridge.produce(value, "_polyglue_wasm_offer_{{ stream.stream }}", {{ profile.layout.width(element) }}, {{ "true" if profile.layout.byte_slots(element) else "false" }}, (item, input, inputValues) => {
+{% if element.captures_providers %}
+        // The item lends its references until native code has copied it, and then they are released.
+        const polyglueExchange = { bridge, implementation: false, lent: [] };
+        const release = () => {
+            for (const lent of polyglueExchange.lent) {
+                lent.release();
+            }
+        };
+
+        try {
+            {{ profile.encode(element, "item", "input", 0, "inputValues", "PolyGlueStatus.InvalidDescriptor") }}
+        } catch (error) {
+            release();
+            throw error;
+        }
+
+        return release;
+{% else %}
         {{ profile.encode(element, "item", "input", 0, "inputValues", "PolyGlueStatus.InvalidDescriptor") }}
+{% endif %}
     });
 }
 

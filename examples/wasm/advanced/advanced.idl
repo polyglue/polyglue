@@ -27,6 +27,7 @@ interface Feed +js {
     names(): Stream<string>;
     labels(): Stream<Tag>;
     pages(): Stream<TagPage>;
+    dogs(): Stream<Dog>;
     aborted(cancellation: CancellationToken): bool;
 }
 
@@ -47,5 +48,6 @@ interface Keeper +cpp {
     relayNames(feed: Feed): Stream<string>;
     relayLabels(feed: Feed): Stream<Tag>;
     relayPages(feed: Feed): Stream<TagPage>;
+    relayDogs(feed: Feed): Stream<Dog>;
     check(feed: Feed): int32;
 }

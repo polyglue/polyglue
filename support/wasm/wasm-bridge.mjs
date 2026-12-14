@@ -333,16 +333,22 @@ export class WasmBridge {
             const itemAt = address + tokenWidth * wordBytes;
             const descriptor = values ? itemAt + width * wordBytes : 0;
             const words = new BigUint64Array(width);
+            let settle = null;
 
+            // An item that lends references returns how to release them, which runs once native code has copied the item.
             try {
-                encode(value, words, ByteValues.native(this.#module, inputHandle, descriptor));
+                settle = encode(value, words, ByteValues.native(this.#module, inputHandle, descriptor)) ?? null;
             } catch {
                 return providerFailed;
             }
 
-            this.#write(address, producer);
-            this.#write(itemAt, words);
-            return this.#module[offerPoint](address, itemAt, inputHandle);
+            try {
+                this.#write(address, producer);
+                this.#write(itemAt, words);
+                return this.#module[offerPoint](address, itemAt, inputHandle);
+            } finally {
+                settle?.();
+            }
         }));
     }
 

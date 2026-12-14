@@ -66,6 +66,11 @@ class CppKeeper final : public Keeper {
         return feed->pages();
     }
 
+    // Each dog is a reference the stream keeps, so JavaScript calls it after the item was read.
+    decltype(std::declval<Feed&>().dogs()) relayDogs(std::shared_ptr<Feed> feed) override {
+        return feed->dogs();
+    }
+
     // A JavaScript feed sees an open token as an open signal, and a token cancelled before the call stops the call before it reaches JavaScript.
     int32_t check(std::shared_ptr<Feed> feed) override {
         polyglue::CancellationSource cancelled;
