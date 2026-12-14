@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, read_value, write_value, release_value %}
 {% set packed = plan.lists or plan.record_lists or plan.keyed %}
 {% macro base_table(owner, chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ ("provide_" ~ owner.c_name ~ "_" ~ operation.function) | camel }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% from "native-word-operations.cpp.jinja" import call_native, provide, decode_arguments %}
@@ -171,6 +171,34 @@ class Module {
 
         return Py_BuildValue("(IIINN)", static_cast<unsigned int>(status), static_cast<unsigned int>(kind), static_cast<unsigned int>(terminal), pythonWords.release(), pythonValues.release());
     }
+{% if stream.stream in profile.produced_streams(plan) %}
+
+    // Offers one item a Python producer wrote into words. The stream copies the item during the call. A stream without room answers NOT_READY, and Python waits for the producer watch.
+    static PyObject* {{ ("offer_" ~ stream.stream) | camel }}(PyObject*, PyObject* arguments) noexcept {
+        polyglue::python::Call call;
+
+        if (!call.parse(arguments, true, {{ width }}, {{ width if slots else 0 }}, 0, 0)) {
+            return nullptr;
+        }
+
+        [[maybe_unused]] const auto* inputValues = call.inputValues();
+{% if packed %}
+        [[maybe_unused]] polyglue::detail::ListViews lists(inputValues);
+{% endif %}
+        {{ element.c_name | cpp_abi }} value{};
+        const auto read = [&]() noexcept -> ::polyglue::Status {
+{{ read_value(element, "value", "call.arguments()", 0, "inputValues", "", "::polyglue::Status::InvalidArgument", jni=false, packed_lists=packed | length > 0) | trim | indent(12, first=true) }}
+            return ::polyglue::Status::Ok;
+        };
+        auto status = read();
+
+        if (status == ::polyglue::Status::Ok) {
+            status = static_cast<::polyglue::Status>({{ stream.stream }}_offer(*call.owner(), value));
+        }
+
+        return PyLong_FromUnsignedLong(static_cast<unsigned long>(status));
+    }
+{% endif %}
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% if interface.ancestors %}
@@ -377,6 +405,9 @@ class Module {
         {"retain", Module::retain, METH_O, nullptr},
 {% for stream in plan.streams %}
         {"{{ "take_" ~ stream.stream }}", Module::{{ ("take_" ~ stream.stream) | camel }}, METH_O, nullptr},
+{% if stream.stream in profile.produced_streams(plan) %}
+        {"{{ "offer_" ~ stream.stream }}", Module::{{ ("offer_" ~ stream.stream) | camel }}, METH_VARARGS, nullptr},
+{% endif %}
 {% endfor %}
 {% for interface in plan.interfaces %}
 {% if interface.ancestors %}

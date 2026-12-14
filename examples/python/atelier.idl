@@ -66,6 +66,14 @@ interface Courier +python {
     async wait(token: CancellationToken): bool;
 }
 
+/// A potter implemented in Python, whose async generators C++ reads as streams while they run on the event loop the potter was set on.
+interface Potter +python {
+    pieces(count: int32): Stream<Point>;
+    names(): Stream<string>;
+    broken(): Stream<int32>;
+    endless(): Stream<int64>;
+}
+
 /// A kiln implemented in C++. Its worker threads fire pieces and stream them out as Python asks for them.
 interface Kiln +cpp {
     static create(): Kiln;
@@ -251,6 +259,9 @@ interface Studio +cpp {
     static draw(open: bool): Result<Tool, SeatError>;
     static arrange(): string;
     static send(parcel: string): string;
+    static throwPots(): string;
+    static dropPot(): int32;
+    static sample(): int64;
     static mail(letter: string): string;
     static widen(mat: Mat): Mat;
     static mats(tones: list<Tone>): list<Mat>;

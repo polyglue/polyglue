@@ -38,7 +38,7 @@ return {{ profile.decode(operation.result, "0") }}
 {% endif %}
 {% endif %}
 {% endmacro %}
-{% macro signature(operation, receiver) %}{{ "async def " if operation.async_contract else "def " }}{{ operation.cpp_name }}({% if receiver %}self{% if operation.arguments %}, {% endif %}{% endif %}{% for argument in operation.arguments %}{{ argument.cpp_name }}: {{ profile.type_hint(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %}) -> {{ profile.type_hint(operation.result) }}{% endmacro %}
+{% macro signature(operation, receiver, implemented=false) %}{{ "async def " if operation.async_contract else "def " }}{{ operation.cpp_name }}({% if receiver %}self{% if operation.arguments %}, {% endif %}{% endif %}{% for argument in operation.arguments %}{{ argument.cpp_name }}: {{ profile.type_hint(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %}) -> {{ profile.implementation_hint(operation.result) if implemented else profile.type_hint(operation.result) }}{% endmacro %}
 {% set provides = profile.provides(plan) %}
 {% set hinted = profile.hint_modules(plan) %}
 {% if provides %}
@@ -70,7 +70,7 @@ from collections.abc import Callable
 {% if plan.has_async %}
 from polyglue_support import async_call as polyglue_async_call
 {% endif %}
-{% if profile.provides_async(plan) %}
+{% if profile.provides_async(plan) or profile.produced_streams(plan) %}
 from polyglue_support import async_job as polyglue_async_job
 {% endif %}
 {% if "cancellation" in hinted %}
@@ -96,6 +96,9 @@ from polyglue_support import reference as polyglue_reference
 from polyglue_support import status as polyglue_status
 {% if "stream" in hinted %}
 from polyglue_support import stream as polyglue_stream
+{% endif %}
+{% if profile.produced_streams(plan) %}
+from polyglue_support import stream_producer as polyglue_stream_producer
 {% endif %}
 {% if "result" in hinted %}
 from polyglue_support import success as polyglue_success
@@ -230,6 +233,16 @@ def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes 
 def polyglue_take_{{ stream.stream }}(subscription: polyglue_reference.Token) -> "tuple[int, int, int, {{ profile.bare_hint(stream.stream_element) }} | None]":
     status, kind, terminal, words, values = polyglue_native().{{ "take_" ~ stream.stream }}(subscription)
     return status, kind, terminal, ({{ profile.decode(stream.stream_element, "0") }} if status == polyglue_status.PolyGlueStatus.OK and kind == polyglue_stream.ITEM else None)
+{% if stream.stream in profile.produced_streams(plan) %}
+
+
+# Writes one item a Python implementation produced and offers it to the native stream, which copies it during the call. NOT_READY tells the pump to wait for demand.
+def polyglue_offer_{{ stream.stream }}(producer: polyglue_reference.Token, item: {{ profile.type_hint(stream.stream_element) }}) -> int:
+    words: list[int] = [0] * {{ profile.width(stream.stream_element) }}
+    values: list[bytes | None] = [None] * {{ profile.width(stream.stream_element) if profile.slots(stream.stream_element) else 0 }}
+{{ profile.encode(stream.stream_element, "item", "0") | indent(4, first=true) }}
+    return int(polyglue_native().{{ "offer_" ~ stream.stream }}(producer, words, values))
+{% endif %}
 {% endfor %}
 {% for packed in plan.record_lists + plan.keyed %}
 {% set write, read, width, slots = profile.element_codec(packed) %}
@@ -336,7 +349,7 @@ def polyglue_lend_{{ interface.c_name }}(value: object, exchange: polyglue_excha
 {% for operation in profile.class_operations(interface) %}
 
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{% if implementable %}    @abc.abstractmethod
-    {{ signature(operation, true) }}: ...
+    {{ signature(operation, true, true) }}: ...
 {% else %}    {{ signature(operation, true) }}:
 {{ call(operation, true) | indent(8, first=true) }}
 {% endif %}
@@ -365,13 +378,20 @@ class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, {{ base.cpp_name ~
 
 
 {% if interface.has_async %}
-# Native code may start an async operation from any thread, so its coroutine runs on the event loop that was running when the implementation was set.
+# Native code may start an async operation from any thread, so its coroutine runs on the event loop that was running when the implementation was set.{% if interface.operations | selectattr("result.stream_element") | list %} The pumps of the streams it returns run there too.{% endif +%}
 def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None], object], tuple[list[int], list[bytes | None]] | None]:
     loop = polyglue_async_job.AsyncJob.loop()
 
     def dispatch(operation: int, words: list[int], values: list[bytes | None], job: object = None) -> tuple[list[int], list[bytes | None]] | None:
 {% else %}
+{% if profile.uses_loop(interface) %}
+# The pumps of the streams this implementation returns run on the event loop that was running when it was set.
+{% endif %}
 def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None]], tuple[list[int], list[bytes | None]]]:
+{% if profile.uses_loop(interface) %}
+    loop = polyglue_async_job.AsyncJob.loop()
+
+{% endif %}
     def dispatch(operation: int, words: list[int], values: list[bytes | None]) -> tuple[list[int], list[bytes | None]]:
 {% endif %}
         exchange = polyglue_exchange.Exchange(polyglue_native().release)

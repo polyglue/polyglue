@@ -138,8 +138,8 @@ class PythonProfile:
             if element is not None and (element.captures_providers or element.buffer):
                 raise self.unsupported(f"Python streams of interface references or buffers, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented yet")
 
-            if element is not None and interface.implementable_in("python"):
-                raise self.unsupported(f"Python implementations of operations that return a stream are not implemented yet: {interface.cpp_name}.{operation.cpp_name}")
+            if element is not None and interface.callback:
+                raise self.unsupported(f"Python callbacks that return a stream are not implemented yet: {interface.cpp_name}")
 
             self.check_buffers(interface, operation)
 
@@ -193,6 +193,16 @@ class PythonProfile:
     def provides_async(plan: NativePlan) -> bool:
         return any(interface.implementable_in("python") and interface.has_async for interface in plan.interfaces)
 
+    # The stream types a Python implementation returns, which each get an offer function that hands one item to the native stream.
+    @staticmethod
+    def produced_streams(plan: NativePlan) -> set[str]:
+        return {operation.result.stream for interface in plan.interfaces if interface.implementable_in("python") and not interface.callback for operation in interface.operations if operation.result.stream_element is not None}
+
+    # An implementation runs its coroutines and the pumps of the streams it returns on the event loop that was running when it was set.
+    @staticmethod
+    def uses_loop(interface: NativeInterface) -> bool:
+        return interface.has_async or any(operation.result.stream_element is not None for operation in interface.operations)
+
     # The declared CancellationToken argument of an async operation, which the call links to its own source, so either one cancels it.
     @staticmethod
     def declared_token(operation: NativeOperation) -> str | None:
@@ -210,7 +220,7 @@ class PythonProfile:
         modules |= {"cancellation"} if any(native_type.cancellation for native_type in nested) else set()
         modules |= {"stream"} if plan.streams else set()
         modules |= {"data"} if any(native_type.buffer for native_type in nested) else set()
-        modules |= {"collections"} if any(interface.callback for interface in plan.interfaces) else set()
+        modules |= {"collections"} if any(interface.callback for interface in plan.interfaces) or PythonProfile.produced_streams(plan) else set()
         return modules | ({"collections"} if any(PythonProfile.collection(native_type) for native_type in nested) else set())
 
     # A type and every type it holds as an optional payload, a collection element, a key or a value.
@@ -246,7 +256,18 @@ class PythonProfile:
 
     # A hint that names a declaration of the module is quoted, because a dataclass evaluates its annotations before later declarations exist.
     def type_hint(self, native_type: NativeType) -> str:
-        hint = self.bare_hint(native_type)
+        return self.quoted(native_type, self.bare_hint(native_type))
+
+    # An implementation returns any async iterable for a stream, and a caller receives a PolyGlueStream, which is one.
+    def implementation_hint(self, native_type: NativeType) -> str:
+        if native_type.stream_element is None:
+            return self.type_hint(native_type)
+
+        return self.quoted(native_type, f"collections.abc.AsyncIterable[{self.bare_hint(native_type.stream_element)}]")
+
+    # A hint that names a generated type is quoted, so a type declared later in the module resolves.
+    @staticmethod
+    def quoted(native_type: NativeType, hint: str) -> str:
         named = any(item.interface or item.record or item.nominal for item in PythonProfile.nested_types(native_type))
         return f'"{hint}"' if named else hint
 
@@ -369,6 +390,10 @@ class PythonProfile:
 
         if native_type.uuid:
             return f"words[{offset} : {offset} + 2] = polyglue_words.Words.encode_uuid({value})"
+
+        # A Python implementation's async iterable is pumped into a new native stream, whose source ticket native code takes over.
+        if native_type.stream_element is not None:
+            return f"words[{offset} : {offset} + 4] = polyglue_stream_producer.StreamProducer.produce(loop, {value}, polyglue_offer_{native_type.stream})"
 
         if native_type.cancellation:
             return f"words[{offset} : {offset} + 4] = polyglue_cancellation_token.CancellationToken.lend({value})"

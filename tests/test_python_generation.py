@@ -67,7 +67,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "words[offset + 1 : offset + 1 + 4] = (polyglue_transfer_atelier_tool if transfer else polyglue_lend_atelier_tool)(value.tool, exchange)" in bindings
     assert "call = polyglue_async_call.AsyncCall(lambda words, values: polyglue_words.Words.decode_text(values[0]), token)" in bindings
     assert (
-        "from .bindings import Booking, Brush, Caption, Courier, Darkroom, DEFAULT_MOOD, Easel, Engraver, FRAMES, Gallery, Grip, GripEmpty, GripHeld, Guest, Inventory, Kiln, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Point, PointPage, Postman, Printer, Profile, Progress, Reservation, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, STAMP, Store, Studio, Tool, Toolbox, WELCOME"
+        "from .bindings import Booking, Brush, Caption, Courier, Darkroom, DEFAULT_MOOD, Easel, Engraver, FRAMES, Gallery, Grip, GripEmpty, GripHeld, Guest, Inventory, Kiln, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Point, PointPage, Postman, Potter, Printer, Profile, Progress, Reservation, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, STAMP, Store, Studio, Tool, Toolbox, WELCOME"
         in api
     )
 
@@ -91,6 +91,11 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
 
     # A caller lends its own cancellation token, and an implementation borrows the token native code lends.
     assert "from polyglue_support import cancellation_token as polyglue_cancellation_token\n" in bindings and "= polyglue_cancellation_token.CancellationToken.lend(token)" in bindings and "polyglue_cancellation_token.CancellationToken(polyglue_token(words, 1), False)" in bindings
+
+    # A Python implementation returns any async iterable for a stream, which a pump on the loop it was set on offers to a new native stream.
+    assert '    def pieces(self, count: int) -> "collections.abc.AsyncIterable[Point]": ...\n' in bindings and "from polyglue_support import stream_producer as polyglue_stream_producer\n" in bindings
+    assert "words[0 : 0 + 4] = polyglue_stream_producer.StreamProducer.produce(loop, result, polyglue_offer_atelier_stream_point)" in bindings
+    assert '{"offer_atelier_stream_point", Module::offerAtelierStreamPoint, METH_VARARGS, nullptr},' in extension
 
     # A business result is the Success or Failure support value, even inside a record or a list.
     assert "from polyglue_support import success as polyglue_success\n" in bindings and "from polyglue_support import failure as polyglue_failure\n" in bindings
@@ -155,7 +160,7 @@ def test_python_package_cannot_take_the_name_of_the_app_binary(tmp_path):
         ("interface Animal +cpp { name(): string; } interface Dog : Animal +python { bark(): string; }", "NATIVE_UNSUPPORTED", "Python can implement Dog only when it can also implement every interface it inherits"),
         ("interface Clock +cpp { release(): void; }", "PYTHON_NAME_COLLISION", "Clock.release collides with a member of the generated Python proxy"),
         ("interface Hook +python { run(): void; } interface Feed +cpp { hooks(): Stream<Hook>; }", "NATIVE_UNSUPPORTED", "Python streams of interface references or buffers, as Feed.hooks returns, are not implemented yet"),
-        ("interface Feed +python { ticks(): Stream<int32>; }", "NATIVE_UNSUPPORTED", "Python implementations of operations that return a stream are not implemented yet: Feed.ticks"),
+        ("callback Ticks(): Stream<int32>;", "NATIVE_UNSUPPORTED", "Python callbacks that return a stream are not implemented yet: Ticks"),
         ("interface Scanner +python { scan(photo: DataView): void; }", "NATIVE_UNSUPPORTED", "Python cannot implement Scanner.scan, because receiving a buffer in Python is not implemented. Mark the interface with the language that implements it"),
         ("interface Scanner +cpp { async scan(photo: DataRef): void; }", "NATIVE_UNSUPPORTED", "Python passes buffers only in synchronous operations, and Scanner.scan is async"),
         ("interface Scanner +cpp { scan(photo: optional<DataRef>): void; }", "NATIVE_UNSUPPORTED", "Python passes a buffer only directly, and Scanner.scan nests one in another value"),

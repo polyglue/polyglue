@@ -4,6 +4,7 @@
 #include <Python.h>
 #include <polyglue/abi.h>
 #include <polyglue/notification.h>
+#include <polyglue/service.h>
 #include <polyglue/stream.h>
 
 #include <cstdint>
@@ -98,6 +99,66 @@ class Streams {
         }
 
         return PyLong_FromUnsignedLong(polyglue_stream_release(ticket));
+    }
+
+    // Creates a stream for a Python producer in the process runtime and returns its producer and source tickets.
+    static PyObject* create(PyObject*, PyObject*) noexcept {
+        abi::Token context{};
+        auto status = polyglue_runtime_context(&context);
+        abi::Token producer{};
+        abi::Token source{};
+
+        if (status == Status::Ok) {
+            status = polyglue_stream_create(context, abi::streamDefaultCapacity, &producer, &source);
+        }
+
+        auto producerWords = Words::token(producer);
+        auto sourceWords = Words::token(source);
+
+        if (!producerWords || !sourceWords) {
+            if (status == Status::Ok) {
+                polyglue_stream_end(producer, Status::Cancelled);
+                polyglue_stream_release(producer);
+                polyglue_stream_release(source);
+            }
+
+            return nullptr;
+        }
+
+        return Py_BuildValue("(INN)", static_cast<unsigned int>(status), producerWords.release(), sourceWords.release());
+    }
+
+    // Calls the signal once when the producer has demand or its subscriber goes away, like watch.
+    static PyObject* producerWatch(PyObject*, PyObject* arguments) noexcept {
+        PyObject* words = nullptr;
+        PyObject* signal = nullptr;
+        abi::Token producer{};
+
+        if (!PyArg_ParseTuple(arguments, "OO", &words, &signal) || !Words::readToken(words, producer)) {
+            return nullptr;
+        }
+
+        Py_INCREF(signal);
+        abi::Notification notification{signal, Streams::notify, Streams::forget};
+        const auto status = polyglue_stream_producer_watch(producer, &notification);
+
+        if (status != Status::Ok) {
+            Py_DECREF(signal);
+        }
+
+        return PyLong_FromUnsignedLong(status);
+    }
+
+    static PyObject* end(PyObject*, PyObject* arguments) noexcept {
+        PyObject* words = nullptr;
+        unsigned int status = 0;
+        abi::Token producer{};
+
+        if (!PyArg_ParseTuple(arguments, "OI", &words, &status) || !Words::readToken(words, producer)) {
+            return nullptr;
+        }
+
+        return PyLong_FromUnsignedLong(polyglue_stream_end(producer, static_cast<Status>(status)));
     }
 
    private:

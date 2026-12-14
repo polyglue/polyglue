@@ -3477,7 +3477,7 @@ Generate single-slot listeners and token subscriptions (section 13). Depends on 
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** Kotlin consumes streams as `Flow`, Swift as `PolyGlueStream`, an `AsyncSequence` that Swift implementations can also produce, and JS/TS as async iterables in both directions, all in order, with demand, early cancellation and the failure status. Dart, Java, Python and C# now read streams, and C# also produces them. Hosted CI on `150a5dd` passed every workflow for what is implemented. On 2026-12-14 Objective-C gained stream reading and Swift gained streams of interface references and buffers in both directions. Kotlin implementations produce streams from a `Flow` since 2026-12-14. Still open: Dart and Objective-C do not produce streams yet, and Dart rejects streams of interface references or buffers.
+- **Progress:** Kotlin consumes streams as `Flow`, Swift as `PolyGlueStream`, an `AsyncSequence` that Swift implementations can also produce, and JS/TS as async iterables in both directions, all in order, with demand, early cancellation and the failure status. Dart, Java, Python and C# now read streams, and C# also produces them. Hosted CI on `150a5dd` passed every workflow for what is implemented. On 2026-12-14 Objective-C gained stream reading and Swift gained streams of interface references and buffers in both directions. Kotlin implementations produce streams from a `Flow` and Python implementations from async iterables since 2026-12-14. Still open: Dart and Objective-C do not produce streams yet, and Dart rejects streams of interface references or buffers.
 
 #### Description
 

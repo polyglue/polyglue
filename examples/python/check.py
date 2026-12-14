@@ -39,6 +39,7 @@ from atelier.api import (
     Point,
     PointPage,
     Postman,
+    Potter,
     Printer,
     Profile,
     Reservation,
@@ -56,6 +57,7 @@ from atelier.api import (
 )
 from atelier_app import PythonPrinter
 from atelier_courier import PythonCourier
+from atelier_potter import PythonPotter
 from framing.api import Frame, Hanger, Mat, Tone
 from polyglue_support.cancellation_source import CancellationSource
 from polyglue_support.data import PolyGlueData
@@ -397,6 +399,7 @@ class AtelierChecks:
         asyncio.run(AtelierChecks.awaited(Gallery.create()))
         asyncio.run(AtelierChecks.implemented())
         asyncio.run(AtelierChecks.streamed())
+        asyncio.run(AtelierChecks.produced())
         early = Studio.mail("early")
         Check.require(early.startswith(f"{PolyGlueStatus.NOT_READY.value} "), "A named implementation with async operations is not created by a thread without an event loop, and a later call may create it")
         asyncio.run(AtelierChecks.posted())
@@ -489,6 +492,23 @@ class AtelierChecks:
         token.release()
         source.release()
         ServiceRegistry.clear(Courier)
+
+    # C++ reads the async generators of a Python implementation as streams on worker threads, while the generators run on the loop that set it. A raised status ends the stream, and cancelling an endless stream closes its generator.
+    @staticmethod
+    async def produced() -> None:
+        ServiceRegistry.set(Potter, PythonPotter())
+        Check.require(await asyncio.to_thread(Studio.throw_pots) == "0:0,1:10,2:20,[bowl][][\u00e9t\u00e9]", "C++ reads records and text a Python generator yields, in order")
+        Check.require(await asyncio.to_thread(Studio.drop_pot) == PolyGlueStatus.INVALID_STATE, "A generator that raises a PolyGlueError ends the stream with its status")
+        Check.require(await asyncio.to_thread(Studio.sample) == 3, "C++ reads the first items of an endless generator")
+
+        for _ in range(1000):
+            if PythonPotter.stopped:
+                break
+
+            await asyncio.sleep(0.001)
+
+        Check.require(PythonPotter.stopped, "Cancelling a stream closes the Python generator that produces it")
+        ServiceRegistry.clear(Potter)
 
     # Python iterates C++ streams with async for, one item at a time, and a stream closed early stops its producer.
     @staticmethod

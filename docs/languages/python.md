@@ -290,6 +290,29 @@ async with kiln.fire(1000) as pieces:
     first = await anext(pieces)
 ```
 
+## Send Streams
+
+A Python implementation returns any async iterable for a `Stream<T>`, usually an async generator. Set the implementation inside a running event loop. The generator runs on that loop, and PolyGlue asks it for the next item only when the reader wants one. When the reader cancels, the generator is closed, so its `finally` blocks run. A generator that raises `PolyGlueError` ends the stream with its status, and any other exception ends it with `PROVIDER_FAILED`. This code comes from [examples/python](../../examples/python).
+
+🐍 **Python · Send Pieces as a Stream**
+
+```python
+class PythonPotter(Potter):
+    async def pieces(self, count: int) -> AsyncIterator[Point]:
+        for index in range(count):
+            await asyncio.sleep(0)
+            yield Point(index, index * 10)
+```
+
+C++ reads the stream with a blocking loop, so call it on a worker thread with `asyncio.to_thread`. Blocking the loop's own thread would stop the generator it waits for.
+
+🐍 **Python · Let C++ Read the Stream**
+
+```python
+ServiceRegistry.set(Potter, PythonPotter())
+thrown = await asyncio.to_thread(Studio.throw_pots)
+```
+
 ## Share Buffers
 
 `DataView`, `MutableDataView` and `DataRef` map to `polyglue_support.data.PolyGlueData`, which owns one reference to shared native bytes. A call lends the buffer, and C++ reads or writes the bytes in place without a copy. A returned `DataRef` is a new `PolyGlueData` that shares the same bytes.
@@ -393,7 +416,7 @@ async def main() -> None:
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Streams of interface references or buffers, and Python implementations of operations that return a stream.
+- Streams of interface references or buffers, and callbacks that return a stream.
 - Python implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.
 - A list of interface references inside another value, sets and maps of values that hold references, and lists of records that hold them.
 - Weak references.

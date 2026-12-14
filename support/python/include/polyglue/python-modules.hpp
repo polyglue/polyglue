@@ -68,6 +68,9 @@ class Modules {
         {"stream_watch", Streams::watch, METH_VARARGS, nullptr},
         {"stream_cancel", Streams::cancel, METH_O, nullptr},
         {"stream_release", Streams::release, METH_O, nullptr},
+        {"stream_create", Streams::create, METH_NOARGS, nullptr},
+        {"stream_producer_watch", Streams::producerWatch, METH_VARARGS, nullptr},
+        {"stream_end", Streams::end, METH_VARARGS, nullptr},
         {nullptr, nullptr, 0, nullptr},
     };
 

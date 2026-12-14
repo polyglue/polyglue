@@ -195,6 +195,47 @@ std::string atelier::Studio::send(std::string parcel) {
     return delivered + "," + courier->lend("chisel").get()->name();
 }
 
+// Reads the streams of the Python potter on a worker thread, while their async generators run on the event loop of the Python thread that set it.
+std::string atelier::Studio::throwPots() {
+    const auto potter = polyglue::ServiceRegistry::get<Potter>();
+    auto pieces = potter->pieces(3).subscribe();
+    auto names = potter->names().subscribe();
+    std::string thrown;
+
+    while (const auto piece = pieces.next()) {
+        thrown += std::to_string(piece->x) + ":" + std::to_string(piece->y) + ",";
+    }
+
+    while (const auto name = names.next()) {
+        thrown += "[" + *name + "]";
+    }
+
+    return thrown;
+}
+
+// Returns the status a Python generator raised after its first item.
+int32_t atelier::Studio::dropPot() {
+    auto broken = polyglue::ServiceRegistry::get<Potter>()->broken().subscribe();
+
+    try {
+        while (broken.next()) {
+        }
+
+        return 0;
+    } catch (const polyglue::RuntimeError& error) {
+        return static_cast<int32_t>(error.status());
+    }
+}
+
+// Reads two items of an endless Python generator, then cancels it.
+int64_t atelier::Studio::sample() {
+    auto endless = polyglue::ServiceRegistry::get<Potter>()->endless().subscribe();
+    const auto first = endless.next();
+    const auto second = endless.next();
+    endless.cancel();
+    return first.value_or(0) + second.value_or(0);
+}
+
 // Posts a letter through the postman service, or reports the status and message of a failed creation.
 std::string atelier::Studio::mail(std::string letter) {
     try {
