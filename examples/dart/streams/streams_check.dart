@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:kennel/kennel.dart';
 
+import 'dart_walker.dart';
+
 void check(bool condition, String message) {
   if (!condition) {
     throw StateError(message);
@@ -68,6 +70,17 @@ Future<void> main() async {
     }
 
     kennel.release();
+
+    // C++ reads the streams a Dart walker returns on its own threads, while this isolate produces the items.
+    final trainer = Trainer.create();
+    final walker = DartWalker();
+    check(await trainer.follow(walker).timeout(const Duration(seconds: 10)) == BigInt.from(1234), 'C++ reads the items of a Dart stream in order');
+    check(await trainer.route(walker).timeout(const Duration(seconds: 10)) == 'rex:10+park+lake,bo:5', 'C++ reads records with text and lists from a Dart stream');
+    check(await trainer.failure(walker).timeout(const Duration(seconds: 10)) == PolyGlueStatus.invalidState.code, 'A Dart stream that fails ends with the status of its error');
+    check(await trainer.stopEarly(walker).timeout(const Duration(seconds: 10)) == BigInt.from(6), 'C++ reads the first items of an endless Dart stream');
+    await settle(() => walker.endlessStopped);
+    trainer.release();
+
     print('Dart streams passed');
   } finally {
     await PolyGlue.close();

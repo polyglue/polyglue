@@ -1006,6 +1006,31 @@ await for (final walk in kennel.walks(5)) {
 
 This comes from [streams_check.dart](../../examples/dart/streams/streams_check.dart).
 
+A Dart implementation returns any Dart `Stream<T>`, such as an `async*` function. PolyGlue listens to it on the isolate and pauses it after each item until the reader asks for more. When the reader cancels, PolyGlue cancels the subscription, so the `finally` block of an `async*` function runs. A stream that fails with a `PolyGlueError` ends with its status, and any other error ends it with `providerFailed`.
+
+📄 **IDL · Describe a Walker That Dart Implements**
+
+```idl
+interface Walker +dart {
+    steps(count: int32): Stream<int64>;
+}
+```
+
+🎯 **Dart · Send the Steps**
+
+```dart
+final class DartWalker implements Walker {
+  @override
+  Stream<BigInt> steps(int count) async* {
+    for (var step = 1; step <= count; ++step) {
+      yield BigInt.from(step);
+    }
+  }
+}
+```
+
+A Dart implementation runs on its isolate, so native code must not block the isolate while it reads the stream. In [examples/dart/streams](../../examples/dart/streams), a C++ trainer takes the stream during an async call and reads it on a worker thread, while Dart awaits the result.
+
 ### Inheritance
 
 A derived interface extends its base in Dart, so a derived object works wherever its base is expected. A reference Dart receives already has the most derived type its object offers, so `is` and `as` cast it down.
@@ -1218,7 +1243,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Interface references in lists, inside the values of async operations and to interfaces with async operations.
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
-- Streams returned by async operations, streams that a Dart implementation returns, and streams of interface references or buffers.
+- Streams returned by async operations, and streams of interface references or buffers.
 - Buffers in a Dart implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list or `Result`.
 - A `CancellationToken` received by a Dart implementation, and cancellation tokens in Dart Web.
 - Async static operations.

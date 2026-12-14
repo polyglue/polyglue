@@ -227,7 +227,7 @@ class DartProfile:
         if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
 
-    # Dart listens to a stream an operation returns synchronously, reading each item before its event is cleared. An async start keeps its own result, a Dart implementation would have to produce the stream, and an item that holds a reference or a buffer would outlive its event, so these need another language.
+    # Dart listens to a stream an operation returns synchronously, reading each item before its event is cleared, and a Dart implementation produces one from a Dart Stream. An async start keeps its own result, and an item that holds a reference or a buffer would outlive its event, so these need another language.
     def validate_streams(self, interface: NativeInterface, span: SourceSpan) -> None:
         for operation in (*interface.operations, *interface.statics):
             element = operation.result.stream_element
@@ -242,9 +242,6 @@ class DartProfile:
 
             if operation.async_contract:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart listens to streams that {name} returns only from a synchronous operation", span)
-
-            if interface.implementable_in("dart") and operation in interface.operations:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart cannot implement {name}, because producing a stream from Dart is not implemented. Mark the interface with the language that implements it", span)
 
             if element.captures_providers or element.captures_buffers or element.buffer:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart streams of interface references or buffers, as {name} returns, are not implemented", span)
@@ -615,6 +612,16 @@ class DartProfile:
         return any(argument.type.captures_providers for argument in operation.arguments)
 
     # The adapter declares the reference helpers of a synchronous interface and passes references through an exchange.
+    # The stream types a Dart implementation returns, which each get a native offer function that hands one item to the native stream.
+    @staticmethod
+    def produced_streams(plan: NativePlan) -> set[str]:
+        return {operation.result.stream for interface in plan.interfaces if interface.implementable_in("dart") for operation in interface.operations if operation.result.stream_element is not None}
+
+    # A Dart implementation that returns a stream feeds it through the module bridge.
+    @staticmethod
+    def produces_streams(interface: NativeInterface) -> bool:
+        return interface.implementable_in("dart") and any(operation.result.stream_element is not None for operation in interface.operations)
+
     # A Dart implementation whose operations exchange references reaches the module bridge to adopt them.
     @staticmethod
     def exchanges_any(interface: NativeInterface) -> bool:
@@ -836,6 +843,13 @@ class DartProfile:
 
         if native_type.record_element is not None:
             return f"{references}.writeRecords({offset}, {self.record_list_codec(native_type, invalid, exchange)}, {value})"
+
+        # A Dart implementation's stream feeds a new native stream on this isolate, and its source goes to native code in the result words.
+        if native_type.stream_element is not None:
+            element = native_type.stream_element
+            item = self.encode(element, "item", "itemWords", 0, "itemValues", "PolyGlueStatus.invalidDescriptor")
+            slots = "true" if self.layout.byte_slots(element) else "false"
+            return f"polyglueModuleBridge.writeStream({value}, {words} + {offset}, 'polyglue_dart_offer_{native_type.stream}', {self.layout.width(element)}, {slots}, (item, itemWords, itemValues) {{ {item} }})"
 
         if native_type.set_key is not None:
             items = f"{value}.entries.toList()" if native_type.map_value is not None else f"{value}.toList()"

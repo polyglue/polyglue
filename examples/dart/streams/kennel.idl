@@ -15,3 +15,20 @@ interface Kennel +cpp {
     names(): Stream<string>;
     closures(): Stream<int32>;
 }
+
+/// Dart implements the walker, and C++ reads the streams it returns one item at a time.
+interface Walker +dart {
+    steps(count: int32): Stream<int64>;
+    routes(): Stream<Walk>;
+    failing(): Stream<int32>;
+    endless(): Stream<int64>;
+}
+
+/// The trainer is implemented in C++. Each async operation takes a stream from the Dart walker during the call and reads it on a worker thread, so the isolate stays free to produce the items.
+interface Trainer +cpp {
+    static create(): Trainer;
+    async follow(walker: Walker): int64;
+    async route(walker: Walker): string;
+    async failure(walker: Walker): int32;
+    async stopEarly(walker: Walker): int64;
+}

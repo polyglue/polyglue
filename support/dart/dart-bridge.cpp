@@ -243,6 +243,25 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stre
     return ticket == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_release(*ticket);
 }
 
+// Creates a stream that a Dart implementation produces. Dart keeps the producer, and the source goes to native code in the result words.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_create(polyglue_token* producer, polyglue_token* source) {
+    if (producer == nullptr || source == nullptr) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    polyglue::abi::Token context{};
+    const auto status = polyglue_runtime_context(&context);
+    return status != polyglue::Status::Ok ? status : polyglue_stream_create(context, polyglue::abi::streamDefaultCapacity, producer, source);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_producer_watch(dart::Attachment* attachment, const polyglue_token* producer, std::uint32_t key) {
+    return dart::Watch::arm(attachment, producer, key, polyglue_stream_producer_watch);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_end(const polyglue_token* producer, polyglue_status status) {
+    return producer == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_end(*producer, status);
+}
+
 // A NativeFinalizer calls this when the collector drops a stream that Dart never listened to, so its producer stops. It runs without the isolate, so it only releases the source and frees its token.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_stream_finalize(void* token) {
     (void)polyglue_stream_release(*static_cast<polyglue::abi::Token*>(token));

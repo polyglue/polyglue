@@ -44,7 +44,7 @@ import '{{ derived.c_name }}.dart';
 import '{{ derived.c_name }}_adapter.dart';
 {% endfor %}
 {% endif %}
-{% if library.statics or (not call_only and profile.exchanges_any(library)) %}
+{% if library.statics or (not call_only and (profile.exchanges_any(library) or profile.produces_streams(library))) %}
 import 'service_registry.dart';
 {% endif %}
 {% if not interface.pure_static %}

@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, write_value, release_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, record_list_codec, keyed_codec, read_value, write_value, release_value %}
 {% from "native-word-operations.cpp.jinja" import provide, decode_arguments %}
 {% from "dart/async-provider.cpp.jinja" import provide_async %}
 {% macro base_table(owner, chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ profile.provide_name(owner, operation) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
@@ -211,6 +211,22 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_invo
 {% set element = stream.stream_element %}
 {% set width = profile.layout.width(element) %}
 {% set slots = profile.layout.byte_slots(element) %}
+{% if stream.stream in profile.produced_streams(plan) %}
+
+// Offers one item a Dart stream produced, read from the words Dart wrote. A stream without room answers NOT_READY, and Dart waits on the producer watch.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offer_{{ stream.stream }}(const polyglue_token* producer, const std::uint64_t* item, const polyglue::detail::ByteValues* inputValues) {
+    if (producer == nullptr || item == nullptr || !polyglue::detail::ByteValues::matches(inputValues, {{ width if slots else 0 }})) {
+        return ::polyglue::Status::InvalidArgument;
+    }
+
+{% if profile.packed_lists(profile.glue) %}
+    [[maybe_unused]] polyglue::detail::ListViews lists(inputValues);
+{% endif %}
+    {{ element.c_name | cpp_abi }} value{};
+{{ read_value(element, "value", "item", 0, "inputValues", "", "::polyglue::Status::InvalidArgument", jni=false, packed_lists=profile.packed_lists(profile.glue)) | trim | indent(4, first=true) }}
+    return {{ stream.stream }}_offer(*producer, value);
+}
+{% endif %}
 
 // Takes the next event of a {{ element.cpp_name or element.c_name | cpp_abi }} stream and hands Dart a copy of its item, read through the event's views before the event is cleared. NOT_READY tells Dart to watch and wait.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ stream.stream }}(const polyglue_token* subscription, std::uint32_t* event, polyglue::dart::Materialize decode) {

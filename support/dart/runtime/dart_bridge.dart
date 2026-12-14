@@ -22,6 +22,7 @@ part 'isolate_anchor.dart';
 part 'native_reference.dart';
 part 'provider_owner.dart';
 part 'stream_calls.dart';
+part 'stream_producer.dart';
 
 typedef _InvokeNative = Uint32 Function(Uint32, Uint32, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
 typedef _CallNative = Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Uint64>, Pointer<PolyGlueByteValues>, Pointer<Pointer<Void>>);
@@ -118,6 +119,9 @@ final class DartBridge {
   late final _watchStream = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_watch');
   late final _cancelStream = _library.lookupFunction<_StreamTicketNative, _StreamTicketDart>('polyglue_dart_stream_cancel');
   late final _releaseStream = _library.lookupFunction<_StreamTicketNative, _StreamTicketDart>('polyglue_dart_stream_release');
+  late final _createStream = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_stream_create');
+  late final _watchProducer = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_producer_watch');
+  late final _endStream = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Uint32), int Function(Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_end');
   // Releases a stream source the collector dropped before anything listened to it, which stops its producer.
   late final NativeFinalizer _streamFinalizer = _nativeFinalizer('polyglue_dart_stream_finalize');
   late final _nextJob = _library.lookupFunction<_JobNextNative, _JobNextDart>('polyglue_dart_job_next');

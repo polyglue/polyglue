@@ -31,12 +31,24 @@ def test_dart_listens_to_streams_that_native_operations_return(tmp_path):
     assert "    Stream<Walk> walks(int count);" in adapter
 
 
+# A Dart implementation's stream feeds a new native stream through the bridge, and the glue offers each item it reads from the words Dart wrote.
+def test_dart_implementations_produce_streams(tmp_path):
+    bundle = tmp_path / "dart"
+    Compiler.from_file(EXAMPLE).generate("dart", bundle)
+    glue = (bundle / "kennel-dart.cpp").read_text(encoding="utf-8")
+    adapter = (bundle / "dart/lib/src/kennel_walker_adapter.dart").read_text(encoding="utf-8")
+
+    assert 'extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offer_kennel_stream_walk(const polyglue_token* producer, const std::uint64_t* item, const polyglue::detail::ByteValues* inputValues) {' in glue
+    assert "return kennel_stream_walk_offer(*producer, value);" in glue
+    assert "polyglueModuleBridge.writeStream(value, output + 0, 'polyglue_dart_offer_kennel_stream_walk', 5, true, (item, itemWords, itemValues) { writeWalk(item, itemWords, 0, itemValues, PolyGlueStatus.invalidDescriptor); })" in adapter
+    assert "import 'service_registry.dart';" in adapter
+
+
 @pytest.mark.parametrize(
     ("source", "settings", "message"),
     [
         ("interface Sensor +cpp { readings(): Stream<int32>; }", "{package: demo, web: true}", "Dart Web streams, as Sensor.readings returns, are not implemented"),
         ("interface Sensor +cpp { async readings(): Stream<int32>; }", "{package: demo}", "Dart listens to streams that Sensor.readings returns only from a synchronous operation"),
-        ("interface Sensor +cpp +dart { readings(): Stream<int32>; }", "{package: demo}", "Dart cannot implement Sensor.readings, because producing a stream from Dart is not implemented"),
         ("interface Peer +cpp { id(): int32; } interface Sensor +cpp { readings(): Stream<Peer>; }", "{package: demo}", "Dart streams of interface references or buffers, as Sensor.readings returns, are not implemented"),
     ],
 )
