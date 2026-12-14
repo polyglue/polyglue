@@ -23,7 +23,7 @@ public final class JavaBreeder implements Breeder {
 
     @Override
     public Flow.Publisher<String> names() {
-        List<String> names = List.of("Rex", "", "Été");
+        List<String> names = List.of("Rex", "", "\u00c9t\u00e9");
         return new CountingPublisher<>(names.size(), index -> names.get((int) index), null);
     }
 
