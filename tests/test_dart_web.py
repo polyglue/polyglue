@@ -33,7 +33,7 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     assert "result.dart" not in barrel
     assert "dart:ffi" not in record + journal + reader + bindings
     assert "import '../journal_tone.dart';" in record
-    assert "bridge.construct('Entry', [value.title.toJS, bridge.bigint(value.count), bridge.bigint(value.total), value.ratio.toJS, value.data.toJS, value.tone.rawValue.toJS, value.marks.bits.toJS, bridge.options({ 'note': switch (value.note) { final present? => present.toJS, null => null } })]);" in record
+    assert "bridge.construct('Entry', [value.title.toJS, bridge.bigint(value.count), bridge.bigint(value.total), value.ratio.toJS, value.data.toJS, value.tone.rawValue.toJS, value.marks.bits.toJS, bridge.options({ 'note': switch (value.note) { final present1? => present1.toJS, null => null } })]);" in record
     assert "note: bridge.field(value, 'note') == null ? null : (bridge.field(value, 'note') as JSString).toDart" in record
     assert "static Journal create(String owner) => polyglueWebStaticJournalCreate(owner);" in journal
     assert "return result == null ? null : polyglueWebReadEntry(bridge, result as JSObject);" in journal
@@ -65,10 +65,27 @@ def test_web_values_convert_every_scalar_through_its_exact_javascript_form(tmp_p
 
     assert "Sample((bridge.field(value, 'flag') as JSBoolean).toDart, (bridge.field(value, 'small') as JSNumber).toDartInt, bridge.dartBigInt(bridge.field(value, 'wide')))" in record
     assert "import 'package:polyglue_support/scalar_values.dart';" in record
-    assert "[polyglueWebWriteSample(bridge, sample), flag.toJS, ratio.toJS, switch (wide) { final present? => bridge.bigint(present), null => null }]" in probe
+    assert "[polyglueWebWriteSample(bridge, sample), flag.toJS, ratio.toJS, switch (wide) { final present1? => bridge.bigint(present1), null => null }]" in probe
     assert "final result = value.lit((level as JSNumber).toDartInt);\n                return result.toJS;" in lamp
     assert "import 'dart:js_interop';" not in checks
     assert "export 'src/constants.dart';" in (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
+
+
+def test_web_lists_cross_as_arrays_and_scalar_arrays_as_typed_arrays(tmp_path):
+    source = "record Tag { name: string; }\ninterface Shelf +cpp { static make(): Shelf; sort(tags: list<Tag>, sizes: array<int32>, open: array<bool>, ids: array<int64>, groups: list<list<int32>>, notes: list<optional<string>>): array<uint64>; weights(): array<float32>; switches(): array<bool>; tags(): list<Tag>; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    shelf = (tmp_path / "dart/dart/lib/src/web/demo_shelf.dart").read_text(encoding="utf-8")
+
+    assert "import 'dart:typed_data';" in shelf
+    assert "import 'demo_tag.dart';" in shelf
+    assert (
+        "[<JSAny?>[for (final item1 in tags) polyglueWebWriteTag(bridge, item1)].toJS, sizes.toJS, Uint8List.fromList([for (final flag1 in open) flag1 ? 1 : 0]).toJS, bridge.bigints(ids, true), <JSAny?>[for (final item1 in groups) <JSAny?>[for (final item2 in item1) item2.toJS].toJS].toJS, <JSAny?>[for (final item1 in notes) switch (item1) { final present2? => present2.toJS, null => null }].toJS]"
+        in shelf
+    )
+    assert "return bridge.dartBigInts(result);" in shelf
+    assert "return Float32List.fromList((result as JSFloat32Array).toDart);" in shelf
+    assert "return [for (final flag1 in (result as JSUint8Array).toDart) flag1 != 0];" in shelf
+    assert "return [for (final item1 in (result as JSArray<JSAny?>).toDart) polyglueWebReadTag(bridge, item1 as JSObject)];" in shelf
 
 
 def test_a_record_without_checked_scalars_skips_the_scalar_helpers(tmp_path):
@@ -81,8 +98,7 @@ def test_a_record_without_checked_scalars_skips_the_scalar_helpers(tmp_path):
 @pytest.mark.parametrize(
     ("source", "extra", "message"),
     [
-        ("record Bag { items: list<int32>; }\n", "", "arrays"),
-        ("record Bag { items: list<string>; }\n", "", "lists"),
+        ("record Bag { days: list<optional<date>>; }\n", "", "dates and times"),
         ("record Box<T> { value: T; }\nrecord Holder { box: Box<int32>; }\n", "", "generic records"),
         ("specialize Box<int32> as IntBox;\nrecord Box<T> { value: T; }\n", "", "specialize aliases"),
         ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"),

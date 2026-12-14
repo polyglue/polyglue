@@ -2,10 +2,11 @@
 #define JOURNAL_CPP_JOURNAL_HPP
 
 #include <cstdint>
+#include <journal.hpp>
 #include <limits>
 #include <memory>
 #include <optional>
-#include <journal.hpp>
+#include <polyglue/bool-array.hpp>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,6 +43,28 @@ class CppJournal final : public Journal {
 
     int64_t stamp() override {
         return std::numeric_limits<int64_t>::max() - 6;
+    }
+
+    std::vector<Entry> batch(std::vector<Entry> entries) override {
+        return {entries.rbegin(), entries.rend()};
+    }
+
+    std::string measure(std::vector<int32_t> sizes, std::vector<double> weights, std::vector<int64_t> ids, polyglue::BoolArray open, std::vector<std::vector<int32_t>> groups, std::vector<std::optional<std::string>> tags) override {
+        std::string text = std::to_string(sizes.size()) + ":" + std::to_string(sizes.back()) + "|" + std::to_string(static_cast<int>(weights.front() * 2)) + "|" + std::to_string(ids.front()) + "|" + (open[0] ? "1" : "0") + (open[1] ? "1" : "0") + "|";
+
+        for (const auto& group : groups) {
+            text += std::to_string(group.size());
+        }
+
+        for (const auto& tag : tags) {
+            text += "|" + tag.value_or("-");
+        }
+
+        return text;
+    }
+
+    std::vector<uint64_t> scales() override {
+        return {std::numeric_limits<uint64_t>::max(), 0};
     }
 
    private:

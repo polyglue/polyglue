@@ -3,7 +3,7 @@ import { declareCreator } from "./polyglue.mjs";
 
 // Dart Web reaches the generated JavaScript module only through these calls. Each settles a failure into a plain result, so Dart never has to catch a JavaScript exception, whose shape differs between the Dart compilers.
 export function dartWebHost(module) {
-    const calls = Object.freeze({ call, callAsync, construct, bigint, text, fail, declareCreator: declareDartCreator });
+    const calls = Object.freeze({ call, callAsync, construct, bigint, text, bigints, texts, fail, declareCreator: declareDartCreator });
     return Object.freeze({ module, calls });
 }
 
@@ -48,6 +48,14 @@ function bigint(value) {
 
 function text(value) {
     return value.toString();
+}
+
+function bigints(values, signed) {
+    return signed ? BigInt64Array.from(values, BigInt) : BigUint64Array.from(values, BigInt);
+}
+
+function texts(values) {
+    return Array.from(values, (value) => value.toString());
 }
 
 // A Dart implementation reports its failure through this call, so the JavaScript bridge sees a PolyGlueError that keeps its status and details.

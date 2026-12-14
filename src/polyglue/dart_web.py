@@ -14,21 +14,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 # The value kinds Dart Web does not carry yet, with the name its diagnostic uses.
-UNSUPPORTED = (
-    ("result_arguments", "Result"),
-    ("array_element", "arrays"),
-    ("list_element", "lists"),
-    ("record_element", "lists of records"),
-    ("set_key", "sets and maps"),
-    ("variant", "variants"),
-    ("temporal", "dates and times"),
-    ("uuid", "uuid values"),
-    ("callback", "callbacks"),
-    ("stream", "streams"),
-    ("buffer", "buffers"),
-    ("cancellation", "cancellation tokens"),
-    ("weak_target", "weak references"),
-)
+UNSUPPORTED = (("result_arguments", "Result"), ("set_key", "sets and maps"), ("variant", "variants"), ("temporal", "dates and times"), ("uuid", "uuid values"), ("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
 
 
 class DartWebProfile:
@@ -95,6 +81,28 @@ class DartWebProfile:
         if payload.generic:
             self.reject("generic records")
 
+        element = DartWebProfile.element(payload)
+
+        if element is not None:
+            self.value(element)
+
+    # The element of a list, which crosses as a JavaScript array, or of a scalar array, which crosses as a typed array.
+    @staticmethod
+    def element(native_type: NativeType) -> NativeType | None:
+        return native_type.list_element or native_type.record_element or native_type.array_element
+
+    # A list crosses element by element, while a scalar array other than a list is one JavaScript typed array.
+    @staticmethod
+    def sequence(native_type: NativeType) -> bool:
+        return native_type.identity[0] == "list" or native_type.list_element is not None or native_type.record_element is not None
+
+    # Every value a type holds, so the declarations of nested records and enums are imported.
+    @staticmethod
+    def leaves(native_type: NativeType) -> list[NativeType]:
+        payload = native_type.optional_payload or native_type
+        element = DartWebProfile.element(payload)
+        return [payload] if element is None else [payload, *DartWebProfile.leaves(element)]
+
     def reject(self, name: str) -> None:
         raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web does not support {name} yet", self.span)
 
@@ -130,13 +138,13 @@ class DartWebProfile:
         return [interface for interface in plan.interfaces if not interface.pure_static]
 
     def imports(self, types: Iterable[NativeType]) -> list[str]:
-        payloads = [native_type.optional_payload or native_type for native_type in types]
+        payloads = [leaf for native_type in types for leaf in DartWebProfile.leaves(native_type)]
         names = {payload.c_name for payload in payloads if payload.record or payload.nominal} | {payload.interface for payload in payloads if payload.interface}
         return sorted(self.source(name) for name in names)
 
     @staticmethod
     def binary(types: Iterable[NativeType]) -> bool:
-        return any((native_type.optional_payload or native_type).value_kind == "POLYGLUE_VALUE_BYTES" for native_type in types)
+        return any(leaf.value_kind == "POLYGLUE_VALUE_BYTES" or (leaf.array_element is not None and not DartWebProfile.sequence(leaf)) for native_type in types for leaf in DartWebProfile.leaves(native_type))
 
     @staticmethod
     def operation_types(interface: NativeInterface) -> list[NativeType]:
@@ -163,9 +171,23 @@ class DartWebProfile:
     def named(fields: Iterable[NativeField]) -> list[NativeField]:
         return [field for field in fields if field.omittable]
 
-    def to_js(self, native_type: NativeType, value: str) -> str:
+    def to_js(self, native_type: NativeType, value: str, depth: int = 0) -> str:
         if native_type.optional_payload is not None:
-            return f"switch ({value}) {{ final present? => {self.to_js(native_type.optional_payload, 'present')}, null => null }}"
+            present = f"present{depth + 1}"
+            return f"switch ({value}) {{ final {present}? => {self.to_js(native_type.optional_payload, present, depth + 1)}, null => null }}"
+
+        element = DartWebProfile.element(native_type)
+
+        if element is not None and DartWebProfile.sequence(native_type):
+            item = f"item{depth + 1}"
+            return f"<JSAny?>[for (final {item} in {value}) {self.to_js(element, item, depth + 1)}].toJS"
+
+        if element is not None and element.boolean:
+            flag = f"flag{depth + 1}"
+            return f"Uint8List.fromList([for (final {flag} in {value}) {flag} ? 1 : 0]).toJS"
+
+        if element is not None and self.profile.type(element) == "BigInt":
+            return f"bridge.bigints({value}, {TYPES[element.c_name][1]})"
 
         if native_type.record:
             return f"polyglueWebWrite{native_type.cpp_name}(bridge, {value})"
@@ -184,9 +206,26 @@ class DartWebProfile:
 
         return f"{value}.toJS"
 
-    def from_js(self, native_type: NativeType, value: str) -> str:
+    def from_js(self, native_type: NativeType, value: str, depth: int = 0) -> str:
         if native_type.optional_payload is not None:
-            return f"{value} == null ? null : {self.from_js(native_type.optional_payload, value)}"
+            return f"{value} == null ? null : {self.from_js(native_type.optional_payload, value, depth)}"
+
+        element = DartWebProfile.element(native_type)
+
+        if element is not None and DartWebProfile.sequence(native_type):
+            item = f"item{depth + 1}"
+            return f"[for (final {item} in ({value} as JSArray<JSAny?>).toDart) {self.from_js(element, item, depth + 1)}]"
+
+        if element is not None and element.boolean:
+            flag = f"flag{depth + 1}"
+            return f"[for (final {flag} in ({value} as JSUint8Array).toDart) {flag} != 0]"
+
+        if element is not None and self.profile.type(element) == "BigInt":
+            return f"bridge.dartBigInts({value})"
+
+        if element is not None:
+            typed = self.profile.type(native_type)
+            return f"{typed}.fromList(({value} as JS{typed.removesuffix('List')}Array).toDart)"
 
         if native_type.record:
             return f"polyglueWebRead{native_type.cpp_name}(bridge, {value} as JSObject)"

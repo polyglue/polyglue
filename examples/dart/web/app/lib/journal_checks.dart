@@ -46,6 +46,21 @@ Future<void> verifyJournal() async {
   check(told.title == 'told' && told.count == BigInt.parse('-9223372036854775808') && told.total == BigInt.parse('18446744073709551615'), 'The reader receives exact 64-bit values');
   check(told.ratio == 0 && told.ratio.isNegative && told.note == null && told.marks == (Marks.Starred | Marks.Shared), 'Negative zero, a missing optional and combined flags cross');
 
+  // Lists cross as JavaScript arrays, scalar arrays as typed arrays, and 64-bit values stay exact.
+  final first = Entry('one', BigInt.one, BigInt.one, 1, Uint8List(0), Tone.Plain, Marks.Starred);
+  final second = Entry('two', BigInt.two, BigInt.two, 2, Uint8List.fromList([2]), Tone.Loud, Marks.Shared);
+  final batched = journal.batch([first, second]);
+  check(batched.length == 2 && batched[0].title == 'two' && batched[0].data[0] == 2 && batched[1].title == 'one', 'A list of records crosses in both directions');
+  final sizes = Int32List.fromList([4, 5, 6]);
+  final weights = Float64List.fromList([1.5]);
+  final ids = [BigInt.parse('-9223372036854775808')];
+  final single = [1];
+  final pair = [2, 3];
+  final measured = journal.measure(sizes, weights, ids, [true, false], [single, pair], ['a', null]);
+  check(measured == '3:6|3|-9223372036854775808|10|12|a|-', 'Scalar arrays, nested lists and optional elements reach C++');
+  final scales = journal.scales();
+  check(scales.length == 2 && scales[0] == BigInt.parse('18446744073709551615') && scales[1] == BigInt.zero, 'An unsigned 64-bit array stays exact');
+
   final total = await Archive.shared().total();
   check(total == BigInt.parse('18446744073709551557'), 'An async uint64 result stays exact');
 

@@ -74,6 +74,20 @@ final class WebBridge {
 
   BigInt dartBigInt(JSAny? value) => BigInt.parse(_calls.callMethod<JSString>('text'.toJS, value).toDart);
 
+  /// A list of 64-bit values crosses as a BigInt64Array or BigUint64Array, built from the decimal text of each value. A typed array would wrap a value out of range, so it is rejected first.
+  JSAny bigints(List<BigInt> values, bool signed) {
+    final low = signed ? -(BigInt.one << 63) : BigInt.zero;
+    final high = signed ? (BigInt.one << 63) - BigInt.one : (BigInt.one << 64) - BigInt.one;
+
+    if (values.any((value) => value < low || value > high)) {
+      throw const PolyGlueError(PolyGlueStatus.invalidArgument);
+    }
+
+    return _calls.callMethod<JSAny>('bigints'.toJS, <JSAny?>[for (final value in values) value.toString().toJS].toJS, signed.toJS);
+  }
+
+  List<BigInt> dartBigInts(JSAny? values) => [for (final text in _calls.callMethod<JSArray<JSString>>('texts'.toJS, values).toDart) BigInt.parse(text.toDart)];
+
   /// Reports a Dart implementation's failure to the JavaScript bridge, so the caller receives its status and details.
   Never fail(PolyGlueError error) {
     final details = error.details;

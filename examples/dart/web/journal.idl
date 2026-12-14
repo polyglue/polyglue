@@ -40,6 +40,12 @@ interface Journal +cpp {
     last(): optional<Entry>;
     tell(reader: Reader, title: string): int32;
     stamp(): int64;
+    /// Returns a batch of entries in reverse order.
+    batch(entries: list<Entry>): list<Entry>;
+    /// Describes scalar arrays, nested lists and optional elements in one line.
+    measure(sizes: array<int32>, weights: array<float64>, ids: array<int64>, open: array<bool>, groups: list<list<int32>>, tags: list<optional<string>>): string;
+    /// Returns both ends of the unsigned 64-bit range.
+    scales(): array<uint64>;
 }
 
 /// Counts entries asynchronously. The page creates one with create(), or reaches the one shared archive with shared().
