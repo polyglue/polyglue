@@ -948,7 +948,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Interface references inside lists, sets and maps.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - `DataView`, `MutableDataView` and `DataRef`.
-- Streams whose items hold an interface, a buffer, or a list, set or map. A JavaScript stream carries scalars, enums, flags, uuids, text, bytes, and optionals and records of them.
+- Streams whose items hold an interface or a buffer. A JavaScript stream carries scalars, enums, flags, uuids, text, bytes, lists, sets and maps, and optionals and records of them.
 - Generic records defined in another module. No target generates them yet.
 - Inheritance of interfaces with async operations, and inheriting an interface of another module. No target generates them yet.
 - A cancellable-start companion for a promise without a declared `CancellationToken`.

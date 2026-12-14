@@ -106,6 +106,10 @@ async function verifyStreams(api, keeper) {
             yield new api.Tag("a", 1);
             yield new api.Tag("b", 2);
         },
+        async *pages() {
+            yield new api.TagPage([new api.Tag("rex", 1), new api.Tag("\u00e9t\u00e9", 2)], 2n);
+            yield new api.TagPage([], 0n);
+        },
         aborted: (signal) => {
             entries += 1;
             return signal.aborted;
@@ -132,6 +136,13 @@ async function verifyStreams(api, keeper) {
     }
 
     check(labels.join(",") === "a:1,b:2", `A JavaScript stream of records with text reaches C++ and comes back, not ${labels.join(",")}`);
+    const pages = [];
+
+    for await (const page of keeper.relayPages(feed)) {
+        pages.push(`${page.items.map((tag) => `${tag.label}:${tag.weight}`).join("+")}/${page.total}`);
+    }
+
+    check(pages.join(",") === "rex:1+\u00e9t\u00e9:2/2,/0", `A JavaScript stream of records holding lists reaches C++ and comes back, not ${pages.join(",")}`);
     check(keeper.check(feed) === 1 && entries === 1, "A JavaScript feed sees an open token as an open signal, and a cancelled token stops the call before it reaches JavaScript");
 }
 

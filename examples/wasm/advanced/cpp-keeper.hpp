@@ -62,6 +62,10 @@ class CppKeeper final : public Keeper {
         return feed->labels();
     }
 
+    decltype(std::declval<Feed&>().pages()) relayPages(std::shared_ptr<Feed> feed) override {
+        return feed->pages();
+    }
+
     // A JavaScript feed sees an open token as an open signal, and a token cancelled before the call stops the call before it reaches JavaScript.
     int32_t check(std::shared_ptr<Feed> feed) override {
         polyglue::CancellationSource cancelled;

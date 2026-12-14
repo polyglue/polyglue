@@ -121,23 +121,6 @@ class WasmProfile:
         if any(WasmProfile.element(native_type).captures_providers for native_type in WasmProfile.packed(plan)):
             raise SemanticError("NATIVE_UNSUPPORTED", "Lists, sets and maps whose elements hold interface references currently require the C or C++ target", span)
 
-        # A stream item crosses as its own words and byte values, without the list views of a call, so an item that holds a list, set or map needs the C or C++ target.
-        fields = {record.type.c_name: [field.type for field in record.fields] for record in plan.records}
-
-        for stream in plan.streams:
-            if WasmProfile.holds_collection(stream.stream_element, fields):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"JavaScript streams whose items hold lists, sets or maps currently require the C or C++ target: {stream.stream}", span)
-
-    @staticmethod
-    def holds_collection(native_type: NativeType, fields: Mapping[str, list[NativeType]]) -> bool:
-        if native_type.optional_payload is not None:
-            return WasmProfile.holds_collection(native_type.optional_payload, fields)
-
-        if any(part is not None for part in (native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key, native_type.map_value)):
-            return True
-
-        return any(WasmProfile.holds_collection(field, fields) for field in fields.get(native_type.c_name, []))
-
     # The glue of an importing module carries its own codecs for the composite values of its dependencies, so it sees the layouts of every dependency before its own. C names carry their module prefix, so only a dependency reached twice repeats a layout.
     @staticmethod
     def merge(plan: NativePlan, imports: "Mapping[tuple[str, ...], WasmProfile]") -> NativePlan:

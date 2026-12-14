@@ -15,7 +15,7 @@ export async function check(): Promise<bigint> {
     const counts: PageInt64 = keeper.counts(1);
     const probed: number = Timer.shared().probe(1, new AbortController().signal);
     const stream: AsyncIterable<bigint> = keeper.count(3n);
-    const feed: Feed = { values: async function* () { yield 1n; }, names: async function* () { yield "rex"; }, labels: async function* () { yield new Tag("a", 1); }, aborted: (signal: AbortSignal) => signal.aborted };
+    const feed: Feed = { values: async function* () { yield 1n; }, names: async function* () { yield "rex"; }, labels: async function* () { yield new Tag("a", 1); }, pages: async function* () { yield new TagPage([], 0n); }, aborted: (signal: AbortSignal) => signal.aborted };
     const names: AsyncIterable<string> = keeper.relayNames(feed);
 
     // @ts-expect-error A CancellationToken parameter takes an AbortSignal.
