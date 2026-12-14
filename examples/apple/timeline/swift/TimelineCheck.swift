@@ -46,6 +46,15 @@ struct TimelineCheck {
         try checkAttendee(timeline)
 
         let planner = try Planner.shared()
+        let reminder = try await Planner.remind(note: "standup", minutes: 5)
+        precondition(reminder == "standup in 5 minutes", "Swift awaits a static async C++ operation")
+
+        do {
+            _ = try await Planner.remind(note: "standup", minutes: 0)
+            preconditionFailure("A static async operation fails when the C++ side refuses it")
+        } catch let error as PolyGlueRuntimeError {
+            precondition(error.status == .invalidArgument && error.details?.message == "minutes must be positive", "A failed static async operation keeps its status and message")
+        }
         let day = try PolyGlueDate(year: 1970, month: 1, day: 1)
         let later = try await planner.later(day: day, by: try PolyGlueDuration(.seconds(3 * 86_400)))
         precondition(isCount(later, 3))

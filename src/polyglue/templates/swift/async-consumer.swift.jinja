@@ -1,5 +1,9 @@
-    {{ "package " if proxy else "public " }}func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+{% set receiver = op not in interface.statics %}
+    {{ "public static " if not receiver else "package " if proxy else "public " }}func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+{% set start = (op.async_prefix ~ "_observing(context, owner, cancellation.token") if receiver else (op.function ~ "_observing(cancellation.token") %}
+{% if receiver %}
         let owner = provider.borrow()
+{% endif %}
         let context = try ServiceRegistry.context()
 {% for arg in op.arguments %}
 {% if arg.type.interface %}
@@ -13,10 +17,10 @@
         return try await Swift.withTaskCancellationHandler {
             var operation = polyglue_token()
 {% if op.arguments | selectattr("type.owned_name") | rejectattr("type.data_ref") | list %}
-            let status = {% call with_views(op.arguments, "polyglueArg", 12) %}{{ op.async_prefix }}_observing(context, owner, cancellation.token{% for arg in op.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index, loop.index) }}{% endfor %}, &operation){% endcall +%}
+            let status = {% call with_views(op.arguments, "polyglueArg", 12) %}{{ start }}{% for arg in op.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index, loop.index) }}{% endfor %}, &operation){% endcall +%}
             try PolyGlueSupport.AsyncNotification.check(status)
 {% else %}
-            try PolyGlueSupport.AsyncNotification.check({{ op.async_prefix }}_observing(context, owner, cancellation.token{% for arg in op.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index, loop.index) }}{% endfor %}, &operation))
+            try PolyGlueSupport.AsyncNotification.check({{ start }}{% for arg in op.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index, loop.index) }}{% endfor %}, &operation))
 {% endif %}
 
             return try await PolyGlueSupport.AsyncNotification.wait(for: operation) { operation in

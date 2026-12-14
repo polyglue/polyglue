@@ -5762,6 +5762,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Swift awaits async static operations of C++ interfaces as `async throws` static methods, checked by `Planner.remind` in `examples/apple/timeline`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `timeline` example admits a group and a plus one.
 - **Progress:** 2026-12-14: Swift passes variant cases that hold an interface reference or a record that holds one, in both directions. The `timeline` example admits an invited guest and a seated pass through C++ and a Swift attendee.
 - **Progress:** 2026-12-14: Swift passes and receives references to an interface with async operations that it implements, as direct arguments and results. The Swift `streams` example passes a Swift pager to C++, which awaits it and returns it.

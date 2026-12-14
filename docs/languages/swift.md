@@ -606,6 +606,22 @@ final class DiskPhotoLoader: PhotoLoader {
 
 Cancelling the Swift task asks the other side to stop and throws `CancellationError` when cancellation wins.
 
+A `static async` operation of a C++ interface is an `async throws` static method, so you call it without an instance.
+
+📄 **IDL · Describe a Planner That Reminds Later**
+
+```idl
+interface Planner +cpp {
+    static async remind(note: string, minutes: int32): string;
+}
+```
+
+🍎 **Swift · Set a Reminder With Await**
+
+```swift
+let reminder = try await Planner.remind(note: "standup", minutes: 5)
+```
+
 ### Results
 
 📄 **IDL · Describe a Sign-In That Can Fail**
@@ -867,7 +883,7 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - Interfaces inside the values of async operations, and overloads across inheritance
 - Generic records owned by another module
-- Async `static` operations, `WeakRef` and `private` declarations
+- `WeakRef` and `private` declarations
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
 - Inheriting an interface with async operations or an interface of another module
 

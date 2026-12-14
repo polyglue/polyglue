@@ -138,6 +138,8 @@ interface Timeline +cpp {
 
 interface Planner +cpp {
     static shared(): Planner;
+    /// Sets a reminder later, or fails when the time is not positive.
+    static async remind(note: string, minutes: int32): string;
     async later(day: date, by: duration): Reply;
     async rank(verdict: Verdict, scores: list<Result<int32, Mood>>): list<Result<int32, Mood>>;
     async develop(photo: DataRef): DataRef;
