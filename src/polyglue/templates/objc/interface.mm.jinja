@@ -14,7 +14,7 @@
 {% for derived in profile.descendants(interface) %}
 #import "{{ profile.stem(derived.c_name) }}.h"
 {% endfor %}
-{% if interface.operations | selectattr("async_prefix") | list %}
+{% if (interface.operations | list + interface.statics | list) | selectattr("async_prefix") | list %}
 #import <polyglue/objc-async-execution-private.h>
 #import <polyglue/objc-async-private.h>
 {% endif %}
@@ -105,7 +105,7 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 @end
 
 {% endif %}
-{% set async_operations = interface.operations | selectattr("async_prefix") | list %}
+{% set async_operations = (interface.statics | list + interface.operations | list) | selectattr("async_prefix") | list %}
 {% if async_operations %}
 namespace polyglue {
 
@@ -170,7 +170,8 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
         }
     }
 
-    {{ notes.attribute(note_key(operation) | string) }}static BOOL {{ ("start_" ~ operation.function) | camel }}(PolyGlueObjcProvider *storedOwner{% for arg in operation.arguments %}, {{ profile.parameter_type(arg.type) }} arg{{ loop.index }}{% endfor %}, {{ profile.completion_type(operation) }} completion, ::polyglue::abi::Token *_Nullable operation, NSError *_Nullable *_Nullable error) {
+{% set receiver = operation not in interface.statics %}
+    {{ notes.attribute(note_key(operation) | string) }}static BOOL {{ ("start_" ~ operation.function) | camel }}({% if receiver %}PolyGlueObjcProvider *storedOwner{% for arg in operation.arguments %}, {{ profile.parameter_type(arg.type) }} arg{{ loop.index }}{% endfor %}{% else %}{% for arg in operation.arguments %}{{ profile.parameter_type(arg.type) }} arg{{ loop.index }}, {% endfor %}{% endif %}{{ ", " if receiver }} {{ profile.completion_type(operation) }} completion, ::polyglue::abi::Token *_Nullable operation, NSError *_Nullable *_Nullable error) {
         try {
             @try {
 {% if profile.requires_objects(operation) %}
@@ -181,9 +182,16 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% endif %}
                 ::polyglue::abi::Token owner{};
 
+{% if receiver %}
                 if (!polyglue::ObjcBridge::check([storedOwner readOwner:&owner], error)) {
                     return NO;
                 }
+{% else %}
+                // A static operation starts on its statics provider.
+                if (!polyglue::ObjcBridge::check({{ interface.c_name }}_statics_provider(&owner), error)) {
+                    return NO;
+                }
+{% endif %}
 
                 ::polyglue::abi::Token context{};
 
@@ -249,12 +257,12 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% endif %}
 {% endif %}
 
-{% macro emit_async(operation) %}
-{{ async_method(operation, profile) }} {{ notes.attribute(note_key(operation) | string) }}{
+{% macro emit_async(operation, receiver) %}
+{{ async_method(operation, profile, "-" if receiver else "+") }} {{ notes.attribute(note_key(operation) | string) }}{
     {{ profile.completion_block(operation, "deliver") }} = [completion copy];
     NSError *error = nil;
 
-    if (!polyglue::ObjcAsync<{{ interface.c_name }}_table>::{{ ("start_" ~ operation.function) | camel }}(storedOwner{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, deliver, nullptr, &error)) {
+    if (!polyglue::ObjcAsync<{{ interface.c_name }}_table>::{{ ("start_" ~ operation.function) | camel }}({% if receiver %}storedOwner, {% endif %}{% for arg in operation.arguments %}arg{{ loop.index }}, {% endfor %}deliver, nullptr, &error)) {
 {% if operation.result.c_name != "void" %}
         {{ profile.type(operation.result) }} empty{};
 {% endif %}
@@ -264,13 +272,13 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
     }
 }
 {% endmacro %}
-{% macro emit_start(operation) %}
-{{ start_method(operation, profile) }} {{ notes.attribute(note_key(operation) | string) }}{
+{% macro emit_start(operation, receiver) %}
+{{ start_method(operation, profile, "-" if receiver else "+") }} {{ notes.attribute(note_key(operation) | string) }}{
     {{ profile.completion_block(operation, "deliver") }} = [completion copy];
     NSError *error = nil;
     ::polyglue::abi::Token operation{};
 
-    if (!polyglue::ObjcAsync<{{ interface.c_name }}_table>::{{ ("start_" ~ operation.function) | camel }}(storedOwner{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, deliver, &operation, &error)) {
+    if (!polyglue::ObjcAsync<{{ interface.c_name }}_table>::{{ ("start_" ~ operation.function) | camel }}({% if receiver %}storedOwner, {% endif %}{% for arg in operation.arguments %}arg{{ loop.index }}, {% endfor %}deliver, &operation, &error)) {
 {% if operation.result.c_name != "void" %}
         {{ profile.type(operation.result) }} empty{};
 {% endif %}
@@ -284,7 +292,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% endmacro %}
 {% macro emit(operation, receiver) %}
 {% if operation.async_prefix %}
-{{ emit_async(operation) -}}
+{{ emit_async(operation, receiver) -}}
 {% else %}
 {{ method(operation, profile, "-" if receiver else "+") }} {{ notes.attribute(note_key(operation) | string) }}{
 {{ call_body(operation, profile, receiver) -}}
@@ -293,11 +301,14 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
 {% endmacro %}
 {% for operation in interface.statics %}
 {{ emit(operation, false) }}
+{% if operation.async_prefix %}
+{{ emit_start(operation, false) }}
+{% endif %}
 {% endfor %}
 {% for operation in inherited + (interface.operations | list) %}
 {{ emit(operation, true) }}
 {% if call_only and operation.async_prefix %}
-{{ emit_start(operation) }}
+{{ emit_start(operation, true) }}
 {% endif %}
 {% endfor %}
 @end

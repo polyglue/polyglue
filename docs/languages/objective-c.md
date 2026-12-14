@@ -822,6 +822,24 @@ interface Bakery +cpp {
 let count = try await bakery.count(order)
 ```
 
+A `static async` operation of a C++ interface is a class method with the same completion block, so you call it without an instance.
+
+📄 **IDL · Describe a Timeline That Schedules Later**
+
+```idl
+interface Timeline +cpp {
+    static async schedule(title: string, minutes: int32): string;
+}
+```
+
+🅾️ **Objective-C · Schedule an Entry With a Completion Block**
+
+```objc
+[TimelineTimeline schedule:@"review" minutes:15 completion:^(NSString *result, NSError *error) {
+    // error is nil on success.
+}];
+```
+
 A static operation can return an interface with async operations that Objective-C only calls. `create` returns a new C++ object, and `shared` returns the one object the C++ code keeps.
 
 📄 **IDL · Describe an HTTP Client**
@@ -1260,7 +1278,6 @@ The `objc` target rejects these IDL features today.
 - Inheriting an interface with async operations or from another module, and generic instances owned by another module.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
-- Async static operations.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
 - Callbacks as record fields, results or optional payloads.

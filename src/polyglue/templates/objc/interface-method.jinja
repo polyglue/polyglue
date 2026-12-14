@@ -28,9 +28,9 @@
  {{ parts[-1] }}:&error]
 {%- endmacro %}
 
-{% macro async_method(operation, profile) -%}
+{% macro async_method(operation, profile, kind="-") -%}
 {%- set parts = profile.selector_parts(operation) -%}
-- (void)
+{{ kind }} (void)
 {%- for arg in operation.arguments -%}
 {{ "" if loop.first else " " }}{{ parts[loop.index0] }}:({{ profile.parameter_type(arg.type) }})arg{{ loop.index }}
 {%- endfor -%}
@@ -48,8 +48,8 @@ provider(
 {%- if not profile.returns_object(operation.result) and operation.result.c_name != "void" %}&value, {% endif %}&error)
 {%- endmacro %}
 
-{% macro start_method(operation, profile) -%}
-- (PolyGlueObjcAsyncCall *)start{{ operation.cpp_name[0] | upper }}{{ operation.cpp_name[1:] }}
+{% macro start_method(operation, profile, kind="-") -%}
+{{ kind }} (PolyGlueObjcAsyncCall *)start{{ operation.cpp_name[0] | upper }}{{ operation.cpp_name[1:] }}
 {%- for arg in operation.arguments -%}
 {{ "" if loop.first else " " ~ arg.cpp_name }}:({{ profile.parameter_type(arg.type) }})arg{{ loop.index }}
 {%- endfor -%}

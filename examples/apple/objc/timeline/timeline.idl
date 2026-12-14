@@ -70,6 +70,8 @@ variant Admission {
 
 interface Timeline +cpp {
     static create(): Timeline;
+    /// Schedules an entry later, or fails when the time is not positive.
+    static async schedule(title: string, minutes: int32): string;
     invite(name: string): Host;
     admit(admission: Admission): Admission;
     echo(entry: Entry): Entry;

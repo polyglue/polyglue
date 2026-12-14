@@ -221,6 +221,22 @@ static void checkVerdicts(TimelineTimeline *timeline) {
     }];
     CHECK(dispatch_semaphore_wait(developedDone, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0 && [developedBytes isEqualToData:[NSData dataWithBytes:developedFilm length:sizeof(developedFilm)]]);
 
+    // A static async C++ operation completes on a global queue, and a refused one fails with its status and message.
+    dispatch_semaphore_t scheduledDone = dispatch_semaphore_create(0);
+    __block NSString *scheduled = nil;
+    [TimelineTimeline schedule:@"review" minutes:15 completion:^(NSString *_Nullable result, NSError *_Nullable scheduleError) {
+        scheduled = scheduleError == nil ? result : nil;
+        dispatch_semaphore_signal(scheduledDone);
+    }];
+    CHECK(dispatch_semaphore_wait(scheduledDone, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0 && [scheduled isEqualToString:@"review in 15 minutes"]);
+    dispatch_semaphore_t refusedDone = dispatch_semaphore_create(0);
+    __block NSError *refused = nil;
+    [TimelineTimeline schedule:@"review" minutes:0 completion:^(NSString *_Nullable result, NSError *_Nullable scheduleError) {
+        refused = result == nil ? scheduleError : nil;
+        dispatch_semaphore_signal(refusedDone);
+    }];
+    CHECK(dispatch_semaphore_wait(refusedDone, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0 && refused.code == PolyGlueStatusInvalidArgument && [refused.localizedDescription isEqualToString:@"minutes must be positive"]);
+
     // A block receives a mutable copy of the lent photo, which goes back to C++, keeps the shared negative and hands C++ a print.
     __block PolyGlueObjcData *negative = nil;
     NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *photo, PolyGlueObjcData *shade, NSError *_Nullable *_Nullable tintError) {

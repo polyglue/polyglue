@@ -5793,6 +5793,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Objective-C calls async static operations of C++ interfaces as class methods with a completion block and a cancellable start, checked by `schedule` in `examples/apple/objc/timeline`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The Objective-C `timeline` example admits a group and a plus one.
 - **Progress:** 2026-12-14: Objective-C passes variant cases that hold an interface reference or a record that holds one, in both directions. The Objective-C `timeline` example admits an invited host and a seated pass through C++.
 - **Progress:** 2026-12-14: Objective-C passes and receives references to an interface with async operations that it implements, as direct arguments and results. The Objective-C `tasks` example passes an Objective-C baker to C++, which awaits it and returns it.
