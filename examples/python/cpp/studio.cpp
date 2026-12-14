@@ -292,6 +292,15 @@ std::string atelier::Studio::mail(std::string letter) {
     }
 }
 
+std::shared_ptr<atelier::Postman> atelier::Studio::forward(std::shared_ptr<Postman> postman) {
+    return postman;
+}
+
+// Awaits a postman passed as a reference. A Python postman runs its coroutine on the loop it was bound to, so the caller waits on another thread.
+std::string atelier::Studio::mailWith(std::shared_ptr<Postman> postman, std::string letter) {
+    return postman->post(std::move(letter)).get();
+}
+
 // Reports the status and message of a failed Python coroutine.
 std::string atelier::Studio::weigh(std::string parcel) {
     try {

@@ -62,6 +62,8 @@ interface Bakery +cpp {
     apply(transform: Transform, text: string): string;
     visit(taster: Taster): int32;
     serve(): int32;
+    served(baker: Baker): int32;
+    hand(baker: Baker): Baker;
     loaves(count: int32): Stream<Order>;
     crumbs(): Stream<int64>;
     crumbsStopped(): bool;

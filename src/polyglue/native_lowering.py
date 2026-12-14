@@ -46,6 +46,7 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
+ASYNC_REFERENCE_TARGETS = {"csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
 # Direct buffers cross on every target. A DataRef nested in a record crosses on the targets in RECORD_BUFFER_TARGETS (section 12).
 RECORD_BUFFER_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "swift"}
@@ -212,7 +213,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_{c_name}", captures_providers=True, callback=True)
 
         # C and C++ reference interfaces with async operations through an async proxy. A managed target references them when it only calls them, through the same call-only class that services return.
-        if isinstance(declaration.body, InterfaceBody) and (target in REFERENCE_TARGETS or not any(method.asynchronous for method in declaration.body.methods) or call_only_async_reference(declaration.body, target)):
+        if isinstance(declaration.body, InterfaceBody) and (target in REFERENCE_TARGETS or target in ASYNC_REFERENCE_TARGETS or not any(method.asynchronous for method in declaration.body.methods) or call_only_async_reference(declaration.body, target)):
             types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_{c_name}", captures_providers=True)
 
         if isinstance(declaration.body, EnumBody):

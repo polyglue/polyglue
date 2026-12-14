@@ -263,6 +263,8 @@ interface Ledger +cpp {
     static switchMethod(method: Method): Method;
     static methods(methods: list<Method>): list<Method>;
     static statement(count: int32): AmountPage;
+    static convertWith(exchange: Exchange, cents: int64): int64;
+    static forward(exchange: Exchange): Exchange;
     static countNames(page: Page<string>): int32;
     @csharp.name("Balance")
     static total(@csharp.name("entries") amounts: list<Amount>): int64;

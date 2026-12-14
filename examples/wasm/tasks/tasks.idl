@@ -39,6 +39,8 @@ interface PostOffice +cpp {
     fire(done: int32): bool;
     once(@ownership("one-shot") label: Label, text: string): string;
     serve(customer: Customer): int32;
+    dispatch(courier: Courier, parcel: Parcel): void;
+    forward(courier: Courier): Courier;
 }
 
 /// A clock that JavaScript implements. The IDL names its class, so the generated code creates it the first time C++ calls its service.

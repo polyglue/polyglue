@@ -148,6 +148,15 @@ enum StreamsCheck {
         verify(try sensor.sizes(feed: SwiftFeed(sensor: sensor)) == 5, "C++ reads buffers a Swift sequence produces")
         try ServiceRegistry.set(Pager.self, SwiftPager())
         verify(try sensor.awaited() == 1234, "C++ awaits the stream an async Swift operation returns")
+        let pager = SwiftPager()
+        verify(try sensor.paged(pager: pager, count: 3) == 123, "C++ awaits an async operation of a Swift pager passed as a reference")
+        var forwarded: [Int64] = []
+
+        for try await page in try await sensor.forward(pager: pager).pages(count: 2) {
+            forwarded.append(page)
+        }
+
+        verify(forwarded == [1, 2], "A Swift pager returned by C++ still answers its async operations")
     }
 
     static func feeding() throws {

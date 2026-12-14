@@ -150,6 +150,10 @@ int64_t CppBakery::stopEarly(std::shared_ptr<objc_tasks::Oven> oven) {
 }
 
 // Reads the stream an async Objective-C operation completes with, once it arrives.
+std::shared_ptr<objc_tasks::Baker> CppBakery::hand(std::shared_ptr<objc_tasks::Baker> baker) {
+    return baker;
+}
+
 int64_t CppBakery::batched() {
     auto batches = polyglue::ServiceRegistry::get<objc_tasks::Batcher>()->batches(3).get().subscribe();
     int64_t total = 0;
@@ -161,9 +165,12 @@ int64_t CppBakery::batched() {
     return total;
 }
 
-// The Objective-C baker completes on its own queue, and each failure it reports reaches C++ with its status.
 int32_t CppBakery::serve() {
-    const auto baker = polyglue::ServiceRegistry::get<objc_tasks::Baker>();
+    return served(polyglue::ServiceRegistry::get<objc_tasks::Baker>());
+}
+
+// The Objective-C baker completes on its own queue, and each failure it reports reaches C++ with its status. It comes from the service slot or as a reference.
+int32_t CppBakery::served(std::shared_ptr<objc_tasks::Baker> baker) {
     const objc_tasks::Order order{"a", 3};
 
     if (baker->bake(order).get() != 6 || baker->label(order).get() != "label a" || baker->maybe("x").get() != std::optional<std::string>("x?") || baker->maybe("none").get().has_value() || baker->ready(true).get()) {

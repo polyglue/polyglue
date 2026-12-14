@@ -303,7 +303,7 @@ public {{ "class" if inherited else "final class" }} {{ interface.cpp_name }}: {
 {% for op in interface.operations %}
 
 {% if op.async_contract %}
-{% set receiver = "provider" %}
+{% set proxy = false %}
 {{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}{% include "swift/async-consumer.swift.jinja" %}
 {% else %}
 {{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ call_method(op, "borrow", "public func " ~ (op.cpp_name | swift_id)) }}
@@ -386,33 +386,19 @@ package typealias polyglue_swift_{{ interface.c_name }}_Storage = PolyGlueSuppor
 {% for ancestor, op in swift_inherited(interface) %}
 {{ sync_thunk(interface, op, "polyglue_swift_" ~ interface.c_name ~ "_" ~ op.function) }}
 {% endfor %}
-package final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }}, {% if not interface.has_async %}PolyGlueSupport.ProviderBacked, {% endif %}Swift.Sendable {
-{% if interface.has_async %}
-    package let owner: polyglue_token
-    package let context: polyglue_token
-
-    package init(taking owner: polyglue_token, context: polyglue_token) {
-        self.owner = owner
-        self.context = context
-    }
-
-    deinit {
-        precondition(polyglue_provider_release(owner) == POLYGLUE_OK)
-    }
-{% else %}
+package final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }}, PolyGlueSupport.ProviderBacked, Swift.Sendable {
     package let provider: PolyGlueSupport.Provider
 
     package init(provider: PolyGlueSupport.Provider) {
         self.provider = provider
     }
-{% endif %}
 
 {% for op in interface.operations %}
 {% if op.async_contract %}
-{% set receiver = "owner" %}
+{% set proxy = true %}
 {% include "swift/async-consumer.swift.jinja" %}
 {% else %}
-{{ call_method(op, "owner" if interface.has_async else "borrow", "package func " ~ (op.cpp_name | swift_id)) }}
+{{ call_method(op, "borrow", "package func " ~ (op.cpp_name | swift_id)) }}
 {% endif %}
 
 {% endfor %}
@@ -442,12 +428,10 @@ package func polyglueBind(_ provider: any {{ interface.cpp_name }} & Swift.Senda
 
 // A proxy lends its own reference, and a Swift implementation gets a provider that lives until the call returns.
 package func polyglueLend(_ value: any {{ interface.cpp_name }} & Swift.Sendable) throws -> PolyGlueSupport.Provider {
-{% if not interface.has_async %}
     if let backed = value as? any PolyGlueSupport.ProviderBacked {
         return backed.provider
     }
 
-{% endif %}
 {% for descendant in descendants.get(interface.c_name, []) if descendant.implementable_in("swift") %}
     // A Swift implementation of a derived interface is bound as that interface, so its derived views reach the other language.
     if let derived = value as? any {{ descendant.cpp_name }} {
@@ -488,11 +472,7 @@ extension ServiceRegistry {
     /// The service reaches the current implementation at every call, so it can be obtained before any layer sets it.
     public static func get(_ type: (any {{ interface.cpp_name }}).Type) throws -> any {{ interface.cpp_name }} {
         let owner = try lookUp({{ interface.c_name }}_service_key())
-{% if interface.has_async %}
-        return polyglue_swift_{{ interface.c_name }}_Proxy(taking: owner, context: try context())
-{% else %}
         return polyglue_swift_{{ interface.c_name }}_Proxy(provider: PolyGlueSupport.Provider(taking: owner))
-{% endif %}
     }
 
     public static func clear(_ type: (any {{ interface.cpp_name }}).Type) throws {

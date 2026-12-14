@@ -164,6 +164,9 @@ public static class Program
         await exchange.RefreshAsync();
         Expect.True(CSharpExchange.Refreshes == 1, "An async C# implementation without a result runs once");
         Expect.True(await exchange.ConvertAsync(21) == 42, "An async C# implementation returns a number");
+        var own = new CSharpExchange();
+        Expect.True(await Task.Run(() => Ledger.ConvertWith(own, 5)) == 10, "C++ awaits an async C# implementation passed as a reference");
+        Expect.True(await Ledger.Forward(own).ConvertAsync(4) == 8, "A C# implementation returned by C++ still answers its async operations");
         var scanned = await exchange.ScanAsync(PolyGlueData.Copy([1, 2, 3]));
         Expect.True(scanned.ToArray().SequenceEqual((byte[])[3]), "An async C# implementation receives and returns shared bytes");
         scanned.Dispose();

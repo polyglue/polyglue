@@ -620,7 +620,6 @@ The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, 
 
 - Async `static` operations.
 - Interface references inside the values of async operations. An async operation takes and returns an interface reference only directly.
-- References to an interface with async operations that C# implements. An interface C# only calls crosses as a reference.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
 - Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.
 - Instances of a generic record defined in another module.

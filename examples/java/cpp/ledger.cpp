@@ -73,6 +73,16 @@ std::int32_t app::ledger::Checks::verifyClock() {
     return later - now == std::chrono::microseconds(1500) ? 1 : 0;
 }
 
+// C++ awaits an async operation of a Java clock passed to it as a reference.
+std::chrono::nanoseconds app::ledger::Checks::delay(std::shared_ptr<Clock> clock, std::chrono::nanoseconds by) {
+    const auto now = clock->now();
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(clock->later(by).get() - now);
+}
+
+std::shared_ptr<app::ledger::Clock> app::ledger::Checks::relay(std::shared_ptr<Clock> clock) {
+    return clock;
+}
+
 // Awaits the stream an async Java operation returns, then adds its ticks in order.
 std::int64_t app::ledger::Checks::ticked() {
     auto ticks = polyglue::ServiceRegistry::get<Clock>()->ticks(4).get().subscribe();

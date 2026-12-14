@@ -363,7 +363,6 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - `WeakRef`.
 - Java implementations and callbacks that receive buffers, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
 - Java implementations of async operations that take a `CancellationToken`, because their own future already observes cancellation.
-- References to interfaces with async operations that Java implements. An interface Java only calls crosses as a reference.
 - Async `static` operations.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.

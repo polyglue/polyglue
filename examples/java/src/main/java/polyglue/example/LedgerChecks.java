@@ -459,6 +459,10 @@ public final class LedgerChecks {
         ServiceRegistry.clear(Clock.class);
         check(status(Checks::verifyClock) == PolyGlueStatus.MissingService && JavaClock.created() == 1, "A cleared slot is not filled again");
 
+        JavaClock clock = new JavaClock();
+        check(Checks.delay(clock, Duration.ofMillis(2)).equals(Duration.ofMillis(2)), "C++ awaits an async operation of a Java clock passed as a reference");
+        check(Checks.relay(clock).later(Duration.ofSeconds(1)).get(5, TimeUnit.SECONDS).equals(clock.now().plusSeconds(1)), "A Java clock returned by C++ still answers its async operations");
+
         // An observer runs once at once and after every set, notify and clear of its slot, until it is closed.
         java.util.concurrent.atomic.AtomicInteger changes = new java.util.concurrent.atomic.AtomicInteger();
         polyglue.support.ServiceChanges observation = ServiceRegistry.observe(Triage.class, changes::incrementAndGet);

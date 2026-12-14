@@ -30,6 +30,8 @@ interface Sensor +cpp {
     relayed(feed: Feed): string;
     sizes(feed: Feed): int64;
     awaited(): int64;
+    paged(pager: Pager, count: int32): int64;
+    forward(pager: Pager): Pager;
 }
 
 /// Implemented in Swift, so C++ reads Swift sequences as streams.

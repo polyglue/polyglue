@@ -126,6 +126,8 @@ interface Checks +cpp {
     static ticked(): int64;
     static verifyNotifier(notifier: Notifier): int32;
     static verifyRoster(roster: Roster): int32;
+    static delay(clock: Clock, by: duration): duration;
+    static relay(clock: Clock): Clock;
 }
 
 /// Java implements the roster, and C++ hands it a list of C++ ledgers to put in order.

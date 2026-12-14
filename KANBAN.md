@@ -5727,6 +5727,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Swift passes and receives references to an interface with async operations that it implements, as direct arguments and results. The Swift `streams` example passes a Swift pager to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Swift passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, with arena conversions for records, lists and optionals that hold them. Every target also passes lists of dates, timestamps, durations, uuid values, sets and maps. The `timeline` example checks both.
 
 #### Description
@@ -5754,6 +5755,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Objective-C passes and receives references to an interface with async operations that it implements, as direct arguments and results. The Objective-C `tasks` example passes an Objective-C baker to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Objective-C passes `Result` values as parameters, record fields, list elements and optional payloads in both call directions, and rejects a list element of another class. The Objective-C timeline example checks them from Objective-C and from Swift through the imported module.
 - **Progress:** 2026-12-14: Objective-C reads streams from synchronous and async operations as `PolyGlueObjcStream`, with `nextWithCompletion:` that Swift imports as `next() async throws`, `cancel`, boxed scalar items, `NSNull` for absent optional items and interface items. The `tasks` example checks a whole stream, a failed one, early cancellation, interface items, optional items, an async result and the Swift import. Objective-C implementations produce streams from producer blocks, directly or through the completion block of an async operation, which the `Batcher` of the `tasks` example checks. Since 2026-12-14 Objective-C completes async operations with streams and generates optional and `bytes` constants as nullable objects and `NSData`, checked by the `tasks` and `catalog` examples.
 
@@ -5778,6 +5780,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Kotlin passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `shelter` example passes a Kotlin groomer to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Kotlin passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, and lists of dates, timestamps, durations, uuid values, sets and maps. The `shelter` example checks both on the desktop JVM.
 
 #### Description
@@ -5805,6 +5808,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Java passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `java` example passes a Java clock to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Java passes a whole list of interface references as an argument or result in both call directions. The `java` example checks Java notifiers in a C++ list, C++ ledgers in a Java list and a Java implementation that receives and returns them.
 - **Progress:** 2026-12-14: Java passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, and lists of dates, timestamps, durations, uuid values, sets and maps. The `java` example checks both on the desktop JVM.
 
@@ -5875,6 +5879,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: JavaScript and TypeScript passes and receives references to an interface with async operations that it implements, as direct arguments and results. The WASM `tasks` example passes a JavaScript courier to C++, which awaits it and returns it.
 
 #### Description
 
@@ -5902,6 +5907,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Python passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `atelier` example passes a Python postman, lent on the running event loop, to C++, which awaits it and returns it.
 
 #### Description
 
@@ -5943,6 +5949,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: C# passes and receives references to an interface with async operations that it implements, as direct arguments and results. The C# example passes a C# exchange to C++, which awaits it and returns it.
 - **Finished:** 2026-12-08
 
 #### Description

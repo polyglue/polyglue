@@ -97,11 +97,6 @@ def test_buffers_the_managed_target_cannot_carry_yet_fail_before_output(tmp_path
 
 
 def test_swift_references_an_async_interface_it_only_calls(tmp_path):
-    source = "interface Client +cpp { static create(): Client; async fetch(): int32; }\ninterface Agent { async run(): int32; }\ninterface Holder +cpp { agent(): Agent; }"
-
-    with pytest.raises(SemanticError, match="Native type is not implemented: Agent"):
-        generate(tmp_path, "swift", source)
-
     swift = (generate(tmp_path, "swift", "interface Client +cpp { static create(): Client; async fetch(): int32; }") / "shop.swift").read_text(encoding="utf-8")
     assert "public static func create() throws -> Client {" in swift
     assert "public func fetch() async throws -> Swift.Int32 {" in swift

@@ -163,7 +163,12 @@ class CppSensor final : public app::telemetry::Sensor {
 
     // Awaits the stream an async Swift operation returns, then adds its numbers in order.
     std::int64_t awaited() override {
-        auto subscription = polyglue::ServiceRegistry::get<app::telemetry::Pager>()->pages(4).get().subscribe();
+        return paged(polyglue::ServiceRegistry::get<app::telemetry::Pager>(), 4);
+    }
+
+    // Awaits the stream of a Swift pager passed as a reference, then adds its numbers in order.
+    std::int64_t paged(std::shared_ptr<app::telemetry::Pager> pager, std::int32_t count) override {
+        auto subscription = pager->pages(count).get().subscribe();
         std::int64_t total = 0;
 
         for (;;) {
@@ -176,6 +181,10 @@ class CppSensor final : public app::telemetry::Sensor {
 
             total = total * 10 + *number;
         }
+    }
+
+    std::shared_ptr<app::telemetry::Pager> forward(std::shared_ptr<app::telemetry::Pager> pager) override {
+        return pager;
     }
 
     // Reads the probes a Swift feed relays and joins their names.

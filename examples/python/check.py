@@ -58,6 +58,7 @@ from atelier.api import (
 )
 from atelier_app import PythonPrinter
 from atelier_courier import PythonCourier
+from atelier_postman import PythonPostman
 from atelier_potter import PythonPotter
 from framing.api import Frame, Hanger, Mat, Tone
 from polyglue_support.cancellation_source import CancellationSource
@@ -411,6 +412,9 @@ class AtelierChecks:
     async def posted() -> None:
         Check.require(await ServiceRegistry.get(Postman).post("note") == "note posted", "The first call from the event loop thread creates the named implementation")
         Check.require(await asyncio.to_thread(Studio.mail, "card") == "card posted", "C++ awaits the coroutines of a named Python implementation from another thread")
+        forwarded = Studio.forward(PythonPostman())
+        Check.require(await forwarded.post("memo") == "memo posted", "A Python implementation with async operations returns from C++ bound to the running loop")
+        Check.require(await asyncio.to_thread(Studio.mail_with, forwarded, "parcel") == "parcel posted", "C++ awaits a Python implementation passed as a reference from another thread")
 
     @staticmethod
     async def awaited(gallery: Gallery) -> None:

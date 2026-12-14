@@ -121,6 +121,15 @@ std::vector<app::ledger::Method> app::ledger::Ledger::methods(std::vector<Method
 }
 
 // Lists the first amounts of a statement, so a named generic instance crosses from C++.
+// C++ awaits an async operation of a C# exchange passed to it as a reference.
+int64_t app::ledger::Ledger::convertWith(std::shared_ptr<Exchange> exchange, int64_t cents) {
+    return exchange->convert(cents).get();
+}
+
+std::shared_ptr<app::ledger::Exchange> app::ledger::Ledger::forward(std::shared_ptr<Exchange> exchange) {
+    return exchange;
+}
+
 app::ledger::AmountPage app::ledger::Ledger::statement(int32_t count) {
     AmountPage page{{}, count * 10};
 

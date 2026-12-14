@@ -27,9 +27,9 @@ def test_cpp_references_interfaces_with_async_operations_through_an_async_proxy(
     assert "polyglue_token lead;" in header
 
 
-def test_managed_targets_keep_rejecting_references_to_async_interfaces(tmp_path):
+def test_dart_keeps_rejecting_references_to_async_interfaces_it_implements(tmp_path):
     with pytest.raises(SemanticError, match="Native type is not implemented: Worker"):
-        Compiler.from_file(module(tmp_path / "crew", "kotlin: {}")).validate("kotlin")
+        Compiler.from_file(module(tmp_path / "crew", "dart: {}")).validate("dart")
 
 
 CLIENT = "interface Client +cpp { static create(): Client; async fetch(): int32; }\n"

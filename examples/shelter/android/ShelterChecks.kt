@@ -74,6 +74,9 @@ internal object ShelterChecks {
         check(Setup.brushed() == "[brush 0][brush 1][brush 2]")
         ServiceRegistry.clear(Groomer::class)
         check(status { Setup.verifyGroomer() } == PolyGlueStatus.MissingService && KotlinGroomer.created.get() == 1)
+        val groomer = KotlinGroomer()
+        check(Setup.groomWith(groomer, "fido") == "groomed fido")
+        check(runBlocking { Setup.relay(groomer).groom("max") } == "groomed max")
     }
 
     // A constructor that throws fails the first call with its message, and later calls say that a failed creation is not retried.

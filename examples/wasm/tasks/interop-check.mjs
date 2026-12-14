@@ -100,6 +100,15 @@ async function verifyCourier(api, services, postOffice) {
     }
 }
 
+// A JavaScript courier passed as a reference runs its async operations for C++, and the same courier returned by C++ still answers them.
+async function verifyCourierReference(api, postOffice) {
+    const courier = { deliver: async (parcel) => `${parcel.name} by hand`, check: async () => undefined };
+    postOffice.dispatch(courier, new api.Parcel("note", 1));
+    await turn();
+    check(postOffice.collect() === "note by hand", "C++ awaits a JavaScript courier passed as a reference");
+    check((await postOffice.forward(courier).deliver(new api.Parcel("card", 1))) === "card by hand", "A JavaScript courier returned by C++ still answers its async operations");
+}
+
 // JavaScript functions are callbacks for C++, and C++ callbacks reach a JavaScript implementation as functions with their declared lifetimes.
 function verifyCallbacks(api, postOffice) {
     const steps = [];
@@ -166,6 +175,7 @@ export async function verifyInterop(api) {
     const postOffice = api.PostOffice.shared();
     await verifyAsync(api, postOffice);
     await verifyCourier(api, api.ServiceRegistry, postOffice);
+    await verifyCourierReference(api, postOffice);
     verifyCallbacks(api, postOffice);
     await verifyFactories(api);
 }

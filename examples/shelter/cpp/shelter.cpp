@@ -1,5 +1,7 @@
 #include <memory>
 #include <polyglue/service-registry.hpp>
+#include <string>
+#include <utility>
 
 #include "cpp-shelter.hpp"
 
@@ -32,6 +34,15 @@ std::int32_t app::shelter::Clinic::opened() {
 std::int32_t app::shelter::Setup::verifyGroomer() {
     const auto groomer = polyglue::ServiceRegistry::get<Groomer>();
     return groomer->groom("rex").get() == "groomed rex" ? 1 : 0;
+}
+
+// C++ awaits an async operation of a Kotlin groomer passed to it as a reference.
+std::string app::shelter::Setup::groomWith(std::shared_ptr<Groomer> groomer, std::string name) {
+    return groomer->groom(std::move(name)).get();
+}
+
+std::shared_ptr<app::shelter::Groomer> app::shelter::Setup::relay(std::shared_ptr<Groomer> groomer) {
+    return groomer;
 }
 
 // Awaits the stream an async Kotlin operation returns, then reads its brushes in order.

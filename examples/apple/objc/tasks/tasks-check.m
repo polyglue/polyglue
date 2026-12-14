@@ -290,7 +290,24 @@ int main(void) {
         CHECK([TasksBakerService set:[[ObjcBaker alloc] init] error:&error]);
         int32_t served = 0;
         CHECK([bakery serveWithResult:&served error:&error] && served == 7);
-        CHECK([TasksBakerService clearWithError:&error] && [TasksBakeryService clearWithError:&error]);
+        CHECK([TasksBakerService clearWithError:&error]);
+
+        // C++ awaits a baker passed as a reference, and a baker it hands back still completes its async operations.
+        ObjcBaker *baker = [[ObjcBaker alloc] init];
+        CHECK([bakery served:baker result:&served error:&error] && served == 7);
+        id<TasksBaker> handed = [bakery hand:baker error:&error];
+        CHECK(handed != nil);
+        __block int32_t baked = 0;
+        await(^(dispatch_semaphore_t done) {
+          [handed bake:[[TasksOrder alloc] initWithName:@"b" size:5]
+              completion:^(int32_t result, NSError *failure) {
+                CHECK(failure == nil);
+                baked = result;
+                dispatch_semaphore_signal(done);
+              }];
+        });
+        CHECK(baked == 10);
+        CHECK([TasksBakeryService clearWithError:&error]);
         printf("Objective-C async, callbacks and streams passed\n");
     }
 

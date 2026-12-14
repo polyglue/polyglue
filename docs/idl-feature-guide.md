@@ -1694,6 +1694,85 @@ ServiceRegistry.Set<DeliveryEstimator>(new CSharpDeliveryEstimator());
 
 The token is cancelled when the caller cancels the call.
 
+### 🤝 Pass Your Own Implementation
+
+You can also hand your implementation straight to C++ as an argument, without a service slot. C++ awaits its async operations, and when C++ returns the reference, your language calls it again. Every language does this except Dart.
+
+📄 **IDL · Describe a Tracker That Takes an Estimator**
+
+```idl
+interface Tracker +cpp {
+    static track(estimator: DeliveryEstimator): string;
+    static hold(estimator: DeliveryEstimator): DeliveryEstimator;
+}
+```
+
+🟦 **C++ · Await the Estimator It Receives**
+
+```cpp
+std::string shop::Tracker::track(std::shared_ptr<DeliveryEstimator> estimator) {
+    return "Arrives " + estimator->estimate().get();
+}
+
+std::shared_ptr<shop::DeliveryEstimator> shop::Tracker::hold(std::shared_ptr<DeliveryEstimator> estimator) {
+    return estimator;
+}
+```
+
+🍎 **Swift · Pass the Estimator**
+
+```swift
+let tracked = try Tracker.track(estimator: SwiftDeliveryEstimator())
+let held = try await Tracker.hold(estimator: SwiftDeliveryEstimator()).estimate()
+```
+
+🅾️ **Objective-C · Pass the Estimator**
+
+```objc
+NSString *tracked = [ShopTracker track:[[ObjcDeliveryEstimator alloc] init] error:&error];
+id<ShopDeliveryEstimator> held = [ShopTracker hold:[[ObjcDeliveryEstimator alloc] init] error:&error];
+```
+
+🤖 **Kotlin · Pass the Estimator**
+
+```kotlin
+val tracked = Tracker.track(KotlinDeliveryEstimator())
+val held = Tracker.hold(KotlinDeliveryEstimator()).estimate()
+```
+
+☕ **Java · Pass the Estimator**
+
+```java
+String tracked = Tracker.track(new JavaDeliveryEstimator());
+String held = Tracker.hold(new JavaDeliveryEstimator()).estimate().get();
+```
+
+🟨 **TypeScript · Pass the Estimator**
+
+```ts
+const held = await Tracker.hold({ estimate: async () => "Tomorrow" }).estimate();
+```
+
+On the web, C++ cannot block while JavaScript runs, so it keeps the future of an operation it starts and reads it after JavaScript has run, as the [JS/TS guide](languages/javascript.md) shows.
+
+🐍 **Python · Pass the Estimator**
+
+```python
+async def main() -> None:
+    held = Tracker.hold(PythonDeliveryEstimator())
+    answer = await held.estimate()
+    tracked = await asyncio.to_thread(Tracker.track, held)
+```
+
+Lend a Python implementation inside a running event loop, which then runs its coroutines. C++ waits for them, so call `track` from another thread and keep the loop free.
+
+🟪 **C# · Pass the Estimator**
+
+```csharp
+var tracked = Tracker.Track(new CSharpDeliveryEstimator());
+var held = await Tracker.Hold(new CSharpDeliveryEstimator()).EstimateAsync();
+```
+
 ## 🚨 Errors
 
 A failure in another language arrives as your language's own error, with a typed status and a safe message.

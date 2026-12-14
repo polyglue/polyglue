@@ -59,6 +59,16 @@ class CppPostOffice final : public PostOffice::Provider {
         storedCheck.emplace(courier->check(code));
     }
 
+    // A courier passed as a reference stays with the post office until its delivery is collected.
+    void dispatch(std::shared_ptr<Courier> courier, Parcel parcel) override {
+        storedDelivery.emplace(courier->deliver(std::move(parcel)));
+        storedCourier = std::move(courier);
+    }
+
+    std::shared_ptr<Courier> forward(std::shared_ptr<Courier> courier) override {
+        return courier;
+    }
+
     std::string collect() override {
         if (!storedDelivery || !storedDelivery->await_ready()) {
             throw polyglue::RuntimeError(polyglue::Status::NotReady);
@@ -66,6 +76,7 @@ class CppPostOffice final : public PostOffice::Provider {
 
         auto delivery = std::move(*storedDelivery);
         storedDelivery.reset();
+        storedCourier.reset();
         return delivery.get();
     }
 
@@ -132,6 +143,7 @@ class CppPostOffice final : public PostOffice::Provider {
     std::vector<std::pair<int32_t, polyglue::Completion<int32_t>>> storedPending;
     std::optional<polyglue::Future<std::string>> storedDelivery;
     std::optional<polyglue::Future<void>> storedCheck;
+    std::shared_ptr<Courier> storedCourier;
     Progress storedProgress;
     static inline std::atomic<int32_t> storedOpened{0};
 };

@@ -37,6 +37,8 @@ class CppBakery final : public objc_tasks::Bakery::Provider {
     std::string apply(objc_tasks::Transform transform, std::string text) override;
     int32_t visit(std::shared_ptr<objc_tasks::Taster> taster) override;
     int32_t serve() override;
+    int32_t served(std::shared_ptr<objc_tasks::Baker> baker) override;
+    std::shared_ptr<objc_tasks::Baker> hand(std::shared_ptr<objc_tasks::Baker> baker) override;
     Loaves loaves(int32_t count) override;
     Crumbs crumbs() override;
     bool crumbsStopped() override;
