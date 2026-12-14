@@ -12,7 +12,10 @@ final class DartWalker implements Walker {
   }
 
   @override
-  Stream<Walk> routes() => Stream<Walk>.fromIterable([Walk('rex', 10, ['park', 'lake']), Walk('bo', 5, const [])]);
+  Stream<Walk> routes() => Stream<Walk>.fromIterable([
+    Walk('rex', 10, ['park', 'lake']),
+    Walk('bo', 5, const []),
+  ]);
 
   @override
   Stream<int> failing() async* {
