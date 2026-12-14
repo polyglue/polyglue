@@ -53,8 +53,27 @@ record Verdict {
     pending: optional<Result<void, Person>>;
 }
 
+/// A guest that C++ makes, which Swift receives inside variant cases.
+interface Guest +cpp {
+    name(): string;
+}
+
+/// A pass ties a guest to a seat.
+record Pass {
+    guest: Guest;
+    seat: int32;
+}
+
+/// An entry is open, invites a guest or holds a pass, so variant cases that hold interface references cross.
+variant Entry {
+    Open;
+    Invited: Guest;
+    Seated: Pass;
+}
+
 interface Attendee +cpp +swift {
     heard(reply: Reply, day: date): int32;
+    seat(entry: Entry): Entry;
     plan(agenda: Agenda): Agenda;
     judge(verdict: Verdict, done: Result<void, Person>): Verdict;
 }
@@ -76,6 +95,9 @@ interface Timeline +cpp {
     pick(score: optional<Result<int32, Mood>>): optional<Result<int32, Mood>>;
     settle(done: Result<void, Person>): string;
     ask(attendee: Attendee, verdict: Verdict): Verdict;
+    invite(name: string): Guest;
+    admit(entry: Entry): Entry;
+    usher(attendee: Attendee): string;
 }
 
 interface Planner +cpp {

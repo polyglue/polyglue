@@ -11,6 +11,7 @@
 #include <variant>
 #include <vector>
 
+#include "cpp-guest.hpp"
 #include "timeline.hpp"
 
 namespace app::timeline {
@@ -78,6 +79,30 @@ class CppTimeline final : public Timeline {
         }
 
         return replies.front();
+    }
+
+    std::shared_ptr<Guest> invite(std::string name) override {
+        return std::make_shared<CppGuest>(std::move(name));
+    }
+
+    // Seats an invited guest and invites the guest of a pass, so variant cases carry references both ways.
+    Entry admit(Entry entry) override {
+        if (const auto* invited = std::get_if<Entry::Invited>(&entry.value)) {
+            return Entry{Entry::Seated{Pass{invited->value, 7}}};
+        }
+
+        if (const auto* seated = std::get_if<Entry::Seated>(&entry.value)) {
+            return Entry{Entry::Invited{seated->value.guest}};
+        }
+
+        return Entry{Entry::Invited{std::make_shared<CppGuest>("Bia")}};
+    }
+
+    // Hands a Swift attendee an invited C++ guest and names the guest and seat of the pass it returns.
+    std::string usher(std::shared_ptr<Attendee> attendee) override {
+        const auto seated = attendee->seat(Entry{Entry::Invited{std::make_shared<CppGuest>("Rui")}});
+        const auto* pass = std::get_if<Entry::Seated>(&seated.value);
+        return pass == nullptr ? "" : pass->value.guest->name() + ":" + std::to_string(pass->value.seat);
     }
 
     int32_t notify(std::shared_ptr<Attendee> attendee, Reply reply) override {

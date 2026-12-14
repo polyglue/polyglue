@@ -20,6 +20,15 @@ final class SwiftAttendee: Attendee, Sendable {
         Verdict(points: verdict.points, note: verdict.note, history: verdict.history, pending: done)
     }
 
+    // An invited guest gets seat 3, and any other entry stays open.
+    func seat(entry: Entry) throws -> Entry {
+        guard case .invited(let guest) = entry else {
+            return .open
+        }
+
+        return .seated(Pass(guest: guest, seat: 3))
+    }
+
     func plan(agenda: Agenda) throws -> Agenda {
         Agenda(days: agenda.days.reversed(), starts: agenda.starts.reversed(), lengths: agenda.lengths.reversed(), ids: agenda.ids.reversed(), groups: agenda.groups.reversed(), tables: agenda.tables.reversed())
     }
@@ -172,6 +181,16 @@ struct TimelineCheck {
         let leapDay = try PolyGlueDate(year: 2024, month: 2, day: 29)
         precondition(age == 42 && nobody == -1)
         precondition(attendee.heardDays.withLock { $0 } == [leapDay, leapDay])
+
+        let seated = try timeline.admit(entry: .invited(try timeline.invite(name: "Ana")))
+        guard case .seated(let pass) = seated, pass.seat == 7, try pass.guest.name() == "Ana" else {
+            preconditionFailure("A variant case holds a record with a C++ reference")
+        }
+        guard case .invited(let guest) = try timeline.admit(entry: seated), try guest.name() == "Ana", case .invited(let made) = try timeline.admit(entry: .open), try made.name() == "Bia" else {
+            preconditionFailure("Variant cases with references cross both ways")
+        }
+        let ushered = try timeline.usher(attendee: attendee)
+        precondition(ushered == "Rui:3")
     }
 
     static func isCount(_ reply: Reply, _ expected: Int32) -> Bool {

@@ -5727,6 +5727,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Swift passes variant cases that hold an interface reference or a record that holds one, in both directions. The `timeline` example admits an invited guest and a seated pass through C++ and a Swift attendee.
 - **Progress:** 2026-12-14: Swift passes and receives references to an interface with async operations that it implements, as direct arguments and results. The Swift `streams` example passes a Swift pager to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Swift passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, with arena conversions for records, lists and optionals that hold them. Every target also passes lists of dates, timestamps, durations, uuid values, sets and maps. The `timeline` example checks both.
 
