@@ -31,8 +31,8 @@ internal class KotlinWalker : Walker {
         throw PolyGlueRuntimeError(PolyGlueStatus.InvalidState)
     }
 
-    // A Kotlin dog and a resident C++ admits, so references to both kinds of object cross the stream.
-    override fun residents(): Flow<Resident> = flowOf(KotlinDog("kotlin rex"), Shelter.create().admit("cpp tag", false))
+    // A Kotlin resident and one C++ admits, so references to both kinds of object cross the stream.
+    override fun residents(): Flow<Resident> = flowOf(KotlinResident("kotlin rex"), Shelter.create().admit("cpp tag", false))
 
     override fun photos(): Flow<PolyGlueData> = flowOf(PolyGlueData.copyOf(byteArrayOf(1, 2)), PolyGlueData.copyOf(byteArrayOf(3, 4, 5)))
 
