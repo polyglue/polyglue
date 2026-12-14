@@ -61,6 +61,16 @@ public final class PolyGlueData {
         return output[0];
     }
 
+    /** Copies the bytes into the storage. Bytes past the end fail with an invalid argument, and bytes another owner also holds are read-only and fail with an invalid state. */
+    public void write(byte[] bytes) {
+        write(bytes, 0);
+    }
+
+    /** Copies the bytes into the storage at an offset. Bytes past the end fail with an invalid argument, and bytes another owner also holds are read-only and fail with an invalid state. */
+    public void write(byte[] bytes, long offset) {
+        PolyGlueRuntimeError.check(nativeWrite(borrow(), offset, bytes));
+    }
+
     /** Releases this reference at once. A second call does nothing, and a later use fails with a stale handle. The storage lives on while a slice or native code still refers to it. */
     public void release() {
         storedHandle.release();
@@ -74,6 +84,24 @@ public final class PolyGlueData {
     /** Adopts an owner token that native code transferred, such as a DataRef result. */
     public static PolyGlueData adopt(long[] words, int offset) {
         return new PolyGlueData(new PolyGlueHandle(Arrays.copyOfRange(words, offset, offset + 4), PolyGlueData::nativeRelease));
+    }
+
+    /** A new owner token for a native caller, which owns it from then on, so this reference stays usable. */
+    public long[] transfer() {
+        long[] output = new long[4];
+        PolyGlueRuntimeError.check(nativeRetain(borrow(), output));
+        return output;
+    }
+
+    /** Borrows a view native code lent a Java implementation. The view ends when the call returns, so a later use fails with a stale handle. */
+    public static PolyGlueData borrowed(long[] words, int offset) {
+        return new PolyGlueData(new PolyGlueHandle(Arrays.copyOfRange(words, offset, offset + 4), null));
+    }
+
+    /** Retains a DataRef native code lent a Java implementation, so the implementation may keep it after its call. */
+    public static PolyGlueData retained(long[] words, int offset) {
+        long[] lent = Arrays.copyOfRange(words, offset, offset + 4);
+        return owning(owner -> nativeRetain(lent, owner));
     }
 
     private static PolyGlueData owning(ToIntFunction<long[]> create) {
@@ -91,6 +119,10 @@ public final class PolyGlueData {
     private static native int nativeSlice(long[] owner, long offset, long length, long[] output);
 
     private static native int nativeRead(long[] owner, byte[][] output);
+
+    private static native int nativeWrite(long[] owner, long offset, byte[] bytes);
+
+    private static native int nativeRetain(long[] owner, long[] output);
 
     private static native int nativeRelease(long[] owner);
 }

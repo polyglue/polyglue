@@ -29,12 +29,25 @@ public class PolyGlueData private constructor(private val handle: PolyGlueHandle
         return output[0] ?: throw PolyGlueRuntimeError(PolyGlueStatus.InternalError)
     }
 
+    /** Copies the bytes into the storage at an offset. Bytes past the end fail with an invalid argument, and bytes another owner also holds are read-only and fail with an invalid state. */
+    @JvmOverloads
+    public fun write(bytes: ByteArray, offset: Long = 0) {
+        PolyGlueRuntimeError.check(nativeWrite(borrow(), offset, bytes))
+    }
+
     /** Releases this reference at once. A second call does nothing, and a later use fails with a stale handle. The storage lives on while a slice or native code still refers to it. */
     public fun release() {
         handle.release()
     }
 
     internal fun borrow(): LongArray = handle.borrow()
+
+    // A new owner token for a native caller, which owns it from then on, so this reference stays usable.
+    internal fun transfer(): LongArray {
+        val output = LongArray(4)
+        PolyGlueRuntimeError.check(nativeRetain(borrow(), output))
+        return output
+    }
 
     public companion object {
         /** New zero-filled storage of the given size, owned by the process runtime. */
@@ -57,6 +70,12 @@ public class PolyGlueData private constructor(private val handle: PolyGlueHandle
         // Adopts an owner token that native code transferred, such as a DataRef result.
         internal fun adopt(words: LongArray, offset: Int): PolyGlueData = PolyGlueData(PolyGlueHandle(words.copyOfRange(offset, offset + 4), ::nativeRelease))
 
+        // Borrows a view native code lent a JVM implementation. The view ends when the call returns, so a later use fails with a stale handle.
+        internal fun borrowed(words: LongArray, offset: Int): PolyGlueData = PolyGlueData(PolyGlueHandle(words.copyOfRange(offset, offset + 4), null))
+
+        // Retains a DataRef native code lent a JVM implementation, so the implementation may keep it after its call.
+        internal fun retained(words: LongArray, offset: Int): PolyGlueData = owning { owner -> nativeRetain(words.copyOfRange(offset, offset + 4), owner) }
+
         private fun owning(create: (LongArray) -> Int): PolyGlueData = PolyGlueData(PolyGlueHandle.acquire(::nativeRelease, create))
 
         @JvmStatic
@@ -76,6 +95,12 @@ public class PolyGlueData private constructor(private val handle: PolyGlueHandle
 
         @JvmStatic
         private external fun nativeRead(owner: LongArray, output: Array<ByteArray?>): Int
+
+        @JvmStatic
+        private external fun nativeWrite(owner: LongArray, offset: Long, bytes: ByteArray): Int
+
+        @JvmStatic
+        private external fun nativeRetain(owner: LongArray, output: LongArray): Int
 
         @JvmStatic
         private external fun nativeRelease(owner: LongArray): Int

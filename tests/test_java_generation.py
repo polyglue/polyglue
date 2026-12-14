@@ -355,5 +355,11 @@ def test_java_generates_buffers(tmp_path):
     assert "polyglueExchange.held().add(photo);" in darkroom and "polyglue.support.Values.writeReference(polyglue.support.Values.require(photo).borrow(), polyglueInput, 0);" in darkroom
     assert "polyglue.support.PolyGlueData.adopt(" in darkroom and "polyglue.support.PolyGlueData.adopt(" in codecs
 
-    with pytest.raises(SemanticError, match="Java implementations of operations with buffers are not implemented: Darkroom"):
-        generate(tmp_path / "implemented", "interface Darkroom +java { checksum(photo: DataView): uint32; }")
+    implemented, _ = generate(tmp_path / "retoucher", "interface Retoucher +java { pin(photo: DataRef): void; print(size: int32): DataRef; }")
+    retoucher = (implemented / "java/app/ledger/RetoucherBinding.java").read_text(encoding="utf-8")
+
+    assert "final polyglue.support.PolyGlueData photo = polyglue.support.PolyGlueData.retained(polyglueInput, 0);" in retoucher
+    assert "System.arraycopy(polyglue.support.Values.require(polyglueValue).transfer(), 0, polyglueOutput, 0, 4);" in retoucher
+
+    with pytest.raises(SemanticError, match="A Java implementation receives a buffer only directly, and Darkroom nests one in another value"):
+        generate(tmp_path / "implemented", "record Snapshot { photo: DataRef; } interface Darkroom +java { measure(snapshot: Snapshot): int64; }")

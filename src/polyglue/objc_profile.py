@@ -90,6 +90,9 @@ class ObjcProfile:
             if buffered and (interface.callback or (interface.cpp_name not in self.call_only and any(operation.async_contract for operation in buffered))):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C blocks and async implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
 
+            if interface.cpp_name not in self.call_only and any(item.captures_buffers and not item.buffer for operation in buffered for item in (operation.result, *(argument.type for argument in operation.arguments))):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"An Objective-C implementation receives a buffer only directly, and {interface.cpp_name} nests one in another value", span)
+
         if any(value.captures_buffers for value in (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)):
             raise SemanticError("NATIVE_UNSUPPORTED", "Objective-C optionals, results and collections that hold a DataRef are not implemented", span)
 

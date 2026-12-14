@@ -498,6 +498,10 @@ class JavaProfile(KotlinProfile):
     def parameters(self, operation_arguments: tuple) -> str:
         return ", ".join(f"{self.type(argument.type)} {argument.cpp_name}" for argument in operation_arguments)
 
+    @staticmethod
+    def transfer_data(value: str, words: str, offset: str | int) -> str:
+        return f"System.arraycopy(polyglue.support.Values.require({value}).transfer(), 0, {words}, {offset}, 4);"
+
     def arguments(self, operation_arguments: tuple) -> str:
         return ", ".join(argument.cpp_name for argument in operation_arguments)
 

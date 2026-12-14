@@ -43,7 +43,39 @@ class Data {
         return status == Status::Ok ? target.status : status;
     }
 
+    // Copies the elements of a ByteArray into the shared bytes at an offset under a write lease. Bytes past the end fail instead of being cut.
+    static Status write(JNIEnv* env, abi::Token owner, jlong offset, jbyteArray bytes) noexcept {
+        if (bytes == nullptr || offset < 0) {
+            return Status::InvalidArgument;
+        }
+
+        Source source{env, bytes, static_cast<std::uint64_t>(offset)};
+        const auto status = static_cast<Status>(polyglue_data_write(owner, Data::store, &source));
+        return status == Status::Ok ? source.status : status;
+    }
+
    private:
+    struct Source {
+        JNIEnv* env;
+        jbyteArray bytes;
+        std::uint64_t offset;
+        Status status = Status::Ok;
+    };
+
+    static abi::Status POLYGLUE_CALL store(void* cookie, abi::MutableBytesView view) {
+        auto& source = *static_cast<Source*>(cookie);
+        const auto length = static_cast<std::uint64_t>(source.env->GetArrayLength(source.bytes));
+
+        if (source.offset > view.size || length > view.size - source.offset) {
+            source.status = Status::InvalidArgument;
+            return Status::Ok;
+        }
+
+        source.env->GetByteArrayRegion(source.bytes, 0, static_cast<jsize>(length), reinterpret_cast<jbyte*>(view.data + source.offset));
+        source.status = source.env->ExceptionCheck() ? Status::InvalidArgument : Status::Ok;
+        return Status::Ok;
+    }
+
     struct Target {
         JNIEnv* env;
         jobjectArray output;

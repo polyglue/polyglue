@@ -113,6 +113,15 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
 static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void* resultCookie{% elif output_width %}, {{ operation.result.c_name | cpp_abi }}* result{% endif %}, ::polyglue::abi::ErrorDetails** details) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, {{ output_width }}> output{};
+{% for arg in operation.arguments if arg.type.scoped_view %}
+    // The JVM implementation reaches the bytes of this view through a loan that ends with the call.
+    const polyglue::detail::DataLoan loan{{ operation.arguments.index(arg) + 1 }}(arg{{ operation.arguments.index(arg) + 1 }});
+
+    if (loan{{ operation.arguments.index(arg) + 1 }}.status() != ::polyglue::Status::Ok) {
+        return loan{{ operation.arguments.index(arg) + 1 }}.status();
+    }
+
+{% endfor %}
     const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] polyglue::jni::ByteArrays& references) noexcept -> ::polyglue::Status {
 {{ send_arguments(fields) }}        return ::polyglue::Status::Ok;
     };
@@ -127,6 +136,12 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg i
         // Kotlin transferred an owner token for its result, and the caller retains what it keeps during submit.
         const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
         const auto released = static_cast<::polyglue::Status>(polyglue_provider_release(value));
+        return submitted != ::polyglue::Status::Ok ? submitted : released;
+{% elif operation.result.data_ref %}
+
+        // The JVM implementation transferred an owner of its shared bytes, and the caller retains what it keeps during submit.
+        const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
+        const auto released = static_cast<::polyglue::Status>(polyglue_data_release(value));
         return submitted != ::polyglue::Status::Ok ? submitted : released;
 {% elif operation.result.captures_providers %}
 
@@ -159,6 +174,7 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg i
 #include <memory>
 
 #include <polyglue/data-lease.hpp>
+#include <polyglue/data-loan.hpp>
 #include <polyglue/data.h>
 #include <polyglue/float-word.hpp>
 #include <polyglue/uuid-abi.hpp>

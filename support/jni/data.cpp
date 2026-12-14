@@ -91,6 +91,34 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueData_nativeRead(
     return polyglue::jni::Values::statusWord(polyglue::jni::Data::read(env, token, output));
 }
 
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueData_nativeWrite(JNIEnv* env, jclass, jlongArray owner, jlong offset, jbyteArray bytes) {
+    polyglue::abi::Token token{};
+
+    if (!polyglue::jni::Values::readToken(env, owner, token)) {
+        return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
+    }
+
+    return polyglue::jni::Values::statusWord(polyglue::jni::Data::write(env, token, offset, bytes));
+}
+
+// A new reference to the same storage, so a JVM implementation keeps a DataRef its caller lent, or hands one to its caller.
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueData_nativeRetain(JNIEnv* env, jclass, jlongArray owner, jlongArray output) {
+    polyglue::abi::Token token{};
+
+    if (!polyglue::jni::Values::readToken(env, owner, token)) {
+        return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
+    }
+
+    polyglue::abi::Token retained{};
+    const auto status = polyglue_data_retain(token, &retained);
+
+    if (status != polyglue::Status::Ok) {
+        return polyglue::jni::Values::statusWord(status);
+    }
+
+    return polyglue::jni::Values::statusWord(polyglue::jni::Data::publish(env, output, retained));
+}
+
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_PolyGlueData_nativeRelease(JNIEnv* env, jclass, jlongArray owner) {
     polyglue::abi::Token token{};
 

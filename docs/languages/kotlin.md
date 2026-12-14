@@ -771,6 +771,46 @@ The garbage collector frees a `PolyGlueData` when nothing refers to it, and a ca
 
 A mutable view needs the only reference to its storage, so a slice or a second reference makes the call fail with `InvalidState` until the collector or `release()` frees it. `PolyGlueData.copyCount()` reports the copies the runtime made, which [examples/camera](../../examples/camera) checks exactly on the desktop JVM with CheckJNI.
 
+A Kotlin implementation receives buffers too. A `DataView` or `MutableDataView` is a `PolyGlueData` that lives only for the call: read it with `toByteArray()` or change it with `write(bytes)` there, because any use after the call returns throws `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `PolyGlueData` it returns goes to C++ without a copy. A buffer must be a direct parameter or result, not a field of a record.
+
+📄 **IDL · Describe a Retoucher Written in Kotlin**
+
+```idl
+interface Retoucher +kotlin {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+}
+```
+
+🤖 **Kotlin · Retouch the Photo C++ Lends**
+
+```kotlin
+internal class KotlinRetoucher : Retoucher {
+    var pinned: PolyGlueData? = null
+        private set
+
+    override fun measure(photo: PolyGlueData): UInt = photo.toByteArray().sumOf { it.toUByte().toUInt() }
+
+    override fun brighten(photo: PolyGlueData) {
+        photo.write(photo.toByteArray().map { (it + 10).toByte() }.toByteArray())
+    }
+
+    override fun pin(photo: PolyGlueData) {
+        pinned = photo
+    }
+
+    override fun print(size: Int): PolyGlueData {
+        val printed = PolyGlueData.allocate(size.toLong())
+        printed.write(ByteArray(size) { (7 + it).toByte() })
+        return printed
+    }
+}
+```
+
+This comes from [KotlinRetoucher.kt](../../examples/shelter/app/KotlinRetoucher.kt), which runs on the desktop JVM and on Android.
+
 ## Not available yet
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
@@ -779,7 +819,7 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
-- Kotlin implementations and callbacks that receive `DataView`, `MutableDataView` or `DataRef`, async operations with buffers, and optionals, results and collections that hold a `DataRef`
+- Kotlin callbacks that receive `DataView`, `MutableDataView` or `DataRef`, a buffer nested in a value a Kotlin implementation receives or returns, async operations with buffers, and optionals, results and collections that hold a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
 
 ## Next steps

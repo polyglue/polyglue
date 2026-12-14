@@ -1,0 +1,33 @@
+package polyglue.example
+
+import polyglue.example.shelter.Retoucher
+import polyglue.support.PolyGlueData
+
+// A Kotlin retoucher. It reads and brightens the photos C++ lends it, keeps the shared photo it pins and prints new shared photos.
+internal class KotlinRetoucher : Retoucher {
+    // The view of the last measure call, which ends when that call returns.
+    var measured: PolyGlueData? = null
+        private set
+
+    var pinned: PolyGlueData? = null
+        private set
+
+    override fun measure(photo: PolyGlueData): UInt {
+        measured = photo
+        return photo.toByteArray().sumOf { it.toUByte().toUInt() }
+    }
+
+    override fun brighten(photo: PolyGlueData) {
+        photo.write(photo.toByteArray().map { (it + 10).toByte() }.toByteArray())
+    }
+
+    override fun pin(photo: PolyGlueData) {
+        pinned = photo
+    }
+
+    override fun print(size: Int): PolyGlueData {
+        val printed = PolyGlueData.allocate(size.toLong())
+        printed.write(ByteArray(size) { (7 + it).toByte() })
+        return printed
+    }
+}

@@ -77,6 +77,14 @@ record Yard {
     runs: map<string, Dog>;
 }
 
+/// A Kotlin retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
+interface Retoucher +kotlin {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+}
+
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
 interface Walker +kotlin {
     visits(count: int32): Stream<Visit>;
@@ -117,6 +125,7 @@ interface Shelter +cpp {
     rounds(days: list<list<Visit>>): list<list<Visit>>;
     teams(teams: list<list<Dog>>): list<list<Dog>>;
     walkSpot(walker: Walker): string;
+    retouch(retoucher: Retoucher): string;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;
     follow(walker: Walker): int32;

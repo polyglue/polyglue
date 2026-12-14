@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <polyglue/data-ref.hpp>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -221,6 +222,23 @@ class CppShelter final : public Shelter {
     }
 
     // Hands a Kotlin walker a spot that holds a C++ dog and names the dog and tag of the collar it returns.
+    // Lends a Kotlin retoucher views of a photo, pins a shared photo with it and reads the photo it prints, so buffers reach a Kotlin implementation and come back.
+    std::string retouch(std::shared_ptr<Retoucher> retoucher) override {
+        std::vector<std::uint8_t> photo{1, 2, 3};
+        const auto measured = retoucher->measure(photo);
+        retoucher->brighten(photo);
+        retoucher->pin(polyglue::DataRef::copy(photo));
+        std::string printed;
+        // clang-format off
+        retoucher->print(2).read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                printed += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        return std::to_string(measured) + ":" + std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":" + printed;
+    }
+
     std::string walkSpot(std::shared_ptr<Walker> walker) override {
         const auto placed = walker->place(Spot{Spot::Held{std::make_shared<CppDog>("rex")}});
         const auto* tagged = std::get_if<Spot::Tagged>(&placed.value);

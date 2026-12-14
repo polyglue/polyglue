@@ -242,6 +242,12 @@ internal object ShelterChecks {
         check(shelter.swap(Spot.Pack(emptyList())) == Spot.Stray(null))
         check(shelter.walkSpot(KotlinWalker()) == "rex:kotlin|max")
 
+        val retoucher = KotlinRetoucher()
+        check(shelter.retouch(retoucher) == "6:111213:78") { "A Kotlin implementation reads and writes lent views and hands C++ a DataRef" }
+        check(retoucher.pinned?.toByteArray()?.toList() == listOf<Byte>(11, 12, 13)) { "A Kotlin implementation keeps a DataRef after its call" }
+        val ended = runCatching { retoucher.measured?.size }.exceptionOrNull()
+        check(ended is PolyGlueRuntimeError && ended.status == PolyGlueStatus.StaleHandle) { "A view lent to a Kotlin implementation ends with its call" }
+
         val rounds = shelter.rounds(listOf(listOf(Visit("ana", 3), Visit("bo", 5)), listOf(Visit("cy", 1))))
         check(rounds == listOf(listOf(Visit("cy", 1)), listOf(Visit("ana", 3), Visit("bo", 5)), emptyList()))
         val teams = shelter.teams(listOf(dogs, listOf(dogs[1])))

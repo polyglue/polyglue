@@ -118,6 +118,9 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
         if interface.implementable_in("swift") and any(swift_buffers(operation) and (interface.callback or operation.async_contract) for operation in interface.operations):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Swift closures and async implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
 
+        if interface.implementable_in("swift") and any(nests_buffer(operation) for operation in interface.operations):
+            raise SemanticError("NATIVE_UNSUPPORTED", f"A Swift implementation receives a buffer only directly, and {interface.cpp_name} nests one in another value", span)
+
     nested = (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)
 
     if any(value.captures_buffers for value in nested):
@@ -127,6 +130,10 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
     for interface in plan.interfaces:
         if interface.ancestors and interface.implementable_in("swift") and not interface.ancestors[0].implementable_in("swift"):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Swift implements {interface.cpp_name} but only calls its base {interface.ancestors[0].cpp_name}, so it cannot inherit it", span)
+
+
+def nests_buffer(operation: NativeOperation) -> bool:
+    return any(item.captures_buffers and not item.buffer for item in (operation.result, *(argument.type for argument in operation.arguments)))
 
 
 def swift_buffers(operation: NativeOperation) -> bool:

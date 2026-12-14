@@ -173,6 +173,51 @@ public Flow.Publisher<Walk> litter(int count) {
 }
 ```
 
+### Receive Buffers
+
+A Java implementation receives buffers as `PolyGlueData`. A `DataView` or `MutableDataView` lives only for the call: read it with `toByteArray()` or change it with `write(bytes)` there, because any use after the call returns throws `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `PolyGlueData` it returns goes to C++ without a copy. A buffer must be a direct parameter or result, not a field of a record.
+
+📄 **IDL · Describe a Retoucher Written in Java**
+
+```idl
+interface Retoucher +java {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
+}
+```
+
+☕ **Java · Brighten the Photo C++ Lends**
+
+```java
+@Override
+public void brighten(PolyGlueData photo) {
+    byte[] bytes = photo.toByteArray();
+
+    for (int index = 0; index < bytes.length; index++) {
+        bytes[index] += 10;
+    }
+
+    photo.write(bytes);
+}
+
+@Override
+public PolyGlueData print(int size) {
+    byte[] bytes = new byte[size];
+
+    for (int index = 0; index < size; index++) {
+        bytes[index] = (byte) (7 + index);
+    }
+
+    PolyGlueData printed = PolyGlueData.allocate(size);
+    printed.write(bytes);
+    return printed;
+}
+```
+
+This comes from [JavaRetoucher.java](../../examples/java/src/main/java/polyglue/example/JavaRetoucher.java).
+
 ## Service slots
 
 Every interface has one service slot that every language shares. Reach it through the interface class.
@@ -391,7 +436,7 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
 - Lists of interfaces in async operations, and containers of buffers.
 - `WeakRef`.
-- Java implementations and callbacks that receive buffers, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
+- Java callbacks that receive buffers, a buffer nested in a value a Java implementation receives or returns, async operations with buffers, and optionals, results and collections that hold a `DataRef`.
 - Async `static` operations.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.

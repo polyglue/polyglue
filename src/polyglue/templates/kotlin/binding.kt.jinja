@@ -83,13 +83,13 @@ internal object {{ profile.binding(interface) }} {
                         }, { status, result, resultBytes -> nativeFinish({{ loop.index0 }}, complete, execute, status, result, resultBytes) })
 {% else %}
 {% if operation.result.c_name != "void" %}
-                        val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                        val value = provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% if profile.layout.byte_slots(operation.result) %}
                         val resultBytes = outputBytes ?: return@PolyGlueCallback 2
 {% endif %}
-                        {{ profile.encode(operation.result, "value", "output", 0, "resultBytes" if profile.layout.byte_slots(operation.result) else "null", "2", "polyglueProvided") }}
+                        {{ profile.hand_back(operation.result, "value", "output", 0, "resultBytes" if profile.layout.byte_slots(operation.result) else "null", "2", "polyglueProvided") }}
 {% else %}
-                        provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.decode(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %})
+                        provider.`{{ operation.cpp_name }}`({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputBytes" if input_bytes.present else "null", "polyglueProvided") }}{% if not loop.last %}, {% endif %}{% endfor %})
 {% endif %}
                         0
 {% endif %}

@@ -95,7 +95,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
 {% for operation in profile.operations(interface) %}
                     case {{ loop.index0 }}: {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-                        final {{ profile.type(arg.type) }} {{ arg.cpp_name }} = {{ profile.decode(arg.type, "polyglueInput", offset, "polyglueInputBytes", "polyglueProvided") }};
+                        final {{ profile.type(arg.type) }} {{ arg.cpp_name }} = {{ profile.receive(arg.type, "polyglueInput", offset, "polyglueInputBytes", "polyglueProvided") }};
 {% endfor %}
 {% if operation.async_contract %}
                         if (polyglueCompletion == null || polyglueExecution == null) {
@@ -119,7 +119,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
                         }
 
 {% endif %}
-                        {{ profile.encode(operation.result, "polyglueValue", "polyglueOutput", 0, "polyglueOutputBytes", "2", "polyglueProvided") }}
+                        {{ profile.hand_back(operation.result, "polyglueValue", "polyglueOutput", 0, "polyglueOutputBytes", "2", "polyglueProvided") }}
 {% else %}
                         polyglueProvider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
 {% endif %}
