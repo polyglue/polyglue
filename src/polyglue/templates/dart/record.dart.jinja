@@ -75,7 +75,7 @@ import 'package:polyglue_support/result_value.dart';
 {% if (optional_fields or record.type.owned_name) and not web_mode %}
 import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
-{% if record.type.captures_providers %}
+{% if profile.handles(record.type) %}
 import 'package:polyglue_support/polyglue_exchange.dart';
 {% endif %}
 {% if web_mode %}
@@ -124,12 +124,12 @@ JSObject polyglueWebWrite{{ record.type.cpp_name }}(WebBridge bridge, {{ record.
 }
 {% else %}
 {% if profile.readable(record.type) %}
-{{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values{% endif %}{% if record.type.captures_providers %}, PolyGlueExchange exchange{% endif %}) {
+{{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values{% endif %}{% if profile.handles(record.type) %}, PolyGlueExchange exchange{% endif %}) {
     return {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) if not field.omittable %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values", "exchange") }}{% if not loop.last or named_fields %}, {% endif %}{% endfor %}{% for field, offset in profile.layout.fields(record.fields) if field.omittable %}{{ field.cpp_name }}: {% if profile.wraps_default(field) %}_polyglueFields.FieldValue({% endif %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values", "exchange") }}{% if profile.wraps_default(field) %}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
 }
 
 {% endif %}
-void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values, PolyGlueStatus invalid{% endif %}{% if record.type.captures_providers %}, PolyGlueExchange exchange{% endif %}) {
+void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values, PolyGlueStatus invalid{% endif %}{% if profile.handles(record.type) %}, PolyGlueExchange exchange{% endif %}) {
 {% for field, offset in profile.layout.fields(record.fields) %}
     {{ profile.encode(field.type, "value." ~ (("_" ~ field.cpp_name) if (field.type.optional_payload or field.type).value_kind == "POLYGLUE_VALUE_BYTES" else field.cpp_name), "words", "offset + " ~ offset, "values", "invalid", "exchange") }}
 {% endfor %}

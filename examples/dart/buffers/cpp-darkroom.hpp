@@ -74,6 +74,26 @@ class CppDarkroom final : public Darkroom::Provider {
         return result;
     }
 
+    // The photo of the proof, followed by the extra photo when there is one.
+    std::vector<polyglue::DataRef> bundle(Proof proof, std::optional<polyglue::DataRef> extra) override {
+        std::vector<polyglue::DataRef> bundled{std::move(proof.photo)};
+
+        if (extra) {
+            bundled.push_back(std::move(*extra));
+        }
+
+        return bundled;
+    }
+
+    // The photo when there is one, or a failure that says it is missing.
+    polyglue::Result<polyglue::DataRef, std::string> pick(std::optional<polyglue::DataRef> photo) override {
+        if (!photo) {
+            return polyglue::Result<polyglue::DataRef, std::string>::failure("missing");
+        }
+
+        return polyglue::Result<polyglue::DataRef, std::string>::success(std::move(*photo));
+    }
+
    private:
     polyglue::DataRef storedKept;
     std::optional<polyglue::Future<polyglue::DataRef>> storedDevelopment;

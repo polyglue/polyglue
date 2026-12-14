@@ -6,6 +6,7 @@
 #include <optional>
 #include <polyglue/data-ref.hpp>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -51,6 +52,15 @@ class CppDarkroom final : public Darkroom {
         }
 
         return bundled;
+    }
+
+    // The photo when there is one, or a failure that says it is missing.
+    polyglue::Result<polyglue::DataRef, std::string> pick(std::optional<polyglue::DataRef> photo) override {
+        if (!photo) {
+            return polyglue::Result<polyglue::DataRef, std::string>::failure("missing");
+        }
+
+        return polyglue::Result<polyglue::DataRef, std::string>::success(std::move(*photo));
     }
 
    private:

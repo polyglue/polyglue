@@ -147,6 +147,22 @@ final class PolyGlueData implements Finalizable {
     PolyGlueError.check(_natives.retain(_borrow(), (words + offset).cast()));
   }
 
+  /// Takes the owner native code transferred to a caller, or retains the reference it lent a Dart implementation, as the exchange of the call decides. Generated code calls it for a DataRef inside another value.
+  factory PolyGlueData.receive(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {
+    return exchange.implementation ? PolyGlueData.retain(words, offset) : PolyGlueData.adopt(words, offset);
+  }
+
+  /// Lends this reference to native code for a call, which the exchange keeps it reachable for, or hands native code a new reference from a Dart implementation. Generated code calls it for a DataRef inside another value.
+  void send(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {
+    if (exchange.implementation) {
+      transfer(words, offset);
+      return;
+    }
+
+    encode(words, offset);
+    exchange.kept.add(this);
+  }
+
   /// Copies the owner token into the words of a call. Generated code calls it while the call holds this reference, and native code retains the reference it keeps.
   void encode(Pointer<Uint64> words, int offset) {
     final handle = _borrow().cast<Uint64>();

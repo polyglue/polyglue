@@ -25,6 +25,7 @@ bool same(Uint8List actual, List<int> expected) {
 // Keeps what C++ lends, so the check can prove a view ends with its call while a DataRef stays.
 final class DartRetoucher implements Retoucher {
   final List<PolyGlueData> views = [];
+  final List<PolyGlueData> kept = [];
   PolyGlueData? pinned;
 
   @override
@@ -48,6 +49,24 @@ final class DartRetoucher implements Retoucher {
     final printed = PolyGlueData.allocate(size);
     printed.write(Uint8List.fromList([for (var index = 0; index < size; ++index) 7 + index]));
     return printed;
+  }
+
+  @override
+  Proof frame(Proof proof) {
+    kept.add(proof.photo);
+    return Proof(PolyGlueData.copyOf(Uint8List.fromList([for (final byte in proof.photo.toBytes()) byte + 1])), '${proof.caption} framed');
+  }
+
+  @override
+  List<PolyGlueData> gather(List<PolyGlueData> photos, PolyGlueData? extra) {
+    kept.addAll(photos);
+    return [?extra, ...photos.reversed];
+  }
+
+  @override
+  Result<PolyGlueData, String> choose(PolyGlueData photo) {
+    kept.add(photo);
+    return Result.success(PolyGlueData.copyOf(Uint8List.fromList([for (final byte in photo.toBytes()) byte * 2])));
   }
 }
 
@@ -117,6 +136,13 @@ Future<void> main() async {
     check(Darkroom.retouch(retoucher) == '6:111213:78', 'A Dart implementation reads and writes lent views and hands C++ a DataRef');
     final pinned = retoucher.pinned;
     check(pinned != null && same(pinned.toBytes(), [11, 12, 13]), 'A Dart implementation keeps a DataRef after its call');
+    check(Darkroom.frame(retoucher) == 'dawn framed:67|321|6', 'A Dart implementation receives and returns a DataRef inside a record, a list, an optional and a result');
+    check(retoucher.kept.length == 4 && same(retoucher.kept[0].toBytes(), [5, 6]) && same(retoucher.kept[1].toBytes(), [1]) && same(retoucher.kept[2].toBytes(), [2]) && same(retoucher.kept[3].toBytes(), [3]), 'A Dart implementation keeps a DataRef from other values after the call');
+    final picked = darkroom.pick(PolyGlueData.copyOf(Uint8List.fromList([4])));
+    check(picked.isSuccess && same(picked.value.toBytes(), [4]) && darkroom.pick(null) == Result<PolyGlueData, String>.failure('missing'), 'A Dart caller receives a DataRef inside a result');
+    final bundled = darkroom.bundle(Proof(PolyGlueData.copyOf(Uint8List.fromList([8])), 'dusk'), PolyGlueData.copyOf(Uint8List.fromList([9])));
+    check(bundled.length == 2 && same(bundled[0].toBytes(), [8]) && same(bundled[1].toBytes(), [9]), 'A Dart caller passes and receives a DataRef inside a record, an optional and a list');
+    check(darkroom.bundle(Proof(PolyGlueData.copyOf(Uint8List.fromList([8])), 'dusk'), null).length == 1, 'A Dart caller passes an empty optional DataRef');
 
     try {
       retoucher.views.single.toBytes();

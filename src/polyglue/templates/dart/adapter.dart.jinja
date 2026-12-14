@@ -119,7 +119,7 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
 {% if operation.result.result_arguments %}
 {{ encode_result(operation.result, profile) }}
 {% else %}
-                {{ profile.hand_back(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
+                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }};
 {% endif %}
 {% else %}
                 {{ call }};
@@ -147,7 +147,7 @@ DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
 {% if operation.result.result_arguments %}
 {{ encode_result(operation.result, profile) }}
 {% else %}
-                {{ profile.hand_back(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
+                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }};
 {% endif %}
 {% else %}
                 await provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});

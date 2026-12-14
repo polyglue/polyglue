@@ -672,13 +672,19 @@ class AtelierChecks:
                 self.kept.extend(photos)
                 return [extra, *reversed(photos)] if extra is not None else list(reversed(photos))
 
+            def choose(self, photo: PolyGlueData) -> Success[PolyGlueData] | Failure[str]:
+                self.kept.append(photo)
+                return Success(PolyGlueData.copy(bytes(byte * 2 for byte in photo.to_bytes())))
+
         retoucher = PythonRetoucher()
         Check.require(Darkroom.retouch(retoucher) == "6:111213:78", "A Python implementation reads and writes lent views and hands C++ a DataRef")
         Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: retoucher.views[0].to_bytes(), "A view lent to a Python implementation ends with its call")
         Check.require(retoucher.pinned is not None and retoucher.pinned.to_bytes() == bytes([11, 12, 13]), "A Python implementation keeps a DataRef after its call")
-        Check.require(Darkroom.frame(retoucher) == "dawn framed:67|321", "A Python implementation receives and returns a DataRef inside a record, a list and an optional")
-        Check.require([photo.to_bytes() for photo in retoucher.kept] == [bytes([5, 6]), bytes([1]), bytes([2])], "A Python implementation keeps a DataRef from other values after the call")
+        Check.require(Darkroom.frame(retoucher) == "dawn framed:67|321|6", "A Python implementation receives and returns a DataRef inside a record, a list, an optional and a result")
+        Check.require([photo.to_bytes() for photo in retoucher.kept] == [bytes([5, 6]), bytes([1]), bytes([2]), bytes([3])], "A Python implementation keeps a DataRef from other values after the call")
         bundled = darkroom.bundle(Proof(PolyGlueData.copy(bytes([8])), "dusk"), PolyGlueData.copy(bytes([9])))
+        picked = darkroom.pick(PolyGlueData.copy(bytes([4])))
+        Check.require(isinstance(picked, Success) and picked.value.to_bytes() == bytes([4]) and darkroom.pick(None) == Failure("missing"), "A Python caller receives a DataRef inside a result")
         Check.require([photo.to_bytes() for photo in bundled] == [bytes([8]), bytes([9])] and len(darkroom.bundle(Proof(PolyGlueData.copy(bytes([8])), "dusk"), None)) == 1, "A Python caller passes and receives a DataRef inside a record, an optional and a list")
 
         negatives: list[PolyGlueData] = []

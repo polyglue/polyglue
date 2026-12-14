@@ -108,6 +108,7 @@ interface Retoucher +python {
     print(size: int32): DataRef;
     frame(proof: Proof): Proof;
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
+    choose(photo: DataRef): Result<DataRef, string>;
 }
 
 /// A darkroom implemented in C++. It reads and writes the shared bytes Python lends in place and keeps a shared photo.
@@ -122,6 +123,7 @@ interface Darkroom +cpp {
     kept(): DataRef;
     blank(size: int32): DataRef;
     bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
+    pick(photo: optional<DataRef>): Result<DataRef, string>;
 }
 
 /// A postman created the first time a call reaches its empty service slot. Its coroutines run on the event loop of the thread that made that call.

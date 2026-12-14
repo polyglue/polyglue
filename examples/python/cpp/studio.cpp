@@ -481,7 +481,7 @@ std::string atelier::Darkroom::tint(Tint tint) {
     return result;
 }
 
-// Hands a Python retoucher a proof, a list and an optional that hold shared photos, and reads what it returns, so a DataRef inside other values reaches Python and comes back.
+// Hands a Python retoucher a proof, a list, an optional and a result that hold shared photos, and reads what it returns, so a DataRef inside other values reaches Python and comes back.
 std::string atelier::Darkroom::frame(std::shared_ptr<Retoucher> retoucher) {
     const std::vector<std::uint8_t> photo{5, 6};
     std::string result;
@@ -504,6 +504,15 @@ std::string atelier::Darkroom::frame(std::shared_ptr<Retoucher> retoucher) {
 
     for (const auto& gathered : retoucher->gather({polyglue::DataRef::copy(first), polyglue::DataRef::copy(second)}, polyglue::DataRef::copy(extra))) {
         append(gathered);
+    }
+
+    result += "|";
+    const auto chosen = retoucher->choose(polyglue::DataRef::copy(extra));
+
+    if (chosen.isSuccess()) {
+        append(chosen.value());
+    } else {
+        result += chosen.error();
     }
 
     return result;

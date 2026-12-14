@@ -229,7 +229,7 @@ class DartProfile:
             if operation.result.stream_element is not None:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web streams, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
 
-    # Dart passes buffers directly in both directions. A Dart implementation or function borrows a view for its call and keeps a DataRef it receives.
+    # Dart passes buffers in both directions, a DataRef also inside other values. A Dart implementation or function borrows a view for its call and keeps a DataRef it receives.
     def validate_buffers(self, interface: NativeInterface, span: SourceSpan) -> None:
         for operation in (*interface.operations, *interface.statics):
             types = (operation.result, *(argument.type for argument in operation.arguments))
@@ -237,13 +237,8 @@ class DartProfile:
             if not any(item.buffer or item.captures_buffers for item in types):
                 continue
 
-            name = f"{interface.cpp_name}.{operation.cpp_name}"
-
             if self.web:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web buffers, as {name} passes, are not implemented", span)
-
-            if any(item.captures_buffers and not item.buffer for item in types):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart passes a DataRef only directly, and {name} nests one in another value", span)
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web buffers, as {interface.cpp_name}.{operation.cpp_name} passes, are not implemented", span)
 
     # Dart passes a token to an implementation in another language, which observes it during the call or retains it for an async operation. A Dart implementation would receive a token that native code lends for one call, which is not implemented.
     def validate_cancellation(self, interface: NativeInterface, span: SourceSpan) -> None:
@@ -587,10 +582,15 @@ class DartProfile:
     def static_function(interface: NativeInterface, operation: NativeOperation) -> str:
         return f"polyglueStatic{interface.cpp_name}{operation.cpp_name[:1].upper()}{operation.cpp_name[1:]}"
 
-    # A call that passes interface references, directly or inside a value, keeps an exchange that decides their ownership.
+    # A value that holds interface references or shared bytes crosses through an exchange that decides their ownership.
+    @staticmethod
+    def handles(native_type: NativeType) -> bool:
+        return native_type.captures_providers or native_type.captures_buffers
+
+    # A call that passes interface references or shared bytes, directly or inside a value, keeps an exchange that decides their ownership.
     @staticmethod
     def exchanges(operation: NativeOperation) -> bool:
-        return operation.result.captures_providers or any(argument.type.captures_providers for argument in operation.arguments)
+        return any(DartProfile.handles(item) for item in (operation.result, *(argument.type for argument in operation.arguments)))
 
     # A Dart implementation that receives a callback runs inside the exchange, which closes the callback when the implementation returns.
     @staticmethod
@@ -796,7 +796,7 @@ class DartProfile:
             return value if present == value else f"{value} == null ? null : {present}"
 
         # A result is immutable and copies its payload, and its branch is checked when it is written.
-        if native_type.record or native_type.nominal or native_type.interface or native_type.temporal or native_type.uuid or native_type.result_arguments:
+        if native_type.record or native_type.nominal or native_type.interface or native_type.temporal or native_type.uuid or native_type.result_arguments or native_type.data_ref:
             return value
 
         if native_type.record_element is not None:
@@ -849,7 +849,7 @@ class DartProfile:
             item = self.encode(element, "item", "itemWords", 0, "itemValues", "PolyGlueStatus.invalidDescriptor")
             slots = "true" if self.layout.byte_slots(element) else "false"
             # An item that holds references lends them through its own exchange, which the feed closes once native code has copied the item.
-            if element.captures_providers:
+            if DartProfile.handles(element):
                 item = f"final polyglueExchange = PolyGlueExchange.caller(polyglueModuleBridge); try {{ {item} }} catch (_) {{ polyglueExchange.close(); rethrow; }} return polyglueExchange.close;"
             else:
                 item = f"{item} return null;"
@@ -863,7 +863,11 @@ class DartProfile:
             word = f"{value}.daysSinceEpoch" if native_type.temporal == "date" else f"{value}.encode()"
             return f"{words}[{offset}] = {word}"
 
-        # A token or buffer is lent for the call, and native code retains what it keeps.
+        # The exchange decides the ownership of a DataRef: a caller lends it until the call returns, and a Dart implementation hands native code a new reference.
+        if native_type.data_ref:
+            return f"{value}.send({exchange}, {words}, {offset})"
+
+        # A token or view is lent for the call, and native code retains what it keeps.
         if native_type.uuid or native_type.cancellation or native_type.buffer:
             return f"{value}.encode({words}, {offset})"
 
@@ -885,7 +889,7 @@ class DartProfile:
 
         if native_type.record:
             payload = f", {references}, {invalid}" if native_type.owned_name else ""
-            handles = f", {exchange}" if native_type.captures_providers else ""
+            handles = f", {exchange}" if DartProfile.handles(native_type) else ""
             return f"write{native_type.cpp_name}({value}, {words}, {offset}{payload}{handles})"
 
         if native_type.nominal:
@@ -904,22 +908,12 @@ class DartProfile:
         failed = self.encode(failure, f"{value}.error", words, branch, references, invalid, exchange)
         return f"if ({value}.isSuccess) {{ {words}[{offset}] = 0;{succeeded} }} else {{ {words}[{offset}] = 1; {failed} }}"
 
-    # A Dart implementation borrows a view for its call and retains a DataRef its caller lent, so it may keep the DataRef.
+    # A Dart implementation borrows a view for its call, and its exchange retains a DataRef its caller lent, so it may keep the DataRef.
     def receive(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
-        if native_type.data_ref:
-            return f"PolyGlueData.retain({words}, {offset})"
-
-        if native_type.buffer:
+        if native_type.buffer and not native_type.data_ref:
             return f"PolyGlueData.borrow({words}, {offset})"
 
         return self.decode(native_type, words, offset, references)
-
-    # A DataRef a Dart implementation returns hands its native caller a new reference.
-    def hand_back(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
-        if native_type.data_ref:
-            return f"{value}.transfer({words}, {offset});"
-
-        return self.encode(native_type, value, words, offset, references, invalid)
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         if native_type.result_arguments:
@@ -954,9 +948,9 @@ class DartProfile:
         if native_type.uuid:
             return f"PolyGlueUuid.decode({words}[{offset}], {words}[{offset} + 1])"
 
-        # Dart only calls operations with buffers, so a DataRef it receives is an owner token native code transferred to it.
+        # The exchange decides the ownership of a DataRef: a caller adopts the owner native code transferred, and a Dart implementation retains the one lent for its call.
         if native_type.data_ref:
-            return f"PolyGlueData.adopt({words}, {offset})"
+            return f"PolyGlueData.receive({exchange}, {words}, {offset})"
 
         if native_type.array_element is not None:
             return f"{references}.readArray({offset}, {self.array_codec(native_type)})"
@@ -974,7 +968,7 @@ class DartProfile:
 
         if native_type.record:
             payload = f", {references}" if native_type.owned_name else ""
-            handles = f", {exchange}" if native_type.captures_providers else ""
+            handles = f", {exchange}" if DartProfile.handles(native_type) else ""
             return f"read{native_type.cpp_name}({words}, {offset}{payload}{handles})"
 
         if native_type.nominal:

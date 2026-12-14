@@ -36,7 +36,7 @@ import 'package:polyglue_support/value_lists.dart' as _polyglueList;
 import 'package:polyglue_support/result_value.dart';
 {% endif %}
 import 'package:polyglue_support/polyglue_error.dart';
-{% if record.type.captures_providers %}
+{% if profile.handles(record.type) %}
 import 'package:polyglue_support/polyglue_exchange.dart';
 {% endif %}
 
@@ -78,7 +78,7 @@ import 'package:polyglue_support/polyglue_exchange.dart';
 {% endfor %}
 
 {% if profile.readable(record.type) %}
-{{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values{% endif %}{% if record.type.captures_providers %}, PolyGlueExchange exchange{% endif %}) => switch (words[offset]) {
+{{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values{% endif %}{% if profile.handles(record.type) %}, PolyGlueExchange exchange{% endif %}) => switch (words[offset]) {
 {% for case in record.fields %}
     {{ loop.index0 }} => {% if case.type.c_name == "void" %}const {{ profile.case_name(record, case) }}(){% else %}{{ profile.case_name(record, case) }}({{ profile.decode(case.type, "words", "offset + 1", "values", "exchange") }}){% endif %},
 {% endfor %}
@@ -86,7 +86,7 @@ import 'package:polyglue_support/polyglue_exchange.dart';
 };
 
 {% endif %}
-void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values, PolyGlueStatus invalid{% endif %}{% if record.type.captures_providers %}, PolyGlueExchange exchange{% endif %}) {
+void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values, PolyGlueStatus invalid{% endif %}{% if profile.handles(record.type) %}, PolyGlueExchange exchange{% endif %}) {
     switch (value) {
 {% for case in record.fields %}
         case {{ profile.case_name(record, case) }}({% if case.type.c_name != "void" %}value: final payload{% endif %}):

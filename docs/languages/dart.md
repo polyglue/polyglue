@@ -1183,7 +1183,7 @@ final inverted = photo.toBytes();
 - `write(bytes, offset)` copies bytes into the storage. Bytes past the end throw `PolyGlueStatus.invalidArgument`.
 - The collector frees a `PolyGlueData` when nothing refers to it. `release()` frees this reference at once, a second call does nothing and a later use throws `PolyGlueStatus.staleHandle`. The storage lives on while a slice or native code still holds it.
 
-A Dart implementation receives buffers too. A `DataView` or `MutableDataView` is a `PolyGlueData` that lives only for the call: read or write it there, because any use after the call returns throws `PolyGlueStatus.staleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `DataRef` it returns goes to C++ without a copy.
+A Dart implementation receives buffers too. A `DataView` or `MutableDataView` is a `PolyGlueData` that lives only for the call: read or write it there, because any use after the call returns throws `PolyGlueStatus.staleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `DataRef` it returns goes to C++ without a copy. A `DataRef` inside a record, an optional, a list or a `Result` follows the same rules in both directions.
 
 📄 **IDL · Describe a Retoucher Written in Dart**
 
@@ -1401,7 +1401,6 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Interface references inside the values of async operations and to interfaces with async operations.
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
 - Instances of a generic record defined in another module.
-- A `DataRef` inside a record, optional, list or `Result`.
 - A `CancellationToken` received by a Dart implementation, and cancellation tokens in Dart Web.
 - Async static operations.
 - `WeakRef`.
