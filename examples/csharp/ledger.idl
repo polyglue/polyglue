@@ -249,7 +249,6 @@ variant Holder {
     Nobody;
 }
 
-/// A ledger implemented in C++. C# creates it with its static factory and calls it directly.
 /// A booth seats a teller at a window.
 record Booth {
     teller: Teller;
@@ -261,8 +260,11 @@ variant Counter {
     Closed;
     Staffed: Teller;
     Run: Booth;
+    Shift: list<Teller>;
+    Relief: optional<Teller>;
 }
 
+/// A ledger implemented in C++. C# creates it with its static factory and calls it directly.
 interface Ledger +cpp {
     static create(owner: string): Ledger;
     static greeting(name: string): string;

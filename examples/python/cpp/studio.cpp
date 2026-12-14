@@ -270,6 +270,17 @@ atelier::Grip atelier::Studio::regrip(Grip grip) {
         return Grip{Grip::Held{shelved->value.tool}};
     }
 
+    // A rack spares its last tool, and a spare tool joins a C++ ruler in a new rack.
+    if (const auto* rack = std::get_if<Grip::Rack>(&grip.value)) {
+        return rack->value.empty() ? Grip{Grip::Spare{std::nullopt}} : Grip{Grip::Spare{rack->value.back()}};
+    }
+
+    if (const auto* spare = std::get_if<Grip::Spare>(&grip.value)) {
+        auto tools = spare->value.has_value() ? std::vector<std::shared_ptr<Tool>>{*spare->value} : std::vector<std::shared_ptr<Tool>>{};
+        tools.push_back(std::make_shared<CppRuler>());
+        return Grip{Grip::Rack{std::move(tools)}};
+    }
+
     return Grip{Grip::Held{std::make_shared<CppRuler>()}};
 }
 

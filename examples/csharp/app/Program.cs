@@ -146,6 +146,11 @@ public static class Program
         Expect.True(run is Counter.Run { Value.Window: 4 } booth && booth.Value.Teller.Greet("Ana") == "Olá, Ana", "A variant case holds a record with a C# reference");
         Expect.True(Ledger.Rotate(run) is Counter.Staffed staffed && staffed.Value.Greet("Rui") == "Olá, Rui" && Ledger.Rotate(new Counter.Closed()) is Counter.Closed, "Variant cases with references cross both ways");
 
+        var relief = Ledger.Rotate(new Counter.Shift([new CounterTeller(), new CounterTeller()]));
+        var shift = Ledger.Rotate(relief);
+        Expect.True(relief is Counter.Relief last && last.Value?.Greet("Bia") == "Olá, Bia" && shift is Counter.Shift { Value.Count: 2 } doubled && doubled.Value[1].Greet("Lia") == "Olá, Lia", "Variant cases with an optional and a list of C# references cross both ways");
+        Expect.True(Ledger.Rotate(new Counter.Relief(null)) is Counter.Shift { Value.Count: 0 } && Ledger.Rotate(new Counter.Shift([])) is Counter.Relief { Value: null }, "Empty optional and list cases cross");
+
         var switched = Ledger.Methods([new Method.Cash(), new Method.Card("12"), new Method.Wire(new Amount(1, "USD"))]);
         Expect.True(switched.SequenceEqual<Method>([new Method.Card("4111"), new Method.Wire(new Amount(2, "EUR")), new Method.Cash()]), "A list of variants crosses both ways");
         Expect.True(Expect.Throws<ArgumentNullException>(() => Ledger.SwitchMethod(null!)) is not null && Expect.Throws<ArgumentNullException>(() => new Method.Card(null!)) is not null, "A missing variant or case value is rejected");

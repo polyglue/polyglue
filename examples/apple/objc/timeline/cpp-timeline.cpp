@@ -1,7 +1,5 @@
 #include "cpp-timeline.hpp"
 
-#include "cpp-host.hpp"
-
 #include <algorithm>
 #include <chrono>
 #include <memory>
@@ -9,6 +7,9 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
+
+#include "cpp-host.hpp"
 
 namespace objc_timeline::fixture {
 
@@ -24,6 +25,17 @@ Admission CppTimeline::admit(Admission admission) {
 
     if (const auto* seated = std::get_if<Admission::Seated>(&admission.value)) {
         return Admission{Admission::Invited{seated->value.host}};
+    }
+
+    // A group brings its last host as a plus one, and a plus one joins a C++ host in a new group.
+    if (const auto* group = std::get_if<Admission::Group>(&admission.value)) {
+        return group->value.empty() ? Admission{Admission::Plus{std::nullopt}} : Admission{Admission::Plus{group->value.back()}};
+    }
+
+    if (const auto* plus = std::get_if<Admission::Plus>(&admission.value)) {
+        auto hosts = plus->value.has_value() ? std::vector<std::shared_ptr<Host>>{*plus->value} : std::vector<std::shared_ptr<Host>>{};
+        hosts.push_back(std::make_shared<CppHost>("Bia"));
+        return Admission{Admission::Group{std::move(hosts)}};
     }
 
     return Admission{Admission::Invited{std::make_shared<CppHost>("Bia")}};

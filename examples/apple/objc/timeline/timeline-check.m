@@ -25,6 +25,13 @@ static void checkVariants(TimelineTimeline *timeline) {
     CHECK(invited.tag == TimelineAdmissionTagInvited && [[invited.invited nameWithError:&error] isEqualToString:@"Ana"] && [[made.invited nameWithError:&error] isEqualToString:@"Bia"]);
     CHECK([[[timeline admit:[TimelineAdmission invited:[timeline invite:@"Rui" error:&error]] error:&error].seated.host nameWithError:&error] isEqualToString:@"Rui"]);
 
+    TimelineAdmission *plus = [timeline admit:[TimelineAdmission group:@[ana, [timeline invite:@"Lia" error:&error]]] error:&error];
+    TimelineAdmission *group = [timeline admit:plus error:&error];
+    TimelineAdmission *alone = [timeline admit:[TimelineAdmission plus:nil] error:&error];
+    TimelineAdmission *nobody = [timeline admit:[TimelineAdmission group:@[]] error:&error];
+    CHECK(plus.tag == TimelineAdmissionTagPlus && [[plus.plus nameWithError:&error] isEqualToString:@"Lia"] && group.group.count == 2 && [[group.group[1] nameWithError:&error] isEqualToString:@"Bia"]);
+    CHECK(alone.group.count == 1 && nobody.tag == TimelineAdmissionTagPlus && nobody.plus == nil);
+
     TimelineEntry *count = [timeline echo:[TimelineEntry count:41] error:&error];
     CHECK(count.tag == TimelineEntryTagCount && count.count == 42 && count.note == nil && count.spot == nil);
     CHECK([[timeline echo:[TimelineEntry ratio:-0.75] error:&error] isEqual:[TimelineEntry ratio:-1.5]]);

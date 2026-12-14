@@ -189,6 +189,13 @@ struct TimelineCheck {
         guard case .invited(let guest) = try timeline.admit(entry: seated), try guest.name() == "Ana", case .invited(let made) = try timeline.admit(entry: .open), try made.name() == "Bia" else {
             preconditionFailure("Variant cases with references cross both ways")
         }
+        guard case .plus(let plus?) = try timeline.admit(entry: .group([try timeline.invite(name: "Rui"), try timeline.invite(name: "Lia")])), try plus.name() == "Lia" else {
+            preconditionFailure("A list case brings its last guest back as an optional case")
+        }
+        guard case .group(let group) = try timeline.admit(entry: .plus(plus)), try group.map({ try $0.name() }) == ["Lia", "Bia"], case .group(let alone) = try timeline.admit(entry: .plus(nil)), alone.count == 1, case .plus(nil) = try timeline.admit(entry: .group([])) else {
+            preconditionFailure("Variant cases with an optional and a list of references cross both ways")
+        }
+
         let ushered = try timeline.usher(attendee: attendee)
         precondition(ushered == "Rui:3")
     }

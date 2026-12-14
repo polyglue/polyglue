@@ -168,6 +168,8 @@ variant Post {
     Open;
     Staffed: Notifier;
     Seated: Seat;
+    Crew: list<Notifier>;
+    Spare: optional<Notifier>;
 }
 
 /// A board keeps notifiers by their channel, so maps whose values hold interface references cross directly and inside a record.

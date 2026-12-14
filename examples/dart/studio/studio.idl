@@ -51,6 +51,8 @@ variant Grip {
     Empty;
     Held: Brush;
     Tipped: Tip;
+    Bundle: list<Brush>;
+    Spare: optional<Brush>;
 }
 
 /// A kit carries brushes in a list, in a list of tips and by their slot in a map.

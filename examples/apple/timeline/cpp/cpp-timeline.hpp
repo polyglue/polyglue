@@ -95,6 +95,17 @@ class CppTimeline final : public Timeline {
             return Entry{Entry::Invited{seated->value.guest}};
         }
 
+        // A group brings its last guest as a plus one, and a plus one joins a C++ guest in a new group.
+        if (const auto* group = std::get_if<Entry::Group>(&entry.value)) {
+            return group->value.empty() ? Entry{Entry::Plus{std::nullopt}} : Entry{Entry::Plus{group->value.back()}};
+        }
+
+        if (const auto* plus = std::get_if<Entry::Plus>(&entry.value)) {
+            auto guests = plus->value.has_value() ? std::vector<std::shared_ptr<Guest>>{*plus->value} : std::vector<std::shared_ptr<Guest>>{};
+            guests.push_back(std::make_shared<CppGuest>("Bia"));
+            return Entry{Entry::Group{std::move(guests)}};
+        }
+
         return Entry{Entry::Invited{std::make_shared<CppGuest>("Bia")}};
     }
 

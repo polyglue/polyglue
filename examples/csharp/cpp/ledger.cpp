@@ -119,6 +119,15 @@ app::ledger::Counter app::ledger::Ledger::rotate(Counter counter) {
         return Counter{Counter::Staffed{run->value.teller}};
     }
 
+    // A shift hands over its last teller as relief, and a relief teller works a double shift.
+    if (const auto* shift = std::get_if<Counter::Shift>(&counter.value)) {
+        return shift->value.empty() ? Counter{Counter::Relief{std::nullopt}} : Counter{Counter::Relief{shift->value.back()}};
+    }
+
+    if (const auto* relief = std::get_if<Counter::Relief>(&counter.value)) {
+        return relief->value.has_value() ? Counter{Counter::Shift{{*relief->value, *relief->value}}} : Counter{Counter::Shift{{}}};
+    }
+
     return Counter{Counter::Closed{}};
 }
 

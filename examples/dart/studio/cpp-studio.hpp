@@ -170,6 +170,17 @@ class CppStudio final : public Studio {
             return Grip{Grip::Held{tipped->value.brush}};
         }
 
+        // A bundle spares its last brush, and a spare brush joins a C++ brush in a new bundle.
+        if (const auto* bundle = std::get_if<Grip::Bundle>(&grip.value)) {
+            return bundle->value.empty() ? Grip{Grip::Spare{std::nullopt}} : Grip{Grip::Spare{bundle->value.back()}};
+        }
+
+        if (const auto* spare = std::get_if<Grip::Spare>(&grip.value)) {
+            auto brushes = spare->value.has_value() ? std::vector<std::shared_ptr<Brush>>{*spare->value} : std::vector<std::shared_ptr<Brush>>{};
+            brushes.push_back(std::make_shared<CppBrush>("dot"));
+            return Grip{Grip::Bundle{std::move(brushes)}};
+        }
+
         return Grip{Grip::Held{std::make_shared<CppBrush>("dot")}};
     }
 

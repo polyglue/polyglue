@@ -431,6 +431,11 @@ public final class LedgerChecks {
         Post staffed = ledger.rotate(seated);
         Post made = ledger.rotate(Post.Open.INSTANCE);
         check(seated instanceof Post.Seated seat && "cpp".equals(seat.value().name()) && staffed instanceof Post.Staffed staff && staff.value().deliver("post") == 4 && "post".equals(second.lastMessage()) && made instanceof Post.Staffed cpp && cpp.value().deliver("x") == 1, "Variant cases with Java and C++ notifiers cross both ways");
+        Post spare = ledger.rotate(new Post.Crew(List.of(notifier, second)));
+        Post crew = ledger.rotate(spare);
+        Post alone = ledger.rotate(new Post.Spare(null));
+        check(spare instanceof Post.Spare last && last.value().deliver("spare") == 5 && "spare".equals(second.lastMessage()) && crew instanceof Post.Crew members && members.value().size() == 2 && members.value().get(1).deliver("x") == 1, "Variant cases with an optional and a list of notifiers cross both ways");
+        check(alone instanceof Post.Crew lone && lone.value().size() == 1 && ledger.rotate(new Post.Crew(List.of())).equals(new Post.Spare(null)), "Empty optional and list cases cross");
         List<List<Seat>> sections = ledger.sections(List.of(List.of(new Seat(notifier, "ana"), new Seat(second, "bo")), List.of()));
         check(sections.size() == 3 && sections.get(0).isEmpty() && "bo".equals(sections.get(1).get(1).name()) && sections.get(1).get(1).notifier().deliver("row") == 3 && sections.get(2).get(0).notifier().deliver("x") == 1, "Nested lists of records with Java and C++ notifiers cross both ways");
         Map<String, Notifier> channels = ledger.channels(Map.of("mail", notifier, "sms", second));

@@ -64,6 +64,8 @@ variant Admission {
     Open;
     Invited: Host;
     Seated: Pass;
+    Group: list<Host>;
+    Plus: optional<Host>;
 }
 
 interface Timeline +cpp {

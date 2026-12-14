@@ -69,6 +69,8 @@ variant Entry {
     Open;
     Invited: Guest;
     Seated: Pass;
+    Group: list<Guest>;
+    Plus: optional<Guest>;
 }
 
 interface Attendee +cpp +swift {

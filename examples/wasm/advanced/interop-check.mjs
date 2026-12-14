@@ -59,6 +59,11 @@ function verifyPacks(api, keeper) {
     const held = keeper.swap(api.Spot.Tagged(new api.Collar(lined[0], "red")));
     const made = keeper.swap(api.Spot.Empty());
     check(tagged.tag === "Tagged" && tagged.value.dog.name() === "Bo" && tagged.value.tag === "swapped" && held.tag === "Held" && held.value.name() === "Rex" && made.tag === "Held" && made.value.bark(1) === "woof", "Variant cases with JavaScript and C++ dogs cross both ways");
+    const stray = keeper.swap(api.Spot.Litter([local, lined[0]]));
+    const litter = keeper.swap(stray);
+    const alone = keeper.swap(api.Spot.Stray(null));
+    const nobody = keeper.swap(api.Spot.Litter([]));
+    check(stray.tag === "Stray" && stray.value.name() === "Rex" && litter.tag === "Litter" && litter.value.length === 2 && litter.value[0].name() === "Rex" && litter.value[1].bark(1) === "woof" && alone.tag === "Litter" && alone.value.length === 1 && nobody.tag === "Stray" && nobody.value === null, "Variant cases with an optional and a list of dogs cross both ways");
     check(keeper.walkYard(fencer) === "north:Rex,south:Bo", "A JavaScript fencer receives a map of C++ dogs and returns it with its own");
     check(keeper.groom(groomer) === "Bo:blue,Rex:red,Rex:red", "A JavaScript groomer receives records with C++ dogs in a list and returns them, even twice, with its own");
 }

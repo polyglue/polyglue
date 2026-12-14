@@ -235,7 +235,12 @@ internal object ShelterChecks {
         check(tagged is Spot.Tagged && tagged.value.dog.name() == "rex" && tagged.value.tag == "swapped")
         val held = shelter.swap(Spot.Tagged(Collar(dogs[1], "red")))
         check(held is Spot.Held && held.value.name() == "ace" && (shelter.swap(Spot.Empty) as? Spot.Held)?.value?.bark(1) == "woof")
-        check(shelter.walkSpot(KotlinWalker()) == "rex:kotlin")
+        val stray = shelter.swap(Spot.Pack(listOf(dogs[0], dogs[1])))
+        val pack = shelter.swap(stray)
+        val alone = shelter.swap(Spot.Stray(null))
+        check(stray is Spot.Stray && stray.value?.name() == "ace" && pack is Spot.Pack && pack.value.map { it.name() } == listOf("ace", "bo") && alone is Spot.Pack && alone.value.map { it.name() } == listOf("bo"))
+        check(shelter.swap(Spot.Pack(emptyList())) == Spot.Stray(null))
+        check(shelter.walkSpot(KotlinWalker()) == "rex:kotlin|max")
 
         val rounds = shelter.rounds(listOf(listOf(Visit("ana", 3), Visit("bo", 5)), listOf(Visit("cy", 1))))
         check(rounds == listOf(listOf(Visit("cy", 1)), listOf(Visit("ana", 3), Visit("bo", 5)), emptyList()))

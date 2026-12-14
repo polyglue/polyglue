@@ -61,6 +61,17 @@ class CppKeeper final : public Keeper {
             return Spot{Spot::Held{tagged->value.dog}};
         }
 
+        // A litter lets its last dog stray, and a stray dog joins a C++ dog in a new litter.
+        if (const auto* litter = std::get_if<Spot::Litter>(&spot.value)) {
+            return litter->value.empty() ? Spot{Spot::Stray{std::nullopt}} : Spot{Spot::Stray{litter->value.back()}};
+        }
+
+        if (const auto* stray = std::get_if<Spot::Stray>(&spot.value)) {
+            auto dogs = stray->value.has_value() ? std::vector<std::shared_ptr<Dog>>{*stray->value} : std::vector<std::shared_ptr<Dog>>{};
+            dogs.push_back(std::make_shared<CppDog>());
+            return Spot{Spot::Litter{std::move(dogs)}};
+        }
+
         return Spot{Spot::Held{std::make_shared<CppDog>()}};
     }
 

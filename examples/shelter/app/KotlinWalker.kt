@@ -47,7 +47,11 @@ internal class KotlinWalker : Walker {
     override fun fence(yard: Yard): Yard = Yard(yard.runs + ("south" to KotlinPup()))
 
     // A held dog comes back in a collar tagged by Kotlin, so a variant case carries a reference both ways.
-    override fun place(spot: Spot): Spot = if (spot is Spot.Held) Spot.Tagged(Collar(spot.value, "kotlin")) else Spot.Empty
+    override fun place(spot: Spot): Spot = when (spot) {
+        is Spot.Held -> Spot.Tagged(Collar(spot.value, "kotlin"))
+        is Spot.Pack -> Spot.Stray(spot.value.lastOrNull())
+        else -> Spot.Empty
+    }
 
     override fun failing(): Flow<Int> = flow {
         emit(1)

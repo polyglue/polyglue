@@ -5727,6 +5727,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `timeline` example admits a group and a plus one.
 - **Progress:** 2026-12-14: Swift passes variant cases that hold an interface reference or a record that holds one, in both directions. The `timeline` example admits an invited guest and a seated pass through C++ and a Swift attendee.
 - **Progress:** 2026-12-14: Swift passes and receives references to an interface with async operations that it implements, as direct arguments and results. The Swift `streams` example passes a Swift pager to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Swift passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, with arena conversions for records, lists and optionals that hold them. Every target also passes lists of dates, timestamps, durations, uuid values, sets and maps. The `timeline` example checks both.
@@ -5756,6 +5757,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The Objective-C `timeline` example admits a group and a plus one.
 - **Progress:** 2026-12-14: Objective-C passes variant cases that hold an interface reference or a record that holds one, in both directions. The Objective-C `timeline` example admits an invited host and a seated pass through C++.
 - **Progress:** 2026-12-14: Objective-C passes and receives references to an interface with async operations that it implements, as direct arguments and results. The Objective-C `tasks` example passes an Objective-C baker to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Objective-C passes `Result` values as parameters, record fields, list elements and optional payloads in both call directions, and rejects a list element of another class. The Objective-C timeline example checks them from Objective-C and from Swift through the imported module.
@@ -5782,6 +5784,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `shelter` example swaps a pack and a stray, also through a Kotlin walker.
 - **Progress:** 2026-12-14: Kotlin passes nested lists of records and of interface references in both directions, which the JNI glue unpacks through the shared in-memory list codec. The `shelter` example passes days of visits and teams of dogs through C++.
 - **Progress:** 2026-12-14: Kotlin passes variant cases that hold an interface reference or a record that holds one, in both directions. The `shelter` example swaps a held dog and a tagged collar through C++ and a Kotlin walker.
 - **Progress:** 2026-12-14: Kotlin passes maps whose values hold interface references, directly and inside records, in both directions. The `shelter` example passes a yard of dogs to C++ and back and from its own implementation.
@@ -5816,6 +5819,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The Java ledger rotates a crew and a spare.
 - **Progress:** 2026-12-14: Java passes variant cases that hold an interface reference or a record that holds one, in both directions. The `java` example rotates a staffed post and a seated post through C++.
 - **Progress:** 2026-12-14: Java passes nested lists of records that hold interface references in both directions, and no longer reports a Kotlin message for them. The `java` example passes rows of seats through C++.
 - **Progress:** 2026-12-14: Java passes maps whose values hold interface references, directly and inside records, in both directions. The `java` example passes a board of notifiers to C++ and back and from its own implementation.
@@ -5862,6 +5866,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `studio` example regrips a bundle and a spare in Dart Native.
 - **Progress:** 2026-12-14: Dart Native passes variant cases that hold an interface reference or a record that holds one, in both directions, which generated code that did not compile before. The `studio` example swaps a held brush and a tip through C++ and a Dart packer.
 - **Progress:** 2026-12-14: Dart Native passes lists of interface references, lists of records that hold them and maps whose values hold them, directly and inside records, in both directions. The `studio` example passes a kit of C++ brushes to C++ and back and through a Dart packer that returns some twice, and C++ calls Dart painters it receives in a list and a map.
 - **Progress:** 2026-12-14: A Dart implementation that returns a proxy now retains a new owner, so returning the same C++ reference more than once no longer fails with `StaleHandle`, and the Dart object keeps using it. The `studio` example proves it with a caddy that returns one C++ brush three times.
@@ -5896,6 +5901,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `advanced` example swaps a litter and a stray.
 - **Progress:** 2026-12-14: JS/TS passes variant cases that hold an interface reference or a record that holds one, in both directions. The `advanced` example swaps a held dog and a tagged collar through C++.
 - **Progress:** 2026-12-14: JS/TS passes maps whose values hold interface references, directly and inside a record, in both directions. The `advanced` example passes a yard of dogs to C++ and back and from a JavaScript fencer.
 - **Progress:** 2026-12-14: JS/TS passes lists of records that hold interface references, directly and inside a record, in both directions. The `advanced` example passes collars, records that hold a dog, to C++ and back and from a JavaScript groomer.
@@ -5928,6 +5934,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `atelier` example regrips a rack and a spare.
 - **Progress:** 2026-12-14: Python passes variant cases that hold a record with references, in both directions. The `atelier` example shelves a held tool through C++ and a Python gripper.
 - **Progress:** 2026-12-14: Python passes maps whose values hold interface references, directly and inside records, in both directions. The `atelier` example passes a pegboard of tools to C++ and back and from its own implementation.
 - **Progress:** 2026-12-14: Python passes lists of records that hold interface references, directly and inside records and optionals, in both directions. The `atelier` example passes shelves of tools to C++ and back and from its own implementation.
@@ -5974,6 +5981,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The C# ledger rotates a shift and a relief.
 - **Progress:** 2026-12-14: C# passes variant cases that hold an interface reference or a record that holds one, in both directions. The C# ledger rotates a staffed counter and a booth through C++.
 - **Progress:** 2026-12-14: The native glue now releases the owner tokens a C# implementation transfers for references inside lists in its result, which it leaked before.
 - **Progress:** 2026-12-14: C# passes and receives references to an interface with async operations that it implements, as direct arguments and results. The C# example passes a C# exchange to C++, which awaits it and returns it.

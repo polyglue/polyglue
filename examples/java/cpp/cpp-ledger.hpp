@@ -104,6 +104,17 @@ class CppLedger final : public Ledger {
             return Post{Post::Staffed{seated->value.notifier}};
         }
 
+        // A crew sends its last notifier as the spare, and a spare joins a C++ recorder in a new crew.
+        if (const auto* crew = std::get_if<Post::Crew>(&post.value)) {
+            return crew->value.empty() ? Post{Post::Spare{std::nullopt}} : Post{Post::Spare{crew->value.back()}};
+        }
+
+        if (const auto* spare = std::get_if<Post::Spare>(&post.value)) {
+            auto notifiers = spare->value.has_value() ? std::vector<std::shared_ptr<Notifier>>{*spare->value} : std::vector<std::shared_ptr<Notifier>>{};
+            notifiers.push_back(std::make_shared<CppRecorder>());
+            return Post{Post::Crew{std::move(notifiers)}};
+        }
+
         return Post{Post::Staffed{std::make_shared<CppRecorder>()}};
     }
 

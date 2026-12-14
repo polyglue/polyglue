@@ -223,6 +223,11 @@ Future<void> main() async {
     final held = studio.regrip(GripTipped(Tip(flick, 2)));
     final made = studio.regrip(const GripEmpty());
     check(tipped is GripTipped && tipped.value.brush.stroke() == 'dab' && held is GripHeld && held.value.stroke() == 'flick' && made is GripHeld && made.value.stroke() == 'dot', 'Variant cases that hold C++ references cross both ways');
+    final spare = studio.regrip(GripBundle([dab, flick]));
+    final bundle = studio.regrip(spare);
+    final alone = studio.regrip(const GripSpare(null));
+    check(spare is GripSpare && spare.value?.stroke() == 'flick' && bundle is GripBundle && bundle.value.map((brush) => brush.stroke()).join(',') == 'flick,dot' && alone is GripBundle && alone.value.length == 1, 'Variant cases with an optional and a list of C++ references cross both ways');
+    check(studio.regrip(GripBundle([])) == const GripSpare(null), 'Empty optional and list cases cross');
     final lined = studio.line([dab, flick]);
     final hung = studio.hang({'low': flick});
     final red = DartPainter('red');

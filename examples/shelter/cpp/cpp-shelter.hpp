@@ -206,6 +206,17 @@ class CppShelter final : public Shelter {
             return Spot{Spot::Held{tagged->value.dog}};
         }
 
+        // A pack lets its last dog stray, and a stray dog joins a C++ dog in a new pack.
+        if (const auto* pack = std::get_if<Spot::Pack>(&spot.value)) {
+            return pack->value.empty() ? Spot{Spot::Stray{std::nullopt}} : Spot{Spot::Stray{pack->value.back()}};
+        }
+
+        if (const auto* stray = std::get_if<Spot::Stray>(&spot.value)) {
+            auto dogs = stray->value.has_value() ? std::vector<std::shared_ptr<Dog>>{*stray->value} : std::vector<std::shared_ptr<Dog>>{};
+            dogs.push_back(std::make_shared<CppDog>("bo"));
+            return Spot{Spot::Pack{std::move(dogs)}};
+        }
+
         return Spot{Spot::Held{std::make_shared<CppDog>("bo")}};
     }
 
@@ -213,7 +224,10 @@ class CppShelter final : public Shelter {
     std::string walkSpot(std::shared_ptr<Walker> walker) override {
         const auto placed = walker->place(Spot{Spot::Held{std::make_shared<CppDog>("rex")}});
         const auto* tagged = std::get_if<Spot::Tagged>(&placed.value);
-        return tagged == nullptr ? "" : tagged->value.dog->name() + ":" + tagged->value.tag;
+        const auto strayed = walker->place(Spot{Spot::Pack{{std::make_shared<CppDog>("ace"), std::make_shared<CppDog>("max")}}});
+        const auto* stray = std::get_if<Spot::Stray>(&strayed.value);
+        const auto strayName = stray == nullptr || !stray->value.has_value() ? std::string{} : (*stray->value)->name();
+        return tagged == nullptr ? "" : tagged->value.dog->name() + ":" + tagged->value.tag + "|" + strayName;
     }
 
     // Keeps every run and adds a C++ dog in the east run, so a map carries both lent and new references.

@@ -991,11 +991,12 @@ def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, 
         reserve(cpp_name, cpp_names, case.metadata.span)
         payload = VOID if case.payload is None else lower_type(case.payload, scope, types, prefix)
 
-        # A direct interface reference is an owned token that the variant copies, retains and releases like a record field.
-        direct_reference = payload.interface and not payload.callback
+        # An interface reference, alone or in an optional or a list, is an owned token that the variant copies, retains and releases like a record field.
+        inner = payload.optional_payload or payload.record_element or payload
+        reference = inner.interface and not inner.callback
 
-        if (payload.captures_providers and not direct_reference) or payload.captures_buffers or payload.stream or payload.cancellation:
-            raise unsupported("Variant payloads with callbacks, buffers or nested interface references are not implemented", case.metadata.span)
+        if (payload.captures_providers and not reference) or payload.captures_buffers or payload.stream or payload.cancellation:
+            raise unsupported("Variant payloads with callbacks, buffers, or interface references inside results, maps or nested containers are not implemented", case.metadata.span)
 
         cases.append(NativeField(case.name, c_name, cpp_name, payload))
 

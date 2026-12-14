@@ -68,6 +68,8 @@ variant Spot {
     Empty;
     Held: Dog;
     Tagged: Collar;
+    Pack: list<Dog>;
+    Stray: optional<Dog>;
 }
 
 /// A yard keeps dogs by their run, so maps whose values hold interface references cross directly and inside a record.

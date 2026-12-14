@@ -775,7 +775,7 @@ A mutable view needs the only reference to its storage, so a slice or a second r
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- Variant cases that hold callbacks, buffers, or optionals and lists of interfaces
+- Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list
 - Lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
