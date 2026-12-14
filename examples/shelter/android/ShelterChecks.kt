@@ -236,6 +236,11 @@ internal object ShelterChecks {
         val held = shelter.swap(Spot.Tagged(Collar(dogs[1], "red")))
         check(held is Spot.Held && held.value.name() == "ace" && (shelter.swap(Spot.Empty) as? Spot.Held)?.value?.bark(1) == "woof")
         check(shelter.walkSpot(KotlinWalker()) == "rex:kotlin")
+
+        val rounds = shelter.rounds(listOf(listOf(Visit("ana", 3), Visit("bo", 5)), listOf(Visit("cy", 1))))
+        check(rounds == listOf(listOf(Visit("cy", 1)), listOf(Visit("ana", 3), Visit("bo", 5)), emptyList()))
+        val teams = shelter.teams(listOf(dogs, listOf(dogs[1])))
+        check(teams.map { team -> team.map { it.name() } } == listOf(listOf("ace", "rex"), listOf("ace"), listOf("bo")) && teams[2][0].bark(1) == "woof")
     }
 
     // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.

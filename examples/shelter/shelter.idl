@@ -112,6 +112,8 @@ interface Shelter +cpp {
     runs(runs: map<string, Dog>): map<string, Dog>;
     walkYard(walker: Walker): string;
     swap(spot: Spot): Spot;
+    rounds(days: list<list<Visit>>): list<list<Visit>>;
+    teams(teams: list<list<Dog>>): list<list<Dog>>;
     walkSpot(walker: Walker): string;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;

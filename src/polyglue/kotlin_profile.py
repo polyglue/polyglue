@@ -103,7 +103,7 @@ class KotlinProfile:
             raise SemanticError("KOTLIN_SDK_FLOOR", f"Dates, timestamps and durations map to java.time, which needs Android API {JAVA_TIME_SDK}, but targets.kotlin.min_sdk is {min_sdk}", span)
 
         self.layout = KotlinWordLayout(self.merged, span, "KOTLIN")
-        self.element_layouts = self.list_element_layouts(self.merged, span)
+        self.element_layouts = self.list_element_layouts(self.merged)
         self.nested_keyed = self.element_keyed(self.merged)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
@@ -201,9 +201,9 @@ class KotlinProfile:
     def record_lists(plan: NativePlan) -> list[NativeType]:
         return [layout for layout in plan.value_layouts if isinstance(layout, NativeType) and layout.record_element is not None and layout.optional_payload is None]
 
-    # The elements of a list cross through the in-memory word codecs, so every record, optional and result an element contains needs one.
+    # The elements of a list cross through the in-memory word codecs, so every record, optional, result and nested list an element contains needs one.
     @staticmethod
-    def list_element_layouts(plan: NativePlan, span: SourceSpan) -> frozenset[str]:
+    def list_element_layouts(plan: NativePlan) -> frozenset[str]:
         records = {record.type.c_name: record for record in plan.records}
         pending = [layout.record_element for layout in KotlinProfile.record_lists(plan)] + KotlinProfile.entry_parts(plan.keyed)
         names = set()
@@ -211,8 +211,9 @@ class KotlinProfile:
         while pending:
             item = pending.pop()
 
-            if item.record_element is not None:
-                raise SemanticError("NATIVE_UNSUPPORTED", "Kotlin lists whose elements contain lists of records or references are not implemented", span)
+            if item.record_element is not None and item.c_name not in names:
+                names.add(item.c_name)
+                pending.append(item.record_element)
 
             if item.set_key is not None:
                 pending.extend(KotlinProfile.entry_parts((item,)))

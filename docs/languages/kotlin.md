@@ -393,7 +393,7 @@ val availabilities = canvas.availabilities()
 val drawn = canvas.draw(listOf(Point(1, 2), Point(3, 4)))
 ```
 
-Every list you receive is read-only. An enum or flags element that the IDL does not declare fails with `PolyGlueStatus.InvalidArgument`. A list of interfaces, or of records that hold them, works as an argument or result of a synchronous operation and inside a record, an optional or a result. A Kotlin implementation can return a reference it received, even several times, and keeps using it afterwards. A list element cannot hold another list of records or interfaces yet. This code comes from [examples/shelter](../../examples/shelter).
+Every list you receive is read-only. An enum or flags element that the IDL does not declare fails with `PolyGlueStatus.InvalidArgument`. A list of interfaces, or of records that hold them, works as an argument or result of a synchronous operation and inside a record, an optional or a result. A Kotlin implementation can return a reference it received, even several times, and keeps using it afterwards. A list element can hold another list of records or interfaces, such as `list<list<Visit>>`. This code comes from [examples/shelter](../../examples/shelter).
 
 📄 **IDL · Describe a Pack of Dogs**
 
@@ -775,7 +775,6 @@ A mutable view needs the only reference to its storage, so a slice or a second r
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- List elements that hold lists of records or interfaces
 - Variant cases that hold callbacks, buffers, or optionals and lists of interfaces
 - Lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module

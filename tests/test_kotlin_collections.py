@@ -1,8 +1,6 @@
-import pytest
 from generated_files import body
 
 from polyglue.compiler import Compiler
-from polyglue.semantic_error import SemanticError
 
 
 def module(tmp_path, source: str) -> Compiler:
@@ -69,7 +67,10 @@ def test_kotlin_lists_of_records_references_and_optionals_cross_as_packed_bytes(
     assert shim.count("RecordLists::write(") >= 2
 
 
-@pytest.mark.parametrize(("source", "message"), [("record Point { x: int32; } interface Service { run(): list<list<Point>>; }", "Kotlin lists whose elements contain lists")])
-def test_kotlin_rejects_lists_it_cannot_release_or_unpack(tmp_path, source, message):
-    with pytest.raises(SemanticError, match=message):
-        module(tmp_path, source).validate("kotlin")
+def test_kotlin_unpacks_a_nested_list_of_records_through_the_in_memory_list_codec(tmp_path):
+    output = tmp_path / "bundle"
+    module(tmp_path, "record Point { x: int32; } interface Service { run(rows: list<list<Point>>): list<list<Point>>; }").generate("kotlin", output)
+    shim = (output / "demo-kotlin.cpp").read_text(encoding="utf-8")
+
+    assert "static ::polyglue::Status readDemoListPoint(const polyglue::detail::ByteValues* references, std::uint32_t index, polyglue::detail::ListViews& lists," in shim
+    assert "const auto decoded = WordBridge::readDemoListPoint(values, 0, lists, invalid, item);" in shim

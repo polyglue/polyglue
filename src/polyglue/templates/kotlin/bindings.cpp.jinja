@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, keyed_codec, read_value, release_decoded, release_value, write_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, keyed_codec, read_value, record_list_codec, release_decoded, release_value, write_value %}
 {% from "kotlin/operation-codecs.cpp.jinja" import decode_arguments, send_arguments %}
 {% macro consume(operation, receiver) %}
 {% set fields = profile.layout.fields(operation.arguments) %}
@@ -186,6 +186,10 @@ class WordBridge {
 {% endfor %}
 {% for keyed in plan.keyed if keyed.c_name in profile.nested_keyed %}
 {{ keyed_codec(keyed, profile) | trim }}
+
+{% endfor %}
+{% for list in profile.record_lists(plan) if list.c_name in profile.element_layouts %}
+{{ record_list_codec(list, profile) | trim }}
 
 {% endfor %}
 {% endfilter %}

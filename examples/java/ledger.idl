@@ -84,6 +84,7 @@ interface Ledger +cpp {
     seats(seats: list<Seat>): list<Seat>;
     row(row: Row): Row;
     channels(channels: map<string, Notifier>): map<string, Notifier>;
+    sections(rows: list<list<Seat>>): list<list<Seat>>;
 }
 
 /// The bank is implemented in C++. Java creates one with create(), reaches the one shared bank with shared() or through its service slot, and awaits its async operations.

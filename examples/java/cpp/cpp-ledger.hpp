@@ -94,6 +94,13 @@ class CppLedger final : public Ledger {
         return seats;
     }
 
+    // Reverses the rows and adds one with a C++ recorder, so nested lists of records that hold references cross both ways.
+    std::vector<std::vector<Seat>> sections(std::vector<std::vector<Seat>> rows) override {
+        std::ranges::reverse(rows);
+        rows.push_back({Seat{std::make_shared<CppRecorder>(), "cpp"}});
+        return rows;
+    }
+
     // Keeps every channel and adds a C++ recorder on the audit channel, so a map carries both lent and new references.
     std::map<std::string, std::shared_ptr<Notifier>> channels(std::map<std::string, std::shared_ptr<Notifier>> channels) override {
         channels.emplace("audit", std::make_shared<CppRecorder>());

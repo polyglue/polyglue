@@ -426,6 +426,8 @@ public final class LedgerChecks {
         check(seats.size() == 3 && "bo".equals(seats.get(0).name()) && seats.get(0).notifier().deliver("seat") == 4 && "seat".equals(second.lastMessage()) && seats.get(2).notifier().deliver("x") == 1, "A list of records with Java and C++ notifiers crosses both ways");
         Row row = ledger.row(new Row(seats, null));
         check("cpp".equals(row.seats().get(0).name()) && row.spare().size() == 3 && "bo".equals(row.spare().get(0).name()), "A list of records with notifiers crosses inside a record and an optional");
+        List<List<Seat>> sections = ledger.sections(List.of(List.of(new Seat(notifier, "ana"), new Seat(second, "bo")), List.of()));
+        check(sections.size() == 3 && sections.get(0).isEmpty() && "bo".equals(sections.get(1).get(1).name()) && sections.get(1).get(1).notifier().deliver("row") == 3 && sections.get(2).get(0).notifier().deliver("x") == 1, "Nested lists of records with Java and C++ notifiers cross both ways");
         Map<String, Notifier> channels = ledger.channels(Map.of("mail", notifier, "sms", second));
         check(channels.keySet().equals(Set.of("audit", "mail", "sms")) && channels.get("sms").deliver("text") == 4 && "text".equals(second.lastMessage()) && channels.get("audit").deliver("x") == 1, "A map with Java and C++ notifiers crosses both ways");
         check(Checks.verifyDispatcher(board -> new Board(Map.of("java", new JavaNotifier(), "audit", board.channels().get("audit")))) == 1, "A Java dispatcher receives a board of C++ notifiers and returns it with its own");

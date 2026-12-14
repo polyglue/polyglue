@@ -179,6 +179,23 @@ class CppShelter final : public Shelter {
         return Leash{std::move(leash.collars), std::move(spare)};
     }
 
+    // Reverses the days and adds an empty one, so nested lists of records cross both ways.
+    std::vector<std::vector<Visit>> rounds(std::vector<std::vector<Visit>> days) override {
+        std::ranges::reverse(days);
+        days.emplace_back();
+        return days;
+    }
+
+    // Reverses each team and adds a team of one C++ dog, so nested lists of references cross both ways.
+    std::vector<std::vector<std::shared_ptr<Dog>>> teams(std::vector<std::vector<std::shared_ptr<Dog>>> teams) override {
+        for (auto& team : teams) {
+            std::ranges::reverse(team);
+        }
+
+        teams.push_back({std::make_shared<CppDog>("bo")});
+        return teams;
+    }
+
     // Turns a held dog into a tagged collar and a tagged collar into its held dog, so variant cases carry references both ways.
     Spot swap(Spot spot) override {
         if (const auto* held = std::get_if<Spot::Held>(&spot.value)) {
