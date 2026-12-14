@@ -5,8 +5,16 @@ record Event {
     reminder: optional<timestamp>;
 }
 
+record Week {
+    days: list<date>;
+    stamps: list<timestamp>;
+    gaps: list<duration>;
+}
+
 interface Calendar {
     next(day: date): date;
     shift(at: timestamp, by: duration): timestamp;
     echo(event: Event): Event;
+    reverse(week: Week): Week;
+    later(stamps: list<timestamp>, by: duration): list<timestamp>;
 }

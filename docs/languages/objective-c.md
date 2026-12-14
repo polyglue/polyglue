@@ -1129,7 +1129,7 @@ The `objc` target rejects these IDL features today.
 - Variant payloads with interfaces, callbacks or buffers.
 - Inheriting an interface with async operations or from another module, and generic instances owned by another module.
 - References to an interface with async operations that Objective-C implements. An interface Objective-C only calls crosses as a reference.
-- Lists, sets and map keys of dates, timestamps and durations.
+- Lists of dates, timestamps, durations, uuid values, sets and maps.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
 - Objective-C implementations and blocks that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`.

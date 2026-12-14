@@ -1833,7 +1833,7 @@ catch (PolyGlueException error) when (error.Status == PolyGlueStatus.ProviderFai
 
 ## 📚 Lists and Arrays
 
-A `list<T>` holds any type, and an `array<T>` is a compact list of numbers.
+A `list<T>` holds any type, and an `array<T>` is a compact list of numbers. Lists of dates, timestamps, durations, uuid values, sets and maps are generated for C and C++ today, and the other languages reject them with `NATIVE_UNSUPPORTED`.
 
 📄 **IDL · Describe the Catalog**
 

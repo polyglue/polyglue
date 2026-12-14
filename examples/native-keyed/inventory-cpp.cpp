@@ -1,16 +1,15 @@
-#include "inventory.hpp"
-
-#include <polyglue/service-registry.hpp>
-
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <memory>
 #include <optional>
+#include <polyglue/service-registry.hpp>
 #include <set>
 #include <string>
 #include <vector>
+
+#include "inventory.hpp"
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -48,6 +47,12 @@ class Inventory final : public inventory::Inventory {
 
         return found;
     }
+
+    std::vector<std::set<int32_t>> split(std::vector<std::set<int32_t>> groups) override { return {groups.rbegin(), groups.rend()}; }
+
+    std::vector<std::map<std::string, int32_t>> tables(std::vector<std::map<std::string, int32_t>> rows) override { return {rows.rbegin(), rows.rend()}; }
+
+    std::vector<polyglue::Uuid> serials(std::vector<polyglue::Uuid> ids) override { return {ids.rbegin(), ids.rend()}; }
 };
 
 }  // namespace inventory::check
@@ -74,6 +79,17 @@ int main() {
 
         const auto found = client->lookup({"hammer", "glue"});
         CHECK(found.size() == 2 && found.at("hammer") == 3 && !found.at("glue"));
+
+        // Lists of sets and maps keep their order, and each element keeps its own keys.
+        CHECK(client->split({{1, 2}, {}, {2}}) == (std::vector<std::set<int32_t>>{{2}, {}, {1, 2}}));
+        CHECK(client->tables({{{"a", 1}}, {{"a", 2}, {"b", 3}}}) == (std::vector<std::map<std::string, int32_t>>{{{"a", 2}, {"b", 3}}, {{"a", 1}}}));
+        CHECK(client->split({}).empty());
+
+        // A list of uuid values keeps duplicates and order, unlike a set.
+        const auto first = polyglue::Uuid::parse("123e4567-e89b-12d3-a456-426614174000").value();
+        const auto last = polyglue::Uuid::parse("ffffffff-ffff-ffff-ffff-fffffffffffe").value();
+        CHECK(client->serials({first, last, first}) == (std::vector<polyglue::Uuid>{first, last, first}) && client->serials({first, last}) == (std::vector<polyglue::Uuid>{last, first}));
+        CHECK(client->serials({}).empty());
     }
 
     polyglue::ServiceRegistry::clear<inventory::Inventory>();

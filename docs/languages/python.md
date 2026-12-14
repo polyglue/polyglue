@@ -429,6 +429,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Python implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.
 - A list of interface references inside another value, sets and maps of values that hold references, and lists of records that hold them.
 - Weak references.
+- Lists of dates, timestamps, durations, uuid values, sets and maps.
 
 ## Next steps
 

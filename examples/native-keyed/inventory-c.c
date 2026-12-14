@@ -52,13 +52,67 @@ static polyglue_status POLYGLUE_CALL lookup(void* cookie, inventory_set_string n
     return submit(resultCookie, empty);
 }
 
+/* The provider answers with the groups in reverse order. */
+static polyglue_status POLYGLUE_CALL split(void* cookie, inventory_list_set_int32 groups, inventory_inventory_split_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    inventory_set_int32 reversed[4];
+
+    if (groups.count > 4) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    for (uint64_t index = 0; index < groups.count; ++index) {
+        reversed[index] = groups.items[groups.count - 1 - index];
+    }
+
+    return submit(resultCookie, (inventory_list_set_int32){reversed, groups.count});
+}
+
+/* The provider answers with the rows in reverse order. */
+static polyglue_status POLYGLUE_CALL tables(void* cookie, inventory_list_map_6_string_int32 rows, inventory_inventory_tables_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    inventory_map_6_string_int32 reversed[4];
+
+    if (rows.count > 4) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    for (uint64_t index = 0; index < rows.count; ++index) {
+        reversed[index] = rows.items[rows.count - 1 - index];
+    }
+
+    return submit(resultCookie, (inventory_list_map_6_string_int32){reversed, rows.count});
+}
+
+/* The provider answers with the serial numbers in reverse order. */
+static polyglue_status POLYGLUE_CALL serials(void* cookie, inventory_list_uuid ids, inventory_inventory_serials_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    polyglue_uuid reversed[4];
+
+    if (ids.count > 4) {
+        return POLYGLUE_INVALID_ARGUMENT;
+    }
+
+    for (uint64_t index = 0; index < ids.count; ++index) {
+        reversed[index] = ids.items[ids.count - 1 - index];
+    }
+
+    return submit(resultCookie, (inventory_list_uuid){reversed, ids.count});
+}
+
 static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
 
 /* Duplicate set elements and map keys fail at the boundary in both directions, before or after the provider runs. */
 int main(void) {
-    static const inventory_inventory_table table = {{POLYGLUE_ABI_VERSION, sizeof(inventory_inventory_table)}, echo, codes, group, lookup};
+    static const inventory_inventory_table table = {{POLYGLUE_ABI_VERSION, sizeof(inventory_inventory_table)}, echo, codes, group, lookup, split, tables, serials};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
@@ -89,6 +143,38 @@ int main(void) {
     inventory_stock stock = {{counts, 2}, {NULL, 0}, {categories, 1}, {NULL, 0}};
     inventory_stock_owned echoed = {{NULL, 0}, {NULL, 0}, {NULL, 0}, {NULL, 0}};
     CHECK(inventory_inventory_echo(owner, stock, &echoed, NULL) == POLYGLUE_INVALID_ARGUMENT);
+
+    /* Each set and map in a list is checked on its own, so the same key may appear in two elements but not twice in one. */
+    const int32_t low[2] = {1, 2};
+    const int32_t high[1] = {2};
+    const inventory_set_int32 groups[2] = {{low, 2}, {high, 1}};
+    inventory_list_set_int32_owned split = {NULL, 0};
+    CHECK(inventory_inventory_split(owner, (inventory_list_set_int32){groups, 2}, &split, NULL) == POLYGLUE_OK && split.count == 2);
+    CHECK(split.items[0].count == 1 && split.items[0].items[0] == 2 && split.items[1].count == 2 && split.items[1].items[1] == 2);
+    inventory_list_set_int32_owned_clear(&split);
+    const int32_t twice[2] = {5, 5};
+    const inventory_set_int32 broken[1] = {{twice, 2}};
+    CHECK(inventory_inventory_split(owner, (inventory_list_set_int32){broken, 1}, &split, NULL) == POLYGLUE_INVALID_ARGUMENT);
+
+    const inventory_map_6_string_int32_entry first[1] = {{{(const uint8_t*)"a", 1}, 1}};
+    const inventory_map_6_string_int32_entry second[2] = {{{(const uint8_t*)"a", 1}, 2}, {{(const uint8_t*)"b", 1}, 3}};
+    const inventory_map_6_string_int32 rows[2] = {{first, 1}, {second, 2}};
+    inventory_list_map_6_string_int32_owned tabled = {NULL, 0};
+    CHECK(inventory_inventory_tables(owner, (inventory_list_map_6_string_int32){rows, 2}, &tabled, NULL) == POLYGLUE_OK && tabled.count == 2);
+    CHECK(tabled.items[0].count == 2 && tabled.items[0].items[1].value == 3 && tabled.items[1].count == 1 && tabled.items[1].items[0].value == 1);
+    inventory_list_map_6_string_int32_owned_clear(&tabled);
+
+    /* A list of uuid values keeps duplicates and order, unlike a set. */
+    polyglue_uuid serial = {{0}};
+    polyglue_uuid spare = {{0}};
+    serial.bytes[0] = 1;
+    spare.bytes[15] = 2;
+    const polyglue_uuid listed[3] = {serial, spare, serial};
+    inventory_list_uuid_owned ordered = {NULL, 0};
+    CHECK(inventory_inventory_serials(owner, (inventory_list_uuid){listed, 3}, &ordered, NULL) == POLYGLUE_OK && ordered.count == 3);
+    CHECK(ordered.items[0].bytes[0] == 1 && ordered.items[1].bytes[15] == 2 && ordered.items[2].bytes[0] == 1);
+    inventory_list_uuid_owned_clear(&ordered);
+    CHECK(inventory_inventory_serials(owner, (inventory_list_uuid){NULL, 0}, &ordered, NULL) == POLYGLUE_OK && ordered.count == 0);
 
     CHECK(polyglue_provider_release(owner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);

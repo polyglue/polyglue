@@ -613,3 +613,9 @@ A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, su
 ## Constants
 
 Constants are members of a generated class named after the module, such as `ShopConstants` for the module `shop`, with their exact values, including the `long.MinValue` extreme and the bits of every float. A list constant is an `IReadOnlyList<T>`, an optional one is nullable, and an array or bytes constant is a `ReadOnlySpan<T>`, so no code can change it.
+
+## Not available yet
+
+These IDL features stop C# generation with `NATIVE_UNSUPPORTED`:
+
+- Lists of dates, timestamps, durations, uuid values, sets and maps.

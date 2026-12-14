@@ -720,6 +720,7 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - A `CancellationToken` in an async operation that Kotlin implements
 - Async `static` operations, `WeakRef` and `private` declarations
 - `Result` parameters, and `Result` inside records, lists and optionals.
+- Lists of dates, timestamps, durations, uuid values, sets and maps.
 
 A desktop JVM build is planned.
 
