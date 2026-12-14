@@ -867,8 +867,11 @@ class DartProfile:
         if native_type.data_ref:
             return f"{value}.send({exchange}, {words}, {offset})"
 
+        if native_type.uuid:
+            return f"{words}..[{offset}] = {value}.high..[{offset} + 1] = {value}.low"
+
         # A token or view is lent for the call, and native code retains what it keeps.
-        if native_type.uuid or native_type.cancellation or native_type.buffer:
+        if native_type.cancellation or native_type.buffer:
             return f"{value}.encode({words}, {offset})"
 
         if native_type.array_element is not None:

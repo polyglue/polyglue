@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <polyglue/bool-array.hpp>
+#include <polyglue/uuid.hpp>
 #include <set>
 #include <string>
 #include <utility>
@@ -75,6 +76,9 @@ class CppJournal final : public Journal {
         visit.day = std::chrono::year_month_day{day};
         visit.start += std::chrono::seconds{1};
         visit.length += std::chrono::minutes{1};
+        auto bytes = visit.id.bytes();
+        bytes.back() = static_cast<uint8_t>(bytes.back() + 1);
+        visit.id = polyglue::Uuid(bytes);
         visit.stops.push_back(static_cast<int32_t>(visit.tags.size()));
         return visit;
     }

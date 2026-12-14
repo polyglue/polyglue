@@ -22,8 +22,9 @@ record Entry {
     marks: Marks;
 }
 
-/// A planned visit, with its calendar day, start time, length and the tags it carries.
+/// A planned visit, with its identity, calendar day, start time, length and the tags it carries.
 record Visit {
+    id: uuid;
     day: date;
     start: timestamp;
     length: duration;
@@ -57,7 +58,7 @@ interface Journal +cpp {
     scales(): array<uint64>;
     /// Counts the entries of each tag and returns the tags it saw with each count.
     index(tags: set<string>, counts: map<string, int64>, shelves: map<int32, list<Tone>>): map<string, set<int64>>;
-    /// Moves a visit one day, one second and one minute later and adds a stop.
+    /// Moves a visit one day, one second and one minute later, gives it the next identity and adds a stop.
     postpone(visit: Visit): Visit;
 }
 

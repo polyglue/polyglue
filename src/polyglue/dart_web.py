@@ -14,7 +14,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 # The value kinds Dart Web does not carry yet, with the name its diagnostic uses.
-UNSUPPORTED = (("result_arguments", "Result"), ("variant", "variants"), ("uuid", "uuid values"), ("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
+UNSUPPORTED = (("result_arguments", "Result"), ("variant", "variants"), ("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
 
 
 class DartWebProfile:
@@ -213,6 +213,10 @@ class DartWebProfile:
         if native_type.temporal == "timestamp":
             return f"bridge.bigint({value}.microsecondsSinceEpoch)"
 
+        # A uuid crosses as its canonical lowercase text.
+        if native_type.uuid:
+            return f"{value}.toString().toJS"
+
         if native_type.temporal:
             return f"bridge.bigint({value}.nanoseconds)"
 
@@ -268,6 +272,9 @@ class DartWebProfile:
 
         if native_type.temporal == "timestamp":
             return f"PolyGlueTimestamp.fromMicrosecondsSinceEpoch(bridge.dartBigInt({value}))"
+
+        if native_type.uuid:
+            return f"PolyGlueUuid.parse(({value} as JSString).toDart)"
 
         if native_type.temporal:
             return f"PolyGlueDuration.fromNanoseconds(bridge.dartBigInt({value}))"

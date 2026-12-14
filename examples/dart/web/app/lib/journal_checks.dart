@@ -63,8 +63,10 @@ Future<void> verifyJournal() async {
   check(indexed.length == 2 && indexed['trip']!.containsAll([BigInt.from(4), BigInt.one]) && indexed['loud']!.contains(BigInt.parse('-9223372036854775808')), 'Sets and maps cross as JavaScript Set and Map values');
   final start = PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('-62135596800000000'));
   final length = PolyGlueDuration.fromNanoseconds(BigInt.parse('9223372036854775807') - BigInt.from(60000000000));
-  final visit = journal.postpone(Visit(PolyGlueDate(2024, 2, 28), start, length, {'museum', 'park'}, [7]));
+  final id = PolyGlueUuid.parse('FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFE');
+  final visit = journal.postpone(Visit(id, PolyGlueDate(2024, 2, 28), start, length, {'museum', 'park'}, [7]));
   check(visit.day == PolyGlueDate(2024, 2, 29) && visit.start.microsecondsSinceEpoch == BigInt.parse('-62135596799000000') && visit.length.nanoseconds == BigInt.parse('9223372036854775807'), 'Dates, timestamps and durations cross exactly');
+  check(visit.id.toString() == 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'Uuid values cross as canonical text');
   check(visit.tags.length == 2 && visit.stops.length == 2 && visit.stops.last == 2, 'Records carry sets and lists');
   final scales = journal.scales();
   check(scales.length == 2 && scales[0] == BigInt.parse('18446744073709551615') && scales[1] == BigInt.zero, 'An unsigned 64-bit array stays exact');

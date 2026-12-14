@@ -1,4 +1,3 @@
-import 'dart:ffi';
 import 'dart:typed_data';
 
 /// A 128-bit identifier holding 16 bytes in network order.
@@ -46,12 +45,11 @@ final class PolyGlueUuid implements Comparable<PolyGlueUuid> {
   /// A copy of the 16 network-order bytes.
   Uint8List get bytes => Uint8List.fromList(_bytes);
 
-  /// Writes the two words native code reads at [offset].
-  void encode(Pointer<Uint64> words, int offset) {
-    final data = ByteData.sublistView(_bytes);
-    words[offset] = data.getInt64(0, Endian.big);
-    words[offset + 1] = data.getInt64(8, Endian.big);
-  }
+  /// The first word native code reads: bytes 0 to 7, most significant byte first.
+  int get high => ByteData.sublistView(_bytes).getInt64(0, Endian.big);
+
+  /// The second word native code reads: bytes 8 to 15, most significant byte first.
+  int get low => ByteData.sublistView(_bytes).getInt64(8, Endian.big);
 
   @override
   int compareTo(PolyGlueUuid other) {
