@@ -210,6 +210,18 @@ interface Toolbox +python {
     sort(tools: list<Tool>): list<Tool>;
 }
 
+/// A cabinet of tools, with lists of references inside a record, an optional and a result.
+record Cabinet {
+    tools: list<Tool>;
+    spare: optional<list<Tool>>;
+    picked: Result<list<Tool>, SeatError>;
+}
+
+/// Fills a cabinet, implemented in Python, so lists of references inside a record cross into Python and back.
+interface Cupboard +python {
+    fill(cabinet: Cabinet): Cabinet;
+}
+
 /// A hand either holds a tool or is empty.
 variant Grip {
     Held: Tool;
@@ -271,6 +283,8 @@ interface Studio +cpp {
     static pick(tool: optional<Tool>): optional<Tool>;
     static rack(tools: list<Tool>): list<Tool>;
     static tidy(box: Toolbox): string;
+    static shelve(cabinet: Cabinet): Cabinet;
+    static stack(cupboard: Cupboard): string;
     static grip(held: bool): Grip;
     static draw(open: bool): Result<Tool, SeatError>;
     static arrange(): string;

@@ -5911,6 +5911,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Python passes lists of interface references inside records, optionals and results in both directions, and a direct list of records that hold references now fails generation as the guide states instead of passing the check unproven.
 - **Progress:** 2026-12-14: Python passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `atelier` example passes a Python postman, lent on the running event loop, to C++, which awaits it and returns it.
 
 #### Description

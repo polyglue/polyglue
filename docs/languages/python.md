@@ -246,7 +246,7 @@ shelf = Studio.stock(Shelf(label="top", tool=Studio.ruler(), spare=Studio.brush(
 print(shelf.tool.name())
 ```
 
-A list of interface references crosses as a whole synchronous argument or result. It takes any `list` or `tuple` and reads back as a tuple, and each element keeps its own provider.
+A list of interface references crosses as an argument or result of a synchronous operation and inside a record, an optional or a result. It takes any `list` or `tuple` and reads back as a tuple, and each element keeps its own provider.
 
 🐍 **Python · Rack Tools**
 
@@ -266,6 +266,32 @@ from atelier.api import Tool, Toolbox
 class NameToolbox(Toolbox):
     def sort(self, tools: Sequence[Tool]) -> Sequence[Tool]:
         return tuple(sorted(tools, key=lambda tool: tool.name()))
+```
+
+📄 **IDL · Describe a Cabinet of Tools**
+
+```idl
+record Cabinet {
+    tools: list<Tool>;
+    spare: optional<list<Tool>>;
+    picked: Result<list<Tool>, SeatError>;
+}
+
+interface Cupboard +python {
+    fill(cabinet: Cabinet): Cabinet;
+}
+```
+
+🐍 **Python · Fill a Cupboard**
+
+```python
+from atelier.api import Cabinet, Cupboard
+from polyglue_support.success import Success
+
+
+class ToolCupboard(Cupboard):
+    def fill(self, cabinet: Cabinet) -> Cabinet:
+        return Cabinet(tools=cabinet.tools, spare=cabinet.tools, picked=Success(tuple(reversed(cabinet.tools))))
 ```
 
 ## Read Streams
@@ -427,7 +453,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Callbacks that return a stream.
 - Python implementations that receive buffers, buffers in async operations and a `DataRef` inside another value.
-- A list of interface references inside another value, sets and maps of values that hold references, and lists of records that hold them.
+- Lists of interface references in async operations, sets and maps of values that hold references, and lists of records that hold them.
 - Weak references.
 - Async `static` operations.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

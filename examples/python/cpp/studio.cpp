@@ -165,6 +165,39 @@ std::string atelier::Studio::tidy(std::shared_ptr<Toolbox> box) {
     return names;
 }
 
+// The tools reverse, a cabinet without spares keeps its tools as spares, and the first tool is picked, or an empty cabinet is full.
+atelier::Cabinet atelier::Studio::shelve(Cabinet cabinet) {
+    using Picked = polyglue::Result<std::vector<std::shared_ptr<Tool>>, SeatError>;
+    auto spare = cabinet.spare.has_value() ? std::nullopt : std::optional(cabinet.tools);
+    auto picked = cabinet.tools.empty() ? Picked::failure(SeatError::Full) : Picked::success({cabinet.tools.front()});
+    std::ranges::reverse(cabinet.tools);
+    return Cabinet{std::move(cabinet.tools), std::move(spare), std::move(picked)};
+}
+
+// Hands a Python cupboard a ruler and a brush and joins the names of the tools, spares and picked tools it returns.
+std::string atelier::Studio::stack(std::shared_ptr<Cupboard> cupboard) {
+    using Picked = polyglue::Result<std::vector<std::shared_ptr<Tool>>, SeatError>;
+    const auto filled = cupboard->fill(Cabinet{{std::make_shared<CppRuler>(), std::make_shared<CppBrush>()}, std::nullopt, Picked::failure(SeatError::Closed)});
+
+    if (!filled.spare.has_value() || !filled.picked.isSuccess()) {
+        return "";
+    }
+
+    std::string names;
+
+    for (const auto* tools : {&filled.tools, &filled.spare.value(), &filled.picked.value()}) {
+        std::string group;
+
+        for (const auto& tool : *tools) {
+            group += group.empty() ? tool->name() : "," + tool->name();
+        }
+
+        names += names.empty() ? group : "|" + group;
+    }
+
+    return names;
+}
+
 atelier::Grip atelier::Studio::grip(bool held) {
     return held ? Grip{Grip::Held{std::make_shared<CppRuler>()}} : Grip{Grip::Empty{}};
 }

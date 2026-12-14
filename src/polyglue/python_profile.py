@@ -140,10 +140,10 @@ class PythonProfile:
 
             for argument in operation.arguments:
                 self.check_name(argument.cpp_name)
-                self.check_value(argument.type, direct=True)
+                self.check_value(argument.type)
 
             if operation.result.c_name != "void":
-                self.check_value(operation.result, direct=True)
+                self.check_value(operation.result)
 
     # Python lends buffers to native implementations in synchronous calls and receives a DataRef they return. A Python implementation would receive a view that must be revoked when its call returns, which is not implemented.
     def check_buffers(self, interface: NativeInterface, operation: NativeOperation) -> None:
@@ -171,14 +171,14 @@ class PythonProfile:
         if keyword.iskeyword(name):
             raise SemanticError("PYTHON_NAME_COLLISION", f"{name} is a Python keyword. Rename it with @python.name", self.span)
 
-    # A packed list, set or map crosses as one byte value. A list of interface references crosses as a whole synchronous argument or result, whose glue retains or releases each element, and any other packed value that holds references is not implemented yet.
-    def check_value(self, native_type: NativeType, direct: bool = False) -> None:
+    # A packed list, set or map crosses as one byte value. A list of interface references crosses anywhere a value does, whose glue retains or releases each element, and any other packed value that holds references is not implemented yet.
+    def check_value(self, native_type: NativeType) -> None:
         for item in PythonProfile.nested_types(native_type):
             parts = [part for part in (item.record_element, item.set_key, item.map_value) if part is not None]
-            whole = direct and item is native_type and item.record_element is not None and item.record_element.interface is not None
+            whole = item.record_element is not None and bool(item.record_element.interface)
 
             if not whole and any(part.captures_providers for part in parts):
-                raise self.unsupported("Python passes a list of interface references only as a whole synchronous argument or result, and other lists, sets and maps of values that hold references are not implemented yet")
+                raise self.unsupported("Python lists of records, sets and maps of values that hold interface references are not implemented yet")
 
     def unsupported(self, message: str) -> SemanticError:
         return SemanticError("NATIVE_UNSUPPORTED", message, self.span)

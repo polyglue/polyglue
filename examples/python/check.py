@@ -25,7 +25,9 @@ from atelier.api import (
     Agenda,
     Booking,
     Brush,
+    Cabinet,
     Courier,
+    Cupboard,
     Darkroom,
     Easel,
     Gallery,
@@ -347,6 +349,21 @@ class AtelierChecks:
         Check.require(Studio.tidy(WatchedToolbox()) == "pencil", "A Python implementation returns a list with one reference")
         gc.collect()
         Check.require(made[0]() is None, "C++ releases the references a Python implementation transferred in its list")
+
+        def names(tools: Sequence[Tool]) -> list[str]:
+            return [tool.name() for tool in tools]
+
+        cabinet = Studio.shelve(Cabinet(tools=[PythonTool(), ruler], spare=None, picked=Failure(SeatError.CLOSED)))
+        picked = cabinet.picked
+        Check.require(names(cabinet.tools) == ["ruler", "pencil"] and cabinet.spare is not None and names(cabinet.spare) == ["pencil", "ruler"] and isinstance(picked, Success) and names(picked.value) == ["pencil"], "Lists of references cross inside a record, an optional and a result")
+        emptied = Studio.shelve(Cabinet(tools=[], spare=[ruler], picked=Success([ruler])))
+        Check.require(emptied.tools == () and emptied.spare is None and emptied.picked == Failure(SeatError.FULL), "An empty cabinet is full and keeps no spares")
+
+        class PythonCupboard(Cupboard):
+            def fill(self, cabinet: Cabinet) -> Cabinet:
+                return Cabinet(tools=(PythonTool(), *cabinet.tools), spare=cabinet.tools, picked=Success(tuple(reversed(cabinet.tools))))
+
+        Check.require(Studio.stack(PythonCupboard()) == "pencil,ruler,sable|ruler,sable|sable,ruler", "A Python implementation receives lists of references inside a record and returns them, even twice, with its own")
 
         ServiceRegistry.set(Tool, PythonBrush())
         Check.require(Studio.use_service() == "python wave", "A Python brush stored in the tool slot casts down in C++")
