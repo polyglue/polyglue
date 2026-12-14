@@ -44,7 +44,7 @@ NS_SWIFT_NAME({{ operation.cpp_name }}({% for arg in operation.arguments %}{{ "_
 {% macro block_call(operation, profile) -%}
 provider(
 {%- for arg in operation.arguments -%}
-{{ to_objc(arg.type, "arg" ~ loop.index, profile) }}, {% endfor -%}
+{% if arg.type.buffer == "mutable" %}buffer{{ loop.index }}{% else %}{{ to_objc(arg.type, "arg" ~ loop.index, profile) }}{% endif %}, {% endfor -%}
 {%- if not profile.returns_object(operation.result) and operation.result.c_name != "void" %}&value, {% endif %}&error)
 {%- endmacro %}
 

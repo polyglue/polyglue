@@ -176,6 +176,23 @@ static void checkVerdicts(TimelineTimeline *timeline) {
     const uint8_t brightened[] = {11, 12, 13};
     CHECK([[retoucher.pinned bytesWithError:&error] isEqualToData:[NSData dataWithBytes:brightened length:sizeof(brightened)]]);
 
+    // A block receives a mutable copy of the lent photo, which goes back to C++, keeps the shared negative and hands C++ a print.
+    __block PolyGlueObjcData *negative = nil;
+    NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *photo, PolyGlueObjcData *shade, NSError *_Nullable *_Nullable tintError) {
+        const uint8_t offset = ((const uint8_t *)[shade bytesWithError:tintError].bytes)[0];
+        uint8_t *bytes = photo.mutableBytes;
+
+        for (NSUInteger index = 0; index < photo.length; index++) {
+            bytes[index] += offset;
+        }
+
+        negative = shade;
+        const uint8_t print[] = {4, 2};
+        return [PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:print length:sizeof(print)] error:tintError];
+    } error:&error];
+    const uint8_t shade[] = {9};
+    CHECK([tinted isEqualToString:@"101112:42"] && [[negative bytesWithError:&error] isEqualToData:[NSData dataWithBytes:shade length:sizeof(shade)]]);
+
     // A history element of the wrong class fails at the boundary instead of being read as a result.
     TimelineVerdict *wrong = [[TimelineVerdict alloc] initWithPoints:verdict.points note:verdict.note history:(NSArray<TimelineInt32MoodResult *> *)@[corner] pending:nil];
     CHECK([timeline review:wrong error:&error] == nil && error.code == 1);

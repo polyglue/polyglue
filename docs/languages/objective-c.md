@@ -1150,7 +1150,7 @@ NSData *copy = [gray bytesWithError:&error];
 
 `dataWithBytesOfData:error:` makes a snapshot of an `NSData`, and `bytesWithError:` copies the native bytes back. `readBytes:error:` and `writeBytes:error:` pass a pointer that is valid only inside the block, while a lease pins the bytes. `getCopies:bytes:` reports the copies the runtime made. [examples/camera](../../examples/camera) checks them exactly.
 
-An Objective-C implementation receives buffers too. A `DataView` arrives as its own `NSData *` and a `MutableDataView` as its own `NSMutableData *`. The bytes you leave in the mutable data go back to the caller when your method returns, so keep its length, because a different length fails the call. A `DataRef` arrives as your own `PolyGlueObjcData *`, so you can keep it, and one you return goes to C++ without a copy.
+An Objective-C implementation receives buffers too. A `DataView` arrives as its own `NSData *` and a `MutableDataView` as its own `NSMutableData *`. The bytes you leave in the mutable data go back to the caller when your method returns, so keep its length, because a different length fails the call. A `DataRef` arrives as your own `PolyGlueObjcData *`, so you can keep it, and one you return goes to C++ without a copy. A block passed as a callback receives buffers the same way. A buffer must be a direct parameter or result, not a field of a record.
 
 📄 **IDL · Describe a Retoucher Written in Objective-C**
 
@@ -1195,6 +1195,21 @@ interface Retoucher +objc {
 
 This comes from [objc-timeline-retoucher.m](../../examples/apple/objc/timeline/objc-timeline-retoucher.m).
 
+🅾️ **Objective-C · Tint a Photo in a Block**
+
+```objc
+NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *photo, PolyGlueObjcData *shade, NSError *_Nullable *_Nullable tintError) {
+    uint8_t *bytes = photo.mutableBytes;
+
+    for (NSUInteger index = 0; index < photo.length; index++) {
+        bytes[index] += 9;
+    }
+
+    const uint8_t print[] = {4, 2};
+    return [PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:print length:sizeof(print)] error:tintError];
+} error:&error];
+```
+
 ## Not available yet
 
 The `objc` target rejects these IDL features today.
@@ -1203,7 +1218,7 @@ The `objc` target rejects these IDL features today.
 - Inheriting an interface with async operations or from another module, and generic instances owned by another module.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
-- Objective-C blocks and async implementations that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`.
+- Objective-C async implementations that receive `DataView`, `MutableDataView` or `DataRef`, a buffer nested in a value an implementation or block receives, and optionals, results and collections that hold a `DataRef`.
 - Async static operations.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.

@@ -29,6 +29,7 @@ class CppTimeline final : public Timeline {
     std::string settle(::polyglue::Result<void, Point> done) override;
     Verdict ask(std::shared_ptr<Guest> guest, Verdict verdict) override;
     std::string retouch(std::shared_ptr<Retoucher> retoucher) override;
+    std::string tint(Tint tint) override;
 };
 
 }  // namespace objc_timeline::fixture

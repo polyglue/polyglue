@@ -186,4 +186,20 @@ std::string CppTimeline::retouch(std::shared_ptr<Retoucher> retoucher) {
     return std::to_string(measured) + ":" + std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":" + printed;
 }
 
+// Lends an Objective-C block a photo to tint and a shared negative, and reads the print it returns, so buffers reach a block and come back.
+std::string CppTimeline::tint(Tint tint) {
+    std::vector<std::uint8_t> photo{1, 2, 3};
+    const std::vector<std::uint8_t> negative{9};
+    const auto printed = tint(photo, ::polyglue::DataRef::copy(negative));
+    std::string result = std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":";
+    // clang-format off
+    printed.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
+}
+
 }  // namespace objc_timeline::fixture
