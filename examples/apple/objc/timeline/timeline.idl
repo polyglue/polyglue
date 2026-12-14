@@ -48,8 +48,28 @@ record Verdict {
     pending: optional<Result<void, Point>>;
 }
 
+/// A host that C++ makes, which Objective-C receives inside variant cases.
+interface Host +cpp {
+    name(): string;
+}
+
+/// A pass ties a host to a seat.
+record Pass {
+    host: Host;
+    seat: int32;
+}
+
+/// An admission is open, invites a host or holds a pass, so variant cases that hold interface references cross.
+variant Admission {
+    Open;
+    Invited: Host;
+    Seated: Pass;
+}
+
 interface Timeline +cpp {
     static create(): Timeline;
+    invite(name: string): Host;
+    admit(admission: Admission): Admission;
     echo(entry: Entry): Entry;
     flip(flag: Flag): Flag;
     maybe(entry: optional<Entry>): optional<Entry>;

@@ -17,6 +17,14 @@ static void checkVariants(TimelineTimeline *timeline) {
     NSError *error = nil;
     TimelinePoint *point = [[TimelinePoint alloc] initWithX:1.5 y:-2.0];
 
+    TimelineHost *ana = [timeline invite:@"Ana" error:&error];
+    TimelineAdmission *seated = [timeline admit:[TimelineAdmission invited:ana] error:&error];
+    CHECK(seated.tag == TimelineAdmissionTagSeated && seated.seated.seat == 7 && [[seated.seated.host nameWithError:&error] isEqualToString:@"Ana"]);
+    TimelineAdmission *invited = [timeline admit:seated error:&error];
+    TimelineAdmission *made = [timeline admit:[TimelineAdmission open] error:&error];
+    CHECK(invited.tag == TimelineAdmissionTagInvited && [[invited.invited nameWithError:&error] isEqualToString:@"Ana"] && [[made.invited nameWithError:&error] isEqualToString:@"Bia"]);
+    CHECK([[[timeline admit:[TimelineAdmission invited:[timeline invite:@"Rui" error:&error]] error:&error].seated.host nameWithError:&error] isEqualToString:@"Rui"]);
+
     TimelineEntry *count = [timeline echo:[TimelineEntry count:41] error:&error];
     CHECK(count.tag == TimelineEntryTagCount && count.count == 42 && count.note == nil && count.spot == nil);
     CHECK([[timeline echo:[TimelineEntry ratio:-0.75] error:&error] isEqual:[TimelineEntry ratio:-1.5]]);

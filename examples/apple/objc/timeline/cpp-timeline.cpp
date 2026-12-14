@@ -1,5 +1,7 @@
 #include "cpp-timeline.hpp"
 
+#include "cpp-host.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <memory>
@@ -9,6 +11,23 @@
 #include <variant>
 
 namespace objc_timeline::fixture {
+
+std::shared_ptr<Host> CppTimeline::invite(std::string name) {
+    return std::make_shared<CppHost>(std::move(name));
+}
+
+// Seats an invited host and invites the host of a pass, so variant cases carry references both ways.
+Admission CppTimeline::admit(Admission admission) {
+    if (const auto* invited = std::get_if<Admission::Invited>(&admission.value)) {
+        return Admission{Admission::Seated{Pass{invited->value, 7}}};
+    }
+
+    if (const auto* seated = std::get_if<Admission::Seated>(&admission.value)) {
+        return Admission{Admission::Invited{seated->value.host}};
+    }
+
+    return Admission{Admission::Invited{std::make_shared<CppHost>("Bia")}};
+}
 
 // Each case changes in a way a test can recognize, so a case or payload that crossed wrongly cannot look like a pass.
 Entry CppTimeline::echo(Entry entry) {

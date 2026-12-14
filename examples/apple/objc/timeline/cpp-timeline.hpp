@@ -2,13 +2,17 @@
 
 #include "objc-timeline.hpp"
 
+#include <memory>
 #include <set>
+#include <string>
 
 namespace objc_timeline::fixture {
 
 // The C++ timeline that Objective-C creates through Timeline.create().
 class CppTimeline final : public Timeline {
    public:
+    std::shared_ptr<Host> invite(std::string name) override;
+    Admission admit(Admission admission) override;
     Entry echo(Entry entry) override;
     Flag flip(Flag flag) override;
     std::optional<Entry> maybe(std::optional<Entry> entry) override;
