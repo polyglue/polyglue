@@ -49,6 +49,12 @@ final class DartPacker implements Packer {
 
   @override
   List<Brush> line(List<Brush> brushes) => [...brushes.reversed, brushes.first];
+
+  @override
+  Grip hold(Grip grip) => switch (grip) {
+    GripHeld(value: final brush) => GripTipped(Tip(brush, 5)),
+    _ => const GripEmpty(),
+  };
 }
 
 // Sorts tags by weight and turns each shape into another case, so C++ can prove Dart received and returned lists of records and variants.
@@ -212,7 +218,11 @@ Future<void> main() async {
     final kit = studio.kit(Kit([dab, flick], [Tip(flick, 3)], {'a': dab}));
     final sounds = kit.brushes.map((brush) => brush.stroke()).join(',');
     check(sounds == 'flick,dab,dab' && kit.tips.single.brush.stroke() == 'flick' && kit.slots.keys.join(',') == 'a,spare' && kit.slots['spare']?.stroke() == 'dab', 'Lists, lists of records and maps of C++ references cross both ways');
-    check(studio.packUp(DartPacker()) == 'swish,swish|flick:2|left:swoop,right:swish|drag,tap,tap', 'A Dart implementation receives lists, lists of records and maps of C++ references and returns them, some twice');
+    check(studio.packUp(DartPacker()) == 'swish,swish|flick:2|left:swoop,right:swish|drag,tap,tap|sweep:5', 'A Dart implementation receives lists, lists of records and maps of C++ references and returns them, some twice');
+    final tipped = studio.regrip(GripHeld(dab));
+    final held = studio.regrip(GripTipped(Tip(flick, 2)));
+    final made = studio.regrip(const GripEmpty());
+    check(tipped is GripTipped && tipped.value.brush.stroke() == 'dab' && held is GripHeld && held.value.stroke() == 'flick' && made is GripHeld && made.value.stroke() == 'dot', 'Variant cases that hold C++ references cross both ways');
     final lined = studio.line([dab, flick]);
     final hung = studio.hang({'low': flick});
     final red = DartPainter('red');

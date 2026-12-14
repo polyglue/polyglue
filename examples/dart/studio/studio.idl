@@ -46,6 +46,13 @@ record Tip {
     size: int32;
 }
 
+/// A grip is empty, holds a brush or holds a tip, so variant cases that hold interface references cross.
+variant Grip {
+    Empty;
+    Held: Brush;
+    Tipped: Tip;
+}
+
 /// A kit carries brushes in a list, in a list of tips and by their slot in a map.
 record Kit {
     brushes: list<Brush>;
@@ -61,6 +68,7 @@ interface Painter +dart {
 /// Dart implements the packer, and C++ hands it a kit of C++ brushes.
 interface Packer +dart {
     pack(kit: Kit): Kit;
+    hold(grip: Grip): Grip;
     line(brushes: list<Brush>): list<Brush>;
 }
 
@@ -105,4 +113,5 @@ interface Studio +cpp {
     line(brushes: list<Brush>): list<Brush>;
     hang(slots: map<string, Brush>): map<string, Brush>;
     paintAll(painters: list<Painter>, named: map<string, Painter>): string;
+    regrip(grip: Grip): Grip;
 }

@@ -179,6 +179,26 @@ class CppShelter final : public Shelter {
         return Leash{std::move(leash.collars), std::move(spare)};
     }
 
+    // Turns a held dog into a tagged collar and a tagged collar into its held dog, so variant cases carry references both ways.
+    Spot swap(Spot spot) override {
+        if (const auto* held = std::get_if<Spot::Held>(&spot.value)) {
+            return Spot{Spot::Tagged{Collar{held->value, "swapped"}}};
+        }
+
+        if (const auto* tagged = std::get_if<Spot::Tagged>(&spot.value)) {
+            return Spot{Spot::Held{tagged->value.dog}};
+        }
+
+        return Spot{Spot::Held{std::make_shared<CppDog>("bo")}};
+    }
+
+    // Hands a Kotlin walker a spot that holds a C++ dog and names the dog and tag of the collar it returns.
+    std::string walkSpot(std::shared_ptr<Walker> walker) override {
+        const auto placed = walker->place(Spot{Spot::Held{std::make_shared<CppDog>("rex")}});
+        const auto* tagged = std::get_if<Spot::Tagged>(&placed.value);
+        return tagged == nullptr ? "" : tagged->value.dog->name() + ":" + tagged->value.tag;
+    }
+
     // Keeps every run and adds a C++ dog in the east run, so a map carries both lent and new references.
     std::map<std::string, std::shared_ptr<Dog>> runs(std::map<std::string, std::shared_ptr<Dog>> runs) override {
         runs.emplace("east", std::make_shared<CppDog>("bo"));

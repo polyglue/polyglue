@@ -154,7 +154,23 @@ class CppStudio final : public Studio {
             sounds += (sounds.empty() ? "" : ",") + brush->stroke();
         }
 
-        return brushes + "|" + tips + "|" + slots + "|" + sounds;
+        const auto held = packer->hold(Grip{Grip::Held{std::make_shared<CppBrush>("sweep")}});
+        const auto* tipped = std::get_if<Grip::Tipped>(&held.value);
+        const auto grip = tipped == nullptr ? std::string() : tipped->value.brush->stroke() + ":" + std::to_string(tipped->value.size);
+        return brushes + "|" + tips + "|" + slots + "|" + sounds + "|" + grip;
+    }
+
+    // Turns a held brush into a tip and a tip into its held brush, so variant cases carry references both ways.
+    Grip regrip(Grip grip) override {
+        if (const auto* held = std::get_if<Grip::Held>(&grip.value)) {
+            return Grip{Grip::Tipped{Tip{held->value, 1}}};
+        }
+
+        if (const auto* tipped = std::get_if<Grip::Tipped>(&grip.value)) {
+            return Grip{Grip::Held{tipped->value.brush}};
+        }
+
+        return Grip{Grip::Held{std::make_shared<CppBrush>("dot")}};
     }
 
     // Calls every Dart painter in the list and then in the map, in key order.

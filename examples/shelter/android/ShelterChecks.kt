@@ -24,6 +24,7 @@ import polyglue.example.shelter.PageString
 import polyglue.example.shelter.Refusal
 import polyglue.example.shelter.Setup
 import polyglue.example.shelter.Shelter
+import polyglue.example.shelter.Spot
 import polyglue.example.shelter.Verdict
 import polyglue.example.shelter.Visit
 import polyglue.example.shelter.VisitPage
@@ -229,6 +230,12 @@ internal object ShelterChecks {
         val runs = shelter.runs(mapOf("west" to dogs[0], "north" to dogs[1]))
         check(runs.keys == setOf("east", "north", "west") && runs.getValue("west").name() == "rex" && runs.getValue("east").bark(1) == "woof")
         check(shelter.walkYard(KotlinWalker()) == "north:rex,south:pup")
+
+        val tagged = shelter.swap(Spot.Held(dogs[0]))
+        check(tagged is Spot.Tagged && tagged.value.dog.name() == "rex" && tagged.value.tag == "swapped")
+        val held = shelter.swap(Spot.Tagged(Collar(dogs[1], "red")))
+        check(held is Spot.Held && held.value.name() == "ace" && (shelter.swap(Spot.Empty) as? Spot.Held)?.value?.bark(1) == "woof")
+        check(shelter.walkSpot(KotlinWalker()) == "rex:kotlin")
     }
 
     // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.

@@ -63,6 +63,13 @@ record Leash {
     spare: optional<list<Collar>>;
 }
 
+/// A spot is empty, holds a dog or holds a collar, so variant cases that hold interface references cross.
+variant Spot {
+    Empty;
+    Held: Dog;
+    Tagged: Collar;
+}
+
 /// A yard keeps dogs by their run, so maps whose values hold interface references cross directly and inside a record.
 record Yard {
     runs: map<string, Dog>;
@@ -80,6 +87,7 @@ interface Walker +kotlin {
     gather(pack: Pack): Pack;
     tie(leash: Leash): Leash;
     fence(yard: Yard): Yard;
+    place(spot: Spot): Spot;
 }
 
 interface Shelter +cpp {
@@ -103,6 +111,8 @@ interface Shelter +cpp {
     walkLeash(walker: Walker): string;
     runs(runs: map<string, Dog>): map<string, Dog>;
     walkYard(walker: Walker): string;
+    swap(spot: Spot): Spot;
+    walkSpot(walker: Walker): string;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;
     follow(walker: Walker): int32;

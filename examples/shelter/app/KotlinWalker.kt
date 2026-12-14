@@ -11,6 +11,7 @@ import polyglue.example.shelter.Leash
 import polyglue.example.shelter.Pack
 import polyglue.example.shelter.Resident
 import polyglue.example.shelter.Shelter
+import polyglue.example.shelter.Spot
 import polyglue.example.shelter.Verdict
 import polyglue.example.shelter.Visit
 import polyglue.example.shelter.Walker
@@ -44,6 +45,9 @@ internal class KotlinWalker : Walker {
 
     // A Kotlin pup takes the south run, and the dogs it received keep theirs.
     override fun fence(yard: Yard): Yard = Yard(yard.runs + ("south" to KotlinPup()))
+
+    // A held dog comes back in a collar tagged by Kotlin, so a variant case carries a reference both ways.
+    override fun place(spot: Spot): Spot = if (spot is Spot.Held) Spot.Tagged(Collar(spot.value, "kotlin")) else Spot.Empty
 
     override fun failing(): Flow<Int> = flow {
         emit(1)
