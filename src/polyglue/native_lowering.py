@@ -397,10 +397,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     final_aliases = tuple(replace(alias, type=types[alias.type.identity]) for alias in aliases)
     constant_fields = tuple(constant for _, constant in lowered_constants)
     guard = prefix.upper() + "_NATIVE"
-
-    # The managed targets carry a DataRef inside records, optionals, lists and results. A map value that holds one is generated only for C and C++.
-    if target not in REFERENCE_TARGETS and any(isinstance(layout, NativeType) and layout.map_value is not None and layout.captures_buffers for layout in layouts.values()):
-        raise unsupported("A map value that holds a DataRef is not implemented for this target yet", source_span)
     plan = NativePlan(
         module,
         namespace,

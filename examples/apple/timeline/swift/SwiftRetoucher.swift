@@ -43,6 +43,14 @@ final class SwiftRetoucher: Retoucher, Sendable {
         return .success(try PolyGlueData.copy(Foundation.Data(try photo.bytes().map { $0 * 2 })))
     }
 
+    // Keeps the dusk photo C++ passed and answers with the dawn photo and a new noon photo.
+    func shelve(album: [PolyGlueTextKey: PolyGlueData]) throws -> [PolyGlueTextKey: PolyGlueData] {
+        kept.withLock { $0.append(contentsOf: album["dusk"].map { [$0] } ?? []) }
+        var shelved: [PolyGlueTextKey: PolyGlueData] = ["noon": try PolyGlueData.copy(Foundation.Data([7]))]
+        shelved["dawn"] = album["dawn"]
+        return shelved
+    }
+
     // Keeps the shared photo C++ passed after the operation ends, and answers with a new photo one brighter.
     func develop(photo: PolyGlueData) async throws -> PolyGlueData {
         developed.withLock { $0 = photo }

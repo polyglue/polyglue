@@ -280,9 +280,9 @@ static ::polyglue::Status {{ ("write_" ~ keyed.c_name) | camel }}(const {{ (keye
     return status;
 {% else %}
     const auto write = [&value](std::uint64_t at, [[maybe_unused]] std::uint64_t* words, [[maybe_unused]] polyglue::detail::ByteValues* values) noexcept -> ::polyglue::Status {
-{{ write_value(key, "value.items[at].key" if value else "value.items[at]", "words", 0, "values", owned, jni=false) | trim | indent(8, first=true) }}
+{{ write_value(key, "value.items[at].key" if value else "value.items[at]", "words", 0, "values", owned, jni=false, retain=owned) | trim | indent(8, first=true) }}
 {% if value %}
-{{ write_value(value, "value.items[at].value", "words", key_width, "values", owned, jni=false) | trim | indent(8, first=true) }}
+{{ write_value(value, "value.items[at].value", "words", key_width, "values", owned, jni=false, retain=owned) | trim | indent(8, first=true) }}
 {% endif %}
         return ::polyglue::Status::Ok;
     };

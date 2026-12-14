@@ -50,6 +50,11 @@ internal class KotlinRetoucher : Retoucher {
         return listOfNotNull(extra) + photos.reversed()
     }
 
+    override fun shelve(album: Map<String, PolyGlueData>): Map<String, PolyGlueData> {
+        album["dusk"]?.let { kept.add(it) }
+        return listOfNotNull(album["dawn"]?.let { "dawn" to it }).toMap() + ("noon" to PolyGlueData.copyOf(byteArrayOf(7)))
+    }
+
     override fun choose(photo: PolyGlueData): PolyGlueResult<PolyGlueData, String> {
         kept.add(photo)
         return PolyGlueResult.Success(PolyGlueData.copyOf(photo.toByteArray().map { (it * 2).toByte() }.toByteArray()))

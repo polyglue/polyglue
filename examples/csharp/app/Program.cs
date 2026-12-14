@@ -447,7 +447,7 @@ public static class Program
         Expect.True(Ledger.AuditReceipt() == "256 7 4 7", "A C# implementation reads and writes the bytes C++ lends and keeps a DataRef C++ hands it");
         var revoked = Expect.Throws<PolyGlueException>(() => _ = CountingAuditor.Weighed!.Size);
         Expect.True(revoked.Status == PolyGlueStatus.StaleHandle, "A view lent to a C# implementation ends with its call");
-        Expect.True(Ledger.AuditAttachments() == "3 3 chosen 1 refused", "Shared bytes cross a C# implementation inside a record, an optional, a list and a Result");
+        Expect.True(Ledger.AuditAttachments() == "3 3 chosen 1 refused dawn:5 noon:7" && CountingAuditor.Shelved!.ToArray().SequenceEqual((byte[])[6]), "Shared bytes cross a C# implementation inside a record, an optional, a list, a Result and a map");
         ServiceRegistry.Clear<Auditor>();
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -468,6 +468,8 @@ public static class Program
         Expect.True(tinted == "101112:42", "A C# delegate writes a lent view and hands C++ a DataRef");
         Expect.True(stamped!.ToArray().SequenceEqual((byte[])[9]), "A C# delegate keeps a DataRef after its call");
 
+        var album = scanner.AlbumOf(PolyGlueData.Copy([4]));
+        Expect.True(album.Count == 1 && album["receipt"].ToArray().SequenceEqual((byte[])[4]), "A C# caller receives a DataRef inside a map");
         Expect.True(scanner.Pick(bundled, 1).Value.ToArray().SequenceEqual((byte[])[3]) && scanner.Pick(bundled, 5) == PolyGlueResult<PolyGlueData, Refusal>.Failure(Refusal.Overdrawn), "Shared bytes cross C++ in a list and return in a Result");
     }
 

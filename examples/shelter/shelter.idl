@@ -98,6 +98,7 @@ interface Retoucher +kotlin {
     frame(proof: Proof): Proof;
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
     choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
 }
 
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
@@ -146,6 +147,8 @@ interface Shelter +cpp {
     collect(retoucher: Retoucher): string;
     bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
     choosePhoto(photo: optional<DataRef>): Result<DataRef, string>;
+    catalog(retoucher: Retoucher): string;
+    albumOf(photo: DataRef): map<string, DataRef>;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;
     follow(walker: Walker): int32;

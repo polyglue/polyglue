@@ -1,7 +1,9 @@
 package polyglue.example;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import polyglue.example.ledger.Retoucher;
 import polyglue.example.ledger.Snapshot;
 import polyglue.support.PolyGlueData;
@@ -100,6 +102,22 @@ final class JavaRetoucher implements Retoucher {
         }
 
         return gathered;
+    }
+
+    @Override
+    public Map<String, PolyGlueData> shelve(Map<String, PolyGlueData> album) {
+        if (album.containsKey("dusk")) {
+            storedKept.add(album.get("dusk"));
+        }
+
+        Map<String, PolyGlueData> shelved = new HashMap<>();
+        shelved.put("noon", PolyGlueData.copyOf(new byte[] {7}));
+
+        if (album.containsKey("dawn")) {
+            shelved.put("dawn", album.get("dawn"));
+        }
+
+        return shelved;
     }
 
     @Override

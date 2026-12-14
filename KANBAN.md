@@ -3534,6 +3534,7 @@ Swift and Kotlin generate a typed `register`, `get` and `contains` per interface
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** 2026-12-14: every managed target carries a `DataRef` as a map value in both directions, checked by the `shelve` and `albumOf` operations of the Swift, Objective-C, Kotlin, Java, Python, Dart, JS/TS and C# samples.
 - **Progress:** 2026-12-14: Kotlin and Java carry a `DataRef` inside optionals, lists and results, checked by `examples/shelter` and `examples/java`, so every target carries one inside records, optionals, lists and results.
 - **Progress:** 2026-12-14: Swift and Objective-C carry a `DataRef` inside optionals, lists and results, checked by both Apple timelines, and a map value that holds a `DataRef` now fails clearly on the managed targets until one proves it.
 - **Progress:** 2026-12-14: JS/TS passes a `DataRef` inside records, optionals, lists and results in both directions, checked by `examples/wasm/advanced`, so every target now carries a record that holds a `DataRef`.
@@ -3559,7 +3560,7 @@ Swift and Kotlin generate a typed `register`, `get` and `contains` per interface
 - **Progress:** 2026-12-14: JS/TS implementations receive buffers the same way, with a dispatch-scoped borrow for views, checked by the `Retoucher` of `examples/wasm/advanced` in the WASM workflow.
 - **Progress:** 2026-12-14: Dart Native implementations receive buffers the same way, proven by the `Retoucher` of `examples/dart/buffers`.
 - **Progress:** 2026-12-14: Python implementations receive buffers. A view is a borrowed `PolyGlueData` over a runtime loan that goes stale when the call returns, a `DataRef` argument is retained and a returned `DataRef` is transferred. Proven by the `Retoucher` of `examples/python`.
-- **Progress:** Swift (`Data`, `inout Data`, `PolyGlueData`), Objective-C (`NSData`, `NSMutableData`, `PolyGlueObjcData`) and Kotlin (`PolyGlueData` under a JNI read or write lease, explicit counted `ByteArray` copies) call C++ operations taking `DataView`, `MutableDataView` and `DataRef`, including a `DataRef` record field, proven by the camera callers in all three and the HTTP Swift caller with exact copy counts. Java, Python and C# gained buffers in their parity cards. Hosted CI on `150a5dd` passed every workflow for what is implemented. JS/TS passes `PolyGlueData` to synchronous native operations, adopts returned `DataRef` and streams them since 2026-12-14. Still open: Dart Web has no buffers, JS/TS and Dart pass buffers only directly in synchronous operations, and Swift and Objective-C implementations do not receive buffers.
+- **Progress:** Swift (`Data`, `inout Data`, `PolyGlueData`), Objective-C (`NSData`, `NSMutableData`, `PolyGlueObjcData`) and Kotlin (`PolyGlueData` under a JNI read or write lease, explicit counted `ByteArray` copies) call C++ operations taking `DataView`, `MutableDataView` and `DataRef`, including a `DataRef` record field, proven by the camera callers in all three and the HTTP Swift caller with exact copy counts. Java, Python and C# gained buffers in their parity cards. Hosted CI on `150a5dd` passed every workflow for what is implemented. JS/TS passes `PolyGlueData` to synchronous native operations, adopts returned `DataRef` and streams them since 2026-12-14. Still open: Dart Web has no buffers.
 
 #### Description
 

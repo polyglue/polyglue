@@ -411,6 +411,9 @@ public final class LedgerChecks {
         });
         check("321|6".equals(Darkroom.collect(retoucher)), "A Java implementation receives and returns a DataRef inside a list, an optional and a result");
         check(retoucher.kept().size() == 3 && retoucher.kept().get(0).toByteArray()[0] == 1 && retoucher.kept().get(1).toByteArray()[0] == 2 && retoucher.kept().get(2).toByteArray()[0] == 3, "A Java implementation keeps a DataRef from a list and a result after the call");
+        check("dawn:5|noon:7".equals(Darkroom.catalog(retoucher)) && retoucher.kept().get(retoucher.kept().size() - 1).toByteArray()[0] == 6, "A Java implementation receives and returns a DataRef inside a map and keeps one after the call");
+        Map<String, PolyGlueData> album = darkroom.albumOf(PolyGlueData.copyOf(new byte[] {3}));
+        check(album.size() == 1 && album.get("photo").toByteArray()[0] == 3, "A Java caller receives a DataRef inside a map");
         List<PolyGlueData> bundled = darkroom.bundle(new Snapshot("dusk", PolyGlueData.copyOf(new byte[] {8})), PolyGlueData.copyOf(new byte[] {9}));
         check(bundled.size() == 2 && bundled.get(0).toByteArray()[0] == 8 && bundled.get(1).toByteArray()[0] == 9, "A Java caller passes and receives a DataRef inside a record, an optional and a list");
         PolyGlueResult<PolyGlueData, String> chosenPhoto = darkroom.choosePhoto(PolyGlueData.copyOf(new byte[] {4}));

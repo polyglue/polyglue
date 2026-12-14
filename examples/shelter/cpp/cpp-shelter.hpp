@@ -278,6 +278,24 @@ class CppShelter final : public Shelter {
         return result + "|" + (chosen.isSuccess() ? bytes(chosen.value()) : chosen.error());
     }
 
+    // Hands a Kotlin retoucher an album of shared photos and reads the album it returns, so a DataRef inside a map reaches Kotlin and comes back.
+    std::string catalog(std::shared_ptr<Retoucher> retoucher) override {
+        const std::vector<std::uint8_t> dawn{5};
+        const std::vector<std::uint8_t> dusk{6};
+        std::string result;
+
+        for (const auto& [name, photo] : retoucher->shelve({{"dawn", polyglue::DataRef::copy(dawn)}, {"dusk", polyglue::DataRef::copy(dusk)}})) {
+            result += (result.empty() ? "" : "|") + name + ":" + bytes(photo);
+        }
+
+        return result;
+    }
+
+    // An album that holds the photo under its own name.
+    std::map<std::string, polyglue::DataRef> albumOf(polyglue::DataRef photo) override {
+        return {{"photo", std::move(photo)}};
+    }
+
     // The photo of the proof, followed by the extra photo when there is one.
     std::vector<polyglue::DataRef> bundle(Proof proof, std::optional<polyglue::DataRef> extra) override {
         std::vector<polyglue::DataRef> bundled{std::move(proof.photo)};

@@ -1,7 +1,4 @@
-import pytest
-
 from polyglue.compiler import Compiler
-from polyglue.semantic_error import SemanticError
 
 SOURCE = """
 record Frame { width: int32; data: DataRef; }
@@ -89,14 +86,6 @@ def test_kotlin_implementations_borrow_views_retain_data_refs_and_transfer_resul
     assert "val value = provider(polyglue.support.PolyGlueData.borrowed(input, 0))" in callback and "value.transfer().copyInto(output, 0)" in callback
     assert "const polyglue::detail::DataLoan loan1(arg1);" in glue and "words.data()[0] = polyglue::jni::Values::encode(loan1.owner().origin[0]);" in glue
     assert "const auto released = static_cast<::polyglue::Status>(polyglue_data_release(value));" in glue
-
-
-@pytest.mark.parametrize(("target", "source", "message"), [("kotlin", "interface Keeper +cpp { keep(album: map<string, DataRef>): void; }", "A map value that holds a DataRef is not implemented for this target yet")])
-def test_buffers_the_managed_target_cannot_carry_yet_fail_before_output(tmp_path, target, source, message):
-    with pytest.raises(SemanticError, match=message):
-        generate(tmp_path, target, source)
-
-    assert not (tmp_path / target).exists()
 
 
 def test_swift_references_an_async_interface_it_only_calls(tmp_path):

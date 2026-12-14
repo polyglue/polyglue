@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <polyglue/data-ref.hpp>
 #include <polyglue/service-registry.hpp>
@@ -83,6 +84,11 @@ class CppDarkroom final : public Darkroom::Provider {
         }
 
         return bundled;
+    }
+
+    // An album that holds the photo under its own name.
+    std::map<std::string, polyglue::DataRef> albumOf(polyglue::DataRef photo) override {
+        return {{"photo", std::move(photo)}};
     }
 
     // The photo when there is one, or a failure that says it is missing.

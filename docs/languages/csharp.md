@@ -515,7 +515,7 @@ scanner.Invert(receipt);
 var inverted = receipt.ToArray();
 ```
 
-A `DataRef` also crosses inside a record, an optional, a list and a `Result`, in both directions, and as an argument or result of an async operation.
+A `DataRef` also crosses inside a record, an optional, a list, a map value and a `Result`, in both directions, and as an argument or result of an async operation.
 
 `PolyGlueData.Copy()`, `ToArray()` and `Write()` are the only copies, and `PolyGlueData.CopyCount()` counts them. `Allocate(size)` makes zero-filled bytes and `Slice(offset, length)` shares a range. Bytes that another owner also holds, such as a `DataRef` that C++ kept, are read-only, and `Write()` fails with `PolyGlueStatus.InvalidState`.
 
@@ -637,5 +637,4 @@ The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, 
 - Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.
 - Instances of a generic record defined in another module.
 - `WeakRef`.
-- A map value that holds a `DataRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

@@ -84,6 +84,16 @@ public sealed class CountingAuditor : Auditor
         return images.Count == 0 ? PolyGlueResult<Attachment, Refusal>.Failure(Refusal.Overdrawn) : PolyGlueResult<Attachment, Refusal>.Success(new Attachment("chosen", images[^1]));
     }
 
+    // The dusk image Shelve received, which C# keeps after the call.
+    public static PolyGlueData? Shelved { get; private set; }
+
+    // Keeps the dusk image and answers with the dawn image and a new noon image, which C++ receives as shared bytes.
+    public IReadOnlyDictionary<string, PolyGlueData> Shelve(IReadOnlyDictionary<string, PolyGlueData> album)
+    {
+        Shelved = album["dusk"];
+        return new Dictionary<string, PolyGlueData> { ["dawn"] = album["dawn"], ["noon"] = PolyGlueData.Copy([7]) };
+    }
+
     // Keeps the accounts C++ lends, which it retained, and adds one of its own that C++ receives.
     public IReadOnlyList<Account> Team(IReadOnlyList<Account> accounts)
     {

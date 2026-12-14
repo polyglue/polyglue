@@ -220,6 +220,12 @@ struct TimelineCheck {
         precondition(collected == "321|6", "A Swift implementation receives and returns a DataRef inside a list, an optional and a result")
         let keptBytes = try retoucher.kept.withLock { try $0.map { try $0.bytes() } }
         precondition(keptBytes == [Foundation.Data([1]), Foundation.Data([2]), Foundation.Data([3])], "A Swift implementation keeps a DataRef from a list and a result after the call")
+        let catalog = try timeline.catalog(retoucher: retoucher)
+        let shelvedBytes = try retoucher.kept.withLock { try $0.last?.bytes() }
+        precondition(catalog == "dawn:5|noon:7" && shelvedBytes == Foundation.Data([6]), "A Swift implementation receives and returns a DataRef inside a map and keeps one after the call")
+        let album = try timeline.albumOf(photo: try PolyGlueData.copy(Foundation.Data([3])))
+        let albumBytes = try album["photo"]?.bytes()
+        precondition(album.count == 1 && albumBytes == Foundation.Data([3]), "A Swift caller receives a DataRef inside a map")
         let bundled = try timeline.bundle(proof: Proof(photo: try PolyGlueData.copy(Foundation.Data([8])), caption: "dusk"), extra: try PolyGlueData.copy(Foundation.Data([9])))
         let bundledBytes = try bundled.map { try $0.bytes() }
         precondition(bundledBytes == [Foundation.Data([8]), Foundation.Data([9])], "A Swift caller passes and receives a DataRef inside a record, an optional and a list")

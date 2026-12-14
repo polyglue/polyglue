@@ -92,6 +92,26 @@ std::string app::ledger::Darkroom::collect(std::shared_ptr<Retoucher> retoucher)
     return result;
 }
 
+// Hands a Java retoucher an album of shared photos and reads the album it returns, so a DataRef inside a map reaches Java and comes back.
+std::string app::ledger::Darkroom::catalog(std::shared_ptr<Retoucher> retoucher) {
+    const std::vector<std::uint8_t> dawn{5};
+    const std::vector<std::uint8_t> dusk{6};
+    std::string result;
+
+    for (const auto& [name, photo] : retoucher->shelve({{"dawn", polyglue::DataRef::copy(dawn)}, {"dusk", polyglue::DataRef::copy(dusk)}})) {
+        result += (result.empty() ? "" : "|") + name + ":";
+        // clang-format off
+        photo.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        // clang-format on
+    }
+
+    return result;
+}
+
 std::shared_ptr<app::ledger::Darkroom> app::ledger::Darkroom::create() {
     return std::make_shared<CppDarkroom>();
 }

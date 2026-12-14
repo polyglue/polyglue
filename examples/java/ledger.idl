@@ -408,6 +408,7 @@ interface Retoucher +java {
     frame(snapshot: Snapshot): Snapshot;
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
     choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
 }
 
 /// C++ edits photos in place. Java lends the bytes of a PolyGlueData for each call, so they are never copied.
@@ -417,6 +418,7 @@ interface Darkroom +cpp {
     static tint(tint: Tint): string;
     static frame(retoucher: Retoucher, mount: Mount): string;
     static collect(retoucher: Retoucher): string;
+    static catalog(retoucher: Retoucher): string;
     checksum(photo: DataView): uint32;
     invert(photo: MutableDataView): void;
     keep(photo: DataRef): void;
@@ -426,6 +428,7 @@ interface Darkroom +cpp {
     develop(label: string): Snapshot;
     bundle(snapshot: Snapshot, extra: optional<DataRef>): list<DataRef>;
     choosePhoto(photo: optional<DataRef>): Result<DataRef, string>;
+    albumOf(photo: DataRef): map<string, DataRef>;
 }
 
 /// A portion of a pantry item, so Java passes the records, enums and flags of another module.

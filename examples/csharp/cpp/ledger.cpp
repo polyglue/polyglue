@@ -348,7 +348,13 @@ std::string app::ledger::Ledger::auditAttachments() {
     const auto images = auditor->attach(Attachment{"lunch", front}, back);
     const auto chosen = auditor->choose(images);
     const auto empty = auditor->choose({});
-    return std::to_string(images.size()) + " " + std::to_string(images[1].bytes().at(0)) + " " + chosen.value().title + " " + std::to_string(chosen.value().image.size()) + " " + (empty.isSuccess() ? "chosen" : "refused");
+    std::string shelved;
+
+    for (const auto& [name, image] : auditor->shelve({{"dawn", polyglue::DataRef::copy(std::vector<std::uint8_t>{5})}, {"dusk", polyglue::DataRef::copy(std::vector<std::uint8_t>{6})}})) {
+        shelved += " " + name + ":" + std::to_string(image.bytes().at(0));
+    }
+
+    return std::to_string(images.size()) + " " + std::to_string(images[1].bytes().at(0)) + " " + chosen.value().title + " " + std::to_string(chosen.value().image.size()) + " " + (empty.isSuccess() ? "chosen" : "refused") + shelved;
 }
 
 // Reads every amount the C# auditor produces into a stream, and names the status of a stream that fails partway.

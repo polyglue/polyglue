@@ -131,6 +131,7 @@ interface Retoucher +js {
     frame(proof: Proof): Proof;
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
     choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
 }
 
 /// C++ edits photos in place. JavaScript lends the bytes of a PolyGlueData for each call, so they are never copied.
@@ -146,4 +147,5 @@ interface Darkroom +cpp {
     blank(size: int32): DataRef;
     bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
     pick(photo: optional<DataRef>): Result<DataRef, string>;
+    albumOf(photo: DataRef): map<string, DataRef>;
 }

@@ -316,7 +316,7 @@ inline {{ list.c_name | cpp_abi }} ObjcConversion<{{ list.c_name | cpp_abi }}>::
 {% if type.boolean %}capture.captureBoolean({{ value }}){% elif type.nominal %}capture.captureNominal<{{ type.c_name | cpp_abi }}>({{ value }}, polyglue_private_valid_{{ type.c_name }}){% elif type.float_width or type.c_name in ("int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t") %}capture.captureNumber<{{ type.c_name | cpp_abi }}>({{ value }}){% else %}{{ from_objc(type, value) }}{% endif %}
 {%- endmacro %}
 {% macro require(type, value) -%}
-{% if type.record %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.temporal or type.uuid or profile.is_array(type) %}capture.requireObject({{ value }}, [{{ profile.type(type) | replace(" *", "") }} class]);{% elif type.interface and type.cpp_name in profile.call_only %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.interface %}capture.requireObject({{ value }}, [NSObject class]);
+{% if type.record %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.temporal or type.uuid or type.data_ref or profile.is_array(type) %}capture.requireObject({{ value }}, [{{ profile.type(type) | replace(" *", "") }} class]);{% elif type.interface and type.cpp_name in profile.call_only %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.interface %}capture.requireObject({{ value }}, [NSObject class]);
 
     if (![{{ value }} conformsToProtocol:@protocol({{ profile.name(type) }})]) {
         throw RuntimeError(capture.invalid());

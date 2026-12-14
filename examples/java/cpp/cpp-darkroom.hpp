@@ -2,6 +2,7 @@
 #define POLYGLUE_EXAMPLE_CPP_DARKROOM_HPP
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <polyglue/data-ref.hpp>
 #include <span>
@@ -71,6 +72,11 @@ class CppDarkroom final : public Darkroom {
         }
 
         return polyglue::Result<polyglue::DataRef, std::string>::success(std::move(*photo));
+    }
+
+    // An album that holds the photo under its own name.
+    std::map<std::string, polyglue::DataRef> albumOf(polyglue::DataRef photo) override {
+        return {{"photo", std::move(photo)}};
     }
 
    private:

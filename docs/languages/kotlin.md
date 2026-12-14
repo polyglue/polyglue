@@ -771,7 +771,7 @@ The garbage collector frees a `PolyGlueData` when nothing refers to it, and a ca
 
 A mutable view needs the only reference to its storage, so a slice or a second reference makes the call fail with `InvalidState` until the collector or `release()` frees it. `PolyGlueData.copyCount()` reports the copies the runtime made, which [examples/camera](../../examples/camera) checks exactly on the desktop JVM with CheckJNI.
 
-A Kotlin implementation receives buffers too. A `DataView` or `MutableDataView` is a `PolyGlueData` that lives only for the call: read it with `toByteArray()` or change it with `write(bytes)` there, because any use after the call returns throws `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `PolyGlueData` it returns goes to C++ without a copy. A `DataRef` inside a record, an optional, a list or a `Result` follows the same rules in both directions, so the implementation may keep the one it receives. A Kotlin lambda passed as a callback receives buffers the same way.
+A Kotlin implementation receives buffers too. A `DataView` or `MutableDataView` is a `PolyGlueData` that lives only for the call: read it with `toByteArray()` or change it with `write(bytes)` there, because any use after the call returns throws `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `PolyGlueData` it returns goes to C++ without a copy. A `DataRef` inside a record, an optional, a list, a map value or a `Result` follows the same rules in both directions, so the implementation may keep the one it receives. A Kotlin lambda passed as a callback receives buffers the same way.
 
 📄 **IDL · Describe a Retoucher Written in Kotlin**
 
@@ -844,7 +844,6 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
 - Instances of a generic record defined in another module
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
-- A map value that holds a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
 
 ## Next steps

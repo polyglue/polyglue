@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/data-ref.hpp>
@@ -235,6 +236,31 @@ std::string CppTimeline::collect(std::shared_ptr<Retoucher> retoucher) {
     }
 
     return result;
+}
+
+// Hands an Objective-C retoucher an album of shared photos and reads the album it returns, so a DataRef inside a map reaches Objective-C and comes back.
+std::string CppTimeline::catalog(std::shared_ptr<Retoucher> retoucher) {
+    const std::vector<std::uint8_t> dawn{5};
+    const std::vector<std::uint8_t> dusk{6};
+    std::string result;
+
+    for (const auto& [name, photo] : retoucher->shelve({{"dawn", ::polyglue::DataRef::copy(dawn)}, {"dusk", ::polyglue::DataRef::copy(dusk)}})) {
+        result += (result.empty() ? "" : "|") + name + ":";
+        // clang-format off
+        photo.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        // clang-format on
+    }
+
+    return result;
+}
+
+// An album that holds the photo under its own name.
+std::map<std::string, ::polyglue::DataRef> CppTimeline::albumOf(::polyglue::DataRef photo) {
+    return {{"photo", std::move(photo)}};
 }
 
 // The photo of the proof, followed by the extra photo when there is one.

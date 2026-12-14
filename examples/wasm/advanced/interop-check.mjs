@@ -267,13 +267,19 @@ function verifyBuffers(api) {
             kept.push(photo);
             return { ok: true, value: api.PolyGlueData.copyOf(photo.toBytes().map((byte) => byte * 2)) };
         },
+        shelve: (album) => {
+            kept.push(album.get("dusk"));
+            return new Map([["dawn", album.get("dawn")], ["noon", api.PolyGlueData.copyOf(new Uint8Array([7]))]]);
+        },
     };
     check(api.Darkroom.retouch(retoucher) === "6:111213:78", "A JavaScript implementation reads and writes lent views and hands C++ a DataRef");
     check(pinned !== null && pinned.toBytes().join(",") === "11,12,13", "A JavaScript implementation keeps a DataRef after its call");
-    check(api.Darkroom.frame(retoucher) === "dawn framed:67|321|6", "A JavaScript implementation receives and returns a DataRef inside a record, a list, an optional and a result");
-    check(kept.map((photo) => photo.toBytes().join(",")).join("|") === "5,6|1|2|3", "A JavaScript implementation keeps a DataRef from other values after the call");
+    check(api.Darkroom.frame(retoucher) === "dawn framed:67|321|6|dawn:5|noon:7", "A JavaScript implementation receives and returns a DataRef inside a record, a list, an optional, a result and a map");
+    check(kept.map((photo) => photo.toBytes().join(",")).join("|") === "5,6|1|2|3|6", "A JavaScript implementation keeps a DataRef from other values after the call");
     const bundled = darkroom.bundle(new api.Proof(api.PolyGlueData.copyOf(new Uint8Array([8])), "dusk"), api.PolyGlueData.copyOf(new Uint8Array([9])));
     check(bundled.map((photo) => photo.toBytes().join(",")).join("|") === "8|9", "A JavaScript caller passes and receives a DataRef inside a record, an optional and a list");
+    const album = darkroom.albumOf(api.PolyGlueData.copyOf(new Uint8Array([3])));
+    check(album.size === 1 && album.get("photo").toBytes().join(",") === "3", "A JavaScript caller receives a DataRef inside a map");
     const picked = darkroom.pick(api.PolyGlueData.copyOf(new Uint8Array([4])));
     const missing = darkroom.pick(null);
     check(picked.ok && picked.value.toBytes().join(",") === "4" && !missing.ok && missing.error === "missing", "A JavaScript caller receives a DataRef inside a result");

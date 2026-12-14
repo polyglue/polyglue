@@ -192,6 +192,10 @@ static void checkVerdicts(TimelineTimeline *timeline) {
 
     // An Objective-C implementation receives and returns a DataRef inside a list, an optional and a result, and a caller passes and receives them.
     CHECK([[timeline collect:retoucher error:&error] isEqualToString:@"321|6"] && retoucher.kept.count == 3);
+    const uint8_t dusk[] = {6};
+    CHECK([[timeline catalog:retoucher error:&error] isEqualToString:@"dawn:5|noon:7"] && [[retoucher.kept.lastObject bytesWithError:&error] isEqualToData:[NSData dataWithBytes:dusk length:1]]);
+    NSDictionary<NSString *, PolyGlueObjcData *> *album = [timeline albumOf:[PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:dusk length:1] error:&error] error:&error];
+    CHECK(album.count == 1 && [[album[@"photo"] bytesWithError:&error] isEqualToData:[NSData dataWithBytes:dusk length:1]]);
     const uint8_t bundledFirst[] = {8};
     const uint8_t bundledExtra[] = {9};
     PolyGlueObjcData *bundledPhoto = [PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:bundledFirst length:1] error:&error];

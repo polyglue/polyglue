@@ -124,6 +124,7 @@ interface Scanner +cpp {
     blank(size: int32): DataRef;
     bundle(attachment: Attachment, extra: optional<DataRef>): list<DataRef>;
     pick(images: list<DataRef>, index: int32): Result<DataRef, Refusal>;
+    albumOf(receipt: DataRef): map<string, DataRef>;
 }
 
 /// Reports how far a task got. Returning false stops it.
@@ -158,6 +159,7 @@ interface Auditor +cpp +csharp {
     archived(): DataRef;
     attach(attachment: Attachment, extra: optional<DataRef>): list<DataRef>;
     choose(images: list<DataRef>): Result<Attachment, Refusal>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
     tally(count: int32): Stream<Amount>;
 }
 

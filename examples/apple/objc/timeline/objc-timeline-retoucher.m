@@ -95,6 +95,24 @@
     return gathered;
 }
 
+// Keeps the dusk photo C++ passed and answers with the dawn photo and a new noon photo.
+- (nullable NSDictionary<NSString *, PolyGlueObjcData *> *)shelve:(NSDictionary<NSString *, PolyGlueObjcData *> *)album error:(NSError *_Nullable *_Nullable)error {
+    if (album[@"dusk"] != nil) {
+        storedKept = [storedKept arrayByAddingObject:album[@"dusk"]];
+    }
+
+    const uint8_t noon[] = {7};
+    PolyGlueObjcData *noonPhoto = [PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:noon length:sizeof(noon)] error:error];
+
+    if (noonPhoto == nil) {
+        return nil;
+    }
+
+    NSMutableDictionary<NSString *, PolyGlueObjcData *> *shelved = [NSMutableDictionary dictionaryWithObject:noonPhoto forKey:@"noon"];
+    shelved[@"dawn"] = album[@"dawn"];
+    return shelved;
+}
+
 // Keeps the shared photo C++ passed and answers with a new photo twice as bright.
 - (nullable TimelineDatarefStringResult *)choose:(PolyGlueObjcData *)photo error:(NSError *_Nullable *_Nullable)error {
     storedKept = [storedKept arrayByAddingObject:photo];

@@ -2,6 +2,7 @@
 
 #include "objc-timeline.hpp"
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -35,6 +36,8 @@ class CppTimeline final : public Timeline::Provider {
     std::string developWith(std::shared_ptr<Retoucher> retoucher) override;
     std::string frame(std::shared_ptr<Retoucher> retoucher, Mount mount) override;
     std::string collect(std::shared_ptr<Retoucher> retoucher) override;
+    std::string catalog(std::shared_ptr<Retoucher> retoucher) override;
+    std::map<std::string, ::polyglue::DataRef> albumOf(::polyglue::DataRef photo) override;
     std::vector<::polyglue::DataRef> bundlePhotos(Proof proof, std::optional<::polyglue::DataRef> extra) override;
     ::polyglue::Result<::polyglue::DataRef, std::string> choosePhoto(std::optional<::polyglue::DataRef> photo) override;
     void develop(::polyglue::DataRef photo, ::polyglue::Completion<::polyglue::DataRef> completion) override;

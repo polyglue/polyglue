@@ -61,6 +61,14 @@ std::string darkroom::Darkroom::frame(std::shared_ptr<Retoucher> retoucher) {
         result += chosen.error();
     }
 
+    const std::vector<std::uint8_t> dawn{5};
+    const std::vector<std::uint8_t> dusk{6};
+
+    for (const auto& [name, shelved] : retoucher->shelve({{"dawn", polyglue::DataRef::copy(dawn)}, {"dusk", polyglue::DataRef::copy(dusk)}})) {
+        result += "|" + name + ":";
+        append(shelved);
+    }
+
     return result;
 }
 

@@ -94,6 +94,8 @@ interface Timeline +cpp {
     collect(retoucher: Retoucher): string;
     bundlePhotos(proof: Proof, extra: optional<DataRef>): list<DataRef>;
     choosePhoto(photo: optional<DataRef>): Result<DataRef, string>;
+    catalog(retoucher: Retoucher): string;
+    albumOf(photo: DataRef): map<string, DataRef>;
     async develop(photo: DataRef): DataRef;
 }
 
@@ -119,6 +121,7 @@ interface Retoucher +objc {
     frame(proof: Proof): Proof;
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
     choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
 }
 
 interface Guest +cpp +objc {

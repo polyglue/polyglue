@@ -16,6 +16,7 @@ interface Retoucher +dart {
     frame(proof: Proof): Proof;
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
     choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
 }
 
 /// A Dart photo lab in a service slot. C++ hands it shared photos to develop asynchronously.
@@ -36,6 +37,7 @@ interface Darkroom +cpp {
     blank(size: int32): DataRef;
     bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
     pick(photo: optional<DataRef>): Result<DataRef, string>;
+    albumOf(photo: DataRef): map<string, DataRef>;
     async develop(photo: DataRef): DataRef;
     order(): void;
     developed(): string;

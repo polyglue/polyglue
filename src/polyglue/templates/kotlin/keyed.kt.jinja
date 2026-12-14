@@ -8,7 +8,7 @@
 {% set slots = profile.layout.entry_slots(keyed) %}
 {% set slot_array = "kotlin.intArrayOf(" ~ (slots | join(", ")) ~ ")" %}
 {% set parts = (key, value) if value else (key,) %}
-{% set handles = keyed.captures_providers %}
+{% set handles = profile.exchanges(keyed) %}
 {% if value %}
 // A map crosses as a packed list of entries, each its key followed by its value.
 internal fun polyglueWrite_{{ keyed.c_name }}(value: {{ profile.type(keyed) }}, failure: kotlin.Int{% if handles %}, exchange: polyglue.support.PolyGlueExchange{% endif %}): kotlin.ByteArray {
@@ -20,7 +20,7 @@ internal fun polyglueWrite_{{ keyed.c_name }}(value: {{ profile.type(keyed) }}, 
         val bytes = kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }})
 {% endif %}
         {{ profile.encode(key, "entry.key", "words", 0, "bytes" if slots else "null", "failure") }}
-        {{ profile.encode(value, "entry.value", "words", key_width, "bytes" if slots else "null", "failure", "exchange") }}
+        {{ profile.encode_field(value, "entry.value", "words", key_width, "bytes" if slots else "null", "failure", "exchange") }}
         writer.element(words, {{ "bytes" if slots else "null" }}, failure)
     }
 
@@ -44,7 +44,7 @@ internal fun polyglueRead_{{ keyed.c_name }}(value: kotlin.ByteArray?{% if handl
         val key = {{ profile.decode(key, "words", 0, "bytes" if slots else "null") }}
 
         if (items.containsKey(key)) throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)
-        items[key] = {{ profile.decode(value, "words", key_width, "bytes" if slots else "null", "exchange") }}
+        items[key] = {{ profile.decode_field(value, "words", key_width, "bytes" if slots else "null", "exchange") }}
     }
 
     reader.finish()

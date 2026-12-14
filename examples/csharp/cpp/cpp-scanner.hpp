@@ -4,10 +4,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <ledger.hpp>
+#include <map>
 #include <optional>
 #include <polyglue/data-ref.hpp>
 #include <polyglue/result.hpp>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -62,6 +64,11 @@ class CppScanner final : public Scanner {
         }
 
         return polyglue::Result<polyglue::DataRef, Refusal>::success(images[static_cast<std::size_t>(index)]);
+    }
+
+    // An album that holds the receipt under its own name.
+    std::map<std::string, polyglue::DataRef> albumOf(polyglue::DataRef receipt) override {
+        return {{"receipt", std::move(receipt)}};
     }
 
    private:

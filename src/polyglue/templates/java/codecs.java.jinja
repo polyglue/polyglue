@@ -190,7 +190,7 @@ final class PolyGlueCodecs {
 {% set key_width = profile.layout.width(key) %}
 {% set slots = profile.layout.entry_slots(keyed) %}
 {% set slot_array = "new int[] {" ~ (slots | join(", ")) ~ "}" %}
-{% set exchange = ", polyglue.support.PolyGlueExchange polyglueExchange" if keyed.captures_providers else "" %}
+{% set exchange = ", polyglue.support.PolyGlueExchange polyglueExchange" if profile.exchanges(keyed) else "" %}
 {% if value %}
 
     // A map crosses as a packed list of entries, each its key followed by its value.
@@ -206,7 +206,7 @@ final class PolyGlueCodecs {
             long[] words = new long[{{ width }}];
             byte[][] bytes = {% if slots %}new byte[{{ width }}][]{% else %}null{% endif %};
             {{ profile.encode(key, "entry.getKey()", "words", 0, "bytes", "failure") }}
-            {{ profile.encode(value, "entry.getValue()", "words", key_width, "bytes", "failure") }}
+            {{ profile.encode_field(value, "entry.getValue()", "words", key_width, "bytes", "failure") }}
             writer.element(words, bytes, failure);
         }
 
@@ -227,7 +227,7 @@ final class PolyGlueCodecs {
                 throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor);
             }
 
-            entries.put(key, {{ profile.decode(value, "words", key_width, "bytes") }});
+            entries.put(key, {{ profile.decode_field(value, "words", key_width, "bytes") }});
         }
 
         reader.finish();

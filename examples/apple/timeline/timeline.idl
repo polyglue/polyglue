@@ -95,6 +95,7 @@ interface Retoucher +swift {
     frame(proof: Proof): Proof;
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
     choose(photo: DataRef): Result<DataRef, string>;
+    shelve(album: map<string, DataRef>): map<string, DataRef>;
 }
 
 interface Attendee +cpp +swift {
@@ -131,6 +132,8 @@ interface Timeline +cpp {
     collect(retoucher: Retoucher): string;
     bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
     pick(photo: optional<DataRef>): Result<DataRef, string>;
+    catalog(retoucher: Retoucher): string;
+    albumOf(photo: DataRef): map<string, DataRef>;
 }
 
 interface Planner +cpp {

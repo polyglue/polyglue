@@ -175,7 +175,7 @@ public Flow.Publisher<Walk> litter(int count) {
 
 ### Receive Buffers
 
-A Java implementation receives buffers as `PolyGlueData`. A `DataView` or `MutableDataView` lives only for the call: read it with `toByteArray()` or change it with `write(bytes)` there, because any use after the call returns throws `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `PolyGlueData` it returns goes to C++ without a copy. A `DataRef` inside a record, an optional, a list or a `Result` follows the same rules in both directions, so the implementation may keep the one it receives. A Java lambda passed as a callback receives buffers the same way.
+A Java implementation receives buffers as `PolyGlueData`. A `DataView` or `MutableDataView` lives only for the call: read it with `toByteArray()` or change it with `write(bytes)` there, because any use after the call returns throws `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `PolyGlueData` it returns goes to C++ without a copy. A `DataRef` inside a record, an optional, a list, a map value or a `Result` follows the same rules in both directions, so the implementation may keep the one it receives. A Java lambda passed as a callback receives buffers the same way.
 
 📄 **IDL · Describe a Retoucher Written in Java**
 
@@ -467,9 +467,8 @@ A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStat
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- Lists of interfaces in async operations, and containers of buffers.
+- Lists of interfaces in async operations.
 - `WeakRef`.
-- A map value that holds a `DataRef`.
 - Async `static` operations.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
