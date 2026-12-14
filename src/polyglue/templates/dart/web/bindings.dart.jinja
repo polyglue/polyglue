@@ -37,10 +37,9 @@ WebBridge get polyglueModuleBridge => PolyGlue.bridge('{{ plan.module | join("."
 abstract final class ServiceRegistry {
     /// Sets the implementation every layer reaches, replacing the previous one.
     static void set<T extends Object>(T implementation) {
-        final bridge = polyglueModuleBridge;
-
 {% for interface in services if interface.implementable_in("dart") %}
         if (T == {{ interface.cpp_name }}) {
+            final bridge = polyglueModuleBridge;
             bridge.setService('{{ interface.cpp_name }}', polyglueWebLend{{ interface.cpp_name }}(bridge, implementation as {{ interface.cpp_name }}));
             return;
         }

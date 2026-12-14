@@ -1,6 +1,7 @@
 #ifndef JOURNAL_CPP_JOURNAL_HPP
 #define JOURNAL_CPP_JOURNAL_HPP
 
+#include <chrono>
 #include <cstdint>
 #include <journal.hpp>
 #include <limits>
@@ -67,6 +68,15 @@ class CppJournal final : public Journal {
 
     std::vector<uint64_t> scales() override {
         return {std::numeric_limits<uint64_t>::max(), 0};
+    }
+
+    Visit postpone(Visit visit) override {
+        const auto day = std::chrono::sys_days{visit.day} + std::chrono::days{1};
+        visit.day = std::chrono::year_month_day{day};
+        visit.start += std::chrono::seconds{1};
+        visit.length += std::chrono::minutes{1};
+        visit.stops.push_back(static_cast<int32_t>(visit.tags.size()));
+        return visit;
     }
 
     std::map<std::string, std::set<int64_t>> index(std::set<std::string> tags, std::map<std::string, int64_t> counts, std::map<int32_t, std::vector<Tone>> shelves) override {

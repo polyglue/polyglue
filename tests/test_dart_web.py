@@ -98,10 +98,23 @@ def test_a_record_without_checked_scalars_skips_the_scalar_helpers(tmp_path):
     assert "scalar_values" not in record
 
 
+def test_web_dates_times_and_record_collections_use_only_web_support(tmp_path):
+    source = "record Visit { day: date; start: timestamp; length: duration; tags: set<string>; }\ninterface Planner +cpp { static make(): Planner; postpone(visit: Visit): Visit; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    visit = (tmp_path / "dart/dart/lib/src/web/demo_visit.dart").read_text(encoding="utf-8")
+
+    assert "record_list_codec" not in visit
+    assert "scalar_values" not in visit
+    assert "bridge.construct('PolyGlueDate', [value.day.year.toJS, value.day.month.toJS, value.day.day.toJS]), bridge.bigint(value.start.microsecondsSinceEpoch), bridge.bigint(value.length.nanoseconds)" in visit
+    day = "PolyGlueDate.fromDaysSinceEpoch((bridge.field(bridge.field(value, 'day') as JSObject, 'epochDays') as JSNumber).toDartInt)"
+    start = "PolyGlueTimestamp.fromMicrosecondsSinceEpoch(bridge.dartBigInt(bridge.field(value, 'start')))"
+    assert f"{day}, {start}, PolyGlueDuration.fromNanoseconds(bridge.dartBigInt(bridge.field(value, 'length')))" in visit
+
+
 @pytest.mark.parametrize(
     ("source", "extra", "message"),
     [
-        ("record Bag { days: list<optional<date>>; }\n", "", "dates and times"),
+        ("record Bag { ids: list<optional<uuid>>; }\n", "", "uuid values"),
         ("record Box<T> { value: T; }\nrecord Holder { box: Box<int32>; }\n", "", "generic records"),
         ("specialize Box<int32> as IntBox;\nrecord Box<T> { value: T; }\n", "", "specialize aliases"),
         ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"),

@@ -1,9 +1,9 @@
-import 'dart:ffi';
 import 'dart:typed_data';
 
-import 'polyglue_bytes_view.dart';
+import 'bytes_view_size.dart' if (dart.library.js_interop) 'bytes_view_size_web.dart';
 import 'polyglue_error.dart';
 import 'text_values.dart';
+import 'value_limits.dart';
 
 typedef _PreparedList<T> = ({List<T> items, Uint32List lengths, int size});
 
@@ -16,7 +16,7 @@ final class ValueList<T> {
   final T Function(Uint8List bytes) _read;
 
   static const _wordBytes = 8;
-  static final _maxCount = maxValueBytes ~/ sizeOf<PolyGlueBytesView>();
+  static final _maxCount = maxValueBytes ~/ bytesViewSize;
 
   List<T> snapshot(List<T> values) => List<T>.unmodifiable(_prepare(values, PolyGlueStatus.invalidArgument).items);
 

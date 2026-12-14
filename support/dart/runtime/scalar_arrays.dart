@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-import 'polyglue_bytes_view.dart';
 import 'polyglue_error.dart';
 import 'scalar_values.dart';
+import 'value_limits.dart';
 
 final class ScalarArray<T> {
   const ScalarArray(this.width, this._count, this._snapshot, this.read, this.write);

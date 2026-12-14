@@ -14,7 +14,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 # The value kinds Dart Web does not carry yet, with the name its diagnostic uses.
-UNSUPPORTED = (("result_arguments", "Result"), ("variant", "variants"), ("temporal", "dates and times"), ("uuid", "uuid values"), ("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
+UNSUPPORTED = (("result_arguments", "Result"), ("variant", "variants"), ("uuid", "uuid values"), ("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
 
 
 class DartWebProfile:
@@ -133,7 +133,7 @@ class DartWebProfile:
 
     # A web record imports the scalar helpers only when its class checks a range or compares floating-point values.
     def checks_scalars(self, record: NativeRecord) -> bool:
-        payloads = [field.type.optional_payload or field.type for field in record.fields]
+        payloads = [payload for payload in (field.type.optional_payload or field.type for field in record.fields) if not DartWebProfile.children(payload)]
         return any(payload.float_width or self.profile.validate(payload, "value") != "value" for payload in payloads)
 
     @staticmethod
@@ -206,6 +206,16 @@ class DartWebProfile:
         if native_type.interface:
             return f"polyglueWebLend{self.interfaces[native_type.interface].cpp_name}(bridge, {value})"
 
+        # A date is a JavaScript PolyGlueDate, and a timestamp and a duration are exact BigInt microseconds and nanoseconds.
+        if native_type.temporal == "date":
+            return f"bridge.construct('PolyGlueDate', [{value}.year.toJS, {value}.month.toJS, {value}.day.toJS])"
+
+        if native_type.temporal == "timestamp":
+            return f"bridge.bigint({value}.microsecondsSinceEpoch)"
+
+        if native_type.temporal:
+            return f"bridge.bigint({value}.nanoseconds)"
+
         if native_type.nominal == "flags":
             return f"{value}.bits.toJS"
 
@@ -252,6 +262,15 @@ class DartWebProfile:
 
         if native_type.interface:
             return f"polyglueWebAdopt{self.interfaces[native_type.interface].cpp_name}(bridge, {value} as JSObject)"
+
+        if native_type.temporal == "date":
+            return f"PolyGlueDate.fromDaysSinceEpoch((bridge.field({value} as JSObject, 'epochDays') as JSNumber).toDartInt)"
+
+        if native_type.temporal == "timestamp":
+            return f"PolyGlueTimestamp.fromMicrosecondsSinceEpoch(bridge.dartBigInt({value}))"
+
+        if native_type.temporal:
+            return f"PolyGlueDuration.fromNanoseconds(bridge.dartBigInt({value}))"
 
         if native_type.nominal == "flags":
             return f"{native_type.cpp_name}.fromBits(({value} as JSNumber).toDartInt)"

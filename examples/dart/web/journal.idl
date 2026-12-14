@@ -22,6 +22,15 @@ record Entry {
     marks: Marks;
 }
 
+/// A planned visit, with its calendar day, start time, length and the tags it carries.
+record Visit {
+    day: date;
+    start: timestamp;
+    length: duration;
+    tags: set<string>;
+    stops: list<int32>;
+}
+
 /// Hears about entries, implemented in Dart, JavaScript or C++.
 interface Reader +cpp +dart +js {
     heard(entry: Entry): void;
@@ -48,6 +57,8 @@ interface Journal +cpp {
     scales(): array<uint64>;
     /// Counts the entries of each tag and returns the tags it saw with each count.
     index(tags: set<string>, counts: map<string, int64>, shelves: map<int32, list<Tone>>): map<string, set<int64>>;
+    /// Moves a visit one day, one second and one minute later and adds a stop.
+    postpone(visit: Visit): Visit;
 }
 
 /// Counts entries asynchronously. The page creates one with create(), or reaches the one shared archive with shared().

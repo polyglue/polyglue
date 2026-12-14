@@ -1,6 +1,6 @@
 import 'dart:ffi';
 
-const maxValueBytes = 64 * 1024 * 1024;
+export 'value_limits.dart';
 
 final class PolyGlueBytesView extends Struct {
   external Pointer<Uint8> data;
