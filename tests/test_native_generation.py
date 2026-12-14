@@ -1148,11 +1148,7 @@ def test_buffers_lower_to_views_and_shared_references(tmp_path):
 
 @pytest.mark.parametrize(
     ("source", "target", "message"),
-    [
-        ("interface Processor { async keep(data: optional<DataRef>): void; }", "cpp", "Async operations pass DataRef only as a direct parameter or result"),
-        ("record Frame { pixels: DataRef; } interface Processor { async load(): Frame; }", "cpp", "Async operations pass DataRef only as a direct parameter or result"),
-        ("record Frame { pixels: DataRef; }", "wasm", "A DataRef inside a record is not implemented for this target yet"),
-    ],
+    [("interface Processor { async keep(data: optional<DataRef>): void; }", "cpp", "Async operations pass DataRef only as a direct parameter or result"), ("record Frame { pixels: DataRef; } interface Processor { async load(): Frame; }", "cpp", "Async operations pass DataRef only as a direct parameter or result")],
 )
 def test_buffers_reject_unsupported_positions_and_targets(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):

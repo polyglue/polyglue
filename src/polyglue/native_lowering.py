@@ -48,8 +48,6 @@ from polyglue.variant_body import VariantBody
 REFERENCE_TARGETS = {"c", "cpp"}
 ASYNC_REFERENCE_TARGETS = {"csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
-# Direct buffers cross on every target. A DataRef nested in a record crosses on the targets in RECORD_BUFFER_TARGETS (section 12).
-RECORD_BUFFER_TARGETS = {"c", "cpp", "csharp", "dart", "java", "kotlin", "objc", "python", "swift"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
@@ -313,9 +311,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
             if weak_position(field.type, record_spans[identity]) and target not in REFERENCE_TARGETS:
                 raise unsupported("WeakRef currently crosses synchronous operations on the C or C++ target", entries[identity][0].span)
-
-            if field.type.captures_buffers and target not in RECORD_BUFFER_TARGETS:
-                raise unsupported("A DataRef inside a record is not implemented for this target yet", entries[identity][0].span)
 
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)

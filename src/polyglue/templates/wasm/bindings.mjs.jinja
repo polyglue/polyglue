@@ -1,7 +1,7 @@
 {% if plan.has_owned_values %}
 import { requireText, {% if plan.arrays %}snapshotArray, snapshotScalarList, {% endif %}snapshotBytes{% if plan.lists %}, snapshotValueList{% endif %} } from "./support/wasm/byte-values.mjs";
 {% endif %}
-import { PolyGlueData{% if profile.uses_buffers(plan) %}, adoptData, borrowData, lendData, retainData, transferData{% endif %} } from "./support/wasm/polyglue-data.mjs";
+import { PolyGlueData{% if profile.uses_buffers(plan) %}, borrowData, lendData, receiveData, requireData, sendData{% endif %} } from "./support/wasm/polyglue-data.mjs";
 import { PolyGlueDate } from "./support/wasm/polyglue-date.mjs";
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
@@ -29,7 +29,7 @@ export const {{ constant.cpp_name }} = {{ profile.constant_value(constant.type, 
 {% if record.type.variant %}
 {% set name = record.type.cpp_name %}
 {% set values = ", values" if record.type.owned_name else "" %}
-{% set exchange = ", exchange" if record.type.captures_providers else "" %}
+{% set exchange = ", exchange" if profile.handles(record.type) else "" %}
 // A {{ name }} is a frozen object tagged by its case, and its constructors check the payload.
 export const {{ name }} = globalThis.Object.freeze({
 {% for case in record.fields %}
@@ -114,11 +114,11 @@ export class {{ record.type.cpp_name }} {
     }
 }
 
-function polyglueRead{{ record.type.cpp_name }}(words, offset{% if record.type.owned_name %}, values{% endif %}{% if record.type.captures_providers %}, exchange{% endif %}) {
+function polyglueRead{{ record.type.cpp_name }}(words, offset{% if record.type.owned_name %}, values{% endif %}{% if profile.handles(record.type) %}, exchange{% endif %}) {
     return new {{ record.type.cpp_name }}({% for field, offset in required_fields %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values", "exchange") }}{% if not loop.last %}, {% endif %}{% endfor %}{% if option_fields %}{{ ", " if required_fields }}{ {% for field, offset in option_fields %}{{ field.cpp_name }}: {{ profile.decode(field.type, "words", "offset + " ~ offset, "values", "exchange") }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endif %});
 }
 
-function polyglueWrite{{ record.type.cpp_name }}(input, words, offset{% if record.type.owned_name %}, values, invalid{% endif %}{% if record.type.captures_providers %}, exchange{% endif %}) {
+function polyglueWrite{{ record.type.cpp_name }}(input, words, offset{% if record.type.owned_name %}, values, invalid{% endif %}{% if profile.handles(record.type) %}, exchange{% endif %}) {
     const value = {{ profile.validate(record.type, "input") }};
 {% for field, offset in profile.layout.fields(record.fields) %}
     {{ profile.encode(field.type, "value." ~ field.cpp_name, "words", "offset + " ~ offset, "values", "invalid", "exchange") }}
@@ -141,7 +141,7 @@ function polyglueStream{{ profile.stream_name(stream) }}(bridge, words, offset) 
 
 function polyglueProduce{{ profile.stream_name(stream) }}(bridge, value) {
     return bridge.produce(value, "_polyglue_wasm_offer_{{ stream.stream }}", {{ profile.layout.width(element) }}, {{ "true" if profile.layout.byte_slots(element) else "false" }}, (item, input, inputValues) => {
-{% if element.captures_providers %}
+{% if profile.handles(element) %}
         // The item lends its references until native code has copied it, and then they are released.
         const polyglueExchange = { bridge, implementation: false, lent: [] };
         const release = () => {
@@ -234,7 +234,7 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 {% endfor %}
             bridge.serve(input.subarray({{ width }}, {{ width + 8 }}), "_polyglue_wasm_finish_{{ operation.function }}", {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, () => provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArgument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}), (value, output, outputValues) => {
 {% if operation.result.c_name != "void" %}
-                {{ profile.hand_back(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
+                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
 {% endif %}
             }{% if profile.observes(operation) %}, polyglueExchange.lent{% endif %});
             return new globalThis.BigUint64Array();
@@ -243,7 +243,7 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 const value = provider.{{ operation.cpp_name }}({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if operation.result.c_name != "void" %}
 const output = new globalThis.BigUint64Array({{ profile.layout.width(operation.result) }});
-{{ profile.hand_back(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
+{{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
 return output;
 {% else %}
 // A void operation ignores the returned value, as TypeScript allows, but a provider must not answer asynchronously.

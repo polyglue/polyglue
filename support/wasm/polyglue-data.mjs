@@ -88,8 +88,8 @@ export class PolyGlueData {
     }
 }
 
-// Takes over the DataRef owner a call result or a stream item carries. Generated code calls it.
-export function adoptData(bridge, words, offset) {
+// Takes over the DataRef owner a call result or a stream item carries.
+function adoptData(bridge, words, offset) {
     return new PolyGlueData(creation, bridge, bridge.adoptData(words.subarray(offset, offset + 4)));
 }
 
@@ -98,13 +98,13 @@ export function borrowData(bridge, words, offset) {
     return new PolyGlueData(creation, bridge, bridge.borrow(words.subarray(offset, offset + 4)));
 }
 
-// Retains a DataRef native code lent a JavaScript implementation, so the implementation may keep it after its call. Generated code calls it.
-export function retainData(bridge, words, offset) {
+// Retains a DataRef native code lent a JavaScript implementation, so the implementation may keep it after its call.
+function retainData(bridge, words, offset) {
     return new PolyGlueData(creation, bridge, bridge.retainData(words.subarray(offset, offset + 4)));
 }
 
 // The owner words of a new reference a JavaScript implementation hands its native caller, which owns it from then on.
-export function transferData(bridge, value) {
+function transferData(bridge, value) {
     const { bridge: owner, token } = ownerOf(value);
 
     if (owner !== bridge) {
@@ -123,4 +123,20 @@ export function lendData(bridge, value) {
     }
 
     return bridge.words(token);
+}
+
+// Takes the DataRef owner native code transferred to a caller, or retains the one it lent a JavaScript implementation, as the exchange of the call decides. Generated code calls it.
+export function receiveData(exchange, words, offset) {
+    return exchange.implementation ? retainData(exchange.bridge, words, offset) : adoptData(exchange.bridge, words, offset);
+}
+
+// The owner words of a DataRef a caller lends for the call, or of a new reference a JavaScript implementation hands its native caller, as the exchange of the call decides. Generated code calls it.
+export function sendData(exchange, value) {
+    return exchange.implementation ? transferData(exchange.bridge, value) : lendData(exchange.bridge, value);
+}
+
+// Checks that a record field holds a PolyGlueData, so a wrong value fails when the record is built. Generated code calls it.
+export function requireData(value) {
+    ownerOf(value);
+    return value;
 }

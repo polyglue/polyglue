@@ -117,22 +117,6 @@ class WasmProfile:
         if reserved:
             raise SemanticError("WASM_NAME_COLLISION", f"TypeScript declarations cannot name a parameter with the reserved JavaScript word: {reserved[0]}", span)
 
-        WasmProfile.validate_buffers(plan, span)
-
-    # JavaScript passes buffers directly in both directions. A JavaScript implementation or function borrows a view for its call and keeps a DataRef it receives, and a nested DataRef is not implemented.
-    @staticmethod
-    def validate_buffers(plan: NativePlan, span: SourceSpan) -> None:
-        for interface in plan.interfaces:
-            for operation in (*interface.operations, *interface.statics):
-                types = (operation.result, *(argument.type for argument in operation.arguments))
-                name = f"{interface.cpp_name}.{operation.cpp_name}"
-
-                if not any(item.buffer or item.captures_buffers for item in types):
-                    continue
-
-                if any(item.captures_buffers and not item.buffer for item in types):
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"JavaScript passes a DataRef only directly, and {name} nests one in another value", span)
-
     # The glue of an importing module carries its own codecs for the composite values of its dependencies, so it sees the layouts of every dependency before its own. C names carry their module prefix, so only a dependency reached twice repeats a layout.
     @staticmethod
     def merge(plan: NativePlan, imports: "Mapping[tuple[str, ...], WasmProfile]") -> NativePlan:
@@ -325,10 +309,15 @@ class WasmProfile:
     def lends(operation: NativeOperation) -> bool:
         return any(argument.type.captures_providers or argument.type.cancellation for argument in operation.arguments)
 
-    # A call that passes interface references, directly or inside a value, or a cancellation token keeps an exchange that decides their ownership.
+    # A value that holds interface references or shared bytes crosses through an exchange that decides their ownership.
+    @staticmethod
+    def handles(native_type: NativeType) -> bool:
+        return native_type.captures_providers or native_type.captures_buffers
+
+    # A call that passes interface references or shared bytes, directly or inside a value, or a cancellation token keeps an exchange that decides their ownership.
     @staticmethod
     def exchanges(operation: NativeOperation) -> bool:
-        return operation.result.captures_providers or WasmProfile.lends(operation)
+        return any(WasmProfile.handles(item) for item in (operation.result, *(argument.type for argument in operation.arguments))) or WasmProfile.lends(operation)
 
     # The one-based position of an operation's declared CancellationToken, or zero without one.
     @staticmethod
@@ -389,6 +378,9 @@ class WasmProfile:
         if native_type.record:
             return f'requireRecord({value}, polyglue{native_type.cpp_name}Instances, "{native_type.cpp_name}")'
 
+        if native_type.data_ref:
+            return f"requireData({value})"
+
         # A reference is checked when it is written, because a JavaScript implementation and a proxy are both valid values.
         if native_type.interface:
             return f'requireObject({value}, "{native_type.cpp_name}")'
@@ -408,22 +400,12 @@ class WasmProfile:
         width, signed = TYPES[native_type.c_name]
         return f"requireInteger({value}, {width}, {signed})"
 
-    # A JavaScript implementation borrows a view for its call and retains a DataRef its caller lent, so it may keep the DataRef.
+    # A JavaScript implementation borrows a view for its call, and its exchange retains a DataRef its caller lent, so it may keep the DataRef.
     def receive(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
-        if native_type.data_ref:
-            return f"retainData(bridge, {words}, {offset})"
-
-        if native_type.buffer:
+        if native_type.buffer and not native_type.data_ref:
             return f"borrowData(bridge, {words}, {offset})"
 
         return self.decode(native_type, words, offset, references)
-
-    # A DataRef a JavaScript implementation returns hands its native caller a new reference.
-    def hand_back(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str) -> str:
-        if native_type.data_ref:
-            return f"{words}.set(transferData(bridge, {value}), {offset});"
-
-        return self.encode(native_type, value, words, offset, references, invalid)
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
         if native_type.result_arguments:
@@ -445,7 +427,11 @@ class WasmProfile:
         if native_type.stream_element is not None:
             return f"{words}.set(polyglueProduce{WasmProfile.stream_name(native_type)}(bridge, {value}), {offset})"
 
-        # A buffer lends its owner token for the call, and native code retains it only to keep it.
+        # The exchange decides the ownership of a DataRef: a caller lends it for the call, and a JavaScript implementation hands native code a new reference.
+        if native_type.data_ref:
+            return f"{words}.set(sendData({exchange}, {value}), {offset})"
+
+        # A view lends its owner token for the call.
         if native_type.buffer:
             return f"{words}.set(lendData(bridge, {value}), {offset})"
 
@@ -459,7 +445,7 @@ class WasmProfile:
 
         if native_type.record:
             payload = f", {references}, {invalid}" if native_type.owned_name else ""
-            handles = f", {exchange}" if native_type.captures_providers else ""
+            handles = f", {exchange}" if WasmProfile.handles(native_type) else ""
             return f"polyglueWrite{native_type.cpp_name}({value}, {words}, {offset}{payload}{handles})"
 
         # A list of records, a set or a map crosses as one packed value, and each element is written through its own word codec.
@@ -514,7 +500,7 @@ class WasmProfile:
 
         if native_type.record:
             payload = f", {references}" if native_type.owned_name else ""
-            handles = f", {exchange}" if native_type.captures_providers else ""
+            handles = f", {exchange}" if WasmProfile.handles(native_type) else ""
             return f"polyglueRead{native_type.cpp_name}({words}, {offset}{payload}{handles})"
 
         # A caller receives a native stream as an AsyncIterable that owns the stream source.
@@ -529,9 +515,9 @@ class WasmProfile:
         if native_type.callback:
             return f'polyglueReceive{native_type.cpp_name}({exchange}, {words}, {offset}, "{native_type.lifetime}")'
 
-        # A returned DataRef, and a stream item retained before its event was cleared, belong to JavaScript from here.
+        # The exchange decides the ownership of a DataRef: a caller adopts a returned DataRef or a stream item retained before its event was cleared, and a JavaScript implementation retains one lent for its call.
         if native_type.data_ref:
-            return f"adoptData(bridge, {words}, {offset})"
+            return f"receiveData({exchange}, {words}, {offset})"
 
         # The exchange decides the ownership: a caller adopts the owner a call returns, and a JavaScript implementation retains an argument native code lends for its call.
         if native_type.interface:

@@ -2,9 +2,12 @@
 #define APP_ADVANCED_CPP_DARKROOM_HPP
 
 #include <cstdint>
+#include <optional>
 #include <polyglue/data-ref.hpp>
 #include <span>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "advanced.hpp"
 
@@ -39,6 +42,26 @@ class CppDarkroom final : public Darkroom {
 
     polyglue::DataRef blank(int32_t size) override {
         return polyglue::DataRef::allocate(static_cast<std::uint64_t>(size));
+    }
+
+    // The photo of the proof, followed by the extra photo when there is one.
+    std::vector<polyglue::DataRef> bundle(Proof proof, std::optional<polyglue::DataRef> extra) override {
+        std::vector<polyglue::DataRef> bundled{std::move(proof.photo)};
+
+        if (extra) {
+            bundled.push_back(std::move(*extra));
+        }
+
+        return bundled;
+    }
+
+    // The photo when there is one, or a failure that says it is missing.
+    polyglue::Result<polyglue::DataRef, std::string> pick(std::optional<polyglue::DataRef> photo) override {
+        if (!photo) {
+            return polyglue::Result<polyglue::DataRef, std::string>::failure("missing");
+        }
+
+        return polyglue::Result<polyglue::DataRef, std::string>::success(std::move(*photo));
     }
 
    private:
