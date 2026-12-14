@@ -85,8 +85,16 @@ interface Journal +cpp {
     feel(mood: Mood): list<Mood>;
     /// Returns the titles of a page of entries, with one page fewer left.
     titles(page: EntryPage): Page<string>;
+    /// Swaps the journals a desk holds, keeping the main one when there is no spare.
+    swap(desk: Desk): Desk;
     /// Confirms a booking, or fails with a reason.
     confirm(ready: bool): Result<void, string>;
+}
+
+/// A desk with its main journal and an optional spare.
+record Desk {
+    main: Journal;
+    spare: optional<Journal>;
 }
 
 /// Counts entries asynchronously. The page creates one with create(), or reaches the one shared archive with shared().

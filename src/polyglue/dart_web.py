@@ -40,11 +40,6 @@ class DartWebProfile:
 
         for record in plan.records:
             for field in record.fields:
-                payload = field.type.optional_payload or field.type
-
-                if payload.interface:
-                    self.reject("interface references inside records")
-
                 if self.profile.wraps_default(field):
                     self.reject("record field defaults that are not compile-time constants")
 

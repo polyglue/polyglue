@@ -81,6 +81,10 @@ Future<void> verifyJournal() async {
   check(noted.first == const MoodNote('calm') && trip.first is MoodTrip && (trip.first as MoodTrip).value.id == visit.id, 'Variants with text and record cases cross both ways');
   final titles = journal.titles(EntryPage([first, second], 3));
   check(titles.items.join(',') == 'one,two' && titles.left == 2, 'Generic records and specialize aliases cross');
+  final spare = Journal.create('bea');
+  final swapped = journal.swap(Desk(journal, spare: spare));
+  final alone = journal.swap(Desk(spare));
+  check(swapped.main.owner() == 'bea' && swapped.spare?.owner() == journal.owner() && alone.main.owner() == 'bea' && alone.spare == null, 'Records carry interface references both ways');
   final scales = journal.scales();
   check(scales.length == 2 && scales[0] == BigInt.parse('18446744073709551615') && scales[1] == BigInt.zero, 'An unsigned 64-bit array stays exact');
 

@@ -116,6 +116,14 @@ class CppJournal final : public Journal {
         return Page<std::string>(std::move(names), page.left - 1);
     }
 
+    Desk swap(Desk desk) override {
+        if (!desk.spare.has_value()) {
+            return desk;
+        }
+
+        return Desk{*desk.spare, desk.main};
+    }
+
     polyglue::Result<void, std::string> confirm(bool ready) override {
         if (!ready) {
             return polyglue::Result<void, std::string>::failure("not ready");

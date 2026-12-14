@@ -132,6 +132,16 @@ def test_web_generic_instances_and_aliases_use_the_javascript_instance_names(tmp
     assert "bridge.construct('BoxString', [value.value.toJS])" in (lib / "src/web/demo_box_string.dart").read_text(encoding="utf-8")
 
 
+def test_web_records_import_the_interfaces_they_hold(tmp_path):
+    source = "interface Pen +cpp { static make(): Pen; ink(): int32; }\nrecord Desk { pen: Pen; spare: optional<Pen>; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    desk = (tmp_path / "dart/dart/lib/src/web/demo_desk.dart").read_text(encoding="utf-8")
+
+    assert "import 'demo_pen.dart';" in desk and "polyglue_exchange" not in desk and "_adapter.dart" not in desk
+    assert "bridge.construct('Desk', [polyglueWebLendPen(bridge, value.pen), bridge.options({ 'spare': switch (value.spare) { final present1? => polyglueWebLendPen(bridge, present1), null => null } })]);" in desk
+    assert "Desk(polyglueWebAdoptPen(bridge, bridge.field(value, 'pen') as JSObject), spare: " in desk
+
+
 def test_web_results_cross_as_ok_objects(tmp_path):
     source = "interface Desk +cpp { static make(): Desk; book(ticket: Result<int32, string>): Result<void, date>; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
@@ -149,7 +159,6 @@ def test_web_results_cross_as_ok_objects(tmp_path):
     [
         ("record Photo { data: optional<DataRef>; }\n", "", "buffers"),
         ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"),
-        ("interface Thing +cpp { size(): int32; }\nrecord Holder { thing: Thing; }\n", "", "interface references inside records"),
         ("record Sizes { values: list<int32> = [1]; }\n", "", "record field defaults that are not compile-time constants"),
         ("callback Done(value: int32): void;\ninterface Worker +cpp { run(done: Done): void; }\n", "", "callbacks"),
         ("interface Thing +cpp +dart { static count(): int32; size(): int32; }\n", "", "static operations on an interface Dart implements"),

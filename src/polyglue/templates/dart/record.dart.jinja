@@ -41,12 +41,18 @@ import 'dart:typed_data';
 {% for name in profile.model_imports(record.fields | map(attribute="type")) %}
 import '{{ web.source(name) if web_mode else profile.source(name) }}';
 {% endfor %}
+{% if web_mode %}
+{% for referenced in profile.record_references(record) %}
+import '{{ web.source(referenced.c_name) }}';
+{% endfor %}
+{% else %}
 {% for referenced in profile.record_references(record) if not profile.call_only(referenced) %}
 import '{{ profile.source(referenced.c_name) }}';
 {% endfor %}
 {% for source in profile.adapter_sources(profile.record_references(record)) %}
 import '{{ source }}';
 {% endfor %}
+{% endif %}
 {% if required_fields | selectattr('type.value_kind', 'equalto', 'POLYGLUE_VALUE_BYTES') | list %}
 import 'package:polyglue_support/byte_equality.dart';
 {% endif %}
@@ -75,7 +81,7 @@ import 'package:polyglue_support/result_value.dart';
 {% if (optional_fields or record.type.owned_name) and not web_mode %}
 import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
-{% if profile.handles(record.type) %}
+{% if profile.handles(record.type) and not web_mode %}
 import 'package:polyglue_support/polyglue_exchange.dart';
 {% endif %}
 {% if web_mode %}
