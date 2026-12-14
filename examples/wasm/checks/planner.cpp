@@ -52,7 +52,7 @@ class PlannerVerification {
 
         const auto sameLists = reversed.days.front() == agenda.days.back() && reversed.starts == agenda.starts && reversed.lengths.front() == agenda.lengths.back() && reversed.ids == agenda.ids;
 
-        if (!sameLists || reversed.groups.front().empty() || reversed.groups.back() != agenda.groups.front() || !reversed.tables.front().empty() || reversed.tables.back() != agenda.tables.front()) {
+        if (!sameLists || !reversed.groups.front().empty() || reversed.groups.back() != agenda.groups.front() || !reversed.tables.front().empty() || reversed.tables.back() != agenda.tables.front()) {
             throw std::runtime_error("a reversed agenda differs");
         }
 

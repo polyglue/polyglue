@@ -130,9 +130,12 @@ Future<void> main() async {
     check(newest.toString() == 'ff000000-0000-4000-8000-000000000001', 'A uuid prints its canonical lowercase form');
     check(throws<FormatException>(() => PolyGlueUuid.parse('ff000000-0000-4000-8000-00000000000g')), 'An invalid uuid text is rejected before it crosses');
 
-    final agenda = Agenda([PolyGlueDate(1, 1, 1), PolyGlueDate(9999, 12, 31)], [PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('-9223372036854775808'))], [PolyGlueDuration.fromNanoseconds(BigInt.from(-7)), PolyGlueDuration.fromNanoseconds(BigInt.one)], [low, high, low], [{'oak'}, <String>{}], [{'oak': 2}, <String, int>{}]);
+    final firstStart = PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('-9223372036854775808'));
+    final lengths = [PolyGlueDuration.fromNanoseconds(BigInt.from(-7)), PolyGlueDuration.fromNanoseconds(BigInt.one)];
+    final agenda = Agenda([PolyGlueDate(1, 1, 1), PolyGlueDate(9999, 12, 31)], [firstStart], lengths, [low, high, low], [{'oak'}, <String>{}], [{'oak': 2}, <String, int>{}]);
     final planned = studio.plan(agenda);
-    check(planned.days.first == PolyGlueDate(9999, 12, 31) && planned.lengths.first == PolyGlueDuration.fromNanoseconds(BigInt.one) && planned.ids.length == 3 && planned.groups.first.isEmpty && planned.tables.last['oak'] == 2, 'Lists of dates, instants, durations, uuid values, sets and maps keep every element in order');
+    final orderedValues = planned.days.first == PolyGlueDate(9999, 12, 31) && planned.lengths.first == lengths.last && planned.ids.length == 3;
+    check(orderedValues && planned.groups.first.isEmpty && planned.tables.last['oak'] == 2, 'Lists of dates, instants, durations, uuid values, sets and maps keep every element in order');
     check(studio.plan(planned) == agenda, 'A list keeps duplicate ids, and a second reverse restores the agenda');
 
     final earliest = PolyGlueTimestamp.fromMicrosecondsSinceEpoch(BigInt.parse('-9223372036854775808'));
