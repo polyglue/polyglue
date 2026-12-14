@@ -9,7 +9,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
 # Declarations Dart Web does not carry yet, with the name its diagnostic uses.
-REJECTED = [("const Sizes: list<int32> = [1, 2];\n", "constants that are not scalars or text"), ("callback Go(): void;\ninterface Job +dart { run(go: Go): void; }\n", "callbacks that a Dart implementation receives"), ("interface Feed +dart { items(): Stream<int32>; }\n", "streams that a Dart implementation returns")]
+REJECTED = [("const Sizes: list<int32> = [1, 2];\n", "constants that are not scalars or text"), ("interface Feed +dart { items(): Stream<int32>; }\n", "streams that a Dart implementation returns")]
 
 
 def project(path: Path, source: str, settings: str = "{package: demo_web, web: true}", extra: str = "") -> Path:
@@ -191,6 +191,15 @@ def test_web_functions_cross_to_native_code_as_javascript_functions(tmp_path):
     assert "[((JSAny? item1, JSAny? index1) { try { final result1 = each(polyglueWebReadItem(bridge, item1 as JSObject), (index1 as JSNumber).toDartInt); return result1.toJS; } on PolyGlueError catch (error) { bridge.fail(error); } }).toJS]" in shelf
     assert "typedef Each = bool Function(Item item, int index);" in (lib / "src/web/demo_each.dart").read_text(encoding="utf-8")
     assert "Each" not in (lib / "src/web/service_registry.dart").read_text(encoding="utf-8")
+
+
+def test_web_implementations_call_native_callbacks_through_the_bridge(tmp_path):
+    source = "callback Go(step: int32): bool;\ncallback Done(): void;\ninterface Job +dart { run(go: Go, done: Done): void; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    job = (tmp_path / "dart/dart/lib/src/web/demo_job.dart").read_text(encoding="utf-8")
+
+    assert "(int step1) => (bridge.invoke(go as JSFunction, [step1.toJS]) as JSBoolean).toDart" in job
+    assert "() { bridge.invoke(done as JSFunction, []); }" in job
 
 
 def test_web_buffers_cross_as_the_javascript_data_they_wrap(tmp_path):

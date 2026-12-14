@@ -56,6 +56,8 @@ callback Browse(entry: Entry, index: int32): bool;
 
 /// Hears the number of entries after each later add.
 callback Grew(count: int64): void;
+/// Hears one ring of a clock and answers whether it should ring again.
+callback Bell(ring: int32): bool;
 
 /// Hears about entries, implemented in Dart, JavaScript or C++.
 interface Reader +cpp +dart +js {
@@ -71,6 +73,8 @@ interface Clock +cpp +dart +js {
     async tick(steps: int32): int64;
     /// The sum of the bytes of a photo the clock stamps.
     checksum(photo: DataView): uint32;
+    /// Rings a bell up to a number of times, until the bell answers false, and answers how often it rang.
+    chime(times: int32, bell: Bell): int32;
 }
 
 /// A journal implemented in C++ and created directly from Dart and JavaScript.

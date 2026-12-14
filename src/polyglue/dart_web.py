@@ -40,10 +40,6 @@ class DartWebProfile:
             if interface.implementable_in("dart") and any(operation.result.stream_element is not None for operation in interface.operations):
                 self.reject("streams that a Dart implementation returns")
 
-            # Dart Web passes its functions to native code, and a Dart implementation cannot receive a native callback yet.
-            if interface.implementable_in("dart") and not interface.callback and any(argument.type.callback for operation in interface.operations for argument in operation.arguments):
-                self.reject("callbacks that a Dart implementation receives")
-
     # The element of a list, which crosses as a JavaScript array, or of a scalar array, which crosses as a typed array.
     @staticmethod
     def element(native_type: NativeType) -> NativeType | None:
@@ -284,6 +280,16 @@ class DartWebProfile:
 
         if native_type.buffer:
             return f"PolyGlueData.wrap({value} as JSObject)"
+
+        # A Dart implementation receives a native callback as the JavaScript function the bundle lends, and a failure of the call reaches it as a PolyGlueError.
+        if native_type.callback:
+            operation = self.interfaces[native_type.interface].operations[0]
+            names = [f"{argument.cpp_name}{depth + 1}" for argument in operation.arguments]
+            parameters = ", ".join(f"{self.profile.type(argument.type)} {name}" for argument, name in zip(operation.arguments, names, strict=True))
+            arguments = ", ".join(self.to_js(argument.type, name, depth + 1) for argument, name in zip(operation.arguments, names, strict=True))
+            call = f"bridge.invoke({value} as JSFunction, [{arguments}])"
+            body = f"{{ {call}; }}" if operation.result.c_name == "void" else f"=> {self.from_js(operation.result, call, depth + 1)}"
+            return f"({parameters}) {body}"
 
         if native_type.stream_element is not None:
             item = f"item{depth + 1}"

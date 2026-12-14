@@ -35,6 +35,17 @@ final class DartClock implements Clock {
 
   @override
   int checksum(PolyGlueData photo) => photo.toBytes().fold(0, (sum, pixel) => sum + pixel);
+
+  @override
+  int chime(int times, Bell bell) {
+    var rings = 0;
+
+    while (rings < times && bell(rings)) {
+      rings += 1;
+    }
+
+    return rings;
+  }
 }
 
 /// The checks use only the public API, so the same library compiles for native and Web. JavaScript set the clock before Dart starts.

@@ -63,7 +63,7 @@ try {
     await page.evaluate(async (generatedFile) => {
         const module = await import(`/app/${generatedFile}`);
         await module.PolyGlue.load();
-        module.ServiceRegistry.set(module.Clock, { now: () => 2n ** 62n + 7n, tick: async (steps) => 2n ** 62n + 7n + BigInt(steps), checksum: (photo) => photo.size });
+        module.ServiceRegistry.set(module.Clock, { now: () => 2n ** 62n + 7n, tick: async (steps) => 2n ** 62n + 7n + BigInt(steps), checksum: (photo) => photo.size, chime: () => 0 });
         const script = document.createElement("script");
         script.src = "/app/main.dart.js";
         document.body.append(script);
@@ -79,13 +79,18 @@ try {
         throw new Error(`JavaScript read ${now} from the clock Dart set`);
     }
 
-    const [ticked, refused, checksum] = await page.evaluate(async (generatedFile) => {
+    const [ticked, refused, checksum, chimed] = await page.evaluate(async (generatedFile) => {
         const module = await import(`/app/${generatedFile}`);
         const clock = module.ServiceRegistry.get(module.Clock);
         const answer = await clock.tick(3);
         const failure = await clock.tick(-1).then(() => "resolved", (error) => error instanceof module.PolyGlueError ? error.status : String(error));
         const photo = module.PolyGlueData.copyOf(new Uint8Array([1, 2, 250]));
-        return [answer.toString(), failure, clock.checksum(photo)];
+        const rings = [];
+        const chimed = clock.chime(5, (ring) => {
+            rings.push(ring);
+            return ring < 2;
+        });
+        return [answer.toString(), failure, clock.checksum(photo), `${chimed}:${rings.join(",")}`];
     }, generatedFile);
 
     if (ticked !== "-9223372036854775804" || refused !== "invalidArgument") {
@@ -94,6 +99,10 @@ try {
 
     if (checksum !== 253) {
         throw new Error(`The Dart clock read ${checksum} from a view JavaScript lent`);
+    }
+
+    if (chimed !== "2:0,1,2") {
+        throw new Error(`The Dart clock rang ${chimed} through the JavaScript function`);
     }
 
     console.log(`Dart Web and JavaScript share one WASM instance in Chromium ${browser.version()}`);

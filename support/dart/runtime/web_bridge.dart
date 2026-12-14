@@ -62,6 +62,9 @@ final class WebBridge {
 
   JSAny? call(JSObject target, String method, List<JSAny?> arguments) => _settle(_calls.callMethod<JSObject>('call'.toJS, target, method.toJS, arguments.toJS));
 
+  /// Calls a JavaScript function, such as a native callback a Dart implementation received, with its failure as a PolyGlueError.
+  JSAny? invoke(JSFunction function, List<JSAny?> arguments) => _settle(_calls.callMethod<JSObject>('invoke'.toJS, function, arguments.toJS));
+
   /// Reads a property whose getter may fail, with the failure as its PolyGlueError.
   JSAny? property(JSObject target, String name) => _settle(_calls.callMethod<JSObject>('property'.toJS, target, name.toJS));
 
