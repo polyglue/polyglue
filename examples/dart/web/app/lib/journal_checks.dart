@@ -73,6 +73,11 @@ Future<void> verifyJournal() async {
   check(booked.isSuccess && booked.value.single.day == PolyGlueDate(2025, 1, 2) && booked.value.single.start.microsecondsSinceEpoch == BigInt.from(-5), 'Results carry a success value both ways');
   check(!refused.isSuccess && refused.error == Tone.Loud, 'Results carry an error both ways');
   check(journal.confirm(true).isSuccess && journal.confirm(false).error == 'not ready', 'Results without a value cross');
+  final scored = journal.feel(MoodScore(126));
+  final noted = journal.feel(const MoodNote('calm'));
+  final trip = journal.feel(MoodTrip(visit));
+  check(scored.first == MoodScore(127) && scored.last == const MoodQuiet(), 'Variants with a scalar case cross both ways');
+  check(noted.first == const MoodNote('calm') && trip.first is MoodTrip && (trip.first as MoodTrip).value.id == visit.id, 'Variants with text and record cases cross both ways');
   final scales = journal.scales();
   check(scales.length == 2 && scales[0] == BigInt.parse('18446744073709551615') && scales[1] == BigInt.zero, 'An unsigned 64-bit array stays exact');
 

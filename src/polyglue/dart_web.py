@@ -14,7 +14,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 # The value kinds Dart Web does not carry yet, with the name its diagnostic uses.
-UNSUPPORTED = (("variant", "variants"), ("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
+UNSUPPORTED = (("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
 
 
 class DartWebProfile:
@@ -115,12 +115,14 @@ class DartWebProfile:
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         record_template = environment.get_template("dart/record.dart.jinja")
+        variant_template = environment.get_template("dart/variant.dart.jinja")
         interface_template = environment.get_template("dart/web/interface.dart.jinja")
         members = plan.enum_member_names
         files = {"dart/lib/src/web/service_registry.dart": environment.get_template("dart/web/bindings.dart.jinja").render(web=self, plan=plan).encode("utf-8")}
 
         for record in plan.records:
-            add_output_file(files, f"dart/lib/src/web/{record.type.c_name}.dart", record_template.render(record=record, profile=self.profile, web=self, members=members), self.profile.span)
+            template = variant_template if record.type.variant else record_template
+            add_output_file(files, f"dart/lib/src/web/{record.type.c_name}.dart", template.render(record=record, profile=self.profile, web=self, members=members), self.profile.span)
 
         for interface in plan.interfaces:
             add_output_file(files, f"dart/lib/src/web/{interface.c_name}.dart", interface_template.render(interface=interface, profile=self.profile, web=self), self.profile.span)
@@ -135,6 +137,10 @@ class DartWebProfile:
     def checks_scalars(self, record: NativeRecord) -> bool:
         payloads = [payload for payload in (field.type.optional_payload or field.type for field in record.fields) if not DartWebProfile.children(payload)]
         return any(payload.float_width or self.profile.validate(payload, "value") != "value" for payload in payloads)
+
+    # A variant imports the scalar helpers only when a case constructor checks a range.
+    def validates(self, types: Iterable[NativeType]) -> bool:
+        return any(not DartWebProfile.children(payload) and self.profile.validate(payload, "value") != "value" for payload in (native_type.optional_payload or native_type for native_type in types))
 
     @staticmethod
     def services(plan: NativePlan) -> list[NativeInterface]:

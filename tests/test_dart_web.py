@@ -111,6 +111,16 @@ def test_web_dates_times_and_record_collections_use_only_web_support(tmp_path):
     assert "value.id.toString().toJS" in visit and "PolyGlueUuid.parse((bridge.field(value, 'id') as JSString).toDart)" in visit
 
 
+def test_web_variants_cross_as_tagged_objects(tmp_path):
+    source = "variant Shape { Dot; Size: int8; Label: string; }\ninterface Canvas +cpp { static make(): Canvas; draw(shape: Shape): list<Shape>; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    shape = (tmp_path / "dart/dart/lib/src/web/demo_shape.dart").read_text(encoding="utf-8")
+
+    assert "dart:ffi" not in shape and "import 'package:polyglue_support/scalar_values.dart';" in shape
+    assert "ShapeSize(value: final payload) => bridge.options({'tag': 'Size'.toJS, 'value': payload.toJS})," in shape
+    assert "'Dot' => const ShapeDot()," in shape and "_ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor)," in shape
+
+
 def test_web_results_cross_as_ok_objects(tmp_path):
     source = "interface Desk +cpp { static make(): Desk; book(ticket: Result<int32, string>): Result<void, date>; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
@@ -126,7 +136,7 @@ def test_web_results_cross_as_ok_objects(tmp_path):
 @pytest.mark.parametrize(
     ("source", "extra", "message"),
     [
-        ("variant Shape { Dot; Size: int32; }\nrecord Bag { shapes: list<optional<Shape>>; }\n", "", "variants"),
+        ("record Photo { data: optional<DataRef>; }\n", "", "buffers"),
         ("record Box<T> { value: T; }\nrecord Holder { box: Box<int32>; }\n", "", "generic records"),
         ("specialize Box<int32> as IntBox;\nrecord Box<T> { value: T; }\n", "", "specialize aliases"),
         ("const Sizes: list<int32> = [1, 2];\n", "", "constants that are not scalars or text"),

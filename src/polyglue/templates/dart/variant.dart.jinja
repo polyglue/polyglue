@@ -3,27 +3,34 @@
 // ignore_for_file: deprecated_member_use_from_same_package
 
 {% endif %}{% set types = record.fields | map(attribute="type") | rejectattr("c_name", "eq", "void") | list %}
+{% set web_mode = web is defined and web %}
+{% if web_mode %}
+import 'dart:js_interop';
+{% else %}
 import 'dart:ffi';
+{% endif %}
 {% if profile.uses_binary(types) %}
 import 'dart:typed_data';
 {% endif %}
 
 {% for name in profile.model_imports(types) %}
-import '{{ profile.source(name) }}';
+import '{{ web.source(name) if web_mode else profile.source(name) }}';
 {% endfor %}
+{% if not web_mode %}
 {% for referenced in profile.record_references(record) if not profile.call_only(referenced) %}
 import '{{ profile.source(referenced.c_name) }}';
 {% endfor %}
 {% for source in profile.adapter_sources(profile.record_references(record)) %}
 import '{{ source }}';
 {% endfor %}
-{% if record.type.owned_name %}
+{% endif %}
+{% if record.type.owned_name and not web_mode %}
 import 'package:polyglue_support/dart_bridge.dart';
 {% endif %}
-{% for name in profile.support_imports(types) %}
+{% for name in (profile.type_imports(types) + profile.value_result_imports(types) if web_mode else profile.support_imports(types)) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
-{% if profile.needs_scalar_codec(types) %}
+{% if (web.validates(types) if web_mode else profile.needs_scalar_codec(types)) %}
 import 'package:polyglue_support/scalar_values.dart';
 {% endif %}
 {% if profile.uses_arrays(types) %}
@@ -36,8 +43,11 @@ import 'package:polyglue_support/value_lists.dart' as _polyglueList;
 import 'package:polyglue_support/result_value.dart';
 {% endif %}
 import 'package:polyglue_support/polyglue_error.dart';
-{% if profile.handles(record.type) %}
+{% if profile.handles(record.type) and not web_mode %}
 import 'package:polyglue_support/polyglue_exchange.dart';
+{% endif %}
+{% if web_mode %}
+import 'package:polyglue_support/web_bridge.dart';
 {% endif %}
 
 /// One of the cases of the {{ record.type.cpp_name }} variant.
@@ -77,6 +87,22 @@ import 'package:polyglue_support/polyglue_exchange.dart';
 }
 {% endfor %}
 
+{% if web_mode %}
+/// Builds the tagged JavaScript object the generated bundle checks and freezes.
+JSObject polyglueWebWrite{{ record.type.cpp_name }}(WebBridge bridge, {{ record.type.cpp_name }} value) => switch (value) {
+{% for case in record.fields %}
+    {{ profile.case_name(record, case) }}({% if case.type.c_name != "void" %}value: final payload{% endif %}) => bridge.options({'tag': '{{ case.cpp_name }}'.toJS{% if case.type.c_name != "void" %}, 'value': {{ web.to_js(case.type, "payload") }}{% endif %}}),
+{% endfor %}
+};
+
+/// Reads a tagged JavaScript object the generated bundle returned.
+{{ record.type.cpp_name }} polyglueWebRead{{ record.type.cpp_name }}(WebBridge bridge, JSObject value) => switch ((bridge.field(value, 'tag') as JSString).toDart) {
+{% for case in record.fields %}
+    '{{ case.cpp_name }}' => {% if case.type.c_name == "void" %}const {{ profile.case_name(record, case) }}(){% else %}{{ profile.case_name(record, case) }}({{ web.from_js(case.type, "bridge.field(value, 'value')") }}){% endif %},
+{% endfor %}
+    _ => throw const PolyGlueError(PolyGlueStatus.invalidDescriptor),
+};
+{% else %}
 {% if profile.readable(record.type) %}
 {{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values{% endif %}{% if profile.handles(record.type) %}, PolyGlueExchange exchange{% endif %}) => switch (words[offset]) {
 {% for case in record.fields %}
@@ -97,3 +123,4 @@ void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<U
 {% endfor %}
     }
 }
+{% endif %}

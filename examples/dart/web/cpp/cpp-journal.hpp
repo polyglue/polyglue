@@ -15,6 +15,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace app::journal {
@@ -93,6 +94,14 @@ class CppJournal final : public Journal {
         const auto start = polyglue::Timestamp{std::chrono::microseconds{ticket.value()}};
         Visit visit{polyglue::Uuid{}, day, start, std::chrono::nanoseconds{0}, {}, {}};
         return polyglue::Result<std::vector<Visit>, Tone>::success({visit});
+    }
+
+    std::vector<Mood> feel(Mood mood) override {
+        if (std::holds_alternative<Mood::Score>(mood.value)) {
+            mood = Mood{Mood::Score{static_cast<int8_t>(std::get<Mood::Score>(mood.value).value + 1)}};
+        }
+
+        return {mood, Mood{Mood::Quiet{}}};
     }
 
     polyglue::Result<void, std::string> confirm(bool ready) override {

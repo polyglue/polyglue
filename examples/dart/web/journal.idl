@@ -32,6 +32,14 @@ record Visit {
     stops: list<int32>;
 }
 
+/// How a day went: no word, a score, a note or a visit.
+variant Mood {
+    Quiet;
+    Score: int8;
+    Note: string;
+    Trip: Visit;
+}
+
 /// Hears about entries, implemented in Dart, JavaScript or C++.
 interface Reader +cpp +dart +js {
     heard(entry: Entry): void;
@@ -62,6 +70,8 @@ interface Journal +cpp {
     postpone(visit: Visit): Visit;
     /// Books a visit on a day, or names the reason a ticket or day is refused.
     book(day: date, ticket: Result<int64, string>): Result<list<Visit>, Tone>;
+    /// Raises a score by one, keeps every other mood and adds a quiet one after it.
+    feel(mood: Mood): list<Mood>;
     /// Confirms a booking, or fails with a reason.
     confirm(ready: bool): Result<void, string>;
 }
