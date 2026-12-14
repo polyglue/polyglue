@@ -1,4 +1,4 @@
-import { Sharing, Book, Account, Denial, Event, Failure, Holder, Bookshelf, AVAILABILITIES, Availability, FLOOR, HEADER, NAMES, Planner, PolyGlue, PolyGlueDate, PolyGlueTimestamp, SMALLEST, ServiceRegistry, Shape, Shelf } from "./bundle/checks.mjs";
+import { Sharing, Book, Account, Denial, Event, Failure, Holder, Bookshelf, AVAILABILITIES, Availability, FLOOR, HEADER, NAMES, Planner, PolyGlue, PolyGlueDate, PolyGlueTimestamp, SMALLEST, ServiceRegistry, Shape, Shelf, Verdict } from "./bundle/checks.mjs";
 
 // A result is a discriminated union, so TypeScript reaches the value or the error only after checking ok.
 export async function check(): Promise<number> {
@@ -37,6 +37,10 @@ export async function check(): Promise<number> {
     const untagged: ReturnType<Account["reset"]> = {};
     // @ts-expect-error A constant list is read-only.
     NAMES.push("c");
+    const verdict = new Verdict({ ok: true, value: 1 }, { ok: false, error: new Failure(1, "late") });
+    const points: number = verdict.points.ok ? verdict.points.value : 0;
+    // @ts-expect-error A result inside a record needs its ok tag.
+    new Verdict({ value: 1 }, { ok: true, value: "x" });
     // @ts-expect-error A bytes constant is read-only.
     HEADER?.fill(0);
     const floor: bigint | null = FLOOR;
@@ -44,7 +48,7 @@ export async function check(): Promise<number> {
     account.availabilities([5]);
     const smallest: bigint = SMALLEST;
     const first: Availability | undefined = AVAILABILITIES[0];
-    return total + Number(smallest > 0n) + Number(floor ?? 0n) + (first ?? 0) + missing + Number(untagged.ok) + (await planShapes()) + shelve();
+    return total + points + Number(smallest > 0n) + Number(floor ?? 0n) + (first ?? 0) + missing + Number(untagged.ok) + (await planShapes()) + shelve();
 }
 
 // A variant is a discriminated union on its tag, a date is a calendar wrapper and a timestamp and a duration are bigint.

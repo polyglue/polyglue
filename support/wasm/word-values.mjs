@@ -40,6 +40,17 @@ export function requireResult(value) {
     return value;
 }
 
+// A result kept inside a record or a list is copied into a frozen result whose active branch is checked, so no caller changes it later. A void success has no check.
+export function snapshotResult(value, success, failure) {
+    const result = requireResult(value);
+
+    if (!result.ok) {
+        return Object.freeze({ ok: false, error: failure(result.error) });
+    }
+
+    return success === null ? Object.freeze({ ok: true }) : Object.freeze({ ok: true, value: success(result.value) });
+}
+
 export function decodeResult(tag, success, failure) {
     if (tag === 0n) {
         return success();

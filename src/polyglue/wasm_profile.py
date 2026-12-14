@@ -365,6 +365,11 @@ class WasmProfile:
             present = WasmProfile.validate(native_type.optional_payload, value)
             return f"{value} === null ? null : {present}"
 
+        if native_type.result_arguments:
+            success, failure = native_type.result_arguments
+            succeeded = "null" if success.c_name == "void" else f"(item) => {WasmProfile.validate(success, 'item')}"
+            return f"snapshotResult({value}, {succeeded}, (item) => {WasmProfile.validate(failure, 'item')})"
+
         if native_type.boolean:
             return f"requireBoolean({value})"
 
@@ -423,9 +428,8 @@ class WasmProfile:
         return f"requireInteger({value}, {width}, {signed})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
-        # A result is only a direct operation result, so its tag is always the first word.
         if native_type.result_arguments:
-            return self.encode_result(native_type, value, words, references, invalid, exchange)
+            return self.encode_result(native_type, value, words, offset, references, invalid, exchange)
 
         if native_type.optional_payload is not None:
             payload = self.encode_value(native_type.optional_payload, "polygluePayload", words, f"{offset} + 1", references, invalid, exchange)
@@ -497,7 +501,7 @@ class WasmProfile:
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         if native_type.result_arguments:
-            return self.decode_result(native_type, words, references, exchange)
+            return self.decode_result(native_type, words, offset, references, exchange)
 
         if native_type.optional_payload is not None:
             payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", references, exchange)
@@ -604,18 +608,20 @@ class WasmProfile:
 
         return f"{{ width: {self.layout.entry_width(native_type)}, slots: [{', '.join(map(str, self.layout.entry_slots(native_type)))}], write: null, read: (polyglueWords, polyglueValues) => {key} }}"
 
-    # A result is checked once, then its active branch is written after the tag word.
-    def encode_result(self, native_type: NativeType, value: str, words: str, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
+    # A result is checked once, then its tag word is written and its active branch after it.
+    def encode_result(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
         success, failure = native_type.result_arguments
-        succeeded = "" if success.c_name == "void" else " " + self.encode(success, "polyglueResult.value", words, 1, references, invalid, exchange)
-        failed = self.encode(failure, "polyglueResult.error", words, 1, references, invalid, exchange)
-        return f"{{ const polyglueResult = requireResult({value}); if (polyglueResult.ok) {{ {words}[0] = 0n;{succeeded} }} else {{ {words}[0] = 1n; {failed} }} }}"
+        branch = offset + 1 if isinstance(offset, int) else f"{offset} + 1"
+        succeeded = "" if success.c_name == "void" else " " + self.encode(success, "polyglueResult.value", words, branch, references, invalid, exchange)
+        failed = self.encode(failure, "polyglueResult.error", words, branch, references, invalid, exchange)
+        return f"{{ const polyglueResult = requireResult({value}); if (polyglueResult.ok) {{ {words}[{offset}] = 0n;{succeeded} }} else {{ {words}[{offset}] = 1n; {failed} }} }}"
 
-    def decode_result(self, native_type: NativeType, words: str, references: str, exchange: str = "polyglueExchange") -> str:
+    def decode_result(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         success, failure = native_type.result_arguments
-        succeeded = "{ ok: true }" if success.c_name == "void" else f"{{ ok: true, value: {self.decode(success, words, 1, references, exchange)} }}"
-        failed = f"{{ ok: false, error: {self.decode(failure, words, 1, references, exchange)} }}"
-        return f"decodeResult({words}[0], () => globalThis.Object.freeze({succeeded}), () => globalThis.Object.freeze({failed}))"
+        branch = offset + 1 if isinstance(offset, int) else f"{offset} + 1"
+        succeeded = "{ ok: true }" if success.c_name == "void" else f"{{ ok: true, value: {self.decode(success, words, branch, references, exchange)} }}"
+        failed = f"{{ ok: false, error: {self.decode(failure, words, branch, references, exchange)} }}"
+        return f"decodeResult({words}[{offset}], () => globalThis.Object.freeze({succeeded}), () => globalThis.Object.freeze({failed}))"
 
     # A constant is a frozen value, and a list, array or bytes constant is a frozen JavaScript array, so no caller mutates shared storage.
     @staticmethod

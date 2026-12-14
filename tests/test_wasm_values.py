@@ -51,8 +51,19 @@ def test_wasm_results_are_tagged_objects_and_discriminated_unions(tmp_path):
     assert "reset(user: string): { readonly ok: true } | { readonly ok: false; readonly error: Failure };" in types
     assert "decodeResult(output[0], () => globalThis.Object.freeze({ ok: true }), () => globalThis.Object.freeze({ ok: false, error: polyglueReadFailure(output, 1, outputValues) }))" in js
     assert "const polyglueResult = requireResult(value); if (polyglueResult.ok) { output[0] = 0n; output[1] = globalThis.BigInt.asUintN(64, globalThis.BigInt(requireInteger(polyglueResult.value, 32, true))); }" in js
-    assert "decodeResult, decodeSet, decodeUuid, encodeFloat, encodeUuid" in js and "requireRecord, requireResult, requireSet, requireUuid }" in js
+    assert "decodeResult, decodeSet, decodeUuid, encodeFloat, encodeUuid" in js and "requireRecord, requireResult, requireSet, requireUuid, snapshotResult }" in js
     assert "writeChecksResult4VoidFailure" in cpp
+
+
+# A result inside a record, an optional or a list is a frozen copy with a checked branch, read and written at its own offset, and each result codec is emitted once.
+def test_wasm_results_cross_inside_records_optionals_and_lists(tmp_path):
+    js, types, cpp = generate(tmp_path)
+
+    assert "this.points = snapshotResult(polyglueField1, (item) => requireInteger(item, 32, true), (item) => polyglueRequireDenial(item));" in js
+    assert "decodeOptional(input[0], () => decodeResult(input[0 + 1], () => globalThis.Object.freeze({ ok: true, value: decodeInteger(input[0 + 1 + 1], 32, true) })" in js
+    assert "read: (polyglueWords, polyglueValues) => decodeResult(polyglueWords[0], () => globalThis.Object.freeze({ ok: true, value: decodeInteger(polyglueWords[1], 32, true) })" in js
+    assert "pick(score: { readonly ok: true; readonly value: number } | { readonly ok: false; readonly error: Denial } | null)" in types
+    assert cpp.count("static ::polyglue::Status readChecksResult5Int32Denial(") == 1
 
 
 def test_wasm_lists_of_records_sets_and_maps_cross_packed_and_overloads_keep_their_javascript_names(tmp_path):

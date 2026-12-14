@@ -206,6 +206,35 @@ function verifyJavaScriptBookshelf(api) {
     throws((error) => error instanceof PolyGlueError, () => api.Bookshelf.verify({ ...bookshelf, merge: () => [1n] }), "a JavaScript array is not a set result");
 }
 
+// JavaScript calls the C++ referee with results inside a record, an optional and a list, and as parameters, and gets frozen results back.
+function verifyNativeReferee(api, referee) {
+    const { Verdict, Denial, Failure } = api;
+    const reviewed = referee.review(new Verdict({ ok: true, value: 41 }, { ok: false, error: new Failure(3, "late") }));
+    check(reviewed.points.ok && reviewed.points.value === 42 && !reviewed.note.ok && reviewed.note.error.code === 3 && reviewed.note.error.detail === "late", "the reviewed verdict differs");
+    check(Object.isFrozen(reviewed.points) && Object.isFrozen(reviewed.note), "results inside a record must be frozen");
+    const noted = referee.review(new Verdict({ ok: false, error: Denial.Locked }, { ok: true, value: "fine" }));
+    check(!noted.points.ok && noted.points.error === Denial.Locked && noted.note.ok && noted.note.value === "fine!", "the noted verdict differs");
+    const doubled = referee.pick({ ok: true, value: 21 });
+    check(doubled.ok && doubled.value === 42 && referee.pick(null) === null && referee.pick({ ok: false, error: Denial.Expired }).error === Denial.Expired, "picked scores differ");
+    const tallied = referee.tally([{ ok: true, value: 1 }, { ok: false, error: Denial.Locked }], { ok: true });
+    check(tallied.length === 2 && !tallied[0].ok && tallied[0].error === Denial.Locked && tallied[1].value === 1, "tallied scores differ");
+    check(referee.tally([{ ok: true, value: 1 }], { ok: false, error: new Failure(9, "stop") }).length === 0, "an unfinished tally must be empty");
+    throws((error) => error instanceof TypeError, () => new Verdict({ value: 1 }, { ok: true, value: "x" }), "a result without an ok flag must be rejected");
+    throws((error) => error instanceof TypeError || error instanceof RangeError, () => referee.tally([{ ok: true, value: "one" }], { ok: true }), "a result with a wrong value must be rejected");
+}
+
+// A JavaScript referee answers like the C++ one, so C++ checks results crossing from JavaScript in every position.
+function verifyJavaScriptReferee(api) {
+    const { Verdict, PolyGlueError } = api;
+    const referee = {
+        review: (verdict) => new Verdict(verdict.points.ok ? { ok: true, value: verdict.points.value + 1 } : verdict.points, verdict.note.ok ? { ok: true, value: `${verdict.note.value}!` } : verdict.note),
+        pick: (score) => (score === null || !score.ok ? score : { ok: true, value: score.value * 2 }),
+        tally: (scores, done) => (done.ok ? scores.slice().reverse() : []),
+    };
+    check(api.Referee.verify(referee) === 8, "C++ must accept the JavaScript referee");
+    throws((error) => error instanceof PolyGlueError, () => api.Referee.verify({ ...referee, pick: () => ({ value: 1 }) }), "a JavaScript result without an ok flag must fail");
+}
+
 export async function verifyInterop(api) {
     verifyConstants(api);
 
@@ -217,6 +246,8 @@ export async function verifyInterop(api) {
     await verifyCollection(api, planner);
     verifyNativeBookshelf(api, api.Bookshelf.create());
     verifyJavaScriptBookshelf(api);
+    verifyNativeReferee(api, api.Referee.create());
+    verifyJavaScriptReferee(api);
 }
 
 // Hands a JavaScript planner to C++, which returns it inside a variant, and drops the proxy without releasing it.

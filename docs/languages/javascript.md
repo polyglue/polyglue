@@ -613,6 +613,33 @@ if (login.ok) {
 
 A business error is an ordinary failure result, never an exception. A JavaScript implementation returns `{ ok: true, value }` or `{ ok: false, error }`. Returning anything without a boolean `ok` is a runtime failure, so the caller gets `PolyGlueError`, not a business error.
 
+A result can also be a parameter, a record field, a list element or an optional payload. A record keeps a frozen copy of each result, and its constructor checks the active branch, so a result without a boolean `ok` throws a `TypeError`.
+
+📄 **IDL · Describe a Referee That Reviews Scores**
+
+```idl
+record Verdict {
+    points: Result<int32, Denial>;
+    note: Result<string, Failure>;
+}
+
+interface Referee {
+    review(verdict: Verdict): Verdict;
+    pick(score: optional<Result<int32, Denial>>): optional<Result<int32, Denial>>;
+    tally(scores: list<Result<int32, Denial>>, done: Result<void, Failure>): list<Result<int32, Denial>>;
+}
+```
+
+🟨 **TypeScript · Review a Verdict and Tally Scores**
+
+```ts
+const reviewed = referee.review(new Verdict({ ok: true, value: 41 }, { ok: false, error: new Failure(3, "late") }));
+const points = reviewed.points.ok ? reviewed.points.value : 0;
+const scores = referee.tally([{ ok: true, value: 1 }, { ok: false, error: Denial.Locked }], { ok: true });
+```
+
+These snippets come from [examples/wasm/checks](../../examples/wasm/checks), where C++ and JavaScript each implement the referee and check the other in Node and Chromium.
+
 ### Variants
 
 A variant value is a frozen object tagged by its case name, with the payload in `value`. A case without a payload has no `value`. TypeScript sees a discriminated union, so you reach the payload after checking `tag`. Build a value with the generated constructors, which check the payload, or pass any object with a known `tag` and a valid `value`.

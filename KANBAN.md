@@ -1923,7 +1923,7 @@ Lowering rejects `Result` for the objc and wasm targets (section 5).
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 4
-- **Progress:** A synchronous C or C++ operation takes a `Result` parameter, a C or C++ record holds `Result` fields, and a synchronous C or C++ operation passes `optional<Result>` and `list<Result>` both ways. Each embedded result is emitted among the value layouts before its holder, proven by `examples/native-result-parameters` in C and C++ under ASan and UBSan. Async operations take and complete with them too, proven by an async C++ court under ASan. Every position outside direct returns on the managed targets is still rejected.
+- **Progress:** A synchronous C or C++ operation takes a `Result` parameter, a C or C++ record holds `Result` fields, and a synchronous C or C++ operation passes `optional<Result>` and `list<Result>` both ways. Each embedded result is emitted among the value layouts before its holder, proven by `examples/native-result-parameters` in C and C++ under ASan and UBSan. Async operations take and complete with them too, proven by an async C++ court under ASan. C# and Python generate every position. Since 2026-12-14 JS/TS also passes results as parameters, record fields, list elements and optional payloads in both directions, proven by the `Referee` of `examples/wasm/checks` in Node and Chromium. Swift, Objective-C, Kotlin, Java and Dart still reject them.
 
 #### Description
 
@@ -5883,6 +5883,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 #### Progress
 
 - 2026-12-14: JS/TS generates optional and `bytes` constants, a `bytes` constant as a frozen array of numbers, checked by `examples/wasm/checks` in Node, Chromium and the TypeScript check of the WASM workflow.
+- 2026-12-14: JS/TS passes `Result` as parameters, record fields, list elements and optional payloads in both directions, checked by the `Referee` of `examples/wasm/checks`.
 
 #### Attachments
 

@@ -88,3 +88,16 @@ interface Bookshelf +cpp +js {
     @javascript.name("findByCode") find(code: int32): string;
     @javascript.name("findByTitle") find(title: string): int32;
 }
+
+record Verdict {
+    points: Result<int32, Denial>;
+    note: Result<string, Failure>;
+}
+
+interface Referee +cpp +js {
+    static create(): Referee;
+    static verify(other: Referee): int32;
+    review(verdict: Verdict): Verdict;
+    pick(score: optional<Result<int32, Denial>>): optional<Result<int32, Denial>>;
+    tally(scores: list<Result<int32, Denial>>, done: Result<void, Failure>): list<Result<int32, Denial>>;
+}
