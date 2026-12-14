@@ -74,6 +74,7 @@ interface Potter +python {
     endless(): Stream<int64>;
     tools(): Stream<Tool>;
     frames(): Stream<DataRef>;
+    async batches(count: int32): Stream<int32>;
 }
 
 /// A kiln implemented in C++. Its worker threads fire pieces and stream them out as Python asks for them.
@@ -268,6 +269,7 @@ interface Studio +cpp {
     static sample(): int64;
     static toolNames(): string;
     static frameSizes(): int64;
+    static batched(): int64;
     static mail(letter: string): string;
     static widen(mat: Mat): Mat;
     static mats(tones: list<Tone>): list<Mat>;

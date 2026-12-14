@@ -248,6 +248,18 @@ std::string atelier::Studio::toolNames() {
     return names;
 }
 
+// Awaits the stream an async Python operation returns, then reads its batches in order.
+int64_t atelier::Studio::batched() {
+    auto batches = polyglue::ServiceRegistry::get<Potter>()->batches(4).get().subscribe();
+    int64_t total = 0;
+
+    while (const auto batch = batches.next()) {
+        total = total * 10 + *batch;
+    }
+
+    return total;
+}
+
 // Adds the sizes of the shared buffers the Python potter streams.
 int64_t atelier::Studio::frameSizes() {
     auto frames = polyglue::ServiceRegistry::get<Potter>()->frames().subscribe();

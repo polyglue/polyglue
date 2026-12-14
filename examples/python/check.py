@@ -510,6 +510,7 @@ class AtelierChecks:
         Check.require(PythonPotter.stopped, "Cancelling a stream closes the Python generator that produces it")
         Check.require(await asyncio.to_thread(Studio.tool_names) == "pencil,ruler", "C++ reads Python and C++ references a Python generator yields")
         Check.require(await asyncio.to_thread(Studio.frame_sizes) == 5, "C++ reads shared buffers a Python generator yields")
+        Check.require(await asyncio.to_thread(Studio.batched) == 1234, "C++ awaits the async iterable an async Python operation returns")
         ServiceRegistry.clear(Potter)
 
     # Python iterates C++ streams with async for, one item at a time, and a stream closed early stops its producer.

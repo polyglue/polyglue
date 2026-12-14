@@ -34,6 +34,16 @@ class PythonPotter(Potter):
         for content in (b"ab", b"cde"):
             yield PolyGlueData.copy(content)
 
+    # The stream is ready only after the coroutine awaits, and C++ then reads 1 to count from it.
+    async def batches(self, count: int) -> AsyncIterator[int]:
+        await asyncio.sleep(0)
+        return self.counted(count)
+
+    @staticmethod
+    async def counted(count: int) -> AsyncIterator[int]:
+        for index in range(1, count + 1):
+            yield index
+
     async def endless(self) -> AsyncIterator[int]:
         value = 1
 

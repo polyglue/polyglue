@@ -292,7 +292,7 @@ async with kiln.fire(1000) as pieces:
 
 ## Send Streams
 
-A Python implementation returns any async iterable for a `Stream<T>`, usually an async generator. Set the implementation inside a running event loop. The generator runs on that loop, and PolyGlue asks it for the next item only when the reader wants one. When the reader cancels, the generator is closed, so its `finally` blocks run. A generator that raises `PolyGlueError` ends the stream with its status, and any other exception ends it with `PROVIDER_FAILED`. This code comes from [examples/python](../../examples/python).
+A Python implementation returns any async iterable for a `Stream<T>`, usually an async generator. Set the implementation inside a running event loop. The generator runs on that loop, and PolyGlue asks it for the next item only when the reader wants one. When the reader cancels, the generator is closed, so its `finally` blocks run. A generator that raises `PolyGlueError` ends the stream with its status, and any other exception ends it with `PROVIDER_FAILED`. An `async` operation that returns a stream is a coroutine that returns the async iterable. This code comes from [examples/python](../../examples/python).
 
 🐍 **Python · Send Pieces as a Stream**
 
