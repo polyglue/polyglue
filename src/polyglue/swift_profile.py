@@ -318,9 +318,12 @@ def swift_arena_values(plan: NativePlan) -> list[NativeRecord | NativeType]:
         elif native_type.record_element is not None:
             ordered[native_type.c_name] = native_type
             pending.append(native_type.record_element)
-        elif native_type.optional_payload is not None and native_type.owned_name:
+        elif native_type.optional_payload is not None and (native_type.owned_name or native_type.optional_payload.result_arguments):
             ordered[native_type.c_name] = native_type
             pending.append(native_type.optional_payload)
+        elif native_type.result_arguments:
+            ordered[native_type.c_name] = native_type
+            pending.extend(argument for argument in native_type.result_arguments if argument.c_name != "void")
         elif native_type.record and native_type.owned_name and native_type.c_name in records:
             record = records[native_type.c_name]
             ordered[native_type.c_name] = record

@@ -46,9 +46,17 @@ record Agenda {
     tables: list<map<string, int32>>;
 }
 
+record Verdict {
+    points: Result<int32, Mood>;
+    note: Result<string, Person>;
+    history: list<Result<int32, Mood>>;
+    pending: optional<Result<void, Person>>;
+}
+
 interface Attendee +cpp +swift {
     heard(reply: Reply, day: date): int32;
     plan(agenda: Agenda): Agenda;
+    judge(verdict: Verdict, done: Result<void, Person>): Verdict;
 }
 
 interface Timeline +cpp {
@@ -64,9 +72,14 @@ interface Timeline +cpp {
     first(replies: list<Reply>): optional<Reply>;
     notify(attendee: Attendee, reply: Reply): int32;
     consult(attendee: Attendee, agenda: Agenda): Agenda;
+    review(verdict: Verdict): Verdict;
+    pick(score: optional<Result<int32, Mood>>): optional<Result<int32, Mood>>;
+    settle(done: Result<void, Person>): string;
+    ask(attendee: Attendee, verdict: Verdict): Verdict;
 }
 
 interface Planner +cpp {
     static shared(): Planner;
     async later(day: date, by: duration): Reply;
+    async rank(verdict: Verdict, scores: list<Result<int32, Mood>>): list<Result<int32, Mood>>;
 }

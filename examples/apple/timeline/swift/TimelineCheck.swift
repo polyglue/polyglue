@@ -15,6 +15,11 @@ final class SwiftAttendee: Attendee, Sendable {
         return Int32(person.age)
     }
 
+    // The attendee keeps the verdict but records why the review is not done as the pending outcome.
+    func judge(verdict: Verdict, done: PolyGlueVoidResult<Person>) throws -> Verdict {
+        Verdict(points: verdict.points, note: verdict.note, history: verdict.history, pending: done)
+    }
+
     func plan(agenda: Agenda) throws -> Agenda {
         Agenda(days: agenda.days.reversed(), starts: agenda.starts.reversed(), lengths: agenda.lengths.reversed(), ids: agenda.ids.reversed(), groups: agenda.groups.reversed(), tables: agenda.tables.reversed())
     }
@@ -35,6 +40,12 @@ struct TimelineCheck {
         let day = try PolyGlueDate(year: 1970, month: 1, day: 1)
         let later = try await planner.later(day: day, by: try PolyGlueDuration(.seconds(3 * 86_400)))
         precondition(isCount(later, 3))
+
+        // An async operation takes a record and a list holding results and completes with a list of results.
+        let ranked = try await planner.rank(verdict: Verdict(points: .failure(.calm), note: .success("ok"), history: [], pending: .success), scores: [.success(1), .failure(.busy)])
+        guard ranked.count == 3, case .failure(.calm) = ranked[0], case .failure(.busy) = ranked[1], case .success(1) = ranked[2] else {
+            preconditionFailure("An async list of results keeps every outcome")
+        }
         print("Swift timeline passed")
     }
 
@@ -112,6 +123,8 @@ struct TimelineCheck {
         precondition(reversed.days == agenda.days.reversed() && reversed.starts == agenda.starts && reversed.lengths == agenda.lengths.reversed())
         precondition(reversed.ids == [low, high, low] && reversed.groups == [[], ["oak"]] && reversed.tables == [[:], ["oak": 2]])
 
+        try checkVerdicts(timeline)
+
         // C++ hands the same lists to a Swift attendee, and the Swift result crosses back unchanged.
         let planned = try timeline.consult(attendee: SwiftAttendee(), agenda: agenda)
         precondition(planned.days == reversed.days && planned.starts == reversed.starts && planned.lengths == reversed.lengths && planned.ids == reversed.ids && planned.groups == reversed.groups && planned.tables == reversed.tables)
@@ -123,6 +136,32 @@ struct TimelineCheck {
 
         guard case .found(let person) = copy.reply, person.name == "Bia", case .level(255) = copy.signal else {
             preconditionFailure("echo")
+        }
+    }
+
+    // Results cross inside records, optionals and lists and as parameters, in both directions.
+    static func checkVerdicts(_ timeline: Timeline) throws {
+        let verdict = Verdict(points: .success(4), note: .failure(Person(name: "Ana", age: 3)), history: [.success(1), .failure(.busy)], pending: nil)
+        let reviewed = try timeline.review(verdict: verdict)
+        guard case .success(5) = reviewed.points, case .failure(let person) = reviewed.note, person.name == "Ana", reviewed.pending == nil else {
+            preconditionFailure("A reviewed verdict keeps its failures and updates its successes")
+        }
+
+        guard reviewed.history.count == 2, case .failure(.busy) = reviewed.history[0], case .success(1) = reviewed.history[1] else {
+            preconditionFailure("A list of results keeps every outcome")
+        }
+
+        guard case .success(6)? = try timeline.pick(score: .success(3)), case .failure(.calm)? = try timeline.pick(score: .failure(.calm)), try timeline.pick(score: nil) == nil else {
+            preconditionFailure("An optional result crosses both ways")
+        }
+
+        let settled = try timeline.settle(done: .success)
+        let refused = try timeline.settle(done: .failure(Person(name: "Lia", age: 1)))
+        precondition(settled == "done" && refused == "Lia")
+
+        let asked = try timeline.ask(attendee: SwiftAttendee(), verdict: verdict)
+        guard case .failure(let reason)? = asked.pending, reason.name == "Rui", case .success(4) = asked.points else {
+            preconditionFailure("C++ passes results to a Swift attendee and receives its verdict")
         }
     }
 

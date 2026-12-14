@@ -1,8 +1,6 @@
 #ifndef TIMELINE_CPP_TIMELINE_HPP
 #define TIMELINE_CPP_TIMELINE_HPP
 
-#include "timeline.hpp"
-
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -12,6 +10,8 @@
 #include <string>
 #include <variant>
 #include <vector>
+
+#include "timeline.hpp"
 
 namespace app::timeline {
 
@@ -87,6 +87,32 @@ class CppTimeline final : public Timeline {
 
     Agenda consult(std::shared_ptr<Attendee> attendee, Agenda agenda) override {
         return attendee->plan(std::move(agenda));
+    }
+
+    // A successful score gains one point and a successful note an exclamation mark, while each failure passes through unchanged and the history reverses.
+    Verdict review(Verdict verdict) override {
+        using Score = polyglue::Result<int32_t, Mood>;
+        using Note = polyglue::Result<std::string, Person>;
+        const auto points = verdict.points.isSuccess() ? Score::success(verdict.points.value() + 1) : verdict.points;
+        const auto note = verdict.note.isSuccess() ? Note::success(verdict.note.value() + "!") : verdict.note;
+        std::ranges::reverse(verdict.history);
+        return Verdict{points, note, std::move(verdict.history), std::move(verdict.pending)};
+    }
+
+    std::optional<polyglue::Result<int32_t, Mood>> pick(std::optional<polyglue::Result<int32_t, Mood>> score) override {
+        if (!score.has_value() || !score->isSuccess()) {
+            return score;
+        }
+
+        return polyglue::Result<int32_t, Mood>::success(score->value() * 2);
+    }
+
+    std::string settle(polyglue::Result<void, Person> done) override {
+        return done.isSuccess() ? "done" : done.error().name;
+    }
+
+    Verdict ask(std::shared_ptr<Attendee> attendee, Verdict verdict) override {
+        return attendee->judge(std::move(verdict), polyglue::Result<void, Person>::failure(Person{"Rui", 7}));
     }
 };
 

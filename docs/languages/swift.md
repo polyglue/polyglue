@@ -631,6 +631,39 @@ case .failure(.invalidCredentials):
 
 `try` handles runtime failures. The `Result` carries business errors.
 
+A result can also be a parameter, a record field, a list element, an optional payload or part of an async operation's values. A result whose failure is an enum is a `Swift.Result`. Any other result is a `PolyGlueResult`, and a `Result<void, E>` with such a failure is a `PolyGlueVoidResult` whose success has no payload.
+
+📄 **IDL · Describe a Verdict That Holds Results**
+
+```idl
+record Verdict {
+    points: Result<int32, Mood>;
+    note: Result<string, Person>;
+    history: list<Result<int32, Mood>>;
+    pending: optional<Result<void, Person>>;
+}
+
+interface Timeline +cpp {
+    review(verdict: Verdict): Verdict;
+    settle(done: Result<void, Person>): string;
+}
+```
+
+🍎 **Swift · Review a Verdict and Settle It**
+
+```swift
+let verdict = Verdict(points: .success(4), note: .failure(Person(name: "Ana", age: 3)), history: [.success(1), .failure(.busy)], pending: nil)
+let reviewed = try timeline.review(verdict: verdict)
+
+if case .success(let points) = reviewed.points {
+    print(points)
+}
+
+let settled = try timeline.settle(done: .success)
+```
+
+These snippets come from [examples/apple/timeline](../../examples/apple/timeline), where C++ reviews the verdict and a Swift attendee receives one from C++.
+
 ### Inheritance
 
 A derived interface Swift implements is a protocol that refines its base protocol. A derived interface implemented only in C++ is a class: it subclasses its base class, or conforms to its base protocol. This code comes from [examples/apple/inheritance](../../examples/apple/inheritance).
@@ -763,7 +796,6 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 - Generic records owned by another module
 - Swift implementations and closures that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
-- `Result` parameters, and `Result` inside records, lists and optionals.
 
 ## Next steps
 

@@ -3,8 +3,11 @@
 
 #include "timeline.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <utility>
+#include <vector>
 
 namespace app::timeline {
 
@@ -15,6 +18,13 @@ class CppPlanner final : public Planner::Provider {
         const auto later = std::chrono::sys_days{day} + std::chrono::duration_cast<std::chrono::days>(by);
         const auto ordinal = static_cast<int32_t>(later.time_since_epoch().count());
         (void)completion.complete(Reply{Reply::Count{ordinal}});
+    }
+
+    // The ranking puts the verdict's points first and the scores after them in reverse order.
+    void rank(Verdict verdict, std::vector<polyglue::Result<int32_t, Mood>> scores, polyglue::Completion<std::vector<polyglue::Result<int32_t, Mood>>> completion) override {
+        std::ranges::reverse(scores);
+        scores.insert(scores.begin(), verdict.points);
+        (void)completion.complete(std::move(scores));
     }
 };
 
