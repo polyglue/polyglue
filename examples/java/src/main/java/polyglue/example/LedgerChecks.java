@@ -291,7 +291,8 @@ public final class LedgerChecks {
         check(again.await().failure() instanceof PolyGlueRuntimeError stale && stale.status() == PolyGlueStatus.StaleHandle, "A publisher accepts one subscriber");
 
         JavaBreeder breeder = new JavaBreeder();
-        check(kennel.follow(breeder).equals("pup 0:0,pup 1:1,pup 2:2,[Rex][][\u00c9t\u00e9]"), "C++ reads the items of Java publishers in order");
+        String followed = kennel.follow(breeder);
+        check(followed.equals("pup 0:0,pup 1:1,pup 2:2,[Rex][][\u00c9t\u00e9]"), "C++ reads the items of Java publishers in order, not " + followed);
         check(kennel.trip(breeder) == PolyGlueStatus.InvalidState.code(), "A publisher that fails ends the stream with its status");
 
         Collector<String> rounds = new Collector<String>(Integer.MAX_VALUE);
