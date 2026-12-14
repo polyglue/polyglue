@@ -109,3 +109,23 @@ def test_an_importing_module_reaches_its_dependency_through_its_objective_c_modu
 def test_a_dependency_needs_an_objective_c_include_prefix(tmp_path):
     with pytest.raises(SemanticError, match="Set targets.objc.include_prefix in module pantry"):
         modules(tmp_path, "PantryKit", include_prefix=False)
+
+
+def test_streams_are_read_once_with_completion_blocks_and_boxed_items(tmp_path):
+    source = "record Reading { value: int32; }\ninterface Sensor +cpp { readings(): Stream<Reading>; ticks(): Stream<int64>; labels(): Stream<optional<string>>; async batch(): Stream<string>; }"
+    objc = generate(tmp_path, source)
+    sensor = (objc / "demo-sensor.h").read_text(encoding="utf-8")
+    reader = (objc / "records-private.h").read_text(encoding="utf-8")
+
+    assert "#import <polyglue/objc-stream.h>" in sensor
+    assert "- (nullable PolyGlueObjcStream<DemoReading *> *)readingsWithError:" in sensor
+    assert "- (nullable PolyGlueObjcStream<NSNumber *> *)ticksWithError:" in sensor
+    assert "- (nullable PolyGlueObjcStream<id> *)labelsWithError:" in sensor
+    assert "void (^)(PolyGlueObjcStream<NSString *> * _Nullable result, NSError * _Nullable error)" in sensor
+    assert "*item = @(event.value);" in reader
+    assert "*item = polyglue::ObjcConversion<demo_optional_string>::toObjc(event.value) ?: [NSNull null];" in reader
+
+
+def test_objc_rejects_implementing_an_operation_that_returns_a_stream(tmp_path):
+    with pytest.raises(SemanticError, match="producing a stream from Objective-C is not implemented"):
+        generate(tmp_path, "interface Feed +objc { numbers(): Stream<int64>; }")

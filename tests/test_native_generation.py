@@ -1131,7 +1131,6 @@ def test_streams_lower_to_typed_helpers_for_supported_elements(tmp_path):
     [
         ("interface Sensor { readings(): Stream<optional<DataRef>>; }", "cpp", "Stream elements with nested references, callbacks, views or streams are not implemented"),
         ("interface Peer { id(): int32; } record Holder { peer: Peer; } interface Sensor { readings(): Stream<Holder>; }", "cpp", "Stream elements with nested references, callbacks, views or streams are not implemented"),
-        ("interface Sensor { readings(): Stream<int32>; }", "objc", "Streams are not implemented for this target yet"),
     ],
 )
 def test_streams_reject_unsupported_elements_positions_and_targets(tmp_path, source, target, message):

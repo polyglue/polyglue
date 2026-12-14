@@ -75,6 +75,8 @@ polyglue::ObjcValues capture(::polyglue::Status::InvalidArgument);
 const auto invoked = {{ operation.function }}({{ parts.items | join(", ") }});
 {% if operation.result.data_ref %}
 return polyglue::ObjcBridge::check(invoked, details, error) ? polyglue::ObjcData::adopt(result) : nil;
+{% elif operation.result.stream %}
+return polyglue::ObjcBridge::check(invoked, details, error) ? {{ to_objc(operation.result, "result", profile) }} : nil;
 {% elif operation.result.interface %}
 return polyglue::ObjcBridge::check(invoked, details, error) ? polyglue::ObjcInterface<{{ operation.result.interface }}_table>::adopt(result) : nil;
 {% elif operation.result.owned_name %}

@@ -12,6 +12,9 @@
 {% if profile.uses_data(profile.interface_types(interface)) %}
 #import <polyglue/objc-data.h>
 {% endif %}
+{% if profile.uses_streams(profile.interface_types(interface)) %}
+#import <polyglue/objc-stream.h>
+{% endif %}
 
 {% for dependency in profile.dependencies %}
 #import "{{ dependency.module }}.h"

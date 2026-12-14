@@ -10,6 +10,11 @@
 #include <polyglue/objc-data-private.h>
 #include <polyglue/objc-interface-private.h>
 #include <polyglue/objc-provider-private.h>
+{% if plan.streams %}
+#include <polyglue/objc-stream-private.h>
+
+#include <memory>
+{% endif %}
 {% if plan.has_owned_values %}
 #include <polyglue/objc-values-private.h>
 {% endif %}
@@ -504,6 +509,49 @@ inline {{ result.c_name | cpp_abi }} ObjcConversion<{{ result.c_name | cpp_abi }
     return {{ result.c_name }}_failure({{ from_objc(failure, "value.error") }});
 }
 
+{% endfor %}
+{% for stream in plan.streams %}
+{% set element = stream.stream_element %}
+
+// Copies one item out of its event before the event is cleared. An absent optional item is NSNull, so nil always means the stream ended.
+template <>
+struct ObjcStreamReader<{{ stream.stream }}_event> {
+    static bool take(::polyglue::abi::Token subscription, __strong id _Nullable *_Nonnull item, Status *_Nonnull status) {
+        {{ stream.stream }}_event event{};
+        const auto taken = static_cast<Status>({{ stream.stream }}_take(subscription, &event));
+
+        if (taken == Status::NotReady) {
+            return false;
+        }
+
+        const std::unique_ptr<{{ stream.stream }}_event, decltype(&{{ stream.stream }}_event_clear)> owned(&event, {{ stream.stream }}_event_clear);
+
+        if (taken != Status::Ok || event.kind != ::polyglue::abi::streamItem) {
+            *status = taken != Status::Ok ? taken : static_cast<Status>(event.status);
+            return true;
+        }
+
+        try {
+            @try {
+{% if element.optional_payload %}
+                *item = {{ to_objc(element, "event.value", profile) }} ?: [NSNull null];
+{% elif profile.is_object(element) %}
+                *item = {{ to_objc(element, "event.value", profile) }};
+{% else %}
+                *item = @({{ to_objc(element, "event.value", profile) }});
+{% endif %}
+            } @catch (id) {
+                *status = Status::InvalidDescriptor;
+            }
+        } catch (const RuntimeError& failure) {
+            *status = failure.status();
+        } catch (const std::bad_alloc&) {
+            *status = Status::ResourceExhausted;
+        }
+
+        return true;
+    }
+};
 {% endfor %}
 }  // namespace polyglue
 

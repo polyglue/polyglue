@@ -846,6 +846,48 @@ int32_t steps = 0;
 
 C++ may call a plain callback only during the call, a `@ownership("one-shot")` callback once during the call and a `@ownership("retained")` callback for as long as it keeps it. An Objective-C implementation receives C++ callbacks as the same block type. A plain or one-shot block it keeps fails with an error after the call ends.
 
+### Streams
+
+A `Stream<T>` from C++ is a `PolyGlueObjcStream`, read once and one item at a time. `nextWithCompletion:` asks the producer for one item and calls the block once on a global queue: with the item, with `nil` when the stream ended, or with an error when it failed. Ask for the next item from inside the block. Scalar, enum and flags items are `NSNumber`, and an absent optional item is `NSNull`.
+
+📄 **IDL · Describe a Bakery That Sends Its Loaves**
+
+```idl
+interface Bakery +cpp {
+    loaves(count: int32): Stream<Order>;
+    async batch(count: int32): Stream<string>;
+}
+```
+
+🅾️ **Objective-C · Read Every Loaf**
+
+```objc
+static void readLoaves(PolyGlueObjcStream<TasksOrder *> *loaves) {
+    [loaves nextWithCompletion:^(TasksOrder *loaf, NSError *error) {
+        if (loaf != nil) {
+            NSLog(@"%@", loaf.name);
+            readLoaves(loaves);
+        }
+    }];
+}
+
+readLoaves([bakery loaves:3 error:&error]);
+```
+
+`cancel` stops reading early. It tells the producer to stop, and a waiting block and every later read receive a `Cancelled` error. Releasing an unread stream also stops its producer. An async operation passes the stream to its completion block.
+
+🍎 **Swift · Read Every Loaf**
+
+```swift
+let loaves = try bakery.loaves(3)
+
+while let loaf = try await loaves.next() {
+    print(loaf.name)
+}
+```
+
+Swift imports `nextWithCompletion:` as `next() async throws`, which returns `nil` at the end. The `tasks` example checks every case in the `objective-c.yml` workflow: a whole stream, a failed one, early cancellation, interface items, optional items and an async result.
+
 ### Interfaces
 
 An interface without markers, or one marked `+objc`, becomes a protocol that you implement, plus a service class that sets and gets it. An interface Objective-C does not implement becomes a class you call, as in [Create and call C++ objects](#create-and-call-c-objects).
@@ -960,7 +1002,7 @@ id<DemoStorage> storage = [DemoStorageService getWithError:&error];
 
 The Objective-C name stays `DemoStorage`, and `@cpp.name` changes only C++ names. Every target shares the C ABI, so generate all of them from the same IDL.
 
-`@objc.name` renames an Objective-C method. Objective-C has no overloads, so every overload of an operation needs its own `@objc.name`, and generation fails with `NATIVE_UNSUPPORTED` when one is missing. Two methods that would end with the same selector fail with `OBJC_NAME_COLLISION`.
+`@objc.name` renames an Objective-C method. Objective-C has no overloads, so every overload of an operation needs its own `@objc.name`, and generation fails with `NATIVE_UNSUPPORTED` when one is missing. Two methods that would end with the same selector fail with `OBJC_NAME_COLLISION`. `@objc.selector("tickWithCount:error:")` sets every keyword of a method's selector, including the result, error and completion keywords, and a wrong keyword count fails with `OBJC_SELECTOR`.
 
 📄 **IDL · Describe a Ledger With Two Ways to Find**
 
@@ -1043,12 +1085,11 @@ The `objc` target rejects these IDL features today.
 - Lists, sets and map keys of dates, timestamps and durations.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
-- Streams.
+- Objective-C implementations of operations that return a stream.
 - Objective-C implementations and blocks that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`.
 - Async static operations.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
-- Custom selectors with `@objc.selector`.
 
 ## Next steps
 

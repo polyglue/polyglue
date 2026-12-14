@@ -1,7 +1,7 @@
 import Foundation
 import Tasks
 
-// Swift imports the completion-handler methods as async functions.
+// Swift imports the completion-handler methods and stream reads as async functions.
 @main
 struct ImportedTasksCheck {
     static func main() async throws {
@@ -22,6 +22,19 @@ struct ImportedTasksCheck {
             preconditionFailure("A failed operation returned a value")
         } catch ObjcStatus.invalidState {
         }
+
+        // Swift imports the stream's completion method as an async next().
+        let loaves = try bakery.loaves(2)
+        var names: [String] = []
+
+        while let loaf = try await loaves.next() {
+            names.append(loaf.name)
+        }
+
+        let batch = try await bakery.batch(1)
+        let first = try await batch.next()
+        let last = try await batch.next()
+        precondition(names == ["loaf 0", "loaf 1"] && first == "batch 0" && last == nil)
 
         try BakeryService.clear()
         print("Imported Swift async passed")

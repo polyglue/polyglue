@@ -43,7 +43,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| [Streams](#-streams) | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Streams](#-streams) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🚫 | ✅ | ✅ |
 | [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Documentation and deprecation](#-documentation-and-deprecation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -2911,6 +2911,24 @@ for try await update in try OrderFeed.create().updates(count: 3) {
 }
 ```
 
+🅾️ **Objective-C · Read the Order Updates**
+
+```objc
+static void readUpdates(PolyGlueObjcStream<NSNumber *> *updates) {
+    [updates nextWithCompletion:^(NSNumber *update, NSError *error) {
+        if (update != nil) {
+            NSLog(@"%@", update);
+            readUpdates(updates);
+        }
+    }];
+}
+
+ShopOrderFeed *feed = [ShopOrderFeed createWithError:&error];
+readUpdates([feed updates:3 error:&error]);
+```
+
+An Objective-C stream asks for one item at a time. Each completion runs on a global queue with the next item, with `nil` at the end, or with an error. Call `cancel` to stop early, which also stops the producer.
+
 🤖 **Kotlin · Read the Order Updates**
 
 ```kotlin
@@ -2988,8 +3006,6 @@ A C# stream is an `IAsyncEnumerable<T>` that asks for one item at a time. Leavin
 Keep the object that produces the stream alive while you read it, as `feed` does here.
 
 C reads a stream through `polyglue_stream` functions. The [C guide](languages/c.md) shows them.
-
-🚫 Not generated yet for 🅾️ Objective-C.
 
 ## 🧱 Buffers
 

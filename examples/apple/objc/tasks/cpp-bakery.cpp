@@ -5,6 +5,7 @@
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
+#include <string>
 #include <utility>
 
 std::shared_ptr<objc_tasks::Bakery> objc_tasks::Bakery::shared() {
@@ -125,6 +126,102 @@ int32_t CppBakery::serve() {
     }
 
     return 7;
+}
+
+CppBakery::~CppBakery() {
+    for (auto& worker : storedWorkers) {
+        worker.join();
+    }
+}
+
+Loaves CppBakery::loaves(int32_t count) {
+    auto [producer, source] = Loaves::create(2);
+
+    storedWorkers.emplace_back([count, producer = std::move(producer)]() mutable {
+        for (int32_t index = 0; index < count; ++index) {
+            if (producer.send(objc_tasks::Order{"loaf " + std::to_string(index), index}) != polyglue::Status::Ok) {
+                return;
+            }
+        }
+
+        (void)producer.end();
+    });
+
+    return std::move(source);
+}
+
+// Produces until the reader cancels, which a reader that stops early must do.
+Crumbs CppBakery::crumbs() {
+    auto [producer, source] = Crumbs::create(1);
+
+    storedWorkers.emplace_back([this, producer = std::move(producer)]() mutable {
+        for (int64_t crumb = 0;; ++crumb) {
+            const auto status = producer.send(crumb);
+
+            if (status != polyglue::Status::Ok) {
+                storedCrumbsStopped = status == polyglue::Status::Cancelled;
+                return;
+            }
+        }
+    });
+
+    return std::move(source);
+}
+
+bool CppBakery::crumbsStopped() {
+    return storedCrumbsStopped;
+}
+
+Burnt CppBakery::burnt() {
+    auto [producer, source] = Burnt::create();
+    (void)producer.end(polyglue::Status::ProviderFailed);
+    return std::move(source);
+}
+
+Tickets CppBakery::tickets(int32_t count) {
+    auto [producer, source] = Tickets::create(2);
+
+    storedWorkers.emplace_back([count, producer = std::move(producer)]() mutable {
+        for (int32_t index = 0; index < count; ++index) {
+            std::shared_ptr<objc_tasks::Receipt> receipt = std::make_shared<CppReceipt>("ticket " + std::to_string(index));
+
+            if (producer.send(std::move(receipt)) != polyglue::Status::Ok) {
+                return;
+            }
+        }
+
+        (void)producer.end();
+    });
+
+    return std::move(source);
+}
+
+Labels CppBakery::labels() {
+    auto [producer, source] = Labels::create(2);
+
+    storedWorkers.emplace_back([producer = std::move(producer)]() mutable {
+        if (producer.send(std::optional<std::string>("rye")) == polyglue::Status::Ok && producer.send(std::optional<std::string>()) == polyglue::Status::Ok) {
+            (void)producer.end();
+        }
+    });
+
+    return std::move(source);
+}
+
+void CppBakery::batch(int32_t count, polyglue::Completion<Batch> completion) {
+    auto [producer, source] = Batch::create(2);
+
+    storedWorkers.emplace_back([count, producer = std::move(producer)]() mutable {
+        for (int32_t index = 0; index < count; ++index) {
+            if (producer.send("batch " + std::to_string(index)) != polyglue::Status::Ok) {
+                return;
+            }
+        }
+
+        (void)producer.end();
+    });
+
+    (void)completion.complete(std::move(source));
 }
 
 }  // namespace fixture

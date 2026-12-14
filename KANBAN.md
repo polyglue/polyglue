@@ -5749,6 +5749,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: Objective-C reads streams from synchronous and async operations as `PolyGlueObjcStream`, with `nextWithCompletion:` that Swift imports as `next() async throws`, `cancel`, boxed scalar items, `NSNull` for absent optional items and interface items. The `tasks` example checks a whole stream, a failed one, early cancellation, interface items, optional items, an async result and the Swift import. Objective-C implementations that return a stream are still rejected.
 
 #### Description
 

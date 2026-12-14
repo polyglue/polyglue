@@ -53,7 +53,6 @@ BUFFER_TARGETS = {"c", "cpp", "csharp", "dart", "java", "kotlin", "objc", "pytho
 RECORD_BUFFER_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "swift"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "wasm"}
-STREAM_TARGETS = {"c", "cpp", "csharp", "dart", "java", "kotlin", "python", "swift", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
 # Each target that creates an implementation the IDL names, with the annotation namespace of its language.
 CREATOR_TARGETS = {"kotlin": "kotlin", "java": "java", "objc": "objc", "swift": "swift", "csharp": "csharp", "python": "python", "dart": "dart", "wasm": "javascript"}
@@ -835,9 +834,6 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
 
         if any(weak) and (target not in REFERENCE_TARGETS or method.asynchronous):
             raise unsupported("WeakRef currently crosses synchronous operations on the C or C++ target", method.metadata.span)
-
-        if result.stream and target not in STREAM_TARGETS:
-            raise unsupported("Streams are not implemented for this target yet", method.metadata.span)
 
         # JavaScript reads each stream item out of its event before the event is cleared, so an item that owns bytes or holds a reference needs the C or C++ target.
         if result.stream and target == "wasm" and (result.stream_element.owned_name or result.stream_element.captures_providers or result.stream_element.buffer):

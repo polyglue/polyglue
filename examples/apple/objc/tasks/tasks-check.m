@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 #define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #__VA_ARGS__); abort(); } } while (0)
 
@@ -148,6 +149,76 @@ static void checkCallbacks(TasksBakery *bakery) {
     CHECK(taster.kept != nil && !taster.kept(1, &late, &error) && error != nil);
 }
 
+// Reads one item of a stream, waiting for its completion.
+static id next(PolyGlueObjcStream *stream, NSError **error) {
+    __block id item = nil;
+    __block NSError *failure = nil;
+    await(^(dispatch_semaphore_t done) {
+        [stream nextWithCompletion:^(id value, NSError *nextError) {
+            item = value;
+            failure = nextError;
+            dispatch_semaphore_signal(done);
+        }];
+    });
+    *error = failure;
+    return item;
+}
+
+static void checkStreams(TasksBakery *bakery) {
+    NSError *error = nil;
+    PolyGlueObjcStream<TasksOrder *> *loaves = [bakery loaves:3 error:&error];
+    CHECK(loaves != nil);
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+
+    for (TasksOrder *loaf = next(loaves, &error); loaf != nil; loaf = next(loaves, &error)) {
+        [names addObject:loaf.name];
+    }
+
+    CHECK(error == nil && [[names componentsJoinedByString:@","] isEqualToString:@"loaf 0,loaf 1,loaf 2"]);
+    CHECK(next(loaves, &error) == nil && error == nil);
+
+    // A reader that stops early cancels, which stops the producer and fails the waiting read.
+    PolyGlueObjcStream<NSNumber *> *crumbs = [bakery crumbsWithError:&error];
+    CHECK([next(crumbs, &error) longLongValue] == 0 && [next(crumbs, &error) longLongValue] == 1 && error == nil);
+    [crumbs cancel];
+    CHECK(next(crumbs, &error) == nil && error.code == PolyGlueStatusCancelled);
+    BOOL stopped = NO;
+
+    for (int attempt = 0; attempt < 1000 && !stopped; ++attempt) {
+        CHECK([bakery crumbsStoppedWithResult:&stopped error:&error]);
+        usleep(1000);
+    }
+
+    CHECK(stopped);
+
+    PolyGlueObjcStream<NSNumber *> *burnt = [bakery burntWithError:&error];
+    CHECK(next(burnt, &error) == nil && error.code == PolyGlueStatusProviderFailed);
+
+    PolyGlueObjcStream<TasksReceipt *> *tickets = [bakery tickets:2 error:&error];
+    TasksReceipt *first = next(tickets, &error);
+    TasksReceipt *second = next(tickets, &error);
+    CHECK(next(tickets, &error) == nil && error == nil);
+    CHECK([[first labelWithError:&error] isEqualToString:@"ticket 0"] && [[second labelWithError:&error] isEqualToString:@"ticket 1"]);
+
+    PolyGlueObjcStream *labels = [bakery labelsWithError:&error];
+    CHECK([next(labels, &error) isEqual:@"rye"] && next(labels, &error) == [NSNull null] && next(labels, &error) == nil && error == nil);
+
+    __block PolyGlueObjcStream<NSString *> *batch = nil;
+    await(^(dispatch_semaphore_t done) {
+        [bakery batch:2 completion:^(PolyGlueObjcStream<NSString *> *result, NSError *batchError) {
+            batch = result;
+            CHECK(batchError == nil);
+            dispatch_semaphore_signal(done);
+        }];
+    });
+    CHECK([next(batch, &error) isEqualToString:@"batch 0"] && [next(batch, &error) isEqualToString:@"batch 1"] && next(batch, &error) == nil && error == nil);
+
+    // Dropping a stream before reading it releases its source, so the producer stops too.
+    @autoreleasepool {
+        CHECK([bakery loaves:100 error:&error] != nil);
+    }
+}
+
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
@@ -156,12 +227,13 @@ int main(void) {
 
         checkCompletions(bakery);
         checkCallbacks(bakery);
+        checkStreams(bakery);
 
         CHECK([TasksBakerService set:[[ObjcBaker alloc] init] error:&error]);
         int32_t served = 0;
         CHECK([bakery serveWithResult:&served error:&error] && served == 7);
         CHECK([TasksBakerService clearWithError:&error] && [TasksBakeryService clearWithError:&error]);
-        printf("Objective-C async and callbacks passed\n");
+        printf("Objective-C async, callbacks and streams passed\n");
     }
 
     return 0;

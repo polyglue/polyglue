@@ -194,6 +194,9 @@ class ObjcProfile:
 
                     selectors.add(selector)
 
+            if interface.implementable_in("objc") and any(operation.result.stream for operation in interface.operations):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C cannot implement {interface.cpp_name}, because producing a stream from Objective-C is not implemented. Mark the interface with the language that implements it", span)
+
             # Objective-C calls static operations through the class of a call-only interface.
             if interface.implementable_in("objc") and interface.statics:
                 raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C calls static operations only on an interface it cannot implement. Remove +objc from {interface.cpp_name} or move the static operations", span)
@@ -215,6 +218,10 @@ class ObjcProfile:
 
         if native_type.boolean:
             return "BOOL"
+
+        # A stream is read once with completion blocks, and its items are objects as in a set or dictionary.
+        if native_type.stream_element is not None:
+            return f"PolyGlueObjcStream<{self.boxed_type(native_type.stream_element)}> *"
 
         if native_type.list_element is not None:
             return f"NSArray<{self.type(native_type.list_element)}> *"
@@ -295,7 +302,7 @@ class ObjcProfile:
     @staticmethod
     def is_object(native_type: NativeType) -> bool:
         boxed = native_type.optional_payload is not None or native_type.record_element is not None or native_type.set_key is not None or bool(native_type.result_arguments)
-        return boxed or native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.uuid or native_type.cancellation or bool(native_type.buffer)
+        return boxed or bool(native_type.stream) or native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.uuid or native_type.cancellation or bool(native_type.buffer)
 
     # A result class is named after its success and failure types, such as ItemLoadErrorResult.
     @classmethod
@@ -351,7 +358,7 @@ class ObjcProfile:
     def nested_types(self, native_type: NativeType) -> list[NativeType]:
         found = [native_type]
 
-        for inner in (native_type.optional_payload, native_type.record_element, native_type.set_key, native_type.map_value, *native_type.result_arguments):
+        for inner in (native_type.optional_payload, native_type.record_element, native_type.set_key, native_type.map_value, native_type.stream_element, *native_type.result_arguments):
             if inner is not None:
                 found.extend(self.nested_types(inner))
 
@@ -369,6 +376,10 @@ class ObjcProfile:
     @staticmethod
     def uses_data(types: list[NativeType]) -> bool:
         return any(native_type.buffer for native_type in types)
+
+    @staticmethod
+    def uses_streams(types: list[NativeType]) -> bool:
+        return any(native_type.stream for native_type in types)
 
     def uses_time(self, types: list[NativeType]) -> bool:
         return any(inner.temporal for native_type in types for inner in self.nested_types(native_type))

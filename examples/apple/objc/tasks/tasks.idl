@@ -32,7 +32,7 @@ interface Taster +cpp +objc {
     taste(step: Step, count: int32): int32;
 }
 
-/// C++ implements the bakery that Objective-C calls with completion blocks and callback blocks. Objective-C reaches the one shared bakery object with shared().
+/// C++ implements the bakery that Objective-C calls with completion blocks, callback blocks and streams. Objective-C reaches the one shared bakery object with shared().
 interface Bakery +cpp {
     static shared(): Bakery;
     async count(order: Order): int32;
@@ -49,4 +49,11 @@ interface Bakery +cpp {
     apply(transform: Transform, text: string): string;
     visit(taster: Taster): int32;
     serve(): int32;
+    loaves(count: int32): Stream<Order>;
+    crumbs(): Stream<int64>;
+    crumbsStopped(): bool;
+    burnt(): Stream<int32>;
+    tickets(count: int32): Stream<Receipt>;
+    labels(): Stream<optional<string>>;
+    async batch(count: int32): Stream<string>;
 }

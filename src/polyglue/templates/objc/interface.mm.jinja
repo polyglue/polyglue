@@ -33,6 +33,9 @@
 #import <polyglue/objc-table-private.h>
 
 #include <memory>
+{% if profile.uses_streams(profile.interface_types(interface)) %}
+#include <utility>
+{% endif %}
 
 {% set name = profile.prefix ~ interface.cpp_name %}
 {% set call_only = interface.cpp_name in profile.call_only %}
@@ -128,6 +131,8 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
             if (polyglue::ObjcBridge::check(status, published, &error)) {
 {% if result.interface %}
                 value = polyglue::ObjcInterface<{{ result.interface }}_table>::adopt(*result);
+{% elif result.stream %}
+                value = {{ to_objc(result, "*result", profile) }};
 {% else %}
 {% if result.owned_name %}
 {% set release = "polyglue_value_clear" if result.value_kind else result.owned_name ~ "_clear" %}

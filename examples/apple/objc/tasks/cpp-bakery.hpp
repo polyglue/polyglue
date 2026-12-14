@@ -3,15 +3,27 @@
 
 #include <objc-tasks.hpp>
 
+#include <atomic>
 #include <mutex>
 #include <optional>
 #include <string>
+#include <thread>
+#include <utility>
+#include <vector>
 
 namespace fixture {
 
-// A C++ bakery that completes async calls, call the blocks Objective-C passes and await an Objective-C baker.
+using Loaves = decltype(std::declval<objc_tasks::Bakery&>().loaves(0));
+using Crumbs = decltype(std::declval<objc_tasks::Bakery&>().crumbs());
+using Burnt = decltype(std::declval<objc_tasks::Bakery&>().burnt());
+using Tickets = decltype(std::declval<objc_tasks::Bakery&>().tickets(0));
+using Labels = decltype(std::declval<objc_tasks::Bakery&>().labels());
+using Batch = decltype(std::declval<objc_tasks::Bakery&>().batch(0).get());
+
+// A C++ bakery that completes async calls, calls the blocks Objective-C passes, awaits an Objective-C baker and produces streams from worker threads.
 class CppBakery final : public objc_tasks::Bakery::Provider {
    public:
+    ~CppBakery() override;
     void count(objc_tasks::Order order, polyglue::Completion<int32_t> completion) override;
     void repeat(objc_tasks::Order order, polyglue::Completion<objc_tasks::Order> completion) override;
     void reset(polyglue::Completion<void> completion) override;
@@ -26,10 +38,19 @@ class CppBakery final : public objc_tasks::Bakery::Provider {
     std::string apply(objc_tasks::Transform transform, std::string text) override;
     int32_t visit(std::shared_ptr<objc_tasks::Taster> taster) override;
     int32_t serve() override;
+    Loaves loaves(int32_t count) override;
+    Crumbs crumbs() override;
+    bool crumbsStopped() override;
+    Burnt burnt() override;
+    Tickets tickets(int32_t count) override;
+    Labels labels() override;
+    void batch(int32_t count, polyglue::Completion<Batch> completion) override;
 
    private:
     std::mutex storedLock;
     objc_tasks::Progress storedReport;
+    std::vector<std::thread> storedWorkers;
+    std::atomic<bool> storedCrumbsStopped{false};
 };
 
 }  // namespace fixture
