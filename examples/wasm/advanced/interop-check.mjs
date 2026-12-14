@@ -55,6 +55,10 @@ function verifyPacks(api, keeper) {
     const runs = keeper.runs(new Map([["west", local], ["north", lined[0]]]));
     check([...runs.keys()].join(",") === "east,north,west" && runs.get("west").name() === "Bo" && runs.get("east").bark(1) === "woof", "A map with JavaScript and C++ dogs crosses both ways");
     const fencer = { fence: (yard) => new api.Yard(new Map([...yard.runs, ["south", local]])) };
+    const tagged = keeper.swap(api.Spot.Held(local));
+    const held = keeper.swap(api.Spot.Tagged(new api.Collar(lined[0], "red")));
+    const made = keeper.swap(api.Spot.Empty());
+    check(tagged.tag === "Tagged" && tagged.value.dog.name() === "Bo" && tagged.value.tag === "swapped" && held.tag === "Held" && held.value.name() === "Rex" && made.tag === "Held" && made.value.bark(1) === "woof", "Variant cases with JavaScript and C++ dogs cross both ways");
     check(keeper.walkYard(fencer) === "north:Rex,south:Bo", "A JavaScript fencer receives a map of C++ dogs and returns it with its own");
     check(keeper.groom(groomer) === "Bo:blue,Rex:red,Rex:red", "A JavaScript groomer receives records with C++ dogs in a list and returns them, even twice, with its own");
 }

@@ -5894,6 +5894,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-14: JS/TS passes variant cases that hold an interface reference or a record that holds one, in both directions. The `advanced` example swaps a held dog and a tagged collar through C++.
 - **Progress:** 2026-12-14: JS/TS passes maps whose values hold interface references, directly and inside a record, in both directions. The `advanced` example passes a yard of dogs to C++ and back and from a JavaScript fencer.
 - **Progress:** 2026-12-14: JS/TS passes lists of records that hold interface references, directly and inside a record, in both directions. The `advanced` example passes collars, records that hold a dog, to C++ and back and from a JavaScript groomer.
 - **Progress:** 2026-12-14: JS/TS passes lists of interface references as arguments and results and inside records, optionals and results in both directions. A JavaScript implementation that returns a proxy now retains a new owner, so returning the same proxy twice no longer fails.

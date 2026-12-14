@@ -683,7 +683,7 @@ if (grown.tag === "Circle") {
 }
 ```
 
-An unknown tag or a wrong payload throws a `TypeError`. A tag from C++ that the IDL does not declare fails with `PolyGlueStatus.InvalidDescriptor`.
+An unknown tag or a wrong payload throws a `TypeError`. A tag from C++ that the IDL does not declare fails with `PolyGlueStatus.InvalidDescriptor`. A case can hold an interface reference or a record that holds one, in both directions.
 
 ### Dates, timestamps and durations
 
@@ -1029,8 +1029,8 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- Async static operations, and async operations whose values carry an interface inside a record, an optional or a result. No managed target generates them yet.
-- Variants whose payload is an interface reference, a callback or a buffer. No target generates them yet.
+- Async static operations, and async operations whose values carry an interface inside a record, an optional or a result. No target generates them yet.
+- Variants whose payload is a callback, a buffer, or an optional or list of interface references. No target generates them yet.
 - Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - Buffers in a JavaScript implementation or a callback, in async operations, and a `DataRef` inside a record, optional, list, result or stream item.

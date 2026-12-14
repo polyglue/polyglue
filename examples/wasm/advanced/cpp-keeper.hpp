@@ -51,6 +51,19 @@ class CppKeeper final : public Keeper {
         return collars;
     }
 
+    // Turns a held dog into a tagged collar and a tagged collar into its held dog, so variant cases carry references both ways.
+    Spot swap(Spot spot) override {
+        if (const auto* held = std::get_if<Spot::Held>(&spot.value)) {
+            return Spot{Spot::Tagged{Collar{held->value, "swapped"}}};
+        }
+
+        if (const auto* tagged = std::get_if<Spot::Tagged>(&spot.value)) {
+            return Spot{Spot::Held{tagged->value.dog}};
+        }
+
+        return Spot{Spot::Held{std::make_shared<CppDog>()}};
+    }
+
     // Keeps every run and adds a C++ dog in the east run, so a map carries both lent and new references.
     std::map<std::string, std::shared_ptr<Dog>> runs(std::map<std::string, std::shared_ptr<Dog>> runs) override {
         runs.emplace("east", std::make_shared<CppDog>());

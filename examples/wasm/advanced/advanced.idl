@@ -49,6 +49,13 @@ record Leash {
     collars: list<Collar>;
 }
 
+/// A spot is empty, holds a dog or holds a collar, so variant cases that hold interface references cross.
+variant Spot {
+    Empty;
+    Held: Dog;
+    Tagged: Collar;
+}
+
 /// A yard keeps dogs by their run, so maps whose values hold interface references cross directly and inside a record.
 record Yard {
     runs: map<string, Dog>;
@@ -101,6 +108,7 @@ interface Keeper +cpp {
     groom(groomer: Groomer): string;
     runs(runs: map<string, Dog>): map<string, Dog>;
     walkYard(fencer: Fencer): string;
+    swap(spot: Spot): Spot;
 }
 
 /// C++ edits photos in place. JavaScript lends the bytes of a PolyGlueData for each call, so they are never copied.
