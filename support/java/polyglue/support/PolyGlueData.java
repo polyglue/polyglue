@@ -104,6 +104,16 @@ public final class PolyGlueData {
         return owning(owner -> nativeRetain(lent, owner));
     }
 
+    /** Inside a value, a Java implementation retains the bytes its caller lent, and a caller adopts the bytes a native call returned. */
+    public static PolyGlueData fromWords(long[] words, int offset, PolyGlueExchange exchange) {
+        return exchange.isImplementation() ? retained(words, offset) : adopt(words, offset);
+    }
+
+    /** Inside a value, a caller lends its bytes for the call, and a Java implementation transfers a new owner that native code releases. */
+    public static long[] toWords(PolyGlueData value, PolyGlueExchange exchange) {
+        return exchange.isImplementation() ? value.transfer() : value.borrow();
+    }
+
     private static PolyGlueData owning(ToIntFunction<long[]> create) {
         return new PolyGlueData(PolyGlueHandle.acquire(PolyGlueData::nativeRelease, create));
     }

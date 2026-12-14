@@ -368,7 +368,7 @@ class JavaProfile(KotlinProfile):
         return native_type.optional_payload is None and native_type.c_name not in SCALAR_TYPES.keys() - {"uint64_t"} and not native_type.boolean
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
-        handles = f", {exchange}" if native_type.captures_providers else ""
+        handles = f", {exchange}" if self.exchanges(native_type) else ""
         word = f"{words}[{offset}]"
 
         if native_type.optional_payload is not None or native_type.record or native_type.result_arguments:
@@ -433,8 +433,15 @@ class JavaProfile(KotlinProfile):
         return word if java_type == "long" else f"({java_type}) {word}"
 
     # Every encoding is one statement, so templates place it as written.
+    # A DataRef field of a record follows the exchange: a caller lends its bytes for the call, and an implementation transfers a new owner that the glue releases after its caller retains what it keeps.
+    def encode_field(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str) -> str:
+        if native_type.data_ref:
+            return f"System.arraycopy(polyglue.support.PolyGlueData.toWords({value}, polyglueExchange), 0, {words}, {offset}, 4);"
+
+        return self.encode(native_type, value, words, offset, references, failure)
+
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
-        handles = f", {exchange}" if native_type.captures_providers else ""
+        handles = f", {exchange}" if self.exchanges(native_type) else ""
         word = f"{words}[{offset}]"
 
         if native_type.optional_payload is not None or native_type.record or native_type.result_arguments:

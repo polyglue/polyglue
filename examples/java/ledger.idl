@@ -396,12 +396,16 @@ record Snapshot {
 /// Tints a photo in place, given a shared negative, and returns a shared print.
 callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
 
+/// Mounts a snapshot and returns the mounted snapshot.
+callback Mount(snapshot: Snapshot): Snapshot;
+
 /// A Java retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +java {
     measure(photo: DataView): uint32;
     brighten(photo: MutableDataView): void;
     pin(photo: DataRef): void;
     print(size: int32): DataRef;
+    frame(snapshot: Snapshot): Snapshot;
 }
 
 /// C++ edits photos in place. Java lends the bytes of a PolyGlueData for each call, so they are never copied.
@@ -409,6 +413,7 @@ interface Darkroom +cpp {
     static create(): Darkroom;
     static retouch(retoucher: Retoucher): string;
     static tint(tint: Tint): string;
+    static frame(retoucher: Retoucher, mount: Mount): string;
     checksum(photo: DataView): uint32;
     invert(photo: MutableDataView): void;
     keep(photo: DataRef): void;

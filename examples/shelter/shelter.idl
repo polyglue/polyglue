@@ -80,12 +80,22 @@ record Yard {
 /// Tints a photo in place, given a shared negative, and returns a shared print.
 callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
 
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+/// Mounts a proof and returns the mounted proof.
+callback Mount(proof: Proof): Proof;
+
 /// A Kotlin retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +kotlin {
     measure(photo: DataView): uint32;
     brighten(photo: MutableDataView): void;
     pin(photo: DataRef): void;
     print(size: int32): DataRef;
+    frame(proof: Proof): Proof;
 }
 
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
@@ -130,6 +140,7 @@ interface Shelter +cpp {
     walkSpot(walker: Walker): string;
     retouch(retoucher: Retoucher): string;
     tint(tint: Tint): string;
+    frame(retoucher: Retoucher, mount: Mount): string;
     walks(count: int32): Stream<Visit>;
     refusals(): Stream<int32>;
     follow(walker: Walker): int32;

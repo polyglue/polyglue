@@ -6,7 +6,7 @@ final class PolyGlueCodecs {
     private PolyGlueCodecs() {}
 {% for record in plan.records %}
 {% set has_bytes = profile.layout.byte_slots(record.type) %}
-{% set exchange = ", polyglue.support.PolyGlueExchange polyglueExchange" if record.type.captures_providers else "" %}
+{% set exchange = ", polyglue.support.PolyGlueExchange polyglueExchange" if profile.exchanges(record.type) else "" %}
 {% if record.type.variant %}
 
     // A variant crosses as the index of its case followed by the case's value.
@@ -46,13 +46,13 @@ final class PolyGlueCodecs {
 {% else %}
 
     static {{ profile.type(record.type) }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
-        return new {{ profile.type(record.type) }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "references") }}{% if not loop.last %}, {% endif %}{% endfor %});
+        return new {{ profile.type(record.type) }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode_field(field.type, "words", "offset + " ~ offset, "references") }}{% if not loop.last %}, {% endif %}{% endfor %});
     }
 
     static void {{ profile.codec("write", record.type) }}({{ profile.type(record.type) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{{ exchange }}) {
         polyglue.support.Values.require(value);
 {% for field, offset in profile.layout.fields(record.fields) %}
-        {{ profile.encode(field.type, "value." ~ field.cpp_name ~ "()", "words", "offset + " ~ offset, "references", "failure") }}
+        {{ profile.encode_field(field.type, "value." ~ field.cpp_name ~ "()", "words", "offset + " ~ offset, "references", "failure") }}
 {% endfor %}
     }
 {% endif %}

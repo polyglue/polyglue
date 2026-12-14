@@ -21,6 +21,7 @@ import polyglue.example.shelter.Kennel
 import polyglue.example.shelter.Leash
 import polyglue.example.shelter.Pack
 import polyglue.example.shelter.PageString
+import polyglue.example.shelter.Proof
 import polyglue.example.shelter.Refusal
 import polyglue.example.shelter.Setup
 import polyglue.example.shelter.Shelter
@@ -259,6 +260,14 @@ internal object ShelterChecks {
         }
         check(tinted == "101112:42") { "A Kotlin lambda writes a lent view and hands C++ a DataRef" }
         check(kept?.toByteArray()?.toList() == listOf<Byte>(9)) { "A Kotlin lambda keeps a DataRef after its call" }
+
+        var mountedPhoto: PolyGlueData? = null
+        val framed = shelter.frame(retoucher) { proof ->
+            mountedPhoto = proof.photo
+            Proof(PolyGlueData.copyOf(byteArrayOf(7)), "${proof.caption} mounted")
+        }
+        check(framed == "dawn framed:67|dusk mounted:7") { "A Kotlin implementation and lambda receive and return a DataRef inside a record" }
+        check(retoucher.framed?.toByteArray()?.toList() == listOf<Byte>(5, 6) && mountedPhoto?.toByteArray()?.toList() == listOf<Byte>(5, 6)) { "A Kotlin implementation and lambda keep a DataRef from a record after the call" }
 
         val rounds = shelter.rounds(listOf(listOf(Visit("ana", 3), Visit("bo", 5)), listOf(Visit("cy", 1))))
         check(rounds == listOf(listOf(Visit("cy", 1)), listOf(Visit("ana", 3), Visit("bo", 5)), emptyList()))

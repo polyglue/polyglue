@@ -175,7 +175,7 @@ public Flow.Publisher<Walk> litter(int count) {
 
 ### Receive Buffers
 
-A Java implementation receives buffers as `PolyGlueData`. A `DataView` or `MutableDataView` lives only for the call: read it with `toByteArray()` or change it with `write(bytes)` there, because any use after the call returns throws `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `PolyGlueData` it returns goes to C++ without a copy. A buffer must be a direct parameter or result, not a field of a record. A Java lambda passed as a callback receives buffers the same way.
+A Java implementation receives buffers as `PolyGlueData`. A `DataView` or `MutableDataView` lives only for the call: read it with `toByteArray()` or change it with `write(bytes)` there, because any use after the call returns throws `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `PolyGlueData` it returns goes to C++ without a copy. A `DataRef` field of a record follows the same rules, so the implementation may keep the one it receives. A Java lambda passed as a callback receives buffers the same way.
 
 📄 **IDL · Describe a Retoucher Written in Java**
 
@@ -469,7 +469,7 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
 - Lists of interfaces in async operations, and containers of buffers.
 - `WeakRef`.
-- A buffer nested in a value a Java implementation or lambda receives or returns, and optionals, results and collections that hold a `DataRef`.
+- Optionals, results and collections that hold a `DataRef`.
 - Async `static` operations.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.

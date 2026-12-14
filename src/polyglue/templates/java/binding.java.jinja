@@ -1,7 +1,7 @@
 {% include "java/package.java.jinja" %}
 {% macro call_body(operation, invoke) %}
 {% set held = profile.held(operation) %}
-{% set exchanges = operation.arguments | selectattr("type.captures_providers") | list or held or operation.result.captures_providers %}
+{% set exchanges = operation.arguments | selectattr("type.captures_providers") | list or held or profile.exchanges(operation.result) %}
 long[] polyglueInput = new long[{{ profile.layout.field_width(operation.arguments) }}];
 long[] polyglueResult = new long[{{ profile.layout.width(operation.result) }}];
 byte[][] polyglueInputBytes = {% if profile.layout.field_byte_slots(operation.arguments) %}new byte[{{ profile.layout.field_width(operation.arguments) }}][]{% else %}null{% endif %};

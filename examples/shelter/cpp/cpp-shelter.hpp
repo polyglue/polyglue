@@ -255,6 +255,14 @@ class CppShelter final : public Shelter {
         return result;
     }
 
+    // Hands a Kotlin retoucher and a Kotlin lambda a proof that holds a shared photo, and reads the proofs they return, so a DataRef inside a record reaches Kotlin and comes back.
+    std::string frame(std::shared_ptr<Retoucher> retoucher, Mount mount) override {
+        const std::vector<std::uint8_t> photo{5, 6};
+        const auto framed = retoucher->frame(Proof{polyglue::DataRef::copy(photo), "dawn"});
+        const auto mounted = mount(Proof{polyglue::DataRef::copy(photo), "dusk"});
+        return describe(framed) + "|" + describe(mounted);
+    }
+
     std::string walkSpot(std::shared_ptr<Walker> walker) override {
         const auto placed = walker->place(Spot{Spot::Held{std::make_shared<CppDog>("rex")}});
         const auto* tagged = std::get_if<Spot::Tagged>(&placed.value);
@@ -450,6 +458,19 @@ class CppShelter final : public Shelter {
     }
 
    private:
+    // The caption of a proof followed by the bytes of its photo.
+    static std::string describe(const Proof& proof) {
+        std::string result = proof.caption + ":";
+        // clang-format off
+        proof.photo.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        return result;
+    }
+
     std::vector<std::thread> workers;
     static inline std::atomic<std::int32_t> storedAlive{0};
     static inline std::atomic<std::int32_t> storedWalking{0};

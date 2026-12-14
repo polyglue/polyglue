@@ -2,7 +2,7 @@
 {% macro call_body(operation, invoke) %}
 {% set lends = operation.arguments | selectattr("type.captures_providers") | list %}
 {% set held = profile.held(operation) %}
-{% set exchanges = lends or held or operation.result.captures_providers %}
+{% set exchanges = lends or held or profile.exchanges(operation.result) %}
 {% set core %}
 {% for arg in held %}
 polyglueExchange.held.add(`{{ arg.cpp_name }}`)
@@ -57,7 +57,7 @@ internal object {{ profile.binding(interface) }} {
 {% set sync_bytes.present = true %}
 {% endfor %}
 {% set provided = namespace(present=false) %}
-{% for operation in profile.operations(interface) if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list %}
+{% for operation in profile.operations(interface) if profile.provides_values(operation) %}
 {% set provided.present = true %}
 {% endfor %}
 {% if provided.present %}

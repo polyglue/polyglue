@@ -41,6 +41,25 @@ std::string app::ledger::Darkroom::tint(Tint tint) {
     return result;
 }
 
+// Hands a Java retoucher and a Java lambda a snapshot that holds a shared photo, and reads the snapshots they return, so a DataRef inside a record reaches Java and comes back.
+std::string app::ledger::Darkroom::frame(std::shared_ptr<Retoucher> retoucher, Mount mount) {
+    const std::vector<std::uint8_t> photo{5, 6};
+    // clang-format off
+    const auto describe = [](const Snapshot& snapshot) {
+        std::string result = snapshot.label + ":";
+        snapshot.photo.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        return result;
+    };
+    // clang-format on
+    const auto framed = retoucher->frame(Snapshot{"dawn", polyglue::DataRef::copy(photo)});
+    const auto mounted = mount(Snapshot{"dusk", polyglue::DataRef::copy(photo)});
+    return describe(framed) + "|" + describe(mounted);
+}
+
 std::shared_ptr<app::ledger::Darkroom> app::ledger::Darkroom::create() {
     return std::make_shared<CppDarkroom>();
 }

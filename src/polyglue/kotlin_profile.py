@@ -77,10 +77,6 @@ class KotlinProfile:
             self.check_erasure(interface.cpp_name, interface.operations, span)
             self.check_erasure(interface.cpp_name, interface.statics, span)
 
-            # A synchronous JVM implementation or closure borrows a view for its call and retains a DataRef it receives, so a buffer must be a direct parameter or result.
-            if (interface.callback or interface.implementable_in(self.language)) and any(item.captures_buffers and not item.buffer for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments))):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"A {self.language.capitalize()} implementation receives a buffer only directly, and {interface.cpp_name} nests one in another value", span)
-
             # A class that implements a derived interface also implements its bases, so a base the language may only call cannot have a derived interface it implements.
             if interface.implementable_in(self.language) and any(not ancestor.implementable_in(self.language) for ancestor in interface.ancestors):
                 raise SemanticError("NATIVE_UNSUPPORTED", f"{self.language.capitalize()} can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
@@ -414,7 +410,7 @@ class KotlinProfile:
         return SCALAR_TYPES[native_type.c_name]
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
-        handles = f", {exchange}" if native_type.captures_providers else ""
+        handles = f", {exchange}" if self.exchanges(native_type) else ""
 
         # An optional or a result reads its tag word at the offset and its payload after it.
         if native_type.optional_payload is not None or native_type.result_arguments:
@@ -480,6 +476,29 @@ class KotlinProfile:
 
         return f"{words}[{offset}].to{self.type(native_type).removeprefix('kotlin.')}()"
 
+    # A value that holds interface references or shared bytes takes the call's exchange, which decides whether they are lent, adopted, retained or transferred.
+    @staticmethod
+    def exchanges(native_type: NativeType) -> bool:
+        return native_type.captures_providers or native_type.captures_buffers
+
+    # An implementation that receives or returns such values decodes and encodes them through its own exchange.
+    def provides_values(self, operation: NativeOperation) -> bool:
+        return any(self.exchanges(item) for item in (operation.result, *(argument.type for argument in operation.arguments)))
+
+    # A DataRef field of a record follows the exchange: a caller adopts the bytes native code returned, and an implementation retains the bytes its caller lent.
+    def decode_field(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+        if native_type.data_ref:
+            return f"polyglue.support.PolyGlueData.fromWords({words}, {offset}, polyglueExchange)"
+
+        return self.decode(native_type, words, offset, references)
+
+    # A DataRef field of a record follows the exchange: a caller lends its bytes for the call, and an implementation transfers a new owner that the glue releases after its caller retains what it keeps.
+    def encode_field(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str) -> str:
+        if native_type.data_ref:
+            return f"polyglue.support.PolyGlueData.toWords({value}, polyglueExchange).copyInto({words}, {offset})"
+
+        return self.encode(native_type, value, words, offset, references, failure)
+
     # The arguments a Kotlin closure receives, which borrow views and retain a DataRef like any Kotlin implementation.
     def decoded_arguments(self, operation: NativeOperation, words: str, references: str) -> str:
         return ", ".join(self.receive(argument.type, words, offset, references) for argument, offset in self.layout.fields(operation.arguments))
@@ -509,7 +528,7 @@ class KotlinProfile:
         return f"{value}.transfer().copyInto({words}, {offset})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
-        handles = f", {exchange}" if native_type.captures_providers else ""
+        handles = f", {exchange}" if self.exchanges(native_type) else ""
 
         if native_type.optional_payload is not None or native_type.result_arguments:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""

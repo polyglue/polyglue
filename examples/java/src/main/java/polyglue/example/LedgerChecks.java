@@ -403,6 +403,14 @@ public final class LedgerChecks {
         });
         check("101112:42".equals(tinted), "A Java lambda writes a lent view and hands C++ a DataRef");
         check(Arrays.equals(negatives[0].toByteArray(), new byte[] {9}), "A Java lambda keeps a DataRef after its call");
+
+        PolyGlueData[] mounted = new PolyGlueData[1];
+        String framed = Darkroom.frame(retoucher, snapshot -> {
+            mounted[0] = snapshot.photo();
+            return new Snapshot(snapshot.label() + " mounted", PolyGlueData.copyOf(new byte[] {7}));
+        });
+        check("dawn framed:67|dusk mounted:7".equals(framed), "A Java implementation and lambda receive and return a DataRef inside a record");
+        check(Arrays.equals(retoucher.framed().toByteArray(), new byte[] {5, 6}) && Arrays.equals(mounted[0].toByteArray(), new byte[] {5, 6}), "A Java implementation and lambda keep a DataRef from a record after the call");
     }
 
     // The ledger module imports the pantry module, so Java passes its records, enums, flags and interfaces through ledger operations in both directions.

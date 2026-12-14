@@ -345,7 +345,7 @@ def test_java_generates_stream_publishers(tmp_path):
     assert "java.util.concurrent.CompletableFuture<java.util.concurrent.Flow.Publisher<java.lang.Integer>> later();" in (later / "java/app/ledger/Kennel.java").read_text(encoding="utf-8")
 
 
-# A caller lends a DataRef or view through its words and holds it for the call, a DataRef result is adopted, and a Java implementation of an operation with buffers fails before any output.
+# A caller lends a DataRef or view through its words and holds it for the call, a DataRef result is adopted, and a record's DataRef follows the exchange, so a Java implementation retains it.
 def test_java_generates_buffers(tmp_path):
     source = "record Snapshot { photo: DataRef; } interface Darkroom +cpp { checksum(photo: DataView): uint32; kept(): DataRef; measure(snapshot: Snapshot): int64; }"
     output, _ = generate(tmp_path, source)
@@ -353,7 +353,8 @@ def test_java_generates_buffers(tmp_path):
     codecs = (output / "java/app/ledger/PolyGlueCodecs.java").read_text(encoding="utf-8")
 
     assert "polyglueExchange.held().add(photo);" in darkroom and "polyglue.support.Values.writeReference(polyglue.support.Values.require(photo).borrow(), polyglueInput, 0);" in darkroom
-    assert "polyglue.support.PolyGlueData.adopt(" in darkroom and "polyglue.support.PolyGlueData.adopt(" in codecs
+    assert "polyglue.support.PolyGlueData.adopt(" in darkroom and "polyglue.support.PolyGlueData.fromWords(words, offset + 0, polyglueExchange)" in codecs
+    assert "System.arraycopy(polyglue.support.PolyGlueData.toWords(value.photo(), polyglueExchange), 0, words, offset + 0, 4);" in codecs
 
     implemented, _ = generate(tmp_path / "retoucher", "interface Retoucher +java { pin(photo: DataRef): void; print(size: int32): DataRef; }")
     retoucher = (implemented / "java/app/ledger/RetoucherBinding.java").read_text(encoding="utf-8")
@@ -361,5 +362,5 @@ def test_java_generates_buffers(tmp_path):
     assert "final polyglue.support.PolyGlueData photo = polyglue.support.PolyGlueData.retained(polyglueInput, 0);" in retoucher
     assert "System.arraycopy(polyglue.support.Values.require(polyglueValue).transfer(), 0, polyglueOutput, 0, 4);" in retoucher
 
-    with pytest.raises(SemanticError, match="A Java implementation receives a buffer only directly, and Darkroom nests one in another value"):
-        generate(tmp_path / "implemented", "record Snapshot { photo: DataRef; } interface Darkroom +java { measure(snapshot: Snapshot): int64; }")
+    nested, _ = generate(tmp_path / "implemented", "record Snapshot { photo: DataRef; } interface Darkroom +java { measure(snapshot: Snapshot): int64; }")
+    assert "PolyGlueCodecs.readSnapshot(polyglueInput, 0, polyglueProvided)" in (nested / "java/app/ledger/DarkroomBinding.java").read_text(encoding="utf-8")

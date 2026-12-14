@@ -15,6 +15,10 @@ internal object {{ profile.binding(interface) }} {
             }
 
             try {
+{% if profile.provides_values(invoke) %}
+                // The closure retains the shared bytes inside the values it receives and transfers those it returns.
+                val polyglueExchange = polyglue.support.PolyGlueExchange.implementation()
+{% endif %}
 {% if returns %}
                 val value = {{ closure }}
 {% if result_bytes %}

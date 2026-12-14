@@ -76,6 +76,12 @@ public class PolyGlueData private constructor(private val handle: PolyGlueHandle
         // Retains a DataRef native code lent a JVM implementation, so the implementation may keep it after its call.
         internal fun retained(words: LongArray, offset: Int): PolyGlueData = owning { owner -> nativeRetain(words.copyOfRange(offset, offset + 4), owner) }
 
+        // Inside a value, a JVM implementation retains the bytes its caller lent, and a caller adopts the bytes a native call returned.
+        internal fun fromWords(words: LongArray, offset: Int, exchange: PolyGlueExchange): PolyGlueData = if (exchange.implementation) retained(words, offset) else adopt(words, offset)
+
+        // Inside a value, a caller lends its bytes for the call, and a JVM implementation transfers a new owner that native code releases.
+        internal fun toWords(value: PolyGlueData, exchange: PolyGlueExchange): LongArray = if (exchange.implementation) value.transfer() else value.borrow()
+
         private fun owning(create: (LongArray) -> Int): PolyGlueData = PolyGlueData(PolyGlueHandle.acquire(::nativeRelease, create))
 
         @JvmStatic

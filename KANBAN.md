@@ -3534,6 +3534,7 @@ Swift and Kotlin generate a typed `register`, `get` and `contains` per interface
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
+- **Progress:** 2026-12-14: Kotlin and Java implementations and lambdas receive and return a `DataRef` inside a record, checked by `examples/shelter` and `examples/java`.
 - **Progress:** 2026-12-14: Python async operations take and return a `DataRef` in both directions, checked by `examples/python`.
 - **Progress:** 2026-12-14: Dart Native async operations take and return a `DataRef` in both directions, checked by `examples/dart/buffers`.
 - **Progress:** 2026-12-14: JS/TS async operations take and return a `DataRef` in both directions, checked by `examples/wasm/tasks` in the WASM workflow.
