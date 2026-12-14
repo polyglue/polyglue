@@ -5,7 +5,8 @@ typedef _StreamOfferDart = int Function(Pointer<PolyGlueToken>, Pointer<Uint64>,
 
 extension DartStreamProducers on DartBridge {
   /// Writes the source of a new native stream into the result words of a Dart implementation and feeds it from the Dart stream on this isolate. Native code takes over the source. The Dart stream is paused after each item until native code accepts it, and it is cancelled when the reader cancels.
-  void writeStream<T>(Stream<T> stream, Pointer<Uint64> words, String offerSymbol, int width, bool hasValues, void Function(T, Pointer<Uint64>, DartByteValues) encode) {
+  /// An item that lends references returns how to release them, which runs once native code has copied the item.
+  void writeStream<T>(Stream<T> stream, Pointer<Uint64> words, String offerSymbol, int width, bool hasValues, void Function()? Function(T, Pointer<Uint64>, DartByteValues) encode) {
     _ensureOpen();
     final offer = _library.lookupFunction<_StreamOfferNative, _StreamOfferDart>(offerSymbol);
     final producer = _newToken((output) => _createStream(output, words.cast<PolyGlueToken>()));
@@ -22,7 +23,7 @@ final class _StreamFeed<T> {
   final _StreamOfferDart _offer;
   final int _width;
   final bool _hasValues;
-  final void Function(T, Pointer<Uint64>, DartByteValues) _encode;
+  final void Function()? Function(T, Pointer<Uint64>, DartByteValues) _encode;
   late final StreamSubscription<T> _subscription;
   late T _pending;
   bool _holding = false;
@@ -87,13 +88,19 @@ final class _StreamFeed<T> {
 
     try {
       return _bridge._withValues(_hasValues ? _width : 0, (values) {
+        void Function()? settle;
+
         try {
-          _encode(_pending, words, values);
+          settle = _encode(_pending, words, values);
         } catch (_) {
           return PolyGlueStatus.providerFailed.code;
         }
 
-        return _offer(_producer, words, values._values);
+        try {
+          return _offer(_producer, words, values._values);
+        } finally {
+          settle?.call();
+        }
       });
     } finally {
       _bridge._free(words.cast());

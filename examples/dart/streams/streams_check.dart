@@ -80,7 +80,7 @@ Future<void> main() async {
 
     // C++ reads the streams a Dart walker returns on its own threads, while this isolate produces the items.
     final trainer = Trainer.create();
-    final walker = DartWalker();
+    final walker = DartWalker(tags);
     check(await trainer.follow(walker).timeout(const Duration(seconds: 10)) == BigInt.from(1234), 'C++ reads the items of a Dart stream in order');
     check(await trainer.route(walker).timeout(const Duration(seconds: 10)) == 'rex:10+park+lake,bo:5', 'C++ reads records with text and lists from a Dart stream');
     check(await trainer.failure(walker).timeout(const Duration(seconds: 10)) == PolyGlueStatus.invalidState.code, 'A Dart stream that fails ends with the status of its error');
@@ -89,6 +89,8 @@ Future<void> main() async {
     check(drills.join(',') == '1,2,3', 'Dart listens to a stream an async operation returns');
     final badges = await (await trainer.badges(2)).toList().timeout(const Duration(seconds: 10));
     check(badges.length == 2 && badges[1].name() == 'badge 1', 'An async operation returns a stream of interface references that Dart keeps');
+    check(await trainer.tagged(walker).timeout(const Duration(seconds: 10)) == 'tag 0,tag 1', 'C++ reads references to its own tags from a Dart stream');
+    check(await trainer.photographed(walker).timeout(const Duration(seconds: 10)) == BigInt.from(2730), 'C++ reads the buffers a Dart stream shares');
     ServiceRegistry.set<Pacer>(DartPacer());
     check(await trainer.paced().timeout(const Duration(seconds: 10)) == BigInt.from(1234), 'C++ reads a stream a Dart async operation returns');
     await settle(() => walker.endlessStopped);

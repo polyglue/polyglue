@@ -44,20 +44,16 @@ def test_dart_implementations_produce_streams(tmp_path):
 
     assert 'extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offer_kennel_stream_walk(const polyglue_token* producer, const std::uint64_t* item, const polyglue::detail::ByteValues* inputValues) {' in glue
     assert "return kennel_stream_walk_offer(*producer, value);" in glue
-    assert "polyglueModuleBridge.writeStream(value, output + 0, 'polyglue_dart_offer_kennel_stream_walk', 5, true, (item, itemWords, itemValues) { writeWalk(item, itemWords, 0, itemValues, PolyGlueStatus.invalidDescriptor); })" in adapter
+    assert "polyglueModuleBridge.writeStream(value, output + 0, 'polyglue_dart_offer_kennel_stream_walk', 5, true, (item, itemWords, itemValues) { writeWalk(item, itemWords, 0, itemValues, PolyGlueStatus.invalidDescriptor); return null; })" in adapter
+    # A reference item is lent through its own exchange, which the feed closes after native code has copied the item.
+    assert "(item, itemWords, itemValues) { final polyglueExchange = PolyGlueExchange.caller(polyglueModuleBridge); try { polyglueWriteTag(polyglueExchange, item, itemWords, 0); } catch (_) { polyglueExchange.close(); rethrow; } return polyglueExchange.close; })" in adapter
     assert "import 'service_registry.dart';" in adapter
     # An async Dart implementation hands the stream it resolves to the same writer, and completing the operation takes the source.
     pacer = (bundle / "dart/lib/src/kennel_pacer_adapter.dart").read_text(encoding="utf-8")
     assert "final value = await provider.laps(decodeInt(input[0], 32, true));\n                polyglueModuleBridge.writeStream(value, output + 0, 'polyglue_dart_offer_kennel_stream_int64', 1, false," in pacer
 
 
-@pytest.mark.parametrize(
-    ("source", "settings", "message"),
-    [
-        ("interface Sensor +cpp { readings(): Stream<int32>; }", "{package: demo, web: true}", "Dart Web streams, as Sensor.readings returns, are not implemented"),
-        ("interface Sensor +dart { photos(): Stream<DataRef>; }", "{package: demo}", "Dart cannot implement Sensor.photos, because returning a stream of interface references or buffers from Dart is not implemented"),
-    ],
-)
+@pytest.mark.parametrize(("source", "settings", "message"), [("interface Sensor +cpp { readings(): Stream<int32>; }", "{package: demo, web: true}", "Dart Web streams, as Sensor.readings returns, are not implemented")])
 def test_dart_rejects_streams_it_cannot_listen_to(tmp_path, source, settings, message):
     config = project(tmp_path, source, settings)
 

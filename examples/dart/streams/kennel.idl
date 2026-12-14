@@ -29,6 +29,8 @@ interface Walker +dart {
     routes(): Stream<Walk>;
     failing(): Stream<int32>;
     endless(): Stream<int64>;
+    tags(): Stream<Tag>;
+    photos(): Stream<DataRef>;
 }
 
 /// Dart implements the pacer in a service slot, and its async operation returns a stream.
@@ -46,4 +48,6 @@ interface Trainer +cpp {
     async drills(count: int32): Stream<int64>;
     async badges(count: int32): Stream<Tag>;
     async paced(): int64;
+    async tagged(walker: Walker): string;
+    async photographed(walker: Walker): int64;
 }

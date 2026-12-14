@@ -125,6 +125,36 @@ class CppTrainer final : public Trainer::Provider {
         });
     }
 
+    // The tags are C++ objects that Dart streams back, so a worker thread may call them.
+    void tagged(std::shared_ptr<Walker> walker, polyglue::Completion<std::string> completion) override {
+        workers.emplace_back([tags = walker->tags(), completion = std::move(completion)]() mutable {
+            auto subscription = tags.subscribe();
+            std::string names;
+
+            while (const auto tag = subscription.next()) {
+                names += (names.empty() ? "" : ",") + (*tag)->name();
+            }
+
+            (void)completion.complete(names);
+        });
+    }
+
+    // Each buffer Dart streams is shared, so C++ reads its size and first byte without a copy from Dart.
+    void photographed(std::shared_ptr<Walker> walker, polyglue::Completion<int64_t> completion) override {
+        workers.emplace_back([photos = walker->photos(), completion = std::move(completion)]() mutable {
+            auto subscription = photos.subscribe();
+            int64_t total = 0;
+
+            while (const auto photo = subscription.next()) {
+                const auto bytes = photo->bytes();
+                total = total * 10 + static_cast<int64_t>(photo->size());
+                total = total * 10 + (bytes.empty() ? 0 : bytes.front());
+            }
+
+            (void)completion.complete(total);
+        });
+    }
+
     // Reads three items of an endless Dart stream and cancels, so Dart cancels its own subscription.
     void stopEarly(std::shared_ptr<Walker> walker, polyglue::Completion<int64_t> completion) override {
         workers.emplace_back([items = walker->endless(), completion = std::move(completion)]() mutable {

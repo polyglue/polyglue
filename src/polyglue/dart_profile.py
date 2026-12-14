@@ -227,21 +227,14 @@ class DartProfile:
         if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
 
-    # Dart listens to a stream a synchronous or async operation returns, and the glue retains a reference or DataRef item before its event is cleared. A Dart implementation produces a stream from a Dart Stream, but not yet one of references or buffers, so these need another language.
+    # Dart Native listens to and produces streams, and the glue retains a reference or DataRef item before its event is cleared. Dart Web has no streams yet.
     def validate_streams(self, interface: NativeInterface, span: SourceSpan) -> None:
+        if not self.web:
+            return
+
         for operation in (*interface.operations, *interface.statics):
-            element = operation.result.stream_element
-
-            if element is None:
-                continue
-
-            name = f"{interface.cpp_name}.{operation.cpp_name}"
-
-            if self.web:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web streams, as {name} returns, are not implemented", span)
-
-            if interface.implementable_in("dart") and operation in interface.operations and (element.captures_providers or element.captures_buffers or element.buffer):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart cannot implement {name}, because returning a stream of interface references or buffers from Dart is not implemented. Mark the interface with the language that implements it", span)
+            if operation.result.stream_element is not None:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web streams, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
 
     # Dart lends buffers to native implementations in synchronous calls and receives a DataRef they return. A Dart implementation would receive a view that must be revoked when its call returns, which is not implemented.
     def validate_buffers(self, interface: NativeInterface, span: SourceSpan) -> None:
@@ -853,6 +846,11 @@ class DartProfile:
             element = native_type.stream_element
             item = self.encode(element, "item", "itemWords", 0, "itemValues", "PolyGlueStatus.invalidDescriptor")
             slots = "true" if self.layout.byte_slots(element) else "false"
+            # An item that holds references lends them through its own exchange, which the feed closes once native code has copied the item.
+            if element.captures_providers:
+                item = f"final polyglueExchange = PolyGlueExchange.caller(polyglueModuleBridge); try {{ {item} }} catch (_) {{ polyglueExchange.close(); rethrow; }} return polyglueExchange.close;"
+            else:
+                item = f"{item} return null;"
             return f"polyglueModuleBridge.writeStream({value}, {words} + {offset}, 'polyglue_dart_offer_{native_type.stream}', {self.layout.width(element)}, {slots}, (item, itemWords, itemValues) {{ {item} }})"
 
         if native_type.set_key is not None:
