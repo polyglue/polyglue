@@ -15,7 +15,7 @@ final class PolyGlueStreams {
             long[] words = new long[{{ width }}];
             byte[][] bytes = {% if profile.layout.byte_slots(element) %}new byte[{{ width }}][]{% else %}null{% endif %};
             int status = nativeTake{{ loop.index0 }}(subscription, event, words, bytes);
-            {{ profile.boxed(element) }} item = status == 0 && event[0] == 1 ? {{ profile.decode(element, "words", 0, "bytes") }} : null;
+            {{ profile.boxed(element) }} item = status == 0 && event[0] == 1 ? {{ profile.decode(element, "words", 0, "bytes", "polyglue.support.PolyGlueExchange.caller()") }} : null;
             return new polyglue.support.StreamEvent<>(status, event[0], event[1], item);
         });
     }
@@ -27,8 +27,20 @@ final class PolyGlueStreams {
     static int offer{{ loop.index0 }}(long[] producer, {{ profile.boxed(element) }} item) {
         long[] words = new long[{{ width }}];
         byte[][] bytes = {% if profile.layout.byte_slots(element) %}new byte[{{ width }}][]{% else %}null{% endif %};
+{% if element.interface %}
+        // The item is lent for the offer, and the stream retains its own reference.
+        polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller();
+
+        try {
+            {{ profile.encode(element, "item", "words", 0, "bytes", "1") }}
+            return nativeOffer{{ loop.index0 }}(producer, words, bytes);
+        } finally {
+            polyglueExchange.release();
+        }
+{% else %}
         {{ profile.encode(element, "item", "words", 0, "bytes", "1") }}
         return nativeOffer{{ loop.index0 }}(producer, words, bytes);
+{% endif %}
     }
 
     private static native int nativeOffer{{ loop.index0 }}(long[] producer, long[] words, byte[][] bytes);

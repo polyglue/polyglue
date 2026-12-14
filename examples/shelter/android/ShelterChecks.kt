@@ -170,7 +170,7 @@ internal object ShelterChecks {
         verifyProducedStreams(shelter)
     }
 
-    // C++ reads the flows a Kotlin implementation returns: items arrive in order, a thrown status ends the stream, and cancelling an endless stream stops its flow.
+    // C++ reads the flows a Kotlin implementation returns: items arrive in order, a thrown status ends the stream, cancelling an endless stream stops its flow, and references and shared buffers cross in both directions.
     private fun verifyProducedStreams(shelter: Shelter) = runBlocking {
         withTimeout(15_000) {
             val walker = KotlinWalker()
@@ -179,6 +179,10 @@ internal object ShelterChecks {
             check(shelter.trip(walker) == PolyGlueStatus.InvalidState.code)
             check(shelter.stopEarly(walker) == 3L)
             walker.stopped.await()
+            check(shelter.names(walker) == "kotlin rex,cpp tag")
+            check(shelter.sizes(walker) == 5L)
+            check(shelter.tags(2).toList().map { it.name() } == listOf("tag 0", "tag 1"))
+            check(shelter.photos(3).toList().map { it.toByteArray().toList() } == listOf(listOf<Byte>(0), listOf<Byte>(1, 1), listOf<Byte>(2, 2, 2)))
         }
     }
 

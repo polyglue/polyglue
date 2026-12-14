@@ -5,8 +5,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
+import polyglue.example.shelter.Resident
+import polyglue.example.shelter.Shelter
 import polyglue.example.shelter.Visit
 import polyglue.example.shelter.Walker
+import polyglue.support.PolyGlueData
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 
@@ -27,6 +30,11 @@ internal class KotlinWalker : Walker {
         emit(1)
         throw PolyGlueRuntimeError(PolyGlueStatus.InvalidState)
     }
+
+    // A Kotlin dog and a resident C++ admits, so references to both kinds of object cross the stream.
+    override fun residents(): Flow<Resident> = flowOf(KotlinDog("kotlin rex"), Shelter.create().admit("cpp tag", false))
+
+    override fun photos(): Flow<PolyGlueData> = flowOf(PolyGlueData.copyOf(byteArrayOf(1, 2)), PolyGlueData.copyOf(byteArrayOf(3, 4, 5)))
 
     override fun endless(): Flow<Long> = flow {
         var value = 1L

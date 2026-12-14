@@ -12,7 +12,7 @@ internal object PolyGlueStreams {
         val words = kotlin.LongArray({{ width }})
         val bytes = {% if slots %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }}){% else %}null{% endif +%}
         val status = nativeTake{{ loop.index0 }}(subscription, event, words, bytes)
-        polyglue.support.StreamEvent(status, event[0], event[1], if (status == 0 && event[0] == 1) {{ profile.decode(element, "words", 0, "bytes") }} else null)
+        polyglue.support.StreamEvent(status, event[0], event[1], if (status == 0 && event[0] == 1) {{ profile.decode(element, "words", 0, "bytes", "polyglue.support.PolyGlueExchange.caller()") }} else null)
     }
 
     private external fun nativeTake{{ loop.index0 }}(subscription: kotlin.LongArray, event: kotlin.IntArray, words: kotlin.LongArray, bytes: kotlin.Array<kotlin.ByteArray?>?): kotlin.Int
@@ -22,8 +22,20 @@ internal object PolyGlueStreams {
     internal fun offer{{ loop.index0 }}(producer: kotlin.LongArray, item: {{ profile.type(element) }}): kotlin.Int {
         val words = kotlin.LongArray({{ width }})
         val bytes = {% if slots %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }}){% else %}null{% endif +%}
+{% if element.interface %}
+        // The item is lent for the offer, and the stream retains its own reference.
+        val polyglueExchange = polyglue.support.PolyGlueExchange.caller()
+
+        try {
+            {{ profile.encode(element, "item", "words", 0, "null", "1") }}
+            return nativeOffer{{ loop.index0 }}(producer, words, bytes)
+        } finally {
+            polyglueExchange.release()
+        }
+{% else %}
         {{ profile.encode(element, "item", "words", 0, "bytes" if slots else "null", "1") }}
         return nativeOffer{{ loop.index0 }}(producer, words, bytes)
+{% endif %}
     }
 
     private external fun nativeOffer{{ loop.index0 }}(producer: kotlin.LongArray, words: kotlin.LongArray, bytes: kotlin.Array<kotlin.ByteArray?>?): kotlin.Int

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <polyglue/data-ref.hpp>
 #include <string>
 #include <thread>
 #include <utility>
@@ -59,6 +60,8 @@ class CppShelter final : public Shelter {
    public:
     using Walks = decltype(std::declval<Shelter&>().walks(0));
     using Refusals = decltype(std::declval<Shelter&>().refusals());
+    using Tags = decltype(std::declval<Shelter&>().tags(0));
+    using Photos = decltype(std::declval<Shelter&>().photos(0));
 
     CppShelter() noexcept {
         ++storedAlive;
@@ -145,6 +148,66 @@ class CppShelter final : public Shelter {
         auto [producer, source] = Refusals::create();
         (void)producer.end(polyglue::Status::ProviderFailed);
         return std::move(source);
+    }
+
+    // Each item is a reference to a new C++ tag, which the reader keeps.
+    Tags tags(int32_t count) override {
+        auto [producer, source] = Tags::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                if (producer.send(std::make_shared<CppTag>("tag " + std::to_string(index))) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    // Each item owns its own shared bytes, filled with its index.
+    Photos photos(int32_t count) override {
+        auto [producer, source] = Photos::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                const std::vector<std::uint8_t> bytes(static_cast<std::size_t>(index + 1), static_cast<std::uint8_t>(index));
+
+                if (producer.send(polyglue::DataRef::copy(bytes)) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    // Joins the names of the residents a Kotlin flow produces, which are Kotlin and C++ objects.
+    std::string names(std::shared_ptr<Walker> walker) override {
+        auto subscription = walker->residents().subscribe();
+        std::string names;
+
+        while (const auto resident = subscription.next()) {
+            names += (names.empty() ? "" : ",") + (*resident)->name();
+        }
+
+        return names;
+    }
+
+    // Adds the sizes of the shared buffers a Kotlin flow produces.
+    int64_t sizes(std::shared_ptr<Walker> walker) override {
+        auto subscription = walker->photos().subscribe();
+        int64_t total = 0;
+
+        while (const auto photo = subscription.next()) {
+            total += static_cast<int64_t>(photo->size());
+        }
+
+        return total;
     }
 
     // Adds the minutes of the visits a Kotlin flow produces, in order.

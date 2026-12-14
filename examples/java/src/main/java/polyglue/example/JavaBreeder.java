@@ -3,7 +3,9 @@ package polyglue.example;
 import java.util.List;
 import java.util.concurrent.Flow;
 import polyglue.example.ledger.Breeder;
+import polyglue.example.ledger.Visitor;
 import polyglue.example.ledger.Walk;
+import polyglue.support.PolyGlueData;
 import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
 
@@ -35,5 +37,17 @@ public final class JavaBreeder implements Breeder {
     @Override
     public Flow.Publisher<Long> endless() {
         return storedEndless;
+    }
+
+    @Override
+    public Flow.Publisher<Visitor> visitors() {
+        List<Visitor> visitors = List.of(new JavaGuest("ann"), new JavaGuest("bo"));
+        return new CountingPublisher<>(visitors.size(), index -> visitors.get((int) index), null);
+    }
+
+    @Override
+    public Flow.Publisher<PolyGlueData> photos() {
+        List<PolyGlueData> photos = List.of(PolyGlueData.copyOf(new byte[] {1, 2}), PolyGlueData.copyOf(new byte[] {3, 4, 5}));
+        return new CountingPublisher<>(photos.size(), index -> photos.get((int) index), null);
     }
 }

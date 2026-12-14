@@ -28,6 +28,8 @@ interface Walker +kotlin {
     names(): Stream<string>;
     failing(): Stream<int32>;
     endless(): Stream<int64>;
+    residents(): Stream<Resident>;
+    photos(): Stream<DataRef>;
 }
 
 interface Shelter +cpp {
@@ -45,6 +47,10 @@ interface Shelter +cpp {
     roll(walker: Walker): string;
     trip(walker: Walker): int32;
     stopEarly(walker: Walker): int64;
+    tags(count: int32): Stream<Resident>;
+    photos(count: int32): Stream<DataRef>;
+    names(walker: Walker): string;
+    sizes(walker: Walker): int64;
 }
 
 interface Watch {

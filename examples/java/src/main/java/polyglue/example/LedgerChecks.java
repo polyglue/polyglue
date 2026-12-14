@@ -306,6 +306,16 @@ public final class LedgerChecks {
         }
 
         check(breeder.stopped(), "Cancelling a stream cancels the Java publisher");
+        check(kennel.nicknames(breeder).equals("ann,bo"), "C++ reads the Java references a Java publisher produces");
+        check(kennel.photoSizes(breeder) == 5L, "C++ reads the shared buffers a Java publisher produces");
+
+        Collector<Resident> dogs = new Collector<Resident>(Integer.MAX_VALUE);
+        kennel.dogs(2).subscribe(dogs);
+        check(dogs.await().items().stream().map(Resident::name).toList().equals(List.of("dog 0", "dog 1")), "A stream of interface references keeps each C++ object");
+
+        Collector<PolyGlueData> photos = new Collector<PolyGlueData>(Integer.MAX_VALUE);
+        kennel.photos(3).subscribe(photos);
+        check(photos.await().items().stream().map(photo -> photo.toByteArray().length).toList().equals(List.of(1, 2, 3)), "A stream of DataRef items shares each buffer");
     }
 
     // C++ reads and writes the bytes Java lends without a copy, keeps a shared reference, returns new storage and carries a DataRef inside a record.

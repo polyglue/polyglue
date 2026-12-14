@@ -339,9 +339,6 @@ class KotlinProfile:
                 if operation.async_contract and interface.implementable_in(self.language) and operation in interface.operations:
                     raise SemanticError("NATIVE_UNSUPPORTED", f"{language} cannot implement {interface.cpp_name}.{operation.cpp_name}, because returning a stream from an async operation in {language} is not implemented. Mark the interface with the language that implements it", span)
 
-                if operation.result.stream_element.captures_providers:
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"{language} streams of interface references, as {interface.cpp_name}.{operation.cpp_name} returns, are not implemented", span)
-
     # The stream types a JVM implementation returns, which each get an offer function that hands one item to the native stream.
     def produced_streams(self, plan: NativePlan) -> set[str]:
         return {operation.result.stream for interface in plan.interfaces if interface.implementable_in(self.language) for operation in interface.operations if operation.result.stream_element is not None}

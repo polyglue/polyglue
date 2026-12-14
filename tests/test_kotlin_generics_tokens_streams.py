@@ -71,6 +71,19 @@ def test_kotlin_collects_streams_as_flows(tmp_path):
     assert "suspend fun `later`(): kotlinx.coroutines.flow.Flow<kotlin.Int>" in (directory / "Shelter.kt").read_text(encoding="utf-8")
 
 
+# A reference item is retained before its event is cleared, so the flow adopts its own reference, and a Kotlin item is lent for the offer.
+def test_kotlin_streams_carry_interface_references(tmp_path):
+    source = "interface Probe { name(): string; } interface Sensor +cpp { static create(): Sensor; probes(): Stream<Probe>; } interface Feed +kotlin { probes(): Stream<Probe>; }"
+    output = tmp_path / "out"
+    module(tmp_path, source).generate("kotlin", output)
+    streams = (output / "kotlin/app/zoo/_polyglue-streams.kt").read_text(encoding="utf-8")
+    glue = (output / "zoo-kotlin.cpp").read_text(encoding="utf-8")
+
+    assert "ProbeBinding.read(words, 0, polyglue.support.PolyGlueExchange.caller())" in streams
+    assert "ProbeBinding.write(item, polyglueExchange).copyInto(words, 0)" in streams and "polyglueExchange.release()" in streams
+    assert "polyglue_provider_retain(taken.value, &retained)" in glue
+
+
 # A Kotlin implementation returns a Flow, which a pump offers to a new native stream one item at a time.
 def test_kotlin_implementations_produce_streams_from_flows(tmp_path):
     source = "record Visit { name: string; minutes: int32; } interface Walker +kotlin { visits(count: int32): Stream<Visit>; }"
@@ -85,13 +98,7 @@ def test_kotlin_implementations_produce_streams_from_flows(tmp_path):
     assert "Java_app_zoo_PolyGlueStreams_nativeOffer0" in glue and "return polyglue::jni::Values::statusWord(zoo_stream_visit_offer(token, value));" in glue
 
 
-@pytest.mark.parametrize(
-    ("source", "message"),
-    [
-        ("interface Sensor +kotlin { async later(): Stream<int32>; }", "Kotlin cannot implement Sensor.later, because returning a stream from an async operation in Kotlin is not implemented"),
-        ("interface Probe +cpp { name(): string; } interface Sensor +cpp { static create(): Sensor; probes(): Stream<Probe>; }", "Kotlin streams of interface references, as Sensor.probes returns, are not implemented"),
-    ],
-)
+@pytest.mark.parametrize(("source", "message"), [("interface Sensor +kotlin { async later(): Stream<int32>; }", "Kotlin cannot implement Sensor.later, because returning a stream from an async operation in Kotlin is not implemented")])
 def test_kotlin_rejects_streams_it_cannot_collect(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message):
         module(tmp_path, source).generate("kotlin", tmp_path / "out")
