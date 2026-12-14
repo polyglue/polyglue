@@ -1,12 +1,12 @@
 #include "cpp-bakery.hpp"
 
-#include "cpp-receipt.hpp"
-
 #include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
 #include <string>
 #include <utility>
+
+#include "cpp-receipt.hpp"
 
 std::shared_ptr<objc_tasks::Bakery> objc_tasks::Bakery::shared() {
     static const auto instance = Bakery::wrap(std::make_shared<fixture::CppBakery>());
@@ -146,6 +146,18 @@ int64_t CppBakery::stopEarly(std::shared_ptr<objc_tasks::Oven> oven) {
     }
 
     items.cancel();
+    return total;
+}
+
+// Reads the stream an async Objective-C operation completes with, once it arrives.
+int64_t CppBakery::batched() {
+    auto batches = polyglue::ServiceRegistry::get<objc_tasks::Batcher>()->batches(3).get().subscribe();
+    int64_t total = 0;
+
+    while (const auto batch = batches.next()) {
+        total += *batch;
+    }
+
     return total;
 }
 

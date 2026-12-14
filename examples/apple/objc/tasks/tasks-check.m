@@ -1,13 +1,20 @@
-#import "objc-taster.h"
 #import "objc-baker.h"
+#import "objc-batcher.h"
 #import "objc-oven.h"
+#import "objc-taster.h"
 
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
 
-#define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #__VA_ARGS__); abort(); } } while (0)
+#define CHECK(...)                                                                    \
+    do {                                                                              \
+        if (!(__VA_ARGS__)) {                                                         \
+            fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #__VA_ARGS__); \
+            abort();                                                                  \
+        }                                                                             \
+    } while (0)
 
 // Each completion arrives on a global queue, so the check waits for it with a semaphore.
 static void await(void (^start)(dispatch_semaphore_t done)) {
@@ -21,79 +28,85 @@ static void checkCompletions(TasksBakery *bakery) {
     __block int32_t count = 0;
     __block NSError *failure = nil;
     await(^(dispatch_semaphore_t done) {
-        [bakery count:order completion:^(int32_t result, NSError *error) {
+      [bakery count:order
+          completion:^(int32_t result, NSError *error) {
             count = result;
             failure = error;
             CHECK(![NSThread isMainThread]);
             dispatch_semaphore_signal(done);
-        }];
+          }];
     });
     CHECK(count == 6 && failure == nil);
 
     __block TasksOrder *repeated = nil;
     await(^(dispatch_semaphore_t done) {
-        [bakery repeat:order completion:^(TasksOrder *result, NSError *error) {
+      [bakery repeat:order
+          completion:^(TasksOrder *result, NSError *error) {
             repeated = result;
             failure = error;
             dispatch_semaphore_signal(done);
-        }];
+          }];
     });
     CHECK(failure == nil && [repeated.name isEqualToString:@"a!"] && repeated.size == 4);
 
     await(^(dispatch_semaphore_t done) {
-        [bakery resetWithCompletion:^(NSError *error) {
-            failure = error;
-            dispatch_semaphore_signal(done);
-        }];
+      [bakery resetWithCompletion:^(NSError *error) {
+        failure = error;
+        dispatch_semaphore_signal(done);
+      }];
     });
     CHECK(failure == nil);
 
     __block NSString *found = nil;
     await(^(dispatch_semaphore_t done) {
-        [bakery find:@"key" completion:^(NSString *result, NSError *error) {
+      [bakery find:@"key"
+          completion:^(NSString *result, NSError *error) {
             found = result;
             failure = error;
             dispatch_semaphore_signal(done);
-        }];
+          }];
     });
     CHECK(failure == nil && [found isEqualToString:@"found key"]);
 
     await(^(dispatch_semaphore_t done) {
-        [bakery find:@"none" completion:^(NSString *result, NSError *error) {
+      [bakery find:@"none"
+          completion:^(NSString *result, NSError *error) {
             found = result;
             failure = error;
             dispatch_semaphore_signal(done);
-        }];
+          }];
     });
     CHECK(failure == nil && found == nil);
 
     __block TasksReceipt *receipt = nil;
     await(^(dispatch_semaphore_t done) {
-        [bakery open:@"h" completion:^(TasksReceipt *result, NSError *error) {
+      [bakery open:@"h"
+          completion:^(TasksReceipt *result, NSError *error) {
             receipt = result;
             failure = error;
             dispatch_semaphore_signal(done);
-        }];
+          }];
     });
     NSError *error = nil;
     CHECK(failure == nil && [[receipt labelWithError:&error] isEqualToString:@"receipt h"]);
 
     __block BOOL flagged = YES;
     await(^(dispatch_semaphore_t done) {
-        [bakery flag:YES completion:^(BOOL result, NSError *error) {
+      [bakery flag:YES
+          completion:^(BOOL result, NSError *error) {
             flagged = result;
             failure = error;
             dispatch_semaphore_signal(done);
-        }];
+          }];
     });
     CHECK(failure == nil && !flagged);
 
     await(^(dispatch_semaphore_t done) {
-        [bakery refuseWithCompletion:^(int32_t result, NSError *error) {
-            count = result;
-            failure = error;
-            dispatch_semaphore_signal(done);
-        }];
+      [bakery refuseWithCompletion:^(int32_t result, NSError *error) {
+        count = result;
+        failure = error;
+        dispatch_semaphore_signal(done);
+      }];
     });
     CHECK(count == 0 && [failure.domain isEqualToString:PolyGlueObjcErrorDomain] && failure.code == PolyGlueStatusInvalidState);
     CHECK([failure.localizedDescription isEqualToString:@"The bakery is closed"]);
@@ -103,44 +116,59 @@ static void checkCallbacks(TasksBakery *bakery) {
     NSError *error = nil;
     NSMutableArray<NSString *> *reports = [NSMutableArray array];
     int32_t steps = 0;
-    CHECK([bakery progress:3 report:^BOOL(int32_t done, int32_t total, NSError **failure) {
-        (void)failure;
-        [reports addObject:[NSString stringWithFormat:@"%d/%d", done, total]];
-        return YES;
-    } result:&steps error:&error]);
-    CHECK(steps == 3 && [reports isEqualToArray:(@[@"1/3", @"2/3", @"3/3"])]);
+    CHECK([bakery progress:3
+                    report:^BOOL(int32_t done, int32_t total, NSError **failure) {
+                      (void)failure;
+                      [reports addObject:[NSString stringWithFormat:@"%d/%d", done, total]];
+                      return YES;
+                    }
+                    result:&steps
+                     error:&error]);
+    CHECK(steps == 3 && [reports isEqualToArray:(@[ @"1/3", @"2/3", @"3/3" ])]);
 
     __block int32_t fired = 0;
-    CHECK([bakery keep:^BOOL(int32_t done, int32_t total, NSError **failure) {
-        (void)failure;
-        fired = done * 1000 + total;
-        return YES;
-    } error:&error]);
+    CHECK([bakery
+         keep:^BOOL(int32_t done, int32_t total, NSError **failure) {
+           (void)failure;
+           fired = done * 1000 + total;
+           return YES;
+         }
+        error:&error]);
     int32_t done = 0;
     CHECK([bakery fire:5 result:&done error:&error] && done == 5 && fired == 5100);
 
     __block int32_t calls = 0;
     int32_t accepted = 0;
-    CHECK([bakery once:^BOOL(int32_t value, int32_t total, NSError **failure) {
-        (void)value;
-        (void)total;
-        (void)failure;
-        calls += 1;
-        return YES;
-    } result:&accepted error:&error]);
+    CHECK([bakery
+          once:^BOOL(int32_t value, int32_t total, NSError **failure) {
+            (void)value;
+            (void)total;
+            (void)failure;
+            calls += 1;
+            return YES;
+          }
+        result:&accepted
+         error:&error]);
     CHECK(accepted == 1 && calls == 1);
 
-    NSString *applied = [bakery apply:^NSString *(NSString *text, NSError **failure) {
-        (void)failure;
-        return text.uppercaseString;
-    } text:@"olá" error:&error];
+    NSString *applied = [bakery
+        apply:^NSString *(NSString *text, NSError **failure) {
+          (void)failure;
+          return text.uppercaseString;
+        }
+         text:@"olá"
+        error:&error];
     CHECK([applied isEqualToString:@"OLÁ|"]);
     error = nil;
-    CHECK([bakery apply:^NSString *(NSString *text, NSError **failure) {
-        (void)text;
-        *failure = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:PolyGlueStatusInvalidState userInfo:nil];
-        return nil;
-    } text:@"x" error:&error] == nil && error.code == PolyGlueStatusInvalidState);
+    CHECK([bakery
+              apply:^NSString *(NSString *text, NSError **failure) {
+                (void)text;
+                *failure = [NSError errorWithDomain:PolyGlueObjcErrorDomain code:PolyGlueStatusInvalidState userInfo:nil];
+                return nil;
+              }
+               text:@"x"
+              error:&error] == nil &&
+          error.code == PolyGlueStatusInvalidState);
 
     ObjcTaster *taster = [[ObjcTaster alloc] init];
     int32_t visited = 0;
@@ -155,11 +183,11 @@ static id next(PolyGlueObjcStream *stream, NSError **error) {
     __block id item = nil;
     __block NSError *failure = nil;
     await(^(dispatch_semaphore_t done) {
-        [stream nextWithCompletion:^(id value, NSError *nextError) {
-            item = value;
-            failure = nextError;
-            dispatch_semaphore_signal(done);
-        }];
+      [stream nextWithCompletion:^(id value, NSError *nextError) {
+        item = value;
+        failure = nextError;
+        dispatch_semaphore_signal(done);
+      }];
     });
     *error = failure;
     return item;
@@ -206,11 +234,12 @@ static void checkStreams(TasksBakery *bakery) {
 
     __block PolyGlueObjcStream<NSString *> *batch = nil;
     await(^(dispatch_semaphore_t done) {
-        [bakery batch:2 completion:^(PolyGlueObjcStream<NSString *> *result, NSError *batchError) {
+      [bakery batch:2
+          completion:^(PolyGlueObjcStream<NSString *> *result, NSError *batchError) {
             batch = result;
             CHECK(batchError == nil);
             dispatch_semaphore_signal(done);
-        }];
+          }];
     });
     CHECK([next(batch, &error) isEqualToString:@"batch 0"] && [next(batch, &error) isEqualToString:@"batch 1"] && next(batch, &error) == nil && error == nil);
 
@@ -252,6 +281,11 @@ int main(void) {
         checkCallbacks(bakery);
         checkStreams(bakery);
         checkProducedStreams(bakery);
+
+        CHECK([TasksBatcherService set:[[ObjcBatcher alloc] init] error:&error]);
+        int64_t batched = 0;
+        CHECK([bakery batchedWithResult:&batched error:&error] && batched == 600);
+        CHECK([TasksBatcherService clearWithError:&error]);
 
         CHECK([TasksBakerService set:[[ObjcBaker alloc] init] error:&error]);
         int32_t served = 0;

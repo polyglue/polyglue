@@ -1,10 +1,9 @@
 #ifndef OBJC_TASKS_CPP_BAKERY_HPP
 #define OBJC_TASKS_CPP_BAKERY_HPP
 
-#include <objc-tasks.hpp>
-
 #include <atomic>
 #include <mutex>
+#include <objc-tasks.hpp>
 #include <optional>
 #include <string>
 #include <thread>
@@ -49,6 +48,7 @@ class CppBakery final : public objc_tasks::Bakery::Provider {
     std::string named(std::shared_ptr<objc_tasks::Oven> oven) override;
     int32_t spoiled(std::shared_ptr<objc_tasks::Oven> oven) override;
     int64_t stopEarly(std::shared_ptr<objc_tasks::Oven> oven) override;
+    int64_t batched() override;
 
    private:
     std::mutex storedLock;

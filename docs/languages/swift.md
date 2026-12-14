@@ -761,7 +761,6 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - Interfaces inside the values of async operations, and overloads across inheritance
 - Generic records owned by another module
-- Swift implementations of async methods that return a stream
 - Swift implementations and closures that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`
 - Async `static` operations, `WeakRef` and `private` declarations
 

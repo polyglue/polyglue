@@ -183,6 +183,11 @@
                         ::polyglue::abi::Token owner{};
                         const auto read = lent == nil ? polyglue::ObjcBridge::asyncFailure(lendError) : [lent readOwner:&owner];
                         (void)(read == ::polyglue::Status::Ok ? {{ operation.async_prefix }}_complete(run.completion, owner) : {{ operation.async_prefix }}_fail(run.completion, read));
+{% elif result.stream %}
+                        // The completion adopts the source on every path, so a stream the caller never takes is released and its pump stops.
+                        ::polyglue::abi::Token source{};
+                        const auto pumped = [PolyGlueObjcStreamPump pump:result offer:&polyglue::ObjcStreamWriter<{{ result.stream }}_event>::offer source:&source];
+                        (void)(pumped == ::polyglue::Status::Ok ? {{ operation.async_prefix }}_complete(run.completion, source) : {{ operation.async_prefix }}_fail(run.completion, pumped));
 {% else %}
                         ::polyglue::abi::Status status = ::polyglue::Status::ProviderFailed;
 

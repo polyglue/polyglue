@@ -910,6 +910,31 @@ interface Oven +objc {
 }
 ```
 
+An async operation passes the stream to its completion block, which can run later on any queue. The `Batcher` of the `tasks` example completes on a global queue, and C++ reads the batches through the service slot.
+
+📄 **IDL · Describe a Batcher That Completes With a Stream**
+
+```idl
+interface Batcher +objc {
+    async batches(count: int32): Stream<int64>;
+}
+```
+
+🅾️ **Objective-C · Complete With the Batches**
+
+```objc
+- (void)batches:(int32_t)count completion:(void (^)(PolyGlueObjcStream<NSNumber *> *, NSError *))completion {
+    __block int64_t next = 1;
+
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        completion([PolyGlueObjcStream streamWithProducer:^(void (^deliver)(NSNumber *, NSError *)) {
+            const int64_t batch = next++;
+            deliver(batch <= count ? @(batch * 100) : nil, nil);
+        }], nil);
+    });
+}
+```
+
 ### Interfaces
 
 An interface without markers, or one marked `+objc`, becomes a protocol that you implement, plus a service class that sets and gets it. An interface Objective-C does not implement becomes a class you call, as in [Create and call C++ objects](#create-and-call-c-objects).
@@ -1107,7 +1132,6 @@ The `objc` target rejects these IDL features today.
 - Lists, sets and map keys of dates, timestamps and durations.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
-- Objective-C implementations of operations that return a stream.
 - Objective-C implementations and blocks that receive `DataView`, `MutableDataView` or `DataRef`, and optionals, results and collections that hold a `DataRef`.
 - Async static operations.
 - `WeakRef`.
