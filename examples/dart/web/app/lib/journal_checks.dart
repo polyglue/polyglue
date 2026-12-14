@@ -68,6 +68,11 @@ Future<void> verifyJournal() async {
   check(visit.day == PolyGlueDate(2024, 2, 29) && visit.start.microsecondsSinceEpoch == BigInt.parse('-62135596799000000') && visit.length.nanoseconds == BigInt.parse('9223372036854775807'), 'Dates, timestamps and durations cross exactly');
   check(visit.id.toString() == 'ffffffff-ffff-ffff-ffff-ffffffffffff', 'Uuid values cross as canonical text');
   check(visit.tags.length == 2 && visit.stops.length == 2 && visit.stops.last == 2, 'Records carry sets and lists');
+  final booked = journal.book(PolyGlueDate(2025, 1, 2), Result.success(BigInt.from(-5)));
+  final refused = journal.book(PolyGlueDate(2025, 1, 2), Result.failure('loud'));
+  check(booked.isSuccess && booked.value.single.day == PolyGlueDate(2025, 1, 2) && booked.value.single.start.microsecondsSinceEpoch == BigInt.from(-5), 'Results carry a success value both ways');
+  check(!refused.isSuccess && refused.error == Tone.Loud, 'Results carry an error both ways');
+  check(journal.confirm(true).isSuccess && journal.confirm(false).error == 'not ready', 'Results without a value cross');
   final scales = journal.scales();
   check(scales.length == 2 && scales[0] == BigInt.parse('18446744073709551615') && scales[1] == BigInt.zero, 'An unsigned 64-bit array stays exact');
 

@@ -9,6 +9,8 @@
 #include <memory>
 #include <optional>
 #include <polyglue/bool-array.hpp>
+#include <polyglue/result.hpp>
+#include <polyglue/time.hpp>
 #include <polyglue/uuid.hpp>
 #include <set>
 #include <string>
@@ -81,6 +83,24 @@ class CppJournal final : public Journal {
         visit.id = polyglue::Uuid(bytes);
         visit.stops.push_back(static_cast<int32_t>(visit.tags.size()));
         return visit;
+    }
+
+    polyglue::Result<std::vector<Visit>, Tone> book(std::chrono::year_month_day day, polyglue::Result<int64_t, std::string> ticket) override {
+        if (!ticket.isSuccess()) {
+            return polyglue::Result<std::vector<Visit>, Tone>::failure(ticket.error() == "loud" ? Tone::Loud : Tone::Plain);
+        }
+
+        const auto start = polyglue::Timestamp{std::chrono::microseconds{ticket.value()}};
+        Visit visit{polyglue::Uuid{}, day, start, std::chrono::nanoseconds{0}, {}, {}};
+        return polyglue::Result<std::vector<Visit>, Tone>::success({visit});
+    }
+
+    polyglue::Result<void, std::string> confirm(bool ready) override {
+        if (!ready) {
+            return polyglue::Result<void, std::string>::failure("not ready");
+        }
+
+        return polyglue::Result<void, std::string>::success();
     }
 
     std::map<std::string, std::set<int64_t>> index(std::set<std::string> tags, std::map<std::string, int64_t> counts, std::map<int32_t, std::vector<Tone>> shelves) override {

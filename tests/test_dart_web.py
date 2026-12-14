@@ -30,7 +30,6 @@ def test_the_package_entry_picks_the_web_files_through_conditional_exports(tmp_p
     assert "export 'package:polyglue_support/dart_attachment.dart' if (dart.library.js_interop) 'package:polyglue_support/web_platform.dart';" in barrel
     assert "export 'src/journal_entry.dart' if (dart.library.js_interop) 'src/web/journal_entry.dart' show Entry;" in barrel
     assert "export 'src/journal_tone.dart';" in barrel
-    assert "result.dart" not in barrel
     assert "dart:ffi" not in record + journal + reader + bindings
     assert "import '../journal_tone.dart';" in record
     assert "bridge.construct('Entry', [value.title.toJS, bridge.bigint(value.count), bridge.bigint(value.total), value.ratio.toJS, value.data.toJS, value.tone.rawValue.toJS, value.marks.bits.toJS, bridge.options({ 'note': switch (value.note) { final present1? => present1.toJS, null => null } })]);" in record
@@ -110,6 +109,18 @@ def test_web_dates_times_and_record_collections_use_only_web_support(tmp_path):
     start = "PolyGlueTimestamp.fromMicrosecondsSinceEpoch(bridge.dartBigInt(bridge.field(value, 'start')))"
     assert f"{day}, {start}, PolyGlueDuration.fromNanoseconds(bridge.dartBigInt(bridge.field(value, 'length')))" in visit
     assert "value.id.toString().toJS" in visit and "PolyGlueUuid.parse((bridge.field(value, 'id') as JSString).toDart)" in visit
+
+
+def test_web_results_cross_as_ok_objects(tmp_path):
+    source = "interface Desk +cpp { static make(): Desk; book(ticket: Result<int32, string>): Result<void, date>; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    desk = (tmp_path / "dart/dart/lib/src/web/demo_desk.dart").read_text(encoding="utf-8")
+    barrel = (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
+
+    assert "import 'package:polyglue_support/polyglue_date.dart';" in desk and "import 'package:polyglue_support/void_result.dart';" in desk
+    assert "switch (ticket) { final outcome1 when outcome1.isSuccess => bridge.options({'ok': true.toJS, 'value': outcome1.value.toJS}), final outcome1 => bridge.options({'ok': false.toJS, 'error': outcome1.error.toJS}) }" in desk
+    assert "final outcome1 when (bridge.field(outcome1, 'ok') as JSBoolean).toDart => VoidResult<PolyGlueDate>.success(), final outcome1 => VoidResult<PolyGlueDate>.failure(" in desk
+    assert "export 'package:polyglue_support/result.dart';" in barrel
 
 
 @pytest.mark.parametrize(

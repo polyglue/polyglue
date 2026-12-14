@@ -60,6 +60,10 @@ interface Journal +cpp {
     index(tags: set<string>, counts: map<string, int64>, shelves: map<int32, list<Tone>>): map<string, set<int64>>;
     /// Moves a visit one day, one second and one minute later, gives it the next identity and adds a stop.
     postpone(visit: Visit): Visit;
+    /// Books a visit on a day, or names the reason a ticket or day is refused.
+    book(day: date, ticket: Result<int64, string>): Result<list<Visit>, Tone>;
+    /// Confirms a booking, or fails with a reason.
+    confirm(ready: bool): Result<void, string>;
 }
 
 /// Counts entries asynchronously. The page creates one with create(), or reaches the one shared archive with shared().

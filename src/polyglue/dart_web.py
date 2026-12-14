@@ -14,7 +14,7 @@ from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
 # The value kinds Dart Web does not carry yet, with the name its diagnostic uses.
-UNSUPPORTED = (("result_arguments", "Result"), ("variant", "variants"), ("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
+UNSUPPORTED = (("variant", "variants"), ("callback", "callbacks"), ("stream", "streams"), ("buffer", "buffers"), ("cancellation", "cancellation tokens"), ("weak_target", "weak references"))
 
 
 class DartWebProfile:
@@ -94,11 +94,11 @@ class DartWebProfile:
     def sequence(native_type: NativeType) -> bool:
         return native_type.identity[0] == "list" or native_type.list_element is not None or native_type.record_element is not None
 
-    # The types a collection holds: the element of a list or array, the key of a set, and the key and value of a map.
+    # The types a value holds: the element of a list or array, the key of a set, the key and value of a map, and the success and error of a Result.
     @staticmethod
     def children(native_type: NativeType) -> list[NativeType]:
         element = DartWebProfile.element(native_type)
-        return [child for child in (element, native_type.set_key, native_type.map_value) if child is not None]
+        return [child for child in (element, native_type.set_key, native_type.map_value, *native_type.result_arguments) if child is not None and child.c_name != "void"]
 
     # Every value a type holds, so the declarations of nested records and enums are imported.
     @staticmethod
@@ -179,6 +179,13 @@ class DartWebProfile:
             present = f"present{depth + 1}"
             return f"switch ({value}) {{ final {present}? => {self.to_js(native_type.optional_payload, present, depth + 1)}, null => null }}"
 
+        # A Result is the JavaScript object { ok: true, value } or { ok: false, error }, with no value when it succeeds with nothing.
+        if native_type.result_arguments:
+            success, failure = native_type.result_arguments
+            outcome = f"outcome{depth + 1}"
+            value_entry = "" if success.c_name == "void" else f", 'value': {self.to_js(success, outcome + '.value', depth + 1)}"
+            return f"switch ({value}) {{ final {outcome} when {outcome}.isSuccess => bridge.options({{'ok': true.toJS{value_entry}}}), final {outcome} => bridge.options({{'ok': false.toJS, 'error': {self.to_js(failure, outcome + '.error', depth + 1)}}}) }}"
+
         if native_type.map_value is not None and native_type.set_key is not None:
             entry = f"entry{depth + 1}"
             return f"bridge.map(<JSAny?>[for (final {entry} in {value}.entries) ...[{self.to_js(native_type.set_key, entry + '.key', depth + 1)}, {self.to_js(native_type.map_value, entry + '.value', depth + 1)}]].toJS)"
@@ -234,6 +241,15 @@ class DartWebProfile:
     def from_js(self, native_type: NativeType, value: str, depth: int = 0) -> str:
         if native_type.optional_payload is not None:
             return f"{value} == null ? null : {self.from_js(native_type.optional_payload, value, depth)}"
+
+        if native_type.result_arguments:
+            success, failure = native_type.result_arguments
+            outcome = f"outcome{depth + 1}"
+            result = self.profile.type(native_type)
+            payload = f"bridge.field({outcome}, 'value')"
+            error = f"bridge.field({outcome}, 'error')"
+            succeeded = f"{result}.success()" if success.c_name == "void" else f"{result}.success({self.from_js(success, payload, depth + 1)})"
+            return f"switch ({value} as JSObject) {{ final {outcome} when (bridge.field({outcome}, 'ok') as JSBoolean).toDart => {succeeded}, final {outcome} => {result}.failure({self.from_js(failure, error, depth + 1)}) }}"
 
         if native_type.map_value is not None and native_type.set_key is not None:
             key = f"key{depth + 1}"
