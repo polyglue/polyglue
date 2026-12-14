@@ -72,7 +72,8 @@ final class DartRetoucher implements Retoucher {
   @override
   Map<String, PolyGlueData> shelve(Map<String, PolyGlueData> album) {
     kept.add(album['dusk']!);
-    return {'dawn': album['dawn']!, 'noon': PolyGlueData.copyOf(Uint8List.fromList([7]))};
+    final noon = PolyGlueData.copyOf(Uint8List.fromList([7]));
+    return {'dawn': album['dawn']!, 'noon': noon};
   }
 }
 
@@ -143,7 +144,8 @@ Future<void> main() async {
     final pinned = retoucher.pinned;
     check(pinned != null && same(pinned.toBytes(), [11, 12, 13]), 'A Dart implementation keeps a DataRef after its call');
     check(Darkroom.frame(retoucher) == 'dawn framed:67|321|6|dawn:5|noon:7', 'A Dart implementation receives and returns a DataRef inside a record, a list, an optional, a result and a map');
-    check(retoucher.kept.length == 5 && same(retoucher.kept[4].toBytes(), [6]) && same(retoucher.kept[0].toBytes(), [5, 6]) && same(retoucher.kept[1].toBytes(), [1]) && same(retoucher.kept[2].toBytes(), [2]) && same(retoucher.kept[3].toBytes(), [3]), 'A Dart implementation keeps a DataRef from other values after the call');
+    final keptBytes = retoucher.kept.map((data) => data.toBytes()).toList();
+    check(keptBytes.length == 5 && same(keptBytes[0], [5, 6]) && same(keptBytes[1], [1]) && same(keptBytes[2], [2]) && same(keptBytes[3], [3]) && same(keptBytes[4], [6]), 'A Dart implementation keeps a DataRef from other values after the call');
     final album = darkroom.albumOf(PolyGlueData.copyOf(Uint8List.fromList([3])));
     check(album.length == 1 && same(album['photo']!.toBytes(), [3]), 'A Dart caller receives a DataRef inside a map');
     final picked = darkroom.pick(PolyGlueData.copyOf(Uint8List.fromList([4])));
