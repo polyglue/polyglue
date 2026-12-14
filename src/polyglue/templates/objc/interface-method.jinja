@@ -20,7 +20,7 @@
 {%- set parts = profile.selector_parts(operation) -%}
 [provider
 {%- for arg in operation.arguments %}
- {{ parts[loop.index0] }}:{{ to_objc(arg.type, "arg" ~ loop.index, profile) }}
+ {{ parts[loop.index0] }}:{% if arg.type.buffer == "mutable" %}buffer{{ loop.index }}{% else %}{{ to_objc(arg.type, "arg" ~ loop.index, profile) }}{% endif %}
 {%- endfor %}
 {%- if profile.returns_value(operation) %}
  {{ parts[operation.arguments | length] }}:&value

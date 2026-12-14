@@ -2,8 +2,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <optional>
+#include <polyglue/data-ref.hpp>
+#include <span>
 #include <string>
 #include <utility>
 #include <variant>
@@ -164,6 +167,23 @@ std::string CppTimeline::settle(::polyglue::Result<void, Point> done) {
 
 Verdict CppTimeline::ask(std::shared_ptr<Guest> guest, Verdict verdict) {
     return guest->judge(std::move(verdict), ::polyglue::Result<void, Point>::failure(Point{7.0, 1.0}));
+}
+
+// Lends an Objective-C retoucher views of a photo, pins a shared photo with it and reads the photo it prints, so buffers reach an Objective-C implementation and come back.
+std::string CppTimeline::retouch(std::shared_ptr<Retoucher> retoucher) {
+    std::vector<std::uint8_t> photo{1, 2, 3};
+    const auto measured = retoucher->measure(photo);
+    retoucher->brighten(photo);
+    retoucher->pin(::polyglue::DataRef::copy(photo));
+    std::string printed;
+    // clang-format off
+    retoucher->print(2).read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            printed += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return std::to_string(measured) + ":" + std::to_string(photo[0]) + std::to_string(photo[1]) + std::to_string(photo[2]) + ":" + printed;
 }
 
 }  // namespace objc_timeline::fixture

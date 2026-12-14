@@ -1,4 +1,5 @@
 #import "objc-timeline-guest.h"
+#import "objc-timeline-retoucher.h"
 #import "timeline-tags.h"
 
 #include <stdint.h>
@@ -168,6 +169,12 @@ static void checkVerdicts(TimelineTimeline *timeline) {
 
     TimelineVerdict *asked = [timeline ask:[ObjcTimelineGuest new] verdict:verdict error:&error];
     CHECK(error == nil && [asked.points isEqual:verdict.points] && [asked.history isEqualToArray:history] && [asked.pending isEqual:[TimelineVoidPointResult failureWithError:[[TimelinePoint alloc] initWithX:7 y:1]]]);
+
+    // An Objective-C implementation reads and writes the views C++ lends it, keeps the DataRef it pins and hands C++ a DataRef.
+    ObjcTimelineRetoucher *retoucher = [ObjcTimelineRetoucher new];
+    CHECK([[timeline retouch:retoucher error:&error] isEqualToString:@"6:111213:78"]);
+    const uint8_t brightened[] = {11, 12, 13};
+    CHECK([[retoucher.pinned bytesWithError:&error] isEqualToData:[NSData dataWithBytes:brightened length:sizeof(brightened)]]);
 
     // A history element of the wrong class fails at the boundary instead of being read as a result.
     TimelineVerdict *wrong = [[TimelineVerdict alloc] initWithPoints:verdict.points note:verdict.note history:(NSArray<TimelineInt32MoodResult *> *)@[corner] pending:nil];

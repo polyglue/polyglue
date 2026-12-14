@@ -28,6 +28,7 @@ class CppTimeline final : public Timeline {
     std::optional<::polyglue::Result<int32_t, Mood>> pick(std::optional<::polyglue::Result<int32_t, Mood>> score) override;
     std::string settle(::polyglue::Result<void, Point> done) override;
     Verdict ask(std::shared_ptr<Guest> guest, Verdict verdict) override;
+    std::string retouch(std::shared_ptr<Retoucher> retoucher) override;
 };
 
 }  // namespace objc_timeline::fixture

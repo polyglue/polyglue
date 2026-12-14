@@ -83,12 +83,12 @@ class ObjcProfile:
         data_types = {"ObjcData"} if plan.uses_buffers else set()
         self.import_types = IMPORT_TYPES | time_types | cancellation_types | service_types | data_types
 
-        # Objective-C passes buffers to native code. Receiving a borrowed view in an Objective-C implementation needs a revocable view, which is not implemented yet, and collections of owners are not either.
+        # A synchronous Objective-C implementation receives a view as its own NSData and a DataRef as a retained PolyGlueObjcData. A block or async implementation that receives buffers is not implemented, and collections of owners are not either.
         for interface in plan.interfaces:
-            buffered = any(item.buffer or item.captures_buffers for operation in interface.operations for item in (operation.result, *(argument.type for argument in operation.arguments)))
+            buffered = [operation for operation in interface.operations if any(item.buffer or item.captures_buffers for item in (operation.result, *(argument.type for argument in operation.arguments)))]
 
-            if buffered and (interface.callback or interface.cpp_name not in self.call_only):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
+            if buffered and (interface.callback or (interface.cpp_name not in self.call_only and any(operation.async_contract for operation in buffered))):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Objective-C blocks and async implementations of operations with buffers are not implemented: {interface.cpp_name}", span)
 
         if any(value.captures_buffers for value in (*plan.optionals, *plan.record_lists, *plan.keyed, *plan.results, *plan.lists)):
             raise SemanticError("NATIVE_UNSUPPORTED", "Objective-C optionals, results and collections that hold a DataRef are not implemented", span)

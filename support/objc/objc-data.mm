@@ -1,5 +1,7 @@
 #import <polyglue/objc-bridge-private.h>
 #import <polyglue/objc-data-private.h>
+#include <cstring>
+#include <polyglue/runtime-error.hpp>
 #include <polyglue/service.h>
 
 @implementation PolyGlueObjcData {
@@ -99,6 +101,32 @@ PolyGlueObjcData* ObjcData::retain(abi::Token token) {
     }
 
     return [[PolyGlueObjcData alloc] initTakingToken:retained];
+}
+
+NSData* ObjcData::copy(abi::BytesView view) {
+    if (view.size != 0 && view.data == nullptr) {
+        throw RuntimeError(Status::InvalidArgument);
+    }
+
+    return [NSData dataWithBytes:view.data length:static_cast<NSUInteger>(view.size)];
+}
+
+NSMutableData* ObjcData::copy(abi::MutableBytesView view) {
+    if (view.size != 0 && view.data == nullptr) {
+        throw RuntimeError(Status::InvalidArgument);
+    }
+
+    return [NSMutableData dataWithBytes:view.data length:static_cast<NSUInteger>(view.size)];
+}
+
+void ObjcData::writeBack(NSData* value, abi::MutableBytesView view) {
+    if (value.length != view.size) {
+        throw RuntimeError(Status::InvalidArgument);
+    }
+
+    if (value.length != 0) {
+        std::memcpy(view.data, value.bytes, value.length);
+    }
 }
 
 PolyGlueObjcData* ObjcData::adopt(abi::Token token) {

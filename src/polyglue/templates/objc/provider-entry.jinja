@@ -11,6 +11,12 @@
     }
 
 {% endmacro %}
+{% macro write_back(operation) %}
+{% for arg in operation.arguments if arg.type.buffer == "mutable" %}
+
+                    polyglue::ObjcData::writeBack(buffer{{ operation.arguments.index(arg) + 1 }}, arg{{ operation.arguments.index(arg) + 1 }});
+{% endfor %}
+{% endmacro %}
 {% macro sync_entry(operation, profile, provider_type, call, label, guard="", available="") %}
 {% set name = ("provide_" ~ operation.function) | camel %}
 {% set parameters %}void *cookie{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}{% if operation.result.owned_name %}, {{ operation.function }}_submit submit, void *resultCookie{% elif operation.result.c_name != "void" %}, {{ operation.result.c_name | cpp_abi }} *result{% endif %}, ::polyglue::abi::ErrorDetails **details{% endset %}
@@ -23,13 +29,17 @@
                 @try {
                     {{ provider_type }} provider = (__bridge {{ provider_type }})cookie;
                     NSError *error = nil;
+{% for arg in operation.arguments if arg.type.buffer == "mutable" %}
+                    // The implementation edits its own copy of the lent bytes, which goes back into the caller's view when it returns.
+                    NSMutableData *buffer{{ operation.arguments.index(arg) + 1 }} = polyglue::ObjcData::copy(arg{{ operation.arguments.index(arg) + 1 }});
+{% endfor %}
 {% if operation.result.optional_payload %}
                     {{ profile.type(operation.result) }}value = nil;
 
                     if (!{{ call }}) {
                         return polyglue::ObjcBridge::providerFailure(error, details, "{{ label }}");
                     }
-
+{{ write_back(operation) }}
                     polyglue::ObjcValues capture(::polyglue::Status::InvalidDescriptor);
                     return submit(resultCookie, {{ from_objc(operation.result, "value") }});
 {% elif profile.returns_object(operation.result) %}
@@ -38,7 +48,7 @@
                     if (value == nil) {
                         return polyglue::ObjcBridge::providerFailure(error, details, "{{ label }}");
                     }
-
+{{ write_back(operation) }}
 {% if operation.result.interface %}
                     // The lent owner stays alive until the caller has retained the result during submit.
                     PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<{{ operation.result.interface }}_table>::lend(value, &error);
@@ -85,7 +95,7 @@
                     if (!{{ call }}) {
                         return polyglue::ObjcBridge::providerFailure(error, details, "{{ label }}");
                     }
-{% if operation.result.c_name != "void" %}
+{{ write_back(operation) }}{% if operation.result.c_name != "void" %}
 
                     *result = {% if operation.result.boolean %}value ? 1 : 0{% else %}{{ nominal_cast(operation.result, "value", operation.result.c_name) }}{% endif %};
 {% endif %}

@@ -87,6 +87,15 @@ interface Timeline +cpp {
     pick(score: optional<Result<int32, Mood>>): optional<Result<int32, Mood>>;
     settle(done: Result<void, Point>): string;
     ask(guest: Guest, verdict: Verdict): Verdict;
+    retouch(retoucher: Retoucher): string;
+}
+
+/// An Objective-C retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
+interface Retoucher +objc {
+    measure(photo: DataView): uint32;
+    brighten(photo: MutableDataView): void;
+    pin(photo: DataRef): void;
+    print(size: int32): DataRef;
 }
 
 interface Guest +cpp +objc {
