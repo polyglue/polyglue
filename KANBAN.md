@@ -3609,6 +3609,7 @@ Map views and DataRef to the host representations in section 12. Depends on [KB-
 - **Priority:** medium
 - **Complexity:** 5
 - **Progress:** The Kotlin package defaults to the Java package plus `.kotlin` when both targets are declared. The two targets do not share one model owner yet, and both runtimes use the same `polyglue.support` class names, so one app cannot load both.
+- **Decision:** 2026-12-15: The owner asked for the approach established tools use. Square Wire generates Java or Kotlin against one `wire-runtime`, and protobuf-kotlin and grpc-kotlin are Kotlin layers over the Java runtime, so no tool ships two JVM runtimes with the same class names. PolyGlue keeps one JVM runtime, the Java one in `polyglue.support`, which Java apps use with no Kotlin dependency. The Kotlin-only parts, coroutines and Flow, move to `polyglue.support.kotlin`, and generated Kotlin uses the shared `PolyGlueData`, `PolyGlueWeakRef`, `CancellationToken`, errors and `ServiceRegistry`. One app can then hold Java and Kotlin modules, values cross between them, and one set of JNI exports serves both.
 
 #### Description
 
