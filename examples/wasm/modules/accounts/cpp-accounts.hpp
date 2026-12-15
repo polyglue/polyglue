@@ -34,6 +34,10 @@ class CppAccounts final : public Accounts {
         return {score.value, score.visits + 1};
     }
 
+    domain::Tally<Account> recount(domain::Tally<Account> tally) override {
+        return {tally.value, tally.visits + 1};
+    }
+
    private:
     std::shared_ptr<domain::Clock> storedClock = std::make_shared<CppClock>();
 };

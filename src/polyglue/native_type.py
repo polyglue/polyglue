@@ -38,6 +38,8 @@ class NativeType:
     instance: str = ""
     # The concrete arguments of a generic instance, so a target without C++ templates can name the instance from them.
     generic_arguments: "tuple[NativeType, ...]" = ()
+    # The module that defines the generic record of an instance, whose C++ namespace holds the template the instance specializes.
+    generic_module: tuple[str, ...] = ()
 
     # A stream codec is a private C++ type, named from the stream identity so that public stream types never show C names.
     @property

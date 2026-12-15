@@ -312,6 +312,10 @@ framing::Tally<int32_t> atelier::Studio::visit(framing::Tally<int32_t> score) {
     return {score.value, score.visits + 1};
 }
 
+framing::Tally<atelier::Point> atelier::Studio::recount(framing::Tally<atelier::Point> tally) {
+    return {tally.value, tally.visits + 1};
+}
+
 std::vector<framing::Mat> atelier::Studio::mats(std::vector<framing::Tone> tones) {
     std::vector<framing::Mat> mats;
 

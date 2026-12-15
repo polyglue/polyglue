@@ -882,7 +882,6 @@ let tinted = try timeline.tint { photo, shade in
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - Interfaces inside the values of async operations, and overloads across inheritance
-- Instances a module creates from a generic record of another module
 - `WeakRef` and `private` declarations
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
 - Inheriting an interface with async operations or an interface of another module

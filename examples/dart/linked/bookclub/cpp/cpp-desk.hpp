@@ -47,6 +47,10 @@ class CppDesk final : public Desk {
     app::shelf::Count<int32_t> visit(app::shelf::Count<int32_t> score) override {
         return {score.value, score.visits + 1};
     }
+
+    app::shelf::Count<Loan> recount(app::shelf::Count<Loan> loans) override {
+        return {loans.value, loans.visits + 1};
+    }
 };
 
 }  // namespace app::bookclub

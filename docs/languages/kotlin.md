@@ -699,7 +699,7 @@ Dog.cast(resident)?.bark(2)
 
 ### Generic records
 
-Each concrete instance of a generic record is its own Kotlin class, named after it like the C name, such as `PageVisit` for `Page<Visit>` and `PageString` for `Page<string>`. A `specialize Page<Visit> as VisitPage;` adds `typealias VisitPage = PageVisit`. An importing module uses the instances its dependency owns. An instance a module creates from a generic record of another module is not available yet.
+Each concrete instance of a generic record is its own Kotlin class, named after it like the C name, such as `PageVisit` for `Page<Visit>` and `PageString` for `Page<string>`. A `specialize Page<Visit> as VisitPage;` adds `typealias VisitPage = PageVisit`. An importing module uses the instances its dependency owns, and it can create its own instances of the dependency's generic record, such as `TallyPortion` for `Tally<Portion>`.
 
 ### Cancellation tokens
 
@@ -858,7 +858,6 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list
 - Lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
-- Instances of a generic record defined in another module
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
 - `WeakRef` and `private` declarations
 

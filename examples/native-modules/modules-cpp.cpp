@@ -29,6 +29,7 @@ class Users final : public repository::Users {
     app::domain::Role save(repository::Account account) override { return account.owner.active ? app::domain::Role::Admin : app::domain::Role::Member; }
     std::shared_ptr<app::domain::Clock> clock() override { return storedClock; }
     app::domain::Tally<int32_t> visit(app::domain::Tally<int32_t> score) override { return {score.value, score.visits + 1}; }
+    app::domain::Tally<repository::Account> recount(app::domain::Tally<repository::Account> tally) override { return {tally.value, tally.visits + 1}; }
 
     // A stream of another module's record type ends at once.
     Updates updates() override {
@@ -58,6 +59,9 @@ int main() {
         // The domain module owns the generic instance, and its specialize name is the same type.
         const app::domain::Score counted = users->visit({80, 2});
         CHECK(counted.value == 80 && counted.visits == 3);
+        // The repository module creates this instance from the domain module's generic record.
+        const app::domain::Tally<repository::Account> recounted = users->recount({{user, app::domain::Role::Member}, 4});
+        CHECK(recounted.visits == 5 && recounted.value.owner.name == "Bo");
         auto updates = users->updates().subscribe();
         updates.request(1);
         CHECK(!updates.next());

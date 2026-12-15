@@ -23,4 +23,6 @@ interface Desk +cpp {
     tally(counts: list<Tally<int32>>): Tally<int32>;
     /// Counts one more visit of a score the shelf module owns.
     visit(score: Count<int32>): Count<int32>;
+    /// Counts one more loan, an instance this module creates from the shelf module's generic record.
+    recount(loans: Count<Loan>): Count<Loan>;
 }

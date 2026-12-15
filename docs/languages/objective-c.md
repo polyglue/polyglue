@@ -1275,7 +1275,7 @@ NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *ph
 The `objc` target rejects these IDL features today.
 
 - Variant payloads with callbacks or buffers, and interfaces inside a `Result`, a map or a nested list.
-- Inheriting an interface with async operations or from another module, and instances a module creates from a generic record of another module.
+- Inheriting an interface with async operations or from another module.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
 - `WeakRef`.

@@ -1123,7 +1123,6 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - A stream item that holds a `DataRef` inside a record. No target generates it yet.
-- Generic records defined in another module. No target generates them yet.
 - Inheritance of interfaces with async operations, and inheriting an interface of another module. No target generates them yet.
 - A cancellable-start companion for a promise without a declared `CancellationToken`.
 - `WeakRef`.

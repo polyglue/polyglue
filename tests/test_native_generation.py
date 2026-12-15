@@ -1344,7 +1344,7 @@ def test_generic_records_lower_concrete_instances_and_aliases(tmp_path):
     header = (output / "demo.h").read_text(encoding="utf-8")
     cpp = (output / "demo.hpp").read_text(encoding="utf-8")
     assert "typedef demo_page_user demo_user_page;" in header and "demo_hidden" not in header
-    assert "template <typename A, typename B>\nstruct Pair;" in cpp and "template <>\nstruct Page<User> {" in cpp and "using UserPage = Page<User>;" in cpp and "    explicit Page(" in cpp
+    assert "template <typename A, typename B>\nstruct Pair;" in cpp and "template <>\nstruct Page<::demo::User> {" in cpp and "using UserPage = Page<::demo::User>;" in cpp and "    explicit Page(" in cpp
 
 
 def generic_modules(root: Path, base: str, consumer: str) -> Path:
@@ -1377,13 +1377,22 @@ def test_a_specialize_must_be_reachable_from_every_use(tmp_path):
     assert error.value.diagnostic.code == "GENERIC_OWNER"
 
 
-def test_generic_records_reject_instances_of_a_definition_in_another_module(tmp_path):
-    root = generic_modules(tmp_path / "modules", "record Box<T> { item: T; }", "import base.Box; specialize Box<int32> as IntBox;")
-    analysis, manifests, _ = load_source_config(root / "consumer" / "module.yaml")
-    c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
+def test_a_module_specializes_a_generic_record_of_another_module_in_its_namespace(tmp_path):
+    root = tmp_path / "modules"
+    root.mkdir()
+    project(root / "base", "record Box<T> { item: T; }", "base")
+    project(root / "consumer", "import base.Box; record User { id: int32; } specialize Box<User> as UserBox;", "consumer")
+    (root / "base" / "module.yaml").write_text("module: {name: base}\nsources: [main.idl]\ntargets: {cpp: {namespace: app::base, include_prefix: app/base}}\n", encoding="utf-8")
+    (root / "consumer" / "module.yaml").write_text("module: {name: consumer}\nsources: [main.idl]\ndependencies: {base: {path: ../base/module.yaml}}\ntargets: {cpp: {namespace: app::consumer}}\n", encoding="utf-8")
+    Compiler.from_file(root / "base" / "module.yaml").generate("cpp", tmp_path / "base")
+    Compiler.from_file(root / "consumer" / "module.yaml").generate("cpp", tmp_path / "consumer")
+    base = (tmp_path / "base/include/app/base/base.hpp").read_text(encoding="utf-8")
+    consumer = (tmp_path / "consumer/consumer.hpp").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="Instances of a generic record defined in another module are not implemented"):
-        lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "cpp", ("consumer",), c_prefixes)
+    # The defining module declares its template although it owns no instance, and the consumer specializes it in the template's own namespace.
+    assert "template <typename T>\nstruct Box;" in base
+    assert "#include <app/base/base.hpp>" in consumer and "}  // namespace app::consumer\n\nnamespace app::base {\n\ntemplate <>\nstruct Box<::app::consumer::User> {\n    ::app::consumer::User item;" in consumer
+    assert "using UserBox = ::app::base::Box<::app::consumer::User>;" in consumer and "typedef consumer_box_user consumer_user_box;" in (tmp_path / "consumer/consumer.h").read_text(encoding="utf-8")
 
 
 def test_explicit_names_apply_to_their_own_target_only(tmp_path):

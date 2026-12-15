@@ -33,6 +33,7 @@ Future<void> main() async {
     check(desk.tally(counts) == TallyInt32(7, 3), 'Each generic instance is its own class named from its arguments');
     final shelf.Score counted = desk.visit(shelf.CountInt32(80, 2));
     check(counted == shelf.CountInt32(80, 3), 'A generic instance the shelf module owns crosses through the book club module');
+    check(desk.recount(CountLoan(loan, 4)) == CountLoan(loan, 5), 'The book club module creates an instance of the shelf module\'s generic record');
 
     // The stamps module imports nothing, and its package uses the same support package as the shelf module.
     check(stamps.Stamp('A1', 5) == stamps.Stamp('A1', 5), 'A record of an independent module of the project works next to the others');

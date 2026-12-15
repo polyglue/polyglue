@@ -405,10 +405,13 @@ class Compiler:
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
         checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))
         external = {native_type.identity: dependency.namespace for dependency in dependencies for item in plan.imports if item.module == dependency.plan.module for native_type in item.types}
+        # An instance of a generic record another module defines specializes that module's template in its namespace.
+        namespaces = {dependency.plan.module: dependency.namespace for dependency in dependencies}
+        specialized = {record.type.identity: namespaces[record.type.generic_module] for record in plan.records if record.type.generic_module in namespaces}
         header = self.native_header(manifest, target)
         c_header = self.c_include(manifest, target)
 
-        context = {"plan": plan, "abi": abi, "checked_types": checked_types, "dependencies": dependencies, "external": external}
+        context = {"plan": plan, "abi": abi, "checked_types": checked_types, "dependencies": dependencies, "external": external, "specialized": specialized}
         note_style = {"wasm": "typescript"}.get(target, target)
         environment.globals.update(c_notes=NoteRenderer(plan.notes, "c"), notes=NoteRenderer(plan.notes, note_style))
         environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.enums for member in definition.members})

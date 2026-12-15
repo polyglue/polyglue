@@ -21,6 +21,7 @@ class CppUsers final : public app::repository::Users {
     std::shared_ptr<app::domain::Clock> clock() override;
     int64_t stamp() override;
     app::domain::Tally<int32_t> visit(app::domain::Tally<int32_t> score) override;
+    app::domain::Tally<app::repository::Account> recount(app::domain::Tally<app::repository::Account> tally) override;
 
    private:
     std::shared_ptr<app::domain::Clock> storedClock;

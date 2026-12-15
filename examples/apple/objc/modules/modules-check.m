@@ -29,6 +29,8 @@ int main(void) {
         CHECK([kitchen weigh:scale item:flour result:&weight error:&error] && weight == 1050);
         PantryTallyInt32 *counted = [kitchen visit:[[PantryTallyInt32 alloc] initWithValue:80 visits:2] error:&error];
         CHECK(counted != nil && counted.value == 80 && counted.visits == 3);
+        KitchenTallyPortion *recounted = [kitchen recount:[[KitchenTallyPortion alloc] initWithValue:portion visits:4] error:&error];
+        CHECK(recounted != nil && recounted.visits == 5 && recounted.value.item.grams == 100);
         printf("Objective-C linked modules passed\n");
     }
 

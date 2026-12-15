@@ -1,6 +1,7 @@
-{% macro scope(type, local) -%}{% if type.identity in external %}::{{ external[type.identity] }}::{% elif not local %}::{{ plan.namespace }}::{% endif %}{%- endmacro %}
+{% macro scope(type, local) -%}{% if type.identity in external %}::{{ external[type.identity] }}::{% elif type.identity in specialized %}::{{ specialized[type.identity] }}::{% elif not local %}::{{ plan.namespace }}::{% endif %}{%- endmacro %}
+{% macro instance(type) -%}{{ type.generic }}<{% for argument in type.generic_arguments %}{{ qualified(argument) }}{% if not loop.last %}, {% endif %}{% endfor %}>{%- endmacro %}
 {% macro detail(type) -%}{% if type.identity in external %}::{{ external[type.identity] }}::detail::{% endif %}{%- endmacro %}
-{% macro qualified(type, local=false) -%}{% if type.weak_target %}::polyglue::WeakRef<{{ scope(type.weak_target, local) }}{{ type.weak_target.cpp_name }}>{% elif type.map_value %}::std::map<{{ qualified(type.set_key) }}, {{ qualified(type.map_value) }}>{% elif type.set_key %}::std::set<{{ qualified(type.set_key) }}>{% elif type.result_arguments %}::polyglue::Result<{{ qualified(type.result_arguments[0]) }}, {{ qualified(type.result_arguments[1]) }}>{% elif type.optional_payload %}::std::optional<{{ qualified(type.optional_payload, local) }}>{% elif type.stream %}::polyglue::StreamSource<{{ qualified(type.stream_element) }}, ::{{ plan.namespace }}::detail::{{ type.stream_codec }}>{% elif type.record_element %}::std::vector<{{ qualified(type.record_element, local) }}>{% elif type.array_element and type.array_element.nominal %}::std::vector<{{ qualified(type.array_element, local) }}>{% elif type.callback %}{{ scope(type, local) }}{{ type.cpp_name }}{% elif type.interface %}::std::shared_ptr<{{ scope(type, local) }}{{ type.cpp_name }}>{% elif type.record or type.nominal %}{{ scope(type, local) }}{{ type.cpp_name }}{% else %}{{ type.cpp_name }}{% endif %}{%- endmacro %}
+{% macro qualified(type, local=false) -%}{% if type.weak_target %}::polyglue::WeakRef<{{ scope(type.weak_target, local) }}{{ type.weak_target.cpp_name }}>{% elif type.map_value %}::std::map<{{ qualified(type.set_key) }}, {{ qualified(type.map_value) }}>{% elif type.set_key %}::std::set<{{ qualified(type.set_key) }}>{% elif type.result_arguments %}::polyglue::Result<{{ qualified(type.result_arguments[0]) }}, {{ qualified(type.result_arguments[1]) }}>{% elif type.optional_payload %}::std::optional<{{ qualified(type.optional_payload, local) }}>{% elif type.stream %}::polyglue::StreamSource<{{ qualified(type.stream_element) }}, ::{{ plan.namespace }}::detail::{{ type.stream_codec }}>{% elif type.record_element %}::std::vector<{{ qualified(type.record_element, local) }}>{% elif type.array_element and type.array_element.nominal %}::std::vector<{{ qualified(type.array_element, local) }}>{% elif type.callback %}{{ scope(type, local) }}{{ type.cpp_name }}{% elif type.interface %}::std::shared_ptr<{{ scope(type, local) }}{{ type.cpp_name }}>{% elif type.record and type.generic %}{{ scope(type, local) }}{{ instance(type) }}{% elif type.record or type.nominal %}{{ scope(type, local) }}{{ type.cpp_name }}{% else %}{{ type.cpp_name }}{% endif %}{%- endmacro %}
 {% macro result_type(operation) -%}{% if operation.async_contract %}::polyglue::Future<{{ qualified(operation.result) }}>{% else %}{{ qualified(operation.result) }}{% endif %}{%- endmacro %}
 {% macro provider_role(interface) -%}{% if interface.cpp_name == "Provider" %}Implementation{% else %}Provider{% endif %}{%- endmacro %}
 {% macro implementation(interface) -%}{{ interface.cpp_name }}{% if interface.has_async %}::{{ provider_role(interface) }}{% endif %}{%- endmacro %}
@@ -244,12 +245,20 @@ struct {{ record.type.cpp_name }};
 };
 
 {% else %}
+{% set foreign = record.type.identity in specialized %}
+{% if foreign %}
+// The template this instance specializes belongs to the module that defines it.
+}  // namespace {{ plan.namespace }}
+
+namespace {{ specialized[record.type.identity] }} {
+
+{% endif %}
 {{ notes.doc(record.type.c_name) }}{% if record.type.generic %}
 template <>
 {% endif %}
-struct {{ notes.deprecated(record.type.c_name) }}{{ record.type.cpp_name }} {
+struct {{ notes.deprecated(record.type.c_name) }}{% if record.type.generic %}{{ instance(record.type) }}{% else %}{{ record.type.cpp_name }}{% endif %} {
 {% for field in record.fields %}
-{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    {{ qualified(field.type, local=true) }} {{ field.cpp_name }};
+{{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    {{ qualified(field.type, local=not foreign) }} {{ field.cpp_name }};
 {% endfor %}
 {% if record.has_defaults %}
 
@@ -258,10 +267,16 @@ struct {{ notes.deprecated(record.type.c_name) }}{{ record.type.cpp_name }} {
 {% endif %}
 };
 
+{% if foreign %}
+}  // namespace {{ specialized[record.type.identity] }}
+
+namespace {{ plan.namespace }} {
+
+{% endif %}
 {% endif %}
 {% endfor %}
 {% for alias in plan.aliases %}
-using {{ alias.cpp_name }} = {{ alias.type.cpp_name }};
+using {{ alias.cpp_name }} = {{ qualified(alias.type, local=true) }};
 
 {% endfor %}
 {% if plan.streams %}

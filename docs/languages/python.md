@@ -540,7 +540,6 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
 - Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.
-- Instances of a generic record defined in another module.
 
 ## Next steps
 

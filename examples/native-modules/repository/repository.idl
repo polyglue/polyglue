@@ -12,4 +12,6 @@ interface Users {
     updates(): Stream<User>;
     /// Counts one more visit of a score the domain module owns.
     visit(score: Tally<int32>): Tally<int32>;
+    /// Counts one more visit of an account, an instance this module creates from the domain module's generic record.
+    recount(tally: Tally<Account>): Tally<Account>;
 }

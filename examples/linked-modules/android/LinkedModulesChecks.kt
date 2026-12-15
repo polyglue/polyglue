@@ -2,6 +2,7 @@ package polyglue.example
 
 import polyglue.example.kitchen.Kitchen
 import polyglue.example.kitchen.Portion
+import polyglue.example.kitchen.TallyPortion
 import polyglue.example.pantry.Diet
 import polyglue.example.pantry.Item
 import polyglue.example.pantry.Measure
@@ -38,5 +39,8 @@ internal object LinkedModulesChecks {
         // The pantry module owns the generic instance, and its specialize name is a typealias of the same class.
         val counted: Score = kitchen.visit(TallyInt32(80, 2))
         check(counted == TallyInt32(80, 3))
+
+        // The kitchen module creates this instance from the pantry module's generic record.
+        check(kitchen.recount(TallyPortion(cooked, 4)) == TallyPortion(cooked, 5))
     }
 }

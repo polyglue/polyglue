@@ -369,6 +369,8 @@ interface Studio +cpp {
     static widen(mat: Mat): Mat;
     /// Counts one more visit of a score the framing module owns.
     static visit(score: Tally<int32>): Tally<int32>;
+    /// Counts one more visit of a point, an instance atelier creates from the framing module's generic record.
+    static recount(tally: Tally<Point>): Tally<Point>;
     static mats(tones: list<Tone>): list<Mat>;
     static hang(hanger: Hanger, title: string): string;
     static weigh(parcel: string): string;

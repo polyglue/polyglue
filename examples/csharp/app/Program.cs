@@ -480,6 +480,8 @@ public static class Program
         Expect.True(Ledger.Convert(10_000, spot) == 1800 && Converter.Create().Convert(20_000, spot) == 3600, "C# passes an imported record and calls an imported interface");
         Expect.True(Ledger.Quotes([spot, new Rate("USD/BRL", 5400, Quote.Forward)]).SequenceEqual([Quote.Spot, Quote.Forward]), "Lists of imported records and enums cross both ways");
         Expect.True(Ledger.Visit(new Score(80, 2)) == new Score(80, 3), "A generic instance the rates module owns keeps its specialize name in the importing module");
+        TallyAmount recounted = Ledger.Recount(new TallyAmount(new Amount(120, "EUR"), 4));
+        Expect.True(recounted.Visits == 5 && recounted.Value == new Amount(120, "EUR"), "The ledger creates an instance of the rates module's generic record");
         Expect.True(Ledger.Ask(new CSharpRateSource(), "USD/BRL") == 5400, "C++ calls a C# implementation of an imported interface");
     }
 

@@ -41,4 +41,7 @@ domain.ServiceRegistry.clear(domain.Clock);
 const counted = service.visit(new domain.Score(80, 2));
 check(counted instanceof domain.TallyInt32 && counted.value === 80 && counted.visits === 3, "A generic instance the domain module owns crosses through the accounts module");
 
+const recounted = service.recount(new accounts.TallyAccount(new accounts.Account(new domain.User(3n, "bo"), domain.Role.Admin), 4));
+check(recounted instanceof accounts.TallyAccount && recounted.visits === 5 && recounted.value.owner.name === "bo", "The accounts module creates an instance of the domain module's generic record");
+
 console.log("WASM32 modules interop passed");

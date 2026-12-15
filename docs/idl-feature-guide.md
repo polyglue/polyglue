@@ -2843,7 +2843,7 @@ C reads the page as a generated `shop_page_product` struct. Python generates the
 ProductPage page = Listing.Create().FirstPage();
 ```
 
-A module that imports a generic record uses the instances its dependency owns, such as `Page<Product>` when the dependency declares `specialize Page<Product> as ProductPage;` or uses it. The importing module gets no copy, so every module passes the same type. An instance a module creates from a generic record of another module, such as `Page<Order>` in the orders module, is not available yet.
+A module that imports a generic record uses the instances its dependency owns, such as `Page<Product>` when the dependency declares `specialize Page<Product> as ProductPage;` or uses it. The importing module gets no copy, so every module passes the same type. A module can also create its own instance of a generic record from another module, such as `Page<Order>` in the orders module. The orders module owns that instance and names it like its own types, such as `PageOrder`. In C++ it is a specialization of the other module's template, such as `catalog::Page<orders::Order>`.
 
 ## 🛑 Cancellation
 

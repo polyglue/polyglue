@@ -93,13 +93,19 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     declared = NativeSymbols()
 
     owned: dict[str, NativeAlias] = {}
+    templates: dict[tuple[str, ...], str] = {}
 
     for name in dependencies:
-        dependency = lower_module(analysis, source_span, target, name, prefixes[name], types, graph, module_policy(naming, name), declared, dart_web)
+        dependency = lower_module(analysis, source_span, target, name, prefixes[name], types, graph, module_policy(naming, name), declared, dart_web, templates)
         owned.update((alias.type.c_name, alias) for alias in dependency.aliases)
 
-    plan = lower_module(analysis, source_span, target, module, prefixes[module], types, graph, module_policy(naming, module), declared, dart_web)
+    plan = lower_module(analysis, source_span, target, module, prefixes[module], types, graph, module_policy(naming, module), declared, dart_web, templates)
     imported: dict[tuple[str, ...], dict[tuple[str, ...], NativeType]] = {}
+
+    # An instance of a generic record another module defines specializes that module's template, so the module imports it even when no other type of it crosses.
+    for record in plan.records:
+        if record.type.generic_module and record.type.generic_module != module:
+            imported.setdefault(record.type.generic_module, {})
 
     for native_type in plan_types(plan):
         defining_module = native_type.identity[:-1]
@@ -146,7 +152,7 @@ def plan_types(plan: NativePlan) -> Iterator[NativeType]:
         roots.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.stream_element) if item is not None)
 
 
-def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy, declared: NativeSymbols, dart_web: bool) -> NativePlan:
+def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy, declared: NativeSymbols, dart_web: bool, templates: dict[tuple[str, ...], str]) -> NativePlan:
     namespace = "::".join(module_c_parts(module, source_span))
     naming = NativeNaming(policy, target)
     entries = {}
@@ -221,7 +227,17 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             types[identity] = native_type
             enums.append(lower_enum(declaration.body, native_type, flags, constants, naming))
 
-    instances = instance_types(analysis, module, entries, types, prefix, naming, c_names)
+    # An instance of another module's generic record resolves the record's own names in its module and its arguments, which name every declaration in full, in the modules this module reaches.
+    reach = next(scope.reachable | {module} for unit, scope in zip(analysis.units, analysis.scopes, strict=True) if unit.header.name == module)
+    definitions = {(*unit.header.name, declaration.name): (declaration, scope if unit.header.name == module else replace(scope, reachable=scope.reachable | reach)) for unit, scope in zip(analysis.units, analysis.scopes, strict=True) for declaration in unit.declarations}
+    generics = {identity: declaration.body for identity, (declaration, _) in sorted(entries.items()) if isinstance(declaration.body, RecordBody) and declaration.body.parameters}
+
+    # Each generic record keeps the C++ name of its own module, which every module that specializes it uses.
+    for identity in generics:
+        declaration = entries[identity][0]
+        templates[identity] = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)[1]
+
+    instances = instance_types(sorted((instance for instance in analysis.instances.values() if instance.owner == module), key=lambda instance: (len(instance.name), instance.name)), definitions, types, prefix, naming, c_names, templates)
     aliases = lower_aliases(specializations, types, prefix, naming, c_names, cpp_names)
     records = {}
     results: dict[str, NativeType] = {}
@@ -245,7 +261,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
     # An instance lowers the fields of its generic record with each parameter replaced by its argument.
     for instance in instances:
-        declaration, scope = entries[instance.definition]
+        declaration, scope = definitions[instance.definition]
         assert isinstance(declaration.body, RecordBody)
         parameters = {parameter.name: argument for parameter, argument in zip(declaration.body.parameters, instance.arguments, strict=True)}
         source = ((field.name, substitute(field.type, parameters), field.metadata) for field in declaration.body.fields)
@@ -391,12 +407,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     owned = {identity for identity in entries if identity in types and types[identity].identity == identity}
     owned.update(interface_identities, (identity for identity, _ in lowered_constants), ((*module, instance.name) for instance in instances))
     fingerprints = tuple(graph.fingerprint(identity) for identity in sorted(owned, key=lambda identity: ".".join(identity)))
-    templates = {}
-
-    for instance in instances:
-        declaration = entries[instance.definition][0]
-        assert isinstance(declaration.body, RecordBody)
-        templates[types[(*module, instance.name)].generic] = tuple(parameter.name for parameter in declaration.body.parameters)
+    # C++ declares every generic record a module defines, so this module and the modules that import it can specialize it.
+    declarations = {templates[identity]: tuple(parameter.name for parameter in body.parameters) for identity, body in generics.items()}
 
     final_aliases = tuple(replace(alias, type=types[alias.type.identity]) for alias in aliases)
     constant_fields = tuple(constant for _, constant in lowered_constants)
@@ -415,7 +427,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         fingerprints,
         tuple(streams.values()),
         constant_fields,
-        tuple(sorted(templates.items())),
+        tuple(sorted(declarations.items())),
         final_aliases,
         frozenset(types[identity].c_name for identity in recursive),
         collect_notes(analysis, entries, types, records, enums, lowered_interfaces, lowered_constants),
@@ -556,27 +568,25 @@ def with_defaults(analysis: SourceAnalysis, fields: tuple[NativeField, ...], bod
 
 
 # Each concrete instance owned by the module becomes a record named after its definition and arguments. Inner instances have shorter names, so they are named first.
-def instance_types(analysis: SourceAnalysis, module: tuple[str, ...], entries: Mapping[tuple[str, ...], tuple[Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, c_names: dict[str, SourceSpan | None]) -> tuple[GenericInstance, ...]:
-    instances = sorted((instance for instance in analysis.instances.values() if instance.owner == module), key=lambda instance: (len(instance.name), instance.name))
-
+def instance_types(instances: list[GenericInstance], definitions: Mapping[tuple[str, ...], tuple[Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, c_names: dict[str, SourceSpan | None], templates: Mapping[tuple[str, ...], str]) -> tuple[GenericInstance, ...]:
     for instance in instances:
-        if instance.definition[:-1] != module:
-            raise unsupported("Instances of a generic record defined in another module are not implemented", instance.span)
-
-        declaration, scope = entries[instance.definition]
+        declaration, scope = definitions[instance.definition]
         arguments = tuple(lower_type(argument, scope, types, prefix) for argument in instance.arguments)
 
         if any(not argument.cpp_name or argument.captures_providers or argument.buffer or argument.stream or argument.cancellation for argument in arguments):
             raise unsupported("Generic arguments with interface references, callbacks, buffers, streams, optionals or lists of records are not implemented", instance.span)
 
-        stem, template = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)
+        stem = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)[0]
+        template = templates[instance.definition]
         parts = [stem]
         parts.extend(argument.c_name.removeprefix(f"{prefix}_") if argument.c_name.startswith(f"{prefix}_") else "_".join(argument.identity) for argument in arguments)
         c_name = "_".join(parts)
         reserve(c_name, c_names, instance.span)
-        identity = (*module, instance.name)
+        identity = (*instance.owner, instance.name)
         cpp_name = f"{template}<{', '.join(argument.cpp_name for argument in arguments)}>"
-        types[identity] = NativeType(identity, f"{prefix}_{c_name}", cpp_name, generic=template, instance=instance.name, generic_arguments=arguments)
+        types[identity] = NativeType(identity, f"{prefix}_{c_name}", cpp_name, generic=template, instance=instance.name, generic_arguments=arguments, generic_module=instance.definition[:-1])
+        # A use names the instance from its definition, and an instance name is unique in the project, so the use finds the instance this module owns there.
+        types[(*instance.definition[:-1], instance.name)] = types[identity]
 
     return tuple(instances)
 

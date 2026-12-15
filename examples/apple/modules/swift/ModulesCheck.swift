@@ -28,6 +28,8 @@ struct ModulesCheck {
         expect(try users.stamp() == 42, "C++ calls the Swift clock it keeps")
         let counted: Score = try users.visit(score: TallyInt32(value: 80, visits: 2))
         expect(counted.value == 80 && counted.visits == 3, "A generic instance the domain module owns crosses through the repository module")
+        let recounted = try users.recount(tally: TallyAccount(value: Account(owner: user, role: .member), visits: 4))
+        expect(recounted.visits == 5 && recounted.value.owner.name == user.name, "The repository module creates an instance of the domain module's generic record")
         print("Swift modules passed")
     }
 }

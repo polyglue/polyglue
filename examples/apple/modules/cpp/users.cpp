@@ -35,6 +35,10 @@ app::domain::Tally<int32_t> CppUsers::visit(app::domain::Tally<int32_t> score) {
     return {score.value, score.visits + 1};
 }
 
+app::domain::Tally<app::repository::Account> CppUsers::recount(app::domain::Tally<app::repository::Account> tally) {
+    return {tally.value, tally.visits + 1};
+}
+
 }  // namespace app::repository::example
 
 std::shared_ptr<app::repository::Users> app::repository::Users::create(std::shared_ptr<app::domain::Clock> clock) {

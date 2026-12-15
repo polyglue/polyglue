@@ -45,6 +45,10 @@ class CppKitchen final : public Kitchen {
     ::app::pantry::Tally<int32_t> visit(::app::pantry::Tally<int32_t> score) override {
         return {score.value, score.visits + 1};
     }
+
+    ::app::pantry::Tally<Portion> recount(::app::pantry::Tally<Portion> tally) override {
+        return {tally.value, tally.visits + 1};
+    }
 };
 
 }  // namespace app::ledger

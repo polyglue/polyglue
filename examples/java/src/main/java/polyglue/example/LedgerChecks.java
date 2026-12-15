@@ -57,6 +57,7 @@ import polyglue.example.ledger.Seat;
 import polyglue.example.ledger.Sharing;
 import polyglue.example.ledger.Sorter;
 import polyglue.example.ledger.Statistics;
+import polyglue.example.ledger.TallyPortion;
 import polyglue.example.ledger.Tier;
 import polyglue.example.ledger.Triage;
 import polyglue.example.ledger.Walk;
@@ -437,6 +438,8 @@ public final class LedgerChecks {
         check(kitchen.weigh(item -> item.grams() * 2, sugar) == 100, "A Java implementation of an imported interface reaches C++");
         check(kitchen.swap(List.of(Measure.Gram, Measure.Piece)).equals(List.of(Measure.Piece, Measure.Gram)), "Lists of imported enums cross both ways");
         check(kitchen.visit(new Score(80, 2)).equals(new Score(80, 3)), "A generic instance the pantry module owns keeps its specialize name in the importing module");
+        TallyPortion recounted = kitchen.recount(new TallyPortion(cooked, 4));
+        check(recounted.visits() == 5 && recounted.value().equals(cooked), "The ledger module creates an instance of the pantry module's generic record");
     }
 
     private static void verifyReferences() {

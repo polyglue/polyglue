@@ -4675,7 +4675,7 @@ C and C++ generate inheritance of synchronous interfaces with a base in the same
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** Kotlin, Swift, Objective-C, Dart and JS/TS generate one type per generic instance named from its definition and arguments, with `specialize` aliases. Hosted CI on `150a5dd` passed every workflow for what is implemented. 2026-12-14: a module that imports a generic record uses the instances its dependency owns on every target, through the dependency's types and specialize names (`NativeImport.aliases` for Java and C#), checked by `visit` in the C, C++, Swift, Objective-C, Kotlin, Java, Dart, WASM, Python and C# multi-module samples, and analysis rejects a `specialize` some use cannot reach. Still open: instances a module creates from a generic record of another module, and owners in the manifest.
+- **Progress:** Kotlin, Swift, Objective-C, Dart and JS/TS generate one type per generic instance named from its definition and arguments, with `specialize` aliases. Hosted CI on `150a5dd` passed every workflow for what is implemented. 2026-12-14: a module that imports a generic record uses the instances its dependency owns on every target, through the dependency's types and specialize names (`NativeImport.aliases` for Java and C#), checked by `visit` in the C, C++, Swift, Objective-C, Kotlin, Java, Dart, WASM, Python and C# multi-module samples, and analysis rejects a `specialize` some use cannot reach. Later on 2026-12-14: a module creates and owns instances of a generic record another module defines, with C++ explicit specializations in the defining namespace, checked by `recount` in the same samples. Still open: owners in the manifest.
 
 #### Description
 

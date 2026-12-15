@@ -35,4 +35,8 @@ std::shared_ptr<::app::pantry::Scale> CppKitchen::scale() {
     return {score.value, score.visits + 1};
 }
 
+::app::pantry::Tally<::app::kitchen::Portion> CppKitchen::recount(::app::pantry::Tally<::app::kitchen::Portion> tally) {
+    return {tally.value, tally.visits + 1};
+}
+
 }  // namespace fixture

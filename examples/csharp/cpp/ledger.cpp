@@ -394,6 +394,10 @@ app::rates::Tally<int32_t> app::ledger::Ledger::visit(app::rates::Tally<int32_t>
     return {score.value, score.visits + 1};
 }
 
+app::rates::Tally<app::ledger::Amount> app::ledger::Ledger::recount(app::rates::Tally<app::ledger::Amount> tally) {
+    return {tally.value, tally.visits + 1};
+}
+
 std::vector<app::rates::Quote> app::ledger::Ledger::quotes(std::vector<app::rates::Rate> rates) {
     std::vector<app::rates::Quote> quotes;
 

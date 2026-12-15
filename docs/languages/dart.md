@@ -1416,7 +1416,6 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list.
 - Interface references inside the values of async operations and to interfaces with async operations.
 - Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
-- Instances of a generic record defined in another module.
 - A `CancellationToken` received by a Dart implementation.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.

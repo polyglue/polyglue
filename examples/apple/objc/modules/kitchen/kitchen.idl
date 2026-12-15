@@ -17,4 +17,6 @@ interface Kitchen +cpp {
     scale(): Scale;
     /// Counts one more visit of a score the pantry module owns.
     visit(score: Tally<int32>): Tally<int32>;
+    /// Counts one more serving of a portion, an instance this module creates from the pantry module's generic record.
+    recount(tally: Tally<Portion>): Tally<Portion>;
 }
