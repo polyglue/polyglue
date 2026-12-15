@@ -1499,7 +1499,6 @@ NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *ph
 The `objc` target rejects these IDL features today.
 
 - Variant payloads with callbacks.
-- Async operations whose arguments or results are callbacks.
 - A callback whose signature has interfaces or callbacks.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
