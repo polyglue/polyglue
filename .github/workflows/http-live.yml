@@ -29,6 +29,7 @@ jobs:
           save-cache: ${{ github.ref == 'refs/heads/main' }}
       - name: Send a request to the public service
         run: |
+          mkdir -p build
           uv run --locked polyglue generate --config examples/http/module.yaml --target cpp --output build/generated-http
           cmake -S examples/http -B build/http-live -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-http" -DPython3_EXECUTABLE="$(uv run --locked python -c 'import sys; print(sys.executable)')" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/http-live --parallel --target http-live
