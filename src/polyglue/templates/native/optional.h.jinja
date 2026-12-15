@@ -84,3 +84,17 @@ static inline polyglue_status polyglue_private_copy_{{ optional.owned_name }}(po
     result->initialized = 1;
     return POLYGLUE_OK;
 }
+{% if optional.captures_providers and plan.has_async %}
+{% set holds %}
+    if (value->present == 1) {
+{{ hold(payload, "&value->value") | trim | indent(8, first=true) }}
+    }
+{% endset %}
+{% set drops %}
+    if (value->present == 1) {
+{{ drop(payload, "&value->value") | trim | indent(8, first=true) }}
+    }
+{% endset %}
+
+{{ hold_functions(optional, holds | trim("\n"), drops | trim("\n")) }}
+{% endif %}

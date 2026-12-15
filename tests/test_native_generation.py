@@ -195,7 +195,6 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("@other record Value { id: int32; }", "ANNOTATION_UNKNOWN"),
         ("callback Done(): void; interface Service { load(done: optional<Done>): void; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; enum Failure { Missing = 1 } interface Service { load(): Result<Done, Failure>; }", "NATIVE_UNSUPPORTED"),
-        ("interface Session { async share(other: optional<Service>): int32; } interface Service { id(): int32; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; interface Service { load(items: list<Done>): void; }", "NATIVE_UNSUPPORTED"),
         ("async callback Done(): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; record Holder { done: Done; }", "NATIVE_UNSUPPORTED"),
@@ -1593,9 +1592,24 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
     assert "demo_broker_hire_result_destroy" in header and "status = polyglue_provider_retain(result, &retained);" in header
     assert "const ::polyglue::detail::ContextReference scope(ticket);" in cpp and "::polyglue::detail::ProviderScope providers(storedContext.token());" in cpp
 
-    for source in ("interface Agent { name(): int32; } interface Broker { async hire(): optional<Agent>; }", "callback Done(): void; interface Broker { async run(done: Done): void; }"):
-        with pytest.raises(SemanticError, match="Async operations pass interface references only as a direct parameter or result, without callbacks"):
-            Compiler.from_file(project(tmp_path / f"rejected-{len(source)}", source)).validate("cpp")
+    with pytest.raises(SemanticError, match="Async operations pass interface references without callbacks"):
+        Compiler.from_file(project(tmp_path / "callback", "callback Done(): void; interface Broker { async run(done: Done): void; }")).validate("cpp")
+
+
+def test_async_values_hold_the_interface_references_inside_them_in_c_and_cpp(tmp_path):
+    source = "interface Agent { name(): int32; } record Team { lead: Agent; } interface Crew { async gather(agents: list<Agent>, team: Team): optional<Agent>; }"
+    output = tmp_path / "out"
+    Compiler.from_file(project(tmp_path / "input", source)).generate("c", output)
+    header = (output / "demo.h").read_text(encoding="utf-8")
+
+    # The start retains each captured reference in place and the destroy releases them, and a failed hold also releases the earlier arguments.
+    assert "const polyglue_status holdStatus2 = polyglue_private_hold_demo_team(&arguments->arg2, &held2);" in header
+    assert "        polyglue_private_drop_demo_team(&arguments->arg2, &held2);\n        uint64_t unwound1 = UINT64_MAX;\n        polyglue_private_drop_demo_list_agent(&arguments->arg1, &unwound1);\n        free(arguments);" in header
+    assert "    polyglue_private_drop_demo_list_agent(&arguments->arg1, &remaining1);" in header
+    assert "polyglue_private_hold_demo_optional_agent(data, &held);" in header and "payload = {data, demo_crew_gather_held_destroy};" in header
+
+    with pytest.raises(SemanticError, match="interface references only as a direct parameter or result, except in C and C\\+\\+"):
+        Compiler.from_file(project(tmp_path / "kotlin", source)).validate("kotlin")
 
 
 def test_async_streams_move_sources_and_retain_reference_items(tmp_path):

@@ -841,6 +841,38 @@ polyglue_cancel_source_release(source);
 
 A call that starts with an already cancelled token returns `POLYGLUE_CANCELLED` without entering the provider. Sync operations can take a token too, and the provider checks it with `polyglue_cancel_token_requested`. `polyglue_context_close` returns `POLYGLUE_DRAIN_PENDING` while async work is still running.
 
+### Interfaces Inside Async Values
+
+An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant. The start retains every reference the value names, so you can release yours right after it returns. The provider can use them until its execution ends. The completed value holds its own references until you take it, and your copy is yours to clear. This code is based on [examples/native-async-references/agents-c.c](../../examples/native-async-references/agents-c.c).
+
+📄 **IDL · Describe a Crew That Gathers Agents**
+
+```idl
+interface Crew {
+    async gather(agents: list<Agent>): list<Agent>;
+}
+```
+
+⚙️ **C · Gather an Agent and Release It at Once**
+
+```c
+const demo_list_agent members = {&scout, 1};
+demo_crew_gather(context, crew, members, &operation);
+polyglue_provider_release(scout); /* The operation keeps the agent alive. */
+```
+
+⚙️ **C · Take the Gathered Agents and Clear Your Copy**
+
+```c
+demo_list_agent_owned gathered = {NULL, 0};
+
+if (demo_crew_gather_take(operation, &gathered, NULL) == POLYGLUE_OK) {
+    demo_list_agent_owned_clear(&gathered);
+}
+
+polyglue_async_operation_release(operation);
+```
+
 ### Static async operations
 
 An interface marked `+cpp` can declare a `static async` operation. C calls it without a context or a provider, because the static operations run on one provider in the process runtime. This snippet comes from [examples/native-async-statics](../../examples/native-async-statics).
@@ -1333,7 +1365,7 @@ These IDL features are not generated for C. The generator stops with a diagnosti
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback fail with `NATIVE_UNSUPPORTED`.
 
-Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, an async operation accepts an interface reference only as a direct parameter or result, not inside a record. The diagnostic names the file, the line and the reason.
+Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, an async operation does not take a callback. The diagnostic names the file, the line and the reason.
 
 ## Next steps
 

@@ -1205,7 +1205,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- Async operations whose values carry an interface inside a record, an optional or a result. No target generates them yet.
+- Async operations whose values carry an interface inside a record, an optional or a result. Only C and C++ generate them today.
 - Variants whose payload is a callback, a buffer, or interface references inside a `Result`, a map or a nested list. No target generates them yet.
 - Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.

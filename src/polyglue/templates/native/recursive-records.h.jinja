@@ -14,4 +14,7 @@ static inline int polyglue_private_empty_{{ value.owned_name }}(const {{ value.o
 static inline polyglue_status polyglue_private_check_{{ value.c_name }}({{ value.c_name }} value, uint64_t *total);
 static inline {{ value.c_name }} polyglue_private_capture_{{ value.c_name }}({{ value.c_name }} value, uint8_t **cursor);
 static inline polyglue_status polyglue_private_copy_{{ value.owned_name }}(polyglue_token scope, {{ value.c_name }} value, {{ value.owned_name }} *result);
+{% if value.captures_providers and plan.has_async %}
+{{ hold_signatures(value) }}
+{% endif %}
 {% endfor %}

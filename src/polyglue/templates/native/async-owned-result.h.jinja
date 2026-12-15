@@ -40,6 +40,21 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
 
     *data = retained;
     polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
+{% elif operation.result.captures_providers %}
+    uint8_t *cursor = (uint8_t *)(data + 1);
+    *data = {{ capture(operation.result, "result", "&cursor") }};
+    uint64_t held = 0;
+    status = polyglue_private_hold_{{ operation.result.c_name }}(data, &held);
+
+    if (status != POLYGLUE_OK) {
+        polyglue_private_drop_{{ operation.result.c_name }}(data, &held);
+        free(data);
+        const polyglue_status failure = status;
+        status = {{ operation.async_prefix }}_fail(completion, failure);
+        return status == POLYGLUE_OK ? failure : status;
+    }
+
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_held_destroy};
 {% else %}
     uint8_t *cursor = (uint8_t *)(data + 1);
     *data = {{ capture(operation.result, "result", "&cursor") }};

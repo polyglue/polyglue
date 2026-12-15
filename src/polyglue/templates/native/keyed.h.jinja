@@ -209,3 +209,19 @@ static inline polyglue_status polyglue_private_copy_{{ keyed.owned_name }}(polyg
 
     return POLYGLUE_OK;
 }
+{% if keyed.captures_providers and plan.has_async %}
+{% set holds %}
+    for (uint64_t index = 0; index < value->count; ++index) {
+        {{ item }} *entry = ({{ item }} *)&value->items[index];
+{{ hold(value, "&entry->value") | trim | indent(8, first=true) }}
+    }
+{% endset %}
+{% set drops %}
+    for (uint64_t index = 0; index < value->count; ++index) {
+        {{ item }} *entry = ({{ item }} *)&value->items[index];
+{{ drop(value, "&entry->value") | trim | indent(8, first=true) }}
+    }
+{% endset %}
+
+{{ hold_functions(keyed, holds | trim("\n"), drops | trim("\n")) }}
+{% endif %}

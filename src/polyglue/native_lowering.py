@@ -870,9 +870,14 @@ def lower_interface(
         if method.asynchronous and any(nested):
             raise unsupported("Async operations pass DataRef only as a direct parameter or result", method.metadata.span)
 
-        # An async start retains direct references until execution ends. Nested references and callbacks are not retained yet.
-        if method.asynchronous and any(item.callback or (item.captures_providers and not item.interface) for item in (result, *(argument.type for argument in arguments))):
-            raise unsupported("Async operations pass interface references only as a direct parameter or result, without callbacks", method.metadata.span)
+        # An async start retains the references its values hold until execution ends, and a completed value holds its own until it is taken. Callbacks are not retained yet.
+        values = (result, *(argument.type for argument in arguments))
+
+        if method.asynchronous and any(item.callback for item in values):
+            raise unsupported("Async operations pass interface references without callbacks", method.metadata.span)
+
+        if method.asynchronous and target not in REFERENCE_TARGETS and any(item.captures_providers and not item.interface for item in values):
+            raise unsupported("Async operations pass interface references only as a direct parameter or result, except in C and C++", method.metadata.span)
 
         # Symbols keep the snake_case C name, and the function table member uses camelCase like every other member.
         c_member = c_method if explicit_name(method.metadata, "c") else camel_from_snake(c_method)

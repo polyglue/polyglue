@@ -6,3 +6,27 @@ interface Broker {
     async hire(name: string): Agent;
     async introduce(agent: Agent, greeting: string): string;
 }
+
+record Team {
+    lead: Agent;
+    name: string;
+}
+
+enum Gap {
+    Missing = 1,
+}
+
+variant Lead {
+    Solo: Agent;
+    Vacant;
+}
+
+/// Async values that hold agents keep them until the operation ends.
+interface Crew {
+    async gather(agents: list<Agent>): list<Agent>;
+    async form(team: Team): Team;
+    async pick(agent: optional<Agent>): optional<Agent>;
+    async roster(agents: map<string, Agent>): map<string, Agent>;
+    async settle(team: Result<Team, Gap>): Result<Team, Gap>;
+    async assign(lead: Lead): Lead;
+}

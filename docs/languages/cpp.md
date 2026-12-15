@@ -359,6 +359,48 @@ class DiskPhotoLoader final : public app::demo::PhotoLoader::Provider {
 
 `completion.fail(status)` reports a failure. PolyGlue never starts a thread for you: run blocking work on your own executor.
 
+### Interfaces Inside Async Values
+
+An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant. The operation keeps every one of them alive until it ends, and the completed value keeps them until you take it, so neither side has to hold them. This code is based on [examples/native-async-references](../../examples/native-async-references).
+
+📄 **IDL · Describe a Crew That Gathers Agents**
+
+```idl
+record Team {
+    lead: Agent;
+    name: string;
+}
+
+interface Crew {
+    async gather(agents: list<Agent>): list<Agent>;
+    async form(team: Team): Team;
+}
+```
+
+`Scout` is your C++ class that implements `Agent`.
+
+🟦 **C++ · Gather Agents and Form a Team**
+
+```cpp
+auto members = crew->gather({std::make_shared<Scout>("Cy"), std::make_shared<Scout>("Di")}).get();
+auto team = crew->form(app::demo::Team{std::make_shared<Scout>("Ed"), "night"}).get();
+```
+
+🟦 **C++ · Answer Later With the Agents You Received**
+
+```cpp
+class NightCrew final : public app::demo::Crew::Provider {
+   public:
+    void gather(std::vector<std::shared_ptr<app::demo::Agent>> members, polyglue::Completion<std::vector<std::shared_ptr<app::demo::Agent>>> completion) override {
+        (void)completion.complete(std::move(members));
+    }
+
+    void form(app::demo::Team team, polyglue::Completion<app::demo::Team> completion) override {
+        (void)completion.complete(std::move(team));
+    }
+};
+```
+
 ### Static async operations
 
 A `static async` operation of a `+cpp` interface has two declarations. You define the one that takes a `Completion`, and every language, C++ included, calls the one that returns a `polyglue::Future`. This code is based on [examples/native-async-statics](../../examples/native-async-statics).

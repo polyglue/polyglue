@@ -54,6 +54,27 @@ static void POLYGLUE_CALL destroy_agent(void* cookie) {
     ++agentsDestroyed;
 }
 
+static polyglue_token pendingCompletion = POLYGLUE_TOKEN_INIT;
+static polyglue_token pendingExecution = POLYGLUE_TOKEN_INIT;
+static agents_list_agent pendingAgents = {NULL, 0};
+
+/* The crew answers later, so the list it was given must keep its agents alive after the caller released them. */
+static polyglue_status POLYGLUE_CALL gather(void* cookie, polyglue_token completion, polyglue_token execution, agents_list_agent members) {
+    (void)cookie;
+    pendingCompletion = completion;
+    pendingExecution = execution;
+    pendingAgents = members;
+    return POLYGLUE_OK;
+}
+
+static void answer_gather(void) {
+    polyglue_token text = POLYGLUE_TOKEN_INIT;
+    CHECK(pendingAgents.count == 1 && agents_agent_name(pendingAgents.items[0], &text, NULL) == POLYGLUE_OK);
+    polyglue_value_clear(&text);
+    CHECK(agents_crew_gather_complete(pendingCompletion, pendingAgents) == POLYGLUE_OK);
+    finish(pendingCompletion, pendingExecution);
+}
+
 static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
@@ -87,7 +108,24 @@ int main(void) {
 
     CHECK(agents_broker_introduce(context, broker, empty, hello, &operation) == POLYGLUE_INVALID_ARGUMENT);
 
-    CHECK(polyglue_provider_release(agent) == POLYGLUE_OK && agentsDestroyed == 1);
+    /* The arguments and then the completed list own the agent after the caller releases it, until the caller takes the list and clears its copy. */
+    static const agents_crew_table crewTable = {{POLYGLUE_ABI_VERSION, sizeof(agents_crew_table)}, gather, NULL, NULL, NULL, NULL, NULL};
+    polyglue_token crew = POLYGLUE_TOKEN_INIT;
+    polyglue_token scout = POLYGLUE_TOKEN_INIT;
+    agents_list_agent_owned gathered = {NULL, 0};
+    CHECK(agents_crew_bind(context, &crewTable, NULL, destroy, &crew) == POLYGLUE_OK);
+    CHECK(agents_agent_bind(context, &agentTable, NULL, destroy_agent, &scout) == POLYGLUE_OK);
+    const agents_list_agent members = {&scout, 1};
+    CHECK(agents_crew_gather(context, crew, members, &operation) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(scout) == POLYGLUE_OK && agentsDestroyed == 0);
+    answer_gather();
+    CHECK(agents_crew_gather_take(operation, &gathered, NULL) == POLYGLUE_OK && gathered.count == 1 && agentsDestroyed == 0);
+    agents_list_agent_owned_clear(&gathered);
+    CHECK(agentsDestroyed == 1 && polyglue_async_operation_release(operation) == POLYGLUE_OK);
+    operation = empty;
+    CHECK(polyglue_provider_release(crew) == POLYGLUE_OK);
+
+    CHECK(polyglue_provider_release(agent) == POLYGLUE_OK && agentsDestroyed == 2);
     CHECK(polyglue_provider_release(broker) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK && polyglue_context_release(context) == POLYGLUE_OK);
     puts("C async references passed");

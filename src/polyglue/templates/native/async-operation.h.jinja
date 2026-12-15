@@ -3,8 +3,22 @@
 {% for arg in operation.arguments if arg.type.cancellation %}
 {% set token.index = operation.arguments.index(arg) + 1 %}
 {% endfor %}
-{% set retained = operation.arguments | selectattr("type.cancellation") | list + operation.arguments | selectattr("type.buffer", "eq", "reference") | list + operation.arguments | selectattr("type.interface") | list %}
+{% set held = operation.arguments | selectattr("type.captures_providers") | rejectattr("type.interface") | list %}
+{% set retained = operation.arguments | selectattr("type.cancellation") | list + operation.arguments | selectattr("type.buffer", "eq", "reference") | list + operation.arguments | selectattr("type.interface") | list + held %}
 {% set owner_result = operation.result.buffer == "reference" or operation.result.interface or operation.result.stream %}
+{% macro unwind(previous_arguments) -%}
+{% for previous in previous_arguments if previous in retained %}
+{% set index = operation.arguments.index(previous) + 1 %}
+{% if previous.type.cancellation %}
+        (void)polyglue_cancel_token_release(arguments->arg{{ index }});
+{% elif previous in held %}
+        uint64_t unwound{{ index }} = UINT64_MAX;
+        polyglue_private_drop_{{ previous.type.c_name }}(&arguments->arg{{ index }}, &unwound{{ index }});
+{% else %}
+        {{ release(previous.type) }}(&arguments->arg{{ index }});
+{% endif %}
+{% endfor %}
+{% endmacro %}
 {% if operation.arguments %}
 typedef struct {{ operation.async_prefix }}_arguments {
 {% for arg in operation.arguments %}
@@ -25,7 +39,7 @@ static inline void POLYGLUE_CALL {{ operation.async_prefix }}_destroy(void *data
 {% endif %}
 {% if retained %}
 
-/* The arguments own retained tokens, DataRef owners and provider owners, which are released with them when execution ends. */
+/* The arguments own retained tokens, DataRef owners and provider owners, including the references inside captured values, which are released with them when execution ends. */
 static inline void POLYGLUE_CALL {{ operation.async_prefix }}_arguments_destroy(void *data) {
     {{ operation.async_prefix }}_arguments *arguments = ({{ operation.async_prefix }}_arguments *)data;
 {% for arg in operation.arguments %}
@@ -33,9 +47,21 @@ static inline void POLYGLUE_CALL {{ operation.async_prefix }}_arguments_destroy(
     (void)polyglue_cancel_token_release(arguments->arg{{ loop.index }});
 {% elif arg.type.buffer == "reference" or arg.type.interface %}
     {{ release(arg.type) }}(&arguments->arg{{ loop.index }});
+{% elif arg in held %}
+    uint64_t remaining{{ loop.index }} = UINT64_MAX;
+    polyglue_private_drop_{{ arg.type.c_name }}(&arguments->arg{{ loop.index }}, &remaining{{ loop.index }});
 {% endif %}
 {% endfor %}
     free(arguments);
+}
+{% endif %}
+{% if operation.result.captures_providers and not operation.result.interface %}
+
+/* The completed payload owns the references its captured value names until it is destroyed, and delivery retains others for the caller. */
+static inline void POLYGLUE_CALL {{ operation.async_prefix }}_held_destroy(void *data) {
+    uint64_t remaining = UINT64_MAX;
+    polyglue_private_drop_{{ operation.result.c_name }}(({{ operation.result.c_name }} *)data, &remaining);
+    free(data);
 }
 {% endif %}
 {% if owner_result %}
@@ -97,18 +123,22 @@ static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token 
     const polyglue_status retainStatus{{ loop.index }} = {% if arg.type.cancellation %}polyglue_cancel_token_retain(arg{{ loop.index }}, &retained{{ loop.index }}){% else %}{{ copy(arg.type, "context", "arg" ~ loop.index, "retained" ~ loop.index) }}{% endif %};
 
     if (retainStatus{{ loop.index }} != POLYGLUE_OK) {
-{% for previous in operation.arguments[:loop.index0] if previous.type.cancellation or previous.type.buffer == "reference" or previous.type.interface %}
-{% if previous.type.cancellation %}
-        (void)polyglue_cancel_token_release(arguments->arg{{ operation.arguments.index(previous) + 1 }});
-{% else %}
-        {{ release(previous.type) }}(&arguments->arg{{ operation.arguments.index(previous) + 1 }});
-{% endif %}
-{% endfor %}
-        free(arguments);
+{{ unwind(operation.arguments[:loop.index0]) }}        free(arguments);
         return retainStatus{{ loop.index }};
     }
 
     arguments->arg{{ loop.index }} = retained{{ loop.index }};
+{% elif arg in held %}
+    arguments->arg{{ loop.index }} = {{ capture(arg.type, "arg" ~ loop.index, "&cursor") }};
+    uint64_t held{{ loop.index }} = 0;
+    const polyglue_status holdStatus{{ loop.index }} = polyglue_private_hold_{{ arg.type.c_name }}(&arguments->arg{{ loop.index }}, &held{{ loop.index }});
+
+    if (holdStatus{{ loop.index }} != POLYGLUE_OK) {
+        polyglue_private_drop_{{ arg.type.c_name }}(&arguments->arg{{ loop.index }}, &held{{ loop.index }});
+{{ unwind(operation.arguments[:loop.index0]) }}        free(arguments);
+        return holdStatus{{ loop.index }};
+    }
+
 {% else %}
     arguments->arg{{ loop.index }} = {% if arg.type.owned_name %}{{ capture(arg.type, "arg" ~ loop.index, "&cursor") }}{% else %}arg{{ loop.index }}{% endif %};
 {% endif %}
