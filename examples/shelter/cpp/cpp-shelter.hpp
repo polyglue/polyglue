@@ -585,6 +585,17 @@ class CppShelter final : public Shelter {
         return noticed ? noticed->name() : "gone";
     }
 
+    Sighting resight(Sighting sighting) override {
+        sighting.name += "!";
+        return sighting;
+    }
+
+    // The retoucher picks one resident of the sighting and redirects the sighting to it, so weak references cross into Kotlin and back.
+    Sighting relaySighting(std::shared_ptr<Retoucher> retoucher, Sighting sighting) override {
+        auto picked = retoucher->pickSighted(sighting);
+        return retoucher->redirect(std::move(picked), std::move(sighting));
+    }
+
    private:
     // The caption of a proof followed by the bytes of its photo.
     static std::string describe(const Proof& proof) {

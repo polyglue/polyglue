@@ -104,7 +104,7 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name or ("provide_" ~ operation.
 
     const auto released = polyglue_weak_release(value);
     return submitted != ::polyglue::Status::Ok ? submitted : released;
-{% elif operation.result.captures_providers or operation.result.captures_buffers %}
+{% elif operation.result.captures_owners %}
 
     // The managed implementation transferred owner tokens for the references and shared bytes in its result, and the caller retains what it keeps during submit.
     const auto submitted = submit(resultCookie, value);

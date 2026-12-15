@@ -49,8 +49,7 @@ from polyglue.variant_body import VariantBody
 REFERENCE_TARGETS = {"c", "cpp"}
 # The targets that pass a WeakRef through synchronous operations, directly, inside an optional and as a record field.
 WEAK_TARGETS = {"c", "cpp", "java", "kotlin", "objc", "python", "swift"}
-# The targets whose weak references also cross as record fields and optional values.
-WEAK_FIELD_TARGETS = {"c", "cpp", "objc", "swift"}
+WEAK_UNSUPPORTED = "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, Java, Kotlin, Objective-C, Python or Swift target"
 # The targets whose async operations take and return callbacks, directly, as optional values and inside values. The start retains them until execution ends like the references it passes.
 ASYNC_CALLBACK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # These targets accept an overload only with an explicit target name on it.
@@ -305,13 +304,13 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             current = types[identity]
             providers = current.captures_providers or any(item.captures_providers for item in resolved)
             buffers = current.captures_buffers or any(item.captures_buffers for item in resolved)
+            weak = current.captures_weak or any(item.captures_weak for item in resolved)
 
             capability = current.holds_capability or any(holds_capability(item) for item in resolved)
             callbacks = current.holds_callbacks or any(holds_callbacks(item) for item in resolved)
-            weak = current.holds_weak or any(holds_weak(item) for item in resolved)
 
-            if (providers, buffers, capability, callbacks, weak) != (current.captures_providers, current.captures_buffers, current.holds_capability, current.holds_callbacks, current.holds_weak):
-                types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers, holds_capability=capability, holds_callbacks=callbacks, holds_weak=weak)
+            if (providers, buffers, weak, capability, callbacks) != (current.captures_providers, current.captures_buffers, current.captures_weak, current.holds_capability, current.holds_callbacks):
+                types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers, captures_weak=weak, holds_capability=capability, holds_callbacks=callbacks)
                 captures_changed = True
 
     # A list inside a cycle needs only a forward declaration of its element, so the order ignores the edges within a cycle.
@@ -338,17 +337,18 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
                 results[field.type.c_name] = field.type
                 embed_result(layouts, arrays, lists, field.type)
 
-            if weak_position(field.type, record_spans[identity]) and target not in WEAK_FIELD_TARGETS:
-                raise unsupported("WeakRef currently crosses record fields and optional values on the C, C++, Objective-C or Swift target", entries[identity][0].span)
+            if weak_position(field.type, record_spans[identity]) and target not in WEAK_TARGETS:
+                raise unsupported(WEAK_UNSUPPORTED, entries[identity][0].span)
 
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)
             captures_providers = any(field.type.captures_providers for field in fields)
             captures_buffers = any(field.type.captures_buffers for field in fields)
-            types[identity] = replace(record.type, owned_name=owned_name(record.type.c_name), captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
+            captures_weak = any(field.type.captures_weak for field in fields)
+            types[identity] = replace(record.type, owned_name=owned_name(record.type.c_name), captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers, captures_weak=captures_weak)
 
         if any(holds_capability(field.type) for field in fields):
-            types[identity] = replace(types[identity], holds_capability=True, holds_callbacks=any(holds_callbacks(field.type) for field in fields), holds_weak=any(holds_weak(field.type) for field in fields))
+            types[identity] = replace(types[identity], holds_capability=True, holds_callbacks=any(holds_callbacks(field.type) for field in fields))
 
         lowered = NativeRecord(types[identity], fields)
         layouts[record.type.c_name] = lowered
@@ -705,15 +705,15 @@ def resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], Na
 
     if payload is not None:
         resolved = resolve_record_type(payload, types)
-        return replace(native_type, optional_payload=resolved, captures_list=resolved.captures_list, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers)
+        return replace(native_type, optional_payload=resolved, captures_list=resolved.captures_list, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers, captures_weak=resolved.captures_weak)
 
     if native_type.record_element is not None:
         resolved = resolve_record_type(native_type.record_element, types)
-        return replace(native_type, record_element=resolved, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers)
+        return replace(native_type, record_element=resolved, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers, captures_weak=resolved.captures_weak)
 
     if native_type.map_value is not None:
         resolved = resolve_record_type(native_type.map_value, types)
-        return replace(native_type, map_value=resolved, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers)
+        return replace(native_type, map_value=resolved, captures_providers=resolved.captures_providers, captures_buffers=resolved.captures_buffers, captures_weak=resolved.captures_weak)
 
     if native_type.result_arguments:
         arguments = tuple(resolve_record_type(argument, types) for argument in native_type.result_arguments)
@@ -738,7 +738,7 @@ def holds_callbacks(native_type: NativeType) -> bool:
 
 # A weak reference at any depth of the type, including the fields of the records it holds.
 def holds_weak(native_type: NativeType) -> bool:
-    return any(item.weak_target is not None or item.holds_weak for item in NativePlan.nested(native_type))
+    return any(item.captures_weak for item in NativePlan.nested(native_type))
 
 
 # A weak reference crosses directly, inside an optional or as a record field. A collection, result or stream of weak references is not implemented.
@@ -872,10 +872,7 @@ def lower_interface(
         weak = [weak_position(item, method.metadata.span) for item in (result, *(argument.type for argument in arguments))]
 
         if any(weak) and (target not in WEAK_TARGETS or method.asynchronous):
-            raise unsupported("WeakRef currently crosses synchronous operations on the C, C++, Java, Kotlin, Objective-C, Python or Swift target", method.metadata.span)
-
-        if target not in WEAK_FIELD_TARGETS and any(item.optional_payload is not None and item.optional_payload.weak_target is not None for item in (result, *(argument.type for argument in arguments))):
-            raise unsupported("WeakRef currently crosses record fields and optional values on the C, C++, Objective-C or Swift target", method.metadata.span)
+            raise unsupported(WEAK_UNSUPPORTED, method.metadata.span)
 
         # An async call and a stream keep their values after the caller returns, and nothing retains a weak ticket inside a record for them yet.
         if (method.asynchronous or result.stream_element is not None) and any(holds_weak(item.stream_element or item) for item in (result, *(argument.type for argument in arguments))):
@@ -1130,7 +1127,8 @@ def lower_result(node: TypeExpression, scope: SourceScope, types: dict[tuple[str
     captures_list = any(argument.captures_list for argument in arguments)
     captures_providers = any(argument.captures_providers for argument in arguments)
     captures_buffers = any(argument.captures_buffers for argument in arguments)
-    return NativeType(identity, c_name, "", owned_name=owned_name(c_name), result_arguments=arguments, captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
+    captures_weak = any(argument.captures_weak for argument in arguments)
+    return NativeType(identity, c_name, "", owned_name=owned_name(c_name), result_arguments=arguments, captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers, captures_weak=captures_weak)
 
 
 # A stream item is a snapshot of its element that retains the references and DataRef owners it names. Analysis keeps views and streams out of elements, and a snapshot cannot own a callback or a token.
@@ -1153,7 +1151,7 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
                 raise unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)
 
             c_name = f"{prefix}_optional_{payload_name(payload, prefix)}"
-            return NativeType(("optional", c_name), c_name, "", owned_name=owned_name(c_name), optional_payload=payload, captures_list=payload.captures_list, captures_providers=payload.captures_providers, captures_buffers=payload.captures_buffers)
+            return NativeType(("optional", c_name), c_name, "", owned_name=owned_name(c_name), optional_payload=payload, captures_list=payload.captures_list, captures_providers=payload.captures_providers, captures_buffers=payload.captures_buffers, captures_weak=payload.captures_weak)
 
         if node.name in {("set",), ("map",)}:
             return lower_keyed(node, scope, types, prefix)
@@ -1191,7 +1189,7 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
         if owner is not None:
             element = owner
             c_name = f"{prefix}_list_{payload_name(element, prefix)}"
-            return NativeType(("list", *element.identity), c_name, "", owned_name=owned_name(c_name), record_element=element, captures_list=True, captures_providers=element.captures_providers, captures_buffers=element.captures_buffers)
+            return NativeType(("list", *element.identity), c_name, "", owned_name=owned_name(c_name), record_element=element, captures_list=True, captures_providers=element.captures_providers, captures_buffers=element.captures_buffers, captures_weak=element.captures_weak)
 
         if node.name == ("bool",):
             return NativeType(node.name, "uint8_t", "bool", boolean=True)
@@ -1218,7 +1216,7 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
         # Analysis already limits a weak reference to an interface, and a weak ticket never retains its provider.
         if node.name == ("WeakRef",):
             target = lower_type(node.arguments[0], scope, types, prefix)
-            return NativeType(("WeakRef", *target.identity), "polyglue_token", "", owned_name="polyglue_token", weak_target=target)
+            return NativeType(("WeakRef", *target.identity), "polyglue_token", "", owned_name="polyglue_token", weak_target=target, captures_weak=True)
 
         c_name = INTEGER_TYPES.get(node.name)
 
@@ -1260,7 +1258,7 @@ def lower_keyed(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
         raise unsupported("Map values with cancellation tokens or streams are not implemented", node.span)
 
     c_name = f"{prefix}_map_{len(key_name)}_{key_name}_{payload_name(value, prefix)}"
-    return NativeType(("map", c_name), c_name, "", owned_name=owned_name(c_name), set_key=key, map_value=value, captures_list=True, captures_providers=value.captures_providers, captures_buffers=value.captures_buffers)
+    return NativeType(("map", c_name), c_name, "", owned_name=owned_name(c_name), set_key=key, map_value=value, captures_list=True, captures_providers=value.captures_providers, captures_buffers=value.captures_buffers, captures_weak=value.captures_weak)
 
 
 def owner_element(argument: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType | None:

@@ -74,6 +74,7 @@ from atelier.api import (
     ShapeLabel,
     Sharing,
     Shelf,
+    Sighting,
     Steward,
     Store,
     Studio,
@@ -792,6 +793,12 @@ class AtelierChecks:
                 self.noticed = room
                 return room
 
+            def pick_sighted(self, sighting: Sighting) -> PolyGlueWeakRef[Darkroom]:
+                return sighting.backup if sighting.backup is not None else sighting.target
+
+            def redirect(self, room: PolyGlueWeakRef[Darkroom], sighting: Sighting) -> Sighting:
+                return Sighting(f"{sighting.name} redirected", room, sighting.target)
+
             def measure(self, photo: PolyGlueData) -> int:
                 self.views.append(photo)
                 return sum(photo.to_bytes())
@@ -855,10 +862,33 @@ class AtelierChecks:
         keeper.remember(weak)
         Check.require(AtelierChecks.live(keeper.recall()), "C++ keeps a weak reference Python passed and returns a copy")
         Check.require(keeper.recognize(retoucher, weak) == "live", "A Python implementation receives and returns a weak reference")
+        # A sighting crosses with its target and optional backup, and C++ marks its name. C++ then hands it to the Python retoucher, which picks the backup and redirects the sighting to it.
+        other = Darkroom.create()
+        room.keep(PolyGlueData.copy(b"room"))
+        other.keep(PolyGlueData.copy(b"other"))
+        backup = Darkroom.weaken(other)
+        sighted = keeper.resight(Sighting("door", weak, backup))
+        Check.require(sighted.name == "door!" and AtelierChecks.kept_by(sighted.target) == b"room" and sighted.backup is not None and AtelierChecks.kept_by(sighted.backup) == b"other", "A weak reference crosses inside a record and an optional")
+        Check.require(keeper.resight(Sighting("gate", weak, None)).backup is None, "An absent optional weak reference crosses as None")
+        relayed = keeper.relay_sighting(retoucher, Sighting("hall", weak, backup))
+        Check.require(relayed.name == "hall redirected" and AtelierChecks.kept_by(relayed.target) == b"other" and relayed.backup is not None and AtelierChecks.kept_by(relayed.backup) == b"room", "A Python implementation receives and returns weak references inside values")
+        other.release()
         room.release()
-        Check.require(not AtelierChecks.live(weak) and not AtelierChecks.live(keeper.recall()), "Every weak copy locks to None once the last owner is released")
+        Check.require(not AtelierChecks.live(weak) and not AtelierChecks.live(keeper.recall()) and not AtelierChecks.live(sighted.target) and not AtelierChecks.live(relayed.target), "Every weak copy locks to None once the last owner is released")
         Check.require(retoucher.noticed is not None and not AtelierChecks.live(retoucher.noticed) and keeper.recognize(retoucher, weak) == "gone", "A weak reference a Python implementation kept locks to None too")
         Check.fails(PolyGlueStatus.INVALID_ARGUMENT, lambda: Darkroom.weaken(retoucher), "A Python implementation has no native owner to weaken")
+
+    # Locks a weak darkroom and reads the photo it keeps, which tells the darkrooms apart, releasing the strong reference at once.
+    @staticmethod
+    def kept_by(weak: PolyGlueWeakRef[Darkroom]) -> bytes | None:
+        locked = weak.lock()
+
+        if locked is None:
+            return None
+
+        photo = locked.kept().to_bytes()
+        locked.release()
+        return photo
 
     # Locks a weak darkroom and releases the strong reference at once, so the check never keeps the darkroom alive.
     @staticmethod

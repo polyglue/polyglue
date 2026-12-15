@@ -294,10 +294,10 @@ class KotlinProfile:
     def operations(interface: NativeInterface) -> tuple[NativeOperation, ...]:
         return interface.operations + tuple(operation for ancestor in interface.ancestors for operation in ancestor.operations)
 
-    # A caller passes only the words of a cancellation token or DataRef, so its exchange holds each argument that owns one, or a record holding one, until the call returns and the collector cannot release it during the call.
+    # A caller passes only the words of a cancellation token, DataRef or WeakRef, so its exchange holds each argument that owns one, or a value holding one, until the call returns and the collector cannot release it during the call.
     @staticmethod
     def held(operation: NativeOperation) -> list[NativeField]:
-        return [argument for argument in operation.arguments if argument.type.cancellation or argument.type.buffer or argument.type.captures_buffers or argument.type.weak_target is not None]
+        return [argument for argument in operation.arguments if argument.type.cancellation or argument.type.buffer or argument.type.captures_buffers or argument.type.captures_weak]
 
     # The stream types a JVM implementation returns, which each get an offer function that hands one item to the native stream.
     def produced_streams(self, plan: NativePlan) -> set[str]:
@@ -513,23 +513,29 @@ class KotlinProfile:
     # A value that holds interface references or shared bytes takes the call's exchange, which decides whether they are lent, adopted, retained or transferred.
     @staticmethod
     def exchanges(native_type: NativeType) -> bool:
-        return native_type.captures_providers or native_type.captures_buffers
+        return native_type.captures_owners
 
     # An implementation that receives or returns such values decodes and encodes them through its own exchange.
     def provides_values(self, operation: NativeOperation) -> bool:
         return any(self.exchanges(item) for item in (operation.result, *(argument.type for argument in operation.arguments)))
 
-    # A DataRef inside a record, an optional, a result or a list follows the exchange: a caller adopts the bytes native code returned, and an implementation retains the bytes its caller lent.
+    # A DataRef or WeakRef inside a record, an optional, a result or a list follows the exchange: a caller adopts what native code returned, and an implementation retains what its caller lent.
     def decode_field(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         if native_type.data_ref:
             return f"polyglue.support.PolyGlueData.fromWords({words}, {offset}, {exchange})"
 
+        if native_type.weak_target is not None:
+            return f"polyglue.support.PolyGlueWeakRef.fromWords({words}, {offset}, {exchange}, {self.weak_opener(native_type)})"
+
         return self.decode(native_type, words, offset, references, exchange)
 
-    # A DataRef inside a record, an optional, a result or a list follows the exchange: a caller lends its bytes for the call, and an implementation transfers a new owner that the glue releases after its caller retains what it keeps.
+    # A DataRef or WeakRef inside a record, an optional, a result or a list follows the exchange: a caller lends it for the call, and an implementation transfers a new owner or weak ticket that the glue releases after its caller retains what it keeps.
     def encode_field(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
         if native_type.data_ref:
             return f"polyglue.support.PolyGlueData.toWords({value}, {exchange}).copyInto({words}, {offset})"
+
+        if native_type.weak_target is not None:
+            return f"polyglue.support.PolyGlueWeakRef.toWords({value}, {exchange}).copyInto({words}, {offset})"
 
         return self.encode(native_type, value, words, offset, references, failure, exchange)
 

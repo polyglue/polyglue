@@ -148,6 +148,13 @@ record Proof {
     caption: string;
 }
 
+/// A sighting names a darkroom without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Darkroom>;
+    backup: optional<WeakRef<Darkroom>>;
+}
+
 /// A retoucher implemented in Python. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +python {
     measure(photo: DataView): uint32;
@@ -160,6 +167,10 @@ interface Retoucher +python {
     shelve(album: map<string, DataRef>): map<string, DataRef>;
     /// Notices a darkroom without keeping it alive and answers with the same weak reference.
     notice(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Darkroom>;
+    /// Returns a sighting that names the given darkroom first and keeps the old target as its backup.
+    redirect(room: WeakRef<Darkroom>, sighting: Sighting): Sighting;
 }
 
 /// A darkroom implemented in C++. It reads and writes the shared bytes Python lends in place and keeps a shared photo.
@@ -182,6 +193,10 @@ interface Darkroom +cpp {
     recall(): WeakRef<Darkroom>;
     /// Hands a weak darkroom to a Python retoucher and answers live while the darkroom it answers with lives, or gone.
     recognize(retoucher: Retoucher, room: WeakRef<Darkroom>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a Python retoucher and returns what it answers, so a Python implementation receives and returns weak references inside values.
+    relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
 }
 
 /// A postman created the first time a call reaches its empty service slot. Its coroutines run on the event loop of the thread that made that call.

@@ -125,6 +125,13 @@ callback Inspect(dog: Dog): bool;
 /// Fetches a dog by its name.
 callback Fetch(name: string): Dog;
 
+/// A sighting names a resident without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Resident>;
+    backup: optional<WeakRef<Resident>>;
+}
+
 /// A Kotlin retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +kotlin {
     measure(photo: DataView): uint32;
@@ -137,6 +144,10 @@ interface Retoucher +kotlin {
     shelve(album: map<string, DataRef>): map<string, DataRef>;
     /// Notices a resident without keeping it alive and answers with the same weak reference.
     notice(resident: WeakRef<Resident>): WeakRef<Resident>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Resident>;
+    /// Returns a sighting that names the given resident first and keeps the old target as its backup.
+    redirect(resident: WeakRef<Resident>, sighting: Sighting): Sighting;
 }
 
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
@@ -227,6 +238,10 @@ interface Shelter +cpp {
     recall(): WeakRef<Resident>;
     /// Hands a weak resident to a Kotlin retoucher and names the resident it answers with, or answers gone.
     recognize(retoucher: Retoucher, resident: WeakRef<Resident>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a Kotlin retoucher and returns what it answers, so a Kotlin implementation receives and returns weak references inside values.
+    relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
 }
 
 interface Watch {

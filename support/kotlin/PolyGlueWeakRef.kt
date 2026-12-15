@@ -73,6 +73,12 @@ public class PolyGlueWeakRef<T : Any> private constructor(private val handle: Po
             return PolyGlueWeakRef(PolyGlueHandle.acquire(::nativeRelease) { retained -> nativeRetain(weak, retained) }, open)
         }
 
+        // Inside a value, a JVM implementation retains the weak ticket its caller lent, and a caller adopts the weak ticket a native call returned.
+        internal fun <T : Any> fromWords(words: LongArray, offset: Int, exchange: PolyGlueExchange, open: (LongArray) -> T): PolyGlueWeakRef<T> = if (exchange.implementation) retained(words, offset, open) else adopt(words, offset, open)
+
+        // Inside a value, a caller lends its weak ticket for the call, and a JVM implementation transfers a new weak ticket that native code releases.
+        internal fun toWords(value: PolyGlueWeakRef<*>, exchange: PolyGlueExchange): LongArray = if (exchange.implementation) value.transfer() else value.borrow()
+
         @JvmStatic
         private external fun nativeWeaken(owner: LongArray, output: LongArray): Int
 

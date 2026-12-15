@@ -3,6 +3,7 @@ package polyglue.example
 import polyglue.example.shelter.Proof
 import polyglue.example.shelter.Resident
 import polyglue.example.shelter.Retoucher
+import polyglue.example.shelter.Sighting
 import polyglue.support.PolyGlueData
 import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueWeakRef
@@ -70,4 +71,8 @@ internal class KotlinRetoucher : Retoucher {
         noticed = resident
         return resident
     }
+
+    override fun pickSighted(sighting: Sighting): PolyGlueWeakRef<Resident> = sighting.backup ?: sighting.target
+
+    override fun redirect(resident: PolyGlueWeakRef<Resident>, sighting: Sighting): Sighting = Sighting("${sighting.name} redirected", resident, sighting.target)
 }

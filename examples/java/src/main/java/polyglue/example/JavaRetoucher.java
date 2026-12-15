@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import polyglue.example.ledger.Darkroom;
 import polyglue.example.ledger.Retoucher;
+import polyglue.example.ledger.Sighting;
 import polyglue.example.ledger.Snapshot;
 import polyglue.support.PolyGlueData;
 import polyglue.support.PolyGlueResult;
@@ -47,6 +48,16 @@ final class JavaRetoucher implements Retoucher {
     public PolyGlueWeakRef<Darkroom> notice(PolyGlueWeakRef<Darkroom> room) {
         storedNoticed = room;
         return room;
+    }
+
+    @Override
+    public PolyGlueWeakRef<Darkroom> pickSighted(Sighting sighting) {
+        return sighting.backup() != null ? sighting.backup() : sighting.target();
+    }
+
+    @Override
+    public Sighting redirect(PolyGlueWeakRef<Darkroom> room, Sighting sighting) {
+        return new Sighting(sighting.name() + " redirected", room, sighting.target());
     }
 
     @Override

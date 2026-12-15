@@ -25,12 +25,12 @@ class NativeType:
     stream_element: "NativeType | None" = None
     buffer: str = ""
     captures_buffers: bool = False
+    # A value that holds a weak reference at any depth. Word-based glue retains, transfers and releases its weak tickets like owners, and an async operation or stream does not take one yet because it would keep the weak ticket after the caller released it.
+    captures_weak: bool = False
     # A record that holds an interface, callback, DataRef, weak reference, stream or token at any depth keeps capability identity, so it gets no derived equality (section 5.8).
     holds_capability: bool = False
     # A record that holds a callback at any depth, which a target without async callbacks cannot pass through an async operation.
     holds_callbacks: bool = False
-    # A record that holds a weak reference at any depth. An async operation or stream would keep its weak ticket after the caller released it, so neither takes one yet.
-    holds_weak: bool = False
     record_element: "NativeType | None" = None
     variant: bool = False
     temporal: str = ""
@@ -66,6 +66,11 @@ class NativeType:
     @property
     def captures_tokens(self) -> bool:
         return self.captures_providers or self.captures_buffers
+
+    # Word-based glue lends, retains, transfers and releases every interface reference, DataRef owner and weak ticket a value holds.
+    @property
+    def captures_owners(self) -> bool:
+        return self.captures_providers or self.captures_buffers or self.captures_weak
 
     @property
     def record(self) -> bool:

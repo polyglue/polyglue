@@ -134,7 +134,7 @@ class PythonProfile:
     # A value that holds interface references or shared bytes lends or transfers them, and adopts or retains them, as the call that carries it decides.
     @staticmethod
     def exchanges(native_type: NativeType) -> bool:
-        return native_type.captures_providers or native_type.captures_buffers
+        return native_type.captures_owners
 
     def check_generated(self, name: str, names: set[str]) -> None:
         if name in names:
@@ -369,6 +369,10 @@ class PythonProfile:
         if native_type.buffer:
             return f"words[{offset} : {offset} + 4] = polyglue_data.PolyGlueData.{'transfer' if mode == 'transfer' else 'lend'}({value})"
 
+        # A WeakRef inside a value a codec writes follows the call at run time like a DataRef.
+        if native_type.weak_target is not None and mode == "dynamic":
+            return f"words[{offset} : {offset} + 4] = (polyglue_weak_ref.PolyGlueWeakRef.transfer if transfer else polyglue_weak_ref.PolyGlueWeakRef.lend)({value})"
+
         if native_type.weak_target is not None:
             return f"words[{offset} : {offset} + 4] = polyglue_weak_ref.PolyGlueWeakRef.{'transfer' if mode == 'transfer' else 'lend'}({value})"
 
@@ -451,7 +455,9 @@ class PythonProfile:
         # A weak ticket a native result transfers is adopted, and one a native caller lends a Python implementation is retained so the implementation may keep it.
         if native_type.weak_target is not None:
             opener = f"lambda owner: {self.named(native_type.weak_target.interface, f'polyglue_receive_{native_type.weak_target.interface}')}(owner, True)"
-            return f"polyglue_weak_ref.PolyGlueWeakRef(polyglue_token(words, {offset}), True, {opener})" if owned is True else f"polyglue_weak_ref.PolyGlueWeakRef.retained(polyglue_token(words, {offset}), {opener})"
+            adopted = f"polyglue_weak_ref.PolyGlueWeakRef(polyglue_token(words, {offset}), True, {opener})"
+            retained = f"polyglue_weak_ref.PolyGlueWeakRef.retained(polyglue_token(words, {offset}), {opener})"
+            return adopted if owned is True else retained if owned is False else f"({adopted} if {owned} else {retained})"
 
         # A view names a loan the runtime revokes when the call returns, so a Python implementation borrows it and any later use fails as a stale handle.
         if native_type.buffer:

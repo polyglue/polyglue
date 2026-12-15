@@ -554,6 +554,13 @@ callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
 /// Mounts a snapshot and returns the mounted snapshot.
 callback Mount(snapshot: Snapshot): Snapshot;
 
+/// A sighting names a darkroom without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Darkroom>;
+    backup: optional<WeakRef<Darkroom>>;
+}
+
 /// A Java retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +java {
     measure(photo: DataView): uint32;
@@ -566,6 +573,10 @@ interface Retoucher +java {
     shelve(album: map<string, DataRef>): map<string, DataRef>;
     /// Notices a darkroom without keeping it alive and answers with the same weak reference.
     notice(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Darkroom>;
+    /// Returns a sighting that names the given darkroom first and keeps the old target as its backup.
+    redirect(room: WeakRef<Darkroom>, sighting: Sighting): Sighting;
 }
 
 /// C++ edits photos in place. Java lends the bytes of a PolyGlueData for each call, so they are never copied.
@@ -592,6 +603,10 @@ interface Darkroom +cpp {
     recall(): WeakRef<Darkroom>;
     /// Hands a weak darkroom to a Java retoucher and answers live while the darkroom it answers with lives, or gone.
     recognize(retoucher: Retoucher, room: WeakRef<Darkroom>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a Java retoucher and returns what it answers, so a Java implementation receives and returns weak references inside values.
+    relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
 }
 
 /// A portion of a pantry item, so Java passes the records, enums and flags of another module.

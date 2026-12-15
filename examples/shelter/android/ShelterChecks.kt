@@ -26,6 +26,7 @@ import polyglue.example.shelter.Refusal
 import polyglue.example.shelter.Resident
 import polyglue.example.shelter.Setup
 import polyglue.example.shelter.Shelter
+import polyglue.example.shelter.Sighting
 import polyglue.example.shelter.Spot
 import polyglue.example.shelter.Stride
 import polyglue.example.shelter.Verdict
@@ -189,8 +190,18 @@ internal object ShelterChecks {
         val retoucher = KotlinRetoucher()
         check(shelter.recognize(retoucher, weak) == "rex") { "A Kotlin implementation receives and returns a weak reference" }
 
+        // A sighting crosses with its target and optional backup, and C++ marks its name. C++ then hands it to the Kotlin retoucher, which picks the backup and redirects the sighting to it.
+        val other = shelter.admit("ivy", false)
+        val backup = other.toWeakRef()
+        val sighted = shelter.resight(Sighting("door", weak, backup))
+        check(sighted.name == "door!" && lockedName(sighted.target) == "rex" && sighted.backup?.let { lockedName(it) } == "ivy") { "A weak reference crosses inside a record and an optional" }
+        check(shelter.resight(Sighting("gate", weak, null)).backup == null) { "An absent optional weak reference crosses as null" }
+        val relayed = shelter.relaySighting(retoucher, Sighting("hall", weak, backup))
+        check(relayed.name == "hall redirected" && lockedName(relayed.target) == "ivy" && relayed.backup?.let { lockedName(it) } == "rex") { "A Kotlin implementation receives and returns weak references inside values" }
+
+        other.release()
         resident.release()
-        check(lockedName(weak) == null && lockedName(shelter.recall()) == null) { "Every weak copy locks to null once the last owner is released" }
+        check(lockedName(weak) == null && lockedName(shelter.recall()) == null && lockedName(sighted.target) == null && lockedName(relayed.target) == null) { "Every weak copy locks to null once the last owner is released" }
         check(retoucher.noticed?.let { lockedName(it) } == null && shelter.recognize(retoucher, weak) == "gone") { "A weak reference a Kotlin implementation kept locks to null too" }
         check(status { KotlinResident("ace").toWeakRef() } == PolyGlueStatus.InvalidArgument) { "A Kotlin implementation has no native owner to weaken" }
     }

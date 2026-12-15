@@ -1150,7 +1150,7 @@ Your types can reuse the names of PolyGlue support types, such as `ServiceRegist
 
 ### Weak References
 
-`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter or a result of a synchronous operation, in both directions. This code comes from [examples/shelter](../../examples/shelter).
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/shelter](../../examples/shelter).
 
 📄 **IDL · Remember a Resident Weakly**
 
@@ -1198,6 +1198,42 @@ override fun notice(resident: PolyGlueWeakRef<Resident>): PolyGlueWeakRef<Reside
 ```
 
 `toWeakRef()` weakens a reference that another language implements, such as the resident C++ returned. Weakening a Kotlin implementation fails with `PolyGlueStatus.InvalidArgument`, because it has no native owner to weaken. The object `lock()` returns is a strong reference, so the implementation stays alive until the collector frees it or you call its `release()`. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
+
+A record field or an optional value holds a weak reference the same way, and an absent optional is `null`.
+
+📄 **IDL · Hold a Weak Resident in a Record**
+
+```idl
+record Sighting {
+    name: string;
+    target: WeakRef<Resident>;
+    backup: optional<WeakRef<Resident>>;
+}
+
+interface Shelter +cpp {
+    resight(sighting: Sighting): Sighting;
+}
+
+interface Retoucher +kotlin {
+    pickSighted(sighting: Sighting): WeakRef<Resident>;
+    redirect(resident: WeakRef<Resident>, sighting: Sighting): Sighting;
+}
+```
+
+🤖 **Kotlin · Pass a Weak Resident Inside a Record**
+
+```kotlin
+val sighted = shelter.resight(Sighting("door", weak, backup))
+val name = sighted.target.lock()?.name()
+```
+
+🤖 **Kotlin · Receive and Return Records That Hold Weak References**
+
+```kotlin
+override fun pickSighted(sighting: Sighting): PolyGlueWeakRef<Resident> = sighting.backup ?: sighting.target
+
+override fun redirect(resident: PolyGlueWeakRef<Resident>, sighting: Sighting): Sighting = Sighting("${sighting.name} redirected", resident, sighting.target)
+```
 
 ## Buffers
 
@@ -1318,7 +1354,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- `WeakRef` as a record field, an optional value, inside a collection, a result or a stream, and in async operations
+- `WeakRef` inside a collection, a result or a stream, and in async operations
 
 ## Next steps
 

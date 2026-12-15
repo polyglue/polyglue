@@ -70,6 +70,31 @@ public final class PolyGlueWeakRef<T> {
     }
 
     /**
+     * Inside a value, a Java implementation retains the weak ticket its caller lent, and a caller adopts the weak ticket a native call returned.
+     *
+     * @param words the words that hold the ticket
+     * @param offset the first word of the ticket
+     * @param exchange the exchange of the call that carries the value
+     * @param open opens a live owner token as the interface
+     * @param <T> the interface the weak reference names
+     * @return the weak reference that owns its ticket
+     */
+    public static <T> PolyGlueWeakRef<T> fromWords(long[] words, int offset, PolyGlueExchange exchange, Function<long[], T> open) {
+        return exchange.isImplementation() ? retained(words, offset, open) : adopt(words, offset, open);
+    }
+
+    /**
+     * Inside a value, a caller lends its weak ticket for the call, and a Java implementation transfers a new weak ticket that native code releases.
+     *
+     * @param value the weak reference the value holds
+     * @param exchange the exchange of the call that carries the value
+     * @return the words of the ticket
+     */
+    public static long[] toWords(PolyGlueWeakRef<?> value, PolyGlueExchange exchange) {
+        return exchange.isImplementation() ? value.transfer() : value.borrow();
+    }
+
+    /**
      * Whether this reference names no implementation at all.
      *
      * @return true when the reference is empty

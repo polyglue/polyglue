@@ -5896,6 +5896,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Kotlin passes `WeakRef<T>` as a record field and an optional value in both directions through the shared `captures_weak` flag of the word glue, checked by `resight` and `relaySighting` with a `Sighting` record.
 - **Progress:** 2026-12-15: Kotlin passes `WeakRef<T>` as `PolyGlueWeakRef<T>` in parameters and results of synchronous operations in both directions, with `toWeakRef()` on each weak target, checked by `Shelter.remember`, `Shelter.recall` and `Shelter.recognize` with a Kotlin retoucher in `examples/shelter` on the JVM with CheckJNI, including expiry after `release()` and the refused weakening of a Kotlin implementation. Record fields and optional values remain.
 - **Progress:** 2026-12-15: Finding for `WeakRef` on the word-based targets (Kotlin, Java, Python, C# and Dart): the shared word codecs retain and release tokens only for types marked `captures_providers` or `captures_buffers`, and marking a weak ticket `captures_providers` would make C retain it as a provider and add unused `ProviderScope` plumbing to C++. A weak ticket needs its own capture flag that the shared codecs retain with `polyglue_weak_retain` and release with `polyglue_weak_release`, plus a JNI support class with weaken, upgrade, retain and release natives.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Spot.Board` and `Spot.Tiers` in `examples/shelter`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
@@ -5939,6 +5940,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Java passes `WeakRef<T>` as a record field and an optional value in both directions through the shared `captures_weak` flag of the word glue, checked by `resight` and `relaySighting` with a `Sighting` record.
 - **Progress:** 2026-12-15: Java passes `WeakRef<T>` as `PolyGlueWeakRef<T>` in parameters and results of synchronous operations in both directions, with a static `weaken()` on each weak target, checked by `Darkroom.remember`, `Darkroom.recall` and `Darkroom.recognize` with a Java retoucher in `examples/java` on the JVM with CheckJNI, including expiry after `release()` and the refused weakening of a Java implementation. Record fields and optional values remain.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Post.Board` and `Post.Tiers` in `examples/java`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
 - **Progress:** 2026-12-15: Java async operations pass interfaces inside lists, records and optionals in both directions, checked by `Bank.seat` and a Java `Clock.assign` that C++ awaits in `examples/java`.
@@ -6076,6 +6078,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Python passes `WeakRef<T>` as a record field and an optional value in both directions through the shared `captures_weak` flag of the word glue, checked by `resight` and `relaySighting` with a `Sighting` record.
 - **Progress:** 2026-12-15: Python passes `WeakRef<T>` as `PolyGlueWeakRef[T]` in parameters and results of synchronous operations in both directions, with a static `weaken()` on each weak target, checked by `Darkroom.remember`, `Darkroom.recall` and `Darkroom.recognize` with a Python retoucher in `examples/python`, including expiry after `release()` and the refused weakening of a Python implementation. Record fields and optional values remain.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `GripBoard` and `GripTiers` in `examples/python`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
 - **Progress:** 2026-12-15: Python async operations pass interfaces inside lists, records and optionals in both directions, checked by `Gallery.rack` and a Python `Courier.stock` that C++ awaits in `examples/python`.

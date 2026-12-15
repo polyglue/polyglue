@@ -83,6 +83,17 @@ class CppDarkroom final : public Darkroom {
         return retoucher->notice(std::move(room)).lock() ? "live" : "gone";
     }
 
+    Sighting resight(Sighting sighting) override {
+        sighting.name += "!";
+        return sighting;
+    }
+
+    // The retoucher picks one darkroom of the sighting and redirects the sighting to it, so weak references cross into Python and back.
+    Sighting relaySighting(std::shared_ptr<Retoucher> retoucher, Sighting sighting) override {
+        auto picked = retoucher->pickSighted(sighting);
+        return retoucher->redirect(std::move(picked), std::move(sighting));
+    }
+
    private:
     polyglue::DataRef storedKept;
     polyglue::WeakRef<Darkroom> storedRemembered;

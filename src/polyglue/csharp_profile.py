@@ -403,7 +403,7 @@ class CsharpProfile:
     # A value that holds interface references or shared bytes lends them through a call, transfers them without one and adopts or retains them when read.
     @staticmethod
     def holds(native_type: NativeType) -> bool:
-        return native_type.captures_providers or native_type.captures_buffers
+        return native_type.captures_owners
 
     # A local name for a present optional, unique within one generated file.
     def local(self) -> str:

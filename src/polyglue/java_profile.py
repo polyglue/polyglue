@@ -423,10 +423,13 @@ class JavaProfile(KotlinProfile):
         return word if java_type == "long" else f"({java_type}) {word}"
 
     # Every encoding is one statement, so templates place it as written.
-    # A DataRef field of a record follows the exchange: a caller lends its bytes for the call, and an implementation transfers a new owner that the glue releases after its caller retains what it keeps.
+    # A DataRef or WeakRef field of a record follows the exchange: a caller lends its bytes for the call, and an implementation transfers a new owner that the glue releases after its caller retains what it keeps.
     def encode_field(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
         if native_type.data_ref:
             return f"System.arraycopy(polyglue.support.PolyGlueData.toWords({value}, {exchange}), 0, {words}, {offset}, 4);"
+
+        if native_type.weak_target is not None:
+            return f"System.arraycopy(polyglue.support.PolyGlueWeakRef.toWords({value}, {exchange}), 0, {words}, {offset}, 4);"
 
         return self.encode(native_type, value, words, offset, references, failure)
 

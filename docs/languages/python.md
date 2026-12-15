@@ -1006,7 +1006,7 @@ class PythonCourier(Courier):
 
 ## Weak References
 
-`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef[T]`, and `lock()` returns the implementation while some owner still holds it, or `None` after the last owner has gone. A weak reference crosses as a parameter or a result of a synchronous operation, in both directions. This code comes from [examples/python](../../examples/python).
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef[T]`, and `lock()` returns the implementation while some owner still holds it, or `None` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/python](../../examples/python).
 
 📄 **IDL · Remember a Darkroom Weakly**
 
@@ -1054,11 +1054,50 @@ def notice(self, room: PolyGlueWeakRef[Darkroom]) -> PolyGlueWeakRef[Darkroom]:
 
 Each interface that a `WeakRef` names gets a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Weakening a Python implementation fails with `PolyGlueStatus.INVALID_ARGUMENT`, because it has no native owner to weaken. The object `lock()` returns is a strong reference, so the implementation stays alive until Python frees it or you call its `release()`. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
 
+A record field or an optional value holds a weak reference the same way, and an absent optional is `None`.
+
+📄 **IDL · Hold a Weak Darkroom in a Record**
+
+```idl
+record Sighting {
+    name: string;
+    target: WeakRef<Darkroom>;
+    backup: optional<WeakRef<Darkroom>>;
+}
+
+interface Darkroom +cpp {
+    resight(sighting: Sighting): Sighting;
+}
+
+interface Retoucher +python {
+    pickSighted(sighting: Sighting): WeakRef<Darkroom>;
+    redirect(room: WeakRef<Darkroom>, sighting: Sighting): Sighting;
+}
+```
+
+🐍 **Python · Pass a Weak Darkroom Inside a Record**
+
+```python
+sighted = keeper.resight(Sighting("door", weak, backup))
+locked = sighted.target.lock()
+```
+
+🐍 **Python · Receive and Return Records That Hold Weak References**
+
+```python
+def pick_sighted(self, sighting: Sighting) -> PolyGlueWeakRef[Darkroom]:
+    return sighting.backup if sighting.backup is not None else sighting.target
+
+
+def redirect(self, room: PolyGlueWeakRef[Darkroom], sighting: Sighting) -> Sighting:
+    return Sighting(f"{sighting.name} redirected", room, sighting.target)
+```
+
 ## Not available yet
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Weak references as record fields, optional values, inside collections, results or streams, and in async operations.
+- Weak references inside collections, results or streams, and in async operations.
 
 ## Next steps
 

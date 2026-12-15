@@ -560,7 +560,7 @@ class DartProfile:
     # A value that holds interface references or shared bytes crosses through an exchange that decides their ownership.
     @staticmethod
     def handles(native_type: NativeType) -> bool:
-        return native_type.captures_providers or native_type.captures_buffers
+        return native_type.captures_owners
 
     # A call that passes interface references or shared bytes, directly or inside a value, keeps an exchange that decides their ownership.
     @staticmethod

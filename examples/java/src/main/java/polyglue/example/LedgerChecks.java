@@ -59,6 +59,7 @@ import polyglue.example.ledger.Resident;
 import polyglue.example.ledger.Row;
 import polyglue.example.ledger.Seat;
 import polyglue.example.ledger.Sharing;
+import polyglue.example.ledger.Sighting;
 import polyglue.example.ledger.Snapshot;
 import polyglue.example.ledger.Sorter;
 import polyglue.example.ledger.Statistics;
@@ -754,10 +755,35 @@ public final class LedgerChecks {
         JavaRetoucher retoucher = new JavaRetoucher();
         check("live".equals(keeper.recognize(retoucher, weak)), "A Java implementation receives and returns a weak reference");
 
+        // A sighting crosses with its target and optional backup, and C++ marks its name. C++ then hands it to the Java retoucher, which picks the backup and redirects the sighting to it.
+        Darkroom other = Darkroom.create();
+        room.keep(PolyGlueData.copyOf(new byte[] {1}));
+        other.keep(PolyGlueData.copyOf(new byte[] {2}));
+        PolyGlueWeakRef<Darkroom> backup = Darkroom.weaken(other);
+        Sighting sighted = keeper.resight(new Sighting("door", weak, backup));
+        check("door!".equals(sighted.name()) && keptBy(sighted.target()) == 1 && sighted.backup() != null && keptBy(sighted.backup()) == 2, "A weak reference crosses inside a record and an optional");
+        check(keeper.resight(new Sighting("gate", weak, null)).backup() == null, "An absent optional weak reference crosses as null");
+        Sighting relayed = keeper.relaySighting(retoucher, new Sighting("hall", weak, backup));
+        check("hall redirected".equals(relayed.name()) && keptBy(relayed.target()) == 2 && relayed.backup() != null && keptBy(relayed.backup()) == 1, "A Java implementation receives and returns weak references inside values");
+
+        other.release();
         room.release();
-        check(!live(weak) && !live(keeper.recall()), "Every weak copy locks to null once the last owner is released");
+        check(!live(weak) && !live(keeper.recall()) && !live(sighted.target()) && !live(relayed.target()), "Every weak copy locks to null once the last owner is released");
         check(!live(retoucher.noticed()) && "gone".equals(keeper.recognize(retoucher, weak)), "A weak reference a Java implementation kept locks to null too");
         check(status(() -> PolyGlueWeakRef.weaken(new JavaRetoucher(), owner -> null)) == PolyGlueStatus.InvalidArgument, "A Java implementation has no native owner to weaken");
+    }
+
+    // Locks a weak darkroom and reads the first byte of the photo it keeps, which tells the darkrooms apart, releasing the strong reference at once.
+    private static int keptBy(PolyGlueWeakRef<Darkroom> weak) {
+        Darkroom locked = weak.lock();
+
+        if (locked == null) {
+            return -1;
+        }
+
+        byte first = locked.kept().toByteArray()[0];
+        locked.release();
+        return first;
     }
 
     // Locks a weak darkroom and releases the strong reference at once, so the check never keeps the darkroom alive.
