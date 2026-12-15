@@ -19,6 +19,8 @@ enum Gap {
 variant Lead {
     Solo: Agent;
     Vacant;
+    Board: map<string, Agent>;
+    Tiers: list<list<Agent>>;
 }
 
 /// Async values that hold agents keep them until the operation ends.

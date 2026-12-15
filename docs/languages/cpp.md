@@ -277,6 +277,24 @@ if (std::holds_alternative<app::demo::Shape::Empty>(shape.value)) {
 }
 ```
 
+A case can also hold interfaces directly or inside a record, an optional, a list, a map or a nested list. The variant keeps each one alive while it holds it.
+
+📄 **IDL · Describe a Lead That Can Be One Agent or a Board of Agents**
+
+```idl
+variant Lead {
+    Solo: Agent;
+    Board: map<string, Agent>;
+    Tiers: list<list<Agent>>;
+}
+```
+
+🟦 **C++ · Make a Board Lead**
+
+```cpp
+agents::Lead lead{agents::Lead::Board{{{"desk", std::make_shared<Agent>("Jo")}}}};
+```
+
 ### Date and time
 
 📄 **IDL · Describe a Calendar That Finds the Next Day**
@@ -778,6 +796,7 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
+- Variant cases that hold callbacks, buffers or a `Result`
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
 
 ## Next steps

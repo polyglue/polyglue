@@ -1181,8 +1181,9 @@ def test_variants_lower_tagged_cases_with_owned_and_plain_layouts(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("callback Done(): void; variant Reply { Done: Done; }", "cpp", "Variant payloads with callbacks, buffers, or interface references inside results, maps or nested containers are not implemented"),
-        ("variant Reply { Data: DataRef; }", "cpp", "Variant payloads with callbacks, buffers, or interface references inside results, maps or nested containers are not implemented"),
+        ("callback Done(): void; variant Reply { Done: Done; }", "cpp", "Variant payloads with callbacks or buffers are not implemented"),
+        ("variant Reply { Data: DataRef; }", "cpp", "Variant payloads with callbacks or buffers are not implemented"),
+        ("interface Agent { name(): string; } variant Reply { Board: map<string, Agent>; }", "swift", "Variant payloads of the swift target hold interface references only directly, in a record, an optional or a list"),
         ("variant Reply { One; One; }", "cpp", "NATIVE_NAME_COLLISION|Duplicate"),
     ],
 )

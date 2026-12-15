@@ -5745,6 +5745,7 @@ The owner reviewed `docs/idl-feature-guide.md` on 2026-12-01. The separate "Impl
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists, checked by `Lead.Board` and `Lead.Tiers` in `examples/native-async-references` under ASan and UBSan. The other targets still reject them with a target-named diagnostic.
 - **Progress:** 2026-12-15: C async operations pass interface references inside lists, records, optionals, maps, results and variants: the start retains every reference in place until execution ends, and a completed value holds its own until it is taken, checked by `Crew` in `examples/native-async-references` under the sanitizers.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: C calls async static operations of `+cpp` interfaces without a context or provider, with `_take`, `_observing` and `_start_completion`, checked by `examples/native-async-statics` in the C++ workflow.
@@ -5770,6 +5771,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists, checked by `Lead.Board` and `Lead.Tiers` in `examples/native-async-references` under ASan and UBSan. The other targets still reject them with a target-named diagnostic.
 - **Progress:** 2026-12-15: C++ async operations pass interface references inside lists, records, optionals, maps, results and variants: the start retains every reference in place until execution ends, and a completed value holds its own until it is taken, checked by `Crew` in `examples/native-async-references` under the sanitizers.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: C++ generates async static operations: the application defines the form that takes a `Completion`, and every caller uses the form that returns a `polyglue::Future`, checked by `examples/native-async-statics` under sanitizers in the C++ workflow.
