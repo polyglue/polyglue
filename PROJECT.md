@@ -1266,7 +1266,6 @@ targets:                        # Declared targets and their settings (section 6
       remove_suffix: true
   swift:
     module: AppRepository       # Default: module name in PascalCase.
-    model_source: objc          # Default: objc when objc is declared, otherwise swift.
     argument_labels:
       policy: parameter_names   # parameter_names, omit_first or omit_all.
   java:
@@ -1328,7 +1327,6 @@ targets:
 | `targets.objc.swift_names.*` | `enabled`, `remove_prefix` and `remove_suffix` all `true` | Accepted |
 | `targets.swift.module` | Module name in PascalCase | Accepted |
 | `targets.swift.argument_labels.policy` | `parameter_names` | Accepted |
-| `targets.swift.model_source` | `objc` when `objc` is also declared, otherwise `swift` | Planned |
 | `targets.java.package` | The module segments in snake_case, joined by `.` | Accepted |
 | `targets.kotlin.package` | The module segments in snake_case, joined by `.`. When Java is also declared, the Java package plus `.kotlin` (section 9.5) | Accepted, including the paired default |
 | `targets.kotlin.min_sdk` | `26` | Accepted. At least 21 |
@@ -1544,7 +1542,7 @@ Rules for scopes:
 - Names generated from a user's IDL never carry `polyglue`. The C prefix defaults to the module name, and C names carry no category words: a record is `shop_book`, an enum value is `SHOP_GENRE_NOVEL`, an interface table is `shop_cart_table`, an operation is `shop_cart_add`, and a composite type keeps its kind word, such as `shop_list_book` or `shop_optional_string`. Only the support library and private glue use `polyglue_` and `POLYGLUE_`, so a C prefix that is `polyglue` or starts with `polyglue_` is rejected.
 - Without category words, two declarations, or a declaration and a composite type, can derive one C name or one file name. Generation then fails with `NATIVE_NAME`, naming both owners, across every module that one header includes.
 - A bundle folder is an include path, so a header named after a module such as `limits` or `time` would hide the C standard header of that name. Generation fails with `NATIVE_NAME` unless the target publishes the header under `include_prefix`.
-- When Objective-C and Swift are both declared, they share one unsuffixed public module (section 9.5).
+- Objective-C and Swift generate separate frameworks, and both default to the module name in PascalCase (section 9.5).
 - Java and Kotlin use distinct real packages only when independent callable artifacts must coexist (section 9.5).
 - There is no default interface `I` prefix, language-name prefix or static-helper suffix. Only C# adds `Async`, and only to genuinely async operations.
 - Required platform symbols, reserved filenames and language syntax take precedence over cosmetic preferences.
@@ -1730,7 +1728,7 @@ Where a local name differs from its label the generator emits forms such as `ind
 
 Status: `targets.objc.swift_names` is implemented. Type names in `NS_SWIFT_NAME` drop the Objective-C class prefix and the naming prefix and suffix only when the name came from the naming policy, so an explicit `@objc.name` or a logical name that already ends with the suffix stays whole. `remove_prefix: false` and `remove_suffix: false` keep the affix, and `enabled: false` removes `NS_SWIFT_NAME` and `NS_SWIFT_ASYNC_NAME` from the headers and nothing else. The Objective-C workflow type-checks Swift against both configurations with the real Clang importer.
 
-**Modules and overloads.** One Apple module is the default (section 9.5). In one module, duplicate short public type names must be explicitly renamed. A fictitious submodule qualifier is not a solution. Swift collisions are checked by scope, declaration kind, base name, ordered labels, mapped types, generic constraints, static or instance kind and compiler overload rules, including defaults on generated constructors, inherited requirements, extensions, accessors and imported categories. Local parameter names, return types or `async` and `throws` alone never disambiguate overloads. Objective-C method families (`init`, `new`, `copy`, `mutableCopy`, `alloc`), ARC ownership and availability are checked so a name cannot change ownership semantics. A distinct Swift name never repairs a conflicting selector.
+**Modules and overloads.** Swift and Objective-C each generate their own module (section 9.5). In one module, duplicate short public type names must be explicitly renamed. A fictitious submodule qualifier is not a solution. Swift collisions are checked by scope, declaration kind, base name, ordered labels, mapped types, generic constraints, static or instance kind and compiler overload rules, including defaults on generated constructors, inherited requirements, extensions, accessors and imported categories. Local parameter names, return types or `async` and `throws` alone never disambiguate overloads. Objective-C method families (`init`, `new`, `copy`, `mutableCopy`, `alloc`), ARC ownership and availability are checked so a name cannot change ownership semantics. A distinct Swift name never repairs a conflicting selector.
 
 ### 7.9 Callable surfaces per target
 
@@ -2099,13 +2097,13 @@ When paired targets are declared together, the plan assigns exactly one owner to
 | Combination | Default | Explicit alternative |
 | --- | --- | --- |
 | Java and Kotlin | Java owns shared models and the `CompletableFuture` interface. Kotlin owns a `suspend` interface with the same simple name in its own package | Distinct explicit packages, a proven compatible single owner, or `kotlin.model_source: kotlin` |
-| Objective-C and Swift | One public module. Objective-C owns representable shared models. Swift owns native callable contracts | `swift.model_source: swift` for native Swift models with checked conversions |
+| Objective-C and Swift | Two separate frameworks with the same default module name. Each one owns all of its models and callables | `targets.objc.module` or `targets.swift.module` gives either framework another name |
 | JavaScript and TypeScript | JavaScript owns the ESM implementation and package metadata. TypeScript contributes declarations | Separate packages with an explicit implementation source |
 | Dart and Flutter | Dart owns models and API. Flutter owns plugin metadata and re-exports the Dart API | A separate Dart package dependency |
 
 **JVM.** A Kotlin-only module owns its models and uses short names in its own package. In a paired module, `CompletableFuture` and `suspend` contracts cannot share one JVM binary name. Java keeps its package and the Kotlin callable package defaults to the Java package plus `.kotlin`. This scope applies to every callable in the module, so adding an async method or filtering a target never moves a type. Kotlin imports the Java-owned models directly. Explicitly configured equal packages that need incompatible classes fail with both binary identities. A language prefix is never added silently. Java methods never pretend to support Kotlin named arguments. Typed adapters bridge both contracts through one canonical descriptor and one JNI bridge. Tests cover erasure, mangling, mixed consumers and filter-independent naming.
 
-**Apple.** When Swift and Objective-C are declared together, they expose one public module with an unsuffixed name, by default the module name in PascalCase. Objective-C is exposed through the umbrella header and Swift through the compiler's module and generated compatibility header. This is one coordinated identity, never two unrelated top-level modules with the same name and never a language-suffixed name. `targets.objc.module` and `targets.swift.module` must agree. A requested layout that cannot realize one identity fails with a diagnostic. Internal implementation modules have deterministic technical names and are never required imports.
+**Apple.** Swift and Objective-C generate separate frameworks, and each one owns all of its models, interfaces and adapters. Both default to the module name in PascalCase, because an app uses one of them. Swift code imports the Swift framework and Objective-C code imports the Objective-C framework. `targets.objc.module` or `targets.swift.module` gives either one another name, for example when one app links both.
 
 ```swift
 import AppDomain
@@ -2118,8 +2116,6 @@ let product = Product(id: 10)
 
 DOMProduct *product = [[DOMProduct alloc] initWithId:10];
 ```
-
-A shared model owned by the Clang module is never redeclared as a Swift type or a recursive same-module typealias. `NS_SWIFT_NAME` gives it the short name. The compatibility header is included only where needed, without circular umbrella imports. Objective-C runtime class and protocol names are checked across all loaded modules, because separate Swift modules cannot resolve Objective-C runtime collisions. Tests use separate Swift and Objective-C clients importing the same module, with shared models, callbacks, async optional results, native providers and static helpers. See Apple's [Objective-C into Swift](https://developer.apple.com/documentation/swift/importing-objective-c-into-swift) and [Swift into Objective-C](https://developer.apple.com/documentation/swift/importing-swift-into-objective-c).
 
 **JS and TS.** One ESM runtime, package metadata and loader exist per shared artifact. The `.d.ts` matches real exports and descriptor values. TypeScript-only output still supplies executable JavaScript. A declaration file alone is not a provider.
 
