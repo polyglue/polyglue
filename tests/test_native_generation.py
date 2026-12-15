@@ -1452,6 +1452,7 @@ def test_overloads_get_signature_c_names_and_real_cpp_overloads(tmp_path):
     ("source", "target", "message"),
     [
         ("interface Service { find(id: int32): int32; find(name: string): int32; }", "wasm", "Overloaded operation find needs @javascript.name on every overload for the wasm target"),
+        ("interface Service { find(id: int32): int32; find(name: string): int32; }", "python", "Overloaded operation find needs @python.name on every overload for the python target"),
         ("callback First(): void; callback Second(): void; interface Service { run(done: First): void; run(done: Second): void; }", "cpp", "Native identifier collision: run"),
         ('interface Service { find(id: int32): int32; @c.name("find_int32") lookup(): int32; find(name: string): int32; }', "c", "Native identifier collision: find_int32"),
         ("interface Parent { find(id: int32): int32; } interface Child : Parent { find(name: string): int32; }", "cpp", "An operation that overloads an inherited operation is not implemented"),

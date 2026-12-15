@@ -221,6 +221,30 @@ PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is 
 
 Names follow PEP 8: methods, fields and parameters are snake_case, and enum members are `SCREAMING_SNAKE_CASE`. `targets.python.naming` changes them, and `@python.name` renames one declaration. A name that is a Python keyword fails with `PYTHON_NAME_COLLISION`.
 
+### Overloads
+
+Python has no overloads, so every overload of an operation needs its own `@python.name`. Generation fails when one is missing.
+
+📄 **IDL · Describe a Pantry With Two Ways to Find**
+
+```idl
+interface Pantry +cpp {
+    static create(): Pantry;
+    @python.name("find_by_id")
+    find(id: uint64): string;
+    @python.name("find_by_name")
+    find(name: string): string;
+}
+```
+
+🐍 **Python · Find an Item by Id and by Name**
+
+```python
+pantry = Pantry.create()
+by_id = pantry.find_by_id(7)
+by_name = pantry.find_by_name("rice")
+```
+
 ## Constants and Defaults
 
 A `const` becomes a `typing.Final` value of the package, such as `MAX_CANVASES` and `WELCOME`, with its exact value. A list or array constant is a `tuple`, so it cannot change. A record field with a default keeps it as the dataclass default. A dataclass cannot put a field without a default after one with a default, so a record with defaults takes its fields by keyword.
