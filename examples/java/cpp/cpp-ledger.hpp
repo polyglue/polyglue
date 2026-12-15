@@ -214,6 +214,11 @@ class CppBank final : public Bank::Provider {
         (void)completion.complete(seats.empty() ? std::optional<Seat>() : std::optional<Seat>(seats.back()));
     }
 
+    void album(Snapshot snapshot, polyglue::Completion<std::vector<Snapshot>> completion) override {
+        Snapshot copy{snapshot.label + " copy", snapshot.photo.slice(1, snapshot.photo.size() - 1)};
+        (void)completion.complete(std::vector<Snapshot>{std::move(snapshot), std::move(copy)});
+    }
+
     // The ranking puts the verdict's points first and the scores after them in reverse order.
     void rank(Verdict verdict, std::vector<polyglue::Result<std::int32_t, Decline>> scores, polyglue::Completion<std::vector<polyglue::Result<std::int32_t, Decline>>> completion) override {
         std::ranges::reverse(scores);

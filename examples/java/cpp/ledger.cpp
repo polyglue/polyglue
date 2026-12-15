@@ -209,6 +209,27 @@ std::int32_t app::ledger::Checks::verifyAssign() {
     return notifiers.size() == 1 && notifiers.front()->deliver("hello") == 5 && recorder->last() == "hello" ? 1 : 0;
 }
 
+// Hands the Java clock snapshots that hold shared photos and names the label and bytes of the snapshot it mounts, so DataRef values cross inside async values both ways.
+std::string app::ledger::Checks::mounted() {
+    const std::vector<std::uint8_t> dawn{7};
+    const std::vector<std::uint8_t> dusk{8, 9};
+    const auto snapshot = polyglue::ServiceRegistry::get<Clock>()->mount({Snapshot{"dawn", polyglue::DataRef::copy(dawn)}, Snapshot{"dusk", polyglue::DataRef::copy(dusk)}}).get();
+
+    if (!snapshot) {
+        return "none";
+    }
+
+    std::string result = snapshot->label + ":";
+    // clang-format off
+    snapshot->photo.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
+}
+
 // Hands the Java clock a shared photo to develop, awaits the shared photo it returns and reads it.
 std::string app::ledger::Checks::developed() {
     const std::vector<std::uint8_t> photo{5, 6};

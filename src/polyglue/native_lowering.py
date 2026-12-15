@@ -47,8 +47,6 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-# The targets whose async operations pass DataRef values inside records, optionals, lists, maps, results and variants.
-NESTED_ASYNC_DATA_TARGETS = {"c", "cpp", "objc", "swift"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
@@ -864,12 +862,7 @@ def lower_interface(
         if tokens > 1:
             raise unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)
 
-        # An async operation retains DataRef arguments and results, and some targets also retain the DataRef values inside them. Analysis keeps views synchronous.
         values = (result, *(argument.type for argument in arguments))
-        nested = (item for item in values if item.captures_buffers and not item.buffer)
-
-        if method.asynchronous and target not in NESTED_ASYNC_DATA_TARGETS and any(nested):
-            raise unsupported("Async operations pass DataRef only as a direct parameter or result", method.metadata.span)
 
         # An async start retains the references its values hold until execution ends, and a completed value holds its own until it is taken. Callbacks are not retained yet.
         if method.asynchronous and any(item.callback for item in values):

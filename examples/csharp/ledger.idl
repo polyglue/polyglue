@@ -104,6 +104,8 @@ interface Ticker +cpp {
     async replay(count: int32): Stream<int32>;
     /// Answers with the last booth, so tellers cross inside async values from C# and back.
     async seat(booths: list<Booth>): optional<Booth>;
+    /// Answers with the attachment and a copy that shares a slice of its image, so DataRef values cross inside async values.
+    async album(attachment: Attachment): list<Attachment>;
 }
 
 /// A scanned receipt with its shared image.
@@ -205,6 +207,7 @@ interface Exchange +csharp {
     async ticks(count: int32): Stream<int32>;
     /// Staffs a booth, so tellers cross inside async values to C# and back.
     async staff(booth: Booth): list<Teller>;
+    async mount(attachments: list<Attachment>): optional<Attachment>;
 }
 
 /// An account of the ledger. Every savings account and loan is also an account.
@@ -324,6 +327,7 @@ interface Ledger +cpp {
     static convertWith(exchange: Exchange, cents: int64): int64;
     static forward(exchange: Exchange): Exchange;
     static staffWith(exchange: Exchange, teller: Teller): string;
+    static mountWith(exchange: Exchange): string;
     static countNames(page: Page<string>): int32;
     @csharp.name("Balance")
     static total(@csharp.name("entries") amounts: list<Amount>): int64;

@@ -1115,6 +1115,42 @@ const lab = {
 const developed = await postOffice.develop(PolyGlueData.copyOf(new Uint8Array([1, 2, 3])));
 ```
 
+A `DataRef` also crosses inside the records, lists and optionals of an async operation, in both directions. The operation keeps every one of them until it ends, so an implementation may keep them too.
+
+📄 **IDL · Mount Proofs Asynchronously**
+
+```idl
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+interface Lab +js {
+    async mount(proofs: list<Proof>): optional<Proof>;
+}
+
+interface PostOffice +cpp {
+    async album(proof: Proof): list<Proof>;
+}
+```
+
+🟨 **JavaScript · Mount the Proofs C++ Passes**
+
+```js
+const lab = {
+    async mount(proofs) {
+        const last = proofs[proofs.length - 1];
+        return last === undefined ? null : new Proof(last.photo, `${last.caption} mounted`);
+    },
+};
+```
+
+🟨 **JavaScript · Build an Album in C++**
+
+```js
+const proofs = await postOffice.album(new Proof(PolyGlueData.copyOf(new Uint8Array([4, 5, 6])), "noon"));
+```
+
 This comes from [the tasks check](../../examples/wasm/tasks/interop-check.mjs).
 
 ### Modules

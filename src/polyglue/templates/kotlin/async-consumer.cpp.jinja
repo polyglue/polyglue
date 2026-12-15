@@ -5,7 +5,7 @@ static ::polyglue::abi::Status deliver_{{ operation.function }}(polyglue::jni::A
         JNIEnv* env;
     };
 
-{% set nested = operation.result.captures_providers and not operation.result.interface %}
+{% set nested = operation.result.captures_tokens and not operation.result.interface and not operation.result.data_ref %}
     Materializer materializer{consumer, env};
     const auto decode = [](void* cookie, ::polyglue::abi::Token{% if nested %} scope{% endif %}{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
         const auto& target = *static_cast<Materializer*>(cookie);

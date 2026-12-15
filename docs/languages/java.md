@@ -283,6 +283,41 @@ public CompletableFuture<PolyGlueData> develop(PolyGlueData photo) {
 PolyGlueData developed = bank.develop(PolyGlueData.copyOf(new byte[] {1, 2, 3})).get(5, TimeUnit.SECONDS);
 ```
 
+A `DataRef` also crosses inside the records, lists and optionals of an async operation, in both directions. The operation keeps every one of them until it ends, so an implementation may keep them too.
+
+📄 **IDL · Mount Snapshots Asynchronously**
+
+```idl
+record Snapshot {
+    label: string;
+    photo: DataRef;
+}
+
+interface Clock +java {
+    async mount(snapshots: list<Snapshot>): optional<Snapshot>;
+}
+
+interface Bank +cpp {
+    async album(snapshot: Snapshot): list<Snapshot>;
+}
+```
+
+☕ **Java · Mount the Snapshots C++ Passes**
+
+```java
+@Override
+public CompletableFuture<Snapshot> mount(List<Snapshot> snapshots) {
+    Snapshot last = snapshots.isEmpty() ? null : snapshots.get(snapshots.size() - 1);
+    return CompletableFuture.supplyAsync(() -> last == null ? null : new Snapshot(last.label() + " mounted", last.photo()));
+}
+```
+
+☕ **Java · Build an Album in C++**
+
+```java
+List<Snapshot> album = bank.album(new Snapshot("noon", PolyGlueData.copyOf(new byte[] {4, 5, 6}))).get(5, TimeUnit.SECONDS);
+```
+
 ## Service slots
 
 Every interface has one service slot that every language shares. Reach it through the interface class.

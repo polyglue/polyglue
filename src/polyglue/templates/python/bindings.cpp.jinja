@@ -261,7 +261,7 @@ class Module {
 
     // Hands the result of a finished {{ operation.cpp_name }} to its Python consumer. A returned reference is retained for Python and released here when it never reaches Python.
     static ::polyglue::abi::Status {{ ("deliver_" ~ operation.function) | camel }}(polyglue::python::AsyncCall& call, ::polyglue::abi::Token operation, ::polyglue::abi::ErrorDetails** details) noexcept {
-{% set nested = operation.result.captures_providers and not operation.result.interface %}
+{% set nested = operation.result.captures_tokens and not operation.result.interface and not operation.result.data_ref %}
         const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if nested %} scope{% endif %}{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
             auto& target = *static_cast<polyglue::python::AsyncCall*>(cookie);
 {% if nested %}

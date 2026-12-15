@@ -936,6 +936,40 @@ override suspend fun rinse(photo: PolyGlueData): PolyGlueData {
 val developed = clinic.develop(PolyGlueData.copyOf(byteArrayOf(1, 2, 3)))
 ```
 
+A `DataRef` also crosses inside the records, lists and optionals of an async operation, in both directions. The operation keeps every one of them until it ends, so an implementation may keep them too.
+
+📄 **IDL · Mount Proofs Asynchronously**
+
+```idl
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+interface Groomer +kotlin {
+    async mount(proofs: list<Proof>): optional<Proof>;
+}
+
+interface Clinic +cpp {
+    async album(proof: Proof): list<Proof>;
+}
+```
+
+🤖 **Kotlin · Mount the Proofs C++ Passes**
+
+```kotlin
+override suspend fun mount(proofs: List<Proof>): Proof? {
+    delay(1)
+    return proofs.lastOrNull()?.let { Proof(it.photo, "${it.caption} mounted") }
+}
+```
+
+🤖 **Kotlin · Build an Album in C++**
+
+```kotlin
+val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"))
+```
+
 ## Not available yet
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:

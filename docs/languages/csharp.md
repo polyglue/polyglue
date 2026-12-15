@@ -604,7 +604,40 @@ scanner.Invert(receipt);
 var inverted = receipt.ToArray();
 ```
 
-A `DataRef` also crosses inside a record, an optional, a list, a map value and a `Result`, in both directions, and as an argument or result of an async operation.
+A `DataRef` also crosses inside a record, an optional, a list, a map value and a `Result`, in both directions, and directly or inside these values as an argument or result of an async operation. The operation keeps every one of them until it ends, so an implementation may keep them too.
+
+📄 **IDL · Mount Attachments Asynchronously**
+
+```idl
+record Attachment {
+    title: string;
+    image: DataRef;
+}
+
+interface Exchange +csharp {
+    async mount(attachments: list<Attachment>): optional<Attachment>;
+}
+
+interface Ticker +cpp {
+    async album(attachment: Attachment): list<Attachment>;
+}
+```
+
+🟪 **C# · Mount the Attachments C++ Passes**
+
+```csharp
+public async Task<Attachment?> MountAsync(IReadOnlyList<Attachment> attachments, CancellationToken cancellationToken)
+{
+    await Task.Yield();
+    return attachments.Count == 0 ? null : new Attachment(attachments[^1].Title + " mounted", attachments[^1].Image);
+}
+```
+
+🟪 **C# · Build an Album in C++**
+
+```csharp
+var album = await ticker.AlbumAsync(new Attachment("noon", PolyGlueData.Copy([4, 5, 6])));
+```
 
 `PolyGlueData.Copy()`, `ToArray()` and `Write()` are the only copies, and `PolyGlueData.CopyCount()` counts them. `Allocate(size)` makes zero-filled bytes and `Slice(offset, length)` shares a range. Bytes that another owner also holds, such as a `DataRef` that C++ kept, are read-only, and `Write()` fails with `PolyGlueStatus.InvalidState`.
 

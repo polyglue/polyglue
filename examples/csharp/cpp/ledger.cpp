@@ -194,6 +194,27 @@ std::shared_ptr<app::ledger::Exchange> app::ledger::Ledger::forward(std::shared_
 }
 
 // Hands a C# exchange a booth of the teller, awaits the tellers it staffs and greets through each one.
+// Hands a C# exchange attachments that hold shared images and names the title and bytes of the attachment it mounts, so DataRef values cross inside async values both ways.
+std::string app::ledger::Ledger::mountWith(std::shared_ptr<Exchange> exchange) {
+    const std::vector<std::uint8_t> dawn{7};
+    const std::vector<std::uint8_t> dusk{8, 9};
+    const auto attachment = exchange->mount({Attachment{"dawn", polyglue::DataRef::copy(dawn)}, Attachment{"dusk", polyglue::DataRef::copy(dusk)}}).get();
+
+    if (!attachment) {
+        return "none";
+    }
+
+    std::string result = attachment->title + ":";
+    // clang-format off
+    attachment->image.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
+}
+
 std::string app::ledger::Ledger::staffWith(std::shared_ptr<Exchange> exchange, std::shared_ptr<Teller> teller) {
     const auto tellers = exchange->staff(Booth{std::move(teller), 3}).get();
     std::string greetings;

@@ -111,6 +111,11 @@ class CppTicker final : public Ticker::Provider {
         (void)completion.complete(booths.empty() ? std::optional<Booth>() : std::optional<Booth>(booths.back()));
     }
 
+    void album(Attachment attachment, polyglue::Completion<std::vector<Attachment>> completion) override {
+        Attachment copy{attachment.title + " copy", attachment.image.slice(1, attachment.image.size() - 1)};
+        (void)completion.complete(std::vector<Attachment>{std::move(attachment), std::move(copy)});
+    }
+
     void replay(std::int32_t count, polyglue::Completion<Halted> completion) override {
         auto [producer, source] = Halted::create(2);
         // clang-format off

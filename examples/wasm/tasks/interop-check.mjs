@@ -119,6 +119,7 @@ async function verifyDevelop(api, postOffice) {
             return api.PolyGlueData.copyOf(photo.toBytes().map((byte) => byte + 1));
         },
         welcome: async () => [],
+        mount: async () => null,
     };
     postOffice.order(lab);
     await turn();
@@ -136,11 +137,39 @@ async function verifyVisits(api, postOffice) {
     const last = await postOffice.greet([new api.Visit(first, "a"), new api.Visit(second, "b")]);
     check(last.note === "b" && last.customer.watch(() => true) === 2 && (await postOffice.greet([])) === null, "Customers cross inside the list and optional of an async operation");
 
-    const lab = { develop: async (photo) => photo, welcome: async (visit) => [visit.customer, second] };
+    const lab = { develop: async (photo) => photo, welcome: async (visit) => [visit.customer, second], mount: async () => null };
     postOffice.host(lab, { watch: (progress) => (progress(1, 2) && !progress(2, 2) ? 1 : 0), hold: () => undefined });
     await turn();
     await turn();
     check(postOffice.welcomed() === 21, "C++ awaits a JavaScript async operation that takes a visit and returns customers");
+}
+
+// Shared photos cross inside the list, record and optional values of async operations in both directions, and a JavaScript lab keeps the ones it receives.
+async function verifyProofs(api, postOffice) {
+    const proofs = await postOffice.album(new api.Proof(api.PolyGlueData.copyOf(new Uint8Array([4, 5, 6])), "noon"));
+    check(proofs.length === 2 && proofs[1].caption === "noon copy" && proofs[0].photo.toBytes().join(",") === "4,5,6" && proofs[1].photo.toBytes().join(",") === "5,6", "An async C++ operation takes and returns DataRef values inside records and lists");
+
+    let kept = [];
+    let print = null;
+    const lab = {
+        develop: async (photo) => photo,
+        welcome: async () => [],
+        async mount(received) {
+            kept = received.map((proof) => proof.photo);
+            await turn();
+            const last = received[received.length - 1];
+            print = api.PolyGlueData.copyOf(last.photo.toBytes());
+            return new api.Proof(print, `${last.caption} mounted`);
+        },
+    };
+    postOffice.mountWith(lab);
+    await turn();
+    await turn();
+    check(postOffice.mounted() === "dusk mounted:89" && kept.length === 2 && kept[1].toBytes().join(",") === "8,9", "An async JavaScript implementation receives DataRef values inside records and lists and returns one inside an optional record");
+
+    // A PolyGlueData is writable only while it is the sole owner of its bytes, so the write proves the glue released the owner the lab transferred inside its result.
+    print.write(new Uint8Array([1, 2]));
+    check(print.toBytes().join(",") === "1,2", "The glue keeps no owner of a DataRef an async JavaScript implementation returns inside a record");
 }
 
 // JavaScript functions are callbacks for C++, and C++ callbacks reach a JavaScript implementation as functions with their declared lifetimes.
@@ -212,6 +241,7 @@ export async function verifyInterop(api) {
     await verifyCourierReference(api, postOffice);
     await verifyDevelop(api, postOffice);
     await verifyVisits(api, postOffice);
+    await verifyProofs(api, postOffice);
     verifyCallbacks(api, postOffice);
     await verifyFactories(api);
 }

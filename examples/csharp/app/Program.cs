@@ -187,6 +187,11 @@ public static class Program
         Expect.True(await Task.Run(() => Ledger.ConvertWith(own, 5)) == 10, "C++ awaits an async C# implementation passed as a reference");
         Expect.True(await Ledger.Forward(own).ConvertAsync(4) == 8, "A C# implementation returned by C++ still answers its async operations");
         Expect.True(await Task.Run(() => Ledger.StaffWith(own, new CounterTeller())) == "Olá, Ana,Olá, Ana", "C++ awaits a C# async operation that takes a booth and returns tellers");
+        Expect.True(await Task.Run(() => Ledger.MountWith(own)) == "dusk mounted:89" && CSharpExchange.Mounted.Count == 2 && CSharpExchange.Mounted[1].ToArray().SequenceEqual((byte[])[8, 9]), "An async C# implementation receives DataRef values inside records and lists and returns one inside an optional record");
+        // A PolyGlueData is writable only while it is the sole owner of its bytes, so the write proves the glue released the owner the exchange transferred inside its result.
+        var freshPrint = CSharpExchange.FreshPrint;
+        freshPrint?.Write([1, 2]);
+        Expect.True(freshPrint is not null && freshPrint.ToArray().SequenceEqual((byte[])[1, 2]), "The glue keeps no owner of a DataRef an async C# implementation returns inside a record");
         var scanned = await exchange.ScanAsync(PolyGlueData.Copy([1, 2, 3]));
         Expect.True(scanned.ToArray().SequenceEqual((byte[])[3]), "An async C# implementation receives and returns shared bytes");
         scanned.Dispose();
@@ -396,6 +401,8 @@ public static class Program
         }
 
         Expect.True(replayed.SequenceEqual([0, 1, 2]), "An async operation returns a stream");
+        var mounted = await ticker.AlbumAsync(new Attachment("noon", PolyGlueData.Copy([4, 5, 6])));
+        Expect.True(mounted.Count == 2 && mounted[1].Title == "noon copy" && mounted[0].Image.ToArray().SequenceEqual((byte[])[4, 5, 6]) && mounted[1].Image.ToArray().SequenceEqual((byte[])[5, 6]), "An async C++ operation takes and returns DataRef values inside records and lists");
         var booth = await ticker.SeatAsync([new Booth(new CounterTeller(), 1), new Booth(new CounterTeller(), 2)]);
         Expect.True(booth is not null && booth.Window == 2 && booth.Teller.Greet("Bia") == "Olá, Bia" && await ticker.SeatAsync([]) is null, "Tellers cross inside the list and optional of an async operation");
         var halted = await Expect.ThrowsAsync<PolyGlueException>(async () =>

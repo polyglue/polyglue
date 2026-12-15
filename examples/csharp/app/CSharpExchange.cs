@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Books;
@@ -75,6 +76,27 @@ public sealed class CSharpExchange : Exchange
             await Task.Yield();
             yield return tick * 10;
         }
+    }
+
+    // The shared images the last mount call kept after it returned.
+    public static IReadOnlyList<PolyGlueData> Mounted { get; private set; } = [];
+
+    // The new image the last mount call returned, which only the exchange still owns once C++ drops the result.
+    public static PolyGlueData? FreshPrint { get; private set; }
+
+    // Keeps the shared images of the attachments C++ passed after the operation ends, and answers with the last attachment mounted.
+    public async Task<Attachment?> MountAsync(IReadOnlyList<Attachment> attachments, CancellationToken cancellationToken)
+    {
+        Mounted = attachments.Select(attachment => attachment.Image).ToArray();
+        await Task.Yield();
+
+        if (attachments.Count == 0)
+        {
+            return null;
+        }
+
+        FreshPrint = PolyGlueData.Copy(attachments[^1].Image.ToArray());
+        return new Attachment(attachments[^1].Title + " mounted", FreshPrint);
     }
 
     // Answers with the teller of the booth and a counter teller.

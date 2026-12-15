@@ -75,6 +75,27 @@ std::string app::shelter::Setup::rinsed() {
 }
 
 // Awaits the stream an async Kotlin operation returns, then reads its brushes in order.
+// Hands the Kotlin groomer proofs that hold shared photos and names the caption and bytes of the proof it mounts, so DataRef values cross inside async values both ways.
+std::string app::shelter::Setup::mounted() {
+    const std::vector<std::uint8_t> dawn{7};
+    const std::vector<std::uint8_t> dusk{8, 9};
+    const auto proof = polyglue::ServiceRegistry::get<Groomer>()->mount({Proof{polyglue::DataRef::copy(dawn), "dawn"}, Proof{polyglue::DataRef::copy(dusk), "dusk"}}).get();
+
+    if (!proof) {
+        return "none";
+    }
+
+    std::string result = proof->caption + ":";
+    // clang-format off
+    proof->photo.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
+}
+
 // Hands the Kotlin groomer a collar with a C++ dog and names the dogs it answers with, so dogs cross inside async values both ways.
 std::string app::shelter::Setup::tagged() {
     const auto dogs = polyglue::ServiceRegistry::get<Groomer>()->tag(Collar{std::make_shared<CppDog>("bo"), "green"}).get();

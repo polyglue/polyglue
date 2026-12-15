@@ -1449,6 +1449,41 @@ final class DartLab implements Lab {
 final film = await darkroom.develop(PolyGlueData.copyOf(Uint8List.fromList([1, 2, 3])));
 ```
 
+A `DataRef` also crosses inside the records, lists and optionals of an async operation, in both directions. The operation keeps every one of them until it ends, so an implementation may keep them too.
+
+📄 **IDL · Mount Proofs Asynchronously**
+
+```idl
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+interface Lab +dart {
+    async mount(proofs: list<Proof>): optional<Proof>;
+}
+
+interface Darkroom +cpp {
+    async album(proof: Proof): list<Proof>;
+}
+```
+
+🎯 **Dart · Mount the Proofs C++ Passes**
+
+```dart
+@override
+Future<Proof?> mount(List<Proof> proofs) async {
+  await Future<void>.delayed(Duration.zero);
+  return proofs.isEmpty ? null : Proof(proofs.last.photo, '${proofs.last.caption} mounted');
+}
+```
+
+🎯 **Dart · Build an Album in C++**
+
+```dart
+final proofs = await darkroom.album(Proof(PolyGlueData.copyOf(Uint8List.fromList([4, 5, 6])), 'noon'));
+```
+
 ### Cancellation Tokens
 
 A `CancellationToken` parameter takes a `CancellationToken` from the package. A `CancellationSource` owns the right to cancel: create a token with `token()` and cancel once with `cancel()`.

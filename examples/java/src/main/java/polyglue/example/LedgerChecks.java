@@ -522,6 +522,8 @@ public final class LedgerChecks {
         check(blocked.notifiers().isEmpty() && blocked.spare() == null && blocked.picked().equals(PolyGlueResult.failure(Decline.Blocked)), "An empty desk is blocked and keeps no spares");
         List<Seat> seats = ledger.seats(List.of(new Seat(notifier, "ana"), new Seat(second, "bo")));
         check(seats.size() == 3 && "bo".equals(seats.get(0).name()) && seats.get(0).notifier().deliver("seat") == 4 && "seat".equals(second.lastMessage()) && seats.get(2).notifier().deliver("x") == 1, "A list of records with Java and C++ notifiers crosses both ways");
+        List<Snapshot> album = Bank.shared().album(new Snapshot("noon", PolyGlueData.copyOf(new byte[] {4, 5, 6}))).get(5, TimeUnit.SECONDS);
+        check(album.size() == 2 && "noon copy".equals(album.get(1).label()) && Arrays.equals(album.get(0).photo().toByteArray(), new byte[] {4, 5, 6}) && Arrays.equals(album.get(1).photo().toByteArray(), new byte[] {5, 6}), "An async C++ operation takes and returns DataRef values inside records and lists");
         Seat lastSeat = Bank.shared().seat(List.of(new Seat(notifier, "ana"), new Seat(second, "bo"))).get(5, TimeUnit.SECONDS);
         check(lastSeat != null && "bo".equals(lastSeat.name()) && lastSeat.notifier().deliver("late") == 4 && "late".equals(second.lastMessage()), "Notifiers cross inside the list and optional of an async operation");
         Row row = ledger.row(new Row(seats, null));
@@ -598,6 +600,11 @@ public final class LedgerChecks {
         check(Checks.verifyClock() == 1, "The first C++ call creates the Java clock the IDL names and waits for its async answer");
         check(Checks.verifyClock() == 1 && JavaClock.created() == 1, "Later calls reach the same clock, which was created once");
         check(Checks.verifyAssign() == 1, "C++ awaits a Java async operation that takes a seat and returns notifiers");
+        check("dusk mounted:89".equals(Checks.mounted()) && JavaClock.mounted().size() == 2 && Arrays.equals(JavaClock.mounted().get(1).toByteArray(), new byte[] {8, 9}), "An async Java implementation receives DataRef values inside records and lists and returns one inside an optional record");
+        // A PolyGlueData is writable only while it is the sole owner of its bytes, so the write proves the glue released the owner the clock transferred inside its result.
+        PolyGlueData freshPrint = JavaClock.freshPrint();
+        freshPrint.write(new byte[] {1, 2});
+        check(Arrays.equals(freshPrint.toByteArray(), new byte[] {1, 2}), "The glue keeps no owner of a DataRef an async Java implementation returns inside a record");
         check(Checks.ticked() == 1234L, "C++ awaits the publisher an async Java operation returns and reads its items in order");
         check("67".equals(Checks.developed()) && Arrays.equals(JavaClock.developed().toByteArray(), new byte[] {5, 6}), "An async Java implementation keeps the DataRef it receives and returns a new one");
         ServiceRegistry.clear(Clock.class);

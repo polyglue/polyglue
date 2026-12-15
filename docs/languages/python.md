@@ -460,6 +460,40 @@ class PythonCourier(Courier):
 developed = await gallery.develop(PolyGlueData.copy(bytes([1, 2, 3])))
 ```
 
+A `DataRef` also crosses inside the records, lists and optionals of an async operation, in both directions. The operation keeps every one of them until it ends, so an implementation may keep them too.
+
+📄 **IDL · Mount Proofs Asynchronously**
+
+```idl
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
+interface Courier +python {
+    async mount(proofs: list<Proof>): optional<Proof>;
+}
+
+interface Gallery +cpp {
+    async album(proof: Proof): list<Proof>;
+}
+```
+
+🐍 **Python · Mount the Proofs C++ Passes**
+
+```python
+class PythonCourier(Courier):
+    async def mount(self, proofs: list[Proof]) -> Proof | None:
+        await asyncio.sleep(0)
+        return None if not proofs else Proof(photo=proofs[-1].photo, caption=proofs[-1].caption + " mounted")
+```
+
+🐍 **Python · Build an Album in C++**
+
+```python
+album = await gallery.album(Proof(photo=PolyGlueData.copy(bytes([4, 5, 6])), caption="noon"))
+```
+
 ## Import Another Module
 
 A module can import the declarations of another module it depends on. Each module keeps its own Python package, and the importing package uses the dependency's classes, so a `framing.api.Mat` passes straight to an atelier operation. The dependency sets `targets.cpp.include_prefix`, because the glue of the importing module includes its C header.

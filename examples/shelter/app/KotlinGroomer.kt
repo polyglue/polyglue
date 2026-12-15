@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import polyglue.example.shelter.Collar
 import polyglue.example.shelter.Dog
 import polyglue.example.shelter.Groomer
+import polyglue.example.shelter.Proof
 import polyglue.support.CancellationToken
 import polyglue.support.PolyGlueData
 
@@ -51,6 +52,16 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
         return PolyGlueData.copyOf(photo.toByteArray().map { (it + 1).toByte() }.toByteArray())
     }
 
+    // Keeps the shared photos of the proofs C++ passed after the operation ends, and answers with the last proof mounted.
+    override suspend fun mount(proofs: List<Proof>): Proof? {
+        delay(1)
+        mountedPhotos = proofs.map { it.photo }
+        val last = proofs.lastOrNull() ?: return null
+        val fresh = PolyGlueData.copyOf(last.photo.toByteArray())
+        freshPrint = fresh
+        return Proof(fresh, "${last.caption} mounted")
+    }
+
     // Answers with the dog of the collar and a Kotlin pup.
     override suspend fun tag(collar: Collar): List<Dog> {
         delay(1)
@@ -77,5 +88,13 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
         // The shared photo the last rinse kept.
         @Volatile
         var rinsedPhoto: PolyGlueData? = null
+
+        // The shared photos the last mount kept.
+        @Volatile
+        var mountedPhotos: List<PolyGlueData> = emptyList()
+
+        // The new photo the last mount returned, which only the groomer still owns once C++ drops the result.
+        @Volatile
+        var freshPrint: PolyGlueData? = null
     }
 }

@@ -422,6 +422,27 @@ std::string atelier::Studio::developed() {
     return result;
 }
 
+// Hands the Python courier proofs that hold shared photos and names the caption and bytes of the proof it mounts, so DataRef values cross inside async values both ways.
+std::string atelier::Studio::mounted() {
+    const std::vector<std::uint8_t> dawn{7};
+    const std::vector<std::uint8_t> dusk{8, 9};
+    const auto proof = polyglue::ServiceRegistry::get<Courier>()->mount({Proof{polyglue::DataRef::copy(dawn), "dawn"}, Proof{polyglue::DataRef::copy(dusk), "dusk"}}).get();
+
+    if (!proof) {
+        return "none";
+    }
+
+    std::string result = proof->caption + ":";
+    // clang-format off
+    proof->photo.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
+}
+
 // Reads the streams of the Python potter on a worker thread, while their async generators run on the event loop of the Python thread that set it.
 std::string atelier::Studio::throwPots() {
     const auto potter = polyglue::ServiceRegistry::get<Potter>();

@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Notifier;
 import polyglue.example.ledger.Seat;
+import polyglue.example.ledger.Snapshot;
 import polyglue.support.CancellationToken;
 import polyglue.support.PolyGlueData;
 
@@ -21,6 +22,8 @@ public final class JavaClock implements Clock {
     private static final AtomicBoolean IDLING = new AtomicBoolean();
     private static final AtomicBoolean IDLED = new AtomicBoolean();
     private static final AtomicReference<PolyGlueData> DEVELOPED = new AtomicReference<>();
+    private static final AtomicReference<List<PolyGlueData>> MOUNTED = new AtomicReference<>(List.of());
+    private static final AtomicReference<PolyGlueData> FRESH = new AtomicReference<>();
 
     public JavaClock() {
         CREATED.incrementAndGet();
@@ -29,6 +32,16 @@ public final class JavaClock implements Clock {
     // The shared photo the last develop call kept after it returned.
     static PolyGlueData developed() {
         return DEVELOPED.get();
+    }
+
+    // The shared photos the last mount call kept after it returned.
+    static List<PolyGlueData> mounted() {
+        return MOUNTED.get();
+    }
+
+    // The new photo the last mount call returned, which only the clock still owns once C++ drops the result.
+    static PolyGlueData freshPrint() {
+        return FRESH.get();
     }
 
     // How many clocks were created, so the checks can prove the slot created exactly one.
@@ -50,6 +63,16 @@ public final class JavaClock implements Clock {
     @Override
     public CompletableFuture<List<Notifier>> assign(Seat seat) {
         return CompletableFuture.supplyAsync(() -> List.of(seat.notifier()));
+    }
+
+    // Keeps the shared photos of the snapshots C++ passed after the operation ends, and answers on another thread with the last snapshot mounted.
+    @Override
+    public CompletableFuture<Snapshot> mount(List<Snapshot> snapshots) {
+        MOUNTED.set(snapshots.stream().map(Snapshot::photo).toList());
+        Snapshot last = snapshots.isEmpty() ? null : snapshots.get(snapshots.size() - 1);
+        PolyGlueData fresh = last == null ? null : PolyGlueData.copyOf(last.photo().toByteArray());
+        FRESH.set(fresh);
+        return CompletableFuture.supplyAsync(() -> last == null ? null : new Snapshot(last.label() + " mounted", fresh));
     }
 
     // Keeps the shared photo C++ passed and answers on another thread with a new photo one brighter.

@@ -82,6 +82,11 @@ internal object ShelterChecks {
         check(Setup.verifyGroomer() == 1 && KotlinGroomer.created.get() == 1)
         check(Setup.brushed() == "[brush 0][brush 1][brush 2]")
         check(Setup.tagged() == "bo,pup") { "C++ awaits a Kotlin async operation that takes a collar and returns dogs" }
+        check(Setup.mounted() == "dusk mounted:89" && KotlinGroomer.mountedPhotos.map { it.toByteArray().toList() } == listOf(listOf<Byte>(7), listOf<Byte>(8, 9))) { "An async Kotlin implementation receives DataRef values inside records and lists and returns one inside an optional record" }
+        // A PolyGlueData is writable only while it is the sole owner of its bytes, so the write proves the glue released the owner the groomer transferred inside its result.
+        val freshPrint = KotlinGroomer.freshPrint
+        freshPrint?.write(byteArrayOf(1, 2))
+        check(freshPrint?.toByteArray()?.toList() == listOf<Byte>(1, 2)) { "The glue keeps no owner of a DataRef an async Kotlin implementation returns inside a record" }
         check(Setup.rinsed() == "67" && KotlinGroomer.rinsedPhoto?.toByteArray()?.toList() == listOf<Byte>(5, 6)) { "An async Kotlin implementation keeps the DataRef it receives and returns a new one" }
         ServiceRegistry.clear(Groomer::class)
         check(status { Setup.verifyGroomer() } == PolyGlueStatus.MissingService && KotlinGroomer.created.get() == 1)
@@ -367,6 +372,8 @@ internal object ShelterChecks {
         val last = clinic.leash(listOf(Collar(KotlinPup(), "red"), Collar(KotlinPup(), "blue")))
         check(last?.tag == "blue" && last.dog.name() == "pup") { "Dogs cross inside the list and optional of an async operation" }
         check(clinic.leash(emptyList()) == null)
+        val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"))
+        check(album.size == 2 && album[1].caption == "noon copy" && album.map { it.photo.toByteArray().toList() } == listOf(listOf<Byte>(4, 5, 6), listOf<Byte>(5, 6))) { "An async C++ operation takes and returns DataRef values inside records and lists" }
     }
 
     private fun verifyAsyncStream(clinic: Clinic) = runBlocking {

@@ -1143,18 +1143,6 @@ def test_buffers_lower_to_views_and_shared_references(tmp_path):
     assert plan.uses_buffers and plan.records[0].type.captures_buffers and "demo_frame" in plan.checked_types()
 
 
-@pytest.mark.parametrize(
-    ("source", "target", "message"),
-    [
-        ("interface Processor { async keep(data: optional<DataRef>): void; }", "kotlin", "Async operations pass DataRef only as a direct parameter or result"),
-        ("record Frame { pixels: DataRef; } interface Processor { async load(): Frame; }", "kotlin", "Async operations pass DataRef only as a direct parameter or result"),
-    ],
-)
-def test_buffers_reject_unsupported_positions_and_targets(tmp_path, source, target, message):
-    with pytest.raises(SemanticError, match=message):
-        Compiler.from_file(project(tmp_path, source)).validate(target)
-
-
 def test_record_lists_order_layouts_and_reject_managed_targets(tmp_path):
     source = "record Point { x: int32; } record Shape { points: list<Point>; } interface Canvas { shapes(): list<Shape>; }"
     plan = Compiler.from_file(project(tmp_path / "plain", source)).validate("cpp")

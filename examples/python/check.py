@@ -535,6 +535,8 @@ class AtelierChecks:
         Check.require(await gallery.price("Dawn") == 400, "An async result completed at once reaches the coroutine")
         developed = await gallery.develop(PolyGlueData.copy(bytes([1, 2, 3])))
         Check.require(developed.to_bytes() == bytes([2, 3]), "An async C++ operation takes and returns a DataRef")
+        album = await gallery.album(Proof(photo=PolyGlueData.copy(bytes([4, 5, 6])), caption="noon"))
+        Check.require(len(album) == 2 and album[1].caption == "noon copy" and [proof.photo.to_bytes() for proof in album] == [bytes([4, 5, 6]), bytes([5, 6])], "An async C++ operation takes and returns DataRef values inside records and lists")
         shelf = await gallery.rack([Shelf(label="a", tool=PythonPencil(), spare=None), Shelf(label="b", tool=await gallery.lend("Dusk"), spare=PythonPencil())])
         Check.require(shelf is not None and shelf.label == "b" and shelf.tool.name() == "ruler" and shelf.spare is not None and shelf.spare.paint("x") == "pencil x" and await gallery.rack([]) is None, "Tools cross inside the list and optional of an async operation")
         tool = await gallery.lend("Dawn")
@@ -587,6 +589,12 @@ class AtelierChecks:
     async def implemented() -> None:
         ServiceRegistry.set(Courier, PythonCourier())
         Check.require(await asyncio.to_thread(Studio.send, "box") == "box delivered,pencil,ruler,pencil", "C++ awaits Python coroutines, including one that hands over a Python implementation and one that takes a shelf and returns tools")
+        Check.require(await asyncio.to_thread(Studio.mounted) == "dusk mounted:89" and [photo.to_bytes() for photo in PythonCourier.mounted] == [bytes([7]), bytes([8, 9])], "An async Python implementation receives DataRef values inside records and lists and returns one inside an optional record")
+        # A PolyGlueData is writable only while it is the sole owner of its bytes, so the write proves the glue released the owner the courier transferred inside its result.
+        fresh_print = PythonCourier.fresh_print
+        Check.require(fresh_print is not None, "The Python courier returned a new photo")
+        fresh_print.write(bytes([1, 2]))
+        Check.require(fresh_print.to_bytes() == bytes([1, 2]), "The glue keeps no owner of a DataRef an async Python implementation returns inside a record")
         Check.require(await asyncio.to_thread(Studio.developed) == "67" and PythonCourier.developed is not None and PythonCourier.developed.to_bytes() == bytes([5, 6]), "An async Python implementation keeps the DataRef it receives and returns a new one")
         Check.require(await asyncio.to_thread(Studio.weigh, "box") == "1 PolyGlue status INVALID_ARGUMENT (1): box is too heavy", "A coroutine's PolyGlueError reaches C++ with its status and message")
 

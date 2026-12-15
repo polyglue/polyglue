@@ -5897,6 +5897,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: Kotlin implements async operations that declare a `CancellationToken`. The token stays lent until the operation completes, and the sample implementation observes the caller's cancellation while it runs.
 - **Progress:** 2026-12-14: Kotlin passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `shelter` example passes a Kotlin groomer to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Kotlin passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, and lists of dates, timestamps, durations, uuid values, sets and maps. The `shelter` example checks both on the desktop JVM.
+- **Progress:** 2026-12-15: Kotlin async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Groomer.mount` and `Clinic.album` in `examples/shelter` on the JVM with CheckJNI.
 
 #### Description
 
@@ -5937,6 +5938,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: Java passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `java` example passes a Java clock to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Java passes a whole list of interface references as an argument or result in both call directions. The `java` example checks Java notifiers in a C++ list, C++ ledgers in a Java list and a Java implementation that receives and returns them.
 - **Progress:** 2026-12-14: Java passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, and lists of dates, timestamps, durations, uuid values, sets and maps. The `java` example checks both on the desktop JVM.
+- **Progress:** 2026-12-15: Java async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Clock.mount` and `Bank.album` in `examples/java` on the JVM with CheckJNI.
 
 #### Description
 
@@ -5982,6 +5984,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: Dart Native passes variant cases that hold an interface reference or a record that holds one, in both directions, which generated code that did not compile before. The `studio` example swaps a held brush and a tip through C++ and a Dart packer.
 - **Progress:** 2026-12-14: Dart Native passes lists of interface references, lists of records that hold them and maps whose values hold them, directly and inside records, in both directions. The `studio` example passes a kit of C++ brushes to C++ and back and through a Dart packer that returns some twice, and C++ calls Dart painters it receives in a list and a map.
 - **Progress:** 2026-12-14: A Dart implementation that returns a proxy now retains a new owner, so returning the same C++ reference more than once no longer fails with `StaleHandle`, and the Dart object keeps using it. The `studio` example proves it with a caddy that returns one C++ brush three times.
+- **Progress:** 2026-12-15: Dart Native async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Lab.mount` and `Darkroom.album` in `examples/dart/buffers`.
 
 #### Description
 
@@ -6023,6 +6026,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: JS/TS passes lists of records that hold interface references, directly and inside a record, in both directions. The `advanced` example passes collars, records that hold a dog, to C++ and back and from a JavaScript groomer.
 - **Progress:** 2026-12-14: JS/TS passes lists of interface references as arguments and results and inside records, optionals and results in both directions. A JavaScript implementation that returns a proxy now retains a new owner, so returning the same proxy twice no longer fails.
 - **Progress:** 2026-12-14: JavaScript and TypeScript passes and receives references to an interface with async operations that it implements, as direct arguments and results. The WASM `tasks` example passes a JavaScript courier to C++, which awaits it and returns it.
+- **Progress:** 2026-12-15: JavaScript async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Lab.mount` and `PostOffice.album` in `examples/wasm/tasks`.
 
 #### Description
 
@@ -6060,6 +6064,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: Python passes lists of records that hold interface references, directly and inside records and optionals, in both directions. The `atelier` example passes shelves of tools to C++ and back and from its own implementation.
 - **Progress:** 2026-12-14: Python passes lists of interface references inside records, optionals and results in both directions, and a direct list of records that hold references now fails generation as the guide states instead of passing the check unproven.
 - **Progress:** 2026-12-14: Python passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `atelier` example passes a Python postman, lent on the running event loop, to C++, which awaits it and returns it.
+- **Progress:** 2026-12-15: Python async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Courier.mount` and `Gallery.album` in `examples/python`.
 
 #### Description
 
@@ -6108,6 +6113,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: C# passes variant cases that hold an interface reference or a record that holds one, in both directions. The C# ledger rotates a staffed counter and a booth through C++.
 - **Progress:** 2026-12-14: The native glue now releases the owner tokens a C# implementation transfers for references inside lists in its result, which it leaked before.
 - **Progress:** 2026-12-14: C# passes and receives references to an interface with async operations that it implements, as direct arguments and results. The C# example passes a C# exchange to C++, which awaits it and returns it.
+- **Progress:** 2026-12-15: C# async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Exchange.mount` and `Ticker.album` in `examples/csharp`.
 - **Finished:** 2026-12-08
 
 #### Description

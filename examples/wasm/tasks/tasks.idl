@@ -9,6 +9,12 @@ record Parcel {
     size: int32;
 }
 
+/// A proof is a shared photo with its caption.
+record Proof {
+    photo: DataRef;
+    caption: string;
+}
+
 /// A courier is implemented in JavaScript, and C++ calls it asynchronously.
 interface Courier +js +cpp {
     async deliver(parcel: Parcel): string;
@@ -20,6 +26,7 @@ interface Lab +js {
     async develop(photo: DataRef): DataRef;
     /// Welcomes a visit, so customers cross inside async values to JavaScript and back.
     async welcome(visit: Visit): list<Customer>;
+    async mount(proofs: list<Proof>): optional<Proof>;
 }
 
 /// A customer is implemented in JavaScript and receives C++ callbacks.
@@ -62,6 +69,11 @@ interface PostOffice +cpp {
     /// Hands a JavaScript lab a visit of the customer, and keeps the pending result until welcomed() reads it.
     host(lab: Lab, customer: Customer): void;
     welcomed(): int32;
+    /// Answers with the proof and a copy that shares a slice of its photo, so DataRef values cross inside async values.
+    async album(proof: Proof): list<Proof>;
+    /// Hands a JavaScript lab proofs that hold shared photos, and keeps the pending result until mounted() reads it.
+    mountWith(lab: Lab): void;
+    mounted(): string;
 }
 
 /// A clock that JavaScript implements. The IDL names its class, so the generated code creates it the first time C++ calls its service.

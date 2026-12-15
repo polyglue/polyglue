@@ -657,6 +657,11 @@ class CppClinic final : public Clinic::Provider {
         (void)completion.complete(collars.empty() ? std::optional<Collar>() : std::optional<Collar>(collars.back()));
     }
 
+    void album(Proof proof, polyglue::Completion<std::vector<Proof>> completion) override {
+        Proof copy{proof.photo.slice(1, proof.photo.size() - 1), proof.caption + " copy"};
+        (void)completion.complete(std::vector<Proof>{std::move(proof), std::move(copy)});
+    }
+
     void rank(Verdict verdict, std::vector<polyglue::Result<int32_t, Refusal>> scores, polyglue::Completion<std::vector<polyglue::Result<int32_t, Refusal>>> completion) override {
         std::ranges::reverse(scores);
         scores.insert(scores.begin(), verdict.points);

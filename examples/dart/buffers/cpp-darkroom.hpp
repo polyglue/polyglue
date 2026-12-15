@@ -45,6 +45,43 @@ class CppDarkroom final : public Darkroom::Provider {
         return polyglue::DataRef::allocate(static_cast<std::uint64_t>(size));
     }
 
+    void album(Proof proof, polyglue::Completion<std::vector<Proof>> completion) override {
+        Proof copy{proof.photo.slice(1, proof.photo.size() - 1), proof.caption + " copy"};
+        (void)completion.complete(std::vector<Proof>{std::move(proof), std::move(copy)});
+    }
+
+    // Hands the Dart lab proofs that hold shared photos to mount. The isolate runs it after this call returns, so the darkroom keeps the pending result until mounted() reads it.
+    void orderMount() override {
+        const std::vector<std::uint8_t> dawn{7};
+        const std::vector<std::uint8_t> dusk{8, 9};
+        storedMount.emplace(polyglue::ServiceRegistry::get<Lab>()->mount({Proof{polyglue::DataRef::copy(dawn), "dawn"}, Proof{polyglue::DataRef::copy(dusk), "dusk"}}));
+    }
+
+    // The caption and bytes of the mounted proof, or an empty text while the Dart lab is still working.
+    std::string mounted() override {
+        if (!storedMount || !storedMount->await_ready()) {
+            return "";
+        }
+
+        auto mount = std::move(*storedMount);
+        storedMount.reset();
+        const auto proof = mount.get();
+
+        if (!proof) {
+            return "none";
+        }
+
+        std::string result = proof->caption + ":";
+        // clang-format off
+        proof->photo.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        return result;
+    }
+
     // Completes with a slice of the photo Dart passed, which shares its bytes.
     void develop(polyglue::DataRef photo, polyglue::Completion<polyglue::DataRef> completion) override {
         (void)completion.complete(photo.slice(1, photo.size() - 1));
@@ -103,6 +140,7 @@ class CppDarkroom final : public Darkroom::Provider {
    private:
     polyglue::DataRef storedKept;
     std::optional<polyglue::Future<polyglue::DataRef>> storedDevelopment;
+    std::optional<polyglue::Future<std::optional<Proof>>> storedMount;
 };
 
 }  // namespace darkroom

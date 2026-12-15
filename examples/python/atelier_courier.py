@@ -1,6 +1,7 @@
 import asyncio
+from typing import ClassVar
 
-from atelier.api import Courier, Shelf, Tool
+from atelier.api import Courier, Proof, Shelf, Tool
 from atelier_pencil import PythonPencil
 from polyglue_support.cancellation_token import CancellationToken
 from polyglue_support.data import PolyGlueData
@@ -15,6 +16,12 @@ class PythonCourier(Courier):
 
     # The shared photo the last develop call kept.
     developed: PolyGlueData | None = None
+
+    # The shared photos the last mount call kept.
+    mounted: ClassVar[list[PolyGlueData]] = []
+
+    # The new photo the last mount call returned, which only the courier still owns once C++ drops the result.
+    fresh_print: PolyGlueData | None = None
 
     async def deliver(self, parcel: str) -> str:
         await asyncio.sleep(0)
@@ -31,6 +38,17 @@ class PythonCourier(Courier):
     async def stock(self, shelf: Shelf) -> list[Tool]:
         await asyncio.sleep(0)
         return [shelf.tool, PythonPencil()]
+
+    # Keeps the shared photos of the proofs C++ passed after the coroutine ends, and answers with the last proof mounted.
+    async def mount(self, proofs: list[Proof]) -> Proof | None:
+        PythonCourier.mounted = [proof.photo for proof in proofs]
+        await asyncio.sleep(0)
+
+        if not proofs:
+            return None
+
+        PythonCourier.fresh_print = PolyGlueData.copy(proofs[-1].photo.to_bytes())
+        return Proof(photo=PythonCourier.fresh_print, caption=proofs[-1].caption + " mounted")
 
     # Keeps the shared photo C++ passed after the coroutine ends, and answers with a new photo one brighter.
     async def develop(self, photo: PolyGlueData) -> PolyGlueData:

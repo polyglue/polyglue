@@ -46,5 +46,11 @@ static void finish_{{ provided_suffix }}([[maybe_unused]] JNIEnv* env, ::polyglu
 
     // Completing retains the result for the caller, so the owner token the JVM implementation transferred is released here.
 {{ release_value(operation.result, "output.data()", 0) | trim | indent(4, first=true) }}
+{% elif operation.result.captures_tokens %}
+
+    // Completing retains the references and shared bytes in the result for the caller, so the owner tokens the JVM implementation transferred are released here.
+    if (valid == ::polyglue::Status::Ok) {
+{{ release_decoded(operation.result, "value") | trim | indent(8, first=true) }}
+    }
 {% endif %}
 }

@@ -76,6 +76,44 @@ class CppPostOffice final : public PostOffice::Provider {
         (void)completion.complete(photo.slice(1, photo.size() - 1));
     }
 
+    void album(Proof proof, polyglue::Completion<std::vector<Proof>> completion) override {
+        Proof copy{proof.photo.slice(1, proof.photo.size() - 1), proof.caption + " copy"};
+        (void)completion.complete(std::vector<Proof>{std::move(proof), std::move(copy)});
+    }
+
+    void mountWith(std::shared_ptr<Lab> lab) override {
+        const std::vector<std::uint8_t> dawn{7};
+        const std::vector<std::uint8_t> dusk{8, 9};
+        storedMount.emplace(lab->mount({Proof{polyglue::DataRef::copy(dawn), "dawn"}, Proof{polyglue::DataRef::copy(dusk), "dusk"}}));
+        storedMounter = std::move(lab);
+    }
+
+    // The caption and bytes of the proof the lab mounted.
+    std::string mounted() override {
+        if (!storedMount || !storedMount->await_ready()) {
+            throw polyglue::RuntimeError(polyglue::Status::NotReady);
+        }
+
+        auto mount = std::move(*storedMount);
+        storedMount.reset();
+        storedMounter.reset();
+        const auto proof = mount.get();
+
+        if (!proof) {
+            return "none";
+        }
+
+        std::string result = proof->caption + ":";
+        // clang-format off
+        proof->photo.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        return result;
+    }
+
     // Hands a JavaScript lab a shared photo to develop, and keeps the lab and the pending result until developed() reads it.
     void order(std::shared_ptr<Lab> lab) override {
         const std::vector<std::uint8_t> photo{5, 6};
@@ -202,6 +240,8 @@ class CppPostOffice final : public PostOffice::Provider {
     std::shared_ptr<Lab> storedLab;
     std::optional<polyglue::Future<std::vector<std::shared_ptr<Customer>>>> storedWelcome;
     std::shared_ptr<Lab> storedHost;
+    std::optional<polyglue::Future<std::optional<Proof>>> storedMount;
+    std::shared_ptr<Lab> storedMounter;
     std::shared_ptr<Courier> storedCourier;
     Progress storedProgress;
     static inline std::atomic<int32_t> storedOpened{0};

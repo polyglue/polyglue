@@ -80,12 +80,28 @@ final class DartRetoucher implements Retoucher {
 // Keeps the shared photo C++ passed after the operation ends, and answers with a new photo one brighter.
 final class DartLab implements Lab {
   PolyGlueData? developed;
+  List<PolyGlueData> mountedPhotos = [];
+  PolyGlueData? freshPrint;
 
   @override
   Future<PolyGlueData> develop(PolyGlueData photo) async {
     developed = photo;
     await Future<void>.delayed(Duration.zero);
     return PolyGlueData.copyOf(Uint8List.fromList([for (final byte in photo.toBytes()) byte + 1]));
+  }
+
+  // Keeps the shared photos of the proofs C++ passed after the operation ends, and answers with the last proof mounted.
+  @override
+  Future<Proof?> mount(List<Proof> proofs) async {
+    mountedPhotos = [for (final proof in proofs) proof.photo];
+    await Future<void>.delayed(Duration.zero);
+    if (proofs.isEmpty) {
+      return null;
+    }
+
+    final fresh = PolyGlueData.copyOf(proofs.last.photo.toBytes());
+    freshPrint = fresh;
+    return Proof(fresh, '${proofs.last.caption} mounted');
   }
 }
 
@@ -193,6 +209,22 @@ Future<void> main() async {
     check(developed == '67' && developedPhoto != null && same(developedPhoto.toBytes(), [5, 6]), 'An async Dart implementation keeps the DataRef it receives and returns a new one');
     final film = await darkroom.develop(PolyGlueData.copyOf(Uint8List.fromList([1, 2, 3])));
     check(same(film.toBytes(), [2, 3]), 'An async C++ operation takes and returns a DataRef');
+    final proofs = await darkroom.album(Proof(PolyGlueData.copyOf(Uint8List.fromList([4, 5, 6])), 'noon'));
+    check(proofs.length == 2 && proofs[1].caption == 'noon copy' && same(proofs[0].photo.toBytes(), [4, 5, 6]) && same(proofs[1].photo.toBytes(), [5, 6]), 'An async C++ operation takes and returns DataRef values inside records and lists');
+    darkroom.orderMount();
+    var mounted = '';
+
+    for (var tries = 0; tries < 1000 && mounted.isEmpty; ++tries) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      mounted = darkroom.mounted();
+    }
+
+    check(mounted == 'dusk mounted:89' && lab.mountedPhotos.length == 2 && same(lab.mountedPhotos[1].toBytes(), [8, 9]), 'An async Dart implementation receives DataRef values inside records and lists and returns one inside an optional record');
+
+    // A PolyGlueData is writable only while it is the sole owner of its bytes, so the write proves the glue released the owner the lab transferred inside its result.
+    final freshPrint = lab.freshPrint;
+    freshPrint?.write(Uint8List.fromList([1, 2]));
+    check(freshPrint != null && same(freshPrint.toBytes(), [1, 2]), 'The glue keeps no owner of a DataRef an async Dart implementation returns inside a record');
 
     print('Dart buffers passed');
   } finally {
