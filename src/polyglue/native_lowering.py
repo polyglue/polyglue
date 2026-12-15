@@ -48,8 +48,6 @@ from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
 # The targets that pass a WeakRef through synchronous operations, directly, inside an optional and as a record field.
-WEAK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
-WEAK_UNSUPPORTED = "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, C#, Java, JavaScript, Kotlin, Objective-C, Python or Swift target"
 # The targets whose async operations take and return callbacks, directly, as optional values and inside values. The start retains them until execution ends like the references it passes.
 ASYNC_CALLBACK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # These targets accept an overload only with an explicit target name on it.
@@ -337,8 +335,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
                 results[field.type.c_name] = field.type
                 embed_result(layouts, arrays, lists, field.type)
 
-            if weak_position(field.type, record_spans[identity]) and target not in WEAK_TARGETS:
-                raise unsupported(WEAK_UNSUPPORTED, entries[identity][0].span)
+            # A record field holds a weak reference directly or as an optional, never a collection, result or stream of them.
+            weak_position(field.type, record_spans[identity])
 
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)
@@ -871,8 +869,8 @@ def lower_interface(
 
         weak = [weak_position(item, method.metadata.span) for item in (result, *(argument.type for argument in arguments))]
 
-        if any(weak) and (target not in WEAK_TARGETS or method.asynchronous):
-            raise unsupported(WEAK_UNSUPPORTED, method.metadata.span)
+        if any(weak) and method.asynchronous:
+            raise unsupported("WeakRef crosses synchronous operations, record fields and optional values, not async operations yet", method.metadata.span)
 
         # An async call and a stream keep their values after the caller returns, and nothing retains a weak ticket inside a record for them yet.
         if (method.asynchronous or result.stream_element is not None) and any(holds_weak(item.stream_element or item) for item in (result, *(argument.type for argument in arguments))):

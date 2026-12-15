@@ -2,9 +2,11 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <polyglue/data-ref.hpp>
 #include <polyglue/service-registry.hpp>
+#include <polyglue/weak-ref.hpp>
 #include <span>
 #include <string>
 #include <utility>
@@ -137,10 +139,35 @@ class CppDarkroom final : public Darkroom::Provider {
         return polyglue::Result<polyglue::DataRef, std::string>::success(std::move(*photo));
     }
 
+    void remember(polyglue::WeakRef<Darkroom> darkroom) override {
+        storedRemembered = std::move(darkroom);
+    }
+
+    polyglue::WeakRef<Darkroom> recall() override {
+        return storedRemembered;
+    }
+
+    // The Dart retoucher receives the weak darkroom and answers with one, which C++ locks.
+    std::string recognize(std::shared_ptr<Retoucher> retoucher, polyglue::WeakRef<Darkroom> darkroom) override {
+        return retoucher->notice(std::move(darkroom)).lock() ? "live" : "gone";
+    }
+
+    Sighting resight(Sighting sighting) override {
+        sighting.name += "!";
+        return sighting;
+    }
+
+    // The retoucher picks one darkroom of the sighting and redirects the sighting to it, so weak references cross into Dart and back.
+    Sighting relaySighting(std::shared_ptr<Retoucher> retoucher, Sighting sighting) override {
+        auto picked = retoucher->pickSighted(sighting);
+        return retoucher->redirect(std::move(picked), std::move(sighting));
+    }
+
    private:
     polyglue::DataRef storedKept;
     std::optional<polyglue::Future<polyglue::DataRef>> storedDevelopment;
     std::optional<polyglue::Future<std::optional<Proof>>> storedMount;
+    polyglue::WeakRef<Darkroom> storedRemembered;
 };
 
 }  // namespace darkroom

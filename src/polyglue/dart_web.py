@@ -45,7 +45,8 @@ class DartWebProfile:
     @staticmethod
     def leaves(native_type: NativeType) -> list[NativeType]:
         payload = native_type.optional_payload or native_type
-        return [payload, *(leaf for child in DartWebProfile.children(payload) for leaf in DartWebProfile.leaves(child))]
+        weak = [payload.weak_target] if payload.weak_target is not None else []
+        return [payload, *weak, *(leaf for child in DartWebProfile.children(payload) for leaf in DartWebProfile.leaves(child))]
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         plan = InstanceNaming.plan(plan)
@@ -66,7 +67,7 @@ class DartWebProfile:
 
         for interface in plan.interfaces:
             template = callback_template if interface.callback else interface_template
-            add_output_file(files, f"dart/lib/src/web/{interface.c_name}.dart", template.render(interface=interface, profile=self.profile, web=self), self.profile.span)
+            add_output_file(files, f"dart/lib/src/web/{interface.c_name}.dart", template.render(interface=interface, profile=self.profile, web=self, plan=plan), self.profile.span)
 
         return files
 
@@ -120,6 +121,14 @@ class DartWebProfile:
         names = DartProfile.type_imports(listed) + DartProfile.value_result_imports(listed)
         foreign = any(self.bridge(leaf) != "bridge" for native_type in listed for leaf in DartWebProfile.leaves(native_type))
         return [WEB_SUPPORT.get(name, name) for name in names] + (["web_polyglue"] if foreign else [])
+
+    # The support files of an interface library: those its values need, and the weak reference when a member is a weak target, whose weaken function the library declares.
+    def interface_support(self, interface: NativeInterface, types: Iterable[NativeType], weak_targets: set[str]) -> list[str]:
+        weak = {"web_weak_ref"} if self.weakens(interface, weak_targets) else set()
+        return sorted({*self.support_imports(types), *weak})
+
+    def weakens(self, interface: NativeInterface, weak_targets: set[str]) -> bool:
+        return any(member.c_name in weak_targets for member in self.profile.adapter_members(interface))
 
     @staticmethod
     def services(plan: NativePlan) -> list[NativeInterface]:
@@ -228,6 +237,10 @@ class DartWebProfile:
         if native_type.buffer:
             return f"{value}.jsData"
 
+        # A weak reference crosses as the JavaScript PolyGlueWeakRef it wraps.
+        if native_type.weak_target is not None:
+            return f"{value}.jsWeak"
+
         # A token crosses as the AbortSignal of its source, which the generated JavaScript bundle observes.
         if native_type.cancellation:
             return f"{value}.abortSignal"
@@ -295,6 +308,10 @@ class DartWebProfile:
 
         if native_type.buffer:
             return f"PolyGlueData.wrap({value} as JSObject)"
+
+        # Locking a JavaScript PolyGlueWeakRef returns a JavaScript reference, which Dart takes over as the interface it names.
+        if native_type.weak_target is not None:
+            return f"PolyGlueWeakRef.wrap({self.bridge(native_type.weak_target)}, {value} as JSObject, (owner, locked) => polyglueWebAdopt{self.interfaces[native_type.weak_target.interface].cpp_name}(owner, locked))"
 
         # A Dart implementation receives a native callback as the JavaScript function the bundle lends, and a failure of the call reaches it as a PolyGlueError.
         if native_type.callback:

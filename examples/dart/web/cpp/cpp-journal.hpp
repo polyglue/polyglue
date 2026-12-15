@@ -15,6 +15,7 @@
 #include <polyglue/service-registry.hpp>
 #include <polyglue/time.hpp>
 #include <polyglue/uuid.hpp>
+#include <polyglue/weak-ref.hpp>
 #include <set>
 #include <span>
 #include <string>
@@ -430,6 +431,30 @@ class CppJournal final : public Journal {
         return seen;
     }
 
+    void remember(polyglue::WeakRef<Journal> journal) override {
+        storedRemembered = std::move(journal);
+    }
+
+    polyglue::WeakRef<Journal> recall() override {
+        return storedRemembered;
+    }
+
+    // The Dart spotter receives the weak journal and answers with one, which C++ locks.
+    std::string recognize(std::shared_ptr<Spotter> spotter, polyglue::WeakRef<Journal> journal) override {
+        return spotter->notice(std::move(journal)).lock() ? "live" : "gone";
+    }
+
+    Sighting resight(Sighting sighting) override {
+        sighting.name += "!";
+        return sighting;
+    }
+
+    // The spotter picks one journal of the sighting and redirects the sighting to it, so weak references cross into Dart and back.
+    Sighting relaySighting(std::shared_ptr<Spotter> spotter, Sighting sighting) override {
+        auto picked = spotter->pickSighted(sighting);
+        return spotter->redirect(std::move(picked), std::move(sighting));
+    }
+
    private:
     std::optional<Peal> storedPeal;
     std::optional<Carillon> storedCarillon;
@@ -437,6 +462,7 @@ class CppJournal final : public Journal {
     std::vector<Entry> storedEntries;
     Grew storedListener;
     std::optional<polyglue::DataRef> storedCover;
+    polyglue::WeakRef<Journal> storedRemembered;
 };
 
 }  // namespace app::journal

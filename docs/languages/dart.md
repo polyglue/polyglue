@@ -1880,6 +1880,70 @@ final label = pantry.findById(42);
 final length = pantry.findByName('four');
 ```
 
+### Weak References
+
+`WeakRef<T>` names an implementation without keeping it alive. It becomes a `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions, on native platforms and on the Web. Dart locks a weak reference only to an interface it calls, so the interface a `WeakRef` names cannot be implemented in Dart. This code comes from [examples/dart/buffers](../../examples/dart/buffers), and [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) runs the same checks natively and on the Web.
+
+📄 **IDL · Remember a Darkroom Weakly**
+
+```idl
+record Sighting {
+    name: string;
+    target: WeakRef<Darkroom>;
+    backup: optional<WeakRef<Darkroom>>;
+}
+
+interface Retoucher +dart {
+    notice(darkroom: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    redirect(darkroom: WeakRef<Darkroom>, sighting: Sighting): Sighting;
+}
+
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    remember(darkroom: WeakRef<Darkroom>): void;
+    recall(): WeakRef<Darkroom>;
+    resight(sighting: Sighting): Sighting;
+}
+```
+
+🟦 **C++ · Keep a Weak Darkroom**
+
+```cpp
+void remember(polyglue::WeakRef<Darkroom> darkroom) override {
+    storedRemembered = std::move(darkroom);
+}
+
+polyglue::WeakRef<Darkroom> recall() override {
+    return storedRemembered;
+}
+```
+
+🎯 **Dart · Hand C++ a Weak Darkroom**
+
+```dart
+final room = Darkroom.create();
+final keeper = Darkroom.create();
+final weak = Darkroom.weaken(room);
+keeper.remember(weak);
+final sighted = keeper.resight(Sighting('door', weak, backup: weak));
+final locked = sighted.target.lock();
+```
+
+🎯 **Dart · Receive and Return Weak Darkrooms in an Implementation**
+
+```dart
+@override
+PolyGlueWeakRef<Darkroom> notice(PolyGlueWeakRef<Darkroom> darkroom) {
+  noticed = darkroom;
+  return darkroom;
+}
+
+@override
+Sighting redirect(PolyGlueWeakRef<Darkroom> darkroom, Sighting sighting) => Sighting('${sighting.name} redirected', darkroom, backup: sighting.target);
+```
+
+Each interface that a `WeakRef` names gets a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Any other object fails with `PolyGlueStatus.invalidArgument`. The object `lock()` returns is a strong reference, so the implementation stays alive until you call its `release()` or the collector frees it. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
+
 ### Names
 
 `@c.name` changes the name used in the shared C symbols of every target. The Dart names stay the IDL names.
@@ -1906,7 +1970,7 @@ In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@c
 
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
-- `WeakRef`.
+- `WeakRef` inside a collection, a result or a stream, and in async operations.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 - Callbacks as arguments of async operations.
 

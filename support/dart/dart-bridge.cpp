@@ -1,3 +1,4 @@
+#include <polyglue/abi.h>
 #include <polyglue/async.h>
 #include <polyglue/cancellation.h>
 #include <polyglue/data.h>
@@ -47,6 +48,11 @@ class Finalized {
     static void data(void* owner) noexcept {
         (void)polyglue_data_release(*static_cast<abi::Token*>(owner));
         std::free(owner);
+    }
+
+    static void weak(void* ticket) noexcept {
+        (void)polyglue_weak_release(*static_cast<abi::Token*>(ticket));
+        std::free(ticket);
     }
 };
 
@@ -433,6 +439,29 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data
 // A NativeFinalizer calls this when the collector drops a buffer reference Dart never released.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_data_finalize(void* owner) {
     dart::Releaser::defer(dart::Finalized::data, owner);
+}
+
+// A weak ticket names an implementation without keeping it alive. Weakening takes the owner of a reference that crosses as a provider.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_weak_weaken(const polyglue_token* owner, polyglue_token* weak) {
+    return owner == nullptr || weak == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_weaken(*owner, weak);
+}
+
+// Takes a new owner while the implementation lives, and reports absence after its last owner has gone.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_weak_upgrade(const polyglue_token* weak, polyglue_token* owner, std::uint32_t* present) {
+    return weak == nullptr || owner == nullptr || present == nullptr ? polyglue::Status::InvalidArgument : polyglue_weak_upgrade(*weak, owner, present);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_weak_retain(const polyglue_token* weak, polyglue_token* retained) {
+    return weak == nullptr || retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_weak_retain(*weak, retained);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_weak_release(const polyglue_token* weak) {
+    return weak == nullptr ? polyglue::Status::InvalidArgument : polyglue_weak_release(*weak);
+}
+
+// A NativeFinalizer calls this when the collector drops a weak reference Dart never released.
+extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_weak_finalize(void* ticket) {
+    dart::Releaser::defer(dart::Finalized::weak, ticket);
 }
 
 namespace polyglue::dart {

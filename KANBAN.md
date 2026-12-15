@@ -5995,6 +5995,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Dart passes `WeakRef<T>` as `PolyGlueWeakRef<T>` in parameters, results, record fields and optional values of synchronous operations in both directions, on native platforms and on the Web, with a static `weaken()` on each call-only weak target and `release()` for the weak ticket, checked by `Darkroom.remember`, `recall`, `recognize`, `resight` and `relaySighting` with a Dart `Retoucher` in `examples/dart/buffers` and by the same checks on `Journal` with a Dart `Spotter` in `journal_checks.dart`, run natively and in Chromium.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `GripBoard` and `GripTiers` in `examples/dart/studio`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
 - **Progress:** 2026-12-15: Dart Native async operations pass interfaces inside lists and optionals in both directions, checked by `Pump.pick` and a Dart `Feeder.adopt` that C++ awaits in `examples/dart/inheritance`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.

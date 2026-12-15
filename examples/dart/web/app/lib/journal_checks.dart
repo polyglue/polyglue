@@ -198,6 +198,64 @@ final class DartCampHearth implements CampHearth {
 }
 
 /// The checks use only the public API, so the same library compiles and runs on native and Web.
+// Keeps the weak journal C++ passed to notice, which never keeps that journal alive, and picks and redirects sightings.
+final class DartSpotter implements Spotter {
+  PolyGlueWeakRef<Journal>? noticed;
+
+  @override
+  PolyGlueWeakRef<Journal> notice(PolyGlueWeakRef<Journal> journal) {
+    noticed = journal;
+    return journal;
+  }
+
+  @override
+  PolyGlueWeakRef<Journal> pickSighted(Sighting sighting) => sighting.backup ?? sighting.target;
+
+  @override
+  Sighting redirect(PolyGlueWeakRef<Journal> journal, Sighting sighting) => Sighting('${sighting.name} redirected', journal, backup: sighting.target);
+}
+
+// Locks a weak journal and reads its owner, which tells the journals apart, releasing the strong reference at once so the check never keeps the journal alive.
+String ownerOf(PolyGlueWeakRef<Journal> weak) {
+  final locked = weak.lock();
+
+  if (locked == null) {
+    return 'gone';
+  }
+
+  final owner = locked.owner();
+  locked.release();
+  return owner;
+}
+
+// A weak reference never keeps its journal alive. C++ keeps one, a Dart implementation receives and returns one, directly and inside a record and an optional, and every copy locks to null once the last owner is released.
+void verifyWeakReferences() {
+  final room = Journal.create('Ana');
+  final keeper = Journal.create('Kit');
+  final other = Journal.create('Bo');
+  final weak = Journal.weaken(room);
+  check(!weak.isEmpty && ownerOf(weak) == 'Ana', 'Dart weakens a journal that C++ implements');
+  keeper.remember(weak);
+  check(ownerOf(keeper.recall()) == 'Ana', 'C++ keeps a weak reference Dart passed and returns a copy');
+  final spotter = DartSpotter();
+  check(keeper.recognize(spotter, weak) == 'live', 'A Dart implementation receives and returns a weak reference');
+
+  final backup = Journal.weaken(other);
+  final sighted = keeper.resight(Sighting('door', weak, backup: backup));
+  final sightedBackup = sighted.backup;
+  check(sighted.name == 'door!' && ownerOf(sighted.target) == 'Ana' && sightedBackup != null && ownerOf(sightedBackup) == 'Bo', 'A weak reference crosses inside a record and an optional');
+  check(keeper.resight(Sighting('gate', weak)).backup == null, 'An absent optional weak reference crosses as null');
+  final relayed = keeper.relaySighting(spotter, Sighting('hall', weak, backup: backup));
+  final relayedBackup = relayed.backup;
+  check(relayed.name == 'hall redirected' && ownerOf(relayed.target) == 'Bo' && relayedBackup != null && ownerOf(relayedBackup) == 'Ana', 'A Dart implementation receives and returns weak references inside values');
+
+  other.release();
+  room.release();
+  check(ownerOf(weak) == 'gone' && ownerOf(keeper.recall()) == 'gone' && ownerOf(sighted.target) == 'gone' && ownerOf(relayed.target) == 'gone', 'Every weak copy locks to null once the last owner is released');
+  final noticed = spotter.noticed;
+  check(noticed != null && ownerOf(noticed) == 'gone' && keeper.recognize(spotter, weak) == 'gone', 'A weak reference a Dart implementation kept locks to null too');
+}
+
 Future<void> verifyJournal() async {
   final journal = Journal.create('Ana');
 
@@ -394,4 +452,5 @@ Future<void> verifyJournal() async {
   }
 
   ServiceRegistry.set<Clock>(DartClock());
+  verifyWeakReferences();
 }

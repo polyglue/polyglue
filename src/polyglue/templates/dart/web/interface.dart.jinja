@@ -34,10 +34,10 @@ import '{{ source }}';
 {% if library.statics or inherits_foreign %}
 import 'service_registry.dart';
 {% endif %}
-{% for name in web.support_imports(types) %}
+{% for name in web.interface_support(interface, types, plan.weak_targets) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
-{% if (not call_only and operations | rejectattr("async_contract") | list) or web.takes_callbacks(library) %}
+{% if (not call_only and operations | rejectattr("async_contract") | list) or web.takes_callbacks(library) or web.weakens(interface, plan.weak_targets) %}
 import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
 {% if lends %}
@@ -66,6 +66,11 @@ part '{{ member.c_name }}.dart';
 
     /// Returns the same reference as a {{ name }}, or null when its implementation does not advertise it. The result holds its own reference.
     static {{ name }}? cast({{ interface.ancestors[-1].cpp_name }} value) => polyglueWebCast{{ name }}(value);
+{% endif %}
+{% if interface.c_name in plan.weak_targets %}
+
+    /// A weak reference to a {{ name }}, which never keeps it alive. Only a reference that crosses as a native provider can be weakened, so any other object fails with [PolyGlueStatus.invalidArgument].
+    static PolyGlueWeakRef<{{ name }}> weaken({{ name }} value) => polyglueWebWeaken{{ name }}(value);
 {% endif %}
 {% for operation in interface.statics %}
 
@@ -174,6 +179,19 @@ JSObject polyglueWebOffer{{ name }}(WebBridge bridge, {{ name }} value) {
 {% endif %}
 }
 
+{% if call_only and interface.c_name in plan.weak_targets %}
+/// Weakens the JavaScript reference of a {{ name }} proxy through the bundle, and locking it takes over the JavaScript reference it upgrades to.
+PolyGlueWeakRef<{{ name }}> polyglueWebWeaken{{ name }}({{ name }} value) {
+    if (value case final WebReference reference) {
+        final bridge = polyglueModuleBridge;
+        final weak = bridge.call(bridge.token('{{ name }}'), 'weaken', [reference.webObject]) as JSObject;
+        return PolyGlueWeakRef.wrap(bridge, weak, (owner, locked) => polyglueWebAdopt{{ name }}(owner, locked));
+    }
+
+    throw const PolyGlueError(PolyGlueStatus.invalidArgument);
+}
+
+{% endif %}
 /// Takes over a JavaScript reference the bundle returned{% if profile.adopted(interface) %}, as the most derived interface its implementation advertises, so is and as reach it{% endif %}.
 {{ name }} polyglueWebAdopt{{ name }}(WebBridge bridge, JSObject value) {
 {% for derived in profile.adopted(interface) %}

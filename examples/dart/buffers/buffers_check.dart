@@ -75,6 +75,70 @@ final class DartRetoucher implements Retoucher {
     final noon = PolyGlueData.copyOf(Uint8List.fromList([7]));
     return {'dawn': album['dawn']!, 'noon': noon};
   }
+
+  // The weak darkroom C++ passed to notice, which the retoucher keeps after the call without keeping the darkroom alive.
+  PolyGlueWeakRef<Darkroom>? noticed;
+
+  @override
+  PolyGlueWeakRef<Darkroom> notice(PolyGlueWeakRef<Darkroom> darkroom) {
+    noticed = darkroom;
+    return darkroom;
+  }
+
+  @override
+  PolyGlueWeakRef<Darkroom> pickSighted(Sighting sighting) => sighting.backup ?? sighting.target;
+
+  @override
+  Sighting redirect(PolyGlueWeakRef<Darkroom> darkroom, Sighting sighting) => Sighting('${sighting.name} redirected', darkroom, backup: sighting.target);
+}
+
+// Locks a weak darkroom and releases the strong reference at once, so the check never keeps the darkroom alive.
+bool live(PolyGlueWeakRef<Darkroom> weak) {
+  final locked = weak.lock();
+  locked?.release();
+  return locked != null;
+}
+
+// Locks a weak darkroom and reads the first byte of the photo it keeps, which tells the darkrooms apart.
+int keptBy(PolyGlueWeakRef<Darkroom> weak) {
+  final locked = weak.lock();
+
+  if (locked == null) {
+    return -1;
+  }
+
+  final first = locked.kept().toBytes()[0];
+  locked.release();
+  return first;
+}
+
+// A weak reference never keeps its darkroom alive. C++ keeps one, a Dart implementation receives and returns one, directly and inside a record and an optional, and every copy locks to null once the last owner is released.
+void verifyWeakReferences(DartRetoucher retoucher) {
+  final room = Darkroom.create();
+  final keeper = Darkroom.create();
+  final other = Darkroom.create();
+  room.keep(PolyGlueData.copyOf(Uint8List.fromList([1])));
+  other.keep(PolyGlueData.copyOf(Uint8List.fromList([2])));
+  final weak = Darkroom.weaken(room);
+  check(!weak.isEmpty && live(weak), 'Dart weakens a darkroom that C++ implements');
+  keeper.remember(weak);
+  check(live(keeper.recall()), 'C++ keeps a weak reference Dart passed and returns a copy');
+  check(keeper.recognize(retoucher, weak) == 'live', 'A Dart implementation receives and returns a weak reference');
+
+  final backup = Darkroom.weaken(other);
+  final sighted = keeper.resight(Sighting('door', weak, backup: backup));
+  final sightedBackup = sighted.backup;
+  check(sighted.name == 'door!' && keptBy(sighted.target) == 1 && sightedBackup != null && keptBy(sightedBackup) == 2, 'A weak reference crosses inside a record and an optional');
+  check(keeper.resight(Sighting('gate', weak)).backup == null, 'An absent optional weak reference crosses as null');
+  final relayed = keeper.relaySighting(retoucher, Sighting('hall', weak, backup: backup));
+  final relayedBackup = relayed.backup;
+  check(relayed.name == 'hall redirected' && keptBy(relayed.target) == 2 && relayedBackup != null && keptBy(relayedBackup) == 1, 'A Dart implementation receives and returns weak references inside values');
+
+  other.release();
+  room.release();
+  check(!live(weak) && !live(keeper.recall()) && !live(sighted.target) && !live(relayed.target), 'Every weak copy locks to null once the last owner is released');
+  final noticed = retoucher.noticed;
+  check(noticed != null && !live(noticed) && keeper.recognize(retoucher, weak) == 'gone', 'A weak reference a Dart implementation kept locks to null too');
 }
 
 // Keeps the shared photo C++ passed after the operation ends, and answers with a new photo one brighter.
@@ -226,6 +290,7 @@ Future<void> main() async {
     freshPrint?.write(Uint8List.fromList([1, 2]));
     check(freshPrint != null && same(freshPrint.toBytes(), [1, 2]), 'The glue keeps no owner of a DataRef an async Dart implementation returns inside a record');
 
+    verifyWeakReferences(DartRetoucher());
     print('Dart buffers passed');
   } finally {
     await PolyGlue.close();

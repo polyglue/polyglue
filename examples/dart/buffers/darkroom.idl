@@ -7,6 +7,13 @@ record Proof {
     caption: string;
 }
 
+/// A sighting names a darkroom without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Darkroom>;
+    backup: optional<WeakRef<Darkroom>>;
+}
+
 /// A Dart retoucher. C++ lends it views of a photo and shared photos, alone or inside other values, and it hands back shared photos of its own.
 interface Retoucher +dart {
     measure(photo: DataView): uint32;
@@ -17,6 +24,12 @@ interface Retoucher +dart {
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
     choose(photo: DataRef): Result<DataRef, string>;
     shelve(album: map<string, DataRef>): map<string, DataRef>;
+    /// Notices a darkroom without keeping it alive and answers with the same weak reference.
+    notice(darkroom: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Darkroom>;
+    /// Returns a sighting that names the given darkroom first and keeps the old target as its backup.
+    redirect(darkroom: WeakRef<Darkroom>, sighting: Sighting): Sighting;
 }
 
 /// A Dart photo lab in a service slot. C++ hands it shared photos to develop asynchronously.
@@ -48,4 +61,14 @@ interface Darkroom +cpp {
     developed(): string;
     orderMount(): void;
     mounted(): string;
+    /// Keeps a weak reference to a darkroom, which never keeps that darkroom alive.
+    remember(darkroom: WeakRef<Darkroom>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Darkroom>;
+    /// Hands a weak darkroom to a Dart retoucher and answers live while the darkroom it answers with lives, or gone.
+    recognize(retoucher: Retoucher, darkroom: WeakRef<Darkroom>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a Dart retoucher and returns what it answers, so a Dart implementation receives and returns weak references inside values.
+    relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
 }

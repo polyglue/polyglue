@@ -121,6 +121,7 @@ final class DartBridge {
   late final _releaseStream = _library.lookupFunction<_StreamTicketNative, _StreamTicketDart>('polyglue_dart_stream_release');
   late final _createStream = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_stream_create');
   late final _watchProducer = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_producer_watch');
+  late final _weaken = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_weak_weaken');
   late final _endStream = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Uint32), int Function(Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_end');
   // Releases a stream source the collector dropped before anything listened to it, which stops its producer.
   late final NativeFinalizer _streamFinalizer = _nativeFinalizer('polyglue_dart_stream_finalize');
@@ -261,6 +262,12 @@ final class DartBridge {
     }
 
     _free(token.cast());
+  }
+
+  /// Writes a weak ticket for the implementation an owner holds into [weak], which never keeps that implementation alive, and returns the status. Generated code reaches it through PolyGlueWeakRef.
+  int weaken(ProviderOwner owner, Pointer<PolyGlueToken> weak) {
+    _checkOwner(owner);
+    return owner._borrow((_, token) => _weaken(token, weak));
   }
 
   /// Takes over the owner token that a native call wrote into its result words.

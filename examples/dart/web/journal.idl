@@ -325,6 +325,33 @@ interface Journal +cpp {
     entries(): Stream<Entry>;
     /// Confirms a booking, or fails with a reason.
     confirm(ready: bool): Result<void, string>;
+    /// Keeps a weak reference to a journal, which never keeps that journal alive.
+    remember(journal: WeakRef<Journal>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Journal>;
+    /// Hands a weak journal to a Dart spotter and answers live while the journal it answers with lives, or gone.
+    recognize(spotter: Spotter, journal: WeakRef<Journal>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a Dart spotter and returns what it answers, so a Dart implementation receives and returns weak references inside values.
+    relaySighting(spotter: Spotter, sighting: Sighting): Sighting;
+}
+
+/// A sighting names a journal without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Journal>;
+    backup: optional<WeakRef<Journal>>;
+}
+
+/// A Dart spotter that receives and returns weak journals, directly and inside sightings.
+interface Spotter +dart {
+    /// Notices a journal without keeping it alive and answers with the same weak reference.
+    notice(journal: WeakRef<Journal>): WeakRef<Journal>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Journal>;
+    /// Returns a sighting that names the given journal first and keeps the old target as its backup.
+    redirect(journal: WeakRef<Journal>, sighting: Sighting): Sighting;
 }
 
 /// A travel plan whose days and budget have defaults.

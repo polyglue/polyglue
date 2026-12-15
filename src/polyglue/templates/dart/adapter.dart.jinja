@@ -87,7 +87,7 @@ import 'package:polyglue_support/dart_bridge.dart';
 {% if profile.uses_exchange(library) %}
 import 'package:polyglue_support/polyglue_exchange.dart';
 {% endif %}
-{% for name in profile.support_imports(types) %}
+{% for name in profile.adapter_support(interface, plan.weak_targets) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if profile.uses_arrays(types) %}
@@ -99,7 +99,7 @@ import 'package:polyglue_support/value_lists.dart' as _polyglueList;
 {% if profile.needs_scalar_codec(types) %}
 import 'package:polyglue_support/scalar_values.dart';
 {% endif %}
-{% if profile.uses_errors(library) %}
+{% if profile.uses_errors(library) or "polyglue_weak_ref" in profile.adapter_support(interface, plan.weak_targets) %}
 import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
 {% for member in profile.adapter_parts(interface) %}
@@ -124,6 +124,11 @@ part '{{ member.c_name }}_adapter.dart';
 
     /// Returns the same reference as a {{ interface.cpp_name }}, or null when its implementation does not offer that interface. A reference another module returned holds its own reference after the cast.
     static {{ interface.cpp_name }}? cast({{ interface.ancestors[-1].cpp_name }} value) => polyglueCast{{ interface.cpp_name }}(value);
+{% endif %}
+{% if interface.c_name in plan.weak_targets %}
+
+    /// A weak reference to a {{ interface.cpp_name }}, which never keeps it alive. Only a reference that crosses as a native provider can be weakened, so any other object fails with [PolyGlueStatus.invalidArgument].
+    static PolyGlueWeakRef<{{ interface.cpp_name }}> weaken({{ interface.cpp_name }} value) => polyglueWeaken{{ interface.cpp_name }}(value);
 {% endif %}
 {% endif %}
 
@@ -316,6 +321,17 @@ void polyglueProvide{{ interface.cpp_name }}({{ interface.cpp_name }} value, Pol
     }
 
     return null;
+}
+{% endif %}
+{% if call_only and interface.c_name in plan.weak_targets %}
+
+/// Weakens the native owner of a {{ interface.cpp_name }} proxy. Locking the weak reference reads the owner it upgrades to as a caller that adopts it.
+PolyGlueWeakRef<{{ interface.cpp_name }}> polyglueWeaken{{ interface.cpp_name }}({{ interface.cpp_name }} value) {
+    if (value case final NativeReference reference) {
+        return PolyGlueWeakRef.weaken(polyglueModuleBridge, reference.nativeOwner, (bridge, owner) => polyglueRead{{ interface.cpp_name }}(PolyGlueExchange.caller(bridge), owner, 0));
+    }
+
+    throw const PolyGlueError(PolyGlueStatus.invalidArgument);
 }
 {% endif %}
 {% if call_only %}

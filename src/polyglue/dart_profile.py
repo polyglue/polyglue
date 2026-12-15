@@ -22,7 +22,7 @@ from polyglue.source_span import SourceSpan
 
 TEMPORAL_TYPES = {"date": ("PolyGlueDate", "polyglue_date"), "timestamp": ("PolyGlueTimestamp", "polyglue_timestamp"), "duration": ("PolyGlueDuration", "polyglue_duration")}
 # The support files whose Web versions replace the native ones.
-WEB_SUPPORT = {"cancellation": "web_cancellation", "polyglue_data": "web_data"}
+WEB_SUPPORT = {"cancellation": "web_cancellation", "polyglue_data": "web_data", "polyglue_weak_ref": "web_weak_ref"}
 
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
 RESERVED_TYPES = {
@@ -219,9 +219,14 @@ class DartProfile:
         if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
 
-    # Dart receives a reference only to an interface it calls, because a received reference needs the explicit close that only call-only types declare. It may pass and return references to any interface.
+    # Dart receives a reference only to an interface it calls, because a received reference needs the explicit close that only call-only types declare. It may pass and return references to any interface. A weak reference also locks to one, so its target is always an interface Dart calls.
     def validate_references(self, interface: NativeInterface, span: SourceSpan) -> None:
         provided = interface.operations if interface.implementable_in("dart") else ()
+        weak = {item.weak_target.interface for operation in (*interface.operations, *interface.statics) for native_type in (operation.result, *(argument.type for argument in operation.arguments)) for item in DartProfile.nested_types(native_type) if item.weak_target is not None}
+
+        for name in sorted(weak):
+            if self.interfaces[name].implementable_in("dart"):
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart locks a WeakRef only to an interface it calls, and Dart can implement {self.interfaces[name].cpp_name}. Leave +dart out of its markers", span)
 
         for operation in (*interface.operations, *interface.statics):
             received = [operation.result, *([argument.type for argument in operation.arguments if not argument.type.callback] if operation in provided else [])]
@@ -240,9 +245,13 @@ class DartProfile:
         if native_type.interface:
             return {native_type.interface}
 
+        # Locking a weak reference receives a reference to the interface it names.
+        if native_type.weak_target is not None:
+            return {native_type.weak_target.interface}
+
         nested = [item for item in (native_type.optional_payload, native_type.record_element, native_type.map_value, *native_type.result_arguments) if item is not None]
 
-        if native_type.record and native_type.captures_providers:
+        if native_type.record and (native_type.captures_providers or native_type.captures_weak):
             nested += [field.type for field in self.records[native_type.c_name].fields]
 
         return {name for item in nested for name in self.referenced_names(item)}
@@ -282,8 +291,8 @@ class DartProfile:
         for interface in plan.interfaces:
             declaration = callback_template if interface.callback else interface_template
             adapter = callback_adapter_template if interface.callback else adapter_template
-            add_output_file(files, f"dart/lib/src/{interface.c_name}.dart", declaration.render(interface=interface, profile=self), self.span)
-            add_output_file(files, f"dart/lib/src/{interface.c_name}_adapter.dart", adapter.render(interface=interface, profile=self, library=self.adapter_library(interface)), self.span)
+            add_output_file(files, f"dart/lib/src/{interface.c_name}.dart", declaration.render(interface=interface, profile=self, plan=plan), self.span)
+            add_output_file(files, f"dart/lib/src/{interface.c_name}_adapter.dart", adapter.render(interface=interface, profile=self, plan=plan, library=self.adapter_library(interface)), self.span)
 
         return files
 
@@ -330,7 +339,7 @@ class DartProfile:
     # A type and the types it holds as an optional payload, a collection element or a stream item, but not the fields of its records.
     @staticmethod
     def nested_types(native_type: NativeType) -> list[NativeType]:
-        inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value, native_type.stream_element, *native_type.result_arguments) if item is not None]
+        inner = [item for item in (native_type.optional_payload, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value, native_type.stream_element, native_type.weak_target, *native_type.result_arguments) if item is not None]
         return [native_type, *(nested for item in inner for nested in DartProfile.nested_types(item))]
 
     # Reads the stream source a call result carries in its words. Each item is decoded like a call result, so Dart owns the references it holds.
@@ -344,7 +353,13 @@ class DartProfile:
     @staticmethod
     def type_imports(types: Iterable[NativeType]) -> list[str]:
         nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
-        return sorted({TEMPORAL_TYPES[item.temporal][1] for item in nested if item.temporal} | {"polyglue_uuid" for item in nested if item.uuid} | {"cancellation" for item in nested if item.cancellation} | {"polyglue_data" for item in nested if item.buffer})
+        return sorted(
+            {TEMPORAL_TYPES[item.temporal][1] for item in nested if item.temporal}
+            | {"polyglue_uuid" for item in nested if item.uuid}
+            | {"cancellation" for item in nested if item.cancellation}
+            | {"polyglue_data" for item in nested if item.buffer}
+            | {"polyglue_weak_ref" for item in nested if item.weak_target is not None}
+        )
 
     # The date and time wrappers the package exports, because a declaration of the module names them.
     def exported_types(self, plan: NativePlan) -> list[str]:
@@ -508,6 +523,12 @@ class DartProfile:
     def adapter_parts(self, interface: NativeInterface) -> list[NativeInterface]:
         return [other for other in self.local if other.c_name != interface.c_name and self.adapter_root(other).c_name == interface.c_name]
 
+    # The support files of an adapter library: those its values need, and the weak reference when a member is a weak target, whose weaken function the adapter declares.
+    def adapter_support(self, interface: NativeInterface, weak_targets: set[str]) -> list[str]:
+        names = set(DartProfile.support_imports(DartProfile.operation_types(self.adapter_library(interface))))
+        weak = {"polyglue_weak_ref"} if any(member.c_name in weak_targets for member in self.adapter_members(interface)) else set()
+        return sorted(names | weak)
+
     def adapter_members(self, interface: NativeInterface) -> list[NativeInterface]:
         root = self.adapter_root(interface)
         return [root, *self.adapter_parts(root)]
@@ -652,7 +673,7 @@ class DartProfile:
                 pending.extend(item.result_arguments)
                 continue
 
-            if not (item.record or item.nominal or item.value_kind or item.interface or item.buffer or item.cancellation or item.temporal or item.uuid or self.native_int(item)) and item.c_name != "void":
+            if not (item.record or item.nominal or item.value_kind or item.interface or item.buffer or item.weak_target is not None or item.cancellation or item.temporal or item.uuid or self.native_int(item)) and item.c_name != "void":
                 return True
 
         return False
@@ -711,6 +732,10 @@ class DartProfile:
         if native_type.buffer:
             return "PolyGlueData"
 
+        # A weak reference names an implementation without keeping it alive, and lock() opens it as its interface while it lives.
+        if native_type.weak_target is not None:
+            return f"PolyGlueWeakRef<{self.type(native_type.weak_target)}>"
+
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
             error_type = self.type(failure)
@@ -766,7 +791,7 @@ class DartProfile:
             return value if present == value else f"{value} == null ? null : {present}"
 
         # A result is immutable and copies its payload, and its branch is checked when it is written.
-        if native_type.record or native_type.nominal or native_type.interface or native_type.temporal or native_type.uuid or native_type.result_arguments or native_type.data_ref:
+        if native_type.record or native_type.nominal or native_type.interface or native_type.temporal or native_type.uuid or native_type.result_arguments or native_type.data_ref or native_type.weak_target is not None:
             return value
 
         if native_type.record_element is not None:
@@ -834,7 +859,7 @@ class DartProfile:
             return f"{words}[{offset}] = {word}"
 
         # The exchange decides the ownership of a DataRef: a caller lends it until the call returns, and a Dart implementation hands native code a new reference.
-        if native_type.data_ref:
+        if native_type.data_ref or native_type.weak_target is not None:
             return f"{value}.send({exchange}, {words}, {offset})"
 
         if native_type.uuid:
@@ -936,6 +961,10 @@ class DartProfile:
         # The exchange decides the ownership of a DataRef: a caller adopts the owner native code transferred, and a Dart implementation retains the one lent for its call.
         if native_type.data_ref:
             return f"PolyGlueData.receive({exchange}, {words}, {offset})"
+
+        # A weak ticket crosses like a DataRef, and locking it reads the upgraded owner as a caller that adopts it.
+        if native_type.weak_target is not None:
+            return f"PolyGlueWeakRef.receive({exchange}, {words}, {offset}, (bridge, owner) => polyglueRead{native_type.weak_target.cpp_name}(PolyGlueExchange.caller(bridge), owner, 0))"
 
         if native_type.array_element is not None:
             return f"{references}.readArray({offset}, {self.array_codec(native_type)})"
