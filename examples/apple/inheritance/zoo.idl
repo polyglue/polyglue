@@ -24,6 +24,22 @@ interface Square : Shape +cpp {
     side(): int32;
 }
 
+/// Feeds the animals. C++ or Swift implements it, and feeding finishes later.
+interface Feeder +cpp +swift {
+    async feed(grams: int32): int32;
+}
+
+/// A feeder for the night shift, which also lights a lamp and reports its shift.
+interface NightFeeder : Feeder +cpp +swift {
+    async lamp(): string;
+    shift(): int32;
+}
+
+/// A bird house that is also a resident, whose birds sing later.
+interface Aviary : Resident {
+    async sing(): string;
+}
+
 /// Reads animals of either language and hands references back.
 interface Keeper +cpp {
     static create(): Keeper;
@@ -31,4 +47,10 @@ interface Keeper +cpp {
     adopt(resident: Resident): Resident;
     favorite(): Resident;
     dog(): Dog;
+    /// Answers whether a feeder is a night feeder, which a Swift night feeder passed as a feeder is.
+    isNightFeeder(feeder: Feeder): bool;
+    /// A C++ night feeder, which Swift also calls through the feeder it inherits.
+    nightFeeder(): NightFeeder;
+    /// Answers whether a resident is an aviary.
+    isAviary(resident: Resident): bool;
 }

@@ -350,7 +350,12 @@ open class {{ interface.cpp_name }}: {% if subclass %}{{ parent.cpp_name }}, @un
 {% endfor %}
 {% for ancestor, op in swift_inherited(interface) %}
 
+{% if op.async_contract %}
+{% set proxy = false %}
+{% include "swift/async-consumer.swift.jinja" %}
+{% else %}
 {{ call_method(op, "borrow", "public func " ~ (op.cpp_name | swift_id)) }}
+{% endif %}
 {% endfor %}
 }
 {{ adopt(interface) }}
@@ -424,7 +429,14 @@ package typealias polyglue_swift_{{ interface.c_name }}_Storage = PolyGlueSuppor
 {% endif %}
 {% endfor %}
 {% for ancestor, op in swift_inherited(interface) %}
+{% if op.async_contract %}
+{% with thunk_owner=interface.c_name %}
+{% include "swift/async-provider.swift.jinja" %}
+{% endwith %}
+
+{% else %}
 {{ sync_thunk(interface, op, "polyglue_swift_" ~ interface.c_name ~ "_" ~ op.function) }}
+{% endif %}
 {% endfor %}
 package final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cpp_name }}, PolyGlueSupport.ProviderBacked, Swift.Sendable {
     package let provider: PolyGlueSupport.Provider
@@ -443,7 +455,12 @@ package final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cp
 
 {% endfor %}
 {% for ancestor, op in swift_inherited(interface) %}
+{% if op.async_contract %}
+{% set proxy = true %}
+{% include "swift/async-consumer.swift.jinja" %}
+{% else %}
 {{ call_method(op, "borrow", "package func " ~ (op.cpp_name | swift_id)) }}
+{% endif %}
 
 {% endfor %}
 }

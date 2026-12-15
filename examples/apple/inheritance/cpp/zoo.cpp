@@ -1,9 +1,11 @@
+#include "zoo.hpp"
+
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
 
-#include "zoo.hpp"
+#include "cpp-night-feeder.hpp"
 
 namespace app::zoo::example {
 
@@ -73,6 +75,18 @@ class CppKeeper final : public app::zoo::Keeper {
 
     std::shared_ptr<app::zoo::Dog> dog() override {
         return std::make_shared<CppDog>();
+    }
+
+    bool isNightFeeder(std::shared_ptr<app::zoo::Feeder> feeder) override {
+        return app::zoo::NightFeeder::cast(feeder) != nullptr;
+    }
+
+    std::shared_ptr<app::zoo::NightFeeder> nightFeeder() override {
+        return app::zoo::NightFeeder::wrap(std::make_shared<CppNightFeeder>());
+    }
+
+    bool isAviary(std::shared_ptr<app::zoo::Resident> resident) override {
+        return app::zoo::Aviary::cast(resident) != nullptr;
     }
 };
 

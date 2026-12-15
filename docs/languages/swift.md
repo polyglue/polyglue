@@ -715,6 +715,52 @@ print(try stopwatch?.elapsed() ?? -1)
 
 A class Swift only calls is `open`, so a module that imports it can derive from it. Its initializer is not public, so only generated code makes one.
 
+#### Inherit an Interface with Async Operations
+
+An interface that inherits an async operation is async too, and its base may be async or synchronous.
+
+📄 **IDL · Describe a Night Feeder That Is Also a Feeder**
+
+```idl
+interface Feeder +cpp +swift {
+    async feed(grams: int32): int32;
+}
+
+interface NightFeeder : Feeder +cpp +swift {
+    async lamp(): string;
+    shift(): int32;
+}
+```
+
+🍎 **Swift · Implement a Night Feeder**
+
+```swift
+final class SwiftNightFeeder: NightFeeder {
+    func feed(grams: Int32) async throws -> Int32 {
+        grams * 3
+    }
+
+    func lamp() async throws -> String {
+        "lit"
+    }
+
+    func shift() throws -> Int32 {
+        2
+    }
+}
+```
+
+🍎 **Swift · Store a Night Feeder as the Feeder and Cast It Back**
+
+```swift
+try ServiceRegistry.set((any Feeder).self, SwiftNightFeeder())
+let feeder = try ServiceRegistry.get((any Feeder).self)
+let grams = try await feeder.feed(grams: 4)
+let lamp = try await ServiceRegistry.cast(feeder, to: (any NightFeeder).self)?.lamp()
+```
+
+The service reference reaches whatever the slot holds, so `ServiceRegistry.cast(_:to:)` asks the stored implementation. C++ casts a Swift night feeder passed as a feeder down to a night feeder. [InheritanceCheck.swift](../../examples/apple/inheritance/swift/InheritanceCheck.swift) also checks a C++ night feeder and an `Aviary` that inherits the synchronous `Resident`.
+
 ### Generic records
 
 Each concrete generic record is its own struct named after its types, such as `PageTag` for `Page<Tag>` and `PagePageInt32` for `Page<Page<int32>>`. A `specialize` declaration adds a `typealias`, such as `public typealias TagPage = PageTag`. This code comes from [examples/apple/generics](../../examples/apple/generics).
@@ -896,7 +942,6 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 - Interfaces inside the values of async operations, and overloads across inheritance
 - `WeakRef` and `private` declarations
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
-- Inheriting an interface with async operations
 
 ## Next steps
 

@@ -1,4 +1,5 @@
-package func polyglue_swift_{{ op.function }}(_ cookie: Swift.UnsafeMutableRawPointer?, _ completion: polyglue_token, _ execution: polyglue_token{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}) -> polyglue_status {
+{# An operation a derived interface inherits gets its own thunk, which reaches the derived implementation through the derived storage. #}
+package func polyglue_swift_{{ thunk_owner ~ "_" if thunk_owner is defined else "" }}{{ op.function }}(_ cookie: Swift.UnsafeMutableRawPointer?, _ completion: polyglue_token, _ execution: polyglue_token{% for arg in op.arguments %}, _ arg{{ loop.index }}: {{ c_type(arg.type) }}{% endfor %}) -> polyglue_status {
     guard let cookie else {
         return POLYGLUE_INVALID_ARGUMENT
     }
