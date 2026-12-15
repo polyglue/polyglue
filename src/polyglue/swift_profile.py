@@ -113,6 +113,11 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
         name = min(names & RESERVED_TYPES)
         raise SemanticError("SWIFT_NAME_COLLISION", f"Swift type conflicts with the native support module: {name}", span)
 
+    # A record or variant without capabilities is Hashable, so no field or case can take the name of its hashValue property.
+    for record in plan.records:
+        if not record.type.holds_capability and any(field.cpp_name[:1].lower() + field.cpp_name[1:] == "hashValue" for field in record.fields):
+            raise SemanticError("SWIFT_NAME_COLLISION", f"Swift records reserve the member name hashValue: {record.type.cpp_name}", span)
+
     # A Swift protocol can refine another protocol but not a class, so an interface Swift implements cannot inherit one Swift only calls.
     for interface in plan.interfaces:
         if interface.ancestors and interface.implementable_in("swift") and not interface.ancestors[0].implementable_in("swift"):

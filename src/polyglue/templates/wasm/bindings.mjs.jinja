@@ -6,6 +6,9 @@ import { PolyGlueDate } from "./support/wasm/polyglue-date.mjs";
 import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
 import { PolyGlueTimestamp } from "./support/wasm/polyglue-timestamp.mjs";
+{% if plan.records | rejectattr("type.holds_capability") | list %}
+import { structuralHash, structurallyEqual } from "./support/wasm/structural-values.mjs";
+{% endif %}
 {% set created = plan.interfaces | selectattr("implementation") | list %}
 import { PolyGlue, ServiceRegistry, {% if created %}declareCreator, implementationClass, {% endif %}{% if profile.declares_descendants(plan) %}declareDescendant, {% endif %}{% if profile.binds_descendants(plan) %}descendantOf, {% endif %}polyglueRuntime, proxyOwners } from "./support/wasm/polyglue.mjs";
 {% if created %}
@@ -35,6 +38,10 @@ export const {{ name }} = globalThis.Object.freeze({
 {% for case in record.fields %}
     {{ case.cpp_name }}: ({% if case.type.c_name != "void" %}value{% endif %}) => polyglueRequire{{ name }}({ tag: "{{ case.cpp_name }}"{% if case.type.c_name != "void" %}, value{% endif %} }),
 {% endfor %}
+{% if not record.type.holds_capability %}
+    equals: (left, right) => structurallyEqual(left, right),
+    hashCode: (value) => structuralHash(value),
+{% endif %}
 });
 
 function polyglueRequire{{ name }}(input) {
@@ -112,6 +119,17 @@ export class {{ record.type.cpp_name }} {
         polyglue{{ record.type.cpp_name }}Instances.add(this);
         globalThis.Object.freeze(this);
     }
+{% if not record.type.holds_capability %}
+{% set member = profile.copies_member %}
+
+    equals(other) {
+        return polyglue{{ record.type.cpp_name }}Instances.has(other) && {% for field in record.fields %}structurallyEqual(this.{{ "#" if member(field.type) }}{{ field.cpp_name }}, other.{{ "#" if member(field.type) }}{{ field.cpp_name }}){% if not loop.last %} && {% endif %}{% endfor %};
+    }
+
+    hashCode() {
+        return structuralHash([{% for field in record.fields %}this.{{ "#" if member(field.type) }}{{ field.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}]);
+    }
+{% endif %}
 }
 
 function polyglueRead{{ record.type.cpp_name }}(words, offset{% if record.type.owned_name %}, values{% endif %}{% if profile.handles(record.type) %}, exchange{% endif %}) {

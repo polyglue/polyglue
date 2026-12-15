@@ -294,6 +294,15 @@ let custom = Settings(retries: 5, verbose: false)
 
 Records are immutable structs. Fields with a default can be left out.
 
+Records, variants, enums and flags are `Hashable`, so you can compare them with `==` and keep them in a `Set` or as `Dictionary` keys. Two records are equal when every field is equal. Lists, maps, optionals and results compare their contents. Every NaN equals every other NaN, `0.0` differs from `-0.0`, and text compares by its exact Unicode scalars, so `"é"` written as one scalar differs from `"e"` plus an accent. Equal values always have the same hash. A record that holds an interface, a callback or a `PolyGlueData`, at any depth, is not `Hashable`, because those fields are references, not values.
+
+🍎 **Swift · Keep Unique Settings in a Set**
+
+```swift
+let unique: Set<Settings> = [Settings(verbose: true), Settings(verbose: true)]
+let same = Settings(verbose: true) == Settings(retries: 3, verbose: true)
+```
+
 ### Text and bytes
 
 📄 **IDL · Describe Files That Can Be Read**

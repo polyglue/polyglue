@@ -310,8 +310,10 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             providers = current.captures_providers or any(item.captures_providers for item in resolved)
             buffers = current.captures_buffers or any(item.captures_buffers for item in resolved)
 
-            if (providers, buffers) != (current.captures_providers, current.captures_buffers):
-                types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers)
+            capability = current.holds_capability or any(holds_capability(item) for item in resolved)
+
+            if (providers, buffers, capability) != (current.captures_providers, current.captures_buffers, current.holds_capability):
+                types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers, holds_capability=capability)
                 captures_changed = True
 
     # A list inside a cycle needs only a forward declaration of its element, so the order ignores the edges within a cycle.
@@ -346,6 +348,9 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             captures_providers = any(field.type.captures_providers for field in fields)
             captures_buffers = any(field.type.captures_buffers for field in fields)
             types[identity] = replace(record.type, owned_name=owned_name(record.type.c_name), captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
+
+        if any(holds_capability(field.type) for field in fields):
+            types[identity] = replace(types[identity], holds_capability=True)
 
         lowered = NativeRecord(types[identity], fields)
         layouts[record.type.c_name] = lowered
@@ -709,6 +714,15 @@ def resolve_record_type(native_type: NativeType, types: dict[tuple[str, ...], Na
         return replace(native_type, result_arguments=arguments, captures_list=any(item.captures_list for item in arguments), captures_providers=any(item.captures_providers for item in arguments), captures_buffers=any(item.captures_buffers for item in arguments))
 
     return types[native_type.identity] if native_type.record else native_type
+
+
+# A capability leaf keeps its identity instead of a value, at any depth of the type.
+def holds_capability(native_type: NativeType) -> bool:
+    if native_type.holds_capability or native_type.interface or native_type.callback or native_type.buffer or native_type.weak_target is not None or native_type.stream or native_type.cancellation:
+        return True
+
+    inner = (native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.record_element, native_type.set_key, native_type.map_value, *native_type.result_arguments)
+    return any(holds_capability(item) for item in inner if item is not None)
 
 
 # A weak reference crosses directly, inside an optional or as a record field. A collection, result or stream of weak references is not implemented.

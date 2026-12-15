@@ -111,6 +111,13 @@ class WasmProfile:
                 if operation.cpp_name in reserved_statics:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript static name: {operation.cpp_name}", span)
 
+        # A record compares through its equals() and hashCode() methods. Variant cases are PascalCase, so they never meet the equals and hashCode members of a variant.
+        for record in plan.records:
+            members = {field.cpp_name for field in record.fields} & {"equals", "hashCode"}
+
+            if members and not record.type.holds_capability:
+                raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript member name: {min(members)}", span)
+
         parameters = [argument.cpp_name for interface in plan.interfaces for operation in (*interface.operations, *interface.statics) for argument in operation.arguments] + [field.cpp_name for record in plan.records for field in record.fields if not field.omittable]
         reserved = sorted(set(parameters) & RESERVED_PARAMETERS)
 

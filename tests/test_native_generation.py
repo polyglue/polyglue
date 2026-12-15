@@ -1605,3 +1605,16 @@ def test_service_keys_use_the_logical_interface_identity(tmp_path):
     assert 'identity[] = "demo.Device";' in header and 'identity[] = "demo.Loader";' in header
     assert "struct ServiceTraits<::demo::Sensor>" in cpp and "using Implementation = ::demo::Loader::Provider;" in cpp
     assert "return demo_loader_service_key();" in cpp
+
+
+# A record that holds a capability at any depth, even through a recursive list, keeps capability identity, so only value records get structural equality.
+def test_only_records_without_capabilities_get_cpp_equality(tmp_path):
+    source = "interface Painter { paint(): void; } record Point { x: float64; } record Canvas { painter: optional<Painter>; } record Node { children: list<Node>; painter: Painter; } record Frame { data: DataRef; }"
+    Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", tmp_path / "cpp")
+    cpp = (tmp_path / "cpp" / "demo.hpp").read_text(encoding="utf-8")
+
+    assert "#include <polyglue/value-equality.hpp>" in cpp
+    assert "friend bool operator==(const Point& left, const Point& right) noexcept {\n        return ::polyglue::ValueEquality::same(left.x, right.x);" in cpp
+    assert "operator==(const Canvas&" not in cpp
+    assert "operator==(const Node&" not in cpp
+    assert "operator==(const Frame&" not in cpp

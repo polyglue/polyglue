@@ -36,6 +36,20 @@ def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
     assert not (native / "support/swift").exists()
 
 
+# A record that holds an interface has no derived equality, so only a value record reserves hashValue.
+def test_a_swift_value_record_reserves_hash_value(tmp_path):
+    config = tmp_path / "module.yaml"
+    config.write_text("module: {name: widgets}\nsources: [widget.idl]\n", encoding="utf-8")
+    (tmp_path / "widget.idl").write_text("interface Dial { turn(): void; } record Handle { dial: Dial; hashValue: int32; } record Probe { hashValue: int32; }", encoding="utf-8")
+    output = tmp_path / "swift"
+
+    with pytest.raises(SemanticError, match="reserve the member name hashValue: Probe") as raised:
+        Compiler.from_file(config).generate("swift", output)
+
+    assert raised.value.code == "SWIFT_NAME_COLLISION"
+    assert not output.exists()
+
+
 def test_rejects_a_swift_type_that_collides_with_the_public_support_api(tmp_path):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: widgets}\nsources: [widget.idl]\n", encoding="utf-8")
@@ -64,7 +78,7 @@ def test_swift_lowers_nominal_values_in_nested_records(tmp_path):
     source = (output / "modes.swift").read_text(encoding="utf-8")
     assert "public enum Mode: Swift.Int32, Swift.Sendable" in source
     assert "case `default` = -2147483648" in source and "case current = 7" in source
-    assert "public struct Access: Swift.OptionSet, Swift.Sendable" in source
+    assert "public struct Access: Swift.OptionSet, Swift.Hashable, Swift.Sendable, PolyGlue.PolyGlueStructural" in source
     assert "public static let none: Self = []" in source
     assert "public static let remote: Self = Self(rawValue: 2147483648)" in source
     assert "package func polyglueFromNative(_ value: modes_envelope) throws -> Envelope" in source
@@ -132,7 +146,7 @@ def test_swift_results_share_the_c_abi_and_preserve_business_tags(tmp_path):
 
     assert (swift / "native-abi/AuthNativeABI.h").read_bytes() == (native / "auth.h").read_bytes()
     output = (swift / "auth.swift").read_text(encoding="utf-8")
-    assert "public enum Fault: Swift.Int32, Swift.Sendable, Swift.Error" in output
+    assert "public enum Fault: Swift.Int32, Swift.Sendable, PolyGlue.PolyGlueStructural, Swift.Error" in output
     assert "func signIn() async throws -> Swift.Result<Session, Fault>" in output
     assert "func clear() throws -> Swift.Result<Swift.Void, Fault>" in output
     assert "func logout() throws -> PolyGlueVoidResult<Swift.String>" in output

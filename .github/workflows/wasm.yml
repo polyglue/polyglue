@@ -162,6 +162,15 @@ jobs:
           cp examples/wasm/checks/types-check.mts "$work/types-check.mts"
           examples/wasm/node_modules/.bin/tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
           node examples/wasm/browser-check.mjs "$work/bundle/checks.mjs" "$work/native/checks_native.wasm" examples/wasm/checks/interop-check.mjs
+      - name: Record equality
+        run: |
+          work="$PWD/build/wasm-equality"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target wasm --config examples/native-equality/module.yaml --output "$work/bundle"
+          node examples/native-equality/javascript/equality-check.mjs "$work/bundle/shapes.mjs"
+          cp examples/native-equality/javascript/types-check.mts "$work/types-check.mts"
+          examples/wasm/node_modules/.bin/tsc --strict --exactOptionalPropertyTypes --noEmit --target ES2022 --module NodeNext "$work/types-check.mts"
+
       - name: Async operations and callbacks
         run: |
           work="$PWD/build/wasm-tasks"

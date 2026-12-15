@@ -5,6 +5,43 @@
 {{ notes.doc(native ~ "." ~ case.c_name, "    ") }}    case {{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}({{ case.type | swift_type }}){% endif +%}
 {% endfor %}
 }
+{% if not record.type.holds_capability %}
+
+extension {{ name }}: Swift.Hashable, PolyGlue.PolyGlueStructural {
+    public static func == (left: {{ name }}, right: {{ name }}) -> Swift.Bool {
+        switch (left, right) {
+{% for case in record.fields %}
+{% if case.type.c_name != "void" %}
+        case let (.{{ variant_cases[native, case.c_name] | swift_id }}(first), .{{ variant_cases[native, case.c_name] | swift_id }}(second)):
+            return first.polyglueSame(as: second)
+{% else %}
+        case (.{{ variant_cases[native, case.c_name] | swift_id }}, .{{ variant_cases[native, case.c_name] | swift_id }}):
+            return true
+{% endif %}
+{% endfor %}
+{% if record.fields | length > 1 %}
+        default:
+            return false
+{% endif %}
+        }
+    }
+
+    public func hash(into hasher: inout Swift.Hasher) {
+        switch self {
+{% for case in record.fields %}
+{% if case.type.c_name != "void" %}
+        case let .{{ variant_cases[native, case.c_name] | swift_id }}(payload):
+            hasher.combine({{ loop.index0 }})
+            payload.polyglueHash(into: &hasher)
+{% else %}
+        case .{{ variant_cases[native, case.c_name] | swift_id }}:
+            hasher.combine({{ loop.index0 }})
+{% endif %}
+{% endfor %}
+        }
+    }
+}
+{% endif %}
 
 {% if record.type.owned_name %}
 package func polyglueWithNative<Result>(_ value: {{ name }}, _ body: ({{ native }}) throws -> Result) {{ "throws" if record.type.captures_list or record.type.captures_providers else "rethrows" }} -> Result {

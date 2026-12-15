@@ -138,6 +138,9 @@ const auto take = [](::polyglue::abi::Token operation, {% if operation.result.c_
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/time.hpp>
 #include <polyglue/uuid-abi.hpp>
+{% if plan.records | rejectattr("type.holds_capability") | list %}
+#include <polyglue/value-equality.hpp>
+{% endif %}
 #include <polyglue/weak-ref-abi.hpp>
 #include <polyglue/weak-ref.hpp>
 #include <polyglue/weak-traits.hpp>
@@ -239,10 +242,28 @@ struct {{ record.type.cpp_name }};
 {% if case.type.c_name != "void" %}
         {{ qualified(case.type, local=true) }} value;
 {% endif %}
+{% if not record.type.holds_capability %}
+
+{% if case.type.c_name != "void" %}
+        friend bool operator==(const {{ case.cpp_name }}& left, const {{ case.cpp_name }}& right) noexcept {
+            return ::polyglue::ValueEquality::same(left.value, right.value);
+        }
+{% else %}
+        friend bool operator==(const {{ case.cpp_name }}&, const {{ case.cpp_name }}&) noexcept {
+            return true;
+        }
+{% endif %}
+{% endif %}
     };
 
 {% endfor %}
     ::std::variant<{% for case in record.fields %}{{ case.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}> value;
+{% if not record.type.holds_capability %}
+
+    friend bool operator==(const {{ record.type.cpp_name }}& left, const {{ record.type.cpp_name }}& right) noexcept {
+        return left.value == right.value;
+    }
+{% endif %}
 };
 
 {% else %}
@@ -265,6 +286,13 @@ struct {{ notes.deprecated(record.type.c_name) }}{% if record.type.generic %}{{ 
 
     explicit {{ record.type.generic or record.type.cpp_name }}({% for field in record.cpp_constructor_fields %}{{ qualified(field.type) }} initial{{ field.c_name[:1] | upper }}{{ field.c_name[1:] }}{% if field.default is not none %} = {{ field | cpp_default }}{% elif field.type.optional_payload %} = ::std::nullopt{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})
         : {% for field in record.fields %}{{ field.cpp_name }}(::std::move(initial{{ field.c_name[:1] | upper }}{{ field.c_name[1:] }})){% if not loop.last %}, {% endif %}{% endfor %} {}
+{% endif %}
+{% if not record.type.holds_capability %}
+{% set self = instance(record.type) if record.type.generic else record.type.cpp_name %}
+
+    friend bool operator==(const {{ self }}& left, const {{ self }}& right) noexcept {
+        return {% for field in record.fields %}::polyglue::ValueEquality::same(left.{{ field.cpp_name }}, right.{{ field.cpp_name }}){% if not loop.last %} && {% endif %}{% endfor %};
+    }
 {% endif %}
 };
 

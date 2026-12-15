@@ -1,0 +1,73 @@
+enum Tone {
+    Warm = 1,
+    Cool = 2,
+}
+
+flags Access {
+    Read = 1,
+    Write = 2,
+}
+
+record Point {
+    x: float64;
+    y: float32;
+}
+
+record Pair<A, B> {
+    first: A;
+    second: B;
+}
+
+variant Shape {
+    Circle: float64;
+    Dot;
+    Polygon: list<Point>;
+}
+
+record Fault {
+    code: int32;
+}
+
+record Measures {
+    weights: list<float64>;
+    samples: array<float32>;
+    switches: array<bool>;
+    scores: map<string, float64>;
+}
+
+record Outcomes {
+    outcome: Result<Point, Fault>;
+    check: Result<float64, Tone>;
+    done: Result<void, Fault>;
+}
+
+record Moment {
+    day: date;
+    at: timestamp;
+    span: duration;
+    id: uuid;
+}
+
+record Scene {
+    name: string;
+    tone: Tone;
+    origin: optional<Point>;
+    points: list<Point>;
+    tags: set<string>;
+    shapes: list<Shape>;
+    blob: bytes;
+    pair: Pair<int32, float64>;
+    access: Access;
+    measures: Measures;
+    outcomes: Outcomes;
+    moment: Moment;
+}
+
+interface Painter {
+    paint(scene: Scene): void;
+}
+
+record Canvas {
+    painter: Painter;
+    data: DataRef;
+}

@@ -241,6 +241,21 @@ public typealias PolyGlueVoidResult<Failure: Swift.Sendable> = PolyGlue.PolyGlue
 {% endfor %}
     }
 }
+{% if not record.type.holds_capability %}
+
+extension {{ record.type | swift_type }}: Swift.Hashable, PolyGlue.PolyGlueStructural {
+    public static func == (left: {{ record.type | swift_type }}, right: {{ record.type | swift_type }}) -> Swift.Bool {
+        {% for field in record.fields %}left.{{ field.cpp_name | swift_id }}.polyglueSame(as: right.{{ field.cpp_name | swift_id }}){% if not loop.last %} && {% endif %}{% endfor %}
+
+    }
+
+    public func hash(into hasher: inout Swift.Hasher) {
+{% for field in record.fields %}
+        {{ field.cpp_name | swift_id }}.polyglueHash(into: &hasher)
+{% endfor %}
+    }
+}
+{% endif %}
 
 {% if record.type.owned_name %}
 package func polyglueWithNative<Result>(_ value: {{ record.type | swift_type }}, _ body: ({{ record.type.c_name }}) throws -> Result) {{ "throws" if record.type.captures_list or record.type.captures_providers else "rethrows" }} -> Result {

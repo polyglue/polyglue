@@ -394,6 +394,15 @@ console.log(basic.retries, basic.note);
 
 Pass required fields without a default as arguments in IDL order. Pass fields with a default and optional fields in the options object. An omitted field takes its default, or `null` if it is optional without a default. Records are frozen, and a call accepts only instances of the generated class.
 
+Compare two records by content with `equals()`, and use `hashCode()` to build your own keys. Lists, maps, sets, optionals and results compare their contents. Every NaN equals every other NaN and `0` differs from `-0`, as `Object.is` does. Equal records always have the same hash. A record that holds an interface, a callback or a `PolyGlueData`, at any depth, has no `equals()`, because those fields are references, not values. A record field cannot be named `equals` or `hashCode`.
+
+🟨 **TypeScript · Compare Two Settings**
+
+```ts
+const same = new Settings("main").equals(new Settings("main", { retries: 3 }));
+const key = new Settings("main").hashCode();
+```
+
 ### Text and bytes
 
 `string` is a JavaScript string and `bytes` is a `Uint8Array`.
@@ -682,6 +691,8 @@ if (grown.tag === "Circle") {
     console.log(grown.value);
 }
 ```
+
+Compare two variant values by content with `Shape.equals(left, right)`, and hash one with `Shape.hashCode(value)`, with the same rules as records.
 
 An unknown tag or a wrong payload throws a `TypeError`. A tag from C++ that the IDL does not declare fails with `PolyGlueStatus.InvalidDescriptor`. A case can hold an interface reference, an optional or a list of them, or a record that holds them, in both directions.
 

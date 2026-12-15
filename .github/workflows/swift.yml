@@ -258,6 +258,18 @@ jobs:
           "$work/timeline" | grep -Fq "Swift timeline passed"
           TZ=America/Sao_Paulo "$work/timeline" | grep -Fq "Swift timeline passed"
 
+      - name: Record equality
+        run: |
+          work="$PWD/build/apple"
+          bundle="$work/equality-swift"
+          uv run --locked polyglue generate --target swift --config examples/native-equality/module.yaml --output "$bundle"
+          uv run --locked polyglue generate --target cpp --config examples/native-equality/module.yaml --output "$work/equality-cpp"
+          cmake -S examples/native-equality -B "$work/equality-native" -DPOLYGLUE_GENERATED_DIR="$work/equality-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/equality-native" --parallel --target polyglue-runtime
+          sh examples/apple/swift-module.sh "$bundle" "$work/modules"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/native-equality/swift/EqualityCheck.swift "$work/modules/libShapes.a" "$work/modules/libPolyGlue.a" "$work/equality-native/support/libpolyglue-runtime.a" -lc++ -o "$work/equality"
+          "$work/equality" | grep -Fq "Swift record equality passed"
+
       - name: Custom templates
         run: |
           work="$PWD/build/apple"

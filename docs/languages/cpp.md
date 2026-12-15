@@ -194,6 +194,16 @@ settings.retries = 5;
 
 A record without defaults is a plain aggregate, such as `Point{1, 2}`. With defaults, the constructor takes the fields without a default first.
 
+Two records are equal with `==` when every field is equal. Lists, maps, optionals, results and variants compare their contents. Every NaN equals every other NaN, and `0.0` differs from `-0.0`, so a record always equals its own copy. A record that holds an interface, a callback, a `DataRef` or a `WeakRef`, at any depth, has no `==`, because those fields are references, not values. Records have no `std::hash`, because their fields can change.
+
+🟦 **C++ · Compare Two Settings**
+
+```cpp
+app::demo::Settings first(true);
+app::demo::Settings second(true);
+bool same = first == second;
+```
+
 ### Enums and flags
 
 📄 **IDL · Describe an Availability and Sharing Rights**

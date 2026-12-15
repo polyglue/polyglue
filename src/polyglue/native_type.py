@@ -25,6 +25,8 @@ class NativeType:
     stream_element: "NativeType | None" = None
     buffer: str = ""
     captures_buffers: bool = False
+    # A record that holds an interface, callback, DataRef, weak reference, stream or token at any depth keeps capability identity, so it gets no derived equality (section 5.8).
+    holds_capability: bool = False
     record_element: "NativeType | None" = None
     variant: bool = False
     temporal: str = ""

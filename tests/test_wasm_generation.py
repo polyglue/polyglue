@@ -71,7 +71,7 @@ def test_wasm_generates_checked_nominal_values_and_type_brands(tmp_path):
     assert "static_cast<std::uint64_t>(input.data()[1]) > 4294967295ULL" in bridge
 
 
-@pytest.mark.parametrize("source", ["record ServiceRegistry { id: uint64; }", "interface Probe { release(): void; }", "interface Probe { then(): void; }", "flags PolyGlue { Read = 1 }"])
+@pytest.mark.parametrize("source", ["record ServiceRegistry { id: uint64; }", "interface Probe { release(): void; }", "interface Probe { then(): void; }", "flags PolyGlue { Read = 1 }", "record Probe { equals: bool; }"])
 def test_wasm_rejects_names_that_conflict_with_the_runtime(tmp_path, source):
     config = tmp_path / "module.yaml"
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")

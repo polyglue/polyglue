@@ -225,6 +225,14 @@ jobs:
           cmake --build build/variant-consumer --parallel
           ctest --test-dir build/variant-consumer --output-on-failure --output-junit junit.xml
 
+      - name: Record equality
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config examples/native-equality/module.yaml --target cpp --output build/generated-equality
+          cmake -S examples/native-equality -B build/equality-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-equality" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/equality-consumer --parallel
+          ctest --test-dir build/equality-consumer --output-on-failure --output-junit junit.xml
+
       - name: Record lists
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

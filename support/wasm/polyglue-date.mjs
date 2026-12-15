@@ -48,6 +48,10 @@ export class PolyGlueDate {
         return other instanceof PolyGlueDate && other.epochDays === this.#epochDays;
     }
 
+    hashCode() {
+        return this.#epochDays;
+    }
+
     toString() {
         const [year, month, day] = PolyGlueDate.civilFromDays(this.#epochDays);
         return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;

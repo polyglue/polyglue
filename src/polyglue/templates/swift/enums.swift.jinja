@@ -2,7 +2,7 @@
 {% set name = definition.type.cpp_name %}
 {% set native = definition.type.c_name %}
 {{ notes.doc(native) }}{{ notes.available(native) }}{{ notes.deprecated(native) }}{% if definition.flags %}
-public struct {{ name }}: Swift.OptionSet, Swift.Sendable {
+public struct {{ name }}: Swift.OptionSet, Swift.Hashable, Swift.Sendable, PolyGlue.PolyGlueStructural {
     public let rawValue: Swift.UInt32
 
     public init(rawValue: Swift.UInt32) {
@@ -22,7 +22,7 @@ package func polyglueFromNative(_ value: {{ native }}) throws -> {{ name }} {
     return {{ name }}(rawValue: value)
 }
 {% else %}
-public enum {{ name }}: Swift.Int32, Swift.Sendable{% if native in error_enums %}, Swift.Error{% endif %} {
+public enum {{ name }}: Swift.Int32, Swift.Sendable, PolyGlue.PolyGlueStructural{% if native in error_enums %}, Swift.Error{% endif %} {
 {% for member in definition.members %}
 {{ notes.doc(native ~ "." ~ member.c_name, "    ") }}    case {{ members[native, member.value] | swift_id }} = {{ member.value }}
 {% endfor %}
