@@ -24,6 +24,22 @@ interface Square : Shape +cpp {
     side(): float64;
 }
 
+/// Feeds the animals. C++ or Objective-C implements it, and feeding finishes later.
+interface Feeder +cpp +objc {
+    async feed(grams: int32): int32;
+}
+
+/// A feeder for the night shift, which also lights a lamp and reports its shift.
+interface NightFeeder : Feeder +cpp +objc {
+    async lamp(): string;
+    shift(): int32;
+}
+
+/// A bird house that is also a resident, whose birds sing later.
+interface Aviary : Resident {
+    async sing(): string;
+}
+
 /// The keeper is C++, and it receives and returns animals and shapes through their base views.
 interface Keeper +cpp {
     static create(): Keeper;
@@ -33,4 +49,10 @@ interface Keeper +cpp {
     cat(name: string): Animal;
     measure(shape: Shape): float64;
     widest(): Shape;
+    /// Answers whether a feeder is a night feeder, which an Objective-C night feeder passed as a feeder is.
+    isNightFeeder(feeder: Feeder): bool;
+    /// A C++ night feeder, which Objective-C also calls through the feeder it inherits.
+    nightFeeder(): NightFeeder;
+    /// Answers whether a resident is an aviary.
+    isAviary(resident: Resident): bool;
 }

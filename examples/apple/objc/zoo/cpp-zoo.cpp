@@ -1,6 +1,7 @@
 #include "cpp-cat.hpp"
 #include "cpp-dog.hpp"
 #include "cpp-keeper.hpp"
+#include "cpp-night-feeder.hpp"
 #include "cpp-square.hpp"
 
 #include <string>
@@ -34,6 +35,18 @@ double CppKeeper::measure(std::shared_ptr<objc_zoo::Shape> shape) {
 
 std::shared_ptr<objc_zoo::Shape> CppKeeper::widest() {
     return std::make_shared<CppSquare>(3.0);
+}
+
+bool CppKeeper::isNightFeeder(std::shared_ptr<objc_zoo::Feeder> feeder) {
+    return objc_zoo::NightFeeder::cast(feeder) != nullptr;
+}
+
+std::shared_ptr<objc_zoo::NightFeeder> CppKeeper::nightFeeder() {
+    return objc_zoo::NightFeeder::wrap(std::make_shared<CppNightFeeder>());
+}
+
+bool CppKeeper::isAviary(std::shared_ptr<objc_zoo::Resident> resident) {
+    return objc_zoo::Aviary::cast(resident) != nullptr;
 }
 
 }  // namespace fixture

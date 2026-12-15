@@ -17,6 +17,9 @@ class CppKeeper final : public objc_zoo::Keeper {
     std::shared_ptr<objc_zoo::Animal> cat(std::string name) override;
     double measure(std::shared_ptr<objc_zoo::Shape> shape) override;
     std::shared_ptr<objc_zoo::Shape> widest() override;
+    bool isNightFeeder(std::shared_ptr<objc_zoo::Feeder> feeder) override;
+    std::shared_ptr<objc_zoo::NightFeeder> nightFeeder() override;
+    bool isAviary(std::shared_ptr<objc_zoo::Resident> resident) override;
 };
 
 }  // namespace fixture

@@ -1040,6 +1040,57 @@ The base can also come from a module you import, such as a kitchen `TareScale` t
 id<KitchenTareScale> tareScale = [KitchenTareScaleService cast:[PantryScaleService getWithError:&error] error:&error];
 ```
 
+#### Inherit an Interface with Async Operations
+
+An interface that inherits an async operation is async too, and its base may be async or synchronous.
+
+📄 **IDL · Describe a Night Feeder That Is Also a Feeder**
+
+```idl
+interface Feeder +cpp +objc {
+    async feed(grams: int32): int32;
+}
+
+interface NightFeeder : Feeder +cpp +objc {
+    async lamp(): string;
+    shift(): int32;
+}
+```
+
+🅾️ **Objective-C · Implement a Night Feeder**
+
+```objc
+@implementation ObjcNightFeeder
+
+- (void)feed:(int32_t)grams completion:(void (^)(int32_t result, NSError *_Nullable error))completion {
+    completion(grams * 3, nil);
+}
+
+- (void)lampWithCompletion:(void (^)(NSString *_Nullable result, NSError *_Nullable error))completion {
+    completion(@"lit", nil);
+}
+
+- (BOOL)shiftWithResult:(int32_t *)result error:(NSError **)error {
+    *result = 2;
+    return YES;
+}
+
+@end
+```
+
+🅾️ **Objective-C · Store a Night Feeder as the Feeder and Cast It Back**
+
+```objc
+[ZooFeederService set:[[ObjcNightFeeder alloc] init] error:&error];
+id<ZooFeeder> feeder = [ZooFeederService getWithError:&error];
+id<ZooNightFeeder> nightFeeder = [ZooNightFeederService cast:feeder error:&error];
+[nightFeeder lampWithCompletion:^(NSString *lamp, NSError *lampError) {
+    NSLog(@"%@", lamp);
+}];
+```
+
+C++ casts an Objective-C night feeder passed as a feeder down to a night feeder. [zoo-check.m](../../examples/apple/objc/zoo/zoo-check.m) also checks a C++ night feeder and an `Aviary` that inherits the synchronous `Resident`.
+
 ### Generic records
 
 Objective-C has no generic classes, so each concrete instance is its own class named after its C name, such as `PagesPageUser` for `Page<User>` and `PagesPairUserEnumStatus` for `Pair<User, Status>`. See [pages-check.m](../../examples/apple/objc/pages/pages-check.m).
@@ -1284,7 +1335,6 @@ NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *ph
 The `objc` target rejects these IDL features today.
 
 - Variant payloads with callbacks or buffers, and interfaces inside a `Result`, a map or a nested list.
-- Inheriting an interface with async operations.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
 - `WeakRef`.

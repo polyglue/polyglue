@@ -1,4 +1,6 @@
+#import "objc-aviary.h"
 #import "objc-dog.h"
+#import "objc-night-feeder.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -62,6 +64,69 @@ static void checkShapes(ZooKeeper *keeper) {
     CHECK([ZooSquare cast:square error:&error] == square);
 }
 
+// Each completion arrives on another queue, so the check waits for it with a semaphore.
+static void await(void (^start)(dispatch_semaphore_t done)) {
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    start(done);
+    CHECK(dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0);
+}
+
+// Interfaces with async operations inherit: a derived reference runs the async operations it inherits, and a derived implementation keeps its view when it crosses or is stored as a base.
+static void checkFeeders(ZooKeeper *keeper) {
+    NSError *error = nil;
+    id<ZooNightFeeder> cppFeeder = [keeper nightFeederWithError:&error];
+    CHECK(error == nil && cppFeeder != nil);
+    await(^(dispatch_semaphore_t done) {
+        [cppFeeder feed:5 completion:^(int32_t result, NSError *completionError) {
+            CHECK(completionError == nil && result == 10);
+            dispatch_semaphore_signal(done);
+        }];
+    });
+    await(^(dispatch_semaphore_t done) {
+        [cppFeeder lampWithCompletion:^(NSString *result, NSError *completionError) {
+            CHECK(completionError == nil && [result isEqualToString:@"on"]);
+            dispatch_semaphore_signal(done);
+        }];
+    });
+    int32_t shift = 0;
+    CHECK([cppFeeder shiftWithResult:&shift error:&error] && shift == 3);
+
+    BOOL night = NO;
+    CHECK([keeper isNightFeeder:[[ObjcNightFeeder alloc] init] result:&night error:&error] && night);
+
+    CHECK([ZooFeederService set:[[ObjcNightFeeder alloc] init] error:&error]);
+    id<ZooFeeder> stored = [ZooFeederService getWithError:&error];
+    CHECK(error == nil && stored != nil);
+    await(^(dispatch_semaphore_t done) {
+        [stored feed:4 completion:^(int32_t result, NSError *completionError) {
+            CHECK(completionError == nil && result == 12);
+            dispatch_semaphore_signal(done);
+        }];
+    });
+    id<ZooNightFeeder> storedNight = [ZooNightFeederService cast:stored error:&error];
+    CHECK(error == nil && storedNight != nil);
+    await(^(dispatch_semaphore_t done) {
+        [storedNight lampWithCompletion:^(NSString *result, NSError *completionError) {
+            CHECK(completionError == nil && [result isEqualToString:@"lit"]);
+            dispatch_semaphore_signal(done);
+        }];
+    });
+    CHECK([ZooFeederService clearWithError:&error]);
+
+    BOOL aviary = NO;
+    CHECK([keeper isAviary:[[ObjcAviary alloc] init] result:&aviary error:&error] && aviary);
+    CHECK([ZooResidentService set:[[ObjcAviary alloc] init] error:&error]);
+    id<ZooAviary> storedAviary = [ZooAviaryService cast:[ZooResidentService getWithError:&error] error:&error];
+    CHECK(error == nil && storedAviary != nil);
+    await(^(dispatch_semaphore_t done) {
+        [storedAviary singWithCompletion:^(NSString *result, NSError *completionError) {
+            CHECK(completionError == nil && [result isEqualToString:@"tweet"]);
+            dispatch_semaphore_signal(done);
+        }];
+    });
+    CHECK([ZooResidentService clearWithError:&error]);
+}
+
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
@@ -70,6 +135,7 @@ int main(void) {
         checkObjcDog(keeper);
         checkCppAnimals(keeper);
         checkShapes(keeper);
+        checkFeeders(keeper);
         printf("Objective-C inheritance passed\n");
     }
 

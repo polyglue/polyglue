@@ -11,7 +11,7 @@
 {{ owner.name ~ "." ~ operation.c_name }}
 {%- endmacro %}
 #import "interfaces-private.h"
-{% if (interface.operations | list + interface.statics | list) | selectattr("async_prefix") | list %}
+{% if interface.has_async or interface.statics | selectattr("async_prefix") | list %}
 #import <polyglue/objc-async-execution-private.h>
 #import <polyglue/objc-async-private.h>
 {% endif %}
@@ -105,7 +105,7 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 @end
 
 {% endif %}
-{% set async_operations = (interface.statics | list + interface.operations | list) | selectattr("async_prefix") | list %}
+{% set async_operations = (interface.statics | list + inherited + interface.operations | list) | selectattr("async_prefix") | list %}
 {% if async_operations %}
 namespace polyglue {
 

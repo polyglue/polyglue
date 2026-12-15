@@ -1289,7 +1289,7 @@ def test_interface_inheritance_orders_bases_and_advertises_views(tmp_path):
     assert "if (call.table == &Bridge<demo_dog_table>::table().base.base.header) {" in cpp
 
 
-@pytest.mark.parametrize(("source", "target", "message"), [("interface Parent { id(): int32; } interface Child : Parent { async run(): void; }", "objc", "Inheritance of interfaces with async operations is not implemented for the objc target")])
+@pytest.mark.parametrize(("source", "target", "message"), [("interface Parent { id(): int32; } interface Child : Parent { async run(): void; }", "dart", "Inheritance of interfaces with async operations is not implemented for the dart target")])
 def test_interface_inheritance_rejects_unsupported_hierarchies(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate(target)
