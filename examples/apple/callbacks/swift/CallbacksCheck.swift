@@ -39,6 +39,11 @@ final class SwiftUploader: Uploader, Sendable {
         return done
     }
 
+    // Asks the C++ closure for a receipt and reads its total.
+    func settle(total: Int64, issue: (Int64) throws -> Receipt) throws -> Int64 {
+        try issue(total).total()
+    }
+
     // A one-shot label admits one call, so the second call fails with invalidState.
     func name(label: (String) throws -> String, text: String) throws -> String {
         let first = try label(text)
@@ -74,6 +79,17 @@ struct CallbacksCheck {
         try downloader.forget()
 
         expect(try downloader.once(label: { $0 + "!" }, text: "go") == "go!", "A one-shot Swift closure runs once")
+
+        var audited: Receipt?
+        expect(try downloader.audit(total: 5) { receipt in
+            audited = receipt
+            return try receipt.total() == 5
+        }, "A Swift closure receives a C++ receipt")
+        guard let audited else {
+            fatalError("A Swift closure keeps the C++ receipt it received")
+        }
+        expect(try audited.total() == 5, "A Swift closure keeps the C++ receipt it received after the call")
+        expect(try downloader.settle(total: 9) { _ in audited } == 5, "C++ reads the receipt a Swift closure returns")
 
         try downloader.escape { _, _ in true }
         expect(try downloader.late() == Int32(PolyGlueStatus.staleHandle.rawValue), "A scoped Swift closure kept by C++ is stale after its call")

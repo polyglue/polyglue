@@ -140,6 +140,11 @@ std::string app::shelter::Setup::strolled() {
     return std::to_string(walked) + ":" + laps;
 }
 
+// The Kotlin groomer asks a C++ callback for a dog, which C++ creates and Kotlin names.
+std::string app::shelter::Setup::picked() {
+    return polyglue::ServiceRegistry::get<Groomer>()->pick([](std::string name) { return std::make_shared<CppDog>(std::move(name)); });
+}
+
 std::string app::shelter::Setup::brushed() {
     auto brushes = polyglue::ServiceRegistry::get<Groomer>()->brushes(3).get().subscribe();
     std::string brushed;

@@ -1,6 +1,6 @@
 import dataclasses
 
-from atelier.api import Caption, Inventory, Printer, Progress, SeatError, Shelf, Studio
+from atelier.api import Caption, Forge, Inventory, Printer, Progress, SeatError, Shelf, Studio
 from atelier_pencil import PythonPencil
 from polyglue_support.cancellation_token import CancellationToken
 from polyglue_support.failure import Failure
@@ -23,6 +23,10 @@ class PythonPrinter(Printer):
         return f"[{text}]"
 
     # Adds one element to the samples, labels, tags and stock, so every collection kind crosses from C++ into Python and back.
+    # Asks the C++ function for a tool and names it.
+    def craft(self, forge: Forge) -> str:
+        return forge("ruler").name()
+
     def frame(self, title: str, caption: Caption) -> str:
         PythonPrinter.escaped = caption
         return caption(title)

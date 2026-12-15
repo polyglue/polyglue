@@ -175,6 +175,7 @@ async function verifyProofs(api, postOffice) {
 
     let late = null;
     postOffice.traceWith({
+        stamp: () => "",
         async trace(count, progress) {
             late = progress;
             let done = 0;
@@ -190,6 +191,13 @@ async function verifyProofs(api, postOffice) {
     await turn();
     await turn();
     check(postOffice.traced() === "1:12", "A JavaScript implementation calls the C++ callback of its async operation between awaits");
+    let inspected = null;
+    check(postOffice.inspect((stamp) => {
+        inspected = stamp;
+        return stamp.mark();
+    }) === "paid" && inspected.mark() === "paid", "A JavaScript function receives a C++ stamp and keeps it after the call");
+    check(postOffice.carve((text) => ({ mark: () => `${text}?` })) === "void?", "C++ reads the JavaScript stamp a JavaScript function returns");
+    check(postOffice.stampWith({ trace: async () => 0, stamp: (carve) => carve("late").mark() }) === "late!", "A JavaScript implementation reads the stamp a C++ lambda returns");
     throws((error) => error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle, () => late(9, 9), "The C++ callback of an async operation is stale once the operation settles");
     check(postOffice.mounted() === "dusk mounted:89" && kept.length === 2 && kept[1].toBytes().join(",") === "8,9", "An async JavaScript implementation receives DataRef values inside records and lists and returns one inside an optional record");
 

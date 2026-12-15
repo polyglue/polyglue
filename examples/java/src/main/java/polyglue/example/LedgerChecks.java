@@ -34,6 +34,7 @@ import polyglue.example.ledger.Inventory;
 import polyglue.example.ledger.Kennel;
 import polyglue.example.ledger.Kitchen;
 import polyglue.example.ledger.Label;
+import polyglue.example.ledger.Make;
 import polyglue.example.ledger.Ledger;
 import polyglue.example.ledger.LedgerConstants;
 import polyglue.example.ledger.Member;
@@ -248,6 +249,13 @@ public final class LedgerChecks {
         check("go!".equals(packer.once(text -> text + "!", "go")), "A one-shot lambda answers once and refuses a second call");
         check(status(() -> packer.pack(1, (done, total) -> { throw new IllegalStateException("stop"); })) == PolyGlueStatus.ProviderFailed, "A lambda failure reaches C++ and comes back");
         check("ok".equals(packer.check(new JavaSorter())), "A Java sorter calls the scoped C++ lambdas it receives");
+        Notifier[] reached = {null};
+        check(packer.reach(notifier -> {
+            reached[0] = notifier;
+            return notifier.deliver("hi");
+        }) == 2 && reached[0].deliver("again") == 5, "A Java lambda receives a C++ notifier and keeps it after the call");
+        JavaNotifier made = new JavaNotifier();
+        check(packer.make(channel -> made) == 5 && "hello".equals(made.lastMessage()), "C++ delivers through the Java notifier a Java lambda returns");
     }
 
     // A resident C++ hands out as its root interface casts down to what its C++ object offers, and C++ casts a Java visitor down to a volunteer.
@@ -775,6 +783,12 @@ public final class LedgerChecks {
         @Override
         public String name(Label label, String text) {
             return label.invoke(text);
+        }
+
+        // Asks the C++ lambda for a notifier and delivers through it.
+        @Override
+        public int hire(Make make) {
+            return make.invoke("audit").deliver("hired");
         }
     }
 

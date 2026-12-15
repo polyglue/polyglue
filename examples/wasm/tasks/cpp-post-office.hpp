@@ -14,6 +14,8 @@
 #include <utility>
 #include <vector>
 
+#include "cpp-stamp.hpp"
+
 namespace app::tasks {
 
 // The post office completes some operations at once and keeps others until flush. It calls the JavaScript courier asynchronously and the callbacks JavaScript passes.
@@ -120,6 +122,18 @@ class CppPostOffice final : public PostOffice::Provider {
         }));
         // clang-format on
         storedTracer = std::move(tracer);
+    }
+
+    std::string inspect(Inspect inspect) override {
+        return inspect(std::make_shared<CppStamp>("paid"));
+    }
+
+    std::string carve(Carve carve) override {
+        return carve("void")->mark();
+    }
+
+    std::string stampWith(std::shared_ptr<Tracer> tracer) override {
+        return tracer->stamp([](std::string text) { return std::make_shared<CppStamp>(text + "!"); });
     }
 
     // The steps the tracer did and the steps it reported to the C++ callback.

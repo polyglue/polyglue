@@ -1605,19 +1605,6 @@ def test_async_operations_take_callbacks_except_on_dart(tmp_path):
         Compiler.from_file(project(tmp_path / "once", 'callback Done(): void; interface Broker { async run(@ownership("one-shot") done: Done): void; }')).validate("cpp")
 
 
-def test_callbacks_take_and_return_interface_references_only_on_c_and_cpp(tmp_path):
-    source = "interface Receipt { total(): int64; } callback Inspect(receipt: Receipt): bool; callback Issue(total: int64): Receipt; interface Till { audit(inspect: Inspect): bool; settle(issue: Issue): int64; }"
-    output = tmp_path / "out"
-    Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
-    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
-
-    # A callback lends the references it passes and returns through a provider scope, like an interface operation.
-    assert cpp.count("::polyglue::detail::ProviderScope providers(::polyglue::detail::Runtime::context());") >= 2
-
-    with pytest.raises(SemanticError, match="Callback signatures with interface references are generated for C and C"):
-        Compiler.from_file(project(tmp_path / "managed", source)).validate("kotlin")
-
-
 def test_async_values_hold_the_interface_references_inside_them_in_c_and_cpp(tmp_path):
     source = "interface Agent { name(): int32; } record Team { lead: Agent; } interface Crew { async gather(agents: list<Agent>, team: Team): optional<Agent>; }"
     output = tmp_path / "out"

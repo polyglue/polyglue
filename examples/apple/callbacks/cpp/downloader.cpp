@@ -2,6 +2,7 @@
 #include <utility>
 
 #include "cpp-downloader.hpp"
+#include "cpp-receipt.hpp"
 
 namespace app::callbacks::example {
 
@@ -51,6 +52,14 @@ int32_t CppDownloader::late() {
     } catch (const polyglue::RuntimeError& error) {
         return static_cast<int32_t>(error.status());
     }
+}
+
+bool CppDownloader::audit(int64_t total, app::callbacks::Inspect inspect) {
+    return inspect(std::make_shared<CppReceipt>(total));
+}
+
+int64_t CppDownloader::settle(int64_t total, app::callbacks::Issue issue) {
+    return issue(total)->total();
 }
 
 }  // namespace app::callbacks::example

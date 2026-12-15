@@ -20,4 +20,10 @@
     return YES;
 }
 
+// Asks the C++ lambda for a receipt and reads its label.
+- (nullable NSString *)label:(TasksIssue)arg1 error:(NSError *_Nullable *_Nullable)error {
+    TasksReceipt *receipt = arg1(@"wheat", error);
+    return receipt == nil ? nil : [receipt labelWithError:error];
+}
+
 @end

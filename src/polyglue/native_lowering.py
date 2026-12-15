@@ -47,8 +47,6 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-# The targets whose callbacks take and return interface references.
-CALLBACK_REFERENCE_TARGETS = {"c", "cpp"}
 # The targets whose async operations take callbacks, which the start retains until execution ends like the references it passes.
 ASYNC_CALLBACK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # These targets accept an overload only with an explicit target name on it.
@@ -389,9 +387,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
             if any(item.callback for item in signature):
                 raise unsupported("Callback signatures with callbacks are not implemented", declaration.span)
-
-            if target not in CALLBACK_REFERENCE_TARGETS and any(item.captures_providers for item in signature):
-                raise unsupported("Callback signatures with interface references are generated for C and C++", declaration.span)
 
             lowered_interfaces.append((identity, declaration, lowered))
 

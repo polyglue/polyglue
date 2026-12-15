@@ -3,16 +3,27 @@
 
 #include <cstdint>
 #include <ledger.hpp>
+#include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <string>
 #include <utility>
+
+#include "cpp-stamp.hpp"
 
 namespace app::ledger {
 
 // Calls the C# functions it receives within their declared lifetimes, and keeps only the retained one.
 class CppScheduler final : public Scheduler {
    public:
+    std::string inspect(Inspect inspect) override {
+        return inspect(std::make_shared<CppStamp>("paid"));
+    }
+
+    std::string carve(Carve carve) override {
+        return carve("void")->mark();
+    }
+
     int32_t run(int32_t steps, Progress progress) override {
         int32_t done = 0;
 

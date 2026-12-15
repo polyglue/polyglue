@@ -182,6 +182,19 @@ int32_t CppBakery::kneaded() {
     return polyglue::ServiceRegistry::get<objc_tasks::Batcher>()->knead(3, [](int32_t index) { return index * 10; }).get();
 }
 
+std::string CppBakery::inspect(objc_tasks::Inspect inspect) {
+    return inspect(std::make_shared<fixture::CppReceipt>("rye"));
+}
+
+std::string CppBakery::issued(objc_tasks::Issue issue) {
+    return issue("oat")->label();
+}
+
+// An Objective-C taster asks a C++ lambda for a receipt and labels it.
+std::string CppBakery::labelWith(std::shared_ptr<objc_tasks::Taster> taster) {
+    return taster->label([](std::string name) { return std::make_shared<fixture::CppReceipt>(name + " receipt"); });
+}
+
 int32_t CppBakery::serve() {
     return served(polyglue::ServiceRegistry::get<objc_tasks::Baker>());
 }

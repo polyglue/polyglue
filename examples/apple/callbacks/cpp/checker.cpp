@@ -3,6 +3,7 @@
 #include <string>
 
 #include "callbacks.hpp"
+#include "cpp-receipt.hpp"
 
 namespace app::callbacks::example {
 
@@ -27,6 +28,12 @@ class UploaderChecks {
 
         if (named != "go!") {
             return "one-shot label returned " + named;
+        }
+
+        const auto settled = uploader->settle(3, [](int64_t total) { return std::make_shared<CppReceipt>(total * 2); });
+
+        if (settled != 6) {
+            return "issued receipt read " + std::to_string(settled);
         }
 
         auto steps = std::make_shared<std::string>();

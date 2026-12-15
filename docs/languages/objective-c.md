@@ -931,6 +931,41 @@ int32_t steps = 0;
 
 C++ may call a plain callback only during the call, a `@ownership("one-shot")` callback once during the call and a `@ownership("retained")` callback for as long as it keeps it. An Objective-C implementation receives C++ callbacks as the same block type. A plain or one-shot block it keeps fails with an error after the call ends.
 
+#### 🧾 Interfaces in Callbacks
+
+A callback takes and returns interface references. A block may keep a reference it receives after the call. This code comes from [examples/apple/objc/tasks](../../examples/apple/objc/tasks).
+
+📄 **IDL · Describe Callbacks That Pass Receipts**
+
+```idl
+callback Inspect(receipt: Receipt): string;
+
+callback Issue(name: string): Receipt;
+
+interface Bakery {
+    inspect(inspect: Inspect): string;
+    issued(issue: Issue): string;
+}
+```
+
+🅾️ **Objective-C · Inspect a Receipt**
+
+```objc
+NSString *label = [bakery inspect:^NSString *(TasksReceipt *receipt, NSError **failure) {
+  return [receipt labelWithError:failure];
+}
+                            error:&error];
+```
+
+🅾️ **Objective-C · Read the Receipt a C++ Lambda Returns**
+
+```objc
+- (nullable NSString *)label:(TasksIssue)arg1 error:(NSError *_Nullable *_Nullable)error {
+    TasksReceipt *receipt = arg1(@"wheat", error);
+    return receipt == nil ? nil : [receipt labelWithError:error];
+}
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes blocks too. The operation keeps a plain block until the implementation finishes the operation, so the implementation may call it from another queue meanwhile, and a call after that fails with `PolyGlueStatusStaleHandle`. A one-shot callback crosses only synchronous operations.
@@ -1499,7 +1534,7 @@ NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *ph
 The `objc` target rejects these IDL features today.
 
 - Variant payloads with callbacks.
-- A callback whose signature has interfaces or callbacks.
+- A callback whose signature has callbacks.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
 - Callbacks as record fields, results or optional payloads.

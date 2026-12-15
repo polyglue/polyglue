@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import polyglue.example.shelter.Collar
 import polyglue.example.shelter.Dog
+import polyglue.example.shelter.Fetch
 import polyglue.example.shelter.Groomer
 import polyglue.example.shelter.Lap
 import polyglue.example.shelter.Proof
@@ -26,6 +27,9 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
     init {
         created.incrementAndGet()
     }
+
+    // Asks the C++ callback for a dog and names it formally.
+    override fun pick(fetch: Fetch): String = fetch("max").name(true)
 
     // Reports each lap to the C++ callback, which stays valid until this operation completes.
     override suspend fun stroll(laps: Int, lap: Lap): Int {

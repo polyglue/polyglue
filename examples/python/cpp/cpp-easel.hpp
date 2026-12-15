@@ -3,16 +3,27 @@
 
 #include <atelier.hpp>
 #include <cstdint>
+#include <memory>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <string>
 #include <utility>
+
+#include "cpp-ruler.hpp"
 
 namespace atelier {
 
 // Calls the Python functions it receives within their declared lifetimes, and keeps only the retained one.
 class CppEasel final : public Easel {
    public:
+    std::string lend(Borrow borrow) override {
+        return borrow(std::make_shared<CppRuler>());
+    }
+
+    std::string forge(Forge forge) override {
+        return forge("pencil")->name();
+    }
+
     int32_t render(int32_t size, Progress progress) override {
         int32_t done = 0;
 

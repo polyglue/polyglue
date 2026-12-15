@@ -484,6 +484,43 @@ CompletableFuture<HttpResponse> response = HttpClient.shared().fetch("https://ex
 
 [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) checks `create()` and `shared()` on the C++ bank.
 
+### 📣 Interfaces in Callbacks
+
+A callback takes and returns interface references. A Java lambda may keep a reference it receives after the call. This code comes from [examples/java](../../examples/java).
+
+📄 **IDL · Describe Callbacks That Pass Notifiers**
+
+```idl
+callback Reach(notifier: Notifier): int32;
+
+callback Make(channel: string): Notifier;
+
+interface Packer {
+    reach(reach: Reach): int32;
+    make(make: Make): int32;
+}
+```
+
+☕ **Java · Reach and Make Notifiers**
+
+```java
+Notifier[] reached = {null};
+int sent = packer.reach(notifier -> {
+    reached[0] = notifier;
+    return notifier.deliver("hello");
+});
+int made = packer.make(channel -> new JavaNotifier());
+```
+
+☕ **Java · Deliver Through the Notifier a C++ Lambda Returns**
+
+```java
+@Override
+public int hire(Make make) {
+    return make.invoke("audit").deliver("hired");
+}
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations.
@@ -748,6 +785,6 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
-- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
+- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes a callback.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

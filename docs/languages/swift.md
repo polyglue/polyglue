@@ -585,6 +585,45 @@ try downloader.keep { done, _ in done == 7 }
 
 A Swift implementation receives callbacks from C++ the same way. A scoped or one-shot closure that C++ keeps past its call fails with `.staleHandle`, a second call to a one-shot closure fails with `.invalidState`, and a status a closure throws reaches the caller.
 
+#### 🧾 Interfaces in Callbacks
+
+A callback takes and returns interface references. A Swift closure may keep a reference it receives after the call. This code comes from [examples/apple/callbacks](../../examples/apple/callbacks).
+
+📄 **IDL · Describe Callbacks That Pass Receipts**
+
+```idl
+callback Inspect(receipt: Receipt): bool;
+
+callback Issue(total: int64): Receipt;
+
+interface Downloader {
+    audit(total: int64, inspect: Inspect): bool;
+    settle(total: int64, issue: Issue): int64;
+}
+```
+
+🍎 **Swift · Inspect and Issue Receipts**
+
+```swift
+var kept: Receipt?
+let audited = try downloader.audit(total: 5) { receipt in
+    kept = receipt
+    return try receipt.total() == 5
+}
+
+if let kept {
+    let settled = try downloader.settle(total: 9) { _ in kept }
+}
+```
+
+🍎 **Swift · Read the Receipt a C++ Closure Returns**
+
+```swift
+func settle(total: Int64, issue: (Int64) throws -> Receipt) throws -> Int64 {
+    try issue(total).total()
+}
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too, as `@escaping @Sendable` closures, because the operation runs after the call that starts it returns. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `.staleHandle`. A one-shot callback crosses only synchronous operations.
@@ -1093,7 +1132,7 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - `WeakRef` and `private` declarations
 - Variant cases that hold callbacks
-- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
+- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes a callback
 
 ## Next steps
 

@@ -236,6 +236,7 @@ class AtelierChecks:
         Check.require(Studio.printed("tea") == "[tea]", "C++ calls the Python printer it created on first use")
         Check.require(Studio.printed("cake") == "[cake]" and PythonPrinter.created == 1, "The printer is created once")
         Check.require(isinstance(ServiceRegistry.get(Printer), Printer) and ServiceRegistry.contains(Printer), "Python reaches the created printer through its slot")
+        Check.require(Studio.crafted() == "ruler", "A Python implementation names the tool a C++ function returns")
         message = Studio.engraving()
         Check.require(message.startswith("Creating atelier_app.MissingEngraver for atelier.Engraver failed: AttributeError") and "MissingEngraver" in message, f"A failed creation names the missing class: {message}")
 
@@ -458,6 +459,15 @@ class AtelierChecks:
         easel.escape(lambda done, total: True)
         Check.require(easel.late() == PolyGlueStatus.STALE_HANDLE, "A scoped function kept past its call is stale")
         Check.rejects(lambda: easel.render(1, 42), "A value that is not callable is not a callback")
+        borrowed: list[Tool] = []
+
+        def borrow(tool: Tool) -> str:
+            borrowed.append(tool)
+            return tool.name()
+
+        Check.require(easel.lend(borrow) == "ruler", "A Python function reads the C++ tool it receives during the call")
+        Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: borrowed[0].name(), "A tool lent to a Python function is stale after the call")
+        Check.require(easel.forge(lambda name: PythonPencil()) == "pencil", "C++ names the Python tool a Python function returns")
         Check.fails(PolyGlueStatus.PROVIDER_FAILED, lambda: easel.render(1, lambda done, total: 1 / 0), "An exception in a callback fails the call")
 
         Check.require(Studio.framed("sea") == "<sea>", "A Python implementation calls a scoped C++ function")

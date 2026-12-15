@@ -56,6 +56,7 @@ interface Printer +python {
     follow(@ownership("retained") progress: Progress): void;
     count(limit: int32, token: CancellationToken): int32;
     shelve(shelf: Shelf): Shelf;
+    craft(forge: Forge): string;
 }
 
 /// A courier implemented in Python, whose deliveries C++ and Python await while its coroutines run on the event loop it was set on.
@@ -329,6 +330,12 @@ callback Progress(done: int32, total: int32): bool;
 /// Turns a title into a caption.
 callback Caption(title: string): string;
 
+/// Borrows a tool that the other language hands over.
+callback Borrow(tool: Tool): string;
+
+/// Forges a tool by its name.
+callback Forge(name: string): Tool;
+
 /// Renders in C++ and calls the Python functions it receives within their lifetimes.
 interface Easel +cpp {
     static create(): Easel;
@@ -339,6 +346,10 @@ interface Easel +cpp {
     escape(progress: Progress): void;
     late(): int32;
     paint(strokes: int32, token: CancellationToken, progress: Progress): int32;
+    /// Hands a C++ ruler to the borrow callback.
+    lend(borrow: Borrow): string;
+    /// Asks the forge callback for a tool and names it.
+    forge(forge: Forge): string;
 }
 
 /// A gallery whose C++ implementation answers some requests at once and holds others until a later call completes them.
@@ -401,6 +412,7 @@ interface Studio +cpp {
     static send(parcel: string): string;
     static developed(): string;
     static mounted(): string;
+    static crafted(): string;
     static tracked(): string;
     static throwPots(): string;
     static dropPot(): int32;

@@ -4,6 +4,17 @@ callback Progress(done: int32, total: int32): bool;
 /// A label callback turns a text into another one.
 callback Label(value: string): string;
 
+/// A stamp that callbacks receive and return.
+interface Stamp +cpp +js {
+    mark(): string;
+}
+
+/// Inspects a stamp that the other language hands over.
+callback Inspect(stamp: Stamp): string;
+
+/// Carves a stamp with a text.
+callback Carve(text: string): Stamp;
+
 record Parcel {
     name: string;
     size: int32;
@@ -80,11 +91,18 @@ interface PostOffice +cpp {
     /// Hands a JavaScript tracer a C++ progress callback, and keeps the pending result until traced() reads it.
     traceWith(tracer: Tracer): void;
     traced(): string;
+    /// Hands a C++ stamp to the inspect callback.
+    inspect(inspect: Inspect): string;
+    /// Asks the carve callback for a stamp and reads its mark.
+    carve(carve: Carve): string;
+    /// Has a JavaScript tracer read a stamp that a C++ lambda carves.
+    stampWith(tracer: Tracer): string;
 }
 
 /// A tracer is implemented in JavaScript and calls the C++ progress callback of its async operation between awaits.
 interface Tracer +js {
     async trace(steps: int32, progress: Progress): int32;
+    stamp(carve: Carve): string;
 }
 
 /// A clock that JavaScript implements. The IDL names its class, so the generated code creates it the first time C++ calls its service.

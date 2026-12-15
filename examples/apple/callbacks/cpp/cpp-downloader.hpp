@@ -18,6 +18,8 @@ class CppDownloader final : public app::callbacks::Downloader {
     std::string once(app::callbacks::Label label, std::string text) override;
     void escape(app::callbacks::Progress progress) override;
     int32_t late() override;
+    bool audit(int64_t total, app::callbacks::Inspect inspect) override;
+    int64_t settle(int64_t total, app::callbacks::Issue issue) override;
 
    private:
     app::callbacks::Progress kept;

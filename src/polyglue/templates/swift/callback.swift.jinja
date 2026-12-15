@@ -35,7 +35,7 @@ package func polyglue_swift_{{ invoke.function }}(_ cookie: Swift.UnsafeMutableR
         // The caller retains the shared bytes it keeps during submit, so the Swift reference is lent.
         return submit(resultCookie, value.borrow())
 {% elif invoke.result.owned_name %}
-        return {% if invoke.result.captures_list %}try {% endif %}{{ with_view(invoke.result, "value") }} { native in
+        return {% if invoke.result.captures_list or invoke.result.captures_providers %}try {% endif %}{{ with_view(invoke.result, "value") }} { native in
             submit(resultCookie, native)
         }
 {% else %}

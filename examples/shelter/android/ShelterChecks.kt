@@ -83,6 +83,7 @@ internal object ShelterChecks {
         check(Setup.brushed() == "[brush 0][brush 1][brush 2]")
         check(Setup.tagged() == "bo,pup") { "C++ awaits a Kotlin async operation that takes a collar and returns dogs" }
         check(Setup.proofed() == "[proof 0:07][proof 1:17]") { "C++ reads DataRef values inside the stream items of a Kotlin flow" }
+        check(Setup.picked() == "Sir max") { "A Kotlin implementation names the dog a C++ callback returns" }
         check(Setup.strolled() == "1:12") { "A Kotlin implementation calls the C++ callback of an async operation from its coroutine" }
         // A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
         KotlinGroomer.streamedPhotos.forEach { it.write(byteArrayOf(1, 2)) }
@@ -377,6 +378,10 @@ internal object ShelterChecks {
         val last = clinic.leash(listOf(Collar(KotlinPup(), "red"), Collar(KotlinPup(), "blue")))
         check(last?.tag == "blue" && last.dog.name() == "pup") { "Dogs cross inside the list and optional of an async operation" }
         check(clinic.leash(emptyList()) == null)
+        var examined: Dog? = null
+        check(clinic.examine("rex") { dog -> examined = dog; dog.bark(1) == "woof" }) { "A Kotlin callback receives a C++ dog" }
+        check(examined?.name(true) == "Sir rex") { "A Kotlin callback keeps the C++ dog it received after the call" }
+        check(clinic.fetchWith { name -> KotlinDog(name) } == "Sir rex") { "C++ names the Kotlin dog a Kotlin callback returns" }
         val laps = mutableListOf<Int>()
         check(clinic.walk(4) { lap -> laps.add(lap) && lap < 3 } == 2 && laps == listOf(1, 2, 3)) { "C++ calls a Kotlin callback from a worker thread until an async walk completes" }
         val prints = clinic.prints(2).toList()

@@ -138,12 +138,27 @@ interface Scanner +cpp {
 /// Reports how far a task got. Returning false stops it.
 callback Progress(done: int32, total: int32): bool;
 
+/// A stamp that callbacks receive and return.
+interface Stamp +cpp +csharp {
+    mark(): string;
+}
+
+/// Inspects a stamp that the other language hands over.
+callback Inspect(stamp: Stamp): string;
+
+/// Carves a stamp with a text.
+callback Carve(text: string): Stamp;
+
 /// Writes a caption for a title.
 callback Caption(title: string): string;
 
 /// Runs tasks in C++ and calls the C# functions it receives within their lifetimes.
 interface Scheduler +cpp {
     static create(): Scheduler;
+    /// Hands a C++ stamp to the inspect callback.
+    inspect(inspect: Inspect): string;
+    /// Asks the carve callback for a stamp and reads its mark.
+    carve(carve: Carve): string;
     run(steps: int32, progress: Progress): int32;
     keep(@ownership("retained") progress: Progress): void;
     fire(done: int32): bool;
@@ -214,6 +229,7 @@ interface Exchange +csharp {
     async mount(attachments: list<Attachment>): optional<Attachment>;
     async clippings(count: int32): Stream<Attachment>;
     async track(legs: int32, progress: Progress): int32;
+    stampWith(carve: Carve): string;
 }
 
 /// An account of the ledger. Every savings account and loan is also an account.
@@ -336,6 +352,7 @@ interface Ledger +cpp {
     static mountWith(exchange: Exchange): string;
     static clipWith(exchange: Exchange): string;
     static trackWith(exchange: Exchange): string;
+    static stampedWith(exchange: Exchange): string;
     static countNames(page: Page<string>): int32;
     @csharp.name("Balance")
     static total(@csharp.name("entries") amounts: list<Amount>): int64;

@@ -103,6 +103,10 @@ final class DartRinger implements Ringer {
     }
   }
 
+  // Asks the C++ function for a shelf and reads its label.
+  @override
+  String fetch(Fetch fetch) => fetch('pine').label();
+
   // Rings the kept bell until it answers false.
   @override
   int ring() {
@@ -237,6 +241,19 @@ Future<void> verifyJournal() async {
   final ringer = DartRinger();
   check(journal.ringWith(ringer) == 30, 'A Dart implementation rings a one-shot callback once and a retained callback after the call that passed it returned');
   check(ringer.kept?.call(1) == true, 'A retained callback still works after every call returned');
+  Shelf? inspected;
+  check(
+    journal.inspect((Shelf shelf) {
+          inspected = shelf;
+          return shelf is Bookcase ? shelf.books() : -1;
+        }) ==
+        3,
+    'A Dart function receives a C++ bookcase as the bookcase it is',
+  );
+  final kept = inspected;
+  check(kept != null && kept.label() == 'oak', 'A Dart function keeps the C++ shelf it received after the call');
+  check(journal.fetchWith((label) => kept!) == 'oak', 'C++ reads the shelf a Dart function returns');
+  check(journal.fetchedBy(ringer) == 'oak', 'A Dart implementation reads the shelf a C++ lambda returns');
   ServiceRegistry.set<Hearth>(DartCampHearth());
   check(journal.hearthLogs() == 5 && await ServiceRegistry.get<Hearth>().warm(4) == 12, 'A Dart camp hearth stored as a hearth keeps its logs and runs the async operation it inherits');
   ServiceRegistry.clear<Hearth>();

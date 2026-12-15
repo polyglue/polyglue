@@ -935,6 +935,39 @@ The ownership of the parameter decides how long a function from C++ works in you
 - `@ownership("retained")` keeps it until the garbage collector frees the function, or until you call its `release()` to free it at once.
 - `@ownership("one-shot")` works only during the call, for one call. A second call fails with `PolyGlueStatus.InvalidState`.
 
+#### 🔖 Interfaces in Callbacks
+
+A callback takes and returns interface references. A function may keep a reference it receives after the call. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).
+
+📄 **IDL · Describe Callbacks That Pass Stamps**
+
+```idl
+callback Inspect(stamp: Stamp): string;
+
+callback Carve(text: string): Stamp;
+
+interface PostOffice {
+    inspect(inspect: Inspect): string;
+    carve(carve: Carve): string;
+}
+```
+
+🟨 **JavaScript · Inspect and Carve Stamps**
+
+```javascript
+const mark = postOffice.inspect((stamp) => stamp.mark());
+const carved = postOffice.carve((text) => ({ mark: () => `${text}?` }));
+```
+
+🟨 **JavaScript · Read the Stamp a C++ Lambda Returns**
+
+```javascript
+const tracer = {
+  trace: async () => 0,
+  stamp: (carve) => carve("late").mark(),
+};
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until its promise settles, so C++ may call your function after the call that started the operation returned, and your async implementation may call a C++ callback between awaits. A call after the operation settles fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).
@@ -1345,7 +1378,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
 - Variants whose payload is a callback.
-- Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
+- Callbacks as fields, results or optionals, and callbacks whose signature takes a callback. No target generates them yet.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

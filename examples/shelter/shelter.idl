@@ -98,6 +98,12 @@ callback Mount(proof: Proof): Proof;
 /// Reports each lap of a walk and answers whether the walk goes on.
 callback Lap(lap: int32): bool;
 
+/// Inspects a dog that the other language hands over.
+callback Inspect(dog: Dog): bool;
+
+/// Fetches a dog by its name.
+callback Fetch(name: string): Dog;
+
 /// A Kotlin retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +kotlin {
     measure(photo: DataView): uint32;
@@ -221,6 +227,10 @@ interface Clinic +cpp {
     async prints(count: int32): Stream<Proof>;
     /// Walks on a worker thread and reports each lap, so the lap callback works until the walk completes.
     async walk(laps: int32, lap: Lap): int32;
+    /// Hands a C++ dog to the inspect callback.
+    examine(name: string, inspect: Inspect): bool;
+    /// Asks the fetch callback for a dog and names it formally.
+    fetchWith(fetch: Fetch): string;
 }
 
 /// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.
@@ -234,6 +244,7 @@ interface Groomer +kotlin {
     async mount(proofs: list<Proof>): optional<Proof>;
     async proofs(count: int32): Stream<Proof>;
     async stroll(laps: int32, lap: Lap): int32;
+    pick(fetch: Fetch): string;
 }
 
 /// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.
@@ -252,4 +263,5 @@ interface Setup +cpp {
     static mounted(): string;
     static proofed(): string;
     static strolled(): string;
+    static picked(): string;
 }

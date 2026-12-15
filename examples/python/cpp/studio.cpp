@@ -422,6 +422,11 @@ std::string atelier::Studio::developed() {
     return result;
 }
 
+// The Python printer asks a C++ callback for a tool, which C++ forges and Python names.
+std::string atelier::Studio::crafted() {
+    return polyglue::ServiceRegistry::get<Printer>()->craft([](const std::string&) { return std::make_shared<CppRuler>(); });
+}
+
 // Tracks a delivery with the Python courier, whose coroutine reports each leg to a C++ callback.
 std::string atelier::Studio::tracked() {
     std::string legs;

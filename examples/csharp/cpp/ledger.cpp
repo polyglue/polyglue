@@ -22,6 +22,7 @@
 #include "cpp-scheduler.hpp"
 #include "cpp-smart-wallet.hpp"
 #include "cpp-spot-source.hpp"
+#include "cpp-stamp.hpp"
 #include "cpp-ticker.hpp"
 
 std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string holder) {
@@ -194,6 +195,11 @@ std::shared_ptr<app::ledger::Exchange> app::ledger::Ledger::forward(std::shared_
 }
 
 // Hands a C# exchange a booth of the teller, awaits the tellers it staffs and greets through each one.
+// A C# exchange asks a C++ callback for a stamp, which C++ carves and C# reads.
+std::string app::ledger::Ledger::stampedWith(std::shared_ptr<Exchange> exchange) {
+    return exchange->stampWith([](std::string text) { return std::make_shared<CppStamp>(text + "!"); });
+}
+
 // Tracks a delivery with a C# exchange, whose async method reports each leg to a C++ callback.
 std::string app::ledger::Ledger::trackWith(std::shared_ptr<Exchange> exchange) {
     std::string legs;

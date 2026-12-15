@@ -174,6 +174,24 @@ static void checkCallbacks(TasksBakery *bakery) {
     int32_t visited = 0;
     error = nil;
     CHECK([bakery visit:taster result:&visited error:&error] && visited == 60);
+    CHECK([[bakery labelWith:taster error:&error] isEqualToString:@"wheat receipt"]);
+
+    __block TasksReceipt *inspected = nil;
+    NSString *label = [bakery
+        inspect:^NSString *(TasksReceipt *receipt, NSError **failure) {
+          inspected = receipt;
+          return [receipt labelWithError:failure];
+        }
+          error:&error];
+    CHECK([label isEqualToString:@"rye"] && [[inspected labelWithError:&error] isEqualToString:@"rye"]);
+    NSString *issued = [bakery
+        issued:^TasksReceipt *(NSString *name, NSError **failure) {
+          (void)name;
+          (void)failure;
+          return inspected;
+        }
+         error:&error];
+    CHECK([issued isEqualToString:@"rye"]);
     int32_t late = 0;
     CHECK(taster.kept != nil && !taster.kept(1, &late, &error) && error != nil);
 }

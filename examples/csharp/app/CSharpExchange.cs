@@ -106,6 +106,12 @@ public sealed class CSharpExchange : Exchange
     public static PolyGlueData? FreshPrint { get; private set; }
 
     // Keeps the shared images of the attachments C++ passed after the operation ends, and answers with the last attachment mounted.
+    // Asks the C++ function for a stamp and reads its mark.
+    public string StampWith(Carve carve)
+    {
+        return carve("late").Mark();
+    }
+
     // Reports each leg to the C++ callback on another thread. The callback stays valid until this operation completes.
     public async Task<int> TrackAsync(int legs, Progress progress, CancellationToken cancellationToken)
     {

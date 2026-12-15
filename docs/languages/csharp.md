@@ -491,6 +491,39 @@ public sealed class CountingAuditor : Auditor
 }
 ```
 
+### 🔖 Interfaces in Callbacks
+
+A callback takes and returns interface references. A C# delegate may keep a reference it receives after the call. This code comes from [examples/csharp](../../examples/csharp).
+
+📄 **IDL · Describe Callbacks That Pass Stamps**
+
+```idl
+callback Inspect(stamp: Stamp): string;
+
+callback Carve(text: string): Stamp;
+
+interface Scheduler {
+    inspect(inspect: Inspect): string;
+    carve(carve: Carve): string;
+}
+```
+
+🟪 **C# · Inspect and Carve Stamps**
+
+```csharp
+var mark = scheduler.Inspect(stamp => stamp.Mark());
+var carved = scheduler.Carve(text => new CSharpStamp(text + "?"));
+```
+
+🟪 **C# · Read the Stamp a C++ Function Returns**
+
+```csharp
+public string StampWith(Carve carve)
+{
+    return carve("late").Mark();
+}
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes delegates too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/csharp](../../examples/csharp).
@@ -925,7 +958,7 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
+- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes a callback.
 - Variant cases that hold callbacks.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

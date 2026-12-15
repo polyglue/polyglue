@@ -615,6 +615,37 @@ async def main() -> None:
     print(await asyncio.to_thread(Studio.mail, "card"))
 ```
 
+### 🔧 Interfaces in Callbacks
+
+A callback takes and returns interface references. A Python function reads a reference it receives only during the call, like an implementation, and a call after that raises `STALE_HANDLE`. This code comes from [examples/python](../../examples/python).
+
+📄 **IDL · Describe Callbacks That Pass Tools**
+
+```idl
+callback Borrow(tool: Tool): string;
+
+callback Forge(name: string): Tool;
+
+interface Easel {
+    lend(borrow: Borrow): string;
+    forge(forge: Forge): string;
+}
+```
+
+🐍 **Python · Borrow and Forge Tools**
+
+```python
+named = easel.lend(lambda tool: tool.name())
+forged = easel.forge(lambda name: PythonPencil())
+```
+
+🐍 **Python · Name the Tool a C++ Function Returns**
+
+```python
+def craft(self, forge: Forge) -> str:
+    return forge("ruler").name()
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `STALE_HANDLE`. A one-shot callback crosses only synchronous operations.
@@ -737,7 +768,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
-- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
+- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes a callback.
 
 ## Next steps
 

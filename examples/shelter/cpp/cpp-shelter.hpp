@@ -697,6 +697,14 @@ class CppClinic final : public Clinic::Provider {
         });
     }
 
+    bool examine(std::string name, Inspect inspect) override {
+        return inspect(std::make_shared<CppDog>(std::move(name)));
+    }
+
+    std::string fetchWith(Fetch fetch) override {
+        return fetch("rex")->name(true);
+    }
+
     void prints(int32_t count, polyglue::Completion<Prints> completion) override {
         auto [producer, source] = Prints::create(2);
 

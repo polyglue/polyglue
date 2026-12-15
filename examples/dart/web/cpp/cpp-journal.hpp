@@ -93,6 +93,18 @@ class CppJournal final : public Journal {
         return once ? ringer->ring() : -1;
     }
 
+    int32_t inspect(Inspect inspect) override {
+        return inspect(std::make_shared<CppBookcase>());
+    }
+
+    std::string fetchWith(Fetch fetch) override {
+        return fetch("pine")->label();
+    }
+
+    std::string fetchedBy(std::shared_ptr<Ringer> ringer) override {
+        return ringer->fetch([](const std::string&) { return std::make_shared<CppBookcase>(); });
+    }
+
     std::string trimWith(std::shared_ptr<Lantern> lantern) override {
         polyglue::CancellationSource source;
         return lantern->trim(2, source.token());

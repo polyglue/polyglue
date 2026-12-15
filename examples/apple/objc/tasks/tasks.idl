@@ -13,6 +13,12 @@ callback Transform(text: string): string;
 /// C++ passes a step block that an Objective-C taster calls.
 callback Step(index: int32): int32;
 
+/// C++ hands a receipt to an Objective-C block.
+callback Inspect(receipt: Receipt): string;
+
+/// A block or a lambda issues a receipt for a name.
+callback Issue(name: string): Receipt;
+
 /// A receipt is a C++ object that an async operation returns.
 interface Receipt +cpp {
     label(): string;
@@ -30,6 +36,7 @@ interface Baker +cpp +objc {
 /// Objective-C implements a taster that calls the C++ step block it receives.
 interface Taster +cpp +objc {
     taste(step: Step, count: int32): int32;
+    label(issue: Issue): string;
 }
 
 /// Objective-C implements the oven, and C++ reads the streams it returns one item at a time.
@@ -80,4 +87,10 @@ interface Bakery +cpp {
     /// Proofs on a worker thread and adds what the step block answers for each index, so the block works until the proof completes.
     async proof(count: int32, step: Step): int32;
     kneaded(): int32;
+    /// Hands a C++ receipt to the inspect block.
+    inspect(inspect: Inspect): string;
+    /// Asks the issue block for a receipt and reads its label.
+    issued(issue: Issue): string;
+    /// Has an Objective-C taster label a receipt that a C++ lambda issues.
+    labelWith(taster: Taster): string;
 }

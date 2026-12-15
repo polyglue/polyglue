@@ -4,6 +4,17 @@ callback Progress(done: int64, total: int64): bool;
 /// Turns a text into a label.
 callback Label(value: string): string;
 
+/// A receipt that C++ issues and callbacks pass around.
+interface Receipt +cpp {
+    total(): int64;
+}
+
+/// Inspects a receipt that the other language hands over.
+callback Inspect(receipt: Receipt): bool;
+
+/// Issues a receipt for a total.
+callback Issue(total: int64): Receipt;
+
 /// Implemented in C++ and called from Swift with Swift closures.
 interface Downloader +cpp {
     static create(): Downloader;
@@ -14,6 +25,10 @@ interface Downloader +cpp {
     once(@ownership("one-shot") label: Label, text: string): string;
     escape(progress: Progress): void;
     late(): int32;
+    /// Hands a C++ receipt to the inspect callback.
+    audit(total: int64, inspect: Inspect): bool;
+    /// Asks the issue callback for a receipt and reads its total.
+    settle(total: int64, issue: Issue): int64;
 }
 
 /// Counts on a C++ worker thread and reports each step to a Swift closure until the count completes.
@@ -29,6 +44,7 @@ interface Uploader +swift {
     fire(done: int64): bool;
     name(@ownership("one-shot") label: Label, text: string): string;
     async push(steps: int64, progress: Progress): int64;
+    settle(total: int64, issue: Issue): int64;
 }
 
 /// Drives a Swift uploader from C++.

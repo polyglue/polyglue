@@ -705,6 +705,37 @@ override fun drop() {
 }
 ```
 
+#### 🐕 Interfaces in Callbacks
+
+A callback takes and returns interface references. A Kotlin callback may keep a reference it receives after the call. This code comes from [examples/shelter](../../examples/shelter).
+
+📄 **IDL · Describe Callbacks That Pass Dogs**
+
+```idl
+callback Inspect(dog: Dog): bool;
+
+callback Fetch(name: string): Dog;
+
+interface Clinic {
+    examine(name: string, inspect: Inspect): bool;
+    fetchWith(fetch: Fetch): string;
+}
+```
+
+🤖 **Kotlin · Inspect and Fetch Dogs**
+
+```kotlin
+var examined: Dog? = null
+val healthy = clinic.examine("rex") { dog -> examined = dog; dog.bark(1) == "woof" }
+val named = clinic.fetchWith { name -> KotlinDog(name) }
+```
+
+🤖 **Kotlin · Read the Dog a C++ Callback Returns**
+
+```kotlin
+override fun pick(fetch: Fetch): String = fetch("max").name(true)
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/shelter](../../examples/shelter).
@@ -1042,7 +1073,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - Variant cases that hold callbacks
-- Callbacks whose signature takes an interface or a callback, and callbacks outside operation parameters
+- Callbacks whose signature takes a callback, and callbacks outside operation parameters
 - `WeakRef` and `private` declarations
 
 ## Next steps

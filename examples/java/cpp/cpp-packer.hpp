@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "cpp-recorder.hpp"
 #include "ledger.hpp"
 
 namespace app::ledger {
@@ -62,7 +63,21 @@ class CppPacker final : public Packer {
         // clang-format off
         const auto named = sorter->name([](std::string value) { return value + "!"; }, "go");
         // clang-format on
-        return named == "go!" ? "ok" : "scoped label returned " + named;
+
+        if (named != "go!") {
+            return "scoped label returned " + named;
+        }
+
+        const auto hired = sorter->hire([](const std::string&) { return std::make_shared<CppRecorder>(); });
+        return hired == 5 ? "ok" : "hired notifier answered " + std::to_string(hired);
+    }
+
+    int32_t reach(Reach reach) override {
+        return reach(std::make_shared<CppRecorder>());
+    }
+
+    int32_t make(Make make) override {
+        return make("audit")->deliver("hello");
     }
 
    private:

@@ -71,6 +71,12 @@ callback Grew(count: int64): void;
 /// Hears one ring of a clock and answers whether it should ring again.
 callback Bell(ring: int32): bool;
 
+/// Inspects a shelf that C++ hands over.
+callback Inspect(shelf: Shelf): int32;
+
+/// Fetches a shelf by its label.
+callback Fetch(label: string): Shelf;
+
 /// Hears about entries, implemented in Dart, JavaScript or C++.
 interface Reader +cpp +dart +js {
     heard(entry: Entry): void;
@@ -144,6 +150,7 @@ interface Ringer +dart {
     keep(@ownership("retained") bell: Bell): void;
     tryOnce(@ownership("one-shot") bell: Bell): bool;
     ring(): int32;
+    fetch(fetch: Fetch): string;
 }
 
 /// A lantern implemented in Dart, which reads the token C++ passes to it.
@@ -214,6 +221,12 @@ interface Journal +cpp {
     hearthLogs(): int32;
     /// Hands a Dart ringer a bell to keep and a bell to ring once, then asks it to ring the kept bell.
     ringWith(ringer: Ringer): int32;
+    /// Hands a C++ bookcase to the inspect function.
+    inspect(inspect: Inspect): int32;
+    /// Asks the fetch function for a shelf and reads its label.
+    fetchWith(fetch: Fetch): string;
+    /// Has a Dart ringer read a shelf that a C++ lambda fetches.
+    fetchedBy(ringer: Ringer): string;
     /// Trims a Dart lantern with a live token.
     trimWith(lantern: Lantern): string;
     /// Adds an amount to every byte of a photo in place and answers its size.

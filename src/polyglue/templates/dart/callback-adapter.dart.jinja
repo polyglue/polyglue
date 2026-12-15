@@ -18,6 +18,13 @@ import 'package:polyglue_support/{{ name }}.dart';
 import '{{ profile.source(name) }}';
 {% endfor %}
 import '{{ interface.c_name }}.dart';
+{% set referenced = profile.referenced_interfaces(interface) %}
+{% for other in referenced if not profile.call_only(other) %}
+import '{{ profile.source(other.c_name) }}';
+{% endfor %}
+{% for source in profile.adapter_sources(referenced) %}
+import '{{ source }}';
+{% endfor %}
 import 'package:polyglue_support/dart_bridge.dart';
 import 'package:polyglue_support/polyglue_error.dart';
 import 'package:polyglue_support/polyglue_exchange.dart';
