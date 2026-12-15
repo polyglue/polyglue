@@ -1,9 +1,11 @@
 #include <app/repository/repository.hpp>
-#include <polyglue/service-registry.hpp>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <optional>
+#include <polyglue/data-ref.hpp>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <utility>
 #include <vector>
@@ -41,6 +43,7 @@ class Users final : public repository::Users {
     app::domain::Tally<int32_t> visit(app::domain::Tally<int32_t> score) override { return {score.value, score.visits + 1}; }
     app::domain::Tally<repository::Account> recount(app::domain::Tally<repository::Account> tally) override { return {tally.value, tally.visits + 1}; }
     app::domain::Tally<std::shared_ptr<app::domain::Clock>> relay(app::domain::Tally<std::shared_ptr<app::domain::Clock>> tally) override { return {tally.value, tally.visits + 1}; }
+    app::domain::Tally<polyglue::DataRef> stamp(app::domain::Tally<polyglue::DataRef> tally) override { return {tally.value, tally.visits + 1}; }
     app::domain::Tally<std::optional<repository::Account>> latest(app::domain::Tally<std::vector<repository::Account>> history) override { return {history.value.empty() ? std::nullopt : std::optional<repository::Account>(history.value.back()), history.visits}; }
 
     // A stream of another module's record type ends at once.
@@ -80,6 +83,10 @@ int main() {
         CHECK(!users->latest({{}, 0}).value.has_value());
         const auto relayed = users->relay({users->clock(), 1});
         CHECK(relayed.visits == 2 && relayed.value->now() == 42);
+        // An instance over a DataRef carries the shared buffer through the C ABI.
+        const std::vector<std::uint8_t> bytes{1, 2, 3};
+        const auto stamped = users->stamp({polyglue::DataRef::copy(bytes), 1});
+        CHECK(stamped.visits == 2 && stamped.value.bytes() == bytes);
         // A stopwatch set as the domain module's clock binds with its own table, so a cast through the C ABI still finds it.
         polyglue::ServiceRegistry::set<app::domain::Clock>(users->stopwatch());
         const auto clock = polyglue::ServiceRegistry::get<app::domain::Clock>();

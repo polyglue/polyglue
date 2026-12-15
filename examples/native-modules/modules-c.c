@@ -1,4 +1,5 @@
 #include <app/repository/repository.h>
+#include <polyglue/data.h>
 #include <polyglue/value.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,6 +70,14 @@ static polyglue_status POLYGLUE_CALL relay(void* cookie, repository_tally_clock 
     return submit(resultCookie, tally);
 }
 
+static polyglue_status POLYGLUE_CALL stamp(void* cookie, repository_tally_data_ref tally, repository_users_stamp_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    tally.visits += 1;
+    return submit(resultCookie, tally);
+}
+
 static polyglue_token stopwatchOwner = POLYGLUE_TOKEN_INIT;
 
 static polyglue_status POLYGLUE_CALL stopwatch(void* cookie, repository_users_stopwatch_submit submit, void* resultCookie, polyglue_error_details** details) {
@@ -120,7 +129,7 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 // A C caller of the repository module uses the domain module's separately generated types and interface.
 int main(void) {
-    static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates, visit, recount, latest, relay, stopwatch};
+    static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates, visit, recount, latest, relay, stamp, stopwatch};
     static const dom_clock_table clockTable = {{POLYGLUE_ABI_VERSION, sizeof(dom_clock_table)}, clock_now};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token clockOwner = POLYGLUE_TOKEN_INIT;
@@ -167,6 +176,16 @@ int main(void) {
     CHECK(repository_users_relay(users, (repository_tally_clock){clockOwner, 1}, &relayed, NULL) == POLYGLUE_OK && relayed.visits == 2);
     CHECK(dom_clock_now(relayed.value, &now, NULL) == POLYGLUE_OK && now == 1700000000);
     repository_tally_clock_owned_clear(&relayed);
+
+    // An instance over a DataRef borrows the buffer in and returns an owned reference to the same bytes.
+    polyglue_token data = POLYGLUE_TOKEN_INIT;
+    uint64_t size = 0;
+    CHECK(polyglue_data_copy(context, (polyglue_bytes_view){(const uint8_t*)name, 3}, &data) == POLYGLUE_OK);
+    repository_tally_data_ref_owned stamped = {0};
+    CHECK(repository_users_stamp(users, (repository_tally_data_ref){data, 1}, &stamped, NULL) == POLYGLUE_OK && stamped.visits == 2);
+    CHECK(polyglue_data_size(stamped.value, &size) == POLYGLUE_OK && size == 3);
+    repository_tally_data_ref_owned_clear(&stamped);
+    polyglue_data_clear(&data);
 
     // A stopwatch of the repository module answers as the domain module's clock through its base view.
     polyglue_token watch = POLYGLUE_TOKEN_INIT;

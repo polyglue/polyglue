@@ -58,6 +58,10 @@ class CppDesk final : public Desk {
         return {tally.value, tally.visits + 1};
     }
 
+    app::shelf::Count<polyglue::DataRef> stamp(app::shelf::Count<polyglue::DataRef> tally) override {
+        return {tally.value, tally.visits + 1};
+    }
+
     app::shelf::Count<std::optional<Loan>> latest(app::shelf::Count<std::vector<Loan>> history) override {
         if (history.value.empty()) {
             return {std::nullopt, history.visits};

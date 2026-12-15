@@ -23,6 +23,8 @@ interface Users {
     latest(history: Tally<list<Account>>): Tally<optional<Account>>;
     /// Returns a clock with one more visit, through an instance over an interface reference.
     relay(tally: Tally<Clock>): Tally<Clock>;
+    /// Returns a shared buffer with one more visit, through an instance over a DataRef.
+    stamp(tally: Tally<DataRef>): Tally<DataRef>;
     /// Returns a stopwatch, which a caller can also use as a domain clock.
     stopwatch(): Stopwatch;
 }

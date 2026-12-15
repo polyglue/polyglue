@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:app_bookclub/app_bookclub.dart';
 import 'package:app_shelf/app_shelf.dart' as shelf;
 import 'package:app_stamps/app_stamps.dart' as stamps;
@@ -47,6 +49,8 @@ Future<void> main() async {
     check(desk.latest(CountListLoan([], 0)) == CountOptionalLoan(0), 'An empty history has no latest loan');
     final relayed = desk.relay(CountDesk(desk, 1));
     check(relayed.visits == 2 && relayed.value.read(DartReader(), book) == 4160, 'An instance over an interface reference carries a C++ desk through Dart');
+    final stamped = desk.stamp(CountDataRef(PolyGlueData.copyOf(Uint8List.fromList([1, 2, 3])), 1));
+    check(stamped.visits == 2 && stamped.value.toBytes().join(',') == '1,2,3', 'An instance over a DataRef carries Dart bytes through C++');
 
     // A derived interface of the book club module inherits a shelf interface, and keeps its derived view when it crosses as the shelf base.
     check(desk.starsOf(DartCritic()) == 3 && desk.starsOf(DartReader()) == -1, 'A Dart critic keeps its stars when it crosses as the shelf reader, and a plain reader has none');

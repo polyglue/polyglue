@@ -426,6 +426,10 @@ app::rates::Tally<std::shared_ptr<app::rates::RateSource>> app::ledger::Ledger::
     return {tally.value, tally.visits + 1};
 }
 
+app::rates::Tally<polyglue::DataRef> app::ledger::Ledger::stamp(app::rates::Tally<polyglue::DataRef> tally) {
+    return {tally.value, tally.visits + 1};
+}
+
 app::rates::Tally<std::optional<app::ledger::Amount>> app::ledger::Ledger::latest(app::rates::Tally<std::vector<app::ledger::Amount>> history) {
     if (history.value.empty()) {
         return {std::nullopt, history.visits};

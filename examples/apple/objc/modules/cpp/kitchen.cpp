@@ -62,6 +62,10 @@ std::shared_ptr<::app::pantry::Timer> CppKitchen::timer() {
     return {tally.value, tally.visits + 1};
 }
 
+::app::pantry::Tally<::polyglue::DataRef> CppKitchen::stamp(::app::pantry::Tally<::polyglue::DataRef> tally) {
+    return {tally.value, tally.visits + 1};
+}
+
 ::app::pantry::Tally<std::optional<::app::kitchen::Portion>> CppKitchen::latest(::app::pantry::Tally<std::vector<::app::kitchen::Portion>> history) {
     if (history.value.empty()) {
         return {std::nullopt, history.visits};

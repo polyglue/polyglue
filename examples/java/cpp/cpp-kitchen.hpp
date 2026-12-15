@@ -57,6 +57,10 @@ class CppKitchen final : public Kitchen {
         return {tally.value, tally.visits + 1};
     }
 
+    ::app::pantry::Tally<::polyglue::DataRef> stamp(::app::pantry::Tally<::polyglue::DataRef> tally) override {
+        return {tally.value, tally.visits + 1};
+    }
+
     ::app::pantry::Tally<std::optional<Portion>> latest(::app::pantry::Tally<std::vector<Portion>> history) override {
         if (history.value.empty()) {
             return {std::nullopt, history.visits};

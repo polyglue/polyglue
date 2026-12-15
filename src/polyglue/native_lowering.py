@@ -18,6 +18,7 @@ from polyglue.generic_instance import GenericInstance
 from polyglue.integer_literal import parse_integer_token
 from polyglue.interface_body import InterfaceBody
 from polyglue.literal_kind import LiteralKind
+from polyglue.name_words import NAME_WORDS
 from polyglue.naming_policy import DEFAULT_NAMING, NamingPolicy
 from polyglue.native_alias import NativeAlias
 from polyglue.native_contract import async_contract, constant_node, enum_node, interface_node, record_node
@@ -587,10 +588,6 @@ def instance_types(instances: list[GenericInstance], definitions: Mapping[tuple[
         declaration, scope = definitions[instance.definition]
         arguments = tuple(lower_type(argument, scope, types, prefix) for argument in instance.arguments)
 
-        # Analysis already keeps views and streams out of records, and a cancellation token is only a direct parameter.
-        if any(argument.buffer for argument in arguments):
-            raise unsupported("A DataRef generic argument is not implemented", instance.span)
-
         stem = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)[0]
         template = templates[instance.definition]
         parts = [stem]
@@ -639,7 +636,8 @@ def argument_word(argument: NativeType, prefix: str) -> str:
     if word.startswith(f"{prefix}_"):
         return word.removeprefix(f"{prefix}_")
 
-    return "_".join(argument.identity)
+    # A builtin such as DataRef keeps the snake_case of a C name, while lowercase names such as int32 keep their digits.
+    return "_".join(part if part.islower() else NAME_WORDS.resolve(part, "snake_case") for part in argument.identity)
 
 
 def substitute(node: TypeExpression, parameters: Mapping[str, TypeExpression]) -> TypeExpression:

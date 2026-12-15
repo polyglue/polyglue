@@ -3,6 +3,7 @@ package polyglue.example
 import polyglue.example.kitchen.Kitchen
 import polyglue.example.kitchen.OvenTimer
 import polyglue.example.kitchen.Portion
+import polyglue.example.kitchen.TallyDataRef
 import polyglue.example.kitchen.TallyListPortion
 import polyglue.example.kitchen.TallyOptionalPortion
 import polyglue.example.kitchen.TallyPortion
@@ -17,6 +18,7 @@ import polyglue.example.pantry.TallyInt32
 import polyglue.example.pantry.clear
 import polyglue.example.pantry.get
 import polyglue.example.pantry.set
+import polyglue.support.PolyGlueData
 import polyglue.support.ServiceRegistry
 
 // A Kotlin scale of the pantry module that C++ reaches through the kitchen module.
@@ -66,6 +68,10 @@ internal object LinkedModulesChecks {
         // An instance over an interface reference carries a Kotlin scale through C++.
         val relayed = kitchen.relay(TallyScale(KotlinScale(), 1))
         check(relayed.visits == 2 && relayed.value.weigh(Item("salt", 5)) == 15)
+
+        // An instance over a DataRef carries Kotlin bytes through C++.
+        val stamped = kitchen.stamp(TallyDataRef(PolyGlueData.copyOf(byteArrayOf(1, 2, 3)), 1))
+        check(stamped.visits == 2 && stamped.value.toByteArray().contentEquals(byteArrayOf(1, 2, 3)))
 
         // A derived interface of the kitchen module inherits a pantry interface, and keeps its derived view when it crosses as the pantry base.
         val tareScale = kitchen.tareScale()

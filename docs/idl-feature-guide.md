@@ -2845,7 +2845,7 @@ ProductPage page = Listing.Create().FirstPage();
 
 A module that imports a generic record uses the instances its dependency owns, such as `Page<Product>` when the dependency declares `specialize Page<Product> as ProductPage;` or uses it. The importing module gets no copy, so every module passes the same type. A module can also create its own instance of a generic record from another module, such as `Page<Order>` in the orders module. The orders module owns that instance and names it like its own types, such as `PageOrder`. In C++ it is a specialization of the other module's template, such as `catalog::Page<orders::Order>`.
 
-An argument can also be a list, an optional or an interface, such as `Page<list<Order>>`, `Page<optional<Order>>` or `Page<Courier>`. Its name spells the argument, such as `PageListOrder`, `PageOptionalOrder` and `PageCourier`. Swift puts the element first for lists, as in `PageOrderList`.
+An argument can also be a list, an optional, an interface or a shared buffer, such as `Page<list<Order>>`, `Page<optional<Order>>`, `Page<Courier>` or `Page<DataRef>`. Its name spells the argument, such as `PageListOrder`, `PageOptionalOrder`, `PageCourier` and `PageDataRef`, and C uses `shop_page_data_ref`. Swift puts the element first for lists, as in `PageOrderList`.
 
 ## 🛑 Cancellation
 

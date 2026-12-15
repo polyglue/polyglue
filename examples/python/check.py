@@ -68,6 +68,7 @@ from atelier.api import (
     Steward,
     Store,
     Studio,
+    TallyDataRef,
     TallyHanger,
     TallyListPoint,
     TallyOptionalPoint,
@@ -795,6 +796,8 @@ class AtelierChecks:
         Check.require(Studio.hang(PythonHanger(), "Dawn") == "Dawn on a black mat of 4", "A Python implementation of an imported interface crosses")
         relayed = Studio.relay(TallyHanger(value=PythonHanger(), visits=1))
         Check.require(relayed.visits == 2 and relayed.value.hang("Dusk", Mat(width=2, tone=Tone.IVORY)) == "Dusk on a ivory mat of 2", "An instance over an interface reference carries a Python hanger through C++")
+        stamped = Studio.stamp(TallyDataRef(value=PolyGlueData.copy(bytes([1, 2, 3])), visits=1))
+        Check.require(stamped.visits == 2 and stamped.value.to_bytes() == bytes([1, 2, 3]), "An instance over a DataRef carries Python bytes through C++")
 
         class PythonRail(Rail):
             def hang(self, title: str, mat: Mat) -> str:

@@ -57,6 +57,10 @@ class CppKitchen final : public Kitchen {
         return {tally.value, tally.visits + 1};
     }
 
+    ::app::pantry::Tally<::polyglue::DataRef> stamp(::app::pantry::Tally<::polyglue::DataRef> tally) override {
+        return {tally.value, tally.visits + 1};
+    }
+
     std::shared_ptr<TareScale> tareScale() override {
         return std::make_shared<CppTareScale>();
     }

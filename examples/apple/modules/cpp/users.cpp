@@ -45,6 +45,10 @@ app::domain::Tally<std::shared_ptr<app::domain::Clock>> CppUsers::relay(app::dom
     return {tally.value, tally.visits + 1};
 }
 
+app::domain::Tally<polyglue::DataRef> CppUsers::stamp(app::domain::Tally<polyglue::DataRef> tally) {
+    return {tally.value, tally.visits + 1};
+}
+
 std::shared_ptr<app::repository::Stopwatch> CppUsers::stopwatch() {
     return std::make_shared<CppStopwatch>();
 }

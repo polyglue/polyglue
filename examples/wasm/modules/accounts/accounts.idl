@@ -30,6 +30,8 @@ interface Accounts +cpp {
     latest(history: Tally<list<Account>>): Tally<optional<Account>>;
     /// Returns a clock with one more visit, through an instance over an interface reference.
     relay(tally: Tally<Clock>): Tally<Clock>;
+    /// Returns a shared buffer with one more visit, through an instance over a DataRef.
+    seal(tally: Tally<DataRef>): Tally<DataRef>;
     /// Returns a C++ audit clock.
     auditClock(): AuditClock;
     /// Returns the drift of a clock that is an audit clock, or -1 for any other clock.

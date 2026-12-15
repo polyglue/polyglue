@@ -39,6 +39,8 @@ interface Desk +cpp {
     latest(history: Count<list<Loan>>): Count<optional<Loan>>;
     /// Returns a desk with one more visit, through an instance over an interface reference.
     relay(tally: Count<Desk>): Count<Desk>;
+    /// Returns a shared buffer with one more visit, through an instance over a DataRef.
+    stamp(tally: Count<DataRef>): Count<DataRef>;
     /// Returns the stars of a reader that is a critic, or -1 for any other reader.
     starsOf(reader: Reader): int32;
     /// Returns a C++ reading lamp as a shelf lamp.

@@ -56,6 +56,7 @@ import polyglue.example.ledger.Sharing;
 import polyglue.example.ledger.Snapshot;
 import polyglue.example.ledger.Sorter;
 import polyglue.example.ledger.Statistics;
+import polyglue.example.ledger.TallyDataRef;
 import polyglue.example.ledger.TallyListPortion;
 import polyglue.example.ledger.TallyOptionalPortion;
 import polyglue.example.ledger.TallyPortion;
@@ -478,6 +479,8 @@ public final class LedgerChecks {
         check(kitchen.latest(new TallyListPortion(List.of(), 0)).value() == null, "An empty history has no latest portion");
         TallyScale relayed = kitchen.relay(new TallyScale(item -> item.grams() * 2, 1));
         check(relayed.visits() == 2 && relayed.value().weigh(sugar) == 10, "An instance over an interface reference carries a Java scale through C++");
+        TallyDataRef stamped = kitchen.stamp(new TallyDataRef(PolyGlueData.copyOf(new byte[] {1, 2, 3}), 1));
+        check(stamped.visits() == 2 && Arrays.equals(stamped.value().toByteArray(), new byte[] {1, 2, 3}), "An instance over a DataRef carries Java bytes through C++");
 
         TareScale tareScale = kitchen.tareScale();
         check(tareScale.tare() == 7 && kitchen.tareOf(tareScale) == 7, "A C++ tare scale of this module crosses as the pantry scale and keeps its tare");

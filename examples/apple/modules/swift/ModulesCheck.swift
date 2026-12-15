@@ -1,3 +1,4 @@
+import Foundation
 import AppDomain
 import AppRepository
 
@@ -46,6 +47,8 @@ struct ModulesCheck {
         expect(try users.latest(history: TallyAccountList(value: [], visits: 0)).value == nil, "An empty history has no latest account")
         let relayed = try users.relay(tally: TallyClock(value: SwiftClock(), visits: 1))
         expect(try relayed.visits == 2 && relayed.value.now() == SwiftClock().now(), "An instance over an interface reference carries a Swift clock through C++")
+        let stamped = try users.stamp(tally: TallyDataRef(value: PolyGlueData.copy(Data([1, 2, 3])), visits: 1))
+        expect(try stamped.visits == 2 && stamped.value.bytes() == Data([1, 2, 3]), "An instance over a DataRef carries Swift bytes through C++")
         let stopwatch = try users.stopwatch()
         expect(try stopwatch.elapsed() == 5 && users.elapsed(clock: stopwatch) == 5, "A C++ stopwatch inherits the domain clock")
         expect(try users.elapsed(clock: SwiftStopwatch()) == 9 && users.elapsed(clock: SwiftClock()) == -1, "A Swift stopwatch passed as a domain clock casts down in C++")

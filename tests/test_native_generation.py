@@ -191,7 +191,6 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("private record Hidden { id: int32; }", "NATIVE_UNSUPPORTED"),
         ("private const Sizes: list<list<int32>> = [[1]];", "NATIVE_UNSUPPORTED"),
         ("record Empty {}", "NATIVE_UNSUPPORTED"),
-        ("record Box<T> { item: T; } record Holder { box: Box<DataRef>; }", "NATIVE_UNSUPPORTED"),
         ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
         ("@other record Value { id: int32; }", "ANNOTATION_UNKNOWN"),
         ("callback Done(): void; interface Service { load(done: optional<Done>): void; }", "NATIVE_UNSUPPORTED"),
@@ -1338,13 +1337,13 @@ def test_generic_records_lower_concrete_instances_and_aliases(tmp_path):
     specialize Page<User> as UserPage;
     private specialize Pair<int32, User> as Hidden;
     record Holder { page: UserPage; nested: Page<Page<int32>>; pairs: list<Pair<User, int32>>; maybe: optional<Pair<int32, User>>; deep: Page<UserPage>; grouped: Pair<list<User>, int32>; }
-    interface Service { load(): Page<string>; }
+    interface Service { load(): Page<string>; share(): Pair<DataRef, int32>; }
     """
     plan = Compiler.from_file(project(tmp_path / "input", source)).validate("cpp")
     records = {record.type.c_name: record for record in plan.records}
     holder = records["demo_holder"]
 
-    assert {"demo_page_user", "demo_page_page_int32", "demo_page_int32", "demo_pair_user_int32", "demo_pair_int32_user", "demo_page_string"} <= records.keys()
+    assert {"demo_page_user", "demo_page_page_int32", "demo_page_int32", "demo_pair_user_int32", "demo_pair_int32_user", "demo_page_string", "demo_pair_data_ref_int32"} <= records.keys()
     assert [field.type.c_name for field in holder.fields[:2]] == ["demo_page_user", "demo_page_page_int32"] and holder.fields[2].type.record_element.cpp_name == "Pair<User, int32_t>"
     assert holder.fields[5].type.cpp_name == "Pair<::std::vector<User>, int32_t>"
     assert holder.fields[4].type.cpp_name == "Page<Page<User>>" and records["demo_page_page_int32"].type.cpp_name == "Page<Page<int32_t>>" and records["demo_page_user"].fields[1].default.payload == 0

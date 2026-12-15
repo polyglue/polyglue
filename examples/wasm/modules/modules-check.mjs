@@ -52,6 +52,9 @@ check(service.latest(new accounts.TallyListAccount([], 0)).value === null, "An e
 const relayed = service.relay(new accounts.TallyClock({ now: () => 7n }, 1));
 check(relayed instanceof accounts.TallyClock && relayed.visits === 2 && relayed.value.now() === 7n, "An instance over an interface reference carries a JavaScript clock through C++");
 
+const sealed = service.seal(new accounts.TallyDataRef(accounts.PolyGlueData.copyOf(new Uint8Array([1, 2, 3])), 1));
+check(sealed.visits === 2 && sealed.value.toBytes().join(",") === "1,2,3", "An instance over a DataRef carries JavaScript bytes through C++");
+
 // A derived interface of the accounts module inherits a domain interface, and keeps its derived view when it crosses as the domain base.
 const auditClock = service.auditClock();
 check(auditClock.drift() === 7n && service.driftOf(auditClock) === 7n, "A C++ audit clock crosses as the domain clock and keeps its drift");

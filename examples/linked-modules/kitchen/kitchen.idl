@@ -32,6 +32,8 @@ interface Kitchen +cpp {
     latest(history: Tally<list<Portion>>): Tally<optional<Portion>>;
     /// Returns a scale with one more visit, through an instance over an interface reference.
     relay(tally: Tally<Scale>): Tally<Scale>;
+    /// Returns a shared buffer with one more visit, through an instance over a DataRef.
+    stamp(tally: Tally<DataRef>): Tally<DataRef>;
     /// Returns a C++ tare scale.
     tareScale(): TareScale;
     /// Returns the tare of a scale that is a tare scale, or -1 for any other scale.

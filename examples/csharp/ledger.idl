@@ -358,6 +358,8 @@ interface Ledger +cpp {
     static latest(history: Tally<list<Amount>>): Tally<optional<Amount>>;
     /// Returns a rate source with one more visit, through an instance over an interface reference.
     static relay(tally: Tally<RateSource>): Tally<RateSource>;
+    /// Returns a shared buffer with one more visit, through an instance over a DataRef.
+    static stamp(tally: Tally<DataRef>): Tally<DataRef>;
     static ask(source: RateSource, pair: string): int32;
     /// Returns a C++ spot source.
     static spotSource(): SpotSource;

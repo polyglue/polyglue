@@ -323,6 +323,10 @@ framing::Tally<std::shared_ptr<framing::Hanger>> atelier::Studio::relay(framing:
     return {tally.value, tally.visits + 1};
 }
 
+framing::Tally<polyglue::DataRef> atelier::Studio::stamp(framing::Tally<polyglue::DataRef> tally) {
+    return {tally.value, tally.visits + 1};
+}
+
 framing::Tally<std::optional<atelier::Point>> atelier::Studio::latest(framing::Tally<std::vector<atelier::Point>> history) {
     if (history.value.empty()) {
         return {std::nullopt, history.visits};

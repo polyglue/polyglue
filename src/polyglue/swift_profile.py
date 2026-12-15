@@ -266,6 +266,9 @@ def swift_argument_word(native_type: NativeType) -> str:
     if native_type.value_kind:
         return "String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Data"
 
+    if native_type.buffer:
+        return "DataRef"
+
     if native_type.record or native_type.nominal or native_type.interface:
         return native_type.cpp_name
 

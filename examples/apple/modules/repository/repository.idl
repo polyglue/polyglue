@@ -31,6 +31,8 @@ interface Users +cpp {
     latest(history: Tally<list<Account>>): Tally<optional<Account>>;
     /// Returns a clock with one more visit, through an instance over an interface reference.
     relay(tally: Tally<Clock>): Tally<Clock>;
+    /// Returns a shared buffer with one more visit, through an instance over a DataRef.
+    stamp(tally: Tally<DataRef>): Tally<DataRef>;
     /// Returns a C++ stopwatch.
     stopwatch(): Stopwatch;
     /// Returns the elapsed time of a clock that is a stopwatch, or -1 for any other clock.
