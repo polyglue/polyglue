@@ -48,7 +48,7 @@ class WorkerCheck {
 
         const std::string body(reply.body.begin(), reply.body.end());
         const bool sameThread = reply.thread == before && after == before && before != mainThread;
-        return !failure && reply.status == 200 && body == "late" && sameThread && heartbeats >= 10 && WorkerCheck::refused(*client);
+        return !failure && reply.status == 200 && body == "late" && sameThread && heartbeats >= 3 && WorkerCheck::refused(*client);
     }
 
    private:

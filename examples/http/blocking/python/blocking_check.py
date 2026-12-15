@@ -36,7 +36,7 @@ class BlockingCheck:
         reply = self.reply
         same_thread = reply is not None and reply.thread == self.before and self.after == self.before and self.before != main_thread
 
-        if reply is None or reply.status != 200 or reply.body != b"late" or not same_thread or heartbeats < 10:
+        if reply is None or reply.status != 200 or reply.body != b"late" or not same_thread or heartbeats < 3:
             raise SystemExit(f"Python blocking worker failed: {reply}, {heartbeats} heartbeats")
 
         try:

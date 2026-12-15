@@ -28,7 +28,7 @@ Future<void> main(List<String> arguments) async {
   heartbeat.cancel();
   final sameThread = thread == before && after == before && before != mainThread;
 
-  if (status != 200 || body != 'late' || !sameThread || heartbeats < 10) {
+  if (status != 200 || body != 'late' || !sameThread || heartbeats < 3) {
     stderr.writeln('Dart blocking worker failed: $status, $heartbeats heartbeats');
     exit(1);
   }

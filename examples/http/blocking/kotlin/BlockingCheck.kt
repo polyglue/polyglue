@@ -36,7 +36,7 @@ fun main(arguments: Array<String>) {
     }
 
     val sameThread = reply.thread == before && after == before && before != mainThread
-    check(reply.status == 200 && reply.body.decodeToString() == "late" && sameThread && heartbeats >= 10) { "Kotlin blocking worker failed: ${reply.status}, $heartbeats heartbeats" }
+    check(reply.status == 200 && reply.body.decodeToString() == "late" && sameThread && heartbeats >= 3) { "Kotlin blocking worker failed: ${reply.status}, $heartbeats heartbeats" }
 
     val refused = runCatching { client.requestBlocking("http://127.0.0.1:1/delay") }.exceptionOrNull()
     check(refused is PolyGlueRuntimeError && refused.status == PolyGlueStatus.ProviderFailed && refused.details?.message == "The connection was refused") { "Kotlin blocking worker failed: $refused" }

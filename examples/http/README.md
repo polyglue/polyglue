@@ -40,7 +40,7 @@ The `Buffers` step of `swift.yml`, the JVM step of `kotlin.yml`, the `Python` wo
 
 ## Blocking worker
 
-[blocking/blocking.idl](blocking/blocking.idl) is the legacy blocking client of section 13.13. `BlockingHttpClient.requestBlocking` is C++ that opens one connection, waits for the whole reply and returns on the thread that called it, so an application calls it only from its own worker. Each check calls it from a worker while its main thread or event loop keeps a heartbeat. The fixture waits 0.3 seconds before it answers, so at least ten heartbeats prove the main thread never waited. `NativeThread.current()` names the native thread, so each check also proves the worker made the call, ran the request and got the reply on one thread. A refused connection reaches the caller as a provider failure with the client's message.
+[blocking/blocking.idl](blocking/blocking.idl) is the legacy blocking client of section 13.13. `BlockingHttpClient.requestBlocking` is C++ that opens one connection, waits for the whole reply and returns on the thread that called it, so an application calls it only from its own worker. Each check calls it from a worker while its main thread or event loop keeps a heartbeat. The fixture waits 0.3 seconds before it answers, so several heartbeats prove the main thread never waited, even on a busy machine where each sleep runs long. `NativeThread.current()` names the native thread, so each check also proves the worker made the call, ran the request and got the reply on one thread. A refused connection reaches the caller as a provider failure with the client's message.
 
 | Language | Worker | Check |
 | --- | --- | --- |

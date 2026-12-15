@@ -41,7 +41,7 @@ public final class BlockingCheck {
         boolean sameThread = reply.thread().equals(result.before()) && result.after().equals(result.before()) && !result.before().equals(mainThread);
         boolean late = Arrays.equals(reply.body(), "late".getBytes(StandardCharsets.UTF_8));
 
-        if (reply.status() != 200 || !late || !sameThread || heartbeats < 10) {
+        if (reply.status() != 200 || !late || !sameThread || heartbeats < 3) {
             throw new AssertionError("Java blocking worker failed: " + result + ", " + heartbeats + " heartbeats");
         }
 

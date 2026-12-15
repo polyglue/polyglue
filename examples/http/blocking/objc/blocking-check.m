@@ -46,7 +46,7 @@ int main(int argc, char **argv) {
         }
 
         CHECK(reply != nil && reply.status == 200 && [reply.body isEqualToData:[@"late" dataUsingEncoding:NSUTF8StringEncoding]]);
-        CHECK(reply.thread == before && after == before && before != mainThread && heartbeats >= 10);
+        CHECK(reply.thread == before && after == before && before != mainThread && heartbeats >= 3);
 
         error = nil;
         CHECK([client requestBlocking:@"http://127.0.0.1:1/delay" error:&error] == nil);

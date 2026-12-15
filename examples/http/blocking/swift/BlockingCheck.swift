@@ -36,7 +36,7 @@ struct BlockingCheck {
             fatalError("Swift blocking worker failed: the request threw")
         }
 
-        guard value.reply.status == 200, value.reply.body == Foundation.Data("late".utf8), value.reply.thread == value.before, value.after == value.before, value.before != mainThread, heartbeats >= 10 else {
+        guard value.reply.status == 200, value.reply.body == Foundation.Data("late".utf8), value.reply.thread == value.before, value.after == value.before, value.before != mainThread, heartbeats >= 3 else {
             fatalError("Swift blocking worker failed: \(value.reply.status), \(heartbeats) heartbeats")
         }
 

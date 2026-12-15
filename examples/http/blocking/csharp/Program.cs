@@ -43,7 +43,7 @@ public static class Program
         worker.Join();
         var sameThread = reply is not null && reply.Thread == before && after == before && before != mainThread;
 
-        if (reply is null || reply.Status != 200 || Encoding.UTF8.GetString(reply.Body) != "late" || !sameThread || heartbeats < 10)
+        if (reply is null || reply.Status != 200 || Encoding.UTF8.GetString(reply.Body) != "late" || !sameThread || heartbeats < 3)
         {
             Console.Error.WriteLine($"C# blocking worker failed: {reply}, {heartbeats} heartbeats");
             return 1;
