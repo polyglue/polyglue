@@ -3725,9 +3725,9 @@ Section 16 defines an HTTP sample whose provider uses a real platform transport.
 
 #### Acceptance criteria
 
-- [ ] Providers in each runtime use a real nonblocking transport.
+- [x] Providers in each runtime use a real nonblocking transport: URLSession in Swift, NSURLSession in Objective-C, `java.net.http.HttpClient` in Kotlin and Java, `dart:io` in Dart, `fetch` in JS/TS, `HttpClient` in C# and asyncio streams in Python, each driven through the fixture cases by the C++ `TransportFixture`.
 - [x] A local server covers delay, partial chunks, repeated headers, empty versus absent body and disconnect.
-- [ ] A separate live job reports network failure separately.
+- [x] A separate live job reports network failure separately. The `HTTP live` workflow got status 200 from `http://httpbin.org/get` on `e5474862` (run 49495825518).
 
 #### Attachments
 

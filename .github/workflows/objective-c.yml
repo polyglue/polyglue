@@ -102,6 +102,15 @@ jobs:
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_BLOCKING_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           uv run --locked python examples/http/run-check.py "$work/native/objc-check" | grep -F "Objective-C blocking worker passed"
+      - name: HTTP transport
+        run: |
+          work="$PWD/build/objc-transport"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target objc --config examples/http/transport/module.yaml --output "$work/objc"
+          uv run --locked polyglue generate --target cpp --config examples/http/transport/module.yaml --output "$work/cpp"
+          cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_TRANSPORT_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          uv run --locked python examples/http/run-check.py "$work/native/objc-check" | grep -F "Objective-C HTTP transport passed"
       - name: Results, lists and constants
         run: |
           work="$PWD/build/objc-catalog"

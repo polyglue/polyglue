@@ -26,15 +26,17 @@ A Swift caller in [swift/HttpCheck.swift](swift/HttpCheck.swift) awaits the same
 | Language | Transport | Check |
 | --- | --- | --- |
 | Swift | `URLSession` | [swift/TransportCheck.swift](transport/swift/TransportCheck.swift) |
+| Objective-C | `NSURLSession` with a completion block | [objc/transport-check.m](transport/objc/transport-check.m) |
 | Kotlin | `java.net.http.HttpClient` with `await` | [kotlin/TransportCheck.kt](transport/kotlin/TransportCheck.kt) |
 | Java | `java.net.http.HttpClient` with `CompletableFuture` | [java/polyglue/example/TransportCheck.java](transport/java/polyglue/example/TransportCheck.java) |
 | Dart | `dart:io` `HttpClient` | [dart/transport_check.dart](transport/dart/transport_check.dart) |
 | JS/TS | `fetch` in Node | [javascript/transport-check.mjs](transport/javascript/transport-check.mjs) |
 | C# | `HttpClient` | [csharp/Program.cs](transport/csharp/Program.cs) |
+| Python | `asyncio` streams with `async def` | [python/transport_check.py](transport/python/transport_check.py) |
 
-`TransportFixture.verify` is a C++ coroutine in [cpp/transport-scenarios.hpp](transport/cpp/transport-scenarios.hpp). It awaits a plain response, a chunked body split across writes, a 404, a body sent and echoed back and a disconnect in the middle of the body, which must fail. Then it starts eight requests that each wait 0.3 seconds at the server, and requires all of them within 1.5 seconds, where one after another they would take 2.4. It never blocks the thread that called it, so the Dart and JavaScript transports, which complete on that thread's own event loop, run too. Python and Objective-C have no async implementations yet, so they have no transport.
+`TransportFixture.verify` is a C++ coroutine in [cpp/transport-scenarios.hpp](transport/cpp/transport-scenarios.hpp). It awaits a plain response, a chunked body split across writes, a 404, a body sent and echoed back and a disconnect in the middle of the body, which must fail. Then it starts eight requests that each wait 0.3 seconds at the server, and requires all of them within 1.5 seconds, where one after another they would take 2.4. It never blocks the thread that called it, so the Dart, JavaScript and Python transports, which complete on that thread's own event loop, run too.
 
-The `Buffers` step of `swift.yml`, the JVM step of `kotlin.yml` and the `HTTP transport` steps of `java.yml`, `dart.yml`, `wasm.yml` and `csharp.yml` run the checks with `run-check.py`, which starts the fixture server and passes its port as the last argument.
+The `Buffers` step of `swift.yml`, the JVM step of `kotlin.yml`, the `Python` workflow and the `HTTP transport` steps of `objective-c.yml`, `java.yml`, `dart.yml`, `wasm.yml` and `csharp.yml` run the checks with `run-check.py`, which starts the fixture server and passes its port as the last argument.
 
 ## Blocking worker
 

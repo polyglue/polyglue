@@ -4093,6 +4093,8 @@ sequenceDiagram
 
 **Tests.** The request runs native to managed, managed to native, platform to Dart and JS/WASM in both directions where supported, against a local server that delays, sends partial chunks, repeated headers, empty bodies and error statuses, and disconnects at known barriers. A UI or event-loop heartbeat progresses while a request is pending, and executor identity is asserted at provider entry, completion and cleanup. Worker saturation, cancellation during a running worker, detach during I/O, late responses and duplicate completion leave no stale callback, unbounded queue, deadlock or retained owner. The cases are listed in section 17.
 
+Status: `examples/http` has a C++ HTTP/1.1 client on one I/O thread with chunked and length bodies, deadlines and cancellation, a C caller and a local fixture server, and the on-demand `HTTP live` workflow sends a GET to `http://httpbin.org/get` and reports a network failure apart from the local checks. `examples/http/transport` turns the roles around: `HttpTransport` is implemented over URLSession in Swift, NSURLSession in Objective-C, `java.net.http.HttpClient` in Kotlin and Java, `dart:io` in Dart, `fetch` in JS/TS, `HttpClient` in C# and asyncio streams in Python, and a C++ coroutine drives the fixture cases through each one. The transports speak plain HTTP without TLS.
+
 ### 16.3 Camera and grayscale
 
 ```text
