@@ -122,6 +122,10 @@ class Downloader final : public transfers::Downloader::Provider {
 
     int64_t settle(int64_t total, transfers::Issue issue) override { return issue(total)->total(); }
 
+    transfers::Progress pacer(int64_t step) override {
+        return [step](int64_t done, int64_t total) { return done + step <= total; };
+    }
+
    private:
     transfers::Progress kept;
     transfers::Progress escaped;
@@ -170,6 +174,11 @@ class CallbackChecks {
         // clang-format on
         CHECK(audited->total() == 5);
         CHECK(downloader->settle(7, [](int64_t total) { return std::make_shared<Receipt>(total * 2); }) == 14);
+
+        // A returned callback belongs to the caller, so it works after the call and after a copy.
+        const auto pace = downloader->pacer(2);
+        const auto copied = pace;
+        CHECK(pace(1, 3) && !copied(2, 3));
 
         try {
             (void)downloader->run(1, nullptr);

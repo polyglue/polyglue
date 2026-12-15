@@ -1191,6 +1191,28 @@ static polyglue_status POLYGLUE_CALL transfers_check_inspect(void* cookie, polyg
 }
 ```
 
+An operation can return a callback. The caller owns the token it receives, may call it with `transfers_progress_invoke` as long as it likes, and releases it with `polyglue_provider_release`.
+
+📄 **IDL · Describe a Downloader That Returns a Pacer**
+
+```idl
+callback Progress(done: int64, total: int64): bool;
+
+interface Downloader {
+    pacer(step: int64): Progress;
+}
+```
+
+🇨 **C · Call the Returned Pacer and Release It**
+
+```c
+polyglue_token pacer = {0};
+uint8_t goesOn = 0;
+transfers_downloader_pacer(downloader, 2, &pacer, NULL);
+transfers_progress_invoke(pacer, 1, 3, &goesOn, NULL);
+polyglue_provider_release(pacer);
+```
+
 ### Streams
 
 An operation can return `Stream<T>`, a sequence of items that arrive over time. The provider creates the stream, returns the source and keeps the producer.

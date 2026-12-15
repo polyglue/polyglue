@@ -30,4 +30,6 @@ interface Downloader {
     audit(total: int64, inspect: Inspect): bool;
     /// Asks the issue callback for a receipt and reads its total.
     settle(total: int64, issue: Issue): int64;
+    /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    pacer(step: int64): Progress;
 }

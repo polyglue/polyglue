@@ -780,6 +780,33 @@ const auto audited = downloader->audit(5, [](std::shared_ptr<transfers::Receipt>
 const auto settled = downloader->settle(7, [](int64_t total) { return std::make_shared<Receipt>(total * 2); });
 ```
 
+An operation can return a callback. The caller owns it, so it works after the call and in every copy.
+
+📄 **IDL · Describe a Downloader That Returns a Pacer**
+
+```idl
+callback Progress(done: int64, total: int64): bool;
+
+interface Downloader {
+    pacer(step: int64): Progress;
+}
+```
+
+🟦 **C++ · Return a Pacer**
+
+```cpp
+transfers::Progress pacer(int64_t step) override {
+    return [step](int64_t done, int64_t total) { return done + step <= total; };
+}
+```
+
+🟦 **C++ · Call the Returned Pacer Later**
+
+```cpp
+const auto pace = downloader->pacer(2);
+const auto goesOn = pace(1, 3);
+```
+
 ### Streams
 
 📄 **IDL · Describe a Sensor That Streams Readings**
