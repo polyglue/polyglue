@@ -12,11 +12,45 @@
 #include <polyglue/dart-attachment.hpp>
 #include <polyglue/dart-creators.hpp>
 #include <polyglue/dart-job.hpp>
+#include <polyglue/dart-releaser.hpp>
 #include <polyglue/data-lease.hpp>
 #include <system_error>
 #include <thread>
 
 namespace dart = polyglue::dart;
+
+namespace polyglue::dart {
+
+// The releases of the references Dart finalizers drop, which the releaser thread runs. Each frees the token storage Dart allocated.
+class Finalized {
+   public:
+    static void owner(void* token) noexcept {
+        (void)polyglue_provider_release(*static_cast<abi::Token*>(token));
+        std::free(token);
+    }
+
+    static void stream(void* token) noexcept {
+        (void)polyglue_stream_release(*static_cast<abi::Token*>(token));
+        std::free(token);
+    }
+
+    static void cancelSource(void* source) noexcept {
+        (void)polyglue_cancel_source_release(*static_cast<abi::Token*>(source));
+        std::free(source);
+    }
+
+    static void cancelToken(void* token) noexcept {
+        (void)polyglue_cancel_token_release(*static_cast<abi::Token*>(token));
+        std::free(token);
+    }
+
+    static void data(void* owner) noexcept {
+        (void)polyglue_data_release(*static_cast<abi::Token*>(owner));
+        std::free(owner);
+    }
+};
+
+}  // namespace polyglue::dart
 
 extern "C" POLYGLUE_DART_EXPORT std::uint32_t POLYGLUE_CALL polyglue_dart_abi() {
     return 6;
@@ -113,11 +147,9 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_prov
     return owner == nullptr ? polyglue::Status::InvalidArgument : polyglue_provider_release(*owner);
 }
 
-// A NativeFinalizer calls this when the collector drops a Dart reference that was never released. It runs during garbage collection or isolate shutdown, without the isolate, so it only releases the owner and frees its token. Nothing can receive the status there, and a Dart implementation the owner kept alive is only notified through its isolate's port.
+// A NativeFinalizer calls this when the collector drops a Dart reference that was never released. It runs during garbage collection or isolate shutdown, where releasing the owner could run destructors that reach Dart, so the releaser thread releases it and frees its token. Nothing can receive the status there.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_owner_finalize(void* token) {
-    auto* owner = static_cast<polyglue::abi::Token*>(token);
-    (void)polyglue_provider_release(*owner);
-    std::free(token);
+    dart::Releaser::defer(dart::Finalized::owner, token);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_provider_retain(const polyglue_token* borrowed, polyglue_token* retained) {
@@ -262,10 +294,9 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stre
     return producer == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_end(*producer, status);
 }
 
-// A NativeFinalizer calls this when the collector drops a stream that Dart never listened to, so its producer stops. It runs without the isolate, so it only releases the source and frees its token.
+// A NativeFinalizer calls this when the collector drops a stream that Dart never listened to, so its producer stops. The releaser thread releases the source and frees its token.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_stream_finalize(void* token) {
-    (void)polyglue_stream_release(*static_cast<polyglue::abi::Token*>(token));
-    std::free(token);
+    dart::Releaser::defer(dart::Finalized::stream, token);
 }
 
 // A cancellation source belongs to the process runtime, so Dart creates one without a context of its own.
@@ -293,8 +324,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_canc
 
 // A NativeFinalizer calls this when the collector drops a source Dart never released. Releasing a source never cancels it.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_cancel_source_finalize(void* source) {
-    (void)polyglue_cancel_source_release(*static_cast<polyglue::abi::Token*>(source));
-    std::free(source);
+    dart::Releaser::defer(dart::Finalized::cancelSource, source);
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_token_requested(const polyglue_token* token, std::uint8_t* requested) {
@@ -307,8 +337,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_canc
 
 // A NativeFinalizer calls this when the collector drops a token Dart never released.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_cancel_token_finalize(void* token) {
-    (void)polyglue_cancel_token_release(*static_cast<polyglue::abi::Token*>(token));
-    std::free(token);
+    dart::Releaser::defer(dart::Finalized::cancelToken, token);
 }
 
 // Shared buffers belong to the process runtime, so Dart allocates and copies them without a context of its own.
@@ -398,8 +427,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_data
 
 // A NativeFinalizer calls this when the collector drops a buffer reference Dart never released.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_data_finalize(void* owner) {
-    (void)polyglue_data_release(*static_cast<polyglue::abi::Token*>(owner));
-    std::free(owner);
+    dart::Releaser::defer(dart::Finalized::data, owner);
 }
 
 namespace polyglue::dart {
