@@ -137,38 +137,28 @@ internal object {{ profile.binding(interface) }} {
     }
 
     internal fun set(implementation: {{ interface.cpp_name }}{% if interface.has_async %}, scope: kotlinx.coroutines.CoroutineScope{% endif %}) {
-{% if interface.has_async %}
-        polyglue.support.ServiceRegistry.setProvider({ context -> bind(implementation, context, scope) }) { owner -> nativeSet(owner) }
-{% else %}
         // The slot keeps what a call would lend: the provider of a proxy, or the implementation bound as the most derived interface it implements.
-        polyglue.support.ServiceRegistry.setProvider({ context -> if (implementation is polyglue.support.PolyGlueReference) polyglue.support.PolyGlueProvider.retain(implementation.owner.borrow(), 0) else provide(implementation, context) }) { owner -> nativeSet(owner) }
-{% endif %}
+        polyglue.support.ServiceRegistry.setProvider({ context -> if (implementation is polyglue.support.PolyGlueReference) polyglue.support.PolyGlueProvider.retain(implementation.owner.borrow(), 0) else provide(implementation, context{% if interface.has_async %}, scope{% endif %}) }) { owner -> nativeSet(owner) }
     }
-{% if not interface.has_async %}
 
     // A Kotlin implementation of a derived interface, of this module or one that imports it, binds as the most derived interface it implements, so its provider advertises every view and a cast in another language finds it.
-    private fun provide(value: {{ interface.cpp_name }}, context: polyglue.support.PolyGlueContext): polyglue.support.PolyGlueProvider {
-{% if interface.ancestors %}
-        val binding = polyglue.support.PolyGlueBinding(context)
-        value.polyglueProvide(binding)
-        return binding.take()
-{% else %}
+    private fun provide(value: {{ interface.cpp_name }}, context: polyglue.support.PolyGlueContext{% if interface.has_async %}, scope: kotlinx.coroutines.CoroutineScope{% endif %}): polyglue.support.PolyGlueProvider {
+{% if not interface.ancestors %}
         if (value !is polyglue.support.PolyGlueInherited) {
-            return bind(value, context)
+            return bind(value, context{% if interface.has_async %}, scope{% endif %})
         }
 
-        val binding = polyglue.support.PolyGlueBinding(context)
+{% endif %}
+        val binding = polyglue.support.PolyGlueBinding(context{% if interface.has_async %}, scope{% endif %})
         value.polyglueProvide(binding)
         return binding.take()
-{% endif %}
     }
 {% if interface.ancestors %}
 
-    // The default of {{ interface.cpp_name }}.polyglueProvide binds the implementation as {{ interface.cpp_name }}.
+    // The default of {{ interface.cpp_name }}.polyglueProvide binds the implementation as {{ interface.cpp_name }}.{% if interface.has_async %} Its async operations run in the scope of the service set that stores it, or on the default dispatcher when it crosses as an argument or a result.{% endif +%}
     internal fun provide(value: {{ interface.cpp_name }}, binding: polyglue.support.PolyGlueBinding) {
-        binding.provider = bind(value, binding.context)
+        binding.provider = bind(value, binding.context{% if interface.has_async %}, binding.scope as? kotlinx.coroutines.CoroutineScope ?: kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %})
     }
-{% endif %}
 {% endif %}
 {% if interface.implementation %}
 
@@ -201,7 +191,7 @@ internal object {{ profile.binding(interface) }} {
         }
 
 {% if implementable %}
-        return {{ "bind" if interface.has_async else "provide" }}(value, polyglue.support.ServiceRegistry.context{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %}).transfer()
+        return provide(value, polyglue.support.ServiceRegistry.context{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %}).transfer()
 {% else %}
         throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)
 {% endif %}
@@ -215,7 +205,7 @@ internal object {{ profile.binding(interface) }} {
         }
 
 {% if implementable %}
-        val provider = {{ "bind" if interface.has_async else "provide" }}(value, polyglue.support.ServiceRegistry.context{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %})
+        val provider = provide(value, polyglue.support.ServiceRegistry.context{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %})
         exchange.lent.add(provider)
         return provider.borrow()
 {% else %}

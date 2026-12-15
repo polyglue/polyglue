@@ -116,6 +116,22 @@ interface Walker +kotlin {
     place(spot: Spot): Spot;
 }
 
+/// Feeds the animals. C++ or Kotlin implements it, and feeding finishes later.
+interface Feeder +cpp +kotlin {
+    async feed(grams: int32): int32;
+}
+
+/// A feeder for the night shift, which also lights a lamp and reports its shift.
+interface NightFeeder : Feeder +cpp +kotlin {
+    async lamp(): string;
+    shift(): int32;
+}
+
+/// A bird house that is also a resident, whose birds sing later.
+interface Aviary : Resident +cpp +kotlin {
+    async sing(): string;
+}
+
 interface Shelter +cpp {
     static create(): Shelter;
     static alive(): int32;
@@ -123,6 +139,12 @@ interface Shelter +cpp {
     describe(animal: Animal): string;
     admit(name: string, dog: bool): Resident;
     isDog(resident: Resident): bool;
+    /// Answers whether a feeder is a night feeder, which a Kotlin night feeder passed as a feeder is.
+    isNightFeeder(feeder: Feeder): bool;
+    /// A C++ night feeder, which Kotlin also calls through the feeder it inherits.
+    nightFeeder(): NightFeeder;
+    /// Answers whether a resident is an aviary.
+    isAviary(resident: Resident): bool;
     visits(count: int32): VisitPage;
     tally(names: Page<string>): int32;
     reverse(agenda: Agenda): Agenda;

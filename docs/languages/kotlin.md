@@ -706,6 +706,46 @@ ServiceRegistry.set(Scale::class, KotlinTareScale())
 val tare = TareScale.cast(ServiceRegistry.get(Scale::class))?.tare()
 ```
 
+#### Inherit an Interface with Async Operations
+
+An interface that inherits an async operation is async too, and its base may be async or synchronous.
+
+📄 **IDL · Describe a Night Feeder That Is Also a Feeder**
+
+```idl
+interface Feeder +cpp +kotlin {
+    async feed(grams: int32): int32;
+}
+
+interface NightFeeder : Feeder +cpp +kotlin {
+    async lamp(): string;
+    shift(): int32;
+}
+```
+
+🤖 **Kotlin · Implement a Night Feeder**
+
+```kotlin
+internal class KotlinNightFeeder : NightFeeder {
+    override suspend fun feed(grams: Int): Int = grams * 3
+
+    override suspend fun lamp(): String = "lit"
+
+    override fun shift(): Int = 2
+}
+```
+
+🤖 **Kotlin · Store a Night Feeder as the Feeder and Cast It Back**
+
+```kotlin
+ServiceRegistry.set(Feeder::class, KotlinNightFeeder(), CoroutineScope(Dispatchers.Default))
+val feeder = ServiceRegistry.get(Feeder::class)
+val grams = feeder.feed(4)
+val lamp = NightFeeder.cast(feeder)?.lamp()
+```
+
+The stored night feeder runs its async operations in the scope the service set gives. A night feeder stored in the slot of a synchronous base, or passed as an argument, runs them on `Dispatchers.Default`. [FeederChecks.kt](../../examples/shelter/app/FeederChecks.kt) also checks a C++ night feeder and an `Aviary` that inherits the synchronous `Resident`.
+
 ### Generic records
 
 Each concrete instance of a generic record is its own Kotlin class, named after it like the C name, such as `PageVisit` for `Page<Visit>` and `PageString` for `Page<string>`. A `specialize Page<Visit> as VisitPage;` adds `typealias VisitPage = PageVisit`. An importing module uses the instances its dependency owns, and it can create its own instances of the dependency's generic record, such as `TallyPortion` for `Tally<Portion>`.
@@ -866,7 +906,7 @@ val developed = clinic.develop(PolyGlueData.copyOf(byteArrayOf(1, 2, 3)))
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list
-- Lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations, and overloads of an inherited operation
+- Lists of interfaces in async operations, interfaces inside the values of async operations, and overloads of an inherited operation
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
 - `WeakRef` and `private` declarations
 

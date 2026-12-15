@@ -398,7 +398,20 @@ static ::polyglue::Status {{ ("write_" ~ list.c_name) | camel }}(const {{ (list.
 {% set offset = (interface.operations | length) + (interface.ancestors[:loop.index0] | map(attribute="operations") | map("length") | sum) %}
 {% for operation in ancestor.operations %}
 // An inherited operation reaches the Kotlin implementation of {{ interface.cpp_name }} through its own index after the operations the interface declares.
+{% if operation.async_contract %}
+{% set fields = profile.layout.fields(operation.arguments) %}
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+{% set input_refs = input_width if input_slots else 0 %}
+{% set output_refs = output_width if output_slots else 0 %}
+{% with operation_index=offset + loop.index0, inherited_by=interface.c_name %}
+{% include "kotlin/async-provider.cpp.jinja" %}
+{% endwith %}
+{% else %}
 {{ provide(operation, ("provide_" ~ interface.c_name ~ "_" ~ operation.function) | camel, offset + loop.index0, ancestor.identity ~ "." ~ operation.logical_name) }}
+{% endif %}
 
 {% endfor %}
 {% endfor %}
@@ -417,7 +430,20 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_jvm_tabl
 {% for ancestor in profile.foreign_ancestors(plan) %}
 {% for operation in ancestor.operations %}
 // A derived proxy of this module calls an operation it inherits from another module through this module's glue.
+{% if operation.async_contract %}
+{% set fields = profile.layout.fields(operation.arguments) %}
+{% set input_width = profile.layout.field_width(operation.arguments) %}
+{% set output_width = profile.layout.width(operation.result) %}
+{% set output_slots = profile.layout.byte_slots(operation.result) %}
+{% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
+{% set input_refs = input_width if input_slots else 0 %}
+{% set output_refs = output_width if output_slots else 0 %}
+{% with interface=ancestor %}
+{% include "kotlin/async-consumer.cpp.jinja" %}
+{% endwith %}
+{% else %}
 {{ consume(operation, true) }}
+{% endif %}
 
 {% endfor %}
 {% endfor %}
@@ -474,10 +500,10 @@ extern "C" JNIEXPORT void JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
     }
 
     switch (operation) {
-{% for operation in interface.operations %}
+{% for operation in profile.operations(interface) %}
 {% if operation.async_contract %}
         case {{ loop.index0 }}:
-            JniBridge::finish_{{ operation.function }}(env, completion, static_cast<::polyglue::Status>(status), result, resultBytes);
+            JniBridge::finish_{{ "" if operation in interface.operations else interface.c_name ~ "_" }}{{ operation.function }}(env, completion, static_cast<::polyglue::Status>(status), result, resultBytes);
             break;
 {% endif %}
 {% endfor %}
@@ -502,7 +528,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_{{ profile.jni_bindin
     }
 
     switch (operation) {
-{% for operation in interface.operations %}
+{% for operation in profile.operations(interface) %}
 {% if operation.async_contract %}
         case {{ loop.index0 }}:
             return polyglue::jni::Values::statusWord(JniBridge::start_{{ operation.function }}(env, control, provider, token, arguments, argumentBytes, consumer));

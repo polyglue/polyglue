@@ -70,6 +70,7 @@ internal object ShelterChecks {
         verifyFactories()
         verifyGroomer()
         verifyKennel()
+        FeederChecks.verify()
     }
 
     // Nothing sets the groomer. The first C++ call through its slot creates the Kotlin class the IDL names, once, and a cleared slot stays empty.

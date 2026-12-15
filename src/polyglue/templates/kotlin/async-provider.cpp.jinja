@@ -1,4 +1,6 @@
-static ::polyglue::abi::Status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
+{# An operation a derived interface inherits gets its own entry and finish, which reach the derived implementation through its own index. #}
+{% set provided_suffix = (inherited_by ~ "_" if inherited_by is defined else "") ~ operation.function %}
+static ::polyglue::abi::Status POLYGLUE_CALL {{ ("provide_" ~ provided_suffix) | camel }}(void* cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
     std::array<jlong, {{ input_width }}> input{};
     std::array<jlong, 0> output{};
     const auto send = [&]([[maybe_unused]] auto& words, [[maybe_unused]] polyglue::jni::ByteArrays& references) noexcept -> ::polyglue::Status {
@@ -9,7 +11,7 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ ("provide_" ~ operation.function
     return provider->call({{ operation_index }}, input, output, {{ input_refs }}, 0, send, receive, &completion, &execution);
 }
 
-static void finish_{{ operation.function }}([[maybe_unused]] JNIEnv* env, ::polyglue::abi::Token completion, ::polyglue::Status status, jlongArray result, jobjectArray resultBytes) noexcept {
+static void finish_{{ provided_suffix }}([[maybe_unused]] JNIEnv* env, ::polyglue::abi::Token completion, ::polyglue::Status status, jlongArray result, jobjectArray resultBytes) noexcept {
     if (status != ::polyglue::Status::Ok) {
         const auto terminal = status <= ::polyglue::Status::MissingBinary && status != ::polyglue::Status::DrainPending && status != ::polyglue::Status::NotReady ? status : ::polyglue::Status::ProviderFailed;
         (void){{ operation.async_prefix }}_fail(completion, terminal);

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "cpp-night-feeder.hpp"
 #include "shelter.hpp"
 
 namespace app::shelter {
@@ -105,6 +106,18 @@ class CppShelter final : public Shelter {
 
     bool isDog(std::shared_ptr<Resident> resident) override {
         return Dog::cast(resident) != nullptr;
+    }
+
+    bool isNightFeeder(std::shared_ptr<Feeder> feeder) override {
+        return NightFeeder::cast(feeder) != nullptr;
+    }
+
+    std::shared_ptr<NightFeeder> nightFeeder() override {
+        return NightFeeder::wrap(std::make_shared<CppNightFeeder>());
+    }
+
+    bool isAviary(std::shared_ptr<Resident> resident) override {
+        return Aviary::cast(resident) != nullptr;
     }
 
     VisitPage visits(int32_t count) override {

@@ -909,7 +909,7 @@ def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph:
     # An interface that inherits an async operation is async itself, so every target gives it the provider shape of an async interface.
     has_async = interface.has_async or any(ancestor.has_async for ancestor in ancestors)
 
-    if ancestors and has_async and target not in REFERENCE_TARGETS:
+    if ancestors and has_async and target not in {*REFERENCE_TARGETS, "kotlin"}:
         raise unsupported(f"Inheritance of interfaces with async operations is not implemented for the {target} target", span)
 
     inherited = [operation for ancestor in ancestors for operation in ancestor.operations]
