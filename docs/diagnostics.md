@@ -23,9 +23,9 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `CONFIG_UNKNOWN_KEY` | error | A configuration key is unknown or not supported here. | Remove the key or check its spelling against the configuration reference. |
 | `CONFIG_VALUE` | error | A setting has a value that is not allowed. | Use one of the values the configuration reference lists for the key. |
 | `CONSTANT_CYCLE` | error | Constants refer to each other in a cycle. | Break the cycle by giving one constant a literal value. |
-| `CSHARP_BRIDGE_LIMIT` | error | A value crossing the C# bridge has too many scalar fields. | Split the record or pass part of it separately. |
+| `CSHARP_BRIDGE_LIMIT` | error | A value crossing the C# bridge has more than 256 scalar fields. | Split the record or pass part of it separately. |
 | `CSHARP_NAME_COLLISION` | error | A generated C# name collides with another type, member or namespace. | Rename the declaration, give it an explicit target name or set targets.csharp.namespace. |
-| `DART_BRIDGE_LIMIT` | error | A value crossing the Dart bridge has too many scalar fields. | Split the record or pass part of it separately. |
+| `DART_BRIDGE_LIMIT` | error | A value crossing the Dart bridge has more than 256 scalar fields. | Split the record or pass part of it separately. |
 | `DART_NAME_COLLISION` | error | Two generated Dart names collide. | Rename one declaration or give it an explicit target name. |
 | `DART_SUPPORT` | error | The Dart dependencies of a module use different support packages. | Generate the modules from one project file, which gives them one Dart support package. |
 | `DECLARATION_LIMIT` | error | The sources declare more symbols than the limit allows. | Split the module or raise the documented limit. |
@@ -62,7 +62,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `INVALID_VALUE_REFERENCE` | error | A value reference names something that is not a value. | Reference a constant or an enum member. |
 | `INVALID_WEAK_TARGET` | error | A weak reference points at a type that cannot be weak. | Use WeakRef only with interfaces. |
 | `JAVA_NAME_COLLISION` | error | A generated Java name collides or is a Java keyword. | Rename the declaration or give it a name with @java.name. |
-| `KOTLIN_BRIDGE_LIMIT` | error | A value crossing the Kotlin bridge has too many scalar fields. | Split the record or pass part of it separately. |
+| `KOTLIN_BRIDGE_LIMIT` | error | A value crossing the Kotlin bridge has more than 256 scalar fields. | Split the record or pass part of it separately. |
 | `KOTLIN_NAME_COLLISION` | error | Two generated Kotlin names collide. | Rename one declaration or give it an explicit target name. |
 | `KOTLIN_PARAMETER_LIMIT` | error | An operation has more parameters than the Kotlin bridge allows. | Group parameters into a record. |
 | `KOTLIN_SDK_FLOOR` | error | Dates, timestamps or durations need a higher Android API level. | Set targets.kotlin.min_sdk to 26 or higher, where java.time is available. |
@@ -116,5 +116,5 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `UNKNOWN_IMPLEMENTATION` | error | An interface names an unknown implementation language. | Use +c, +cpp, +swift, +objc, +kotlin, +dart or +js. |
 | `UNKNOWN_MODULE` | error | A module name is not known. | Check the module name and the dependencies. |
 | `UNKNOWN_SYMBOL` | error | A name refers to no declaration. | Check the spelling and the imports. |
-| `WASM_BRIDGE_LIMIT` | error | A value crossing the WASM bridge has too many scalar fields. | Split the record or pass part of it separately. |
+| `WASM_BRIDGE_LIMIT` | error | A value crossing the WASM bridge has more than 256 scalar fields. | Split the record or pass part of it separately. |
 | `WASM_NAME_COLLISION` | error | Two generated JS names collide. | Rename one declaration or give it an explicit target name. |

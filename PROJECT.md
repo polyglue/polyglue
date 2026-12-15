@@ -1270,8 +1270,11 @@ targets:                        # Declared targets and their settings (section 6
   kotlin:
     package: com.app.repository.kotlin  # Default in section 6.4.
     model_source: java          # Default: java when java is declared, otherwise kotlin.
+    min_sdk: 26                 # Default: 26.
   dart:
     package: app_repository     # Default in section 6.4.
+    integer_profile: portable   # Default: portable.
+    web: false                  # Default: false.
   flutter:
     package: app_repository_flutter
   python:
@@ -1311,7 +1314,7 @@ targets:
 | `excludes` | `[]` | Accepted |
 | `dependencies.<alias>.path` | No default, required per entry | Accepted |
 | `dependencies.<alias>.version` | No constraint | Accepted |
-| `targets.<id>` presence | No declared targets | Accepted for `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart` and `wasm`. Other target blocks planned |
+| `targets.<id>` presence | No declared targets | Accepted for `c`, `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `wasm`, `python` and `csharp`. `flutter`, `javascript` and `typescript` blocks are planned |
 | `targets.<id>.output` | `generated/<target>` relative to the manifest. Plain directory names inside the module directory only. The CLI `--output` overrides it | Accepted |
 | `targets.c.prefix` | The module segments in snake_case, joined by `_`. It prefixes every C ABI symbol, so it applies to every target of the module. `polyglue` and every prefix that starts with `polyglue_` are reserved for the support library | Accepted |
 | `targets.c.include_prefix`, `targets.cpp.include_prefix` | Files at the output root | Accepted. Publishes `include/<prefix>/<module>.h` and `.hpp` umbrella headers |
@@ -1324,8 +1327,13 @@ targets:
 | `targets.swift.model_source` | `objc` when `objc` is also declared, otherwise `swift` | Planned |
 | `targets.java.package` | The module segments in snake_case, joined by `.` | Accepted |
 | `targets.kotlin.package` | The module segments in snake_case, joined by `.`. When Java is also declared, the Java package plus `.kotlin` (section 9.5) | Accepted, including the paired default |
+| `targets.kotlin.min_sdk` | `26` | Accepted. At least 21 |
 | `targets.kotlin.model_source` | `java` when `java` is also declared, otherwise `kotlin` | Planned |
 | `targets.dart.package` | The module segments in snake_case, joined by `_` | Accepted |
+| `targets.dart.integer_profile` | `portable`, which maps `int64` and `uint64` to `BigInt` | Accepted. `native` maps `int64` to `int` for a native-only package (section 5.6) |
+| `targets.dart.web` | `false` | Accepted. `true` also generates Dart Web over the JavaScript bundle |
+| `targets.dart.implementations` | None | Accepted. A Dart library inside the `lib` folder of a package, relative to the module YAML |
+| `targets.wasm.implementations` | None | Accepted. An ESM package name or relative path, resolved from the generated JavaScript |
 | `targets.flutter.package` | Dart package name plus `_flutter` | Planned |
 | `targets.python.package` | Module name in snake_case | Accepted |
 | `targets.csharp.namespace` | Module name in PascalCase | Accepted. `targets.csharp.assembly` is planned |
@@ -1353,8 +1361,8 @@ There are no global, workspace or library defaults layers. A project YAML only l
 - Shorthand is normalized before merging. `methods: camelCase` means `methods: {case: camelCase}`.
 - Mappings merge recursively. Scalars and lists replace the inherited value. Missing values inherit. `null` is valid only for nullable options.
 - Unknown keys, conflicting options and invalid types fail. Validation covers every known target block, including targets that are not being generated, so a target filter never hides malformed configuration.
-- Relative paths resolve from the manifest that declares them. Source roots and output roots are distinct. An output path may leave the module directory only when explicitly configured, and generation never writes through traversal or unintended symlinks.
-- The YAML reader requires strict UTF-8 and rejects duplicate keys, non-core tags, alias cycles and unbounded alias expansion before any merge. Current fixed reader limits are 256 KiB per file, nesting depth 32 and 16384 expanded nodes. The current reader accepts only string scalars, so boolean and integer keys need a reader extension before they are accepted.
+- Relative paths resolve from the manifest that declares them. Source roots and output roots are distinct. A `targets.<id>.output` path is plain directory names inside the module directory, and only the CLI `--output` writes elsewhere. Generation never writes through traversal or unintended symlinks.
+- The YAML reader requires strict UTF-8 and rejects duplicate keys, non-core tags, alias cycles and unbounded alias expansion before any merge. Current fixed reader limits are 256 KiB per file, nesting depth 32 and 16384 expanded nodes. Only YAML 1.2 core spellings are typed: `true`, `false`, `null` and plain decimal integers. Other spellings such as `yes`, `on`, `0x10` and `1_000` fail, so a string that looks like one must be quoted.
 - One schema and one resolution model feed `analyze-sources`, `validate`, `generate`, template lookup and integration files. Each resolved value keeps its origin (built-in, module, target or annotation) for diagnostics. Derived identities are computed once.
 - The schema is machine-readable and lists, for each key, its path, scope, type, allowed values, default or derivation rule, nullability and merge rule. The documentation and the defaults view come from the same definitions as validation. Every default is versioned with the generator, never inferred from the installed environment. There are no environment variable overrides.
 
@@ -1522,7 +1530,7 @@ naming:
   directories: kebab-case
 ```
 
-Status: the current profiles emit a fixed set of files per target, named after the module, for example `shop.h` and `shop.hpp` for the module `shop`. Per-declaration file planning and configurable naming are planned.
+Status: C, C++, Swift, Python and JS/TS emit a fixed set of files per module, named after the module, for example `shop.h` and `shop.hpp` for the module `shop`. Objective-C, Kotlin, Java, Dart and C# emit one file per declaration, such as `objc-timeline-agenda.h`, `HttpReply.kt` and `transport_http_reply.dart`. Per-declaration C and C++ headers and configurable file naming are planned.
 
 Rules for scopes:
 
@@ -2308,6 +2316,7 @@ Malformed or hostile input must fail without uncontrolled recursion, memory use 
 | `compiler.limits.max_specialization_depth` | 128 | One expansion path |
 
 - Values are positive integers, not booleans, floats or coercible strings. Inputs are never silently truncated.
+- Kotlin, Dart, C# and JS/TS move each record, argument list and result across their bridge as call words, at most 256 scalar words each. A wider value fails generation with `KOTLIN_BRIDGE_LIMIT`, `DART_BRIDGE_LIMIT`, `CSHARP_BRIDGE_LIMIT` or `WASM_BRIDGE_LIMIT` at its declaration. This limit is fixed, not a `compiler.limits` key.
 - The project YAML and every module YAML in the invocation may set limits, and each limit takes the smallest declared value, so no manifest can loosen another's limit.
 - Transitive imports, manifest definitions and expansions are counted before allocation. Cycles and duplicate identities are detected independently of numeric limits.
 - Nesting is checked before recursive descent. Diagnostics and error recovery are bounded too.
@@ -2926,7 +2935,7 @@ Async methods and async callbacks share one core operation state machine. Host f
 
 Status: Dart implements async operations. Native code may start one from any thread, the Dart support queues it with its arguments in call words and wakes the isolate through its listener, and the isolate runs the Dart method on its event loop and completes the operation when the `Future` finishes. A caller's cancellation before the isolate starts the method fails it with `CANCELLED` without running Dart, and a running Dart method always finishes. `examples/courier` checks results, records, a synchronous call during the native call, reported and unexpected failures and many queued operations.
 
-Status: Objective-C generates async operations with a completion block as the last argument and `NS_SWIFT_ASYNC_NAME`, so Swift imports them as async functions. The block receives the result or an `NSError` exactly once on a global queue. An Objective-C implementation receives the same block, and a block released without a call fails the operation with `PolyGlueStatusProviderFailed`. Cancelling a call from Objective-C and async operations whose arguments or results are callbacks or values holding interfaces are planned.
+Status: Objective-C generates async operations with a completion block as the last argument and `NS_SWIFT_ASYNC_NAME`, so Swift imports them as async functions. The block receives the result or an `NSError` exactly once on a global queue. An Objective-C implementation receives the same block, and a block released without a call fails the operation with `PolyGlueStatusProviderFailed`. Each async method also has a `start` companion that cancels the call, described with cancellation below and proven by `examples/apple/objc/tasks` and `examples/apple/objc/downloads`. Async operations whose arguments or results are callbacks or values holding interfaces are planned.
 
 Status: JS/TS generates async operations as promises in both directions, and no call blocks the event loop. A JavaScript caller starts the operation, native code publishes its token and signals readiness when it retires the operation's notification, and the promise settles in a microtask after the result is taken. A JavaScript implementation receives the completion and execution with its arguments, is not called when its caller already cancelled, and settles the completion exactly once: a `PolyGlueError` keeps its terminal status, an `AbortError` becomes cancelled and any other failure or a result of the wrong type becomes provider failed. Interfaces passed to an async call stay lent until its promise settles. A declared `CancellationToken` is an `AbortSignal` in both directions: aborting requests cancellation of a native source that the call releases when it settles, an async call starts through the observing entry so a token already cancelled fails before the implementation runs, and a JavaScript implementation receives an `AbortSignal` observed until its call or promise settles. A result of the wrong type from a JavaScript implementation fails it as provider failed. A cancellable-start companion for a promise without a declared token is planned.
 
