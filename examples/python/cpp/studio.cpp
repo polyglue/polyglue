@@ -19,6 +19,7 @@
 #include "cpp-rail.hpp"
 #include "cpp-ruler.hpp"
 #include "cpp-store.hpp"
+#include "cpp-tea-kettle.hpp"
 #include "cpp-studio.hpp"
 
 std::shared_ptr<atelier::Studio> atelier::Studio::create(std::string prefix) {
@@ -494,6 +495,27 @@ std::string atelier::Studio::use(std::shared_ptr<Tool> tool) {
 
 std::string atelier::Studio::useService() {
     return use(polyglue::ServiceRegistry::get<Tool>());
+}
+
+std::shared_ptr<atelier::TeaKettle> atelier::Studio::teaKettle() {
+    return TeaKettle::wrap(std::make_shared<CppTeaKettle>());
+}
+
+std::shared_ptr<atelier::Kettle> atelier::Studio::kettle() {
+    return teaKettle();
+}
+
+bool atelier::Studio::isTeaKettle(std::shared_ptr<Kettle> kettle) {
+    return TeaKettle::cast(kettle) != nullptr;
+}
+
+int32_t atelier::Studio::kettleSpouts() {
+    const auto kettle = TeaKettle::cast(polyglue::ServiceRegistry::get<Kettle>());
+    return kettle == nullptr ? -1 : kettle->spouts();
+}
+
+bool atelier::Studio::isPalette(std::shared_ptr<Tool> tool) {
+    return Palette::cast(tool) != nullptr;
 }
 
 std::shared_ptr<atelier::Darkroom> atelier::Darkroom::create() {

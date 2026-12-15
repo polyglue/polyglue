@@ -530,6 +530,47 @@ async def main() -> None:
     print(await asyncio.to_thread(Studio.mail, "card"))
 ```
 
+### Inherit an Interface with Async Operations
+
+An interface that inherits an async operation is async too, and its base may be async or synchronous.
+
+📄 **IDL · Describe a Tea Kettle That Is Also a Kettle**
+
+```idl
+interface Kettle +cpp +python {
+    async boil(cups: int32): int32;
+}
+
+interface TeaKettle : Kettle +cpp +python {
+    async whistle(): string;
+    spouts(): int32;
+}
+```
+
+🐍 **Python · Implement a Tea Kettle**
+
+```python
+class PythonTeaKettle(TeaKettle):
+    async def boil(self, cups: int) -> int:
+        return cups * 3
+
+    async def whistle(self) -> str:
+        return "lit"
+
+    def spouts(self) -> int:
+        return 2
+```
+
+🐍 **Python · Store a Tea Kettle as the Kettle**
+
+```python
+async def main() -> None:
+    ServiceRegistry.set(Kettle, PythonTeaKettle())
+    print(await ServiceRegistry.get(Kettle).boil(4))
+```
+
+The slot binds the object as a tea kettle, so the boiling it inherits reaches it and C++ casts it down with `TeaKettle::cast`. A C++ tea kettle returned as a kettle is a `TeaKettle` in Python. [check.py](../../examples/python/check.py) also checks a `Palette` that inherits the synchronous `Tool`.
+
 ## Not available yet
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
@@ -539,7 +580,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- Inheriting an interface with async operations, and an operation that overloads an inherited one.
+- An operation that overloads an inherited one.
 
 ## Next steps
 

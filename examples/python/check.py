@@ -41,6 +41,7 @@ from atelier.api import (
     GripSpare,
     Guest,
     Inventory,
+    Kettle,
     Kiln,
     Mood,
     Order,
@@ -71,13 +72,16 @@ from atelier.api import (
     TallyListPoint,
     TallyOptionalPoint,
     TallyPoint,
+    TeaKettle,
     Tool,
     Toolbox,
 )
 from atelier_app import PythonPrinter
 from atelier_courier import PythonCourier
+from atelier_palette import PythonPalette
 from atelier_postman import PythonPostman
 from atelier_potter import PythonPotter
+from atelier_tea_kettle import PythonTeaKettle
 from framing.api import Frame, Hanger, Mat, Score, TallyInt32, Tone
 from polyglue_support.cancellation_source import CancellationSource
 from polyglue_support.data import PolyGlueData
@@ -476,7 +480,27 @@ class AtelierChecks:
         early = Studio.mail("early")
         Check.require(early.startswith(f"{PolyGlueStatus.NOT_READY.value} "), "A named implementation with async operations is not created by a thread without an event loop, and a later call may create it")
         asyncio.run(AtelierChecks.posted())
+        asyncio.run(AtelierChecks.inherited())
         Check.fails(PolyGlueStatus.INVALID_STATE, lambda: ServiceRegistry.set(Courier, PythonCourier()), "An implementation with async operations is set inside a running event loop")
+
+    # Interfaces with async operations inherit: a derived reference runs the async operations it inherits, and a derived Python implementation keeps its view when it crosses or is stored as a base.
+    @staticmethod
+    async def inherited() -> None:
+        kettle = Studio.tea_kettle()
+        Check.require(await kettle.boil(5) == 10 and await kettle.whistle() == "on" and kettle.spouts() == 3, "A C++ tea kettle runs its own and its inherited async operations")
+        received = Studio.kettle()
+        Check.require(isinstance(received, TeaKettle) and isinstance(received, Kettle) and received.spouts() == 3, "A C++ tea kettle returned as a kettle is a TeaKettle")
+        Check.require(Studio.is_tea_kettle(PythonTeaKettle()), "A Python tea kettle passed as a kettle binds as a tea kettle")
+
+        ServiceRegistry.set(Kettle, PythonTeaKettle())
+        Check.require(Studio.kettle_spouts() == 2, "C++ casts the Python tea kettle stored as a kettle")
+        Check.require(await ServiceRegistry.get(Kettle).boil(4) == 12, "The boiling a Python tea kettle inherits reaches it through the kettle slot")
+        ServiceRegistry.clear(Kettle)
+
+        Check.require(Studio.is_palette(PythonPalette()), "A Python palette passed as a tool binds as a palette")
+        ServiceRegistry.set(Tool, PythonPalette())
+        Check.require(Studio.is_palette(ServiceRegistry.get(Tool)), "A Python palette stored as a tool keeps its palette view")
+        ServiceRegistry.clear(Tool)
 
     # The first call through the empty postman slot creates the named Python class and binds it to the event loop of the calling thread, which then runs its coroutines.
     @staticmethod

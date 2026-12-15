@@ -228,6 +228,22 @@ interface Brush : Tool +cpp +python {
     paint(stroke: string): string;
 }
 
+/// A palette is a tool that also mixes paint later, implemented in Python.
+interface Palette : Tool +python {
+    async mix(): string;
+}
+
+/// A kettle boils later. C++ or Python implements it.
+interface Kettle +cpp +python {
+    async boil(cups: int32): int32;
+}
+
+/// A tea kettle, which also whistles later and has spouts.
+interface TeaKettle : Kettle +cpp +python {
+    async whistle(): string;
+    spouts(): int32;
+}
+
 /// A shelf holds tool references, so references cross inside records and optionals.
 record Shelf {
     label: string;
@@ -390,6 +406,16 @@ interface Studio +cpp {
     static hang(hanger: Hanger, title: string): string;
     static weigh(parcel: string): string;
     static useService(): string;
+    /// A C++ tea kettle, which Python also calls through the kettle it inherits.
+    static teaKettle(): TeaKettle;
+    /// The same tea kettle as a kettle, which Python receives as a tea kettle.
+    static kettle(): Kettle;
+    /// Answers whether a kettle is a tea kettle, which a Python tea kettle passed as a kettle is.
+    static isTeaKettle(kettle: Kettle): bool;
+    /// The spouts of the tea kettle in the kettle slot, or -1 for any other kettle.
+    static kettleSpouts(): int32;
+    /// Answers whether a tool is a palette, which a Python palette passed as a tool is.
+    static isPalette(tool: Tool): bool;
     static framed(title: string): string;
     static counted(limit: int32, cancel: bool): int32;
     static measure(page: Page<Point>): int32;
