@@ -1134,7 +1134,7 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 
 ## Not available yet
 
-- `WeakRef<T>` in lists, sets, maps, results, streams and async operations
+- `WeakRef<T>` in lists, sets, maps, results, streams and async operations, including inside a record or variant that crosses a stream or an async operation
 
 ## Next steps
 

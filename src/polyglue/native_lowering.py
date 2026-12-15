@@ -306,9 +306,10 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
             capability = current.holds_capability or any(holds_capability(item) for item in resolved)
             callbacks = current.holds_callbacks or any(holds_callbacks(item) for item in resolved)
+            weak = current.holds_weak or any(holds_weak(item) for item in resolved)
 
-            if (providers, buffers, capability, callbacks) != (current.captures_providers, current.captures_buffers, current.holds_capability, current.holds_callbacks):
-                types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers, holds_capability=capability, holds_callbacks=callbacks)
+            if (providers, buffers, capability, callbacks, weak) != (current.captures_providers, current.captures_buffers, current.holds_capability, current.holds_callbacks, current.holds_weak):
+                types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers, holds_capability=capability, holds_callbacks=callbacks, holds_weak=weak)
                 captures_changed = True
 
     # A list inside a cycle needs only a forward declaration of its element, so the order ignores the edges within a cycle.
@@ -345,7 +346,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             types[identity] = replace(record.type, owned_name=owned_name(record.type.c_name), captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
 
         if any(holds_capability(field.type) for field in fields):
-            types[identity] = replace(types[identity], holds_capability=True, holds_callbacks=any(holds_callbacks(field.type) for field in fields))
+            types[identity] = replace(types[identity], holds_capability=True, holds_callbacks=any(holds_callbacks(field.type) for field in fields), holds_weak=any(holds_weak(field.type) for field in fields))
 
         lowered = NativeRecord(types[identity], fields)
         layouts[record.type.c_name] = lowered
@@ -733,6 +734,11 @@ def holds_callbacks(native_type: NativeType) -> bool:
     return any(item.callback or item.holds_callbacks for item in NativePlan.nested(native_type))
 
 
+# A weak reference at any depth of the type, including the fields of the records it holds.
+def holds_weak(native_type: NativeType) -> bool:
+    return any(item.weak_target is not None or item.holds_weak for item in NativePlan.nested(native_type))
+
+
 # A weak reference crosses directly, inside an optional or as a record field. A collection, result or stream of weak references is not implemented.
 def weak_position(native_type: NativeType, span: SourceSpan) -> bool:
     payload = native_type.optional_payload or native_type
@@ -865,6 +871,10 @@ def lower_interface(
 
         if any(weak) and (target not in WEAK_TARGETS or method.asynchronous):
             raise unsupported("WeakRef currently crosses synchronous operations on the C, C++, Objective-C or Swift target", method.metadata.span)
+
+        # An async call and a stream keep their values after the caller returns, and nothing retains a weak ticket inside a record for them yet.
+        if (method.asynchronous or result.stream_element is not None) and any(holds_weak(item.stream_element or item) for item in (result, *(argument.type for argument in arguments))):
+            raise unsupported("WeakRef inside a record or variant cannot cross an async operation or a stream yet", method.metadata.span)
 
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
 

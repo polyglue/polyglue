@@ -29,6 +29,8 @@ class NativeType:
     holds_capability: bool = False
     # A record that holds a callback at any depth, which a target without async callbacks cannot pass through an async operation.
     holds_callbacks: bool = False
+    # A record that holds a weak reference at any depth. An async operation or stream would keep its weak ticket after the caller released it, so neither takes one yet.
+    holds_weak: bool = False
     record_element: "NativeType | None" = None
     variant: bool = False
     temporal: str = ""
