@@ -6,9 +6,9 @@ import 'dart:isolate';
 import 'package:blocking/blocking.dart';
 
 /// Calls the blocking client from a worker isolate with its own client while a timer keeps a heartbeat on the main isolate's event loop. The fixture delays its reply by 0.3 seconds, so the heartbeat proves the event loop never waited on the request.
+/// Isolates share the VM's thread pool, so the worker may run on a thread that ran the main isolate before. The check therefore compares the threads inside the worker only.
 Future<void> main(List<String> arguments) async {
   final url = 'http://127.0.0.1:${arguments.single}/delay';
-  final mainThread = NativeThread.current();
   var heartbeats = 0;
   final heartbeat = Timer.periodic(const Duration(milliseconds: 10), (_) => heartbeats += 1);
 
@@ -26,10 +26,10 @@ Future<void> main(List<String> arguments) async {
   });
 
   heartbeat.cancel();
-  final sameThread = thread == before && after == before && before != mainThread;
+  final sameThread = thread == before && after == before;
 
   if (status != 200 || body != 'late' || !sameThread || heartbeats < 3) {
-    stderr.writeln('Dart blocking worker failed: $status, $heartbeats heartbeats');
+    stderr.writeln('Dart blocking worker failed: $status, $heartbeats heartbeats, same thread $sameThread');
     exit(1);
   }
 
