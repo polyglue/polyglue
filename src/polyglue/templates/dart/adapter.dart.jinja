@@ -81,7 +81,7 @@ import 'package:polyglue_support/polyglue_binding.dart';
 import 'package:polyglue_support/polyglue_inherited.dart';
 {% endif %}
 {% endif %}
-{% if not interface.pure_static %}
+{% if not interface.pure_static or interface.statics | selectattr("async_contract") | list %}
 import 'package:polyglue_support/dart_bridge.dart';
 {% endif %}
 {% if profile.uses_exchange(library) %}

@@ -79,6 +79,15 @@ def test_a_static_only_dart_adapter_imports_ffi_only_for_indexed_words(tmp_path,
     assert ("import 'dart:ffi';" in adapter) is imported
 
 
+# A static async call is an extension method of the bridge, so a static-only adapter must import the bridge library for it to resolve.
+@pytest.mark.parametrize(("statics", "imported"), [("static play(url: string): void;", False), ("static async forecast(days: int32): string;", True)])
+def test_a_static_only_dart_adapter_imports_the_bridge_for_static_async_calls(tmp_path, statics, imported):
+    compiler(tmp_path, f"interface Fixture +cpp {{ {statics} }}").generate("dart", tmp_path / "dart")
+    adapter = (tmp_path / "dart/dart/lib/src/greetings_fixture_adapter.dart").read_text(encoding="utf-8")
+
+    assert ("import 'package:polyglue_support/dart_bridge.dart';" in adapter) is imported
+
+
 @pytest.mark.parametrize(
     ("source", "message"), [("interface Listener +cpp +dart { heard(): int32; } interface Desk +cpp { listener(): Listener; }", "Dart can implement Listener"), ("interface Listener +cpp +dart { heard(): int32; } interface Relay +dart { forward(listener: Listener): void; }", "Dart can implement Listener")]
 )
