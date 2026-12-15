@@ -309,6 +309,7 @@ function verifyBuffers(api) {
     const views = [];
     const kept = [];
     let pinned = null;
+    let noticed = null;
     const retoucher = {
         measure: (view) => {
             views.push(view);
@@ -339,6 +340,12 @@ function verifyBuffers(api) {
             kept.push(album.get("dusk"));
             return new Map([["dawn", album.get("dawn")], ["noon", api.PolyGlueData.copyOf(new Uint8Array([7]))]]);
         },
+        notice: (darkroom) => {
+            noticed = darkroom;
+            return darkroom;
+        },
+        pickSighted: (sighting) => sighting.backup ?? sighting.target,
+        redirect: (darkroom, sighting) => new api.Sighting(`${sighting.name} redirected`, darkroom, { backup: sighting.target }),
     };
     check(api.Darkroom.retouch(retoucher) === "6:111213:78", "A JavaScript implementation reads and writes lent views and hands C++ a DataRef");
     check(pinned !== null && pinned.toBytes().join(",") === "11,12,13", "A JavaScript implementation keeps a DataRef after its call");
@@ -370,6 +377,62 @@ function verifyBuffers(api) {
     });
     check(tinted === "101112:42", "A JavaScript function writes a lent view and hands C++ a DataRef");
     check(negative !== null && negative.toBytes().join(",") === "9", "A JavaScript function keeps a DataRef after its call");
+    verifyWeakReferences(api, retoucher, () => noticed);
+}
+
+// Locks a weak darkroom and releases the strong reference at once, so the check never keeps the darkroom alive.
+function live(weak) {
+    const locked = weak.lock();
+    locked?.release();
+    return locked !== null;
+}
+
+// Locks a weak darkroom and reads the first byte of the photo it keeps, which tells the darkrooms apart.
+function keptBy(weak) {
+    const locked = weak.lock();
+
+    if (locked === null) {
+        return -1;
+    }
+
+    const first = locked.kept().toBytes()[0];
+    locked.release();
+    return first;
+}
+
+// A weak reference never keeps its darkroom alive. C++ keeps one, a JavaScript implementation receives and returns one, directly and inside a record and an optional, and every copy locks to null once the last owner is released.
+function verifyWeakReferences(api, retoucher, noticed) {
+    const room = api.Darkroom.create();
+    const keeper = api.Darkroom.create();
+    const other = api.Darkroom.create();
+    room.keep(api.PolyGlueData.copyOf(new Uint8Array([1])));
+    other.keep(api.PolyGlueData.copyOf(new Uint8Array([2])));
+    const weak = api.Darkroom.weaken(room);
+    check(!weak.isEmpty && live(weak), "JavaScript weakens a darkroom that C++ implements");
+    keeper.remember(weak);
+    check(live(keeper.recall()), "C++ keeps a weak reference JavaScript passed and returns a copy");
+    check(keeper.recognize(retoucher, weak) === "live", "A JavaScript implementation receives and returns a weak reference");
+
+    const backup = api.Darkroom.weaken(other);
+    const sighted = keeper.resight(new api.Sighting("door", weak, { backup }));
+    check(sighted.name === "door!" && keptBy(sighted.target) === 1 && sighted.backup !== null && keptBy(sighted.backup) === 2, "A weak reference crosses inside a record and an optional");
+    check(keeper.resight(new api.Sighting("gate", weak)).backup === null, "An absent optional weak reference crosses as null");
+    const relayed = keeper.relaySighting(retoucher, new api.Sighting("hall", weak, { backup }));
+    check(relayed.name === "hall redirected" && keptBy(relayed.target) === 2 && relayed.backup !== null && keptBy(relayed.backup) === 1, "A JavaScript implementation receives and returns weak references inside values");
+
+    other.release();
+    room.release();
+    check(!live(weak) && !live(keeper.recall()) && !live(sighted.target) && !live(relayed.target), "Every weak copy locks to null once the last owner is released");
+    check(noticed() !== null && !live(noticed()) && keeper.recognize(retoucher, weak) === "gone", "A weak reference a JavaScript implementation kept locks to null too");
+    let rejected = false;
+
+    try {
+        api.Darkroom.weaken({});
+    } catch (error) {
+        rejected = error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.InvalidArgument;
+    }
+
+    check(rejected, "A JavaScript object has no native owner to weaken");
 }
 
 export async function verifyInterop(api) {

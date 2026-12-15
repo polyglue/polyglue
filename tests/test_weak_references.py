@@ -128,13 +128,26 @@ def test_csharp_weak_references_lend_adopt_retain_and_transfer_weak_tickets(tmp_
     assert f"public static unsafe {weak} Weaken(Listener value)" in sources["Listener.cs"]
 
 
+# JavaScript decides the ownership of a weak ticket through the exchange of its call, imports the weak helpers only when a type names a WeakRef, and declares weaken on each weak target.
+def test_wasm_weak_references_cross_through_the_exchange_and_declare_weaken(tmp_path):
+    source = "interface Listener +cpp { hear(): int32; } record Watch { target: WeakRef<Listener>; backup: optional<WeakRef<Listener>>; } interface Hub +cpp +js { keep(listener: WeakRef<Listener>): WeakRef<Listener>; watch(watch: Watch): Watch; }"
+    Compiler.from_file(module(tmp_path / "hub", source, "cpp: {namespace: app::hub}, wasm: {}")).generate("wasm", tmp_path / "out")
+    js = (tmp_path / "out/hub.mjs").read_text(encoding="utf-8")
+    declarations = (tmp_path / "out/hub.d.mts").read_text(encoding="utf-8")
+
+    assert 'import { PolyGlueWeakRef, receiveWeak, requireWeak, sendWeak, weakenReference } from "./support/wasm/polyglue-weak-ref.mjs";' in js
+    assert "words.set(sendWeak(exchange, value.target), offset + 0);" in js and "receiveWeak(exchange, words, offset + 0, polyglueProxyListener)" in js
+    assert "return weakenReference(owner.bridge, owner.retained, polyglueProxyListener);" in js
+    assert "export declare const Listener: ServiceType<Listener> & { weaken(value: Listener): PolyGlueWeakRef<Listener> };" in declarations
+
+
 @pytest.mark.parametrize(
     ("source", "targets", "message"),
     [
-        ("interface Listener { hear(): int32; } interface Hub { keep(listener: WeakRef<Listener>): void; }", "dart: {}", "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, C#, Java, Kotlin, Objective-C, Python or Swift target"),
-        ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; }", "dart: {}", "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, C#, Java, Kotlin, Objective-C, Python or Swift target"),
-        ("interface Listener { hear(): int32; } interface Hub { keep(listener: optional<WeakRef<Listener>>): void; }", "dart: {}", "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, C#, Java, Kotlin, Objective-C, Python or Swift target"),
-        ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "cpp: {}", "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, C#, Java, Kotlin, Objective-C, Python or Swift target"),
+        ("interface Listener { hear(): int32; } interface Hub { keep(listener: WeakRef<Listener>): void; }", "dart: {}", "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, C#, Java, JavaScript, Kotlin, Objective-C, Python or Swift target"),
+        ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; }", "dart: {}", "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, C#, Java, JavaScript, Kotlin, Objective-C, Python or Swift target"),
+        ("interface Listener { hear(): int32; } interface Hub { keep(listener: optional<WeakRef<Listener>>): void; }", "dart: {}", "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, C#, Java, JavaScript, Kotlin, Objective-C, Python or Swift target"),
+        ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "cpp: {}", "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, C#, Java, JavaScript, Kotlin, Objective-C, Python or Swift target"),
         ("enum Fault { Missing = 1 } interface Listener { hear(): int32; } interface Hub { find(): Result<WeakRef<Listener>, Fault>; }", "cpp: {}", "Collections, results and streams of WeakRef are not implemented"),
         ("interface Listener { hear(): int32; } interface Hub { keep(listeners: map<string, WeakRef<Listener>>): void; }", "cpp: {}", "Collections, results and streams of WeakRef are not implemented"),
         ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub { async keep(watches: list<Watch>): void; }", "cpp: {}", "WeakRef inside a record or variant cannot cross an async operation or a stream yet"),

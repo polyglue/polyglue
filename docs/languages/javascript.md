@@ -1454,6 +1454,73 @@ const proofs = await postOffice.album(new Proof(PolyGlueData.copyOf(new Uint8Arr
 
 This comes from [the tasks check](../../examples/wasm/tasks/interop-check.mjs).
 
+### Weak References
+
+`WeakRef<T>` names an implementation without keeping it alive. It becomes a `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/wasm/advanced](../../examples/wasm/advanced).
+
+📄 **IDL · Remember a Darkroom Weakly**
+
+```idl
+record Sighting {
+    name: string;
+    target: WeakRef<Darkroom>;
+    backup: optional<WeakRef<Darkroom>>;
+}
+
+interface Retoucher +js {
+    notice(darkroom: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    redirect(darkroom: WeakRef<Darkroom>, sighting: Sighting): Sighting;
+}
+
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    remember(darkroom: WeakRef<Darkroom>): void;
+    recall(): WeakRef<Darkroom>;
+    resight(sighting: Sighting): Sighting;
+}
+```
+
+🟦 **C++ · Keep a Weak Darkroom**
+
+```cpp
+void remember(polyglue::WeakRef<Darkroom> darkroom) override {
+    storedRemembered = std::move(darkroom);
+}
+
+polyglue::WeakRef<Darkroom> recall() override {
+    return storedRemembered;
+}
+```
+
+🟨 **JavaScript · Hand C++ a Weak Darkroom**
+
+```javascript
+const room = api.Darkroom.create();
+const keeper = api.Darkroom.create();
+const weak = api.Darkroom.weaken(room);
+keeper.remember(weak);
+const sighted = keeper.resight(new api.Sighting("door", weak, { backup: weak }));
+const locked = sighted.target.lock();
+```
+
+🟨 **JavaScript · Receive and Return Weak Darkrooms in an Implementation**
+
+```javascript
+const retoucher = {
+    notice: (darkroom) => darkroom,
+    redirect: (darkroom, sighting) => new api.Sighting(`${sighting.name} redirected`, darkroom, { backup: sighting.target }),
+};
+```
+
+🟨 **TypeScript · Type a Weak Darkroom**
+
+```typescript
+const weak: PolyGlueWeakRef<Darkroom> = Darkroom.weaken(Darkroom.create());
+const locked: Darkroom | null = new Sighting("door", weak).target.lock();
+```
+
+Each interface that a `WeakRef` names gets a `weaken()` function, which weakens a reference that another language implements, such as the darkroom C++ created. A JavaScript object has no native owner, so weakening one throws a `PolyGlueError` with `InvalidArgument`. The object `lock()` returns is a strong reference, so the implementation stays alive until you call its `release()` or the garbage collector frees it. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
+
 ### Modules
 
 A module can use the types of another module. Both modules share one WebAssembly instance: build their two `<module>-wasm.cpp` files, here `domain-wasm.cpp` and `accounts-wasm.cpp`, into one Emscripten module, with the support folder of one bundle.
@@ -1578,7 +1645,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- `WeakRef`.
+- `WeakRef` inside a collection, a result or a stream, and in async operations.
 
 ## Next steps
 

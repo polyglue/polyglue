@@ -6038,6 +6038,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: JavaScript and TypeScript pass `WeakRef<T>` as `PolyGlueWeakRef<T>` in parameters, results, record fields and optional values of synchronous operations in both directions, with `weaken()` on each weak target and `release()` for the weak ticket, checked by `Darkroom.remember`, `recall`, `recognize`, `resight` and `relaySighting` with a JavaScript `Retoucher` in `examples/wasm/advanced` on Node and Chromium.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Spot.Board` and `Spot.Tiers` in `examples/wasm/advanced`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
 - **Progress:** 2026-12-15: JS/TS async operations pass interfaces inside lists, records and optionals in both directions, checked by `PostOffice.greet` and a JavaScript `Lab.welcome` in `examples/wasm/tasks` on Node and Chromium.
 - **Progress:** 2026-12-15: Every async method of a call-only interface and every static async operation without a declared token has a `start` companion that returns its promise and a `cancel()`, checked by `Timer.startLinger` and `Timer.startAlarm` in `examples/wasm/advanced`.

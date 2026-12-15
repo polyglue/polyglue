@@ -4,8 +4,10 @@ import { PolyGlueStatus, codeOf, statusOf } from "./polyglue-status.mjs";
 
 export const abiVersion = 5;
 const tokenWidth = 4;
+const ticketWord = 3;
 const providerRelease = "_polyglue_wasm_provider_release";
 const dataRelease = "_polyglue_wasm_data_release";
+const weakRelease = "_polyglue_wasm_weak_release";
 const wordBytes = 8;
 const providerFailed = codeOf(PolyGlueStatus.ProviderFailed);
 const statusLast = codeOf(PolyGlueStatus.MissingBinary);
@@ -269,6 +271,47 @@ export class WasmBridge {
             this.#write(output, new BigUint64Array(tokenWidth));
             check(this.#module._polyglue_wasm_data_retain(...words.slice(0, tokenWidth), output));
             return this.#token(this.#read(output, tokenWidth), false, dataRelease);
+        });
+    }
+
+    // A weak ticket for the implementation an owning token names. The garbage collector releases the ticket when no PolyGlueWeakRef references it.
+    weaken(token) {
+        const words = this.words(token);
+
+        return this.#withWords(tokenWidth, (output) => {
+            this.#write(output, new BigUint64Array(tokenWidth));
+            check(this.#module._polyglue_wasm_weak_weaken(...words, output));
+            return this.#token(this.#read(output, tokenWidth), false, weakRelease);
+        });
+    }
+
+    // A new owning token of the implementation a weak ticket names while it lives, or null after its last owner has gone.
+    upgradeWeak(token) {
+        const words = this.words(token);
+
+        return this.#withWords(tokenWidth + 1, (output) => {
+            this.#write(output, new BigUint64Array(tokenWidth + 1));
+            check(this.#module._polyglue_wasm_weak_upgrade(...words, output));
+            const result = this.#read(output, tokenWidth + 1);
+            return result[tokenWidth] === 0n ? null : this.#token(result.slice(0, tokenWidth));
+        });
+    }
+
+    // Takes over a weak ticket that native code wrote into call words, or null for an empty ticket, which names no implementation.
+    adoptWeak(words) {
+        return words[ticketWord] === 0n ? null : this.#token(words.slice(0, tokenWidth), false, weakRelease);
+    }
+
+    // A new weak ticket for the one in the given words, so a JavaScript implementation keeps one its caller lent, or hands one to its caller. An empty ticket stays empty.
+    retainWeak(words) {
+        if (words[ticketWord] === 0n) {
+            return null;
+        }
+
+        return this.#withWords(tokenWidth, (output) => {
+            this.#write(output, new BigUint64Array(tokenWidth));
+            check(this.#module._polyglue_wasm_weak_retain(...words.slice(0, tokenWidth), output));
+            return this.#token(this.#read(output, tokenWidth), false, weakRelease);
         });
     }
 

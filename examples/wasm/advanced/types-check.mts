@@ -1,4 +1,4 @@
-import { Animal, Darkroom, Dog, Keeper, PageInt64, PageTag, PolyGlue, PolyGlueData, Proof, Tag, TagPage, Timer } from "./bundle/advanced.mjs";
+import { Animal, Darkroom, Dog, Keeper, PageInt64, PageTag, PolyGlue, PolyGlueData, PolyGlueWeakRef, Proof, Sighting, Tag, TagPage, Timer } from "./bundle/advanced.mjs";
 import type { Feed, PolyGlueAsyncCall, Resident } from "./bundle/advanced.mjs";
 
 // Inheritance, generic records, AbortSignal parameters and AsyncIterable streams keep their TypeScript types.
@@ -25,13 +25,18 @@ export async function check(): Promise<bigint> {
 
     // @ts-expect-error A view parameter takes a PolyGlueData, not a Uint8Array.
     Darkroom.create().checksum(new Uint8Array(1));
+    const weak: PolyGlueWeakRef<Darkroom> = Darkroom.weaken(Darkroom.create());
+    const locked: Darkroom | null = new Sighting("door", weak).target.lock();
+
+    // @ts-expect-error A WeakRef field takes a PolyGlueWeakRef, not the interface itself.
+    new Sighting("door", Darkroom.create());
 
     // @ts-expect-error A CancellationToken parameter takes an AbortSignal.
     Timer.shared().probe(1, true);
     // @ts-expect-error A stream carries the declared element type.
     const wrong: AsyncIterable<string> = keeper.count(1n);
 
-    let total = BigInt(checksum + photo.size) + counts.total + same.total + BigInt(probed + described.length + (await alarm).length + (animal?.legs() ?? 0)) + BigInt(keeper.check(feed));
+    let total = BigInt(checksum + photo.size) + counts.total + same.total + BigInt(probed + described.length + (await alarm).length + (animal?.legs() ?? 0)) + BigInt(keeper.check(feed)) + BigInt(locked === null ? 0 : 1);
 
     for await (const value of stream) {
         total += value;

@@ -213,6 +213,11 @@ class WasmProfile:
     def uses_buffers(plan: NativePlan) -> bool:
         return any(native_type.buffer for native_type in plan_types(plan))
 
+    # A bundle imports the weak reference helpers only when one of its types names a WeakRef.
+    @staticmethod
+    def uses_weak(plan: NativePlan) -> bool:
+        return any(native_type.weak_target is not None for native_type in plan_types(plan))
+
     @staticmethod
     def packed(plan: NativePlan) -> list[NativeType]:
         return WasmProfile.record_lists(plan) + WasmProfile.keyed(plan)
@@ -248,6 +253,9 @@ class WasmProfile:
 
         if native_type.buffer:
             return "PolyGlueData"
+
+        if native_type.weak_target is not None:
+            return f"PolyGlueWeakRef<{WasmProfile.js_type(native_type.weak_target)}>"
 
         if native_type.boolean:
             return "boolean"
@@ -420,6 +428,9 @@ class WasmProfile:
         if native_type.data_ref:
             return f"requireData({value})"
 
+        if native_type.weak_target is not None:
+            return f"requireWeak({value})"
+
         if native_type.callback:
             return f'requireFunction({value}, "{native_type.cpp_name}")'
 
@@ -485,6 +496,10 @@ class WasmProfile:
         # A JavaScript implementation returns any AsyncIterable, which becomes a native stream that native code owns.
         if native_type.stream_element is not None:
             return f"{words}.set(polyglueProduce{WasmProfile.stream_name(native_type)}(bridge, {value}), {offset})"
+
+        # The exchange decides the ownership of a weak ticket: a caller lends it for the call, and a JavaScript implementation hands native code a new ticket.
+        if native_type.weak_target is not None:
+            return f"{words}.set(sendWeak({exchange}, {value}), {offset})"
 
         # The exchange decides the ownership of a DataRef: a caller lends it for the call, and a JavaScript implementation hands native code a new reference.
         if native_type.data_ref:
@@ -581,6 +596,10 @@ class WasmProfile:
         # A JavaScript implementation receives a native callback as a function that keeps its owner only when its parameter is retained.
         if native_type.callback:
             return f"polyglueReceive{native_type.cpp_name}({exchange}, {words}, {offset}, {'true' if native_type.lifetime == 'retained' else 'false'})"
+
+        # The exchange decides the ownership of a weak ticket like a DataRef, and locking it opens a proxy that owns the upgraded reference.
+        if native_type.weak_target is not None:
+            return f"receiveWeak({exchange}, {words}, {offset}, polyglueProxy{native_type.weak_target.cpp_name})"
 
         # The exchange decides the ownership of a DataRef: a caller adopts a returned DataRef or a stream item retained before its event was cleared, and a JavaScript implementation retains one lent for its call.
         if native_type.data_ref:
