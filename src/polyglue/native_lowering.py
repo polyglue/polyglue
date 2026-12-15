@@ -873,14 +873,17 @@ def lower_interface(
             raise unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)
 
         # An async start retains the references its values hold until execution ends, and a completed value holds its own until it is taken. A callback argument is retained the same way, so a scoped one works until execution ends and a retained one as long as the implementation keeps it.
-        if method.asynchronous and (result.callback or (target not in ASYNC_CALLBACK_TARGETS and any(argument.type.callback for argument in arguments))):
+        if method.asynchronous and target not in ASYNC_CALLBACK_TARGETS and any(argument.type.callback for argument in arguments):
             raise unsupported("Async operations pass interface references without callbacks", method.metadata.span)
 
-        if method.asynchronous and any(argument.type.lifetime == "one-shot" for argument in arguments if argument.type.callback):
-            raise unsupported("A one-shot callback crosses only synchronous operations", method.metadata.span)
+        if method.asynchronous and target not in REFERENCE_TARGETS and result.callback:
+            raise unsupported("An async operation returns a callback on the C or C++ target", method.metadata.span)
 
-        if method.asynchronous and any(argument.type.optional_payload is not None and argument.type.optional_payload.callback for argument in arguments):
-            raise unsupported("An optional callback crosses only synchronous operations", method.metadata.span)
+        if method.asynchronous and target not in REFERENCE_TARGETS and any(argument.type.lifetime == "one-shot" for argument in arguments if argument.type.callback):
+            raise unsupported("A one-shot callback crosses async operations on the C or C++ target", method.metadata.span)
+
+        if method.asynchronous and target not in REFERENCE_TARGETS and any(argument.type.optional_payload is not None and argument.type.optional_payload.callback for argument in arguments):
+            raise unsupported("An optional callback crosses async operations on the C or C++ target", method.metadata.span)
 
         # Every target reads callbacks inside the values of a synchronous operation, and C and C++ also keep them through async execution.
         stored = any(item.callback and item.lifetime == "stored" for native_type in (result, *(argument.type for argument in arguments)) for item in NativePlan.nested(native_type))

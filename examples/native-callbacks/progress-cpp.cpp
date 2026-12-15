@@ -147,6 +147,39 @@ class Downloader final : public transfers::Downloader::Provider {
 
     void lineup(int64_t count, polyglue::Completion<std::vector<transfers::Progress>> completion) override { (void)completion.complete(paces(count)); }
 
+    void pacing(int64_t step, polyglue::Completion<transfers::Progress> completion) override { (void)completion.complete(pacer(step)); }
+
+    // Names the text from a worker thread after the call returns, and a second call proves the label was one-shot.
+    void name(transfers::Label label, std::string text, polyglue::Completion<std::string> completion) override {
+        workers.emplace_back([label = std::move(label), text = std::move(text), completion = std::move(completion)]() mutable {
+            auto first = label(text);
+
+            try {
+                (void)label(text);
+                (void)completion.complete(std::string("invoked twice"));
+            } catch (const polyglue::RuntimeError& error) {
+                (void)completion.complete(error.status() == polyglue::Status::InvalidState ? std::move(first) : std::string("unexpected status"));
+            }
+        });
+    }
+
+    void probe(int64_t size, std::optional<transfers::Progress> progress, polyglue::Completion<int64_t> completion) override {
+        if (!progress) {
+            (void)completion.complete(int64_t{-1});
+            return;
+        }
+
+        workers.emplace_back([size, progress = std::move(*progress), completion = std::move(completion)]() mutable {
+            int64_t done = 0;
+
+            while (done < size && progress(done + 1, size)) {
+                ++done;
+            }
+
+            (void)completion.complete(done);
+        });
+    }
+
     bool audit(int64_t total, transfers::Inspect inspect) override { return inspect(std::make_shared<Receipt>(total)); }
 
     int64_t settle(int64_t total, transfers::Issue issue) override { return issue(total)->total(); }
@@ -316,6 +349,12 @@ class CallbackChecks {
         CHECK(downloader->queue(transfers::Task{"queued", [](int64_t done, int64_t total) { return done < total; }, std::nullopt}).get() == 1 && downloader->resume(3));
         const auto lineup = downloader->lineup(2).get();
         CHECK(lineup.size() == 2 && lineup[0](1, 2) && !lineup[1](1, 2));
+
+        // An async operation completes with a callback the caller owns, and keeps one-shot and optional callbacks until execution ends.
+        const auto pacing = downloader->pacing(2).get();
+        CHECK(pacing(1, 3) && !pacing(2, 3));
+        CHECK(downloader->name([](std::string value) { return "<" + value + ">"; }, "file").get() == "<file>");
+        CHECK(downloader->probe(5, [](int64_t done, int64_t total) { return done + 2 <= total; }).get() == 3 && downloader->probe(5, std::nullopt).get() == -1);
 
         // Lists, optionals and results hold callbacks their reader owns.
         CHECK(downloader->tally({[](int64_t, int64_t) { return true; }, [](int64_t, int64_t) { return false; }, [](int64_t, int64_t) { return true; }}) == 2);

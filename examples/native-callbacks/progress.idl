@@ -76,4 +76,10 @@ interface Downloader {
     async queue(task: Task): int64;
     /// Completes with one progress callback for each step size from one to the count.
     async lineup(count: int64): list<Progress>;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    async pacing(step: int64): Progress;
+    /// Names the text with the label once, after the call that passed it returns.
+    async name(@ownership("one-shot") label: Label, text: string): string;
+    /// Reports each step to the progress callback when there is one, from a worker thread.
+    async probe(size: int64, progress: optional<Progress>): int64;
 }

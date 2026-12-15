@@ -195,7 +195,6 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("@other record Value { id: int32; }", "ANNOTATION_UNKNOWN"),
         ("interface Service { load(tokens: list<CancellationToken>): void; }", "NATIVE_UNSUPPORTED"),
         ("async callback Done(): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
-        ("callback Done(): void; interface Service { async make(): Done; }", "NATIVE_UNSUPPORTED"),
         ("callback Ping(pong: Pong): void; callback Pong(ping: Ping): void; interface Service { run(ping: Ping): void; }", "NATIVE_UNSUPPORTED"),
         ('callback Done(): void; interface Service { run(@ownership("borrowed") done: Done): void; }', "ANNOTATION_ARGUMENTS"),
         ("callback Done(): void; interface Service { run(@ownership(1) done: Done): void; }", "ANNOTATION_ARGUMENTS"),
@@ -1578,7 +1577,7 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
     assert "const ::polyglue::detail::ContextReference scope(ticket);" in cpp and "::polyglue::detail::ProviderScope providers(storedContext.token());" in cpp
 
 
-# An async start retains a callback argument until execution ends on C and C++, which have no one-shot lease for it.
+# An async start retains a callback argument until execution ends.
 def test_async_operations_take_callbacks_except_on_dart(tmp_path):
     source = "callback Done(): void; interface Broker { async run(done: Done): void; }"
     output = tmp_path / "out"
@@ -1597,9 +1596,6 @@ def test_async_operations_take_callbacks_except_on_dart(tmp_path):
 
     with pytest.raises(SemanticError, match="Async operations pass interface references without callbacks"):
         Compiler.from_file(project(tmp_path / "managed", source)).validate("dart")
-
-    with pytest.raises(SemanticError, match="A one-shot callback crosses only synchronous operations"):
-        Compiler.from_file(project(tmp_path / "once", 'callback Done(): void; interface Broker { async run(@ownership("one-shot") done: Done): void; }')).validate("cpp")
 
 
 def test_values_hold_callbacks_that_their_reader_retains_in_c_and_cpp(tmp_path):
@@ -1637,18 +1633,32 @@ def test_a_value_hands_its_callbacks_to_its_reader_on_every_target(tmp_path, tar
     assert all(snippet in generated for snippet in expected)
 
 
-def test_callbacks_inside_values_cross_async_operations_only_in_c_and_cpp(tmp_path):
-    source = "callback Step(): void; interface Maker +cpp +kotlin { async steps(): list<Step>; }"
-    compiler = Compiler.from_file(project(tmp_path, source))
+@pytest.mark.parametrize(
+    ("operation", "message"),
+    [
+        ("async make(): Step;", "An async operation returns a callback"),
+        ('async name(@ownership("one-shot") step: Step): void;', "A one-shot callback crosses async operations"),
+        ("async load(step: optional<Step>): void;", "An optional callback crosses async operations"),
+        ("async steps(): list<Step>;", "Callbacks inside values cross async operations"),
+    ],
+)
+def test_async_operations_hold_every_callback_position_in_c_and_cpp(tmp_path, operation, message):
+    compiler = Compiler.from_file(project(tmp_path, f"callback Step(): void; interface Maker +cpp +kotlin {{ {operation} }}"))
     compiler.validate("cpp")
 
-    with pytest.raises(SemanticError, match="Callbacks inside values cross async operations on the C or C"):
+    with pytest.raises(SemanticError, match=message):
         compiler.validate("kotlin")
 
 
-def test_optional_callbacks_cross_only_synchronous_operations(tmp_path):
-    with pytest.raises(SemanticError, match="An optional callback crosses only synchronous operations"):
-        Compiler.from_file(project(tmp_path, "callback Done(): void; interface Service { async load(done: optional<Done>): void; }")).validate("cpp")
+def test_an_async_start_leases_a_one_shot_callback_until_execution_ends(tmp_path):
+    output = tmp_path / "out"
+    Compiler.from_file(project(tmp_path / "input", 'callback Step(): void; interface Maker { async name(@ownership("one-shot") step: Step): void; }')).generate("c", output)
+    header = (output / "demo.h").read_text(encoding="utf-8")
+
+    # The provider receives a one-shot lease of the retained owner, so a second call fails, and execution end revokes it before releasing the owner.
+    assert "polyglue_provider_lease(retained1, POLYGLUE_LEASE_ONE_SHOT, &lease1)" in header
+    assert ", arguments->lease1);" in header
+    assert header.index("(void)polyglue_provider_revoke(arguments->lease1);") < header.index("polyglue_provider_clear(&arguments->arg1);")
 
 
 def test_async_values_hold_the_interface_references_inside_them_in_c_and_cpp(tmp_path):

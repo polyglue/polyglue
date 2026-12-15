@@ -712,7 +712,7 @@ downloader->run(100, [](int64_t done, int64_t total) { return done < total; });
 
 A plain callback parameter is valid only during the call. `@ownership("retained")` lets the implementation keep it, and `@ownership("one-shot")` lets it call it once during the call.
 
-An async operation takes callbacks too. It keeps a plain callback until the implementation finishes the operation, so the implementation may call it from any thread meanwhile, and a call after that fails with `polyglue::Status::StaleHandle`. A retained callback works as long as the implementation keeps it. A one-shot callback crosses only synchronous operations.
+An async operation takes callbacks too. It keeps a plain callback until the implementation finishes the operation, so the implementation may call it from any thread meanwhile, and a call after that fails with `polyglue::Status::StaleHandle`. A retained callback works as long as the implementation keeps it. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns.
 
 📄 **IDL · Describe a Count That Reports Progress Later**
 
@@ -742,6 +742,27 @@ void count(int64_t size, transfers::Progress progress, polyglue::Completion<int6
 
 ```cpp
 const auto done = downloader->count(4, [](int64_t done, int64_t total) { return done < total; }).get();
+```
+
+📄 **IDL · Describe a Pace That Arrives Later**
+
+```idl
+interface Downloader {
+    async pacing(step: int64): Progress;
+}
+```
+
+🟦 **C++ · Complete With a Progress Callback**
+
+```cpp
+void pacing(int64_t step, polyglue::Completion<transfers::Progress> completion) override { (void)completion.complete(pacer(step)); }
+```
+
+🟦 **C++ · Keep the Progress Callback**
+
+```cpp
+const auto pacing = downloader->pacing(2).get();
+const bool fits = pacing(1, 3);
 ```
 
 This comes from [progress-cpp.cpp](../../examples/native-callbacks/progress-cpp.cpp).

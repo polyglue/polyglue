@@ -15,6 +15,9 @@
         uint64_t unwound{{ index }} = UINT64_MAX;
         polyglue_private_drop_{{ previous.type.c_name }}(&arguments->arg{{ index }}, &unwound{{ index }});
 {% else %}
+{% if previous.type.callback and previous.type.lifetime == "one-shot" %}
+        (void)polyglue_provider_revoke(arguments->lease{{ index }});
+{% endif %}
         {{ release(previous.type) }}(&arguments->arg{{ index }});
 {% endif %}
 {% endfor %}
@@ -23,6 +26,10 @@
 typedef struct {{ operation.async_prefix }}_arguments {
 {% for arg in operation.arguments %}
     {{ arg.type.c_name }} arg{{ loop.index }};
+{% if arg.type.callback and arg.type.lifetime == "one-shot" %}
+    /* The provider receives a one-shot lease of the retained owner, which execution end revokes. */
+    polyglue_token lease{{ loop.index }};
+{% endif %}
 {% endfor %}
 } {{ operation.async_prefix }}_arguments;
 
@@ -46,6 +53,9 @@ static inline void POLYGLUE_CALL {{ operation.async_prefix }}_arguments_destroy(
 {% if arg.type.cancellation %}
     (void)polyglue_cancel_token_release(arguments->arg{{ loop.index }});
 {% elif arg.type.buffer == "reference" or arg.type.interface %}
+{% if arg.type.callback and arg.type.lifetime == "one-shot" %}
+    (void)polyglue_provider_revoke(arguments->lease{{ loop.index }});
+{% endif %}
     {{ release(arg.type) }}(&arguments->arg{{ loop.index }});
 {% elif arg in held %}
     uint64_t remaining{{ loop.index }} = UINT64_MAX;
@@ -88,7 +98,7 @@ static inline polyglue_status POLYGLUE_CALL {{ operation.async_prefix }}_entry(c
     const {{ operation.async_prefix }}_arguments *arguments = (const {{ operation.async_prefix }}_arguments *)invocation->arguments;
 {% endif %}
 
-    return table->{{ operation.c_name }}(invocation->cookie, invocation->completion, invocation->execution{% for arg in operation.arguments %}, arguments->arg{{ loop.index }}{% endfor %});
+    return table->{{ operation.c_name }}(invocation->cookie, invocation->completion, invocation->execution{% for arg in operation.arguments %}, arguments->{{ "lease" if arg.type.callback and arg.type.lifetime == "one-shot" else "arg" }}{{ loop.index }}{% endfor %});
 }
 
 static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token context, polyglue_token owner, const polyglue_token *cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_token *operation) {
@@ -128,6 +138,18 @@ static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token 
     }
 
     arguments->arg{{ loop.index }} = retained{{ loop.index }};
+{% if arg.type.callback and arg.type.lifetime == "one-shot" %}
+    polyglue_token lease{{ loop.index }} = {{ plan.guard }}_ZERO;
+    const polyglue_status leaseStatus{{ loop.index }} = polyglue_provider_lease(retained{{ loop.index }}, POLYGLUE_LEASE_ONE_SHOT, &lease{{ loop.index }});
+
+    if (leaseStatus{{ loop.index }} != POLYGLUE_OK) {
+        {{ release(arg.type) }}(&arguments->arg{{ loop.index }});
+{{ unwind(operation.arguments[:loop.index0]) }}        free(arguments);
+        return leaseStatus{{ loop.index }};
+    }
+
+    arguments->lease{{ loop.index }} = lease{{ loop.index }};
+{% endif %}
 {% elif arg in held %}
     arguments->arg{{ loop.index }} = {{ capture(arg.type, "arg" ~ loop.index, "&cursor") }};
     uint64_t held{{ loop.index }} = 0;

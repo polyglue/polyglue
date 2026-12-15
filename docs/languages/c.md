@@ -1161,7 +1161,7 @@ static polyglue_status POLYGLUE_CALL download(void *cookie, polyglue_token progr
 
 By default the callback is valid only during the call, and a later invocation fails with `POLYGLUE_STALE_HANDLE`. Mark the parameter `@ownership("retained")` to let the provider keep it, or `@ownership("one-shot")` to allow exactly one invocation.
 
-An async operation takes callbacks too. Its `_start` retains each callback argument with `polyglue_provider_retain` and releases it when the execution ends, so the provider may invoke it from any thread until it completes. A retained callback stays valid as long as the provider holds its own reference. A one-shot callback crosses only synchronous operations, and generation fails for one in an async operation.
+An async operation takes callbacks too. Its `_start` retains each callback argument with `polyglue_provider_retain` and releases it when the execution ends, so the provider may invoke it from any thread until it completes. A retained callback stays valid as long as the provider holds its own reference. A one-shot callback works once until the execution ends, because the start passes the provider a one-shot lease of the owner it retains. An async operation also takes optional callbacks and completes with a callback that the caller owns.
 
 A callback can take and return interface references. A reference it receives is lent for the invocation, so call `polyglue_provider_retain` to keep it. This code comes from [progress-c.c](../../examples/native-callbacks/progress-c.c).
 
@@ -1536,7 +1536,7 @@ These IDL features are not generated for C. The generator stops with a diagnosti
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.
 - Variant cases and map values that hold callbacks fail with `NATIVE_UNSUPPORTED`. A case can hold a `DataRef`, and interfaces directly or inside a record, an optional, a list, a map, a nested list or a `Result`.
 
-Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, an async operation does not take a callback. The diagnostic names the file, the line and the reason.
+Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, a variant case does not hold a callback. The diagnostic names the file, the line and the reason.
 
 ## Next steps
 
