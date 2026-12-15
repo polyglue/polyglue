@@ -36,7 +36,7 @@ return {{ start }};
 {% if part %}
 part of '{{ profile.adapter_root(interface).c_name }}_adapter.dart';
 {% else %}
-{% if (interface.pure_static and profile.static_words(interface)) or (not interface.pure_static and (not interface.has_async or call_only or profile.result_imports(library) or profile.needs_scalar_codec(types) or types | selectattr("nominal") | list or types | selectattr("optional_payload") | list)) %}
+{% if not interface.pure_static or profile.static_words(interface) %}
 import 'dart:ffi';
 {% endif %}
 {% if profile.uses_binary(types) %}
@@ -214,8 +214,7 @@ DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
 }
 {% endfor %}
 {% if not interface.pure_static %}
-{# Dart passes references only to the async interfaces it calls, so an async Dart implementation is bound only to be stored. #}
-{% if not interface.has_async or call_only %}
+
 
 /// Writes a reference of {{ interface.cpp_name }} into call words. A caller lends it for the call, and a Dart implementation hands native code an owner for its result, so a returned proxy retains a new reference and stays usable.
 void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {
@@ -250,7 +249,6 @@ void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interfa
         exchange.bridge.lendOwner(owner, words + offset);
     }
 }
-{% endif %}
 {% if not call_only %}
 
 /// Binds a Dart implementation as the most derived interface it implements, so its derived views reach the other language. An implementation of an interface that inherits a base of another module binds itself through polyglueProvide.

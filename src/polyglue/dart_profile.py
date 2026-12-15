@@ -597,8 +597,8 @@ class DartProfile:
 
     @staticmethod
     def uses_exchange(interface: NativeInterface) -> bool:
-        # The reference writer and reader of an interface without async operations, or of one Dart only calls, take the exchange.
-        return (not interface.pure_static and (not interface.has_async or DartProfile.call_only(interface))) or any(DartProfile.exchanges(operation) for operation in (*interface.operations, *interface.statics))
+        # The reference writer of every interface with instances takes the exchange, and so does its reader.
+        return not interface.pure_static or any(DartProfile.exchanges(operation) for operation in (*interface.operations, *interface.statics))
 
     # A codec that reads or writes a call word itself needs the index operator of dart:ffi. Text, bytes, lists, records and references go through helpers, and a uuid is written by its own method but read by index.
     @staticmethod

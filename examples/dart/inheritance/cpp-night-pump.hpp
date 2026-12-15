@@ -55,6 +55,15 @@ class CppNightPump final : public NightPump::Provider {
         });
     }
 
+    // Starts the feeding of the Dart feeder Dart passed during the call and awaits it on a worker thread, which keeps the feeder until it ends.
+    void feedWith(std::shared_ptr<Feeder> feeder, int32_t grams, polyglue::Completion<int32_t> completion) override {
+        auto fed = feeder->feed(grams);
+
+        workers.emplace_back([feeder = std::move(feeder), fed = std::move(fed), completion = std::move(completion)]() mutable {
+            (void)completion.complete(fed.get());
+        });
+    }
+
    private:
     std::vector<std::thread> workers;
 };

@@ -1696,7 +1696,7 @@ The token is cancelled when the caller cancels the call.
 
 ### 🤝 Pass Your Own Implementation
 
-You can also hand your implementation straight to C++ as an argument, without a service slot. C++ awaits its async operations, and when C++ returns the reference, your language calls it again. Every language does this except Dart.
+You can also hand your implementation straight to C++ as an argument, without a service slot. C++ awaits its async operations, and when C++ returns the reference, your language calls it again. Dart passes its implementation but does not receive it back.
 
 📄 **IDL · Describe a Tracker That Takes an Estimator**
 
@@ -1772,6 +1772,8 @@ Lend a Python implementation inside a running event loop, which then runs its co
 var tracked = Tracker.Track(new CSharpDeliveryEstimator());
 var held = await Tracker.Hold(new CSharpDeliveryEstimator()).EstimateAsync();
 ```
+
+Dart runs its implementation on the isolate, so C++ must not block it there. The [Dart guide](languages/dart.md#pass-a-dart-implementation-to-c) passes a Dart feeder to an async C++ operation instead.
 
 ## 🚨 Errors
 

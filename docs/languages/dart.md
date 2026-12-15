@@ -971,6 +971,42 @@ ServiceRegistry.set<Warehouse>(DartWarehouse());
 
 This comes from [courier_check.dart](../../examples/courier/dart/courier_check.dart).
 
+### Pass a Dart Implementation to C++
+
+Dart can pass its own implementation of an interface with async operations to C++ as an argument. Dart runs it on the isolate, so C++ must not block the isolate while it waits. Declare the C++ operation `async`, start the Dart operation during the call and wait for it on another thread. Dart does not receive a reference to an interface it implements, so C++ cannot return it.
+
+📄 **IDL · Describe a Pump That Feeds Through a Feeder**
+
+```idl
+interface Feeder +dart {
+    async feed(grams: int32): int32;
+}
+
+interface Pump +cpp {
+    async feedWith(feeder: Feeder, grams: int32): int32;
+}
+```
+
+🟦 **C++ · Await the Dart Feeder on a Worker Thread**
+
+```cpp
+void feedWith(std::shared_ptr<Feeder> feeder, int32_t grams, polyglue::Completion<int32_t> completion) override {
+    auto fed = feeder->feed(grams);
+
+    workers.emplace_back([feeder = std::move(feeder), fed = std::move(fed), completion = std::move(completion)]() mutable {
+        (void)completion.complete(fed.get());
+    });
+}
+```
+
+🎯 **Dart · Pass the Feeder**
+
+```dart
+final fed = await pump.feedWith(DartFeeder(), 5);
+```
+
+[inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart) checks it.
+
 ### Interfaces Inside Async Values
 
 An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart) checks both directions.
@@ -1545,7 +1581,6 @@ In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@c
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list.
-- References to interfaces with async operations.
 - A `CancellationToken` received by a Dart implementation.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.

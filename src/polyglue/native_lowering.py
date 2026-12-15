@@ -47,7 +47,6 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-ASYNC_REFERENCE_TARGETS = {"csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
@@ -229,8 +228,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
             types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_{c_name}", captures_providers=True, callback=True)
 
-        # C and C++ reference interfaces with async operations through an async proxy. A managed target references them when it only calls them, through the same call-only class that services return.
-        if isinstance(declaration.body, InterfaceBody) and (target in REFERENCE_TARGETS or target in ASYNC_REFERENCE_TARGETS or not any(method.asynchronous for method in declaration.body.methods) or call_only_async_reference(declaration.body, target)):
+        # Every target references an interface, and C and C++ reach one with async operations through an async proxy.
+        if isinstance(declaration.body, InterfaceBody):
             types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_{c_name}", captures_providers=True)
 
         if isinstance(declaration.body, EnumBody):
@@ -987,12 +986,6 @@ def cpp_key(native_type: NativeType) -> tuple[object, ...]:
     return (re.sub(r"::std::(u?int[0-9]+_t)", r"\1", native_type.cpp_name),)
 
 
-def call_only_async_reference(body: InterfaceBody, target: str) -> bool:
-    markers = {marker.language for marker in body.implementations}
-    language = "js" if target == "wasm" else target
-    return bool(markers) and language not in markers
-
-
 def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, *, parameters: bool = False, results: dict[str, NativeType] | None = None) -> tuple[NativeField, ...]:
     lowered = []
     c_names: dict[str, SourceSpan | None] = {}
@@ -1226,9 +1219,8 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
         if node.arguments:
             identity = (*identity[:-1], instance_name(node, scope, types))
 
-        # An alias shares its instance type, which is read again because lowering can refine it.
-        if identity in types:
-            return types[types[identity].identity]
+        # Every declaration a type names is lowered, and an alias shares its instance type, which is read again because lowering can refine it.
+        return types[types[identity].identity]
 
     raise unsupported(f"Native type is not implemented: {'.'.join(node.name)}", node.span)
 

@@ -69,6 +69,7 @@ Future<void> main() async {
     ServiceRegistry.set<Feeder>(DartFeeder());
     check(refuge.nightShift() == -1 && await ServiceRegistry.get<Feeder>().feed(4) == 4, 'A plain Dart feeder is not a night feeder');
     check(await nightPump.adoption() == 'Rex', 'C++ awaits a Dart async operation that takes dogs and returns one');
+    check(await nightPump.feedWith(DartNightFeeder(), 5) == 15 && await nightPump.feedWith(DartFeeder(), 5) == 5, 'C++ awaits a Dart feeder passed as a reference');
     ServiceRegistry.clear<Feeder>();
 
     // A Dart aviary passed or stored as a visitor binds as an aviary.

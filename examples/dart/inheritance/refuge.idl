@@ -51,6 +51,8 @@ interface Pump +cpp {
     async pick(dogs: list<Dog>): optional<Dog>;
     /// Asks the Dart feeder in the feeder slot to adopt one of two C++ dogs and answers with its name.
     async adoption(): string;
+    /// Feeds through a Dart feeder passed as a reference and answers with the grams it fed.
+    async feedWith(feeder: Feeder, grams: int32): int32;
 }
 
 /// A pump for the night shift, which also glows and reports its shift.

@@ -27,8 +27,8 @@ def test_cpp_references_interfaces_with_async_operations_through_an_async_proxy(
     assert "polyglue_token lead;" in header
 
 
-def test_dart_keeps_rejecting_references_to_async_interfaces_it_implements(tmp_path):
-    with pytest.raises(SemanticError, match="Native type is not implemented: Worker"):
+def test_dart_receives_no_references_to_async_interfaces_it_implements(tmp_path):
+    with pytest.raises(SemanticError, match="Dart receives references only to interfaces it calls, and Dart can implement Worker"):
         Compiler.from_file(module(tmp_path / "crew", "dart: {}")).validate("dart")
 
 
