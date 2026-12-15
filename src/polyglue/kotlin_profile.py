@@ -85,7 +85,6 @@ class KotlinProfile:
         self.streams = [stream.stream for stream in plan.streams]
 
         # A Kotlin object passed as a base interface binds through the most derived interface it implements, so its provider advertises every view and a cast in another language finds it.
-        self.descendants = {interface.c_name: sorted((other for other in plan.interfaces if other.implementable_in(self.language) and interface in other.ancestors), key=lambda other: -len(other.ancestors)) for interface in plan.interfaces}
 
         if min_sdk < JAVA_TIME_SDK and self.uses_time(plan):
             raise SemanticError("KOTLIN_SDK_FLOOR", f"Dates, timestamps and durations map to java.time, which needs Android API {JAVA_TIME_SDK}, but targets.kotlin.min_sdk is {min_sdk}", span)

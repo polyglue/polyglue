@@ -70,7 +70,12 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
     @Override
     public void set({{ interface.cpp_name }} implementation) {
 {% if implementable %}
+{% if interface.has_async %}
         polyglue.support.ServiceRegistry.setProvider(context -> bind(implementation, context), owner -> nativeSet(owner));
+{% else %}
+        // The slot keeps what a call would lend: the provider of a proxy, or the implementation bound as the most derived interface it implements.
+        polyglue.support.ServiceRegistry.setProvider(context -> implementation instanceof polyglue.support.PolyGlueReference reference ? polyglue.support.PolyGlueProvider.retain(reference.owner().borrow(), 0) : provide(implementation, context), owner -> nativeSet(owner));
+{% endif %}
 {% else %}
         throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.UnsupportedCapability);
 {% endif %}
@@ -111,6 +116,30 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
 {% if implementable %}
 {% set sync_results = interface.operations | rejectattr("async_contract") | rejectattr("result.c_name", "eq", "void") | list %}
 
+{% if not interface.has_async %}
+    // A Java implementation of a derived interface, of this module or one that imports it, binds as the most derived interface it implements, so its provider advertises every view and a cast in another language finds it.
+    private static polyglue.support.PolyGlueProvider provide({{ interface.cpp_name }} value, polyglue.support.PolyGlueContext context) {
+{% if not interface.ancestors %}
+        if (!(value instanceof polyglue.support.PolyGlueInherited inherited)) {
+            return bind(value, context);
+        }
+
+{% else %}
+        polyglue.support.PolyGlueInherited inherited = value;
+{% endif %}
+        polyglue.support.PolyGlueBinding binding = new polyglue.support.PolyGlueBinding(context);
+        inherited.polyglueProvide(binding);
+        return binding.take();
+    }
+{% if interface.ancestors %}
+
+    // The default of {{ interface.cpp_name }}.polyglueProvide binds the implementation as {{ interface.cpp_name }}.
+    static void provide({{ interface.cpp_name }} value, polyglue.support.PolyGlueBinding binding) {
+        binding.provide(bind(value, binding.context()));
+    }
+{% endif %}
+
+{% endif %}
     private static polyglue.support.PolyGlueProvider bind({{ interface.cpp_name }} polyglueProvider, polyglue.support.PolyGlueContext polyglueContext) {
         polyglue.support.Values.require(polyglueProvider);
         polyglue.support.PolyGlueCallback polyglueCallback = (polyglueOperation, polyglueInput, polyglueInputBytes, polyglueOutput, polyglueOutputBytes, polyglueCompletion, polyglueExecution, polyglueFailure) -> {
@@ -189,16 +218,9 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
             exchange.held().add(owner);
             return owner.borrow();
         }
-{% for derived in profile.descendants[interface.c_name] %}
-
-        // A Java object that also implements {{ derived.cpp_name }} binds through it, so its provider advertises every interface and a cast in another language finds it.
-        if (value instanceof {{ derived.cpp_name }} derived) {
-            return {{ profile.binding(derived) }}.write(derived, exchange);
-        }
-{% endfor %}
 {% if implementable %}
 
-        polyglue.support.PolyGlueProvider provider = bind(value, polyglue.support.ServiceRegistry.context());
+        polyglue.support.PolyGlueProvider provider = {{ "bind" if interface.has_async else "provide" }}(value, polyglue.support.ServiceRegistry.context());
 
         if (exchange.isImplementation()) {
             return provider.transfer();
@@ -226,7 +248,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
 {% if interface.ancestors %}
 
     // A Java implementation casts through Java itself, and a proxy asks its provider whether it advertises this interface before sharing its reference.
-    static {{ interface.cpp_name }} cast({{ interface.ancestors[-1].cpp_name }} value) {
+    static {{ interface.cpp_name }} cast({{ profile.interface_name(interface.ancestors[-1]) }} value) {
         if (value instanceof {{ interface.cpp_name }} same) {
             return same;
         }

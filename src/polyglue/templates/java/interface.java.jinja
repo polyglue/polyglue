@@ -11,7 +11,7 @@
 
 
     /** Returns the same implementation as a {{ interface.cpp_name }}, or null when it does not offer that interface. A successful cast of a proxy holds its own reference, which the collector releases. */
-    {{ prefix }}static {{ interface.cpp_name }} cast({{ interface.ancestors[-1].cpp_name }} value) {
+    {{ prefix }}static {{ interface.cpp_name }} cast({{ profile.interface_name(interface.ancestors[-1]) }} value) {
         return {{ profile.binding(interface) }}.cast(value);
     }
 {%- endif %}
@@ -25,10 +25,19 @@
 }
 {% elif profile.implementable(interface) %}
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}@polyglue.support.PolyGlueService({{ profile.binding(interface) }}.class)
-public interface {{ interface.cpp_name }}{% if base %} extends {{ base.cpp_name }}{% endif %} {
+public interface {{ interface.cpp_name }}{% if base %} extends {{ profile.interface_name(base) }}, polyglue.support.PolyGlueInherited{% endif %} {
 {% for operation in interface.operations %}
 {{ "\n\n" if not loop.first }}{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ profile.result_type(operation.result, operation.async_contract) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }});
 {%- endfor %}
+{% if base %}
+
+
+    /** Binds this implementation as {{ interface.cpp_name }} when it crosses as a base interface. Generated code calls it, and a more derived interface replaces it. */
+    @Override
+    default void polyglueProvide(polyglue.support.PolyGlueBinding binding) {
+        {{ profile.binding(interface) }}.provide(this, binding);
+    }
+{%- endif %}
 {% if not base %}
 
 
@@ -37,10 +46,11 @@ public interface {{ interface.cpp_name }}{% if base %} extends {{ base.cpp_name 
 {%- endif %}{{ static_operations("") }}
 }
 {% else %}
-/** Implemented in {{ interface.implementations | join(", ") }}. Java calls it and cannot implement it. */
+/** Implemented in {{ interface.implementations | join(", ") }}. Java calls it and cannot implement it: passing a Java object for it fails with InvalidArgument. */
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}@polyglue.support.PolyGlueService({{ profile.binding(interface) }}.class)
-public abstract class {{ interface.cpp_name }}{% if base %} {{ "implements" if profile.implementable(base) else "extends" }} {{ base.cpp_name }}{% endif %} {
-    {{ interface.cpp_name }}() {}
+public abstract class {{ interface.cpp_name }}{% if base %} {{ "implements" if profile.implementable(base) else "extends" }} {{ profile.interface_name(base) }}{% endif %} {
+{# A module that imports this one may derive from it in another package, so the constructor is protected. #}
+    protected {{ interface.cpp_name }}() {}
 {% for operation in interface.operations %}
 {{ "\n" if loop.first else "\n\n" }}{{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    public abstract {{ profile.result_type(operation.result, operation.async_contract) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }});
 {%- endfor %}

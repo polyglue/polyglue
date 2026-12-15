@@ -285,7 +285,7 @@ def test_java_generates_callbacks(tmp_path):
     assert "polyglue.support.Values.writeReference(LabelBinding.lend(label, polyglueExchange), polyglueInput, 0);" in packer
 
 
-# A derived interface extends its base, a call-only one extends the base class, and a cast asks the provider whether it offers the derived interface. A Java object passed as its base binds through the most derived interface it implements.
+# A derived interface extends its base, a call-only one extends the base class, and a cast asks the provider whether it offers the derived interface. A Java object passed as its base binds through the most derived interface it implements, which its polyglueProvide default chooses, so a base of another module needs no list of descendants.
 def test_java_generates_interface_inheritance(tmp_path):
     source = "interface Resident +cpp { name(): string; } interface Dog : Resident +cpp { bark(): string; } interface Visitor +java { nickname(): string; } interface Volunteer : Visitor +java { hours(): int32; }"
     output, _ = generate(tmp_path, source)
@@ -296,9 +296,10 @@ def test_java_generates_interface_inheritance(tmp_path):
     volunteer_binding = (output / "java/app/ledger/VolunteerBinding.java").read_text(encoding="utf-8")
 
     assert "public abstract class Dog extends Resident {" in dog and "public static Dog cast(Resident value) {" in dog and "release()" not in dog
-    assert "public interface Volunteer extends Visitor {" in volunteer and "static Volunteer cast(Visitor value) {" in volunteer
+    assert "public interface Volunteer extends Visitor, polyglue.support.PolyGlueInherited {" in volunteer and "static Volunteer cast(Visitor value) {" in volunteer
+    assert "default void polyglueProvide(polyglue.support.PolyGlueBinding binding) {\n        VolunteerBinding.provide(this, binding);" in volunteer and "protected Dog() {}" in dog
     assert "int status = nativeSupports(borrowed);" in dog_binding and "public java.lang.String name() {" in dog_binding and "nativeInvoke(storedOwner.borrow(), 1, " in dog_binding
-    assert "if (value instanceof Volunteer derived) {\n            return VolunteerBinding.write(derived, exchange);" in visitor_binding
+    assert "if (!(value instanceof polyglue.support.PolyGlueInherited inherited)) {\n            return bind(value, context);\n        }" in visitor_binding and "provide(value, polyglue.support.ServiceRegistry.context())" in visitor_binding
     assert "case 1: {\n                        final java.lang.String polyglueValue = polyglueProvider.nickname();" in volunteer_binding
 
 

@@ -6,7 +6,9 @@
 #include <utility>
 #include <vector>
 
+#include "cpp-oven-timer.hpp"
 #include "cpp-scale.hpp"
+#include "cpp-tare-scale.hpp"
 #include "ledger.hpp"
 
 namespace app::ledger {
@@ -61,6 +63,23 @@ class CppKitchen final : public Kitchen {
         }
 
         return {history.value.back(), history.visits};
+    }
+
+    std::shared_ptr<TareScale> tareScale() override {
+        return std::make_shared<CppTareScale>();
+    }
+
+    std::int32_t tareOf(std::shared_ptr<::app::pantry::Scale> scale) override {
+        const auto tareScale = TareScale::cast(scale);
+        return tareScale ? tareScale->tare() : -1;
+    }
+
+    std::shared_ptr<::app::pantry::Scale> reweigh(std::shared_ptr<::app::pantry::Scale> scale) override {
+        return scale;
+    }
+
+    std::shared_ptr<::app::pantry::Timer> timer() override {
+        return std::make_shared<CppOvenTimer>();
     }
 };
 

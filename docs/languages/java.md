@@ -475,6 +475,43 @@ int weight = Kitchen.create().weigh(item -> item.grams() * 2, new Item("sugar", 
 
 The generated Java of the importing module uses `Item` and `Scale` from the package of the `pantry` module, so both modules share one Java type. Generate each module on its own, compile both Java folders into the same app and both `-java.cpp` files into the app binary. Set `targets.java.include_prefix` in the imported module, so the native code of the importing module can include its header from `include/<prefix>`. The binding classes of a module are public only so an importing module can reach them, and they are not part of the API. [examples/java](../../examples/java) imports [examples/java/pantry](../../examples/java/pantry).
 
+### Inherit an Interface of Another Module
+
+📄 **IDL · Describe a Tare Scale That Inherits the Pantry Scale**
+
+```idl
+import pantry.{Item, Scale};
+
+interface TareScale : Scale {
+    tare(): int32;
+}
+```
+
+☕ **Java · Implement a Tare Scale**
+
+```java
+final class JavaTareScale implements TareScale {
+    @Override
+    public int weigh(Item item) {
+        return item.grams() - 3;
+    }
+
+    @Override
+    public int tare() {
+        return 3;
+    }
+}
+```
+
+☕ **Java · Store a Java Tare Scale as the Pantry Scale**
+
+```java
+ServiceRegistry.set(Scale.class, new JavaTareScale());
+TareScale tareScale = TareScale.cast(ServiceRegistry.get(Scale.class));
+```
+
+A derived interface extends its base from the other package and `polyglue.support.PolyGlueInherited`. Its `polyglueProvide` default, which generated code calls, binds a Java object as the derived interface, so the object keeps its derived view even when the pantry module passes or stores it. A call-only class has a protected constructor, so a call-only class of another package can extend it, and passing a Java object for it still fails with `InvalidArgument`. [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) checks a C++ and a Java `TareScale` and a C++ `OvenTimer` that inherits the pantry `Timer`.
+
 ## Errors
 
 A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `details()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
@@ -487,6 +524,6 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.
+- Inheriting an interface with async operations, and an operation that overloads an inherited one.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.
