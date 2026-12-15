@@ -617,7 +617,7 @@ async def main() -> None:
 
 ### 🔁 Callbacks in Async Operations
 
-An async operation takes callbacks too. The operation keeps a plain callback until it completes, so the implementation may call it from another thread meanwhile, and a call after completion fails with `STALE_HANDLE`. A one-shot callback crosses only synchronous operations.
+An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `STALE_HANDLE`. A one-shot callback crosses only synchronous operations.
 
 📄 **IDL · Describe a Sketch That Reports Progress Later**
 

@@ -493,7 +493,7 @@ public sealed class CountingAuditor : Auditor
 
 ### 🔁 Callbacks in Async Operations
 
-An async operation takes delegates too. The operation keeps a plain callback until it completes, so the implementation may call it from another thread meanwhile, and a call after completion fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/csharp](../../examples/csharp).
+An async operation takes delegates too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/csharp](../../examples/csharp).
 
 📄 **IDL · Describe a Settlement That Reports Progress Later**
 

@@ -707,7 +707,7 @@ override fun drop() {
 
 #### 🔁 Callbacks in Async Operations
 
-An async operation takes callbacks too. The operation keeps a plain callback until it completes, so the implementation may call it from another thread meanwhile, and a call after completion fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/shelter](../../examples/shelter).
+An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/shelter](../../examples/shelter).
 
 📄 **IDL · Describe a Walk That Reports Each Lap**
 

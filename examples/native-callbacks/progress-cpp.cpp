@@ -68,7 +68,14 @@ class Downloader final : public transfers::Downloader::Provider {
 
     void escape(transfers::Progress progress) override { escaped = std::move(progress); }
 
+    // Joins the finished count workers first, so their operations have ended and released the callbacks they held.
     int32_t late() override {
+        for (auto& worker : workers) {
+            worker.join();
+        }
+
+        workers.clear();
+
         try {
             (void)escaped(1, 1);
             return static_cast<int32_t>(polyglue::Status::Ok);

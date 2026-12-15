@@ -712,7 +712,7 @@ downloader->run(100, [](int64_t done, int64_t total) { return done < total; });
 
 A plain callback parameter is valid only during the call. `@ownership("retained")` lets the implementation keep it, and `@ownership("one-shot")` lets it call it once during the call.
 
-An async operation takes callbacks too. It keeps a plain callback until it completes, so the implementation may call it from any thread meanwhile, and a call after completion fails with `polyglue::Status::StaleHandle`. A retained callback works as long as the implementation keeps it. A one-shot callback crosses only synchronous operations.
+An async operation takes callbacks too. It keeps a plain callback until the implementation finishes the operation, so the implementation may call it from any thread meanwhile, and a call after that fails with `polyglue::Status::StaleHandle`. A retained callback works as long as the implementation keeps it. A one-shot callback crosses only synchronous operations.
 
 📄 **IDL · Describe a Count That Reports Progress Later**
 

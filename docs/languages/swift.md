@@ -587,7 +587,7 @@ A Swift implementation receives callbacks from C++ the same way. A scoped or one
 
 #### 🔁 Callbacks in Async Operations
 
-An async operation takes callbacks too, as `@escaping @Sendable` closures, because the operation runs after the call that starts it returns. The operation keeps a plain callback until it completes, so the implementation may call it from another thread meanwhile, and a call after completion fails with `.staleHandle`. A one-shot callback crosses only synchronous operations.
+An async operation takes callbacks too, as `@escaping @Sendable` closures, because the operation runs after the call that starts it returns. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `.staleHandle`. A one-shot callback crosses only synchronous operations.
 
 📄 **IDL · Describe a Count That Reports Progress Later**
 

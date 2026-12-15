@@ -2656,7 +2656,7 @@ var sent = PhotoUploader.Create().Upload(5, (done, total) => done < 3);
 
 Add `@ownership("retained")` above a callback parameter when C++ may keep the callback after the call returns.
 
-An `async` operation takes callbacks too, in every language except Dart. It keeps a plain callback until it completes, so the implementation may call it from another thread or after an await. Each language guide shows it under Callbacks in Async Operations.
+An `async` operation takes callbacks too, in every language except Dart. It keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread or after an await. Each language guide shows it under Callbacks in Async Operations.
 
 ## 🧬 Inheritance
 

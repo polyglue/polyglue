@@ -933,7 +933,7 @@ C++ may call a plain callback only during the call, a `@ownership("one-shot")` c
 
 #### 🔁 Callbacks in Async Operations
 
-An async operation takes blocks too. The operation keeps a plain block until it completes, so the implementation may call it from another queue meanwhile, and a call after completion fails with `PolyGlueStatusStaleHandle`. A one-shot callback crosses only synchronous operations.
+An async operation takes blocks too. The operation keeps a plain block until the implementation finishes the operation, so the implementation may call it from another queue meanwhile, and a call after that fails with `PolyGlueStatusStaleHandle`. A one-shot callback crosses only synchronous operations.
 
 📄 **IDL · Describe a Proof That Reports Each Step**
 
