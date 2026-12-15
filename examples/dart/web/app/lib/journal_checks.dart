@@ -84,6 +84,17 @@ final class DartTorch implements Torch {
   int beam() => 30;
 }
 
+final class DartCampHearth implements CampHearth {
+  @override
+  Future<int> warm(int degrees) async => degrees * 3;
+
+  @override
+  Future<String> crackle() async => 'pop';
+
+  @override
+  int logs() => 5;
+}
+
 /// The checks use only the public API, so the same library compiles and runs on native and Web.
 Future<void> verifyJournal() async {
   final journal = Journal.create('Ana');
@@ -174,6 +185,11 @@ Future<void> verifyJournal() async {
   final shelf = journal.shelf();
   check(shelf is Bookcase && shelf.label() == 'oak' && shelf.books() == 3, 'A C++ shelf reaches Dart as the bookcase it is');
   check(journal.shine(DartTorch()) == 34, 'C++ calls a Dart torch through its own and its inherited operation');
+  final beacon = journal.beacon();
+  check(beacon is SignalBeacon && beacon.color() == 'red' && await beacon.shine(5) == 10 && await beacon.blink() == 'on', 'A C++ signal beacon reaches Dart as itself and runs the async operation it inherits');
+  ServiceRegistry.set<Hearth>(DartCampHearth());
+  check(journal.hearthLogs() == 5 && await ServiceRegistry.get<Hearth>().warm(4) == 12, 'A Dart camp hearth stored as a hearth keeps its logs and runs the async operation it inherits');
+  ServiceRegistry.clear<Hearth>();
   check(journal.stonesOf(DartCairn()) == 12 && journal.stonesOf(DartMarker()) == -1, 'A Dart cairn keeps its stones when it crosses as the atlas marker, and a plain marker has none');
   atlas.ServiceRegistry.set<Marker>(DartCairn());
   final storedMarker = atlas.ServiceRegistry.get<Marker>();

@@ -135,6 +135,15 @@ JSObject polyglueWebLend{{ name }}(WebBridge bridge, {{ name }} value) {
         inherited.polyglueProvide(binding);
         return binding.take() as JSObject;
     }
+{% for derived in profile.bound(interface) %}
+
+{% if loop.first %}
+    // An implementation of a derived interface lends every operation of that interface, deepest first, so JavaScript binds it as the derived interface.
+{% endif %}
+    if (value is {{ derived.cpp_name }}) {
+        return polyglueWebOffer{{ derived.cpp_name }}(bridge, value);
+    }
+{% endfor %}
 {% endif %}
 
     return polyglueWebOffer{{ name }}(bridge, value);

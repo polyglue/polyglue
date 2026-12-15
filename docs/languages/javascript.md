@@ -1094,6 +1094,35 @@ const drift = AuditClock.cast(ServiceRegistry.get(Clock))?.drift();
 
 The accounts module declares `AuditClock` under the domain `Clock` when the app imports it. So a JavaScript object with `now` and `drift` binds as an audit clock even when the domain module passes or stores it, and C++ and `AuditClock.cast` find its drift. A proxy that the accounts module returns also casts through the domain module, because every module shares one map from proxies to their native references.
 
+#### Inherit an Interface with Async Operations
+
+An interface that inherits an async operation is async too, and its base may be async or synchronous.
+
+📄 **IDL · Describe a Storm Lantern That Is Also a Lantern**
+
+```idl
+interface Lantern +cpp +js {
+    async light(minutes: int32): int32;
+}
+
+interface StormLantern : Lantern +cpp +js {
+    async flash(): string;
+    fuel(): int32;
+}
+```
+
+🟨 **JavaScript · Store a Storm Lantern as the Lantern and Cast It Back**
+
+```js
+const stormLantern = { light: async (minutes) => minutes * 3, flash: async () => "lit", fuel: () => 2 };
+ServiceRegistry.set(Lantern, stormLantern);
+const lantern = ServiceRegistry.get(Lantern);
+const minutes = await lantern.light(4);
+const flash = await StormLantern.cast(lantern)?.flash();
+```
+
+A JavaScript object with every operation of `StormLantern` binds as a storm lantern, so C++ casts it down when it arrives as a lantern. [interop-check.mjs](../../examples/wasm/advanced/interop-check.mjs) also checks a C++ storm lantern and an `Aviary` that inherits the synchronous `Resident`, in Node.js and Chromium.
+
 ### Names
 
 `@c.name` renames the C symbols of a declaration. JavaScript names do not change.
@@ -1145,7 +1174,6 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - A stream item that holds a `DataRef` inside a record. No target generates it yet.
-- Inheritance of interfaces with async operations. C, C++, Kotlin, Java, Swift, Objective-C and Dart Native generate it.
 - A cancellable-start companion for a promise without a declared `CancellationToken`.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.

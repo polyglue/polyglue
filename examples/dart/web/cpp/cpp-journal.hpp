@@ -12,6 +12,7 @@
 #include <polyglue/bool-array.hpp>
 #include <polyglue/data-ref.hpp>
 #include <polyglue/result.hpp>
+#include <polyglue/service-registry.hpp>
 #include <polyglue/time.hpp>
 #include <polyglue/uuid.hpp>
 #include <set>
@@ -22,6 +23,7 @@
 #include <vector>
 
 #include "cpp-bookcase.hpp"
+#include "cpp-signal-beacon.hpp"
 #include "cpp-spyglass.hpp"
 #include "stream-pump.hpp"
 
@@ -74,6 +76,15 @@ class CppJournal final : public Journal {
 
     std::shared_ptr<Shelf> shelf() override {
         return std::make_shared<CppBookcase>();
+    }
+
+    std::shared_ptr<Beacon> beacon() override {
+        return SignalBeacon::wrap(std::make_shared<CppSignalBeacon>());
+    }
+
+    int32_t hearthLogs() override {
+        const auto hearth = CampHearth::cast(polyglue::ServiceRegistry::get<Hearth>());
+        return hearth == nullptr ? -1 : hearth->logs();
     }
 
     int32_t shine(std::shared_ptr<Torch> torch) override {

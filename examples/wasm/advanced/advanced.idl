@@ -27,6 +27,22 @@ enum Refusal {
     Full = 1,
 }
 
+/// A lantern lights later. C++ or JavaScript implements it.
+interface Lantern +cpp +js {
+    async light(minutes: int32): int32;
+}
+
+/// A storm lantern, which also flashes later and reports its fuel.
+interface StormLantern : Lantern +cpp +js {
+    async flash(): string;
+    fuel(): int32;
+}
+
+/// A bird house that is also a resident, whose birds sing later.
+interface Aviary : Resident {
+    async sing(): string;
+}
+
 /// A pack of dogs, with lists of interface references inside a record, an optional and a result.
 record Pack {
     dogs: list<Dog>;
@@ -113,6 +129,12 @@ interface Keeper +cpp {
     runs(runs: map<string, Dog>): map<string, Dog>;
     walkYard(fencer: Fencer): string;
     swap(spot: Spot): Spot;
+    /// Answers whether a lantern is a storm lantern, which a JavaScript storm lantern passed as a lantern is.
+    isStormLantern(lantern: Lantern): bool;
+    /// A C++ storm lantern, which JavaScript also calls through the lantern it inherits.
+    stormLantern(): StormLantern;
+    /// Answers whether a resident is an aviary.
+    isAviary(resident: Resident): bool;
 }
 
 /// Tints a photo in place, given a shared negative, and returns a shared print.

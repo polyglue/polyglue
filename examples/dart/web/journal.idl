@@ -127,6 +127,28 @@ interface Spyglass : Lens +cpp {
     reach(): int32;
 }
 
+/// A beacon implemented in C++, which shines later.
+interface Beacon +cpp {
+    async shine(minutes: int32): int32;
+}
+
+/// A beacon that also blinks later and has a color, which Dart reaches through a Beacon reference with is and as.
+interface SignalBeacon : Beacon +cpp {
+    async blink(): string;
+    color(): string;
+}
+
+/// A hearth implemented in Dart, which warms later.
+interface Hearth +dart {
+    async warm(degrees: int32): int32;
+}
+
+/// A hearth that also crackles later and counts its logs, which C++ casts down from the hearth slot.
+interface CampHearth : Hearth +dart {
+    async crackle(): string;
+    logs(): int32;
+}
+
 /// A journal implemented in C++ and created directly from Dart and JavaScript.
 interface Journal +cpp {
     static create(owner: string): Journal;
@@ -173,6 +195,10 @@ interface Journal +cpp {
     stonesOf(marker: Marker): int32;
     /// A C++ spyglass as the atlas lens.
     lens(): Lens;
+    /// A C++ signal beacon as a beacon.
+    beacon(): Beacon;
+    /// The logs of the camp hearth in the hearth slot, or -1 for any other hearth.
+    hearthLogs(): int32;
     /// Adds an amount to every byte of a photo in place and answers its size.
     brighten(photo: MutableDataView, amount: uint8): uint32;
     /// Keeps its own reference to a cover photo.

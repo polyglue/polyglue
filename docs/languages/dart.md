@@ -1217,7 +1217,7 @@ This comes from [linked_check.dart](../../examples/dart/linked/app/bin/linked_ch
 
 #### Inherit an Interface with Async Operations
 
-An interface that inherits an async operation is async too, and its base may be async or synchronous. Dart Native generates it. Dart Web follows JavaScript, which does not generate it yet.
+An interface that inherits an async operation is async too, and its base may be async or synchronous. Dart Native and Dart Web generate it.
 
 📄 **IDL · Describe a Night Feeder That Is Also a Feeder**
 
@@ -1265,7 +1265,7 @@ int32_t nightShift() override {
 }
 ```
 
-Dart passes references only to the async interfaces it calls, so a C++ `NightPump` returned as a `Pump` arrives as a `NightPump` and runs the pumping it inherits. [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart) also checks an `Aviary` that inherits the synchronous `Visitor`.
+Dart passes references only to the async interfaces it calls, so a C++ `NightPump` returned as a `Pump` arrives as a `NightPump` and runs the pumping it inherits. [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart) also checks an `Aviary` that inherits the synchronous `Visitor`. [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) checks a C++ `SignalBeacon` and a Dart `CampHearth` on Dart Native, Dart Web and Flutter Web.
 
 ### Buffers
 
@@ -1515,7 +1515,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list.
 - Interface references inside the values of async operations and to interfaces with async operations.
-- Overloads of an inherited operation, and inheritance of interfaces with async operations on Dart Web.
+- Overloads of an inherited operation.
 - A `CancellationToken` received by a Dart implementation.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.

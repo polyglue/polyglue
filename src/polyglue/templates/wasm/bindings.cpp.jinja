@@ -129,11 +129,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ operation.
     return polyglue_private_{{ operation.async_prefix }}_deliver(token, materialize, &delivery, details);
 }
 {% endmacro %}
-{% macro provide_async(operation, index, label) %}
+{% macro provide_async(operation, index, label, name) %}
 {% set input_width = profile.layout.field_width(operation.arguments) %}
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) %}
 // Hands the call to the JavaScript implementation with its completion and execution after the argument words. JavaScript owns both once the dispatch succeeds and returns them through finish.
-static ::polyglue::abi::Status POLYGLUE_CALL {{ ("provide_" ~ operation.function) | camel }}(void* cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
+static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie, ::polyglue::abi::Token completion, ::polyglue::abi::Token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
     std::array<std::uint64_t, {{ input_width + 8 }}> input{};
     std::array<std::uint64_t, 0> output{};
 {% if input_slots %}
@@ -284,7 +284,7 @@ class WordBridge {
 {% for interface in plan.interfaces if interface.hosted_in_js() %}
 {% for operation in profile.operations_of(interface) %}
 {% if operation.async_contract %}
-{{ provide_async(operation, loop.index0, interface.identity ~ "." ~ operation.logical_name) -}}
+{{ provide_async(operation, loop.index0, interface.identity ~ "." ~ operation.logical_name, profile.provide_name(interface, operation)) -}}
 {% else %}
 {{ provide(operation, loop.index0, profile, "polyglue::wasm", interface.identity ~ "." ~ operation.logical_name, packed_lists=profile.packed_lists(profile.glue), name=profile.provide_name(interface, operation)) -}}
 {% endif %}

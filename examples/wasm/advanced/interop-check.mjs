@@ -33,6 +33,26 @@ function verifyInheritance(api, keeper) {
     check(keeper.describe(local) === "Bo has 3 legs", "A JavaScript Dog crosses as an Animal and C++ calls its inherited operation");
 }
 
+// Interfaces with async operations inherit: a derived reference runs the async operations it inherits, and a derived JavaScript object keeps its view when it crosses or is stored as a base.
+async function verifyAsyncInheritance(api, keeper) {
+    const cppLantern = keeper.stormLantern();
+    check((await cppLantern.light(5)) === 10 && (await cppLantern.flash()) === "on" && cppLantern.fuel() === 3, "A C++ storm lantern runs its own and its inherited async operations");
+    check(api.StormLantern.cast(cppLantern)?.fuel() === 3, "A C++ storm lantern casts to itself");
+
+    const lantern = { light: async (minutes) => minutes * 3, flash: async () => "lit", fuel: () => 2 };
+    check(keeper.isStormLantern(lantern) && !keeper.isStormLantern({ light: async (minutes) => minutes }), "A JavaScript storm lantern passed as a lantern binds as a storm lantern");
+    api.ServiceRegistry.set(api.Lantern, lantern);
+    const stored = api.ServiceRegistry.get(api.Lantern);
+    check((await stored.light(4)) === 12 && (await api.StormLantern.cast(stored)?.flash()) === "lit", "A JavaScript storm lantern stored as a lantern runs its inherited operation through C++ and casts back");
+    api.ServiceRegistry.clear(api.Lantern);
+
+    const aviary = { name: () => "aviary", sing: async () => "tweet" };
+    check(keeper.isAviary(aviary) && !keeper.isAviary({ name: () => "Rex" }), "A JavaScript aviary passed as a resident binds as an aviary");
+    api.ServiceRegistry.set(api.Resident, aviary);
+    check((await api.Aviary.cast(api.ServiceRegistry.get(api.Resident))?.sing()) === "tweet", "A JavaScript aviary stored as a resident keeps its async operation");
+    api.ServiceRegistry.clear(api.Resident);
+}
+
 // Lists of interface references cross as arguments and results and inside a record, an optional and a result, to C++ and back and from a JavaScript implementation.
 function verifyPacks(api, keeper) {
     const local = { name: () => "Bo", legs: () => 3, bark: () => "yip" };
@@ -309,6 +329,7 @@ function verifyBuffers(api) {
 export async function verifyInterop(api) {
     const keeper = api.Keeper.create();
     verifyInheritance(api, keeper);
+    await verifyAsyncInheritance(api, keeper);
     verifyPacks(api, keeper);
     verifyGenerics(api, keeper);
     await verifyCancellation(api);

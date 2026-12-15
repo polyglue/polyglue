@@ -15,6 +15,7 @@
 #include "advanced.hpp"
 #include "count-pump.hpp"
 #include "cpp-dog.hpp"
+#include "cpp-storm-lantern.hpp"
 
 namespace app::advanced::fixture {
 
@@ -26,6 +27,18 @@ class CppKeeper final : public Keeper {
 
     std::string describe(std::shared_ptr<Animal> animal) override {
         return animal->name() + " has " + std::to_string(animal->legs()) + " legs";
+    }
+
+    bool isStormLantern(std::shared_ptr<Lantern> lantern) override {
+        return StormLantern::cast(lantern) != nullptr;
+    }
+
+    std::shared_ptr<StormLantern> stormLantern() override {
+        return StormLantern::wrap(std::make_shared<CppStormLantern>());
+    }
+
+    bool isAviary(std::shared_ptr<Resident> resident) override {
+        return Aviary::cast(resident) != nullptr;
     }
 
     // Reverses the dogs and adds a C++ dog, so a list carries both lent and new references.
