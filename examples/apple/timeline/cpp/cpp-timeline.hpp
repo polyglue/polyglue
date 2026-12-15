@@ -109,6 +109,29 @@ class CppTimeline final : public Timeline {
             return Entry{Entry::Group{std::move(guests)}};
         }
 
+        // A board becomes one tier of its guests, and tiers become a board keyed by each guest's name.
+        if (const auto* board = std::get_if<Entry::Board>(&entry.value)) {
+            std::vector<std::shared_ptr<Guest>> tier;
+
+            for (const auto& [seat, guest] : board->value) {
+                tier.push_back(guest);
+            }
+
+            return Entry{Entry::Tiers{{std::move(tier)}}};
+        }
+
+        if (const auto* tiers = std::get_if<Entry::Tiers>(&entry.value)) {
+            std::map<std::string, std::shared_ptr<Guest>> named;
+
+            for (const auto& tier : tiers->value) {
+                for (const auto& guest : tier) {
+                    named.emplace(guest->name(), guest);
+                }
+            }
+
+            return Entry{Entry::Board{std::move(named)}};
+        }
+
         return Entry{Entry::Invited{std::make_shared<CppGuest>("Bia")}};
     }
 

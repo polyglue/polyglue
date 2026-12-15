@@ -1580,7 +1580,7 @@ In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@c
 
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
-- Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list.
+- Variant cases that hold callbacks, buffers or a `Result`.
 - A `CancellationToken` received by a Dart implementation.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.

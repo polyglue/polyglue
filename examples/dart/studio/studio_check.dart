@@ -228,6 +228,11 @@ Future<void> main() async {
     final alone = studio.regrip(const GripSpare(null));
     check(spare is GripSpare && spare.value?.stroke() == 'flick' && bundle is GripBundle && bundle.value.map((brush) => brush.stroke()).join(',') == 'flick,dot' && alone is GripBundle && alone.value.length == 1, 'Variant cases with an optional and a list of C++ references cross both ways');
     check(studio.regrip(GripBundle([])) == const GripSpare(null), 'Empty optional and list cases cross');
+    final tiers = studio.regrip(GripBoard({'front': dab}));
+    final front = [dab];
+    final back = [flick];
+    final board = studio.regrip(GripTiers([front, back]));
+    check(tiers is GripTiers && tiers.value.single.single.stroke() == 'dab' && board is GripBoard && board.value['0']?.stroke() == 'dab' && board.value['1']?.stroke() == 'flick', 'Variant cases with a map and nested lists of references cross both ways');
     final lined = studio.line([dab, flick]);
     final hung = studio.hang({'low': flick});
     final red = DartPainter('red');

@@ -33,12 +33,14 @@ from atelier.api import (
     Easel,
     Gallery,
     Grip,
+    GripBoard,
     GripEmpty,
     GripHeld,
     Gripper,
     GripRack,
     GripShelved,
     GripSpare,
+    GripTiers,
     Guest,
     Inventory,
     Kettle,
@@ -358,6 +360,9 @@ class AtelierChecks:
         Check.require(isinstance(spare, GripSpare) and spare.value is not None and spare.value.name() == "pencil" and isinstance(rack, GripRack) and [tool.name() for tool in rack.value] == ["pencil", "ruler"], "Variant cases with an optional and a list of references cross both ways")
         lone = Studio.regrip(GripSpare(value=None))
         Check.require(isinstance(lone, GripRack) and [tool.name() for tool in lone.value] == ["ruler"] and Studio.regrip(GripRack(value=[])) == GripSpare(value=None), "Empty optional and list cases cross")
+        tiers = Studio.regrip(GripBoard(value={"front": ruler}))
+        board = Studio.regrip(GripTiers(value=[[ruler], [PythonTool()]]))
+        Check.require(isinstance(tiers, GripTiers) and tiers.value[0][0].name() == "ruler" and isinstance(board, GripBoard) and {key: tool.name() for key, tool in board.value.items()} == {"0": "ruler", "1": "pencil"}, "Variant cases with a map and nested lists of references cross both ways")
 
         class PythonGripper(Gripper):
             def flip(self, grip: Grip) -> Grip:

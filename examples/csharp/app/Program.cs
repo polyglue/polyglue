@@ -152,6 +152,9 @@ public static class Program
         var shift = Ledger.Rotate(relief);
         Expect.True(relief is Counter.Relief last && last.Value?.Greet("Bia") == "Olá, Bia" && shift is Counter.Shift { Value.Count: 2 } doubled && doubled.Value[1].Greet("Lia") == "Olá, Lia", "Variant cases with an optional and a list of C# references cross both ways");
         Expect.True(Ledger.Rotate(new Counter.Relief(null)) is Counter.Shift { Value.Count: 0 } && Ledger.Rotate(new Counter.Shift([])) is Counter.Relief { Value: null }, "Empty optional and list cases cross");
+        var tiers = Ledger.Rotate(new Counter.Board(new Dictionary<string, Teller> { ["front"] = new CounterTeller() }));
+        var board = Ledger.Rotate(new Counter.Tiers([[new CounterTeller()], [new CounterTeller()]]));
+        Expect.True(tiers is Counter.Tiers rows && rows.Value[0][0].Greet("Ivo") == "Olá, Ivo" && board is Counter.Board keyed && keyed.Value.Count == 2 && keyed.Value["1"].Greet("Ola") == "Olá, Ola", "Variant cases with a map and nested lists of references cross both ways");
 
         var switched = Ledger.Methods([new Method.Cash(), new Method.Card("12"), new Method.Wire(new Amount(1, "USD"))]);
         Expect.True(switched.SequenceEqual<Method>([new Method.Card("4111"), new Method.Wire(new Amount(2, "EUR")), new Method.Cash()]), "A list of variants crosses both ways");

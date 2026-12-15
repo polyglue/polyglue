@@ -301,6 +301,8 @@ variant Grip {
     Shelved: Shelf;
     Rack: list<Tool>;
     Spare: optional<Tool>;
+    Board: map<string, Tool>;
+    Tiers: list<list<Tool>>;
 }
 
 /// Turns a grip into another case, implemented in Python, so variant cases with references cross into Python and back.

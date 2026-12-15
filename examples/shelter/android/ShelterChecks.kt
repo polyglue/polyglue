@@ -251,6 +251,9 @@ internal object ShelterChecks {
         val alone = shelter.swap(Spot.Stray(null))
         check(stray is Spot.Stray && stray.value?.name() == "ace" && pack is Spot.Pack && pack.value.map { it.name() } == listOf("ace", "bo") && alone is Spot.Pack && alone.value.map { it.name() } == listOf("bo"))
         check(shelter.swap(Spot.Pack(emptyList())) == Spot.Stray(null))
+        val tiers = shelter.swap(Spot.Board(mapOf("front" to dogs[0])))
+        val board = shelter.swap(Spot.Tiers(listOf(listOf(dogs[0]), listOf(dogs[1]))))
+        check(tiers is Spot.Tiers && tiers.value.single().single().name() == "rex" && board is Spot.Board && board.value.mapValues { it.value.name() } == mapOf("0" to "rex", "1" to "ace")) { "Variant cases with a map and nested lists of references cross both ways" }
         check(shelter.walkSpot(KotlinWalker()) == "rex:kotlin|max")
 
         val retoucher = KotlinRetoucher()

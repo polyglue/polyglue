@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -179,6 +180,29 @@ class CppStudio final : public Studio {
             auto brushes = spare->value.has_value() ? std::vector<std::shared_ptr<Brush>>{*spare->value} : std::vector<std::shared_ptr<Brush>>{};
             brushes.push_back(std::make_shared<CppBrush>("dot"));
             return Grip{Grip::Bundle{std::move(brushes)}};
+        }
+
+        // A board becomes one tier of its values, and tiers become a board keyed by position.
+        if (const auto* board = std::get_if<Grip::Board>(&grip.value)) {
+            std::vector<std::shared_ptr<Brush>> tier;
+
+            for (const auto& [key, item] : board->value) {
+                tier.push_back(item);
+            }
+
+            return Grip{Grip::Tiers{{std::move(tier)}}};
+        }
+
+        if (const auto* tiers = std::get_if<Grip::Tiers>(&grip.value)) {
+            std::map<std::string, std::shared_ptr<Brush>> keyed;
+
+            for (const auto& tier : tiers->value) {
+                for (const auto& item : tier) {
+                    keyed.emplace(std::to_string(keyed.size()), item);
+                }
+            }
+
+            return Grip{Grip::Board{std::move(keyed)}};
         }
 
         return Grip{Grip::Held{std::make_shared<CppBrush>("dot")}};

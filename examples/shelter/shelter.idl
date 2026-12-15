@@ -72,6 +72,8 @@ variant Spot {
     Tagged: Collar;
     Pack: list<Dog>;
     Stray: optional<Dog>;
+    Board: map<string, Dog>;
+    Tiers: list<list<Dog>>;
 }
 
 /// A yard keeps dogs by their run, so maps whose values hold interface references cross directly and inside a record.

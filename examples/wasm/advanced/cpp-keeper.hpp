@@ -85,6 +85,29 @@ class CppKeeper final : public Keeper {
             return Spot{Spot::Litter{std::move(dogs)}};
         }
 
+        // A board becomes one tier of its values, and tiers become a board keyed by position.
+        if (const auto* board = std::get_if<Spot::Board>(&spot.value)) {
+            std::vector<std::shared_ptr<Dog>> tier;
+
+            for (const auto& [key, item] : board->value) {
+                tier.push_back(item);
+            }
+
+            return Spot{Spot::Tiers{{std::move(tier)}}};
+        }
+
+        if (const auto* tiers = std::get_if<Spot::Tiers>(&spot.value)) {
+            std::map<std::string, std::shared_ptr<Dog>> keyed;
+
+            for (const auto& tier : tiers->value) {
+                for (const auto& item : tier) {
+                    keyed.emplace(std::to_string(keyed.size()), item);
+                }
+            }
+
+            return Spot{Spot::Board{std::move(keyed)}};
+        }
+
         return Spot{Spot::Held{std::make_shared<CppDog>()}};
     }
 

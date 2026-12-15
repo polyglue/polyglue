@@ -115,6 +115,29 @@ class CppLedger final : public Ledger {
             return Post{Post::Crew{std::move(notifiers)}};
         }
 
+        // A board becomes one tier of its values, and tiers become a board keyed by position.
+        if (const auto* board = std::get_if<Post::Board>(&post.value)) {
+            std::vector<std::shared_ptr<Notifier>> tier;
+
+            for (const auto& [key, item] : board->value) {
+                tier.push_back(item);
+            }
+
+            return Post{Post::Tiers{{std::move(tier)}}};
+        }
+
+        if (const auto* tiers = std::get_if<Post::Tiers>(&post.value)) {
+            std::map<std::string, std::shared_ptr<Notifier>> keyed;
+
+            for (const auto& tier : tiers->value) {
+                for (const auto& item : tier) {
+                    keyed.emplace(std::to_string(keyed.size()), item);
+                }
+            }
+
+            return Post{Post::Board{std::move(keyed)}};
+        }
+
         return Post{Post::Staffed{std::make_shared<CppRecorder>()}};
     }
 

@@ -53,6 +53,8 @@ variant Grip {
     Tipped: Tip;
     Bundle: list<Brush>;
     Spare: optional<Brush>;
+    Board: map<string, Brush>;
+    Tiers: list<list<Brush>>;
 }
 
 /// A kit carries brushes in a list, in a list of tips and by their slot in a map.

@@ -1241,7 +1241,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- Variants whose payload is a callback, a buffer, or interface references inside a `Result`, a map or a nested list. C and C++ generate interfaces inside maps and nested lists.
+- Variants whose payload is a callback, a buffer or a `Result`.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - A stream item that holds a `DataRef` inside a record. No target generates it yet.
 - `WeakRef`.

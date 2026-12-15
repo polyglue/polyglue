@@ -179,6 +179,8 @@ variant Post {
     Seated: Seat;
     Crew: list<Notifier>;
     Spare: optional<Notifier>;
+    Board: map<string, Notifier>;
+    Tiers: list<list<Notifier>>;
 }
 
 /// A board keeps notifiers by their channel, so maps whose values hold interface references cross directly and inside a record.

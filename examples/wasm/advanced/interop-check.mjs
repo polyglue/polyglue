@@ -86,6 +86,9 @@ function verifyPacks(api, keeper) {
     const alone = keeper.swap(api.Spot.Stray(null));
     const nobody = keeper.swap(api.Spot.Litter([]));
     check(stray.tag === "Stray" && stray.value.name() === "Rex" && litter.tag === "Litter" && litter.value.length === 2 && litter.value[0].name() === "Rex" && litter.value[1].bark(1) === "woof" && alone.tag === "Litter" && alone.value.length === 1 && nobody.tag === "Stray" && nobody.value === null, "Variant cases with an optional and a list of dogs cross both ways");
+    const tiers = keeper.swap(api.Spot.Board(new Map([["front", local]])));
+    const board = keeper.swap(api.Spot.Tiers([[local], [lined[0]]]));
+    check(tiers.tag === "Tiers" && tiers.value[0][0].name() === "Bo" && board.tag === "Board" && board.value.size === 2 && board.value.get("1").name() === "Rex", "Variant cases with a map and nested lists of references cross both ways");
     check(keeper.walkYard(fencer) === "north:Rex,south:Bo", "A JavaScript fencer receives a map of C++ dogs and returns it with its own");
     check(keeper.groom(groomer) === "Bo:blue,Rex:red,Rex:red", "A JavaScript groomer receives records with C++ dogs in a list and returns them, even twice, with its own");
 }

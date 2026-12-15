@@ -132,6 +132,29 @@ app::ledger::Counter app::ledger::Ledger::rotate(Counter counter) {
         return relief->value.has_value() ? Counter{Counter::Shift{{*relief->value, *relief->value}}} : Counter{Counter::Shift{{}}};
     }
 
+    // A board becomes one tier of its values, and tiers become a board keyed by position.
+    if (const auto* board = std::get_if<Counter::Board>(&counter.value)) {
+        std::vector<std::shared_ptr<Teller>> tier;
+
+        for (const auto& [key, item] : board->value) {
+            tier.push_back(item);
+        }
+
+        return Counter{Counter::Tiers{{std::move(tier)}}};
+    }
+
+    if (const auto* tiers = std::get_if<Counter::Tiers>(&counter.value)) {
+        std::map<std::string, std::shared_ptr<Teller>> keyed;
+
+        for (const auto& tier : tiers->value) {
+            for (const auto& item : tier) {
+                keyed.emplace(std::to_string(keyed.size()), item);
+            }
+        }
+
+        return Counter{Counter::Board{std::move(keyed)}};
+    }
+
     return Counter{Counter::Closed{}};
 }
 

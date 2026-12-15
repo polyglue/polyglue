@@ -42,6 +42,29 @@ Admission CppTimeline::admit(Admission admission) {
         return Admission{Admission::Group{std::move(hosts)}};
     }
 
+    // A board becomes one tier of its values, and tiers become a board keyed by position.
+    if (const auto* board = std::get_if<Admission::Board>(&admission.value)) {
+        std::vector<std::shared_ptr<Host>> tier;
+
+        for (const auto& [key, item] : board->value) {
+            tier.push_back(item);
+        }
+
+        return Admission{Admission::Tiers{{std::move(tier)}}};
+    }
+
+    if (const auto* tiers = std::get_if<Admission::Tiers>(&admission.value)) {
+        std::map<std::string, std::shared_ptr<Host>> keyed;
+
+        for (const auto& tier : tiers->value) {
+            for (const auto& item : tier) {
+                keyed.emplace(std::to_string(keyed.size()), item);
+            }
+        }
+
+        return Admission{Admission::Board{std::move(keyed)}};
+    }
+
     return Admission{Admission::Invited{std::make_shared<CppHost>("Bia")}};
 }
 

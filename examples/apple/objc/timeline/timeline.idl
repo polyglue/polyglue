@@ -66,6 +66,8 @@ variant Admission {
     Seated: Pass;
     Group: list<Host>;
     Plus: optional<Host>;
+    Board: map<string, Host>;
+    Tiers: list<list<Host>>;
 }
 
 interface Timeline +cpp {

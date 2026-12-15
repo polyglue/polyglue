@@ -220,6 +220,10 @@ struct TimelineCheck {
             preconditionFailure("Variant cases with an optional and a list of references cross both ways")
         }
 
+        guard case .tiers(let tiers) = try timeline.admit(entry: .board(["front": try timeline.invite(name: "Ivo")])), try tiers.first?.first?.name() == "Ivo", case .board(let board) = try timeline.admit(entry: .tiers(tiers + [[try timeline.invite(name: "Ola")]])), try board["Ola"]?.name() == "Ola", board.count == 2 else {
+            preconditionFailure("Variant cases with a map and nested lists of references cross both ways")
+        }
+
         let ushered = try timeline.usher(attendee: attendee)
         precondition(ushered == "Rui:3")
         let welcomed = try timeline.welcome(attendee: attendee, name: "Noa")

@@ -5763,7 +5763,7 @@ The owner reviewed `docs/idl-feature-guide.md` on 2026-12-01. The separate "Impl
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists, checked by `Lead.Board` and `Lead.Tiers` in `examples/native-async-references` under ASan and UBSan. The other targets still reject them with a target-named diagnostic.
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists, checked by `Lead.Board` and `Lead.Tiers` in `examples/native-async-references` under ASan and UBSan. Every other target holds them too.
 - **Progress:** 2026-12-15: C async operations pass interface references inside lists, records, optionals, maps, results and variants: the start retains every reference in place until execution ends, and a completed value holds its own until it is taken, checked by `Crew` in `examples/native-async-references` under the sanitizers.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: C calls async static operations of `+cpp` interfaces without a context or provider, with `_take`, `_observing` and `_start_completion`, checked by `examples/native-async-statics` in the C++ workflow.
@@ -5789,7 +5789,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists, checked by `Lead.Board` and `Lead.Tiers` in `examples/native-async-references` under ASan and UBSan. The other targets still reject them with a target-named diagnostic.
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists, checked by `Lead.Board` and `Lead.Tiers` in `examples/native-async-references` under ASan and UBSan. Every other target holds them too.
 - **Progress:** 2026-12-15: C++ async operations pass interface references inside lists, records, optionals, maps, results and variants: the start retains every reference in place until execution ends, and a completed value holds its own until it is taken, checked by `Crew` in `examples/native-async-references` under the sanitizers.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: C++ generates async static operations: the application defines the form that takes a `Completion`, and every caller uses the form that returns a `polyglue::Future`, checked by `examples/native-async-statics` under sanitizers in the C++ workflow.
@@ -5815,6 +5815,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Entry.Board` and `Entry.Tiers` in `examples/apple/timeline`.
 - **Progress:** 2026-12-15: Swift async operations pass interfaces inside lists, records, optionals and variants in both directions, checked by `Planner.seat` and a Swift `Attendee.greet` that C++ awaits in `examples/apple/timeline`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: Swift awaits async static operations of C++ interfaces as `async throws` static methods, checked by `Planner.remind` in `examples/apple/timeline`.
@@ -5848,6 +5849,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Admission.Board` and `Admission.Tiers` in `examples/apple/objc/timeline`.
 - **Progress:** 2026-12-15: Objective-C async operations pass interfaces inside lists, records and optionals in both directions, checked by `Timeline.seat` and an Objective-C `Retoucher.greet` that C++ awaits in `examples/apple/objc/timeline`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: Objective-C calls async static operations of C++ interfaces as class methods with a completion block and a cancellable start, checked by `schedule` in `examples/apple/objc/timeline`.
@@ -5878,6 +5880,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Spot.Board` and `Spot.Tiers` in `examples/shelter`.
 - **Progress:** 2026-12-15: Kotlin async operations pass interfaces inside lists, records and optionals in both directions, checked by `Clinic.leash` and a Kotlin `Groomer.tag` that C++ awaits in `examples/shelter` on the JVM.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: Kotlin calls async static operations of C++ interfaces as `suspend` functions of the companion object, checked by `Clinic.vaccinate` in `examples/shelter`.
@@ -5916,6 +5919,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Post.Board` and `Post.Tiers` in `examples/java`.
 - **Progress:** 2026-12-15: Java async operations pass interfaces inside lists, records and optionals in both directions, checked by `Bank.seat` and a Java `Clock.assign` that C++ awaits in `examples/java`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: Java calls async static operations of C++ interfaces as static methods that return a `CompletableFuture`, checked by `Bank.convert` in `examples/java`.
@@ -5966,6 +5970,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `GripBoard` and `GripTiers` in `examples/dart/studio`.
 - **Progress:** 2026-12-15: Dart Native async operations pass interfaces inside lists and optionals in both directions, checked by `Pump.pick` and a Dart `Feeder.adopt` that C++ awaits in `examples/dart/inheritance`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: Dart Native awaits async static operations of C++ interfaces as static methods that return a `Future`, checked by `Darkroom.expose` in `examples/dart/buffers`, and Dart Web awaits them through the JS/TS promise, checked by `Archive.file` in `examples/dart/web`.
@@ -6004,6 +6009,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Spot.Board` and `Spot.Tiers` in `examples/wasm/advanced`.
 - **Progress:** 2026-12-15: JS/TS async operations pass interfaces inside lists, records and optionals in both directions, checked by `PostOffice.greet` and a JavaScript `Lab.welcome` in `examples/wasm/tasks` on Node and Chromium.
 - **Progress:** 2026-12-15: Every async method of a call-only interface and every static async operation without a declared token has a `start` companion that returns its promise and a `cancel()`, checked by `Timer.startLinger` and `Timer.startAlarm` in `examples/wasm/advanced`.
 - **Progress:** 2026-12-14: JS/TS awaits async static operations of C++ interfaces as static methods that return a `Promise`, checked by `Timer.alarm` in `examples/wasm/advanced`.
@@ -6040,6 +6046,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `GripBoard` and `GripTiers` in `examples/python`.
 - **Progress:** 2026-12-15: Python async operations pass interfaces inside lists, records and optionals in both directions, checked by `Gallery.rack` and a Python `Courier.stock` that C++ awaits in `examples/python`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: Python awaits async static operations of C++ interfaces as `async def` static methods, checked by `Kiln.bake` in `examples/python`.
@@ -6090,6 +6097,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Counter.Board` and `Counter.Tiers` in `examples/csharp`.
 - **Progress:** 2026-12-15: C# async operations pass interfaces inside lists, records and optionals in both directions, checked by `Ticker.seat` and a C# `Exchange.staff` that C++ awaits in `examples/csharp`.
 - **Progress:** 2026-12-14: C# awaits async static operations of C++ interfaces as static methods that return a `Task`, checked by `Bank.AuditAsync` in `examples/csharp`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The C# ledger rotates a shift and a relief.

@@ -47,9 +47,6 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-# The targets whose variant payloads hold interface references inside maps and nested lists.
-NESTED_VARIANT_REFERENCE_TARGETS = {"c", "cpp"}
-# A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
@@ -1058,10 +1055,6 @@ def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, 
 
         if inner.callback or payload.captures_buffers or payload.stream or payload.cancellation:
             raise unsupported("Variant payloads with callbacks or buffers are not implemented", case.metadata.span)
-
-        # C and C++ also hold them inside maps and nested lists, and the other targets only directly, in a record, an optional or a list.
-        if payload.captures_providers and not (inner.interface or inner.record) and naming.target not in NESTED_VARIANT_REFERENCE_TARGETS:
-            raise unsupported(f"Variant payloads of the {naming.target} target hold interface references only directly, in a record, an optional or a list", case.metadata.span)
 
         cases.append(NativeField(case.name, c_name, cpp_name, payload))
 

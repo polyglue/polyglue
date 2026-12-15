@@ -71,6 +71,8 @@ variant Entry {
     Seated: Pass;
     Group: list<Guest>;
     Plus: optional<Guest>;
+    Board: map<string, Guest>;
+    Tiers: list<list<Guest>>;
 }
 
 /// Tints a photo in place, given a shared negative, and returns a shared print.

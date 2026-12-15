@@ -1179,17 +1179,12 @@ def test_variants_lower_tagged_cases_with_owned_and_plain_layouts(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("source", "target", "message"),
-    [
-        ("callback Done(): void; variant Reply { Done: Done; }", "cpp", "Variant payloads with callbacks or buffers are not implemented"),
-        ("variant Reply { Data: DataRef; }", "cpp", "Variant payloads with callbacks or buffers are not implemented"),
-        ("interface Agent { name(): string; } variant Reply { Board: map<string, Agent>; }", "swift", "Variant payloads of the swift target hold interface references only directly, in a record, an optional or a list"),
-        ("variant Reply { One; One; }", "cpp", "NATIVE_NAME_COLLISION|Duplicate"),
-    ],
+    ("source", "message"),
+    [("callback Done(): void; variant Reply { Done: Done; }", "Variant payloads with callbacks or buffers are not implemented"), ("variant Reply { Data: DataRef; }", "Variant payloads with callbacks or buffers are not implemented"), ("variant Reply { One; One; }", "NATIVE_NAME_COLLISION|Duplicate")],
 )
-def test_variants_reject_unsupported_targets_and_payloads(tmp_path, source, target, message):
+def test_variants_reject_unsupported_payloads(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message):
-        Compiler.from_file(project(tmp_path, source)).validate(target)
+        Compiler.from_file(project(tmp_path, source)).validate("cpp")
 
 
 def test_temporal_types_lower_to_checked_epoch_values(tmp_path):
