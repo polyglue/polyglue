@@ -105,8 +105,8 @@ class WasmProfile:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript method name: {operation.cpp_name}", span)
 
             # A call-only interface and the static operations get a cancellable start beside each async operation without a declared token.
-            companions = [*(interface.statics), *(() if interface.implementable_in("js") else WasmProfile.operations_of(interface))]
-            starts = {WasmProfile.start_name(operation) for operation in companions if WasmProfile.cancellable_start(operation)}
+            called = [] if interface.implementable_in("js") else WasmProfile.operations_of(interface)
+            starts = {WasmProfile.start_name(operation) for operation in (*interface.statics, *called) if WasmProfile.cancellable_start(operation)}
             taken = starts & {operation.cpp_name for operation in (*interface.statics, *WasmProfile.operations_of(interface))}
 
             if taken:
