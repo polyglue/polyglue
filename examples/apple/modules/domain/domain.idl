@@ -13,6 +13,11 @@ interface Clock +cpp +swift {
     now(): int64;
 }
 
+/// Tells the day. Only C++ implements it.
+interface Agenda +cpp {
+    today(): int32;
+}
+
 /// How often a value was seen.
 record Tally<T> {
     value: T;

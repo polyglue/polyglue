@@ -98,17 +98,37 @@
 {% macro construct(item) -%}
 {{ item.cpp_name if not item.implementable_in("swift") else "polyglue_swift_" ~ item.c_name ~ "_Proxy" }}(provider: provider)
 {%- endmacro %}
-{% macro adopt(interface) %}
+{% macro adopt(interface, owner=none) %}
 
-// A received reference becomes the most derived interface its provider advertises, so a cast with as? reaches it.
+// A received reference becomes the most derived interface its provider advertises, so a cast with as? reaches it.{% if owner %} The base comes from another module, so the derived interfaces of this module come first and then those the declaring module knows.{% endif +%}
 package func polyglueAdopt_{{ interface.c_name }}(_ provider: PolyGlueSupport.Provider) throws -> {{ interface.cpp_name if not interface.implementable_in("swift") else "any " ~ interface.cpp_name ~ " & Swift.Sendable" }} {
-{% for descendant in descendants[interface.c_name] %}
+{% for descendant in descendants.get(interface.c_name, []) %}
     if try provider.supports({{ descendant.c_name }}_contract(), tableSize: Swift.UInt32(Swift.MemoryLayout<{{ descendant.c_name }}_table>.size)) {
         return {{ construct(descendant) }}
     }
 
 {% endfor %}
-    return {{ construct(interface) }}
+    return {{ "try " ~ owner ~ ".polyglueAdopt_" ~ interface.c_name ~ "(provider)" if owner else construct(interface) }}
+}
+{% endmacro %}
+{% macro cast(interface) %}
+{% set root = interface.ancestors[-1] %}
+{% set view = "any " ~ interface.cpp_name ~ " & Swift.Sendable" if interface.implementable_in("swift") else interface.cpp_name %}
+
+extension ServiceRegistry {
+    /// Views a reference as {{ interface.cpp_name }} when its provider implements it, as a C++ cast does. A reference a base module returns needs it, because that module cannot know an interface that a module importing it derives.
+    public static func cast(_ value: {{ "any " ~ root.cpp_name if root.implementable_in("swift") else root.cpp_name }}, to type: {{ "(any " ~ interface.cpp_name ~ ").Type" if interface.implementable_in("swift") else interface.cpp_name ~ ".Type" }}) throws -> ({{ view }})? {
+        if let derived = value as? {{ view }} {
+            return derived
+        }
+
+        guard {% if root.implementable_in("swift") %}let backed = value as? any PolyGlueSupport.ProviderBacked, {% endif %}try {{ "backed" if root.implementable_in("swift") else "value" }}.provider.supports({{ interface.c_name }}_contract(), tableSize: Swift.UInt32(Swift.MemoryLayout<{{ interface.c_name }}_table>.size)) else {
+            return nil
+        }
+
+        let provider = try PolyGlueSupport.Provider(retaining: {{ "backed" if root.implementable_in("swift") else "value" }}.provider.borrow())
+        return {{ "try polyglueAdopt_" ~ interface.c_name ~ "(provider)" if interface.c_name in descendants else construct(interface) }}
+    }
 }
 {% endmacro %}
 {% macro provided_call(op) -%}
@@ -198,6 +218,9 @@ public typealias PolyGlueTimestamp = PolyGlue.PolyGlueTimestamp
 public typealias PolyGlueDuration = PolyGlue.PolyGlueDuration
 public typealias PolyGlueResult<Success: Swift.Sendable, Failure: Swift.Sendable> = PolyGlue.PolyGlueResult<Success, Failure>
 public typealias PolyGlueVoidResult<Failure: Swift.Sendable> = PolyGlue.PolyGlueVoidResult<Failure>
+{% for owner, base in foreign_bases %}
+{{ adopt(base, owner) }}
+{%- endfor %}
 
 {% include "swift/enums.swift.jinja" %}
 {% include "swift/constants.swift.jinja" %}
@@ -302,9 +325,9 @@ public enum {{ interface.cpp_name }} {
 {% elif not interface.implementable_in("swift") %}
 {% set parent = interface.ancestors[0] if interface.ancestors else none %}
 {% set subclass = parent and not parent.implementable_in("swift") %}
-{% set inherited = interface.c_name in descendants %}
 {{ notes.doc(interface.c_name) }}{{ notes.available(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}/// Implemented in {{ interface.implementations | join(", ") }}. Swift calls it and cannot implement it.
-public {{ "class" if inherited else "final class" }} {{ interface.cpp_name }}: {% if subclass %}{{ parent.cpp_name }}, @unchecked Swift.Sendable{% else %}{% if parent %}{{ parent.cpp_name }}, {% endif %}PolyGlueSupport.ProviderBacked, {{ "@unchecked Swift.Sendable" if inherited else "Swift.Sendable" }}{% endif %} {
+{# A module that imports this one may derive from it, so the class is open. Its initializer stays package, so only generated code can make one. #}
+open class {{ interface.cpp_name }}: {% if subclass %}{{ parent.cpp_name }}, @unchecked Swift.Sendable{% else %}{% if parent %}{{ parent.cpp_name }}, {% endif %}PolyGlueSupport.ProviderBacked, @unchecked Swift.Sendable{% endif %} {
 {% if not subclass %}
     package let provider: PolyGlueSupport.Provider
 
@@ -330,8 +353,9 @@ public {{ "class" if inherited else "final class" }} {{ interface.cpp_name }}: {
 {{ call_method(op, "borrow", "public func " ~ (op.cpp_name | swift_id)) }}
 {% endfor %}
 }
-{% if interface.c_name in descendants %}
 {{ adopt(interface) }}
+{% if interface.ancestors %}
+{{ cast(interface) }}
 {%- endif %}
 
 // Lending has the same throwing signature for every interface, so the generated calls treat call-only and implementable interfaces alike.
@@ -371,7 +395,7 @@ extension ServiceRegistry {
 }
 {% else %}
 {# A derived protocol refines Sendable, so a conditional cast to it keeps the Sendable implementation a binding needs. #}
-{{ notes.doc(interface.c_name) }}{{ notes.available(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public protocol {{ interface.cpp_name }}: {{ interface.ancestors[0].cpp_name if interface.ancestors else "Swift.AnyObject" }}{% if interface.has_async or interface.ancestors %}, Swift.Sendable{% endif %} {
+{{ notes.doc(interface.c_name) }}{{ notes.available(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public protocol {{ interface.cpp_name }}: {{ interface.ancestors[0].cpp_name if interface.ancestors else "Swift.AnyObject" }}{% if interface.has_async or interface.ancestors %}, Swift.Sendable{% endif %}{% if interface.ancestors %}, PolyGlueInherited{% endif %} {
 {% for op in interface.operations %}
 {{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) {% if op.async_contract %}async {% endif %}throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif +%}
 {% endfor %}
@@ -423,8 +447,9 @@ package final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cp
 
 {% endfor %}
 }
-{% if interface.c_name in descendants %}
 {{ adopt(interface) }}
+{% if interface.ancestors %}
+{{ cast(interface) }}
 {%- endif %}
 
 package func polyglueBind(_ provider: any {{ interface.cpp_name }} & Swift.Sendable, in context: polyglue_token) throws -> PolyGlueSupport.Provider {
@@ -442,20 +467,46 @@ package func polyglueBind(_ provider: any {{ interface.cpp_name }} & Swift.Senda
     return PolyGlueSupport.Provider(taking: owner)
 }
 
-// A proxy lends its own reference, and a Swift implementation gets a provider that lives until the call returns.
+{% if interface.ancestors %}
+
+extension {{ interface.cpp_name }} {
+    /// Binds this implementation as {{ interface.cpp_name }} when it crosses as a base interface. Generated code calls it, and a more derived protocol replaces it.
+    public func polyglueProvide(to binding: PolyGlueBinding) throws {
+        binding.provider = try polyglueBind(self, in: binding.context)
+    }
+}
+{% endif %}
+
+// A proxy lends its own reference, and a Swift implementation gets a provider that lives until the call returns. An implementation of a derived interface, of this module or one that imports it, is bound as the most derived interface it implements, so its derived views reach the other language.
 package func polyglueLend(_ value: any {{ interface.cpp_name }} & Swift.Sendable) throws -> PolyGlueSupport.Provider {
     if let backed = value as? any PolyGlueSupport.ProviderBacked {
         return backed.provider
     }
 
-{% for descendant in descendants.get(interface.c_name, []) if descendant.implementable_in("swift") %}
-    // A Swift implementation of a derived interface is bound as that interface, so its derived views reach the other language.
-    if let derived = value as? any {{ descendant.cpp_name }} {
-        return try polyglueBind(derived, in: ServiceRegistry.context())
-    }
+    let context = try ServiceRegistry.context()
 
-{% endfor %}
-    return try polyglueBind(value, in: ServiceRegistry.context())
+{% if interface.ancestors %}
+    let binding = PolyGlueBinding(context: context)
+    try value.polyglueProvide(to: binding)
+
+    // An implementation may also implement a derived interface of another base, which does not serve this one.
+    if let provider = binding.provider, try provider.supports({{ interface.c_name }}_contract(), tableSize: Swift.UInt32(Swift.MemoryLayout<{{ interface.c_name }}_table>.size)) {
+        return provider
+    }
+{% else %}
+
+    if let inherited = value as? any PolyGlueInherited {
+        let binding = PolyGlueBinding(context: context)
+        try inherited.polyglueProvide(to: binding)
+
+        // An implementation may also implement a derived interface of another base, which does not serve this one.
+        if let provider = binding.provider, try provider.supports({{ interface.c_name }}_contract(), tableSize: Swift.UInt32(Swift.MemoryLayout<{{ interface.c_name }}_table>.size)) {
+            return provider
+        }
+    }
+{% endif %}
+
+    return try polyglueBind(value, in: context)
 }
 
 // Lends a reference nested in a record or optional until the body returns.
@@ -467,7 +518,7 @@ package func polyglueWithLent<Output>(_ value: any {{ interface.cpp_name }} & Sw
 extension ServiceRegistry {
     /// Sets the implementation every layer reaches through this interface, replacing the previous one.
     public static func set(_ type: (any {{ interface.cpp_name }}).Type, _ implementation: any {{ interface.cpp_name }} & Swift.Sendable) throws {
-        let owner = try polyglueBind(implementation, in: context())
+        let owner = try polyglueLend(implementation)
         try set(owner, as: {{ interface.c_name }}_service_key())
     }
 {% if interface.implementation %}

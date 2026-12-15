@@ -1,8 +1,18 @@
-import domain.{User, Role, Clock, Tally};
+import domain.{User, Role, Clock, Agenda, Tally};
 
 record Account {
     owner: User;
     role: Role;
+}
+
+/// A clock that also measures elapsed time, inheriting the domain clock. Swift or C++ may implement it.
+interface Stopwatch : Clock +cpp +swift {
+    elapsed(): int64;
+}
+
+/// An agenda that also plans weeks, inheriting the domain agenda. Only C++ implements it.
+interface Planner : Agenda +cpp {
+    week(): int32;
 }
 
 /// Implemented in C++. Every value it takes and returns comes from the domain module.
@@ -21,4 +31,12 @@ interface Users +cpp {
     latest(history: Tally<list<Account>>): Tally<optional<Account>>;
     /// Returns a clock with one more visit, through an instance over an interface reference.
     relay(tally: Tally<Clock>): Tally<Clock>;
+    /// Returns a C++ stopwatch.
+    stopwatch(): Stopwatch;
+    /// Returns the elapsed time of a clock that is a stopwatch, or -1 for any other clock.
+    elapsed(clock: Clock): int64;
+    /// Returns the same clock.
+    rewind(clock: Clock): Clock;
+    /// Returns a C++ planner as a domain agenda.
+    planner(): Agenda;
 }

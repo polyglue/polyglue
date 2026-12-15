@@ -1,6 +1,8 @@
 #include <string>
 #include <utility>
 
+#include "cpp-planner.hpp"
+#include "cpp-stopwatch.hpp"
 #include "cpp-users.hpp"
 
 namespace app::repository::example {
@@ -41,6 +43,23 @@ app::domain::Tally<app::repository::Account> CppUsers::recount(app::domain::Tall
 
 app::domain::Tally<std::shared_ptr<app::domain::Clock>> CppUsers::relay(app::domain::Tally<std::shared_ptr<app::domain::Clock>> tally) {
     return {tally.value, tally.visits + 1};
+}
+
+std::shared_ptr<app::repository::Stopwatch> CppUsers::stopwatch() {
+    return std::make_shared<CppStopwatch>();
+}
+
+int64_t CppUsers::elapsed(std::shared_ptr<app::domain::Clock> clock) {
+    const auto stopwatch = app::repository::Stopwatch::cast(clock);
+    return stopwatch ? stopwatch->elapsed() : -1;
+}
+
+std::shared_ptr<app::domain::Clock> CppUsers::rewind(std::shared_ptr<app::domain::Clock> clock) {
+    return clock;
+}
+
+std::shared_ptr<app::domain::Agenda> CppUsers::planner() {
+    return std::make_shared<CppPlanner>();
 }
 
 app::domain::Tally<std::optional<app::repository::Account>> CppUsers::latest(app::domain::Tally<std::vector<app::repository::Account>> history) {

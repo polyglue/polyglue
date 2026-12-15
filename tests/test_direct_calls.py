@@ -90,11 +90,11 @@ def test_kotlin_calls_static_operations_and_implements_only_its_marked_interface
     assert "Java_app_greetings_GreeterBinding_nativeBind" not in jni and "Java_app_greetings_ListenerBinding_nativeBind" in jni
 
 
-def test_swift_call_only_interfaces_are_final_classes_with_static_operations(tmp_path):
+def test_swift_call_only_interfaces_are_open_classes_with_static_operations(tmp_path):
     compiler(tmp_path).generate("swift", tmp_path / "swift")
     source = (tmp_path / "swift/greetings.swift").read_text(encoding="utf-8")
 
-    assert "public final class Greeter: PolyGlueSupport.ProviderBacked, Swift.Sendable {" in source
+    assert "open class Greeter: PolyGlueSupport.ProviderBacked, @unchecked Swift.Sendable {" in source
     assert "    public static func create(prefix polyglueArg1: Swift.String) throws -> Greeter {" in source
     assert "greetings_greeter_create(polyglueView1, &result, &polyglueDetails)" in source
     assert "return Greeter(provider: PolyGlueSupport.Provider(taking: result))" in source

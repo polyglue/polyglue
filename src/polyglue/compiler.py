@@ -448,6 +448,9 @@ class Compiler:
             arena_values = swift_arena_values(plan)
             constant_names = swift_constant_names(plan, self.config_span())
             swift_file = f"{module_file_stem(manifest.name)}.swift"
+            # A base interface of another module adopts the derived interfaces of this module first and then asks the Swift module that declares it.
+            owners = {interface.c_name: dependency.namespace for dependency in dependencies for interface in dependency.plan.interfaces}
+            foreign_bases = [(owners[c_name], ancestor) for c_name, ancestor in sorted({ancestor.c_name: ancestor for interface in plan.interfaces for ancestor in interface.ancestors if ancestor.c_name in owners}.items())]
             files[swift_file] = (
                 environment.get_template("swift/bindings.swift.jinja")
                 .render(
@@ -460,6 +463,7 @@ class Compiler:
                     constant_names=constant_names,
                     swift_module=swift_module,
                     swift_imports=sorted({dependency.namespace for dependency in dependencies}),
+                    foreign_bases=foreign_bases,
                 )
                 .encode("utf-8")
             )

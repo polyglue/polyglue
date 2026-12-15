@@ -25,10 +25,11 @@ def example(tmp_path: Path, name: str) -> str:
 def test_inheritance_refines_protocols_subclasses_call_only_classes_and_adopts_the_most_derived_view(tmp_path):
     source = example(tmp_path, "inheritance")
 
-    assert "public protocol Animal: Resident, Swift.Sendable {" in source
-    assert "public final class Dog: Animal, PolyGlueSupport.ProviderBacked, Swift.Sendable {" in source
-    assert "public class Shape: PolyGlueSupport.ProviderBacked, @unchecked Swift.Sendable {" in source
-    assert "public final class Square: Shape, @unchecked Swift.Sendable {" in source
+    # A call-only class is open, because a module that imports this one may derive from it.
+    assert "public protocol Animal: Resident, Swift.Sendable, PolyGlueInherited {" in source
+    assert "open class Dog: Animal, PolyGlueSupport.ProviderBacked, @unchecked Swift.Sendable {" in source
+    assert "open class Shape: PolyGlueSupport.ProviderBacked, @unchecked Swift.Sendable {" in source
+    assert "open class Square: Shape, @unchecked Swift.Sendable {" in source
 
     # A received name becomes the deepest interface its provider advertises.
     adopt = source[source.index("package func polyglueAdopt_zoo_resident(") :]
@@ -38,8 +39,11 @@ def test_inheritance_refines_protocols_subclasses_call_only_classes_and_adopts_t
     # A Swift animal binds a nested table whose inherited entry reads the animal storage.
     assert "base: zoo_resident_table(header: polyglue_abi_header(abiVersion: POLYGLUE_ABI_VERSION, structSize: Swift.UInt32(Swift.MemoryLayout<zoo_resident_table>.size)), name: polyglue_swift_zoo_animal_zoo_resident_name)" in source
     assert "package func polyglue_swift_zoo_animal_zoo_resident_name(" in source
-    assert "if let derived = value as? any Animal {" in source
-    assert "if let backed = value as? any PolyGlueSupport.ProviderBacked {" in source
+    # A Swift animal lent as a resident binds as the most derived protocol it implements, through the default each derived protocol gives, so a module that imports this one can add deeper ones.
+    provide = source[source.index("extension Animal {") :]
+    assert "    public func polyglueProvide(to binding: PolyGlueBinding) throws {\n        binding.provider = try polyglueBind(self, in: binding.context)\n" in provide
+    assert "    if let inherited = value as? any PolyGlueInherited {\n" in source
+    assert "    public static func cast(_ value: any Resident, to type: (any Animal).Type) throws -> (any Animal & Swift.Sendable)? {" in source
 
 
 def test_an_interface_swift_implements_cannot_inherit_one_swift_only_calls(tmp_path):

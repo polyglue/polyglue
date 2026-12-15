@@ -25,6 +25,10 @@ class CppUsers final : public app::repository::Users {
     app::domain::Tally<app::repository::Account> recount(app::domain::Tally<app::repository::Account> tally) override;
     app::domain::Tally<std::shared_ptr<app::domain::Clock>> relay(app::domain::Tally<std::shared_ptr<app::domain::Clock>> tally) override;
     app::domain::Tally<std::optional<app::repository::Account>> latest(app::domain::Tally<std::vector<app::repository::Account>> history) override;
+    std::shared_ptr<app::repository::Stopwatch> stopwatch() override;
+    int64_t elapsed(std::shared_ptr<app::domain::Clock> clock) override;
+    std::shared_ptr<app::domain::Clock> rewind(std::shared_ptr<app::domain::Clock> clock) override;
+    std::shared_ptr<app::domain::Agenda> planner() override;
 
    private:
     std::shared_ptr<app::domain::Clock> storedClock;

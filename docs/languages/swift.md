@@ -703,6 +703,18 @@ if let dog = favorite as? Dog {
 
 A reference arrives as the most derived interface its implementation advertises, so `as?` casts it down. A Swift implementation passed as a base interface is bound as the most derived protocol it conforms to. A protocol Swift implements cannot refine an interface only C++ implements.
 
+The base can also come from a module you import, such as a repository `Stopwatch` that inherits the domain `Clock`. The domain module cannot know the stopwatch, so a clock it returns, such as the one in its service slot, does not cast with `as?`. `ServiceRegistry.cast(_:to:)` asks the implementation instead, as `cast` does in C++. This code comes from [examples/apple/modules](../../examples/apple/modules).
+
+🍎 **Swift · Read the Stopwatch Stored as the Domain Clock**
+
+```swift
+try ServiceRegistry.set(Clock.self, SwiftStopwatch())
+let stopwatch = try ServiceRegistry.cast(ServiceRegistry.get(Clock.self), to: Stopwatch.self)
+print(try stopwatch?.elapsed() ?? -1)
+```
+
+A class Swift only calls is `open`, so a module that imports it can derive from it. Its initializer is not public, so only generated code makes one.
+
 ### Generic records
 
 Each concrete generic record is its own struct named after its types, such as `PageTag` for `Page<Tag>` and `PagePageInt32` for `Page<Page<int32>>`. A `specialize` declaration adds a `typealias`, such as `public typealias TagPage = PageTag`. This code comes from [examples/apple/generics](../../examples/apple/generics).
@@ -884,7 +896,7 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 - Interfaces inside the values of async operations, and overloads across inheritance
 - `WeakRef` and `private` declarations
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
-- Inheriting an interface with async operations or an interface of another module
+- Inheriting an interface with async operations
 
 ## Next steps
 
