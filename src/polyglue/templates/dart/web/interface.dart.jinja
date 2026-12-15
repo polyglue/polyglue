@@ -7,6 +7,9 @@
 {% set operations = profile.operations(interface) %}
 {% set name = interface.cpp_name %}
 {% set proxy = "_" ~ name ~ "Proxy" %}
+{% set extends = call_only and base is not none and profile.call_only(base) %}
+{% set inherits_foreign = profile.inherits_foreign(interface) %}
+{% set lends = not call_only and not interface.pure_static %}
 {% macro parameters(operation) -%}{% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
 {% macro values(operation) -%}{% for arg in operation.arguments %}{{ web.to_js(arg.type, arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
 {% macro returns(operation) -%}{% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %}{%- endmacro %}
@@ -28,7 +31,7 @@ import 'dart:typed_data';
 {% for source in web.library_imports(interface) %}
 import '{{ source }}';
 {% endfor %}
-{% if library.statics %}
+{% if library.statics or inherits_foreign %}
 import 'service_registry.dart';
 {% endif %}
 {% for name in web.support_imports(types) %}
@@ -36,6 +39,10 @@ import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if not call_only or web.takes_callbacks(library) %}
 import 'package:polyglue_support/polyglue_error.dart';
+{% endif %}
+{% if lends %}
+import 'package:polyglue_support/polyglue_binding.dart';
+import 'package:polyglue_support/polyglue_inherited.dart';
 {% endif %}
 {% if not interface.pure_static %}
 import 'package:polyglue_support/web_bridge.dart';
@@ -52,8 +59,14 @@ part '{{ member.c_name }}.dart';
 {% if call_only %}
 /// Implemented in {{ interface.implementations | join(", ") }}. Dart calls it and cannot implement it.{% if not interface.pure_static %} The collector releases a reference Dart no longer uses, and release frees it at once.{% endif %}
 
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract final class {{ name }}{% if part %} extends {{ base.cpp_name }}{% elif base %} implements {{ base.cpp_name }}{% endif %} {
-    const {{ name }}._(){% if part %} : super._(){% endif %};
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract base class {{ name }}{% if extends %} extends {{ base.cpp_name }}{% elif base %} implements {{ base.cpp_name }}{% endif %} {
+    /// Only generated proxies construct it, including the proxies of a derived interface in another module.
+    const {{ name }}.polyglue(){% if extends %} : super.polyglue(){% endif %};
+{% if inherits_foreign %}
+
+    /// Returns the same reference as a {{ name }}, or null when its implementation does not advertise it. The result holds its own reference.
+    static {{ name }}? cast({{ interface.ancestors[-1].cpp_name }} value) => polyglueWebCast{{ name }}(value);
+{% endif %}
 {% for operation in interface.statics %}
 
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    static {{ returns(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }}) => {{ web.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
@@ -62,14 +75,26 @@ part '{{ member.c_name }}.dart';
 
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ returns(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }});
 {% endfor %}
-{% if not interface.pure_static and not part %}
+{% if not interface.pure_static and not extends %}
 
     /// Frees the native object now instead of when the collector finds this reference unused. Call it only for something heavy such as a camera, a file or a connection. A second call does nothing, and a later call through the reference fails with a stale handle.
     void release();
 {% endif %}
 }
 {% else %}
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract interface class {{ name }}{% if base %} implements {{ base.cpp_name }}{% endif %} {
+{% if inherits_foreign %}
+/// It inherits a base of another module, so implement it with `with {{ name }}` or `extends {{ name }}`. Its polyglueProvide lends the implementation as {{ name }}, so it keeps every view when the other module passes or stores it.
+{% endif %}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract {{ "mixin" if inherits_foreign else "interface" }} class {{ name }}{% if base %} implements {{ base.cpp_name }}{% if inherits_foreign %}, PolyGlueInherited{% endif %}{% endif %} {
+{% if inherits_foreign %}
+    /// Returns the same implementation as a {{ name }}, or null when it does not offer that interface. A reference another module returned holds its own reference after the cast.
+    static {{ name }}? cast({{ interface.ancestors[-1].cpp_name }} value) => polyglueWebCast{{ name }}(value);
+
+    /// Lends this implementation as {{ name }} when it crosses as a base interface. Generated code calls it, and a more derived interface replaces it.
+    @override
+    void polyglueProvide(PolyGlueBinding binding) => binding.provide(polyglueWebOffer{{ name }}(binding.bridge as WebBridge, this));
+
+{% endif %}
 {% for operation in interface.statics %}
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    static {{ returns(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }}) => {{ web.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
 
@@ -102,7 +127,21 @@ JSObject polyglueWebLend{{ name }}(WebBridge bridge, {{ name }} value) {
     if (value case final WebReference reference) {
         return reference.webObject;
     }
+{% if not inherits_foreign %}
 
+    // An implementation of a derived interface of another module lends itself as that interface.
+    if (value case final PolyGlueInherited inherited) {
+        final binding = PolyGlueBinding(bridge);
+        inherited.polyglueProvide(binding);
+        return binding.take() as JSObject;
+    }
+{% endif %}
+
+    return polyglueWebOffer{{ name }}(bridge, value);
+}
+
+/// Makes a JavaScript object with one function per method of {{ name }}.
+JSObject polyglueWebOffer{{ name }}(WebBridge bridge, {{ name }} value) {
     return bridge.options({
 {% for operation in operations %}
 {% if operation.async_contract %}
@@ -139,11 +178,28 @@ JSObject polyglueWebLend{{ name }}(WebBridge bridge, {{ name }} value) {
     return {{ proxy }}(bridge, value);
 }
 
+{% if inherits_foreign %}
+/// Casts a reference of a base interface to {{ name }}. A Dart implementation casts through Dart itself, and a JavaScript reference, of any module, casts when its provider advertises {{ name }}.
+{{ name }}? polyglueWebCast{{ name }}({{ interface.ancestors[-1].cpp_name }} value) {
+    if (value is {{ name }}) {
+        return value;
+    }
+
+    if (value case final WebReference reference) {
+        final bridge = polyglueModuleBridge;
+        final cast = bridge.cast('{{ name }}', reference.webObject);
+        return cast == null ? null : {{ proxy }}(bridge, cast);
+    }
+
+    return null;
+}
+
+{% endif %}
 /// Wraps a JavaScript reference of exactly {{ name }}.
 {{ name }} polyglueWebView{{ name }}(WebBridge bridge, JSObject value) => {{ proxy }}(bridge, value);
 
-final class {{ proxy }} {{ "extends " ~ name ~ " implements WebReference" if call_only else "implements " ~ name ~ ", WebReference" }} {
-    {{ proxy }}(this._bridge, this.webObject){{ " : super._()" if call_only }};
+final class {{ proxy }} {{ "extends " ~ name ~ " implements WebReference" if call_only else ("with " ~ name ~ " implements WebReference" if inherits_foreign else "implements " ~ name ~ ", WebReference") }} {
+    {{ proxy }}(this._bridge, this.webObject){{ " : super.polyglue()" if call_only }};
 
     final WebBridge _bridge;
 

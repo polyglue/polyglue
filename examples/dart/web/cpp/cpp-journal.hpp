@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "cpp-bookcase.hpp"
+#include "cpp-spyglass.hpp"
 #include "stream-pump.hpp"
 
 namespace app::journal {
@@ -77,6 +78,16 @@ class CppJournal final : public Journal {
 
     int32_t shine(std::shared_ptr<Torch> torch) override {
         return torch->glow() + torch->beam();
+    }
+
+    // A marker of the atlas module casts to the cairn of this module only when its provider advertises it.
+    int32_t stonesOf(std::shared_ptr<app::atlas::Marker> marker) override {
+        const auto cairn = Cairn::cast(marker);
+        return cairn ? cairn->stones() : -1;
+    }
+
+    std::shared_ptr<app::atlas::Lens> lens() override {
+        return std::make_shared<CppSpyglass>();
     }
 
     uint32_t brighten(std::span<std::uint8_t> photo, uint8_t amount) override {

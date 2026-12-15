@@ -494,17 +494,27 @@ class DartProfile:
     def uses_buffers(plan: NativePlan) -> bool:
         return any(argument.type.scoped_view for interface in plan.interfaces for operation in (*interface.operations, *interface.statics) for argument in operation.arguments)
 
-    # A call-only class extends the class of a call-only base, which Dart allows only inside the base's library, so the adapter of such an interface is a part of the adapter library of its topmost call-only ancestor.
+    # A call-only hierarchy of one module shares one adapter library, the library of its topmost call-only ancestor in that module, whose other adapters are its parts. A call-only class of another module extends its base across libraries instead.
     def adapter_root(self, interface: NativeInterface) -> NativeInterface:
         root = interface
 
         for ancestor in interface.ancestors:
-            if not (self.call_only(root) and self.call_only(ancestor)):
+            if not (self.call_only(root) and self.call_only(ancestor)) or DartProfile.module_of(ancestor) != DartProfile.module_of(interface):
                 break
 
             root = ancestor
 
         return root
+
+    # The module that declares an interface, from its identity.
+    @staticmethod
+    def module_of(interface: NativeInterface) -> str:
+        return interface.identity.rsplit(".", 1)[0]
+
+    # An interface that inherits a base of another module. Dart implements it as a mixin class that binds as itself, so it keeps its derived view when the other module passes it, and a reference received from that module casts down through it.
+    @staticmethod
+    def inherits_foreign(interface: NativeInterface) -> bool:
+        return any(DartProfile.module_of(ancestor) != DartProfile.module_of(interface) for ancestor in interface.ancestors)
 
     # The adapters that are parts of an interface's adapter library.
     def adapter_parts(self, interface: NativeInterface) -> list[NativeInterface]:

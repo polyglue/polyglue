@@ -13,8 +13,13 @@ flags Mark {
     Rare = 2,
 }
 
-interface Reader +dart {
+interface Reader +cpp +dart {
     read(book: Book): int32;
+}
+
+/// A reading lamp. Only C++ implements it.
+interface Lamp +cpp {
+    lumens(): int32;
 }
 
 /// How often a value was seen.

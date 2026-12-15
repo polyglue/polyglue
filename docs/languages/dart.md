@@ -1167,6 +1167,53 @@ std::string greet(std::shared_ptr<Visitor> visitor) override {
 
 This comes from [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart).
 
+#### Inherit an Interface of Another Module
+
+📄 **IDL · Describe a Critic That Inherits the Shelf Reader**
+
+```idl
+import shelf.{Book, Reader};
+
+interface Critic : Reader +cpp +dart {
+    stars(): int32;
+}
+```
+
+🎯 **Dart · Implement a Critic**
+
+```dart
+final class DartCritic with Critic {
+  @override
+  int read(shelf.Book book) => book.pages - 3;
+
+  @override
+  int stars() => 3;
+}
+```
+
+🎯 **Dart · Store a Dart Critic as the Shelf Reader**
+
+```dart
+shelf.ServiceRegistry.set<shelf.Reader>(DartCritic());
+final critic = Critic.cast(shelf.ServiceRegistry.get<shelf.Reader>());
+```
+
+🟦 **C++ · Cast a Shelf Reader Down to a Critic**
+
+```cpp
+int32_t starsOf(std::shared_ptr<::app::shelf::Reader> reader) override {
+    const auto critic = Critic::cast(reader);
+    return critic ? critic->stars() : -1;
+}
+```
+
+- A derived interface whose base comes from another module is a mixin class, so implement it with `with Critic` or `extends Critic`. Its generated `polyglueProvide` binds the object as `Critic`, so the object keeps every view when the shelf module passes or stores it.
+- `Critic.cast` returns the same Dart object, a reference whose provider offers `Critic`, or `null`.
+- A class Dart only calls is a base class with a public `polyglue()` constructor for generated proxies, so a call-only class of another module can extend it.
+- Dart Web works the same way: a Dart object crosses as a JavaScript object with every operation of its most derived interface.
+
+This comes from [linked_check.dart](../../examples/dart/linked/app/bin/linked_check.dart) on Dart Native and [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) on Dart Native and Dart Web.
+
 ### Buffers
 
 `DataView`, `MutableDataView` and `DataRef` parameters take a `PolyGlueData` from the package. It owns one reference to shared native bytes, so a call lends them without copying.
@@ -1415,7 +1462,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list.
 - Interface references inside the values of async operations and to interfaces with async operations.
-- Overloads of an inherited operation, inheritance of interfaces with async operations and of an interface of another module.
+- Overloads of an inherited operation and inheritance of interfaces with async operations.
 - A `CancellationToken` received by a Dart implementation.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.

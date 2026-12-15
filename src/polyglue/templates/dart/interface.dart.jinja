@@ -18,14 +18,31 @@ import '{{ profile.source(name) }}';
 {% for source in profile.declaration_sources(interface) %}
 import '{{ source }}';
 {% endfor %}
-{% if interface.base %}
-import '{{ interface.ancestors[0].c_name }}.dart';
-{% endif %}
-{% if interface.statics %}
+{% set inherits_foreign = profile.inherits_foreign(interface) %}
+{% for ancestor in (interface.ancestors[:1] | list) + ((interface.ancestors[-1:] | list) if inherits_foreign and interface.ancestors | length > 1 else []) %}
+import '{{ profile.source(ancestor.c_name) }}';
+{% endfor %}
+{% if interface.statics or inherits_foreign %}
 import '{{ interface.c_name }}_adapter.dart';
 {% endif %}
+{% if inherits_foreign %}
+import 'package:polyglue_support/polyglue_binding.dart';
+import 'package:polyglue_support/polyglue_inherited.dart';
+{% endif %}
 
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract interface class {{ interface.cpp_name }}{% if interface.base %} implements {{ interface.ancestors[0].cpp_name }}{% endif %} {
+{% if inherits_foreign %}
+/// It inherits a base of another module, so implement it with `with {{ interface.cpp_name }}` or `extends {{ interface.cpp_name }}`. Its polyglueProvide binds the implementation as {{ interface.cpp_name }}, so it keeps every view when the other module passes or stores it.
+{% endif %}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract {{ "mixin" if inherits_foreign else "interface" }} class {{ interface.cpp_name }}{% if interface.base %} implements {{ interface.ancestors[0].cpp_name }}{% if inherits_foreign %}, PolyGlueInherited{% endif %}{% endif %} {
+{% if inherits_foreign %}
+    /// Returns the same implementation as a {{ interface.cpp_name }}, or null when it does not offer that interface. A reference another module returned holds its own reference after the cast.
+    static {{ interface.cpp_name }}? cast({{ interface.ancestors[-1].cpp_name }} value) => polyglueCast{{ interface.cpp_name }}(value);
+
+    /// Binds this implementation as {{ interface.cpp_name }} when it crosses as a base interface. Generated code calls it, and a more derived interface replaces it.
+    @override
+    void polyglueProvide(PolyGlueBinding binding) => polyglueProvide{{ interface.cpp_name }}(this, binding);
+
+{% endif %}
 {% for operation in interface.statics %}
     static {% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) => {{ profile.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
 

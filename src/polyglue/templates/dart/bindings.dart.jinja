@@ -41,7 +41,7 @@ abstract final class ServiceRegistry {
             final provider = implementation as {{ interface.cpp_name }};
             polyglueModuleBridge.setService('polyglue_dart_service_set_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(provider), start{{ interface.cpp_name }}(provider));
 {% else %}
-            polyglueModuleBridge.setService('polyglue_dart_service_set_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(implementation as {{ interface.cpp_name }}));
+            polyglueStore{{ interface.cpp_name }}(implementation as {{ interface.cpp_name }});
 {% endif %}
             return;
         }

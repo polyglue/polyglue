@@ -94,7 +94,7 @@ class DartWebProfile:
     def library_imports(self, interface: NativeInterface) -> list[str]:
         members = self.profile.adapter_members(interface)
         library = self.profile.adapter_library(interface)
-        related = [self.source(other.c_name) for member in members for other in (*member.ancestors[:1], *self.profile.adopted(member))]
+        related = [self.source(other.c_name) for member in members for other in (*member.ancestors[:1], *member.ancestors[-1:] * DartProfile.inherits_foreign(member), *self.profile.adopted(member))]
         own = self.source(interface.c_name)
         return sorted({*self.imports(self.operation_types(library)), *related} - {own})
 

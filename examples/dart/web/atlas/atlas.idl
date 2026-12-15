@@ -16,3 +16,13 @@ interface Compass +cpp {
     /// The heading toward a place in degrees.
     heading(place: Place): int32;
 }
+
+/// A trail marker. C++ or Dart implements it.
+interface Marker +cpp +dart {
+    height(): int32;
+}
+
+/// A lens. Only C++ implements it.
+interface Lens +cpp {
+    zoom(): int32;
+}

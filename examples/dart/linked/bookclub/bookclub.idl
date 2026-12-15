@@ -1,4 +1,4 @@
-import shelf.{Book, Genre, Mark, Reader, Count};
+import shelf.{Book, Genre, Mark, Reader, Lamp, Count};
 
 record Loan {
     book: Book;
@@ -15,6 +15,16 @@ record Tally<T> {
 
 specialize Tally<string> as Label;
 
+/// A reader that also rates books, inheriting the shelf reader. C++ or Dart implements it.
+interface Critic : Reader +cpp +dart {
+    stars(): int32;
+}
+
+/// A lamp that also reports its warmth, inheriting the shelf lamp. Only C++ implements it.
+interface ReadingLamp : Lamp +cpp {
+    warmth(): int32;
+}
+
 interface Desk +cpp {
     static create(): Desk;
     lend(loan: Loan): Loan;
@@ -29,4 +39,8 @@ interface Desk +cpp {
     latest(history: Count<list<Loan>>): Count<optional<Loan>>;
     /// Returns a desk with one more visit, through an instance over an interface reference.
     relay(tally: Count<Desk>): Count<Desk>;
+    /// Returns the stars of a reader that is a critic, or -1 for any other reader.
+    starsOf(reader: Reader): int32;
+    /// Returns a C++ reading lamp as a shelf lamp.
+    lamp(): Lamp;
 }

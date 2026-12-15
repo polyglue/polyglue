@@ -93,6 +93,11 @@ using ::{{ plan.namespace }}::detail::WordBridge;
 
 {% for interface in plan.interfaces %}
 {% if interface.implementable_in("dart") and not interface.callback %}
+// Stores a reference Dart already holds, which the slot retains.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_put_{{ interface.c_name }}(const polyglue_token* owner) {
+    return owner == nullptr ? ::polyglue::Status::InvalidArgument : polyglue_service_set({{ interface.c_name }}_service_key(), *owner);
+}
+
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_service_set_{{ interface.c_name }}(polyglue::dart::Attachment* attachment, std::uint32_t key) {
     return polyglue::dart::Services::set(attachment, key, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
@@ -117,8 +122,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind
 }
 
 {% endif %}
-{% if interface.ancestors and not interface.implementable_in("dart") %}
-// Reports whether a received reference of a base interface also advertises {{ interface.cpp_name }}, so Dart makes it the most derived proxy.
+{% if interface.ancestors and (not interface.implementable_in("dart") or profile.inherits_foreign(interface)) %}
+// Reports whether a received reference of a base interface also advertises {{ interface.cpp_name }}, so Dart makes it the most derived proxy or casts it down.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_supports_{{ interface.c_name }}(const polyglue_token* owner) {
     if (owner == nullptr) {
         return ::polyglue::Status::InvalidArgument;

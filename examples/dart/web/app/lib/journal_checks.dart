@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:atlas/atlas.dart' show Compass, Place, Region;
+import 'package:atlas/atlas.dart' as atlas show ServiceRegistry;
+import 'package:atlas/atlas.dart' show Compass, Marker, Place, Region;
 import 'package:journal/journal.dart';
 
 void check(bool condition, String message) {
@@ -58,6 +59,21 @@ final class DartClock implements Clock {
       yield BigInt.from(tick);
     }
   }
+}
+
+// A Dart marker of the atlas module.
+final class DartMarker implements Marker {
+  @override
+  int height() => 2;
+}
+
+// A Dart cairn of the journal module. It inherits the atlas marker, so it is a mixin class that keeps its stones when it crosses as a marker.
+final class DartCairn with Cairn {
+  @override
+  int height() => 3;
+
+  @override
+  int stones() => 12;
 }
 
 final class DartTorch implements Torch {
@@ -158,6 +174,15 @@ Future<void> verifyJournal() async {
   final shelf = journal.shelf();
   check(shelf is Bookcase && shelf.label() == 'oak' && shelf.books() == 3, 'A C++ shelf reaches Dart as the bookcase it is');
   check(journal.shine(DartTorch()) == 34, 'C++ calls a Dart torch through its own and its inherited operation');
+  check(journal.stonesOf(DartCairn()) == 12 && journal.stonesOf(DartMarker()) == -1, 'A Dart cairn keeps its stones when it crosses as the atlas marker, and a plain marker has none');
+  atlas.ServiceRegistry.set<Marker>(DartCairn());
+  final storedMarker = atlas.ServiceRegistry.get<Marker>();
+  check(journal.stonesOf(storedMarker) == 12 && Cairn.cast(storedMarker)?.stones() == 12, 'A Dart cairn stored in the atlas marker slot keeps its stones');
+  atlas.ServiceRegistry.set<Marker>(DartMarker());
+  check(Cairn.cast(atlas.ServiceRegistry.get<Marker>()) == null, 'A plain marker in the slot is no cairn');
+  atlas.ServiceRegistry.clear<Marker>();
+  final lens = journal.lens();
+  check(lens.zoom() == 8 && Spyglass.cast(lens)?.reach() == 400, 'A C++ spyglass crosses as the atlas lens and casts back');
   final photo = PolyGlueData.copyOf(Uint8List.fromList([1, 2, 250]));
   check(journal.brighten(photo, 10) == 3 && photo.toBytes().join(',') == '11,12,4', 'C++ writes the shared bytes of a Dart PolyGlueData in place');
   check(journal.coverPhoto() == null, 'A journal has no cover before Dart lends one');

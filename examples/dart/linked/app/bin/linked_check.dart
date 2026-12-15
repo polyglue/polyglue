@@ -14,6 +14,15 @@ final class DartReader implements shelf.Reader {
   int read(shelf.Book book) => book.pages + book.title.length;
 }
 
+// A Dart critic of the book club module. It inherits the shelf reader, so it is a mixin class that keeps its stars when it crosses as a reader.
+final class DartCritic with Critic {
+  @override
+  int read(shelf.Book book) => book.pages - 3;
+
+  @override
+  int stars() => 3;
+}
+
 // The library module passes the records, enums, flags and interfaces of the shelf module, and one native library holds the glue of every module.
 Future<void> main() async {
   try {
@@ -38,6 +47,17 @@ Future<void> main() async {
     check(desk.latest(CountListLoan([], 0)) == CountOptionalLoan(0), 'An empty history has no latest loan');
     final relayed = desk.relay(CountDesk(desk, 1));
     check(relayed.visits == 2 && relayed.value.read(DartReader(), book) == 4160, 'An instance over an interface reference carries a C++ desk through Dart');
+
+    // A derived interface of the book club module inherits a shelf interface, and keeps its derived view when it crosses as the shelf base.
+    check(desk.starsOf(DartCritic()) == 3 && desk.starsOf(DartReader()) == -1, 'A Dart critic keeps its stars when it crosses as the shelf reader, and a plain reader has none');
+    shelf.ServiceRegistry.set<shelf.Reader>(DartCritic());
+    final stored = shelf.ServiceRegistry.get<shelf.Reader>();
+    check(desk.starsOf(stored) == 3 && Critic.cast(stored)?.stars() == 3, 'A Dart critic stored in the shelf reader slot keeps its stars');
+    shelf.ServiceRegistry.set<shelf.Reader>(DartReader());
+    check(Critic.cast(shelf.ServiceRegistry.get<shelf.Reader>()) == null, 'A plain reader in the slot is no critic');
+    shelf.ServiceRegistry.clear<shelf.Reader>();
+    final lamp = desk.lamp();
+    check(lamp.lumens() == 90 && ReadingLamp.cast(lamp)?.warmth() == 220, 'A C++ reading lamp crosses as the shelf lamp and casts back');
 
     // The stamps module imports nothing, and its package uses the same support package as the shelf module.
     check(stamps.Stamp('A1', 5) == stamps.Stamp('A1', 5), 'A record of an independent module of the project works next to the others');

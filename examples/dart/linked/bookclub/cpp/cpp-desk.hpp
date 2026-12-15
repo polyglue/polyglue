@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "bookclub.hpp"
+#include "cpp-reading-lamp.hpp"
 
 namespace app::bookclub {
 
@@ -63,6 +64,16 @@ class CppDesk final : public Desk {
         }
 
         return {history.value.back(), history.visits};
+    }
+
+    // A reader of the shelf module casts to the critic of this module only when its provider advertises it.
+    int32_t starsOf(std::shared_ptr<::app::shelf::Reader> reader) override {
+        const auto critic = Critic::cast(reader);
+        return critic ? critic->stars() : -1;
+    }
+
+    std::shared_ptr<::app::shelf::Lamp> lamp() override {
+        return std::make_shared<CppReadingLamp>();
     }
 };
 

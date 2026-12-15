@@ -209,7 +209,7 @@ def test_web_call_only_hierarchies_share_one_library_and_adopt_the_most_derived_
 
     # Dart lets a class extend a class with a private constructor only inside its library, so the derived proxy is a part of its base's library.
     assert "part 'demo_bookcase.dart';" in shelf and "\n\npart of 'demo_shelf.dart';\n" in bookcase
-    assert "abstract final class Bookcase extends Shelf {\n    const Bookcase._() : super._();" in bookcase
+    assert "abstract base class Bookcase extends Shelf {\n    /// Only generated proxies construct it, including the proxies of a derived interface in another module.\n    const Bookcase.polyglue() : super.polyglue();" in bookcase
     assert "final asBookcase = bridge.cast('Bookcase', value);" in shelf
     assert "final class _BookcaseProxy extends Bookcase implements WebReference {" in bookcase and "bridge.call(webObject, 'label', [])" in bookcase
     assert "export 'src/demo_bookcase.dart' if (dart.library.js_interop) 'src/web/demo_shelf.dart' show Bookcase;" in barrel

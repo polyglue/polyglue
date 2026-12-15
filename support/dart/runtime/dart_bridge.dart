@@ -392,6 +392,13 @@ final class DartBridge {
     }
   }
 
+  /// Stores a reference that already reaches native code in a service slot. The slot retains its own reference, so the caller keeps and releases its owner as before.
+  void putService(String symbol, ProviderOwner owner) {
+    _checkOwner(owner);
+    final put = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>)>(symbol);
+    PolyGlueError.check(owner._borrow((_, token) => put(token)));
+  }
+
   void setService(String symbol, DartDispatch dispatch, [DartStart? start]) {
     _ensureOpen();
     final set = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Uint32), int Function(Pointer<DartAttachment>, int)>(symbol);
