@@ -322,6 +322,11 @@ interface Gallery +cpp {
     async develop(photo: DataRef): DataRef;
 }
 
+/// A rail of hooks that also hangs a frame, inheriting the framing module's hanger.
+interface Rail : Hanger +cpp +python {
+    capacity(): int32;
+}
+
 interface Studio +cpp {
     static create(prefix: string): Studio;
     static store(): Store;
@@ -375,6 +380,12 @@ interface Studio +cpp {
     static latest(history: Tally<list<Point>>): Tally<optional<Point>>;
     /// Returns a hanger with one more visit, through an instance over an interface reference.
     static relay(tally: Tally<Hanger>): Tally<Hanger>;
+    /// Returns a C++ rail.
+    static rail(): Rail;
+    /// Returns the capacity of a hanger that is a rail, or -1 for any other hanger.
+    static capacityOf(hanger: Hanger): int32;
+    /// Returns the same hanger.
+    static rehang(hanger: Hanger): Hanger;
     static mats(tones: list<Tone>): list<Mat>;
     static hang(hanger: Hanger, title: string): string;
     static weigh(parcel: string): string;

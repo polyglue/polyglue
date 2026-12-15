@@ -217,7 +217,7 @@ PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is 
 | `interface` | An abstract base class when Python may implement it, otherwise a class you call. A reference works as an argument, a result, a record field, a variant case and inside optionals, lists and results |
 | `callback` | A `collections.abc.Callable` type alias, such as `type Progress = Callable[[int, int], bool]`. Pass any function or lambda. A Python implementation receives a callable that works during the call, or after it too when the parameter is `@ownership("retained")` |
 | `CancellationToken` | `polyglue_support.cancellation_token.CancellationToken`, made by `CancellationSource().token()`. `cancel()` on the source requests cancellation once, and `is_cancelled` reads it. A token a Python implementation receives is lent for the call, and `retain()` keeps observing after it. A call to an implementation with a token that is already cancelled fails with `CANCELLED` |
-| `interface Child : Parent` | `class Child(Parent)`. A received reference is the most derived interface its provider offers, so `isinstance` casts it, and a Python object passed or stored as a `Parent` keeps its `Child` operations. Python can implement `Child` only when it can also implement `Parent` |
+| `interface Child : Parent` | `class Child(Parent)`. A received reference is the most derived interface its provider offers, so `isinstance` casts it, and a Python object passed or stored as a `Parent` keeps its `Child` operations. `Parent` can come from an imported module. Python can implement `Child` only when it can also implement `Parent` |
 
 Names follow PEP 8: methods, fields and parameters are snake_case, and enum members are `SCREAMING_SNAKE_CASE`. `targets.python.naming` changes them, and `@python.name` renames one declaration. A name that is a Python keyword fails with `PYTHON_NAME_COLLISION`.
 
@@ -539,7 +539,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.
+- Inheriting an interface with async operations, and an operation that overloads an inherited one.
 
 ## Next steps
 

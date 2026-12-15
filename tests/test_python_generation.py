@@ -52,7 +52,6 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "class GuestProxy(Guest, polyglue_reference.NativeReference):" in bindings
     assert "class Studio(polyglue_reference.NativeReference):" in bindings
     assert '    @staticmethod\n    def create(prefix: str) -> "Studio":' in bindings
-    assert 'raise TypeError("Studio is not implemented in Python, so Python cannot set its service")' in bindings
     assert "Store.polyglue_service = polyglue_native_slot.NativeSlot(" in bindings
     assert "    async def hold(self, token: polyglue_cancellation_token.CancellationToken) -> str:" in bindings
     assert '    def fire(self, count: int) -> "polyglue_stream.PolyGlueStream[Point]":' in bindings
@@ -67,7 +66,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "words[offset + 1 : offset + 1 + 4] = (polyglue_transfer_atelier_tool if transfer else polyglue_lend_atelier_tool)(value.tool, exchange)" in bindings
     assert "call = polyglue_async_call.AsyncCall(lambda words, values: polyglue_words.Words.decode_text(values[0]), token)" in bindings
     assert (
-        "from .bindings import Agenda, Aisle, Booking, Brush, Cabinet, Caption, Courier, Cupboard, Darkroom, DEFAULT_MOOD, Easel, Engraver, FRAMES, Gallery, Grip, GripEmpty, GripHeld, Gripper, GripRack, GripShelved, GripSpare, Guest, Inventory, Kiln, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Pegboard, Point, PointPage, Postman, Potter, Printer, Profile, Progress, Proof, Reservation, Retoucher, Rigger, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, STAMP, Steward, Store, Studio, TallyHanger, TallyListPoint, TallyOptionalPoint, TallyPoint, Tint, Tool, Toolbox, WELCOME"
+        "from .bindings import Agenda, Aisle, Booking, Brush, Cabinet, Caption, Courier, Cupboard, Darkroom, DEFAULT_MOOD, Easel, Engraver, FRAMES, Gallery, Grip, GripEmpty, GripHeld, Gripper, GripRack, GripShelved, GripSpare, Guest, Inventory, Kiln, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Pegboard, Point, PointPage, Postman, Potter, Printer, Profile, Progress, Proof, Rail, Reservation, Retoucher, Rigger, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, STAMP, Steward, Store, Studio, TallyHanger, TallyListPoint, TallyOptionalPoint, TallyPoint, Tint, Tool, Toolbox, WELCOME"
         in api
     )
 
@@ -81,9 +80,9 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     # A generic record instance is named after its type arguments, and its specialize name is an alias of the same class.
     assert "class PagePoint:\n" in bindings and "# The `specialize` name of PagePoint.\nPointPage = PagePoint\n" in bindings
 
-    # A derived interface subclasses its base, a call-only class over a base Python implements answers the inherited calls itself, and a received reference becomes the most derived proxy.
+    # A derived interface subclasses its base, also one of an imported module, and a call-only class over a base Python implements answers the inherited calls itself.
     assert "class Brush(Tool):\n" in bindings and "class BrushProxy(Brush, ToolProxy):\n" in bindings and "class Ruler(Tool, polyglue_reference.NativeReference):\n" in bindings
-    assert "    if polyglue_native().supports_atelier_brush(token):\n        return BrushProxy(token, owned)\n" in bindings
+    assert "class Rail(polyglue_import_framing.Hanger):\n" in bindings and "class RailProxy(Rail, polyglue_import_framing.HangerProxy):\n" in bindings
     # A callback is a callable type alias, a Python function is bound as a provider for the call, and an implementation retains only a retained callback.
     assert "type Progress = collections.abc.Callable[[int, int], bool]\n" in bindings and "class ProgressProxy(polyglue_reference.NativeReference):\n" in bindings
     assert "polyglue_receive_atelier_progress(polyglue_retained(polyglue_token(words, 0)), True)" in bindings and "polyglue_receive_atelier_caption(polyglue_token(words, 1), False)" in bindings

@@ -53,6 +53,7 @@ from atelier.api import (
     Printer,
     Profile,
     Proof,
+    Rail,
     Reservation,
     Retoucher,
     Rigger,
@@ -211,7 +212,9 @@ class AtelierChecks:
         ServiceRegistry.set(Store, python_store)
         python_store.put("cake", 9)
         Check.require(Studio.total("cake") == 9 and Studio.total("pie") == -1, "C++ calls the Python store in the shared slot")
-        Check.rejects(lambda: ServiceRegistry.set(Studio, Studio.create("No")), "Python cannot set a service only C++ implements")
+        ServiceRegistry.set(Studio, Studio.create("Slot "))
+        Check.require(ServiceRegistry.get(Studio).greet("Ana") == "Slot , Ana", "Python stores a C++ studio in a slot only C++ implements")
+        ServiceRegistry.clear(Studio)
         ServiceRegistry.clear(Store)
         Check.require(not ServiceRegistry.contains(Store), "Clearing empties the slot")
 
@@ -768,6 +771,21 @@ class AtelierChecks:
         Check.require(Studio.hang(PythonHanger(), "Dawn") == "Dawn on a black mat of 4", "A Python implementation of an imported interface crosses")
         relayed = Studio.relay(TallyHanger(value=PythonHanger(), visits=1))
         Check.require(relayed.visits == 2 and relayed.value.hang("Dusk", Mat(width=2, tone=Tone.IVORY)) == "Dusk on a ivory mat of 2", "An instance over an interface reference carries a Python hanger through C++")
+
+        class PythonRail(Rail):
+            def hang(self, title: str, mat: Mat) -> str:
+                return f"{title} on a python rail"
+
+            def capacity(self) -> int:
+                return 3
+
+        rail = Studio.rail()
+        Check.require(isinstance(rail, Rail) and rail.capacity() == 6 and rail.hang("Noon", Mat(width=5, tone=Tone.BLACK)) == "Noon on a rail of 5", "A C++ rail inherits the hanger of the framing module")
+        Check.require(Studio.capacity_of(rail) == 6 and Studio.capacity_of(PythonRail()) == 3 and Studio.capacity_of(PythonHanger()) == -1, "A rail passed as a framing hanger casts down in C++")
+        Check.require(isinstance(Studio.rehang(PythonRail()), Rail) and isinstance(Studio.rehang(rail), Rail), "A rail received as a framing hanger becomes a Rail")
+        ServiceRegistry.set(Hanger, PythonRail())
+        Check.require(isinstance(ServiceRegistry.get(Hanger), Rail) and Studio.capacity_of(ServiceRegistry.get(Hanger)) == 3, "A Python rail stored in the framing hanger slot keeps its derived interface")
+        ServiceRegistry.clear(Hanger)
 
     @staticmethod
     def run() -> None:

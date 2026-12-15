@@ -16,6 +16,7 @@
 #include "cpp-easel.hpp"
 #include "cpp-gallery.hpp"
 #include "cpp-kiln.hpp"
+#include "cpp-rail.hpp"
 #include "cpp-ruler.hpp"
 #include "cpp-store.hpp"
 #include "cpp-studio.hpp"
@@ -327,6 +328,19 @@ framing::Tally<std::optional<atelier::Point>> atelier::Studio::latest(framing::T
     }
 
     return {history.value.back(), history.visits};
+}
+
+std::shared_ptr<atelier::Rail> atelier::Studio::rail() {
+    return std::make_shared<CppRail>();
+}
+
+int32_t atelier::Studio::capacityOf(std::shared_ptr<framing::Hanger> hanger) {
+    const auto rail = Rail::cast(hanger);
+    return rail ? rail->capacity() : -1;
+}
+
+std::shared_ptr<framing::Hanger> atelier::Studio::rehang(std::shared_ptr<framing::Hanger> hanger) {
+    return hanger;
 }
 
 std::vector<framing::Mat> atelier::Studio::mats(std::vector<framing::Tone> tones) {

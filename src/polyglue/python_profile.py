@@ -493,17 +493,6 @@ class PythonProfile:
         declaring = next(owner for owner in (interface, *interface.ancestors) if operation in owner.operations)
         return f"{declaring.identity}.{operation.logical_name}"
 
-    # The interfaces of the module that derive from an interface, deepest first, so a received reference becomes the most derived proxy its provider advertises.
-    @staticmethod
-    def derived(plan: NativePlan, interface: NativeInterface) -> list[NativeInterface]:
-        derived = [other for other in plan.interfaces if any(ancestor.c_name == interface.c_name for ancestor in other.ancestors)]
-        return sorted(derived, key=lambda other: (-len(other.ancestors), other.cpp_name))
-
-    # The derived interfaces Python implements, so a Python object passed as a base binds as the most derived interface it implements and every operation reaches the other language.
-    @staticmethod
-    def bound(plan: NativePlan, interface: NativeInterface) -> list[NativeInterface]:
-        return [other for other in PythonProfile.derived(plan, interface) if other.implementable_in("python")]
-
     @staticmethod
     def array_code(element: NativeType) -> str:
         return "I" if element.nominal else ARRAY_CODES[element.c_name]
