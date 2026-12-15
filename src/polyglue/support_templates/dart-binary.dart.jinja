@@ -1,5 +1,5 @@
 /// The app binary that every PolyGlue module of this app compiles into. The file is lib{{ binary }}.so on Android and Linux, {{ binary }}.framework/{{ binary }} on iOS and macOS and {{ binary }}.dll on Windows, and the web loads {{ binary }}.wasm.
 const String polyglueBinary = '{{ binary }}';
 
-/// The generated JavaScript module that Dart Web reaches the app binary through, {{ module }}.mjs in the folder of {{ binary }}.wasm.
-const String polyglueScript = '{{ module }}';
+/// The generated JavaScript module of each Dart Web module of the app by module name, which Dart Web imports from the folder of {{ binary }}.wasm when the app loads.
+const Map<String, String> polyglueScripts = {{ "{" }}{% for name, script in scripts.items() %}'{{ name }}': '{{ script }}'{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }};

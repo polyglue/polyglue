@@ -47,7 +47,7 @@ final class PolyGlueData {
     _bridge.call(jsData, 'release', []);
   }
 
-  static WebBridge get _bridge => PolyGlue.bridge('PolyGlueData');
+  static WebBridge get _bridge => PolyGlue.supportBridge('PolyGlueData');
 
   static JSObject get _class => _bridge.token('PolyGlueData');
 }

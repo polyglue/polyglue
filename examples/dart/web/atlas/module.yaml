@@ -1,0 +1,13 @@
+module:
+  name: atlas
+sources: [atlas.idl]
+targets:
+  cpp:
+    namespace: app::atlas
+    include_prefix: app/atlas
+  wasm:
+    include_prefix: app/atlas
+    module: ./atlas.mjs
+  dart:
+    include_prefix: app/atlas
+    web: true

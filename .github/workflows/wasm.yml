@@ -194,19 +194,22 @@ jobs:
       - name: Dart Web
         run: |
           work="$PWD/build/wasm-journal"
-          mkdir -p "$work/app"
-          uv run --locked polyglue generate --target wasm --config examples/dart/web/module.yaml --output "$work/wasm"
-          uv run --locked polyglue generate --target cpp --config examples/dart/web/module.yaml --output "$work/cpp"
-          uv run --locked polyglue generate --target dart --config examples/dart/web/module.yaml --output "$work/bundle"
-          emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/wasm" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_JOURNAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          app="$PWD/examples/dart/web/app"
+          mkdir -p "$work"
+          for module in atlas journal; do
+            uv run --locked polyglue generate --target wasm --config examples/dart/web/polyglue.yaml --module "$module" --output "$work/wasm-$module"
+            uv run --locked polyglue generate --target cpp --config examples/dart/web/polyglue.yaml --module "$module" --output "$work/cpp-$module"
+          done
+          uv run --locked polyglue generate --target dart --config examples/dart/web/polyglue.yaml
+          emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/wasm-journal" -DPOLYGLUE_CPP_BUNDLE="$work/cpp-journal" -DPOLYGLUE_ATLAS_WASM_BUNDLE="$work/wasm-atlas" -DPOLYGLUE_ATLAS_CPP_BUNDLE="$work/cpp-atlas" -DPOLYGLUE_JOURNAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
-          dart pub get --offline --directory "$work/bundle/dart"
-          dart analyze --fatal-infos "$work/bundle/dart/lib"
-          cp -R examples/dart/web/app/. "$work/app/"
-          dart pub get --offline --enforce-lockfile --directory "$work/app"
-          dart analyze --fatal-infos "$work/app"
-          (cd "$work/app" && dart compile js -O2 -o "$work/main.dart.js" web/main.dart)
-          node examples/wasm/dart-web-check.mjs "$work/wasm/journal.mjs" "$work/native/journal_native.wasm" "$work/main.dart.js"
+          dart pub get --offline --directory examples/dart/web/atlas/generated/dart/dart
+          dart pub get --offline --directory examples/dart/web/generated/dart/dart
+          dart analyze --fatal-infos examples/dart/web/atlas/generated/dart/dart/lib examples/dart/web/generated/dart/dart/lib
+          dart pub get --offline --enforce-lockfile --directory "$app"
+          dart analyze --fatal-infos "$app"
+          (cd "$app" && dart compile js -O2 -o "$work/main.dart.js" web/main.dart)
+          node examples/wasm/dart-web-check.mjs "$work/wasm-journal/journal.mjs" "$work/native/journal_native.wasm" "$work/main.dart.js" "$work/wasm-atlas/atlas.mjs"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --kind browser --tool "cmake=cmake --version" --tool "emcc=emcc --version" --tool "node=node --version"

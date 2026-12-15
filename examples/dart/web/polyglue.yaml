@@ -1,0 +1,7 @@
+# The journal page: the atlas and journal modules compile into one app binary, journal_native, which Dart Web and JavaScript load once.
+project:
+  name: journal
+  binary: journal_native
+modules:
+  - atlas/module.yaml
+  - module.yaml

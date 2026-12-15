@@ -100,6 +100,20 @@ def test_every_dart_module_of_a_project_uses_one_support_package(tmp_path):
     assert "polyglue_support:\n    path: ../dart-support\n" in read(tmp_path / "catalog/generated/dart/dart/pubspec.yaml")
 
 
+def test_the_project_support_package_lists_the_script_of_every_dart_web_module(tmp_path):
+    module(tmp_path, "atlas", "record Place { name: string; }", "{package: atlas, include_prefix: atlas, web: true}")
+    module(tmp_path, "journal", "import atlas.Place; record Visit { place: Place; }", "{package: journal, web: true}", "dependencies: {atlas: {path: ../atlas/module.yaml}}\n")
+    module(tmp_path, "native", "record Stamp { day: int32; }", "{package: native}")
+    (tmp_path / "polyglue.yaml").write_text("project: {name: journal}\nmodules: [atlas/module.yaml, journal/module.yaml, native/module.yaml]\n", encoding="utf-8")
+    compiler = Compiler.from_file(tmp_path / "polyglue.yaml")
+
+    for name in (("atlas",), ("journal",), ("native",)):
+        compiler.generate("dart", compiler.prepare_output("dart", name), module=name)
+
+    # PolyGlue.load imports every script before the first call, because a Dart Web call cannot wait for an import.
+    assert "const Map<String, String> polyglueScripts = {'atlas': 'atlas', 'journal': 'journal'};" in read(tmp_path / "atlas/generated/dart/dart-support/lib/polyglue_binary.dart")
+
+
 def test_dart_names_generic_instances_after_their_c_names_and_aliases_them(tmp_path):
     source = "record Box<T> { item: T; count: int32; } specialize Box<string> as TextBox; record Holder { text: TextBox; boxes: list<Box<int32>>; } interface Store +cpp { swap(box: Box<int32>): Box<int32>; hold(holder: Holder): Holder; }"
     module(tmp_path, "kit", source, "{}")

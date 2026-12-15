@@ -67,7 +67,7 @@ class Compiler:
     # Validation plans the complete output inventory without loading or rendering templates, so unportable paths fail before anything is written.
     def validate(self, target: str, module: tuple[str, ...] | None = None) -> NativePlan:
         plan, span, profile, manifest, dependencies, _ = self.prepare(target, module)
-        planned = tuple(self.render(target, plan, profile, manifest, dependencies, PlanningEnvironment())) + tuple(Compiler.support(target, span, profile, manifest.binary, module_file_stem(manifest.name)))
+        planned = tuple(self.render(target, plan, profile, manifest, dependencies, PlanningEnvironment())) + tuple(Compiler.support(target, span, profile, manifest.binary))
         problem = OutputInventory.problem(planned)
 
         if problem is not None:
@@ -113,14 +113,15 @@ class Compiler:
 
     # A Dart module that does not own the support package depends on the package of its owner, so its bundle carries no copy of its own. The files that name the app binary belong to the support, so their templates are not part of the template catalog and no override reaches them.
     @staticmethod
-    def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, binary: str, module: str) -> dict[str, bytes]:
+    def support(target: str, span: SourceSpan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, binary: str) -> dict[str, bytes]:
         files = load_native_support(span, target=target)
 
         if isinstance(profile, DartProfile) and not profile.owns_support:
             return {name: contents for name, contents in files.items() if not name.startswith("dart-support/")}
 
         environment = Environment(loader=PackageLoader("polyglue", "support_templates"), undefined=StrictUndefined, keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True)
-        named = {name: environment.get_template(template).render(binary=binary, module=module).encode("utf-8") for name, template in BINARY_FILES.get(target, {}).items()}
+        scripts = profile.scripts if isinstance(profile, DartProfile) else {}
+        named = {name: environment.get_template(template).render(binary=binary, scripts=scripts).encode("utf-8") for name, template in BINARY_FILES.get(target, {}).items()}
         return files | named
 
     # The generated JavaScript and Dart import the classes the IDL names from one library the module YAML names, so a named class without that library cannot be created.
@@ -216,9 +217,11 @@ class Compiler:
                 owns_support = owner == manifest.name
                 owner_folder = folder if owns_support else manifests[owner].path.parent.joinpath(*manifests[owner].output(target).split("/")).resolve()
                 support_package = owner_folder / "dart-support"
+                served = [name for name in candidates if manifests[name].dart_web]
             else:
                 owns_support = not plan.imports
                 support_package = folder / "dart-support" if owns_support else Compiler.single_support({support_folder(item.module) for item in plan.imports}, span)
+                served = [manifest.name] if manifest.dart_web else []
 
             support = Path(relpath(support_package, folder / "dart")).as_posix()
             Compiler.check_implementations(plan, span, "dart", manifest.dart_implementations)
@@ -231,6 +234,7 @@ class Compiler:
                 dependencies=located,
                 support=support,
                 owns_support=owns_support,
+                scripts={".".join(name): module_file_stem(name) for name in served},
                 version=manifest.version,
                 integer_profile=manifest.dart_integer_profile,
                 web=manifest.dart_web,
@@ -297,7 +301,7 @@ class Compiler:
 
     def generate(self, target: str, output: Path, *, module: tuple[str, ...] | None = None, overwrite_owned: bool = False, cleanup_retired: bool = False) -> tuple[str, ...]:
         plan, span, profile, manifest, dependencies, analysis = self.prepare(target, module, output)
-        support = Compiler.support(target, span, profile, manifest.binary, module_file_stem(manifest.name))
+        support = Compiler.support(target, span, profile, manifest.binary)
         formatter = manifest.formatters.get(target)
         inputs = GenerationInputs.collect(manifest, target, version("polyglue"), support, dependencies, formatter.identity(span) if formatter is not None else None)
         identity = {"format": 1, "module": list(plan.module), "target": target}

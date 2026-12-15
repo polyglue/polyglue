@@ -137,6 +137,7 @@ class DartProfile:
         dependencies: Mapping[str, str] | None = None,
         support: str = "../dart-support",
         owns_support: bool = True,
+        scripts: Mapping[str, str] | None = None,
         version: str | None = None,
         integer_profile: str = "portable",
         web: bool = False,
@@ -160,6 +161,8 @@ class DartProfile:
         self.implementations_path = implementations_path
         # The module that owns the support package publishes it, and every other Dart module of the invocation depends on that same package.
         self.owns_support = owns_support
+        # The generated JavaScript module of each Dart Web module the support package serves, by module name, which Dart Web imports when the app loads.
+        self.scripts = dict(sorted((scripts or {}).items()))
         self.contract_entry = f"polyglue_dart_check_contract_{'_'.join(plan.module)}"
         self.glue = DartProfile.merge(plan, self.imports)
         self.contracts = {profile.contract_entry: profile.contract for profile in self.imports.values()} | {self.contract_entry: contract_words(plan)}

@@ -3,8 +3,8 @@ import { basename, dirname, resolve } from "node:path";
 
 import { chromium } from "playwright";
 
-// Runs a Dart Web program compiled to JavaScript in Chromium against the same WASM instance that JavaScript loaded, then checks from JavaScript the service Dart set. The page, the generated JavaScript module and the app binary share one folder, as an app deploys them.
-const [generatedPath, wasmPath, dartPath] = process.argv.slice(2).map((path) => resolve(path));
+// Runs a Dart Web program compiled to JavaScript in Chromium against the same WASM instance that JavaScript loaded, then checks from JavaScript the service Dart set. The page, the generated JavaScript module of every module and the app binary share one folder, as an app deploys them.
+const [generatedPath, wasmPath, dartPath, ...modulePaths] = process.argv.slice(2).map((path) => resolve(path));
 const support = resolve(dirname(generatedPath), "support/wasm");
 const generatedFile = basename(generatedPath);
 const wasmFile = basename(wasmPath);
@@ -14,6 +14,7 @@ const routes = new Map([
     [`/app/${wasmFile}`, wasmPath],
     [`/app/${loaderFile}`, resolve(dirname(wasmPath), loaderFile)],
     ["/app/main.dart.js", dartPath],
+    ...modulePaths.map((path) => [`/app/${basename(path)}`, path]),
 ]);
 
 for (const file of readdirSync(support).filter((name) => name.endsWith(".mjs"))) {

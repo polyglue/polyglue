@@ -1,6 +1,7 @@
 #ifndef JOURNAL_CPP_JOURNAL_HPP
 #define JOURNAL_CPP_JOURNAL_HPP
 
+#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <journal.hpp>
@@ -56,6 +57,18 @@ class CppJournal final : public Journal {
 
     decltype(std::declval<Journal&>().entries()) entries() override {
         return StreamPump<Entry, detail::StreamJournalEntryCodec>::start(storedEntries);
+    }
+
+    app::atlas::Place visit(app::atlas::Place place) override {
+        for (auto& letter : place.name) {
+            letter = static_cast<char>(std::toupper(static_cast<unsigned char>(letter)));
+        }
+
+        return place;
+    }
+
+    std::shared_ptr<app::atlas::Compass> compass() override {
+        return app::atlas::Compass::create();
     }
 
     std::shared_ptr<Shelf> shelf() override {

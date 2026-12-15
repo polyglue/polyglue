@@ -9,10 +9,10 @@ import 'web_bridge.dart';
 abstract final class PolyGlue {
   static Future<void>? _loading;
   static Uri? _location;
-  static WebBridge? _bridge;
+  static Map<String, WebBridge>? _bridges;
   static bool _closed = false;
 
-  /// Loads the app binary through the generated JavaScript module in the same folder. A relative [wasm] location resolves against the page, and the default is the binary next to the page.
+  /// Loads the app binary through the generated JavaScript modules in the same folder, one for each Dart Web module of the app. A relative [wasm] location resolves against the page, and the default is the binary next to the page.
   ///
   /// Loading the same binary again returns the same future, and another location fails with `invalidState`. A failed load leaves nothing behind, so the app can show the failure and call it again.
   static Future<void> load({Uri? wasm}) {
@@ -33,32 +33,55 @@ abstract final class PolyGlue {
 
   /// The bridge a module calls through. A call before [load] finishes names the module whose call came too early.
   static WebBridge bridge(String module) {
-    if (_closed) {
-      throw const PolyGlueError(PolyGlueStatus.closedContext);
-    }
-
-    final bridge = _bridge;
+    final bridge = _loaded('module $module')[module];
 
     if (bridge == null) {
-      throw PolyGlueError(PolyGlueStatus.notReady, PolyGlueErrorDetails('', 'call', 'PolyGlue is not loaded. Call await PolyGlue.load() before using module $module'));
+      throw PolyGlueError(PolyGlueStatus.notReady, PolyGlueErrorDetails('', 'call', 'The PolyGlue support of this app does not serve module $module. Generate every Dart Web module of the app from one project file'));
     }
 
     return bridge;
   }
 
+  /// The bridge a support class such as PolyGlueData calls through. Every generated JavaScript module exports the support classes, so any of them serves it.
+  static WebBridge supportBridge(String name) => _loaded(name).values.first;
+
+  static Map<String, WebBridge> _loaded(String user) {
+    if (_closed) {
+      throw const PolyGlueError(PolyGlueStatus.closedContext);
+    }
+
+    final bridges = _bridges;
+
+    if (bridges == null) {
+      throw PolyGlueError(PolyGlueStatus.notReady, PolyGlueErrorDetails('', 'call', 'PolyGlue is not loaded. Call await PolyGlue.load() before using $user'));
+    }
+
+    return bridges;
+  }
+
   /// Clears the services Dart set. A later call fails with `closedContext`, as on native platforms.
   static Future<void> close() async {
-    _bridge?.closeServices();
+    for (final bridge in _bridges?.values ?? const <WebBridge>[]) {
+      bridge.closeServices();
+    }
+
     _closed = true;
   }
 
   static Future<void> _open(Uri location) async {
     try {
       final host = await _import(location.resolve('support/wasm/dart-web.mjs'));
-      final module = await _import(location.resolve('$polyglueScript.mjs'));
-      final bridge = WebBridge(host.callMethod<JSObject>('dartWebHost'.toJS, module));
-      await bridge.callAsync(bridge.token('PolyGlue'), 'load', [location.toString().toJS]);
-      _bridge = bridge;
+      final bridges = <String, WebBridge>{};
+
+      for (final MapEntry(key: module, value: script) in polyglueScripts.entries) {
+        final scriptModule = await _import(location.resolve('$script.mjs'));
+        bridges[module] = WebBridge(host.callMethod<JSObject>('dartWebHost'.toJS, scriptModule));
+      }
+
+      // The modules share one runtime, so loading the binary through any of them loads it for all.
+      final first = bridges.values.first;
+      await first.callAsync(first.token('PolyGlue'), 'load', [location.toString().toJS]);
+      _bridges = bridges;
     } catch (_) {
       _loading = null;
       _location = null;

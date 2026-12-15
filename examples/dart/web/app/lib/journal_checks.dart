@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:atlas/atlas.dart' show Compass, Place, Region;
 import 'package:journal/journal.dart';
 
 void check(bool condition, String message) {
@@ -152,6 +153,9 @@ Future<void> verifyJournal() async {
   journal.follow(counts.add);
   journal.add(entry);
   check(counts.length == 1 && counts.single == BigInt.two, 'C++ keeps a Dart function and calls it after the call returned');
+  final place = journal.visit(Place('lisbon', Region.South));
+  check(place.name == 'LISBON' && place.region == Region.South, 'A record of the atlas module crosses through the journal module');
+  check(journal.compass().heading(place) == 180 && Compass.create().heading(Place('oslo', Region.North)) == 0, 'An interface of the atlas module reaches Dart from both modules');
   final shelf = journal.shelf();
   check(shelf is Bookcase && shelf.label() == 'oak' && shelf.books() == 3, 'A C++ shelf reaches Dart as the bookcase it is');
   check(journal.shine(DartTorch()) == 34, 'C++ calls a Dart torch through its own and its inherited operation');

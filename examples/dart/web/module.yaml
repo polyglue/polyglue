@@ -1,6 +1,8 @@
 module:
   name: journal
 sources: [journal.idl]
+dependencies:
+  atlas: {path: atlas/module.yaml}
 targets:
   cpp:
     namespace: app::journal

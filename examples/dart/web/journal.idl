@@ -1,3 +1,5 @@
+import atlas.{Place, Compass};
+
 /// How loudly an entry is shown.
 enum Tone {
     Plain = 0,
@@ -133,6 +135,10 @@ interface Journal +cpp {
     browse(browser: Browse): int32;
     /// Keeps a listener that hears the count after each later add.
     follow(@ownership("retained") listener: Grew): void;
+    /// Files a visit to a place of the atlas module and answers the place with its name in capitals.
+    visit(place: Place): Place;
+    /// The compass of the atlas module that the journal uses.
+    compass(): Compass;
     /// The shelf of the journal, which is a bookcase.
     shelf(): Shelf;
     /// Adds the glow and the beam of a torch.

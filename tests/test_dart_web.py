@@ -274,15 +274,19 @@ def test_dart_web_rejects_what_it_does_not_carry_yet(tmp_path, source, message):
         Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
 
 
-def test_dart_web_rejects_a_callback_interface_and_imports(tmp_path):
+def test_web_values_of_another_module_cross_through_that_module_bridge(tmp_path):
     shared = tmp_path / "shared"
     shared.mkdir()
-    (shared / "shared.idl").write_text("record Point { x: int32; }\n", encoding="utf-8")
-    (shared / "module.yaml").write_text("module: {name: shared}\nsources: [shared.idl]\ntargets:\n  cpp: {namespace: shared}\n  dart: {package: shared_points, include_prefix: shared}\n", encoding="utf-8")
-    config = project(tmp_path / "module", "import shared.Point;\nrecord Line { start: Point; }\n", extra="dependencies:\n  shared: {path: ../shared/module.yaml}\n")
+    (shared / "shared.idl").write_text("record Point { x: int32; }\ninterface Pen +cpp { static make(): Pen; color(): int32; }\n", encoding="utf-8")
+    (shared / "module.yaml").write_text("module: {name: shared}\nsources: [shared.idl]\ntargets:\n  cpp: {namespace: shared}\n  dart: {package: shared_points, include_prefix: shared, web: true}\n", encoding="utf-8")
+    config = project(tmp_path / "module", "import shared.{Point, Pen};\nrecord Line { start: Point; pen: Pen; }\n", extra="dependencies:\n  shared: {path: ../shared/module.yaml}\n")
+    Compiler.from_file(config).generate("dart", tmp_path / "dart")
+    line = (tmp_path / "dart/dart/lib/src/web/demo_line.dart").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="Dart Web does not support imports from other modules yet"):
-        Compiler.from_file(config).generate("dart", tmp_path / "dart")
+    # The class of a record or interface of another module lives in that module's JavaScript module, so its bridge carries it.
+    assert "import 'package:shared_points/src/web/shared_point.dart';" in line and "import 'package:shared_points/src/web/shared_pen.dart';" in line
+    assert "polyglueWebWritePoint(PolyGlue.bridge('shared'), value.start)" in line and "polyglueWebAdoptPen(PolyGlue.bridge('shared'), " in line
+    assert "import 'package:polyglue_support/web_polyglue.dart';" in line
 
 
 @pytest.mark.parametrize(("settings", "code"), [("{web: 1}", "CONFIG_TYPE"), ("{web: true, integer_profile: native}", "CONFIG_VALUE")])

@@ -3,5 +3,7 @@ publish_to: none
 environment:
   sdk: ">=3.14.1 <4.0.0"
 dependencies:
+  atlas:
+    path: ../atlas/generated/dart/dart
   journal:
-    path: ../bundle/dart
+    path: ../generated/dart/dart

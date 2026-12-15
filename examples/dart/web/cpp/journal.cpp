@@ -4,7 +4,12 @@
 #include <utility>
 
 #include "cpp-archive.hpp"
+#include "cpp-compass.hpp"
 #include "cpp-journal.hpp"
+
+std::shared_ptr<app::atlas::Compass> app::atlas::Compass::create() {
+    return std::make_shared<CppCompass>();
+}
 
 std::shared_ptr<app::journal::Journal> app::journal::Journal::create(std::string owner) {
     return std::make_shared<CppJournal>(std::move(owner));

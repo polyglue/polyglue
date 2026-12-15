@@ -23,14 +23,13 @@ class DartWebProfile:
         plan = InstanceNaming.plan(plan)
         self.profile = profile
         self.span = span
-        self.records = {record.type.c_name: record for record in plan.records}
-        self.interfaces = {interface.c_name: interface for interface in plan.interfaces}
+        self.records = self.profile.records | {record.type.c_name: record for record in plan.records}
+        self.interfaces = self.profile.interfaces | {interface.c_name: interface for interface in plan.interfaces}
+        # A record or interface of another module crosses through the bridge of its own module, whose JavaScript module exports its class.
+        self.modules = {native_type.interface or native_type.c_name: ".".join(item.module) for item in plan.imports for native_type in item.types}
         self.check(plan)
 
     def check(self, plan: NativePlan) -> None:
-        if plan.imports:
-            self.reject("imports from other modules")
-
         for constant in plan.constants:
             if not self.scalar(constant.type):
                 self.reject("constants that are not scalars or text")
@@ -87,12 +86,21 @@ class DartWebProfile:
 
         return files
 
-    # A web record or interface sits next to the other web declarations, while enums and flags are shared with the native package. A call-only interface lives in the library of its topmost call-only ancestor.
+    # A web record or interface sits next to the other web declarations, while enums and flags are shared with the native package. A call-only interface lives in the library of its topmost call-only ancestor, and a declaration of another module lives in that module's package.
     def source(self, name: str) -> str:
-        if name in self.interfaces:
-            return f"{self.profile.adapter_root(self.interfaces[name]).c_name}.dart"
+        package = self.profile.external.get(name)
+        library = self.profile.adapter_root(self.interfaces[name]).c_name if name in self.interfaces else name
+        web = name in self.interfaces or name in self.records
 
-        return f"{name}.dart" if name in self.records else f"../{name}.dart"
+        if package is not None:
+            return f"package:{package}/src/{'web/' if web else ''}{library}.dart"
+
+        return f"{library}.dart" if web else f"../{library}.dart"
+
+    # The bridge a value crosses through: the bridge of the calling module, or for a record or interface of another module the bridge of that module.
+    def bridge(self, native_type: NativeType) -> str:
+        module = self.modules.get(native_type.interface or native_type.c_name)
+        return "bridge" if module is None else f"PolyGlue.bridge('{module}')"
 
     # The libraries of the interfaces a module offers as services, once each.
     def service_sources(self, plan: NativePlan) -> list[str]:
@@ -116,11 +124,11 @@ class DartWebProfile:
         return any(not DartWebProfile.children(payload) and self.profile.validate(payload, "value") != "value" for payload in (native_type.optional_payload or native_type for native_type in types))
 
     # The support files a web file names, with the web cancellation types in place of the native ones.
-    @staticmethod
-    def support_imports(types: Iterable[NativeType]) -> list[str]:
+    def support_imports(self, types: Iterable[NativeType]) -> list[str]:
         listed = list(types)
         names = DartProfile.type_imports(listed) + DartProfile.value_result_imports(listed)
-        return [WEB_SUPPORT.get(name, name) for name in names]
+        foreign = any(self.bridge(leaf) != "bridge" for native_type in listed for leaf in DartWebProfile.leaves(native_type))
+        return [WEB_SUPPORT.get(name, name) for name in names] + (["web_polyglue"] if foreign else [])
 
     @staticmethod
     def services(plan: NativePlan) -> list[NativeInterface]:
@@ -198,7 +206,7 @@ class DartWebProfile:
             return f"bridge.bigints({value}, {TYPES[element.c_name][1]})"
 
         if native_type.record:
-            return f"polyglueWebWrite{native_type.cpp_name}(bridge, {value})"
+            return f"polyglueWebWrite{native_type.cpp_name}({self.bridge(native_type)}, {value})"
 
         # A callback crosses as a JavaScript function that converts its arguments and result, and reports the PolyGlueError the Dart function throws.
         if native_type.callback:
@@ -211,7 +219,7 @@ class DartWebProfile:
             return f"(({parameters}) {{ try {{ {body} }} on PolyGlueError catch (error) {{ bridge.fail(error); }} }}).toJS"
 
         if native_type.interface:
-            return f"polyglueWebLend{self.interfaces[native_type.interface].cpp_name}(bridge, {value})"
+            return f"polyglueWebLend{self.interfaces[native_type.interface].cpp_name}({self.bridge(native_type)}, {value})"
 
         # A date is a JavaScript PolyGlueDate, and a timestamp and a duration are exact BigInt microseconds and nanoseconds.
         if native_type.temporal == "date":
@@ -308,10 +316,10 @@ class DartWebProfile:
             return f"bridge.stream({value}, ({item}) => {self.from_js(native_type.stream_element, item, depth + 1)})"
 
         if native_type.record:
-            return f"polyglueWebRead{native_type.cpp_name}(bridge, {value} as JSObject)"
+            return f"polyglueWebRead{native_type.cpp_name}({self.bridge(native_type)}, {value} as JSObject)"
 
         if native_type.interface:
-            return f"polyglueWebAdopt{self.interfaces[native_type.interface].cpp_name}(bridge, {value} as JSObject)"
+            return f"polyglueWebAdopt{self.interfaces[native_type.interface].cpp_name}({self.bridge(native_type)}, {value} as JSObject)"
 
         if native_type.temporal == "date":
             return f"PolyGlueDate.fromDaysSinceEpoch((bridge.field({value} as JSObject, 'epochDays') as JSNumber).toDartInt)"

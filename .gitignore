@@ -45,6 +45,9 @@ __pycache__/
 *.log
 /examples/dart/linked/*/generated/
 /examples/dart/linked/app/.dart_tool/
+/examples/dart/web/generated/
+/examples/dart/web/atlas/generated/
+/examples/dart/web/app/.dart_tool/
 
 # .NET build output of the C# example.
 /examples/csharp/app/bin/

@@ -1,0 +1,18 @@
+/// A region of the atlas.
+enum Region {
+    North = 0,
+    South = 1,
+}
+
+/// A place the journal files entries under.
+record Place {
+    name: string;
+    region: Region;
+}
+
+/// A compass implemented in C++, which the journal module hands to the page too.
+interface Compass +cpp {
+    static create(): Compass;
+    /// The heading toward a place in degrees.
+    heading(place: Place): int32;
+}
