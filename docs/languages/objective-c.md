@@ -995,6 +995,44 @@ interface Oven +objc {
 }
 ```
 
+An item can also hold interfaces and `PolyGlueObjcData` buffers, directly or inside a record, an optional, a list, a map, a `Result` or a variant, in both directions. Each item holds its own references.
+
+📄 **IDL · Stream Proofs Through C++**
+
+```idl
+interface Retoucher +objc {
+    proofs(): Stream<Proof>;
+}
+
+interface Timeline +cpp {
+    relayProofs(retoucher: Retoucher): Stream<Proof>;
+}
+```
+
+🅾️ **Objective-C · Send New Proofs**
+
+```objc
+- (nullable PolyGlueObjcStream<TimelineProof *> *)proofsWithError:(NSError **)error {
+    NSArray<PolyGlueObjcData *> *photos = @[[PolyGlueObjcData dataWithLength:2 error:error]];
+    __block NSUInteger index = 0;
+
+    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(TimelineProof *, NSError *)) {
+        TimelineProof *proof = index < photos.count ? [[TimelineProof alloc] initWithPhoto:photos[index] caption:@"proof"] : nil;
+        index += 1;
+        deliver(proof, nil);
+    }];
+}
+```
+
+🅾️ **Objective-C · Read the Proofs C++ Relays**
+
+```objc
+PolyGlueObjcStream<TimelineProof *> *relayed = [timeline relayProofs:retoucher error:&error];
+[relayed nextWithCompletion:^(TimelineProof *proof, NSError *nextError) {
+    NSLog(@"%@", proof.caption);
+}];
+```
+
 An async operation passes the stream to its completion block, which can run later on any queue. The `Batcher` of the `tasks` example completes on a global queue, and C++ reads the batches through the service slot.
 
 📄 **IDL · Describe a Batcher That Completes With a Stream**
@@ -1411,7 +1449,6 @@ The `objc` target rejects these IDL features today.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
 - Callbacks as record fields, results or optional payloads.
-- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant.
 
 ## Next steps
 

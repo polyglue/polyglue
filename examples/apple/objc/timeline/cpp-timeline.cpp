@@ -336,6 +336,11 @@ std::string CppTimeline::developWith(std::shared_ptr<Retoucher> retoucher) {
 }
 
 // Hands an Objective-C retoucher proofs that hold shared photos, awaits the proof it mounts and names its caption and bytes.
+// Returns the proofs stream of an Objective-C retoucher unchanged, so its items cross to C++ and back to Objective-C.
+decltype(std::declval<Retoucher&>().proofs()) CppTimeline::relayProofs(std::shared_ptr<Retoucher> retoucher) {
+    return retoucher->proofs();
+}
+
 std::string CppTimeline::mountWith(std::shared_ptr<Retoucher> retoucher) {
     const std::vector<std::uint8_t> dawn{7};
     const std::vector<std::uint8_t> dusk{8, 9};

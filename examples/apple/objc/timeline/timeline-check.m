@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define CHECK(...) do { if (!(__VA_ARGS__)) { fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #__VA_ARGS__); abort(); } } while (0)
 
@@ -159,6 +160,21 @@ static void checkAgenda(TimelineTimeline *timeline) {
 }
 
 // Results cross inside records, optionals and lists, as parameters and back from an Objective-C guest.
+// Reads one item of a stream, waiting up to ten seconds for its completion.
+static id nextItem(PolyGlueObjcStream *stream, NSError **error) {
+    __block id item = nil;
+    __block NSError *failure = nil;
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    [stream nextWithCompletion:^(id value, NSError *nextError) {
+      item = value;
+      failure = nextError;
+      dispatch_semaphore_signal(done);
+    }];
+    CHECK(dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0);
+    *error = failure;
+    return item;
+}
+
 static void checkVerdicts(TimelineTimeline *timeline) {
     NSError *error = nil;
     TimelinePoint *corner = [[TimelinePoint alloc] initWithX:3 y:4];
@@ -219,6 +235,25 @@ static void checkVerdicts(TimelineTimeline *timeline) {
     // An async Objective-C implementation keeps the DataRef C++ passes and completes with a new one.
     const uint8_t kept[] = {5, 6};
     CHECK([[timeline mountWith:retoucher error:&error] isEqualToString:@"dusk mounted:89"]);
+
+    // An Objective-C stream of proofs crosses to C++ and comes back, and each item holds its own photo.
+    @autoreleasepool {
+        PolyGlueObjcStream<TimelineProof *> *relayed = [timeline relayProofs:retoucher error:&error];
+        NSMutableArray<NSString *> *captions = [NSMutableArray array];
+
+        for (TimelineProof *proof = nextItem(relayed, &error); proof != nil; proof = nextItem(relayed, &error)) {
+            [captions addObject:[NSString stringWithFormat:@"%@:%lu", proof.caption, (unsigned long)[proof.photo bytesWithError:&error].length]];
+        }
+
+        CHECK(error == nil && [[captions componentsJoinedByString:@","] isEqualToString:@"proof 0:2,proof 1:3"]);
+    }
+
+    // A PolyGlueObjcData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
+    for (PolyGlueObjcData *photo in retoucher.streamed) {
+        CHECK([photo writeBytes:^(uint8_t *bytes, NSUInteger length) { memset(bytes, 7, length); } error:&error]);
+    }
+
+    CHECK(retoucher.streamed.count == 2 && [[retoucher.streamed[1] bytesWithError:&error] isEqualToData:[NSData dataWithBytes:(const uint8_t[]){7, 7, 7} length:3]]);
     CHECK([[timeline developWith:retoucher error:&error] isEqualToString:@"67"] && [[retoucher.developed bytesWithError:&error] isEqualToData:[NSData dataWithBytes:kept length:sizeof(kept)]]);
 
     // An async C++ operation takes and returns a DataRef. Its completion arrives on a global queue, so the check waits with a semaphore.

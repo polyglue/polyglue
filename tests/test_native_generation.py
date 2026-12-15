@@ -1122,17 +1122,11 @@ def test_streams_lower_to_typed_helpers_for_supported_elements(tmp_path):
     assert any(item.name == "demo_stream_int64_event" for item in AbiInventory(plan).types)
 
 
-@pytest.mark.parametrize(
-    ("source", "target", "message"),
-    [
-        ("callback Tick(value: int32): void; interface Sensor { readings(): Stream<Tick>; }", "cpp", "Stream elements with callbacks or tokens are not implemented"),
-        ("interface Sensor { readings(): Stream<optional<DataRef>>; }", "swift", "Stream elements hold interface references and DataRef values only directly"),
-        ("interface Peer { id(): int32; } record Holder { peer: Peer; } interface Sensor { readings(): Stream<Holder>; }", "swift", "Stream elements hold interface references and DataRef values only directly"),
-    ],
-)
-def test_streams_reject_unsupported_elements_positions_and_targets(tmp_path, source, target, message):
-    with pytest.raises(SemanticError, match=message):
-        Compiler.from_file(project(tmp_path, source)).validate(target)
+def test_streams_reject_callback_elements(tmp_path):
+    source = "callback Tick(value: int32): void; interface Sensor { readings(): Stream<Tick>; }"
+
+    with pytest.raises(SemanticError, match="Stream elements with callbacks or tokens are not implemented"):
+        Compiler.from_file(project(tmp_path, source)).validate("cpp")
 
 
 def test_buffers_lower_to_views_and_shared_references(tmp_path):

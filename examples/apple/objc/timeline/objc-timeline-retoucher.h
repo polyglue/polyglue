@@ -8,6 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(atomic, readonly, nullable) PolyGlueObjcData *developed;
 @property(nonatomic, readonly, nullable) PolyGlueObjcData *framed;
 @property(nonatomic, readonly) NSArray<PolyGlueObjcData *> *kept;
+// The photos the last proofs stream sent, which the checks write once every item was released.
+@property(atomic, readonly) NSArray<PolyGlueObjcData *> *streamed;
 @end
 
 NS_ASSUME_NONNULL_END

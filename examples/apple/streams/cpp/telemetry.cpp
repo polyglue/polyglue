@@ -18,6 +18,7 @@ using Ticks = decltype(std::declval<app::telemetry::Sensor&>().ticks());
 using Units = decltype(std::declval<app::telemetry::Sensor&>().broken());
 using Probes = decltype(std::declval<app::telemetry::Sensor&>().probes(0));
 using Frames = decltype(std::declval<app::telemetry::Sensor&>().frames(0));
+using Shots = decltype(std::declval<app::telemetry::Sensor&>().shots(0));
 
 // Produces from worker threads that wait for demand, and reads Swift streams one item at a time.
 class CppSensor final : public app::telemetry::Sensor {
@@ -161,6 +162,25 @@ class CppSensor final : public app::telemetry::Sensor {
         return std::move(source);
     }
 
+    // Each shot holds a photo the worker releases after sending it.
+    Shots shots(int32_t count) override {
+        auto [producer, source] = Shots::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                const std::vector<std::uint8_t> bytes{static_cast<std::uint8_t>(index), 9};
+
+                if (producer.send(app::telemetry::Shot{"print " + std::to_string(index), polyglue::DataRef::copy(bytes)}) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
     // Awaits the stream an async Swift operation returns, then adds its numbers in order.
     std::int64_t awaited() override {
         return paged(polyglue::ServiceRegistry::get<app::telemetry::Pager>(), 4);
@@ -201,6 +221,29 @@ class CppSensor final : public app::telemetry::Sensor {
             }
 
             names += (names.empty() ? "" : ",") + (*probe)->name();
+        }
+    }
+
+    // Names the labels and bytes of the shots a Swift feed produces.
+    std::string shotLabels(std::shared_ptr<app::telemetry::Feed> feed) override {
+        auto subscription = feed->shots().subscribe();
+        std::string labels;
+
+        for (;;) {
+            subscription.request(1);
+            const auto shot = subscription.next();
+
+            if (!shot) {
+                return labels;
+            }
+
+            labels += "[" + shot->label + ":";
+
+            for (const auto byte : shot->photo.bytes()) {
+                labels += std::to_string(byte);
+            }
+
+            labels += "]";
         }
     }
 

@@ -871,6 +871,46 @@ for try await frame in try sensor.frames(count: 3) {
 }
 ```
 
+An item can also hold interfaces and `PolyGlueData` buffers inside a record, an optional, a list, a map, a `Result` or a variant, in both directions.
+
+📄 **IDL · Stream Shots in Both Directions**
+
+```idl
+record Shot {
+    label: string;
+    photo: DataRef;
+}
+
+interface Feed +swift {
+    shots(): Stream<Shot>;
+}
+
+interface Sensor +cpp {
+    shots(count: int32): Stream<Shot>;
+}
+```
+
+🍎 **Swift · Stream New Shots to C++**
+
+```swift
+func shots() throws -> PolyGlueStream<Shot> {
+    let photo = try PolyGlueData.copy(Foundation.Data([1, 2]))
+
+    return PolyGlueStream(AsyncStream { continuation in
+        continuation.yield(Shot(label: "shot 0", photo: photo))
+        continuation.finish()
+    })
+}
+```
+
+🍎 **Swift · Read the Shots C++ Streams**
+
+```swift
+for try await shot in try sensor.shots(count: 2) {
+    print(shot.label, try shot.photo.bytes())
+}
+```
+
 ### Custom names
 
 `@c.name` changes the shared C symbol and has no visible effect in Swift. `@swift.name` renames a Swift declaration, and on a method it can set the argument labels too, such as `@swift.name("index(of:in:)")`. `@swift.label("to")` sets the label of one parameter, and `_` removes it. A name with the wrong number of labels fails with `SWIFT_NAME`.
@@ -1016,7 +1056,6 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 - `WeakRef` and `private` declarations
 - Variant cases that hold callbacks
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
-- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant
 
 ## Next steps
 

@@ -108,6 +108,8 @@ interface Timeline +cpp {
     /// Answers with the last pass, so hosts cross inside async values.
     async seat(passes: list<Pass>): optional<Pass>;
     greetWith(retoucher: Retoucher): string;
+    /// Returns the proofs stream of an Objective-C retoucher, so DataRef values inside stream items cross to C++ and back.
+    relayProofs(retoucher: Retoucher): Stream<Proof>;
 }
 
 /// Tints a photo in place, given a shared negative, and returns a shared print.
@@ -135,6 +137,7 @@ interface Retoucher +objc {
     choose(photo: DataRef): Result<DataRef, string>;
     shelve(album: map<string, DataRef>): map<string, DataRef>;
     async greet(hosts: list<Host>): optional<Host>;
+    proofs(): Stream<Proof>;
 }
 
 interface Guest +cpp +objc {

@@ -7,6 +7,7 @@
 @synthesize developed = storedDeveloped;
 @synthesize framed = storedFramed;
 @synthesize kept = storedKept;
+@synthesize streamed = storedStreamed;
 
 - (instancetype)init {
     self = [super init];
@@ -181,6 +182,28 @@
         completion(last == nil ? nil : [[TimelineProof alloc] initWithPhoto:last.photo caption:[last.caption stringByAppendingString:@" mounted"]], nil);
     });
     // clang-format on
+}
+
+// Streams new proofs and keeps their photos, so the checks can write each one once every item was released.
+- (nullable PolyGlueObjcStream<TimelineProof *> *)proofsWithError:(NSError *_Nullable *_Nullable)error {
+    const uint8_t first[] = {1, 2};
+    const uint8_t second[] = {3, 4, 5};
+    PolyGlueObjcData *firstPhoto = [PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:first length:sizeof(first)] error:error];
+    PolyGlueObjcData *secondPhoto = [PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:second length:sizeof(second)] error:error];
+
+    if (firstPhoto == nil || secondPhoto == nil) {
+        return nil;
+    }
+
+    NSArray<PolyGlueObjcData *> *photos = @[firstPhoto, secondPhoto];
+    storedStreamed = photos;
+    __block NSUInteger index = 0;
+
+    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(TimelineProof *, NSError *)) {
+        TimelineProof *proof = index < photos.count ? [[TimelineProof alloc] initWithPhoto:photos[index] caption:[NSString stringWithFormat:@"proof %lu", (unsigned long)index]] : nil;
+        index += 1;
+        deliver(proof, nil);
+    }];
 }
 
 @end

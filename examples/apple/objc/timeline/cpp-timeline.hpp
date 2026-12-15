@@ -7,6 +7,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace objc_timeline::fixture {
@@ -45,6 +46,7 @@ class CppTimeline final : public Timeline::Provider {
     void album(Proof proof, ::polyglue::Completion<std::vector<Proof>> completion) override;
     void seat(std::vector<Pass> passes, ::polyglue::Completion<std::optional<Pass>> completion) override;
     std::string greetWith(std::shared_ptr<Retoucher> retoucher) override;
+    decltype(std::declval<Retoucher&>().proofs()) relayProofs(std::shared_ptr<Retoucher> retoucher) override;
 };
 
 }  // namespace objc_timeline::fixture

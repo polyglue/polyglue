@@ -1,10 +1,13 @@
 import Foundation
+import Synchronization
 import Telemetry
 
 // Returns Swift sequences that C++ reads as streams.
 final class SwiftFeed: Feed, Sendable {
     // The sensor whose probes relay(count:) passes on. It must outlive the streams it produces.
     private let sensor: Sensor
+    // The photos the last shots stream sent, which the checks write once C++ dropped every item.
+    let streamed = Mutex<[PolyGlueData]>([])
 
     init(sensor: Sensor) {
         self.sensor = sensor
@@ -41,6 +44,19 @@ final class SwiftFeed: Feed, Sendable {
         return PolyGlueStream(AsyncStream { continuation in
             for frame in frames {
                 continuation.yield(frame)
+            }
+
+            continuation.finish()
+        })
+    }
+
+    func shots() throws -> PolyGlueStream<Shot> {
+        let photos = try [Foundation.Data([1, 2]), Foundation.Data([3, 4, 5])].map { try PolyGlueData.copy($0) }
+        streamed.withLock { $0 = photos }
+
+        return PolyGlueStream(AsyncStream { continuation in
+            for (index, photo) in photos.enumerated() {
+                continuation.yield(Shot(label: "shot \(index)", photo: photo))
             }
 
             continuation.finish()
@@ -146,6 +162,22 @@ enum StreamsCheck {
         verify(frames == [Foundation.Data([0]), Foundation.Data([1, 1]), Foundation.Data([2, 2, 2])], "Swift reads shared buffers from a stream")
         verify(try sensor.relayed(feed: SwiftFeed(sensor: sensor)) == "probe 0,probe 1,probe 2", "C++ reads references a Swift sequence relays")
         verify(try sensor.sizes(feed: SwiftFeed(sensor: sensor)) == 5, "C++ reads buffers a Swift sequence produces")
+        var shots: [Shot] = []
+
+        for try await shot in try sensor.shots(count: 2) {
+            shots.append(shot)
+        }
+
+        verify(try shots.count == 2 && shots[1].label == "print 1" && shots[1].photo.bytes() == Foundation.Data([1, 9]), "Swift reads DataRef values inside the stream items of a C++ stream")
+        let feed = SwiftFeed(sensor: sensor)
+        verify(try sensor.shotLabels(feed: feed) == "[shot 0:12][shot 1:345]", "C++ reads DataRef values inside the stream items of a Swift sequence")
+
+        // A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
+        for photo in feed.streamed.withLock({ $0 }) {
+            try photo.withUnsafeMutableBytes { $0[0] = 7 }
+        }
+
+        verify(try feed.streamed.withLock({ $0 }).allSatisfy { try $0.bytes().first == 7 }, "The glue keeps no owner of a DataRef a Swift sequence sends inside a record")
         try ServiceRegistry.set(Pager.self, SwiftPager())
         verify(try sensor.awaited() == 1234, "C++ awaits the stream an async Swift operation returns")
         let pager = SwiftPager()

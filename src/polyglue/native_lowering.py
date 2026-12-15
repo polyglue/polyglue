@@ -47,8 +47,6 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-# The targets whose stream items hold interface references and DataRef values inside records, optionals, lists, maps, results and variants.
-NESTED_STREAM_TARGETS = {"c", "cpp", "csharp", "dart", "java", "kotlin", "python", "wasm"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
@@ -865,10 +863,6 @@ def lower_interface(
             raise unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)
 
         values = (result, *(argument.type for argument in arguments))
-        nested = (item.stream_element for item in values if item.stream_element is not None and item.stream_element.captures_tokens and not item.stream_element.interface and not item.stream_element.data_ref)
-
-        if target not in NESTED_STREAM_TARGETS and any(nested):
-            raise unsupported("Stream elements hold interface references and DataRef values only directly", method.metadata.span)
 
         # An async start retains the references its values hold until execution ends, and a completed value holds its own until it is taken. Callbacks are not retained yet.
         if method.asynchronous and any(item.callback for item in values):

@@ -10,6 +10,12 @@ record Reading {
     label: string;
 }
 
+/// A labeled camera shot, so stream items hold DataRef values inside a record.
+record Shot {
+    label: string;
+    photo: DataRef;
+}
+
 /// A probe that C++ creates, which streams carry as references.
 interface Probe +cpp {
     name(): string;
@@ -27,8 +33,11 @@ interface Sensor +cpp {
     failure(feed: Feed): int32;
     probes(count: int32): Stream<Probe>;
     frames(count: int32): Stream<DataRef>;
+    /// Streams shots whose photos the producer releases after each send, so each item holds its own photo.
+    shots(count: int32): Stream<Shot>;
     relayed(feed: Feed): string;
     sizes(feed: Feed): int64;
+    shotLabels(feed: Feed): string;
     awaited(): int64;
     paged(pager: Pager, count: int32): int64;
     forward(pager: Pager): Pager;
@@ -41,6 +50,7 @@ interface Feed +swift {
     failing(): Stream<int64>;
     relay(count: int32): Stream<Probe>;
     frames(): Stream<DataRef>;
+    shots(): Stream<Shot>;
 }
 
 /// Implemented in Swift and reached through its service slot, so C++ awaits the stream it returns.
