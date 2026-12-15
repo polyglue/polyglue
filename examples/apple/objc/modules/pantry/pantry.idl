@@ -19,6 +19,11 @@ interface Scale {
     weigh(item: Item): int32;
 }
 
+/// A kitchen timer. Only C++ implements it.
+interface Timer +cpp {
+    seconds(): int32;
+}
+
 /// How often a value was seen.
 record Tally<T> {
     value: T;

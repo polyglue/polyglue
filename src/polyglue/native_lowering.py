@@ -794,7 +794,7 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
     if body.base is not None:
         base = scope.resolve(body.base.name, body.base.span)
 
-        if base[:-1] != identity[:-1] and target not in {*REFERENCE_TARGETS, "python", "swift"}:
+        if base[:-1] != identity[:-1] and target not in {*REFERENCE_TARGETS, "python", "swift", "objc"}:
             raise unsupported(f"Inheriting an interface of another module is not implemented for the {target} target", body.base.span)
 
     c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, "callbacks" if callback else "interfaces", type_name=True)

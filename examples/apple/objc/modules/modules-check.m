@@ -2,6 +2,7 @@
 @import Pantry;
 
 #import "objc-scale.h"
+#import "objc-tare-scale.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,23 @@ int main(void) {
         CHECK(none != nil && none.value == nil);
         KitchenTallyScale *relayed = [kitchen relay:[[KitchenTallyScale alloc] initWithValue:[[ObjcScale alloc] init] visits:1] error:&error];
         CHECK(relayed != nil && relayed.visits == 2 && [relayed.value weigh:salt result:&weight error:&error] && weight == 10);
+
+        id<KitchenTareScale> tareScale = [kitchen tareScaleWithError:&error];
+        CHECK(tareScale != nil && [tareScale tareWithResult:&weight error:&error] && weight == 7);
+        CHECK([kitchen tareOf:tareScale result:&weight error:&error] && weight == 7);
+        CHECK([kitchen tareOf:[[ObjcTareScale alloc] init] result:&weight error:&error] && weight == 3);
+        CHECK([kitchen tareOf:[[ObjcScale alloc] init] result:&weight error:&error] && weight == -1);
+        id<PantryScale> reweighed = [kitchen reweigh:tareScale error:&error];
+        id<KitchenTareScale> recast = [KitchenTareScaleService cast:reweighed error:&error];
+        CHECK(recast != nil && [recast tareWithResult:&weight error:&error] && weight == 7);
+        CHECK([KitchenTareScaleService cast:[kitchen reweigh:[[ObjcScale alloc] init] error:&error] error:&error] == nil && error == nil);
+        CHECK([PantryScaleService set:[[ObjcTareScale alloc] init] error:&error]);
+        CHECK([kitchen tareOf:[PantryScaleService getWithError:&error] result:&weight error:&error] && weight == 3);
+        CHECK([PantryScaleService clearWithError:&error]);
+        PantryTimer *timer = [kitchen timerWithError:&error];
+        KitchenOvenTimer *oven = [KitchenOvenTimer cast:timer error:&error];
+        CHECK(timer != nil && [timer secondsWithResult:&weight error:&error] && weight == 90);
+        CHECK(oven != nil && [oven degreesWithResult:&weight error:&error] && weight == 220 && [oven secondsWithResult:&weight error:&error] && weight == 90);
         printf("Objective-C linked modules passed\n");
     }
 

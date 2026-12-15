@@ -68,7 +68,8 @@ class ObjcProfile:
         # A declaration of a dependency keeps the Objective-C name its own module gives it, and that module's Clang module and private header declare it.
         self.external = {native_type.identity: imports[item.module] for item in plan.imports for native_type in item.types}
         self.dependencies = sorted({imports[item.module].module: imports[item.module] for item in plan.imports}.values(), key=lambda dependency: dependency.module)
-        self.call_only = frozenset(interface.cpp_name for interface in plan.interfaces if not interface.callback and not interface.implementable_in("objc"))
+        # A base of another module is a class or a protocol here too, so a derived interface subclasses or refines it.
+        self.call_only = frozenset(interface.cpp_name for interface in (*plan.interfaces, *(ancestor for interface in plan.interfaces for ancestor in interface.ancestors)) if not interface.callback and not interface.implementable_in("objc"))
         self.callbacks = {interface.c_name: interface for interface in plan.interfaces if interface.callback}
         self.interfaces = tuple(interface for interface in plan.interfaces if not interface.callback)
 
@@ -525,8 +526,9 @@ class ObjcProfile:
     def interface_types(interface: NativeInterface) -> list[NativeType]:
         return [native_type for operation in (*interface.operations, *interface.statics) for native_type in (*(argument.type for argument in operation.arguments), operation.result)]
 
+    # A base of another module comes with the umbrella header of its module.
     def interface_imports(self, interface: NativeInterface) -> list[str]:
-        parent = [self.stem(interface.ancestors[0].c_name)] if interface.ancestors else []
+        parent = [self.stem(interface.ancestors[0].c_name)] if interface.ancestors and self.interface_owner(interface.ancestors[0]) is None else []
         return sorted({*parent, *self.forward_declarations(self.interface_types(interface))[0]})
 
     # A call-only interface whose base is call-only too subclasses the base class and inherits its methods. Every other derived type declares the inherited operations itself.
@@ -536,14 +538,14 @@ class ObjcProfile:
     def inherited_operations(self, interface: NativeInterface) -> list[NativeOperation]:
         return [] if self.subclasses_base(interface) else [operation for ancestor in reversed(interface.ancestors) for operation in ancestor.operations]
 
-    # A call-only class stays open only while another call-only class derives from it.
-    def subclassed(self, interface: NativeInterface) -> bool:
-        return any(self.subclasses_base(other) and other.ancestors[0].c_name == interface.c_name for other in self.interfaces)
+    # The profile of the module that declares an interface of another module, or None for an interface of this module.
+    def interface_owner(self, interface: NativeInterface) -> "ObjcProfile | None":
+        return self.external.get(tuple(interface.identity.split(".")))
 
-    # The interfaces Objective-C implements that derive from this one, deepest first, so an object lends its most derived contract.
-    def descendants(self, interface: NativeInterface) -> list[NativeInterface]:
-        derived = [other for other in self.interfaces if other.cpp_name not in self.call_only and any(ancestor.c_name == interface.c_name for ancestor in other.ancestors)]
-        return sorted(derived, key=lambda other: (-len(other.ancestors), other.cpp_name))
+    # The Objective-C name of an interface, in the module that declares it.
+    def interface_name(self, interface: NativeInterface) -> str:
+        owner = self.interface_owner(interface)
+        return f"{self.prefix}{interface.cpp_name}" if owner is None else owner.interface_name(interface)
 
     # A declared CancellationToken and the cancellable start of an async operation both use the cancellation support classes.
     def uses_cancellation(self, interface: NativeInterface) -> bool:
@@ -551,7 +553,7 @@ class ObjcProfile:
         return any(operation.async_prefix or any(argument.type.cancellation for argument in operation.arguments) for operation in operations)
 
     def object_type(self, interface: NativeInterface) -> str:
-        name = f"{self.prefix}{interface.cpp_name}"
+        name = self.interface_name(interface)
         return f"{name} *" if interface.cpp_name in self.call_only else f"id<{name}>"
 
     def interface_classes(self, interface: NativeInterface) -> list[str]:

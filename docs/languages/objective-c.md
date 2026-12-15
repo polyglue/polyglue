@@ -1031,6 +1031,15 @@ ZooSquare *square = [ZooSquare cast:shape error:&error];
 
 `cast` returns the same implementation, with no second provider, or `nil` when the implementation does not provide the derived interface. It fills the error only when the check itself fails. An object you pass where a base is expected lends its most derived interface, so C++ can cast it back. An interface Objective-C implements cannot inherit an interface Objective-C only calls. The full example is [zoo-check.m](../../examples/apple/objc/zoo/zoo-check.m), and Swift uses it in [ImportedZooCheck.swift](../../examples/apple/objc/zoo/ImportedZooCheck.swift).
 
+The base can also come from a module you import, such as a kitchen `TareScale` that inherits the pantry `Scale`, or a kitchen `OvenTimer` class that subclasses the pantry `Timer` class. An object passed or stored as a pantry scale still lends its tare scale. Link the sources of the module that declares the derived interface, because the base module finds that interface's service class by name, and a missing one fails the call. This code comes from [modules-check.m](../../examples/apple/objc/modules/modules-check.m).
+
+🅾️ **Objective-C · Read the Tare Scale Stored as the Pantry Scale**
+
+```objc
+[PantryScaleService set:[[ObjcTareScale alloc] init] error:&error];
+id<KitchenTareScale> tareScale = [KitchenTareScaleService cast:[PantryScaleService getWithError:&error] error:&error];
+```
+
 ### Generic records
 
 Objective-C has no generic classes, so each concrete instance is its own class named after its C name, such as `PagesPageUser` for `Page<User>` and `PagesPairUserEnumStatus` for `Pair<User, Status>`. See [pages-check.m](../../examples/apple/objc/pages/pages-check.m).
@@ -1275,7 +1284,7 @@ NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *ph
 The `objc` target rejects these IDL features today.
 
 - Variant payloads with callbacks or buffers, and interfaces inside a `Result`, a map or a nested list.
-- Inheriting an interface with async operations or from another module.
+- Inheriting an interface with async operations.
 - Async operations whose arguments or results are callbacks or values that hold interfaces.
 - A callback whose signature has interfaces or callbacks.
 - `WeakRef`.

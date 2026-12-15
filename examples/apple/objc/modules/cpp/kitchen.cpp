@@ -1,6 +1,8 @@
 #include "cpp-kitchen.hpp"
 
+#include "cpp-oven-timer.hpp"
 #include "cpp-scale.hpp"
+#include "cpp-tare-scale.hpp"
 
 #include <utility>
 
@@ -37,6 +39,23 @@ std::shared_ptr<::app::pantry::Scale> CppKitchen::scale() {
 
 ::app::pantry::Tally<::app::kitchen::Portion> CppKitchen::recount(::app::pantry::Tally<::app::kitchen::Portion> tally) {
     return {tally.value, tally.visits + 1};
+}
+
+std::shared_ptr<::app::kitchen::TareScale> CppKitchen::tareScale() {
+    return std::make_shared<CppTareScale>();
+}
+
+int32_t CppKitchen::tareOf(std::shared_ptr<::app::pantry::Scale> scale) {
+    const auto tareScale = ::app::kitchen::TareScale::cast(scale);
+    return tareScale ? tareScale->tare() : -1;
+}
+
+std::shared_ptr<::app::pantry::Scale> CppKitchen::reweigh(std::shared_ptr<::app::pantry::Scale> scale) {
+    return scale;
+}
+
+std::shared_ptr<::app::pantry::Timer> CppKitchen::timer() {
+    return std::make_shared<CppOvenTimer>();
 }
 
 ::app::pantry::Tally<std::shared_ptr<::app::pantry::Scale>> CppKitchen::relay(::app::pantry::Tally<std::shared_ptr<::app::pantry::Scale>> tally) {

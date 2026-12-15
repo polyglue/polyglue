@@ -29,7 +29,7 @@ add_library(cpp-fixture STATIC cpp/kitchen.cpp "${POLYGLUE_KITCHEN_CPP_BUNDLE}/k
 target_include_directories(cpp-fixture PRIVATE "${POLYGLUE_KITCHEN_CPP_BUNDLE}" "${POLYGLUE_PANTRY_CPP_BUNDLE}/include")
 target_link_libraries(cpp-fixture PUBLIC polyglue::cpp)
 
-add_executable(objc-check modules-check.m objc-scale.m)
+add_executable(objc-check modules-check.m objc-scale.m objc-tare-scale.m)
 target_compile_options(objc-check PRIVATE -fobjc-arc -Wall -Wextra -Werror -fmodules "-fmodules-cache-path=${CMAKE_CURRENT_BINARY_DIR}/clang-cache")
 target_link_libraries(objc-check PRIVATE kitchen-objc cpp-fixture)
 add_test(NAME objc-modules COMMAND objc-check)

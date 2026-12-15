@@ -20,6 +20,10 @@ class CppKitchen final : public ::app::kitchen::Kitchen {
     ::app::pantry::Tally<::app::kitchen::Portion> recount(::app::pantry::Tally<::app::kitchen::Portion> tally) override;
     ::app::pantry::Tally<std::shared_ptr<::app::pantry::Scale>> relay(::app::pantry::Tally<std::shared_ptr<::app::pantry::Scale>> tally) override;
     ::app::pantry::Tally<std::optional<::app::kitchen::Portion>> latest(::app::pantry::Tally<std::vector<::app::kitchen::Portion>> history) override;
+    std::shared_ptr<::app::kitchen::TareScale> tareScale() override;
+    int32_t tareOf(std::shared_ptr<::app::pantry::Scale> scale) override;
+    std::shared_ptr<::app::pantry::Scale> reweigh(std::shared_ptr<::app::pantry::Scale> scale) override;
+    std::shared_ptr<::app::pantry::Timer> timer() override;
 };
 
 }  // namespace fixture

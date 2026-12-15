@@ -27,8 +27,9 @@ def test_implementable_interfaces_inherit_protocols_embed_base_tables_and_lend_t
     named_source = read(objc, "demo-named.mm")
 
     assert '#import "demo-named.h"' in animal
-    assert "@protocol DemoAnimal <DemoNamed>" in animal
-    assert "@protocol DemoDog <DemoAnimal>" in dog
+    # A derived protocol adopts the marker, so a base module finds it through the runtime even when a module importing the base declares it.
+    assert "@protocol DemoAnimal <DemoNamed, PolyGlueObjcInherited>" in animal
+    assert "@protocol DemoDog <DemoAnimal, PolyGlueObjcInherited>" in dog
     assert "+ (nullable id<DemoDog>)cast:(id<DemoNamed>)value error:(NSError * _Nullable * _Nullable)error __attribute__((swift_error(nonnull_error))) NS_SWIFT_NAME(cast(_:));" in dog
     named_table = "{ {::polyglue::abi::abiVersion, sizeof(demo_named_table)}, provideDemoNamedName }"
     animal_table = f"{{ {{::polyglue::abi::abiVersion, sizeof(demo_animal_table)}}, {named_table}, provideDemoAnimalLegs }}"
@@ -36,8 +37,8 @@ def test_implementable_interfaces_inherit_protocols_embed_base_tables_and_lend_t
     assert "@interface POLYGLUE_Private_demo_dog : NSObject <DemoDog, PolyGlueObjcOwned>" in dog_source
     assert "demo_named_name(owner" in dog_source
     assert "polyglue_provider_supports(owner, demo_dog_contract(), sizeof(demo_dog_table))" in dog_source
-    assert named_source.index("conformsToProtocol:@protocol(DemoDog)") < named_source.index("conformsToProtocol:@protocol(DemoAnimal)")
-    assert '#import "demo-dog.h"' in named_source
+    assert "if (!polyglue::ObjcInheritance::lend(value, @protocol(DemoNamed), &derived, error)) {" in named_source
+    assert "@interface DemoDogService () <PolyGlueObjcLending>" in dog_source and "+ (PolyGlueObjcProvider *)polyglueLend:(id)value error:(NSError **)error {" in dog_source
 
 
 def test_call_only_hierarchies_subclass_their_base_class_and_cast_by_class(tmp_path):
@@ -50,8 +51,9 @@ def test_call_only_hierarchies_subclass_their_base_class_and_cast_by_class(tmp_p
     label_source = read(objc, "demo-label.mm")
     private = read(objc, "interfaces-private.h")
 
+    # A call-only class stays open, because a module that imports this one may derive from it.
     assert "@interface DemoShape : NSObject" in shape and "objc_subclassing_restricted" not in shape.split("@interface DemoShape :")[0].split("NS_SWIFT_NAME(Shape)")[1]
-    assert "__attribute__((objc_subclassing_restricted))\n@interface DemoSquare : DemoShape" in square
+    assert "NS_SWIFT_NAME(Square)\n@interface DemoSquare : DemoShape" in square
     assert "+ (nullable DemoSquare *)cast:(DemoShape *)value error:" in square
     assert "self = [super initWithPolyglueOwner:owner];" in square_source and "- (PolyGlueObjcProvider *)polyglueOwner" not in square_source
     assert "if ([value isKindOfClass:[DemoSquare class]]) {" in square_source

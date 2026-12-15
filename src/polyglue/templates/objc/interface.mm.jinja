@@ -11,9 +11,6 @@
 {{ owner.name ~ "." ~ operation.c_name }}
 {%- endmacro %}
 #import "interfaces-private.h"
-{% for derived in profile.descendants(interface) %}
-#import "{{ profile.stem(derived.c_name) }}.h"
-{% endfor %}
 {% if (interface.operations | list + interface.statics | list) | selectattr("async_prefix") | list %}
 #import <polyglue/objc-async-execution-private.h>
 #import <polyglue/objc-async-private.h>
@@ -27,6 +24,9 @@
 {% endif %}
 {% if profile.uses_data(profile.interface_types(interface)) %}
 #import <polyglue/objc-data-private.h>
+{% endif %}
+{% if interface.cpp_name not in profile.call_only %}
+#import <polyglue/objc-inheritance-private.h>
 {% endif %}
 #import <polyglue/objc-provider-private.h>
 #import <polyglue/objc-service-observation-private.h>
@@ -330,13 +330,18 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
     if ([value conformsToProtocol:@protocol(PolyGlueObjcOwned)]) {
         return ((id<PolyGlueObjcOwned>)value).polyglueOwner;
     }
-{% for derived in profile.descendants(interface) %}
 
-    // An object that implements a derived interface lends that contract, so native code can cast it back without a second provider.
-    if ([value conformsToProtocol:@protocol({{ profile.prefix }}{{ derived.cpp_name }})]) {
-        return ObjcInterface<{{ derived.c_name }}_table>::lend((id<{{ profile.prefix }}{{ derived.cpp_name }}>)value, error);
+
+    // An object that implements a derived interface, of this module or one that imports it, lends that contract, so native code can cast it back without a second provider.
+    PolyGlueObjcProvider *derived = nil;
+
+    if (!polyglue::ObjcInheritance::lend(value, @protocol({{ name }}), &derived, error)) {
+        return nil;
     }
-{% endfor %}
+
+    if (derived != nil) {
+        return derived;
+    }
 
     ::polyglue::abi::Token context{};
 
@@ -375,33 +380,37 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 
 }  // namespace polyglue
 
+{% if interface.ancestors and not call_only %}
+@interface {{ name }}Service () <PolyGlueObjcLending>
+@end
+
+{% endif %}
 @implementation {{ name }}Service
 {% if not call_only %}
 
+// The slot keeps what a call would lend: the provider of a proxy, or the implementation bound as the most derived interface it implements.
 + (BOOL)set:(id<{{ name }}>)implementation error:(NSError **)error {
-    ::polyglue::abi::Token context{};
+    PolyGlueObjcProvider *owner = polyglue::ObjcInterface<{{ interface.c_name }}_table>::lend(implementation, error);
 
-    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context), error)) {
+    if (owner == nil) {
         return NO;
     }
 
-    if (implementation == nil) {
-        return polyglue::ObjcBridge::check(::polyglue::Status::InvalidArgument, error);
-    }
-
-    auto *cookie = (__bridge_retained void *)implementation;
     ::polyglue::abi::Token token{};
-    const auto status = {{ interface.c_name }}_bind(context, &polyglue::ObjcTable<{{ interface.c_name }}_table>::table, cookie, polyglue::ObjcBridge::destroyProvider, &token);
 
-    if (!polyglue::ObjcBridge::check(status, error)) {
-        polyglue::ObjcBridge::destroyProvider(cookie);
+    if (!polyglue::ObjcBridge::check([owner readOwner:&token], error)) {
         return NO;
     }
 
-    const auto published = polyglue_service_set({{ interface.c_name }}_service_key(), token);
-    const auto released = polyglue_provider_release(token);
-    return polyglue::ObjcBridge::check(published, error) && polyglue::ObjcBridge::check(released, error);
+    return polyglue::ObjcBridge::check(polyglue_service_set({{ interface.c_name }}_service_key(), token), error);
 }
+{% if interface.ancestors %}
+
+// A base module lends an object through this class when the object implements {{ interface.cpp_name }}, which that module cannot name.
++ (PolyGlueObjcProvider *)polyglueLend:(id)value error:(NSError **)error {
+    return polyglue::ObjcInterface<{{ interface.c_name }}_table>::lend((id<{{ name }}>)value, error);
+}
+{% endif %}
 {% if interface.ancestors %}
 
 {{ cast_method() }}
