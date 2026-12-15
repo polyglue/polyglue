@@ -1,3 +1,6 @@
+/* Strict C11 hides POSIX declarations such as nanosleep on Linux until the program asks for them. */
+#define _POSIX_C_SOURCE 200809L
+
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
