@@ -330,6 +330,48 @@ static void checkVerdicts(TimelineTimeline *timeline) {
     CHECK([timeline review:wrong error:&error] == nil && error.code == 1);
 }
 
+// Names the host a weak reference locks to, or nil once the host is gone.
+static NSString *lockedName(PolyGlueObjcWeakRef<TimelineHost *> *weak) {
+    NSError *error = nil;
+    TimelineHost *host = [weak lockWithError:&error];
+    CHECK(error == nil);
+    return host == nil ? nil : [host nameWithError:&error];
+}
+
+static void checkWeakReferences(TimelineTimeline *timeline) {
+    NSError *error = nil;
+    PolyGlueObjcWeakRef<TimelineHost *> *weak = nil;
+    PolyGlueObjcWeakRef<TimelineHost *> *other = nil;
+
+    @autoreleasepool {
+        TimelineHost *ana = [timeline invite:@"Ana" error:&error];
+        TimelineHost *bia = [timeline invite:@"Bia" error:&error];
+        weak = [[PolyGlueObjcWeakRef alloc] initWeakening:ana error:&error];
+        other = [[PolyGlueObjcWeakRef alloc] initWeakening:bia error:&error];
+        CHECK(error == nil && weak != nil && !weak.isEmpty && [lockedName(weak) isEqualToString:@"Ana"]);
+
+        // C++ keeps the weak reference and returns its own copy, which still locks to the live host.
+        CHECK([timeline remember:weak error:&error] && error == nil);
+        CHECK([lockedName([timeline recallWithError:&error]) isEqualToString:@"Ana"]);
+
+        // A watch crosses with its target and optional backup, and C++ marks its name.
+        TimelineWatch *watched = [timeline rewatch:[[TimelineWatch alloc] initWithName:@"door" target:weak backup:other] error:&error];
+        CHECK([watched.name isEqualToString:@"door!"] && [lockedName(watched.target) isEqualToString:@"Ana"] && [lockedName(watched.backup) isEqualToString:@"Bia"]);
+        CHECK([timeline rewatch:[[TimelineWatch alloc] initWithName:@"gate" target:weak backup:nil] error:&error].backup == nil);
+
+        // C++ hands the watch to the Objective-C retoucher, which picks the backup and redirects the watch to it.
+        TimelineWatch *relayed = [timeline relayWatch:[ObjcTimelineRetoucher new] watch:[[TimelineWatch alloc] initWithName:@"hall" target:weak backup:other] error:&error];
+        CHECK(error == nil && [relayed.name isEqualToString:@"hall redirected"] && [lockedName(relayed.target) isEqualToString:@"Bia"] && [lockedName(relayed.backup) isEqualToString:@"Ana"]);
+    }
+
+    // Once the last strong owner has gone, every weak copy locks to nil, including the one C++ keeps.
+    CHECK(lockedName(weak) == nil && lockedName(other) == nil);
+    CHECK(lockedName([timeline recallWithError:&error]) == nil && error == nil);
+
+    // An Objective-C implementation has no native owner to weaken.
+    CHECK([[PolyGlueObjcWeakRef alloc] initWeakening:[ObjcTimelineRetoucher new] error:&error] == nil && error.code == PolyGlueStatusInvalidArgument);
+}
+
 int main(void) {
     @autoreleasepool {
         NSError *error = nil;
@@ -341,6 +383,7 @@ int main(void) {
         checkRecords(timeline);
         checkAgenda(timeline);
         checkVerdicts(timeline);
+        checkWeakReferences(timeline);
         printf("Objective-C variants and time passed in time zone %s\n", [NSTimeZone localTimeZone].name.UTF8String);
     }
 

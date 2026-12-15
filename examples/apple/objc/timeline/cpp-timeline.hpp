@@ -47,6 +47,13 @@ class CppTimeline final : public Timeline::Provider {
     void seat(std::vector<Pass> passes, ::polyglue::Completion<std::optional<Pass>> completion) override;
     std::string greetWith(std::shared_ptr<Retoucher> retoucher) override;
     decltype(std::declval<Retoucher&>().proofs()) relayProofs(std::shared_ptr<Retoucher> retoucher) override;
+    void remember(::polyglue::WeakRef<Host> host) override;
+    ::polyglue::WeakRef<Host> recall() override;
+    Watch rewatch(Watch watch) override;
+    Watch relayWatch(std::shared_ptr<Retoucher> retoucher, Watch watch) override;
+
+   private:
+    ::polyglue::WeakRef<Host> storedRemembered;
 };
 
 }  // namespace objc_timeline::fixture

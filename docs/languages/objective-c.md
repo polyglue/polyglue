@@ -1463,6 +1463,62 @@ interface Store {
 
 Required object results come back directly, while scalars, enums, flags and optionals use a `result` pointer with a `BOOL` return. Operation names that start an ARC method family, such as `copy`, `copyData`, `new`, `alloc`, `init` or `mutableCopy`, fail generation with `OBJC_NAME_COLLISION`.
 
+### Weak References
+
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueObjcWeakRef<T>`, and `lockWithError:` returns the implementation while some owner still holds it, or `nil` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field or an optional value of a synchronous operation. This code comes from [examples/apple/objc/timeline](../../examples/apple/objc/timeline).
+
+📄 **IDL · Remember a Host Weakly**
+
+```idl
+record Watch {
+    name: string;
+    target: WeakRef<Host>;
+    backup: optional<WeakRef<Host>>;
+}
+
+interface Timeline +cpp {
+    static create(): Timeline;
+    invite(name: string): Host;
+    remember(host: WeakRef<Host>): void;
+    recall(): WeakRef<Host>;
+}
+
+interface Retoucher +objc {
+    pickWatched(watch: Watch): WeakRef<Host>;
+}
+```
+
+🟦 **C++ · Keep a Weak Host**
+
+```cpp
+void CppTimeline::remember(polyglue::WeakRef<Host> host) {
+    storedRemembered = std::move(host);
+}
+
+polyglue::WeakRef<Host> CppTimeline::recall() {
+    return storedRemembered;
+}
+```
+
+🅾️ **Objective-C · Hand C++ a Weak Host**
+
+```objc
+TimelineHost *ana = [timeline invite:@"Ana" error:&error];
+PolyGlueObjcWeakRef<TimelineHost *> *weak = [[PolyGlueObjcWeakRef alloc] initWeakening:ana error:&error];
+[timeline remember:weak error:&error];
+TimelineHost *host = [[timeline recallWithError:&error] lockWithError:&error];
+```
+
+🅾️ **Objective-C · Return a Weak Host From an Implementation**
+
+```objc
+- (nullable PolyGlueObjcWeakRef<TimelineHost *> *)pickWatched:(TimelineWatch *)watch error:(NSError *_Nullable *_Nullable)error {
+    return watch.backup != nil ? watch.backup : watch.target;
+}
+```
+
+You can weaken a reference that another language implements, such as the host C++ returned. Weakening an Objective-C implementation fails with `PolyGlueStatusInvalidArgument`, because it has no native owner to weaken. Lists, sets, maps, results and streams of weak references and async operations with weak references are not available yet.
+
 ### Inheritance
 
 A derived interface's protocol inherits its base protocol, so your object conforms to both. A class C++ implements subclasses its base class when the base is a class too.
@@ -1817,12 +1873,6 @@ NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *ph
     return [PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:print length:sizeof(print)] error:tintError];
 } error:&error];
 ```
-
-## Not available yet
-
-The `objc` target rejects these IDL features today.
-
-- `WeakRef`.
 
 ## Next steps
 

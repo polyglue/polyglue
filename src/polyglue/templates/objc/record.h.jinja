@@ -9,6 +9,9 @@
 {% if profile.uses_data(record.fields | map(attribute="type") | list) %}
 #import <polyglue/objc-data.h>
 {% endif %}
+{% if profile.uses_weak(record.fields | map(attribute="type") | list) %}
+#import <polyglue/objc-weak-ref.h>
+{% endif %}
 {% for dependency in profile.dependencies %}
 #import "{{ dependency.module }}.h"
 {% endfor %}

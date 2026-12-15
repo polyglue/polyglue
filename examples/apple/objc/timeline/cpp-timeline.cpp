@@ -400,4 +400,23 @@ std::string CppTimeline::tint(Tint tint) {
     return result;
 }
 
+void CppTimeline::remember(::polyglue::WeakRef<Host> host) {
+    storedRemembered = std::move(host);
+}
+
+::polyglue::WeakRef<Host> CppTimeline::recall() {
+    return storedRemembered;
+}
+
+Watch CppTimeline::rewatch(Watch watch) {
+    watch.name += "!";
+    return watch;
+}
+
+// The retoucher picks one host of the watch and redirects the watch to it, so weak references cross into Objective-C and back.
+Watch CppTimeline::relayWatch(std::shared_ptr<Retoucher> retoucher, Watch watch) {
+    auto picked = retoucher->pickWatched(watch);
+    return retoucher->redirect(std::move(picked), std::move(watch));
+}
+
 }  // namespace objc_timeline::fixture

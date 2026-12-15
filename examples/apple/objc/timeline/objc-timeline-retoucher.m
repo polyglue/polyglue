@@ -206,4 +206,14 @@
     }];
 }
 
+- (nullable PolyGlueObjcWeakRef<TimelineHost *> *)pickWatched:(TimelineWatch *)watch error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    return watch.backup != nil ? watch.backup : watch.target;
+}
+
+- (nullable TimelineWatch *)redirect:(PolyGlueObjcWeakRef<TimelineHost *> *)host watch:(TimelineWatch *)watch error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    return [[TimelineWatch alloc] initWithName:[watch.name stringByAppendingString:@" redirected"] target:host backup:watch.target];
+}
+
 @end

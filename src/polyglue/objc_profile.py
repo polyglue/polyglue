@@ -39,6 +39,7 @@ SUPPORT_CLASSES = {
     "PolyGlueObjcData",
     "PolyGlueObjcProvider",
     "PolyGlueObjcServiceObservation",
+    "PolyGlueObjcWeakRef",
     "PolyGlueStatus",
     "PolyGlueTimestamp",
 }
@@ -82,7 +83,9 @@ class ObjcProfile:
         cancellation_types = CANCELLATION_IMPORTS if any(self.uses_cancellation(interface) for interface in self.interfaces) else set()
         service_types = {"ServiceObservation"} if any(not interface.pure_static for interface in self.interfaces) else set()
         data_types = {"ObjcData"} if plan.uses_buffers else set()
-        self.import_types = IMPORT_TYPES | time_types | cancellation_types | service_types | data_types
+        self.weak = self.uses_weak(plan_types)
+        weak_types = {"ObjcWeakRef"} if self.weak else set()
+        self.import_types = IMPORT_TYPES | time_types | cancellation_types | service_types | data_types | weak_types
 
         if self.module in SYSTEM_MODULES:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C module conflicts with an Apple SDK module: {self.module}", span)
@@ -245,6 +248,10 @@ class ObjcProfile:
         if native_type.cancellation:
             return "PolyGlueObjcCancellationToken *"
 
+        # A weak reference names an implementation without keeping it alive, and lock opens it as its interface while it lives.
+        if native_type.weak_target is not None:
+            return f"PolyGlueObjcWeakRef<{self.type(native_type.weak_target)}> *"
+
         if native_type.record:
             return f"{self.prefix}{native_type.cpp_name} *"
 
@@ -290,7 +297,7 @@ class ObjcProfile:
     @staticmethod
     def is_object(native_type: NativeType) -> bool:
         boxed = native_type.optional_payload is not None or native_type.record_element is not None or native_type.set_key is not None or bool(native_type.result_arguments)
-        return boxed or bool(native_type.stream) or native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.uuid or native_type.cancellation or bool(native_type.buffer)
+        return boxed or bool(native_type.stream) or native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.uuid or native_type.cancellation or bool(native_type.buffer) or native_type.weak_target is not None
 
     # A result class is named after its success and failure types, such as ItemLoadErrorResult.
     @classmethod
@@ -346,7 +353,7 @@ class ObjcProfile:
     def nested_types(self, native_type: NativeType) -> list[NativeType]:
         found = [native_type]
 
-        for inner in (native_type.optional_payload, native_type.record_element, native_type.set_key, native_type.map_value, native_type.stream_element, *native_type.result_arguments):
+        for inner in (native_type.optional_payload, native_type.record_element, native_type.set_key, native_type.map_value, native_type.stream_element, native_type.weak_target, *native_type.result_arguments):
             if inner is not None:
                 found.extend(self.nested_types(inner))
 
@@ -364,6 +371,11 @@ class ObjcProfile:
     @staticmethod
     def uses_data(types: list[NativeType]) -> bool:
         return any(native_type.buffer for native_type in types)
+
+    # A header that reaches a WeakRef, directly or as an optional payload, imports the support class that holds it.
+    @staticmethod
+    def uses_weak(types: list[NativeType]) -> bool:
+        return any((native_type.optional_payload or native_type).weak_target is not None for native_type in types)
 
     # The stream types an Objective-C implementation returns, which each get a writer that offers one item to the native stream.
     @staticmethod

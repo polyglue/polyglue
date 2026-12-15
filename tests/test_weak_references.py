@@ -39,12 +39,25 @@ def test_swift_weak_references_borrow_retain_and_adopt_weak_tickets(tmp_path):
     assert "extension PolyGlueWeakRef where Target == Listener {" in swift
 
 
+# Objective-C lends its own weak ticket for a call, retains one native code lends it and adopts one a call returns, and locks it through the adopt of its interface.
+def test_objc_weak_references_borrow_retain_and_adopt_weak_tickets(tmp_path):
+    source = "interface Listener +cpp { hear(text: string): int32; } record Watch { target: WeakRef<Listener>; } interface Hub +cpp +objc { keep(listener: WeakRef<Listener>): void; current(): WeakRef<Listener>; watch(watch: Watch): Watch; }"
+    Compiler.from_file(module(tmp_path / "hub", source, "objc: {}")).generate("objc", tmp_path / "out")
+    header = (tmp_path / "out/objc/hub-hub.h").read_text(encoding="utf-8")
+    implementation = (tmp_path / "out/objc/hub-hub.mm").read_text(encoding="utf-8")
+
+    assert "#import <polyglue/objc-weak-ref.h>" in header
+    assert "- (BOOL)keep:(PolyGlueObjcWeakRef<HubListener *> *)arg1" in header
+    assert "polyglue::ObjcWeak::adopt(result, polyglue::ObjcWeak::opener<hub_listener_table>())" in implementation
+    assert "polyglue::ObjcWeak::retain(arg1, polyglue::ObjcWeak::opener<hub_listener_table>())" in implementation
+
+
 @pytest.mark.parametrize(
     ("source", "targets", "message"),
     [
-        ("interface Listener { hear(): int32; } interface Hub { keep(listener: WeakRef<Listener>): void; }", "kotlin: {}", "WeakRef currently crosses synchronous operations on the C, C++ or Swift target"),
-        ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; }", "java: {}", "WeakRef currently crosses synchronous operations on the C, C++ or Swift target"),
-        ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "cpp: {}", "WeakRef currently crosses synchronous operations on the C, C++ or Swift target"),
+        ("interface Listener { hear(): int32; } interface Hub { keep(listener: WeakRef<Listener>): void; }", "kotlin: {}", "WeakRef currently crosses synchronous operations on the C, C++, Objective-C or Swift target"),
+        ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; }", "java: {}", "WeakRef currently crosses synchronous operations on the C, C++, Objective-C or Swift target"),
+        ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "cpp: {}", "WeakRef currently crosses synchronous operations on the C, C++, Objective-C or Swift target"),
         ("enum Fault { Missing = 1 } interface Listener { hear(): int32; } interface Hub { find(): Result<WeakRef<Listener>, Fault>; }", "cpp: {}", "Collections, results and streams of WeakRef are not implemented"),
         ("interface Listener { hear(): int32; } interface Hub { keep(listeners: map<string, WeakRef<Listener>>): void; }", "cpp: {}", "Collections, results and streams of WeakRef are not implemented"),
     ],

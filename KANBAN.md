@@ -5862,6 +5862,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Objective-C passes `WeakRef<T>` as `PolyGlueObjcWeakRef<T>` in parameters, results, record fields and optional values of synchronous operations in both directions, checked by `Timeline.remember`, `Timeline.rewatch` and `Timeline.relayWatch` in `examples/apple/objc/timeline`, which also proves that every copy locks to nil after the last owner and that weakening an Objective-C implementation fails. The "Not available yet" section of the Objective-C guide is removed.
 - **Progress:** 2026-12-15: Objective-C async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Retoucher.mount` and `Timeline.album` in `examples/apple/objc/timeline`.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Admission.Board` and `Admission.Tiers` in `examples/apple/objc/timeline`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
 - **Progress:** 2026-12-15: Objective-C async operations pass interfaces inside lists, records and optionals in both directions, checked by `Timeline.seat` and an Objective-C `Retoucher.greet` that C++ awaits in `examples/apple/objc/timeline`.
@@ -5880,7 +5881,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 #### Acceptance criteria
 
-- [ ] The "Not available yet" section of the Objective-C guide is empty and removed.
+- [x] The "Not available yet" section of the Objective-C guide is empty and removed.
 - [ ] Every feature is proven by the Objective-C workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the Objective-C implementation and usage of every feature.
 

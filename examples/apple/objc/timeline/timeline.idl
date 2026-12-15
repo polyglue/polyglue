@@ -59,6 +59,13 @@ record Pass {
     seat: int32;
 }
 
+/// A watch names a host without keeping it alive, directly and as an optional backup.
+record Watch {
+    name: string;
+    target: WeakRef<Host>;
+    backup: optional<WeakRef<Host>>;
+}
+
 /// An admission is open, invites a host or holds a pass, so variant cases that hold interface references cross.
 variant Admission {
     Open;
@@ -110,6 +117,14 @@ interface Timeline +cpp {
     greetWith(retoucher: Retoucher): string;
     /// Returns the proofs stream of an Objective-C retoucher, so DataRef values inside stream items cross to C++ and back.
     relayProofs(retoucher: Retoucher): Stream<Proof>;
+    /// Keeps a weak reference to a host, which never keeps the host alive.
+    remember(host: WeakRef<Host>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Host>;
+    /// Returns a watch with its name marked, so weak references cross inside records and optionals.
+    rewatch(watch: Watch): Watch;
+    /// Hands a watch to an Objective-C retoucher and returns what it answers, so an Objective-C implementation receives and returns weak references.
+    relayWatch(retoucher: Retoucher, watch: Watch): Watch;
 }
 
 /// Tints a photo in place, given a shared negative, and returns a shared print.
@@ -138,6 +153,10 @@ interface Retoucher +objc {
     shelve(album: map<string, DataRef>): map<string, DataRef>;
     async greet(hosts: list<Host>): optional<Host>;
     proofs(): Stream<Proof>;
+    /// Answers with the backup of a watch, or its target when it has none.
+    pickWatched(watch: Watch): WeakRef<Host>;
+    /// Returns a watch that names the given host first and keeps the old target as its backup.
+    redirect(host: WeakRef<Host>, watch: Watch): Watch;
 }
 
 interface Guest +cpp +objc {
