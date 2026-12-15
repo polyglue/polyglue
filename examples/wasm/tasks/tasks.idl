@@ -18,12 +18,20 @@ interface Courier +js +cpp {
 /// A photo lab is implemented in JavaScript, and C++ hands it shared photos to develop asynchronously.
 interface Lab +js {
     async develop(photo: DataRef): DataRef;
+    /// Welcomes a visit, so customers cross inside async values to JavaScript and back.
+    async welcome(visit: Visit): list<Customer>;
 }
 
 /// A customer is implemented in JavaScript and receives C++ callbacks.
 interface Customer +js +cpp {
     watch(progress: Progress): int32;
     hold(@ownership("retained") progress: Progress): void;
+}
+
+/// A visit ties a customer to a note, so customers cross inside async values.
+record Visit {
+    customer: Customer;
+    note: string;
 }
 
 /// The post office is implemented in C++. JavaScript creates one with create() or reaches the one shared post office with shared(), and awaits its async operations.
@@ -49,6 +57,11 @@ interface PostOffice +cpp {
     async develop(photo: DataRef): DataRef;
     order(lab: Lab): void;
     developed(): string;
+    /// Answers with the last visit, so customers cross inside async values from JavaScript and back.
+    async greet(visits: list<Visit>): optional<Visit>;
+    /// Hands a JavaScript lab a visit of the customer, and keeps the pending result until welcomed() reads it.
+    host(lab: Lab, customer: Customer): void;
+    welcomed(): int32;
 }
 
 /// A clock that JavaScript implements. The IDL names its class, so the generated code creates it the first time C++ calls its service.

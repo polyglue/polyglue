@@ -118,6 +118,7 @@ async function verifyDevelop(api, postOffice) {
             await turn();
             return api.PolyGlueData.copyOf(photo.toBytes().map((byte) => byte + 1));
         },
+        welcome: async () => [],
     };
     postOffice.order(lab);
     await turn();
@@ -126,6 +127,20 @@ async function verifyDevelop(api, postOffice) {
 
     const developed = await postOffice.develop(api.PolyGlueData.copyOf(new Uint8Array([1, 2, 3])));
     check(developed.toBytes().join(",") === "2,3", "An async C++ operation takes and returns a DataRef");
+}
+
+// Customers cross inside the list, record and optional values of async operations in both directions.
+async function verifyVisits(api, postOffice) {
+    const first = { watch: () => 1, hold: () => undefined };
+    const second = { watch: () => 2, hold: () => undefined };
+    const last = await postOffice.greet([new api.Visit(first, "a"), new api.Visit(second, "b")]);
+    check(last.note === "b" && last.customer.watch(() => true) === 2 && (await postOffice.greet([])) === null, "Customers cross inside the list and optional of an async operation");
+
+    const lab = { develop: async (photo) => photo, welcome: async (visit) => [visit.customer, second] };
+    postOffice.host(lab, { watch: (progress) => (progress(1, 2) && !progress(2, 2) ? 1 : 0), hold: () => undefined });
+    await turn();
+    await turn();
+    check(postOffice.welcomed() === 21, "C++ awaits a JavaScript async operation that takes a visit and returns customers");
 }
 
 // JavaScript functions are callbacks for C++, and C++ callbacks reach a JavaScript implementation as functions with their declared lifetimes.
@@ -196,6 +211,7 @@ export async function verifyInterop(api) {
     await verifyCourier(api, api.ServiceRegistry, postOffice);
     await verifyCourierReference(api, postOffice);
     await verifyDevelop(api, postOffice);
+    await verifyVisits(api, postOffice);
     verifyCallbacks(api, postOffice);
     await verifyFactories(api);
 }

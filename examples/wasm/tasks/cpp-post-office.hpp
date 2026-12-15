@@ -102,6 +102,28 @@ class CppPostOffice final : public PostOffice::Provider {
         return result;
     }
 
+    void greet(std::vector<Visit> visits, polyglue::Completion<std::optional<Visit>> completion) override {
+        (void)completion.complete(visits.empty() ? std::optional<Visit>() : std::optional<Visit>(visits.back()));
+    }
+
+    void host(std::shared_ptr<Lab> lab, std::shared_ptr<Customer> customer) override {
+        storedWelcome.emplace(lab->welcome(Visit{std::move(customer), "hi"}));
+        storedHost = std::move(lab);
+    }
+
+    // The number of customers the lab answered with, times ten, plus the steps the first one accepts.
+    int32_t welcomed() override {
+        if (!storedWelcome || !storedWelcome->await_ready()) {
+            throw polyglue::RuntimeError(polyglue::Status::NotReady);
+        }
+
+        auto welcome = std::move(*storedWelcome);
+        storedWelcome.reset();
+        storedHost.reset();
+        const auto customers = welcome.get();
+        return static_cast<int32_t>(customers.size()) * 10 + customers.front()->watch([](int32_t done, int32_t) { return done < 2; });
+    }
+
     std::string collect() override {
         if (!storedDelivery || !storedDelivery->await_ready()) {
             throw polyglue::RuntimeError(polyglue::Status::NotReady);
@@ -178,6 +200,8 @@ class CppPostOffice final : public PostOffice::Provider {
     std::optional<polyglue::Future<void>> storedCheck;
     std::optional<polyglue::Future<polyglue::DataRef>> storedDevelopment;
     std::shared_ptr<Lab> storedLab;
+    std::optional<polyglue::Future<std::vector<std::shared_ptr<Customer>>>> storedWelcome;
+    std::shared_ptr<Lab> storedHost;
     std::shared_ptr<Courier> storedCourier;
     Progress storedProgress;
     static inline std::atomic<int32_t> storedOpened{0};

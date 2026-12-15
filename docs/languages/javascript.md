@@ -867,6 +867,42 @@ The post office checks in [tasks/interop-check.mjs](../../examples/wasm/tasks/in
 
 The full example is [tasks/interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs).
 
+### Interfaces Inside Async Values
+
+An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. [interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs) checks both directions.
+
+📄 **IDL · Describe a Post Office and a Lab That Pass Customers**
+
+```idl
+record Visit {
+    customer: Customer;
+    note: string;
+}
+
+interface PostOffice +cpp {
+    async greet(visits: list<Visit>): optional<Visit>;
+}
+
+interface Lab +js {
+    async welcome(visit: Visit): list<Customer>;
+}
+```
+
+🟨 **TypeScript · Greet Two Visits**
+
+```ts
+const last = await postOffice.greet([new Visit(ana, "a"), new Visit(bia, "b")]);
+```
+
+🟨 **TypeScript · Welcome a Visit With a Promise**
+
+```ts
+const lab: Lab = {
+    develop: async (photo) => photo,
+    welcome: async (visit) => [visit.customer],
+};
+```
+
 ### Callbacks
 
 A callback is a JavaScript function. Pass a function where an operation takes a callback, and receive a function where C++ passes one to your implementation.
@@ -1205,9 +1241,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- Async operations whose values carry an interface inside a record, an optional or a result. Only C and C++ generate them today.
 - Variants whose payload is a callback, a buffer, or interface references inside a `Result`, a map or a nested list. No target generates them yet.
-- Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - A stream item that holds a `DataRef` inside a record. No target generates it yet.
 - `WeakRef`.

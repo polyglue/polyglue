@@ -5984,6 +5984,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: JS/TS async operations pass interfaces inside lists, records and optionals in both directions, checked by `PostOffice.greet` and a JavaScript `Lab.welcome` in `examples/wasm/tasks` on Node and Chromium.
 - **Progress:** 2026-12-15: Every async method of a call-only interface and every static async operation without a declared token has a `start` companion that returns its promise and a `cancel()`, checked by `Timer.startLinger` and `Timer.startAlarm` in `examples/wasm/advanced`.
 - **Progress:** 2026-12-14: JS/TS awaits async static operations of C++ interfaces as static methods that return a `Promise`, checked by `Timer.alarm` in `examples/wasm/advanced`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `advanced` example swaps a litter and a stray.
