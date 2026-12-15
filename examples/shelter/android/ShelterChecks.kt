@@ -81,6 +81,7 @@ internal object ShelterChecks {
         check(Setup.verifyGroomer() == 1)
         check(Setup.verifyGroomer() == 1 && KotlinGroomer.created.get() == 1)
         check(Setup.brushed() == "[brush 0][brush 1][brush 2]")
+        check(Setup.tagged() == "bo,pup") { "C++ awaits a Kotlin async operation that takes a collar and returns dogs" }
         check(Setup.rinsed() == "67" && KotlinGroomer.rinsedPhoto?.toByteArray()?.toList() == listOf<Byte>(5, 6)) { "An async Kotlin implementation keeps the DataRef it receives and returns a new one" }
         ServiceRegistry.clear(Groomer::class)
         check(status { Setup.verifyGroomer() } == PolyGlueStatus.MissingService && KotlinGroomer.created.get() == 1)
@@ -355,6 +356,9 @@ internal object ShelterChecks {
         val verdict = Verdict(PolyGlueResult.Failure(Refusal.Closed), PolyGlueResult.Success("ok"), emptyList(), PolyGlueResult.Success(Unit))
         val ranked = clinic.rank(verdict, listOf(PolyGlueResult.Success(1), PolyGlueResult.Failure(Refusal.Full)))
         check(ranked == listOf(PolyGlueResult.Failure(Refusal.Closed), PolyGlueResult.Failure(Refusal.Full), PolyGlueResult.Success(1)))
+        val last = clinic.leash(listOf(Collar(KotlinPup(), "red"), Collar(KotlinPup(), "blue")))
+        check(last?.tag == "blue" && last.dog.name() == "pup") { "Dogs cross inside the list and optional of an async operation" }
+        check(clinic.leash(emptyList()) == null)
     }
 
     private fun verifyAsyncStream(clinic: Clinic) = runBlocking {

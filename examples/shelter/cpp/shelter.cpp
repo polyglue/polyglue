@@ -75,6 +75,18 @@ std::string app::shelter::Setup::rinsed() {
 }
 
 // Awaits the stream an async Kotlin operation returns, then reads its brushes in order.
+// Hands the Kotlin groomer a collar with a C++ dog and names the dogs it answers with, so dogs cross inside async values both ways.
+std::string app::shelter::Setup::tagged() {
+    const auto dogs = polyglue::ServiceRegistry::get<Groomer>()->tag(Collar{std::make_shared<CppDog>("bo"), "green"}).get();
+    std::string names;
+
+    for (const auto& dog : dogs) {
+        names += (names.empty() ? "" : ",") + dog->name();
+    }
+
+    return names;
+}
+
 std::string app::shelter::Setup::brushed() {
     auto brushes = polyglue::ServiceRegistry::get<Groomer>()->brushes(3).get().subscribe();
     std::string brushed;

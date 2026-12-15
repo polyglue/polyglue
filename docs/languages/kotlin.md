@@ -533,6 +533,41 @@ val response = HttpClient.shared().fetch("https://example.com")
 
 [ShelterChecks.kt](../../examples/shelter/android/ShelterChecks.kt) checks `create()` and `shared()` on the C++ clinic.
 
+### Interfaces Inside Async Values
+
+An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. This code is based on [examples/shelter](../../examples/shelter).
+
+📄 **IDL · Describe a Clinic and a Groomer That Pass Dogs**
+
+```idl
+record Collar {
+    dog: Dog;
+    tag: string;
+}
+
+interface Clinic +cpp {
+    async leash(collars: list<Collar>): optional<Collar>;
+}
+
+interface Groomer +kotlin {
+    async tag(collar: Collar): list<Dog>;
+}
+```
+
+🤖 **Kotlin · Leash Two Dogs in a Coroutine**
+
+```kotlin
+val last = clinic.leash(listOf(Collar(rex, "red"), Collar(ace, "blue")))
+```
+
+🤖 **Kotlin · Tag a Collar Later With Suspend**
+
+```kotlin
+class KotlinGroomer : Groomer {
+    override suspend fun tag(collar: Collar): List<Dog> = listOf(collar.dog)
+}
+```
+
 ### Results
 
 📄 **IDL · Describe a Sign-In That Can Fail**
@@ -906,7 +941,6 @@ val developed = clinic.develop(PolyGlueData.copyOf(byteArrayOf(1, 2, 3)))
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list
-- Lists of interfaces in async operations and interfaces inside the values of async operations
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
 - `WeakRef` and `private` declarations
 

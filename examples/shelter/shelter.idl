@@ -206,6 +206,8 @@ interface Clinic +cpp {
     async rounds(count: int32): Stream<string>;
     async rank(verdict: Verdict, scores: list<Result<int32, Refusal>>): list<Result<int32, Refusal>>;
     async develop(photo: DataRef): DataRef;
+    /// Answers with the last collar, so dogs cross inside async values.
+    async leash(collars: list<Collar>): optional<Collar>;
 }
 
 /// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.
@@ -215,6 +217,7 @@ interface Groomer +kotlin {
     async brushes(count: int32): Stream<string>;
     async rest(token: CancellationToken): bool;
     async rinse(photo: DataRef): DataRef;
+    async tag(collar: Collar): list<Dog>;
 }
 
 /// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.
@@ -229,4 +232,5 @@ interface Setup +cpp {
     static relay(groomer: Groomer): Groomer;
     static brushed(): string;
     static rinsed(): string;
+    static tagged(): string;
 }

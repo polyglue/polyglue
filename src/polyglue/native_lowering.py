@@ -49,7 +49,7 @@ from polyglue.variant_body import VariantBody
 REFERENCE_TARGETS = {"c", "cpp"}
 ASYNC_REFERENCE_TARGETS = {"csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # The targets whose async operations pass interface references inside lists, records, optionals, maps, results and variants.
-NESTED_ASYNC_REFERENCE_TARGETS = {"c", "cpp", "swift"}
+NESTED_ASYNC_REFERENCE_TARGETS = {"c", "cpp", "kotlin", "swift"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}

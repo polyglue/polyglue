@@ -11,6 +11,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
+import polyglue.example.shelter.Collar
+import polyglue.example.shelter.Dog
 import polyglue.example.shelter.Groomer
 import polyglue.support.CancellationToken
 import polyglue.support.PolyGlueData
@@ -47,6 +49,12 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
         delay(1)
         rinsedPhoto = photo
         return PolyGlueData.copyOf(photo.toByteArray().map { (it + 1).toByte() }.toByteArray())
+    }
+
+    // Answers with the dog of the collar and a Kotlin pup.
+    override suspend fun tag(collar: Collar): List<Dog> {
+        delay(1)
+        return listOf(collar.dog, KotlinPup())
     }
 
     override suspend fun brushes(count: Int): Flow<String> {

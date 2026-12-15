@@ -616,6 +616,10 @@ class CppClinic final : public Clinic::Provider {
 
     // Completes with a stream whose rounds a worker thread sends as Kotlin asks for them.
     // The ranking puts the verdict's points first and the scores after them in reverse order.
+    void leash(std::vector<Collar> collars, polyglue::Completion<std::optional<Collar>> completion) override {
+        (void)completion.complete(collars.empty() ? std::optional<Collar>() : std::optional<Collar>(collars.back()));
+    }
+
     void rank(Verdict verdict, std::vector<polyglue::Result<int32_t, Refusal>> scores, polyglue::Completion<std::vector<polyglue::Result<int32_t, Refusal>>> completion) override {
         std::ranges::reverse(scores);
         scores.insert(scores.begin(), verdict.points);

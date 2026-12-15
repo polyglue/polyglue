@@ -5,17 +5,33 @@ static ::polyglue::abi::Status deliver_{{ operation.function }}(polyglue::jni::A
         JNIEnv* env;
     };
 
+{% set nested = operation.result.captures_providers and not operation.result.interface %}
     Materializer materializer{consumer, env};
-    const auto decode = [](void* cookie, ::polyglue::abi::Token{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
+    const auto decode = [](void* cookie, ::polyglue::abi::Token{% if nested %} scope{% endif %}{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
         const auto& target = *static_cast<Materializer*>(cookie);
         std::array<jlong, {{ output_width }}> words{};
+{% if nested %}
+        // The delivered value lends the references the operation holds, so an owned copy retains them, and its writer retains them again for Kotlin, which adopts them.
+        {{ operation.result.owned_name | cpp_abi }} owned{};
+        const auto copied = static_cast<::polyglue::Status>(polyglue_private_copy_{{ operation.result.owned_name }}(scope, value, &owned));
+
+        if (copied != ::polyglue::Status::Ok) {
+            {{ operation.result.owned_name }}_clear(&owned);
+            return copied;
+        }
+
+{% endif %}
         const auto copy = [&]([[maybe_unused]] polyglue::jni::ByteArrays& bytes) noexcept -> ::polyglue::Status {
 {% if output_width %}
-{{ write_value(operation.result, "value", "words.data()", 0, "bytes", retain=operation.result.interface or operation.result.data_ref) | trim | indent(12, first=true) }}
+{{ write_value(operation.result, "owned" if nested else "value", "words.data()", 0, "bytes", retain=operation.result.interface or operation.result.data_ref) | trim | indent(12, first=true) }}
 {% endif %}
             return ::polyglue::Status::Ok;
         };
-{% if operation.result.interface %}
+{% if nested %}
+        const auto delivered = target.consumer.materialize(target.env, words, {{ output_refs }}, copy);
+        {{ operation.result.owned_name }}_clear(&owned);
+        return delivered;
+{% elif operation.result.interface %}
         const auto delivered = target.consumer.materialize(target.env, words, {{ output_refs }}, copy);
 
         // The operation keeps its own result, so Kotlin adopts a retained reference, which is released here when it never reaches Kotlin.
