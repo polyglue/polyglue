@@ -31,6 +31,9 @@ class PythonPrinter(Printer):
     def titler(self, prefix: str) -> Caption:
         return lambda title: prefix + title
 
+    def recaption(self, title: str, caption: Caption | None) -> str:
+        return title if caption is None else caption(title)
+
     def frame(self, title: str, caption: Caption) -> str:
         PythonPrinter.escaped = caption
         return caption(title)

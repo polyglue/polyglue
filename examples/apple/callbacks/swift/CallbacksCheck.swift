@@ -19,6 +19,11 @@ final class SwiftUploader: Uploader, Sendable {
         kept.withLock { $0 = progress }
     }
 
+    // Keeps the optional C++ callback, or forgets the kept one without it.
+    func follow(progress: (@Sendable (Int64, Int64) throws -> Bool)?) throws {
+        kept.withLock { $0 = progress }
+    }
+
     func fire(done: Int64) throws -> Bool {
         guard let progress = kept.withLock({ $0 }) else {
             throw PolyGlueRuntimeError(.invalidState)
@@ -42,6 +47,15 @@ final class SwiftUploader: Uploader, Sendable {
     // Returns a label closure that C++ owns after this call.
     func tagger(prefix: String) throws -> (String) throws -> String {
         { value in prefix + value }
+    }
+
+    // Names the text with the optional C++ closure, or keeps it without one.
+    func relabel(text: String, label: ((String) throws -> String)?) throws -> String {
+        guard let label else {
+            return text
+        }
+
+        return try label(text)
     }
 
     // Asks the C++ closure for a receipt and reads its total.
@@ -95,6 +109,8 @@ struct CallbacksCheck {
         }
         expect(try audited.total() == 5, "A Swift closure keeps the C++ receipt it received after the call")
         expect(try downloader.settle(total: 9) { _ in audited } == 5, "C++ reads the receipt a Swift closure returns")
+        expect(try downloader.maybe(count: 3, progress: nil) == -1, "Swift passes no optional progress closure")
+        expect(try downloader.maybe(count: 3) { done, _ in done != 2 } == 2, "Swift passes a present optional progress closure")
         let pace = try downloader.pacer(step: 2)
         expect(try pace(1, 3), "Swift calls the progress closure C++ returns after the call")
         expect(try !pace(2, 3), "The returned progress closure stops when the step does not fit")

@@ -674,6 +674,32 @@ pace = easel.pacer(2)
 goes_on = pace(1, 3)
 ```
 
+### ❔ Optional Callbacks
+
+A synchronous operation can take an optional callback. Pass `None` for no callback. A present callback has the lifetime of its parameter. This code comes from [examples/python](../../examples/python).
+
+📄 **IDL · Describe a Printer That Takes an Optional Caption**
+
+```idl
+interface Printer {
+    recaption(title: string, caption: optional<Caption>): string;
+}
+```
+
+🐍 **Python · Caption the Title With an Optional Function**
+
+```python
+def recaption(self, title: str, caption: Caption | None) -> str:
+    return title if caption is None else caption(title)
+```
+
+🐍 **Python · Pass No Function, Then One**
+
+```python
+quiet = easel.maybe(3, None)
+counted = easel.maybe(3, lambda done, total: done != 2)
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `STALE_HANDLE`. A one-shot callback crosses only synchronous operations.
@@ -796,7 +822,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
-- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback.
 
 ## Next steps
 

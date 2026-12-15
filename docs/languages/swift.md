@@ -653,6 +653,37 @@ let pace = try downloader.pacer(step: 2)
 let goesOn = try pace(1, 3)
 ```
 
+#### ❔ Optional Callbacks
+
+A synchronous operation can take an optional callback as an optional closure. Pass `nil` for no callback. A present closure has the lifetime of its parameter, and a retained one is `@Sendable`. This code comes from [examples/apple/callbacks](../../examples/apple/callbacks).
+
+📄 **IDL · Describe an Uploader That Takes an Optional Label**
+
+```idl
+interface Uploader {
+    relabel(text: string, label: optional<Label>): string;
+}
+```
+
+🍎 **Swift · Name the Text With an Optional Closure**
+
+```swift
+func relabel(text: String, label: ((String) throws -> String)?) throws -> String {
+    guard let label else {
+        return text
+    }
+
+    return try label(text)
+}
+```
+
+🍎 **Swift · Pass No Closure, Then One**
+
+```swift
+let quiet = try downloader.maybe(count: 3, progress: nil)
+let counted = try downloader.maybe(count: 3) { done, _ in done != 2 }
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too, as `@escaping @Sendable` closures, because the operation runs after the call that starts it returns. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `.staleHandle`. A one-shot callback crosses only synchronous operations.
@@ -1161,7 +1192,7 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - `WeakRef` and `private` declarations
 - Variant cases that hold callbacks
-- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback
+- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback
 
 ## Next steps
 

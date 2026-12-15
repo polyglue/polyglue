@@ -999,6 +999,57 @@ int32_t multiplied = 0;
 BOOL called = times(5, &multiplied, &error);
 ```
 
+#### ❔ Optional Callbacks
+
+A synchronous operation can take an optional callback as a nullable block. Pass `nil` for no block. A present block has the lifetime of its parameter. This code comes from [examples/apple/objc/tasks](../../examples/apple/objc/tasks).
+
+📄 **IDL · Describe a Taster That Takes an Optional Step**
+
+```idl
+interface Taster {
+    retaste(count: int32, step: optional<Step>): int32;
+}
+```
+
+🅾️ **Objective-C · Sum an Optional Step Block**
+
+```objc
+- (BOOL)retaste:(int32_t)arg1 step:(nullable TasksStep)arg2 result:(int32_t *)result error:(NSError *_Nullable *_Nullable)error {
+    if (arg2 == nil) {
+        *result = -1;
+        return YES;
+    }
+
+    int32_t total = 0;
+
+    for (int32_t index = 1; index <= arg1; ++index) {
+        int32_t value = 0;
+
+        if (!arg2(index, &value, error)) {
+            return NO;
+        }
+
+        total += value;
+    }
+
+    *result = total;
+    return YES;
+}
+```
+
+🅾️ **Objective-C · Pass No Block, Then One**
+
+```objc
+int32_t maybe = 0;
+[bakery maybe:3 step:nil result:&maybe error:&error];
+TasksStep tens = ^BOOL(int32_t index, int32_t *value, NSError **failure) {
+  (void)failure;
+  *value = index * 10;
+  return YES;
+};
+[bakery maybe:3 step:tens result:&maybe error:&error];
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes blocks too. The operation keeps a plain block until the implementation finishes the operation, so the implementation may call it from another queue meanwhile, and a call after that fails with `PolyGlueStatusStaleHandle`. A one-shot callback crosses only synchronous operations.
@@ -1570,7 +1621,7 @@ The `objc` target rejects these IDL features today.
 - A callback whose signature has callbacks.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
-- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback.
 
 ## Next steps
 

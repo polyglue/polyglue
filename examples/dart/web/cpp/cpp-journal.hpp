@@ -109,6 +109,25 @@ class CppJournal final : public Journal {
         return [limit](int32_t ring) { return ring < limit; };
     }
 
+    int32_t maybe(int32_t rings, std::optional<Bell> bell) override {
+        if (!bell) {
+            return -1;
+        }
+
+        int32_t answered = 0;
+
+        for (int32_t ring = 1; ring <= rings; ++ring) {
+            answered += (*bell)(ring) ? 1 : 0;
+        }
+
+        return answered;
+    }
+
+    // A Dart ringer takes an absent and a present optional bell.
+    std::string listenedBy(std::shared_ptr<Ringer> ringer) override {
+        return std::to_string(ringer->listen(4, std::nullopt)) + "," + std::to_string(ringer->listen(4, [](int32_t ring) { return ring % 2 == 0; }));
+    }
+
     // C++ owns the bell a Dart ringer returns, so it rings after the call and through a copy.
     std::string chimedBy(std::shared_ptr<Ringer> ringer) override {
         const auto bell = ringer->chime(2);

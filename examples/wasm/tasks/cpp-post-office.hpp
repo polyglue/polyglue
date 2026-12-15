@@ -143,6 +143,25 @@ class CppPostOffice final : public PostOffice::Provider {
         return tag("a") + copied("b");
     }
 
+    int32_t maybe(int32_t count, std::optional<Progress> progress) override {
+        if (!progress) {
+            return -1;
+        }
+
+        int32_t accepted = 0;
+
+        for (int32_t done = 1; done <= count; ++done) {
+            accepted += (*progress)(done, count) ? 1 : 0;
+        }
+
+        return accepted;
+    }
+
+    // A JavaScript tracer takes an absent and a present optional label.
+    std::string relabeledWith(std::shared_ptr<Tracer> tracer) override {
+        return tracer->relabel("a", std::nullopt) + "," + tracer->relabel("b", [](std::string text) { return "[" + text + "]"; });
+    }
+
     std::string stampWith(std::shared_ptr<Tracer> tracer) override {
         return tracer->stamp([](std::string text) { return std::make_shared<CppStamp>(text + "!"); });
     }

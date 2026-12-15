@@ -46,3 +46,22 @@ def test_jvm_implementations_transfer_the_callbacks_they_return_and_callers_adop
     assert "return LabelBinding.adopt(polyglueResult, 0)" in kotlin_binding
     assert "LabelBinding.transfer(polyglueValue), polyglueOutput, 0);" in java_binding
     assert "return LabelBinding.adopt(polyglueResult, 0);" in java_binding
+
+
+def test_implementations_read_an_optional_callback_with_the_lifetime_of_its_parameter(tmp_path):
+    source = 'callback Label(value: string): string; interface Namer +kotlin +java +swift { name(label: optional<Label>): string; follow(@ownership("retained") label: optional<Label>): void; }'
+    compiler = module(tmp_path, source)
+    compiler.generate("kotlin", tmp_path / "kotlin")
+    compiler.generate("java", tmp_path / "java")
+    compiler.generate("swift", tmp_path / "swift")
+    kotlin = (tmp_path / "kotlin/kotlin/app/meter/NamerBinding.kt").read_text(encoding="utf-8")
+    java = next((tmp_path / "java").rglob("NamerBinding.java")).read_text(encoding="utf-8")
+    swift = next((tmp_path / "swift").rglob("meter.swift")).read_text(encoding="utf-8")
+
+    # A scoped optional callback is leased for the call, and a retained one is retained, so the implementation may keep it.
+    assert "1L -> LabelBinding.lease(input, 0 + 1)" in kotlin
+    assert "1L -> LabelBinding.retain(input, 0 + 1)" in kotlin
+    assert "polyglue.support.Values.decodeBoolean(polyglueInput[0]) ? LabelBinding.lease(polyglueInput, 0 + 1) : null" in java
+    assert "polyglue.support.Values.decodeBoolean(polyglueInput[0]) ? LabelBinding.retain(polyglueInput, 0 + 1) : null" in java
+    assert "func follow(label: (@Sendable (Swift.String) throws -> Swift.String)?) throws" in swift
+    assert "try polyglueRetained(" in swift

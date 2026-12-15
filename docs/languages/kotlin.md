@@ -763,6 +763,31 @@ val pace = clinic.pacer(2)
 val goesOn = pace(1)
 ```
 
+#### ❔ Optional Callbacks
+
+A synchronous operation can take an optional callback, which Kotlin sees as a nullable function type. Pass `null` for no callback. A present callback has the lifetime of its parameter. This code comes from [examples/shelter](../../examples/shelter).
+
+📄 **IDL · Describe a Groomer That Takes an Optional Lap**
+
+```idl
+interface Groomer {
+    listen(laps: int32, lap: optional<Lap>): int32;
+}
+```
+
+🤖 **Kotlin · Count the Laps an Optional Function Accepts**
+
+```kotlin
+override fun listen(laps: Int, lap: Lap?): Int = if (lap == null) -1 else (1..laps).count { lap(it) }
+```
+
+🤖 **Kotlin · Pass No Function, Then One**
+
+```kotlin
+val quiet = clinic.maybe(3, null)
+val counted = clinic.maybe(3) { lap -> lap != 2 }
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/shelter](../../examples/shelter).
@@ -1100,7 +1125,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - Variant cases that hold callbacks
-- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback
+- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback
 - `WeakRef` and `private` declarations
 
 ## Next steps

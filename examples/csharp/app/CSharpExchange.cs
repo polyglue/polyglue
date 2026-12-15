@@ -112,6 +112,12 @@ public sealed class CSharpExchange : Exchange
         return title => prefix + title;
     }
 
+    // Captions the title with the optional C++ caption, or keeps it without one.
+    public string Recaption(string title, Caption? caption)
+    {
+        return caption is null ? title : caption(title);
+    }
+
     // Asks the C++ function for a stamp and reads its mark.
     public string StampWith(Carve carve)
     {

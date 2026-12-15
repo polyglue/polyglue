@@ -101,6 +101,10 @@ interface PostOffice +cpp {
     pacer(step: int32): Progress;
     /// Calls the label a JavaScript tracer returns, after the call and through a copy.
     taggedWith(tracer: Tracer): string;
+    /// Counts the steps an optional progress callback accepts, or answers -1 without one.
+    maybe(count: int32, progress: optional<Progress>): int32;
+    /// Passes a JavaScript tracer no label, then one that frames the text.
+    relabeledWith(tracer: Tracer): string;
 }
 
 /// A tracer is implemented in JavaScript and calls the C++ progress callback of its async operation between awaits.
@@ -109,6 +113,8 @@ interface Tracer +js {
     stamp(carve: Carve): string;
     /// Returns a label callback that C++ owns and calls after this operation returned.
     tagger(prefix: string): Label;
+    /// Names the text with an optional label callback, or keeps it as it is without one.
+    relabel(text: string, label: optional<Label>): string;
 }
 
 /// A clock that JavaScript implements. The IDL names its class, so the generated code creates it the first time C++ calls its service.

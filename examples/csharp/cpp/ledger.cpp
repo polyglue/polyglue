@@ -202,6 +202,11 @@ std::string app::ledger::Ledger::titledWith(std::shared_ptr<Exchange> exchange) 
     return title("1") + "," + copied("2");
 }
 
+// Passes a C# exchange no caption, then one that frames the title.
+std::string app::ledger::Ledger::recaptionedWith(std::shared_ptr<Exchange> exchange) {
+    return exchange->recaption("a", std::nullopt) + "," + exchange->recaption("b", [](std::string title) { return "[" + title + "]"; });
+}
+
 // A C# exchange asks a C++ callback for a stamp, which C++ carves and C# reads.
 std::string app::ledger::Ledger::stampedWith(std::shared_ptr<Exchange> exchange) {
     return exchange->stampWith([](std::string text) { return std::make_shared<CppStamp>(text + "!"); });

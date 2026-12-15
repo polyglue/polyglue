@@ -554,6 +554,34 @@ var pace = scheduler.Pacer(2);
 var goesOn = pace(1, 3);
 ```
 
+### ❔ Optional Callbacks
+
+A synchronous operation can take an optional callback as a nullable delegate. Pass `null` for no callback. A present callback has the lifetime of its parameter. This code comes from [examples/csharp](../../examples/csharp).
+
+📄 **IDL · Describe an Exchange That Takes an Optional Caption**
+
+```idl
+interface Exchange {
+    recaption(title: string, caption: optional<Caption>): string;
+}
+```
+
+🟪 **C# · Caption the Title With an Optional Delegate**
+
+```csharp
+public string Recaption(string title, Caption? caption)
+{
+    return caption is null ? title : caption(title);
+}
+```
+
+🟪 **C# · Pass No Delegate, Then One**
+
+```csharp
+var quiet = scheduler.Maybe(3, null);
+var counted = scheduler.Maybe(3, (done, total) => done != 2);
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes delegates too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/csharp](../../examples/csharp).
@@ -988,7 +1016,7 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback.
 - Variant cases that hold callbacks.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

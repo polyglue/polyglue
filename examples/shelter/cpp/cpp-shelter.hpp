@@ -699,6 +699,20 @@ class CppClinic final : public Clinic::Provider {
         });
     }
 
+    int32_t maybe(int32_t laps, std::optional<Lap> lap) override {
+        if (!lap) {
+            return -1;
+        }
+
+        int32_t accepted = 0;
+
+        for (int32_t index = 1; index <= laps; ++index) {
+            accepted += (*lap)(index) ? 1 : 0;
+        }
+
+        return accepted;
+    }
+
     Lap pacer(int32_t limit) override {
         return [limit](int32_t lap) { return lap < limit; };
     }

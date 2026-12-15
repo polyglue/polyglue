@@ -31,6 +31,8 @@ interface Downloader +cpp {
     settle(total: int64, issue: Issue): int64;
     /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
     pacer(step: int64): Progress;
+    /// Counts the steps an optional progress callback accepts, or answers -1 without one.
+    maybe(count: int64, progress: optional<Progress>): int64;
 }
 
 /// Counts on a C++ worker thread and reports each step to a Swift closure until the count completes.
@@ -49,6 +51,10 @@ interface Uploader +swift {
     settle(total: int64, issue: Issue): int64;
     /// Returns a label callback that C++ owns and calls after this operation returned.
     tagger(prefix: string): Label;
+    /// Names the text with an optional label callback, or keeps it as it is without one.
+    relabel(text: string, label: optional<Label>): string;
+    /// Keeps the progress callback when there is one, or forgets the kept one.
+    follow(@ownership("retained") progress: optional<Progress>): void;
 }
 
 /// Drives a Swift uploader from C++.

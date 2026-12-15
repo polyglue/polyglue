@@ -2,6 +2,7 @@
 #define POLYGLUE_EXAMPLE_CPP_DOWNLOADER_HPP
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "callbacks.hpp"
@@ -21,6 +22,7 @@ class CppDownloader final : public app::callbacks::Downloader {
     bool audit(int64_t total, app::callbacks::Inspect inspect) override;
     int64_t settle(int64_t total, app::callbacks::Issue issue) override;
     app::callbacks::Progress pacer(int64_t step) override;
+    int64_t maybe(int64_t count, std::optional<app::callbacks::Progress> progress) override;
 
    private:
     app::callbacks::Progress kept;

@@ -47,8 +47,6 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-# The targets whose synchronous operations take an optional callback, which native code leases like a direct callback when it is present.
-OPTIONAL_CALLBACK_TARGETS = {"c", "cpp"}
 # The targets whose async operations take callbacks, which the start retains until execution ends like the references it passes.
 ASYNC_CALLBACK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # These targets accept an overload only with an explicit target name on it.
@@ -1005,9 +1003,6 @@ def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], s
 
         native_type = lower_return_type(node, scope, types, prefix, results) if results is not None and node.name == ("Result",) else lower_type(node, scope, types, prefix, parameter=parameters)
         optional_callback = native_type.optional_payload is not None and native_type.optional_payload.callback
-
-        if optional_callback and naming.target not in OPTIONAL_CALLBACK_TARGETS:
-            raise unsupported("Optional callbacks are generated for C and C++", node.span)
 
         if native_type.callback and not parameters:
             raise unsupported("Callbacks are only implemented as operation parameters", node.span)

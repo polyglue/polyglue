@@ -177,6 +177,16 @@ static void checkCallbacks(TasksBakery *bakery) {
     CHECK([[bakery labelWith:taster error:&error] isEqualToString:@"wheat receipt"]);
     int32_t stepped = 0;
     CHECK([bakery steppedWith:taster result:&stepped error:&error] && stepped == 15);
+    int32_t retasted = 0;
+    CHECK([bakery retastedWith:taster result:&retasted error:&error] && retasted == 12);
+    int32_t maybe = 0;
+    CHECK([bakery maybe:3 step:nil result:&maybe error:&error] && maybe == -1);
+    TasksStep tens = ^BOOL(int32_t index, int32_t *value, NSError **failure) {
+      (void)failure;
+      *value = index * 10;
+      return YES;
+    };
+    CHECK([bakery maybe:3 step:tens result:&maybe error:&error] && maybe == 60);
     TasksStep times = [bakery multiplier:4 error:&error];
     int32_t multiplied = 0;
     CHECK(times != nil && times(5, &multiplied, &error) && multiplied == 20);

@@ -1,4 +1,5 @@
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "cpp-downloader.hpp"
@@ -60,6 +61,20 @@ bool CppDownloader::audit(int64_t total, app::callbacks::Inspect inspect) {
 
 int64_t CppDownloader::settle(int64_t total, app::callbacks::Issue issue) {
     return issue(total)->total();
+}
+
+int64_t CppDownloader::maybe(int64_t count, std::optional<app::callbacks::Progress> progress) {
+    if (!progress) {
+        return -1;
+    }
+
+    int64_t accepted = 0;
+
+    for (int64_t done = 1; done <= count; ++done) {
+        accepted += (*progress)(done, count) ? 1 : 0;
+    }
+
+    return accepted;
 }
 
 app::callbacks::Progress CppDownloader::pacer(int64_t step) {

@@ -153,6 +153,8 @@ interface Ringer +dart {
     fetch(fetch: Fetch): string;
     /// Returns a bell that C++ owns and rings after this operation returned.
     chime(limit: int32): Bell;
+    /// Counts the rings an optional bell answers, or answers -1 without one.
+    listen(rings: int32, bell: optional<Bell>): int32;
 }
 
 /// A lantern implemented in Dart, which reads the token C++ passes to it.
@@ -233,6 +235,10 @@ interface Journal +cpp {
     pacer(limit: int32): Bell;
     /// Rings the bell a Dart ringer returns, after the call and through a copy.
     chimedBy(ringer: Ringer): string;
+    /// Counts the rings an optional bell answers, or answers -1 without one.
+    maybe(rings: int32, bell: optional<Bell>): int32;
+    /// Passes a Dart ringer no bell, then one that answers even rings.
+    listenedBy(ringer: Ringer): string;
     /// Trims a Dart lantern with a live token.
     trimWith(lantern: Lantern): string;
     /// Adds an amount to every byte of a photo in place and answers its size.

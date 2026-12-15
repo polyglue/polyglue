@@ -551,6 +551,34 @@ Progress pace = packer.pacer(2);
 boolean goesOn = pace.invoke(1, 3);
 ```
 
+### ❔ Optional Callbacks
+
+A synchronous operation can take an optional callback. Pass `null` for no callback. A present callback has the lifetime of its parameter. This code comes from [examples/java](../../examples/java).
+
+📄 **IDL · Describe a Sorter That Takes an Optional Label**
+
+```idl
+interface Sorter {
+    relabel(text: string, label: optional<Label>): string;
+}
+```
+
+☕ **Java · Name the Text With an Optional Label**
+
+```java
+@Override
+public String relabel(String text, Label label) {
+    return label == null ? text : label.invoke(text);
+}
+```
+
+☕ **Java · Pass No Lambda, Then One**
+
+```java
+int quiet = packer.maybe(3, null);
+int counted = packer.maybe(3, (done, total) -> done != 2);
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations.
@@ -815,6 +843,6 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
-- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

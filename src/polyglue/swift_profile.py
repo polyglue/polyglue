@@ -157,6 +157,11 @@ def swift_module_name(manifest: SourceManifest) -> str:
 
 
 def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(), callbacks: dict[str, NativeOperation] | None = None, external: dict[tuple[str, ...], str] | None = None, escaping: bool = False) -> str:
+    # An optional closure always escapes, so a retained one is only marked Sendable.
+    if native_type.optional_payload is not None and native_type.optional_payload.callback:
+        closure = swift_closure((callbacks or {})[native_type.optional_payload.interface], call_only, external)
+        return f"(@Sendable {closure})?" if native_type.lifetime == "retained" else f"({closure})?"
+
     if native_type.optional_payload is not None:
         payload = swift_type(native_type.optional_payload, call_only, callbacks, external)
         return f"({payload})?" if " " in payload else f"{payload}?"

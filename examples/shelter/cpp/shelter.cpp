@@ -145,6 +145,12 @@ std::string app::shelter::Setup::picked() {
     return polyglue::ServiceRegistry::get<Groomer>()->pick([](std::string name) { return std::make_shared<CppDog>(std::move(name)); });
 }
 
+// C++ passes the Kotlin groomer no lap callback, then one that accepts even laps.
+std::string app::shelter::Setup::listened() {
+    const auto groomer = polyglue::ServiceRegistry::get<Groomer>();
+    return std::to_string(groomer->listen(4, std::nullopt)) + "," + std::to_string(groomer->listen(4, [](int32_t lap) { return lap % 2 == 0; }));
+}
+
 // C++ keeps the lap callback the Kotlin groomer returns and calls it after the call returned, also through a copy.
 std::string app::shelter::Setup::paced() {
     const auto pace = polyglue::ServiceRegistry::get<Groomer>()->pacer(2);

@@ -343,6 +343,11 @@ class JavaProfile(KotlinProfile):
         handles = f", {exchange}" if self.exchanges(native_type) else ""
         word = f"{words}[{offset}]"
 
+        # An optional callback reads its payload with the lifetime of its parameter, so a retained one is retained instead of leased.
+        if native_type.optional_payload is not None and native_type.optional_payload.callback:
+            payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", references, exchange)
+            return f"polyglue.support.Values.decodeBoolean({word}) ? {payload} : null"
+
         if native_type.optional_payload is not None or native_type.record or native_type.result_arguments:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
             return f"PolyGlueCodecs.{self.codec('read', native_type)}({words}, {offset}{payload}{handles})"

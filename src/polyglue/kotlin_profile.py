@@ -424,6 +424,11 @@ class KotlinProfile:
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
         handles = f", {exchange}" if self.exchanges(native_type) else ""
 
+        # An optional callback reads its payload with the lifetime of its parameter, so a retained one is retained instead of leased.
+        if native_type.optional_payload is not None and native_type.optional_payload.callback:
+            payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", references, exchange)
+            return f"when ({words}[{offset}]) {{ 0L -> null; 1L -> {payload}; else -> throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor) }}"
+
         # An optional or a result reads its tag word at the offset and its payload after it.
         if native_type.optional_payload is not None or native_type.result_arguments:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""

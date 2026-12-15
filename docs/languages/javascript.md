@@ -999,6 +999,33 @@ const pace = postOffice.pacer(2);
 const goesOn = pace(1, 3);
 ```
 
+#### ❔ Optional Callbacks
+
+A synchronous operation can take an optional callback. Pass `null` for no callback. A present callback has the lifetime of its parameter. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).
+
+📄 **IDL · Describe a Tracer That Takes an Optional Label**
+
+```idl
+interface Tracer {
+    relabel(text: string, label: optional<Label>): string;
+}
+```
+
+🟨 **JavaScript · Name the Text With an Optional Function**
+
+```javascript
+const tracer = {
+  relabel: (text, label) => (label === null ? text : label(text)),
+};
+```
+
+🟨 **JavaScript · Pass No Function, Then One**
+
+```javascript
+const quiet = postOffice.maybe(3, null);
+const counted = postOffice.maybe(3, (done) => done !== 2);
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until its promise settles, so C++ may call your function after the call that started the operation returned, and your async implementation may call a C++ callback between awaits. A call after the operation settles fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).
@@ -1409,7 +1436,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
 - Variants whose payload is a callback.
-- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback. No target generates them yet.
+- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback. No target generates them yet.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

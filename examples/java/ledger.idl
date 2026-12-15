@@ -329,6 +329,8 @@ interface Packer +cpp {
     make(make: Make): int32;
     /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
     pacer(step: int32): Progress;
+    /// Counts the steps an optional progress callback accepts, or answers -1 without one.
+    maybe(count: int32, progress: optional<Progress>): int32;
 }
 
 /// Java implements the sorter, and C++ passes it scoped lambdas.
@@ -338,6 +340,8 @@ interface Sorter +java {
     hire(make: Make): int32;
     /// Returns a label callback that C++ owns and calls after this operation returned.
     tagger(prefix: string): Label;
+    /// Names the text with an optional label callback, or keeps it as it is without one.
+    relabel(text: string, label: optional<Label>): string;
 }
 
 /// C++ implements every resident. Java calls them and casts a received resident down to the interface it needs.

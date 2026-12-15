@@ -256,6 +256,7 @@ public final class LedgerChecks {
         }) == 2 && reached[0].deliver("again") == 5, "A Java lambda receives a C++ notifier and keeps it after the call");
         JavaNotifier made = new JavaNotifier();
         check(packer.make(channel -> made) == 5 && "hello".equals(made.lastMessage()), "C++ delivers through the Java notifier a Java lambda returns");
+        check(packer.maybe(3, null) == -1 && packer.maybe(3, (done, total) -> done != 2) == 2, "Java passes an absent and a present optional progress callback");
         Progress pace = packer.pacer(2);
         check(pace.invoke(1, 3) && !pace.invoke(2, 3), "Java calls the progress callback C++ returns after the call");
     }
@@ -797,6 +798,12 @@ public final class LedgerChecks {
         @Override
         public Label tagger(String prefix) {
             return text -> prefix + text;
+        }
+
+        // Names the text with the optional C++ label, or keeps it without one.
+        @Override
+        public String relabel(String text, Label label) {
+            return label == null ? text : label.invoke(text);
         }
     }
 

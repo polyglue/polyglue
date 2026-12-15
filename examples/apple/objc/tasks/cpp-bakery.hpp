@@ -58,6 +58,8 @@ class CppBakery final : public objc_tasks::Bakery::Provider {
     std::string labelWith(std::shared_ptr<objc_tasks::Taster> taster) override;
     objc_tasks::Step multiplier(int32_t factor) override;
     int32_t steppedWith(std::shared_ptr<objc_tasks::Taster> taster) override;
+    int32_t maybe(int32_t count, std::optional<objc_tasks::Step> step) override;
+    int32_t retastedWith(std::shared_ptr<objc_tasks::Taster> taster) override;
 
    private:
     std::mutex storedLock;

@@ -39,6 +39,8 @@ interface Taster +cpp +objc {
     label(issue: Issue): string;
     /// Returns a step block that C++ owns and calls after this operation returned.
     stepper(factor: int32): Step;
+    /// Sums an optional step block over a count, or answers -1 without one.
+    retaste(count: int32, step: optional<Step>): int32;
 }
 
 /// Objective-C implements the oven, and C++ reads the streams it returns one item at a time.
@@ -99,4 +101,8 @@ interface Bakery +cpp {
     multiplier(factor: int32): Step;
     /// Calls the step block an Objective-C taster returns, after the call and through a copy.
     steppedWith(taster: Taster): int32;
+    /// Sums an optional step callback over a count, or answers -1 without one.
+    maybe(count: int32, step: optional<Step>): int32;
+    /// Passes an Objective-C taster no step block, then one that doubles, and answers the doubled sum.
+    retastedWith(taster: Taster): int32;
 }

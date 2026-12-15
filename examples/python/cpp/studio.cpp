@@ -434,6 +434,12 @@ std::string atelier::Studio::titled() {
     return title("1") + "," + copied("2");
 }
 
+// Passes the Python printer no caption, then one that frames the title.
+std::string atelier::Studio::recaptioned() {
+    const auto printer = polyglue::ServiceRegistry::get<Printer>();
+    return printer->recaption("a", std::nullopt) + "," + printer->recaption("b", [](std::string title) { return "[" + title + "]"; });
+}
+
 // Tracks a delivery with the Python courier, whose coroutine reports each leg to a C++ callback.
 std::string atelier::Studio::tracked() {
     std::string legs;

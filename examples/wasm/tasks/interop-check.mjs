@@ -177,6 +177,7 @@ async function verifyProofs(api, postOffice) {
     postOffice.traceWith({
         stamp: () => "",
         tagger: (prefix) => (text) => prefix + text,
+        relabel: (text, label) => (label === null ? text : label(text)),
         async trace(count, progress) {
             late = progress;
             let done = 0;
@@ -198,8 +199,10 @@ async function verifyProofs(api, postOffice) {
         return stamp.mark();
     }) === "paid" && inspected.mark() === "paid", "A JavaScript function receives a C++ stamp and keeps it after the call");
     check(postOffice.carve((text) => ({ mark: () => `${text}?` })) === "void?", "C++ reads the JavaScript stamp a JavaScript function returns");
-    check(postOffice.stampWith({ trace: async () => 0, stamp: (carve) => carve("late").mark(), tagger: () => (text) => text }) === "late!", "A JavaScript implementation reads the stamp a C++ lambda returns");
-    check(postOffice.taggedWith({ trace: async () => 0, stamp: () => "", tagger: (prefix) => (text) => prefix + text }) === "#a#b", "C++ calls the label a JavaScript implementation returns after the call");
+    check(postOffice.stampWith({ trace: async () => 0, stamp: (carve) => carve("late").mark(), tagger: () => (text) => text, relabel: (text) => text }) === "late!", "A JavaScript implementation reads the stamp a C++ lambda returns");
+    check(postOffice.taggedWith({ trace: async () => 0, stamp: () => "", tagger: (prefix) => (text) => prefix + text, relabel: (text) => text }) === "#a#b", "C++ calls the label a JavaScript implementation returns after the call");
+    check(postOffice.relabeledWith({ trace: async () => 0, stamp: () => "", tagger: () => (text) => text, relabel: (text, label) => (label === null ? text : label(text)) }) === "a,[b]", "A JavaScript implementation takes an absent and a present optional C++ label");
+    check(postOffice.maybe(3, null) === -1 && postOffice.maybe(3, (done) => done !== 2) === 2, "JavaScript passes an absent and a present optional progress callback");
     const pace = postOffice.pacer(2);
     check(pace(1, 3) && !pace(2, 3), "JavaScript calls the progress callback C++ returns after the call");
     throws((error) => error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle, () => late(9, 9), "The C++ callback of an async operation is stale once the operation settles");

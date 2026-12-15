@@ -164,7 +164,8 @@ struct ObjcConversion<{{ result.c_name | cpp_abi }}> {
 };
 
 {% endfor %}
-{% for optional in plan.optionals %}
+{# An optional callback is converted after the callback blocks are declared, in the interfaces header. #}
+{% for optional in plan.optionals if not optional.optional_payload.callback %}
 {% set payload = optional.optional_payload %}
 template <>
 struct ObjcConversion<{{ optional.c_name | cpp_abi }}> {

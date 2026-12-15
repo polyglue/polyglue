@@ -206,6 +206,29 @@ int32_t CppBakery::steppedWith(std::shared_ptr<objc_tasks::Taster> taster) {
     return step(2) + copied(3);
 }
 
+int32_t CppBakery::maybe(int32_t count, std::optional<objc_tasks::Step> step) {
+    if (!step) {
+        return -1;
+    }
+
+    int32_t total = 0;
+
+    for (int32_t index = 1; index <= count; ++index) {
+        total += (*step)(index);
+    }
+
+    return total;
+}
+
+// An Objective-C taster takes an absent and a present optional step lambda.
+int32_t CppBakery::retastedWith(std::shared_ptr<objc_tasks::Taster> taster) {
+    if (taster->retaste(3, std::nullopt) != -1) {
+        return 0;
+    }
+
+    return taster->retaste(3, [](int32_t index) { return index * 2; });
+}
+
 int32_t CppBakery::serve() {
     return served(polyglue::ServiceRegistry::get<objc_tasks::Baker>());
 }

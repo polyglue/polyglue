@@ -4,7 +4,12 @@ package func polyglueWithNative<Output>(_ value: {{ optional | swift_type }}, _ 
         return try body({{ optional.c_name }}_none())
     }
 
-{% if payload.owned_name and not payload.data_ref %}
+{% if payload.callback %}
+    let polyglueLent = try polyglue_swift_lend_{{ payload.interface }}(polyglue_swift_{{ payload.interface }}_Closure(payload))
+    return try withExtendedLifetime(polyglueLent) {
+        try body({{ optional.c_name }}_some(polyglueLent.borrow()))
+    }
+{% elif payload.owned_name and not payload.data_ref %}
     return try {{ with_view(payload, "payload") }} { polyglueView1 in
         try body({{ optional.c_name }}_some({{ to_c(payload, "payload", 1, nested=true) }}))
     }
@@ -32,3 +37,17 @@ package func polyglueFromNative(_ value: {{ native }}) throws -> {{ optional | s
 }
 
 {% endfor %}
+{% if payload.callback %}
+// An implementation keeps a retained optional closure past the call, so it retains the closure native code passed.
+package func polyglueRetained(_ value: {{ optional.c_name }}) throws -> (@Sendable {{ payload | swift_type }})? {
+    switch value.present {
+    case 0:
+        return nil
+    case 1:
+        return try polyglue_swift_retained_{{ payload.interface }}(value.value)
+    default:
+        throw PolyGlueRuntimeError(.invalidDescriptor)
+    }
+}
+
+{% endif %}

@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <string>
 #include <utility>
@@ -78,7 +79,13 @@ class CppPacker final : public Packer {
         const auto tag = sorter->tagger("#");
         const auto copied = tag;
         const auto tagged = tag("a") + copied("b");
-        return tagged == "#a#b" ? "ok" : "returned label gave " + tagged;
+        if (tagged != "#a#b") {
+            return "returned label gave " + tagged;
+        }
+
+        // A Java sorter takes an absent and a present optional label.
+        const auto relabeled = sorter->relabel("x", std::nullopt) + sorter->relabel("y", [](std::string value) { return value + "?"; });
+        return relabeled == "xy?" ? "ok" : "optional label gave " + relabeled;
     }
 
     int32_t reach(Reach reach) override {
@@ -87,6 +94,20 @@ class CppPacker final : public Packer {
 
     int32_t make(Make make) override {
         return make("audit")->deliver("hello");
+    }
+
+    int32_t maybe(int32_t count, std::optional<Progress> progress) override {
+        if (!progress) {
+            return -1;
+        }
+
+        int32_t accepted = 0;
+
+        for (int32_t done = 1; done <= count; ++done) {
+            accepted += (*progress)(done, count) ? 1 : 0;
+        }
+
+        return accepted;
     }
 
     Progress pacer(int32_t step) override {

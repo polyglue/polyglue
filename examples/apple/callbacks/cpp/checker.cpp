@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "callbacks.hpp"
@@ -44,6 +45,22 @@ class UploaderChecks {
         if (tagged != "#a#b") {
             return "returned label gave " + tagged;
         }
+
+        // A Swift uploader takes an absent and a present optional label.
+        const auto relabeled = uploader->relabel("x", std::nullopt) + uploader->relabel("y", [](std::string value) { return value + "?"; });
+
+        if (relabeled != "xy?") {
+            return "optional label gave " + relabeled;
+        }
+
+        // A Swift uploader keeps a retained optional lambda after the call until it forgets it.
+        uploader->follow([](int64_t done, int64_t) { return done == 4; });
+
+        if (!uploader->fire(4)) {
+            return "followed progress did not fire";
+        }
+
+        uploader->follow(std::nullopt);
 
         auto steps = std::make_shared<std::string>();
         // clang-format off

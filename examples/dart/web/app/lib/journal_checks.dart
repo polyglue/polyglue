@@ -108,6 +108,10 @@ final class DartRinger implements Ringer {
   Bell chime(int limit) =>
       (ring) => ring < limit;
 
+  // Counts the rings the optional C++ bell answers, or answers -1 without one.
+  @override
+  int listen(int rings, Bell? bell) => bell == null ? -1 : [for (var ring = 1; ring <= rings; ring++) ring].where(bell).length;
+
   // Asks the C++ function for a shelf and reads its label.
   @override
   String fetch(Fetch fetch) => fetch('pine').label();
@@ -260,6 +264,8 @@ Future<void> verifyJournal() async {
   check(journal.fetchWith((label) => kept!) == 'oak', 'C++ reads the shelf a Dart function returns');
   check(journal.fetchedBy(ringer) == 'oak', 'A Dart implementation reads the shelf a C++ lambda returns');
   check(journal.chimedBy(ringer) == 'ring,quiet', 'C++ rings the bell a Dart implementation returns after the call');
+  check(journal.listenedBy(ringer) == '-1,2', 'A Dart implementation takes an absent and a present optional C++ bell');
+  check(journal.maybe(3, null) == -1 && journal.maybe(3, (ring) => ring != 2) == 2, 'Dart passes an absent and a present optional bell');
   final pace = journal.pacer(2);
   check(pace(1) && !pace(2), 'Dart rings the bell C++ returns after the call');
   ServiceRegistry.set<Hearth>(DartCampHearth());

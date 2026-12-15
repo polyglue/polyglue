@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <ledger.hpp>
 #include <memory>
+#include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <string>
@@ -22,6 +23,20 @@ class CppScheduler final : public Scheduler {
 
     std::string carve(Carve carve) override {
         return carve("void")->mark();
+    }
+
+    int32_t maybe(int32_t count, std::optional<Progress> progress) override {
+        if (!progress) {
+            return -1;
+        }
+
+        int32_t accepted = 0;
+
+        for (int32_t done = 1; done <= count; ++done) {
+            accepted += (*progress)(done, count) ? 1 : 0;
+        }
+
+        return accepted;
     }
 
     Progress pacer(int32_t step) override {

@@ -1138,6 +1138,32 @@ final pace = journal.pacer(2);
 final rings = pace(1);
 ```
 
+#### ❔ Optional Callbacks
+
+A synchronous operation can take an optional callback as a nullable function type. Pass `null` for no callback. A present callback has the lifetime of its parameter. This code comes from [examples/dart/web](../../examples/dart/web).
+
+📄 **IDL · Describe a Ringer That Takes an Optional Bell**
+
+```idl
+interface Ringer {
+    listen(rings: int32, bell: optional<Bell>): int32;
+}
+```
+
+🎯 **Dart · Count the Rings an Optional Bell Answers**
+
+```dart
+@override
+int listen(int rings, Bell? bell) => bell == null ? -1 : [for (var ring = 1; ring <= rings; ring++) ring].where(bell).length;
+```
+
+🎯 **Dart · Pass No Bell, Then One**
+
+```dart
+final quiet = journal.maybe(3, null);
+final counted = journal.maybe(3, (ring) => ring != 2);
+```
+
 ### Streams
 
 An operation that returns `Stream<T>` becomes a Dart `Stream<T>`. Here a C++ kennel streams the walks of its dogs.
@@ -1759,7 +1785,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
-- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback.
 - Callbacks as arguments of async operations.
 
 ## Next steps

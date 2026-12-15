@@ -161,6 +161,8 @@ interface Scheduler +cpp {
     carve(carve: Carve): string;
     /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
     pacer(step: int32): Progress;
+    /// Counts the steps an optional progress callback accepts, or answers -1 without one.
+    maybe(count: int32, progress: optional<Progress>): int32;
     run(steps: int32, progress: Progress): int32;
     keep(@ownership("retained") progress: Progress): void;
     fire(done: int32): bool;
@@ -234,6 +236,8 @@ interface Exchange +csharp {
     stampWith(carve: Carve): string;
     /// Returns a caption callback that C++ owns and calls after this operation returned.
     titler(prefix: string): Caption;
+    /// Captions the title with an optional caption callback, or keeps it as it is without one.
+    recaption(title: string, caption: optional<Caption>): string;
 }
 
 /// An account of the ledger. Every savings account and loan is also an account.
@@ -358,6 +362,7 @@ interface Ledger +cpp {
     static trackWith(exchange: Exchange): string;
     static stampedWith(exchange: Exchange): string;
     static titledWith(exchange: Exchange): string;
+    static recaptionedWith(exchange: Exchange): string;
     static countNames(page: Page<string>): int32;
     @csharp.name("Balance")
     static total(@csharp.name("entries") amounts: list<Amount>): int64;
