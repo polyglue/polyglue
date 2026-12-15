@@ -7,7 +7,7 @@ import { PolyGlueError } from "./support/wasm/polyglue-error.mjs";
 import { PolyGlueStatus } from "./support/wasm/polyglue-status.mjs";
 import { PolyGlueTimestamp } from "./support/wasm/polyglue-timestamp.mjs";
 {% set created = plan.interfaces | selectattr("implementation") | list %}
-import { PolyGlue, ServiceRegistry, {% if created %}declareCreator, implementationClass, {% endif %}polyglueRuntime } from "./support/wasm/polyglue.mjs";
+import { PolyGlue, ServiceRegistry, {% if created %}declareCreator, implementationClass, {% endif %}{% if profile.declares_descendants(plan) %}declareDescendant, {% endif %}{% if profile.binds_descendants(plan) %}descendantOf, {% endif %}polyglueRuntime, proxyOwners } from "./support/wasm/polyglue.mjs";
 {% if created %}
 import * as polyglueImplementations from "{{ profile.implementations }}";
 {% endif %}
@@ -207,7 +207,7 @@ return {{ body }};
     },
 {% endfor %}
 {%- endmacro %}
-const polyglueProxyOwners = new globalThis.WeakMap();
+const polyglueProxyOwners = proxyOwners;
 const polyglueServiceKey = globalThis.Symbol.for("polyglue.service");
 
 {% for interface in plan.interfaces %}
@@ -314,7 +314,7 @@ export const {{ interface.cpp_name }} = globalThis.Object.freeze({
 {% if interface.ancestors %}
     cast: (value) => polyglueCast{{ interface.cpp_name }}(value),
 {% endif %}
-{{ statics(interface) }}    [polyglueServiceKey]: globalThis.Object.freeze({ name: "{{ interface.cpp_name }}", suffix: "{{ interface.c_name }}", dispatch: {{ "polyglueDispatch" ~ interface.cpp_name if implementable else "null" }}, proxy: polyglueProxy{{ interface.cpp_name }}, bridge: polyglueModuleBridge }),
+{{ statics(interface) }}    [polyglueServiceKey]: globalThis.Object.freeze({ name: "{{ interface.cpp_name }}", identity: "{{ interface.identity }}", suffix: "{{ interface.c_name }}", dispatch: {{ "polyglueDispatch" ~ interface.cpp_name if implementable else "null" }}, proxy: polyglueProxy{{ interface.cpp_name }}, bridge: polyglueModuleBridge }),
 });
 {% if interface.ancestors %}
 
@@ -369,7 +369,7 @@ function polyglueTransfer{{ interface.cpp_name }}(bridge, value) {
     }
 
 {% if implementable %}
-    return bridge.transfer(bridge.lend("_polyglue_wasm_lend_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(bridge, value)));
+    return bridge.transfer(polyglueBind{{ interface.cpp_name }}(bridge, value));
 {% else %}
     throw new globalThis.TypeError("Expected a {{ interface.cpp_name }} returned by a PolyGlue call, because it is implemented in another language");
 {% endif %}
@@ -388,13 +388,21 @@ function polyglueLend{{ interface.cpp_name }}(bridge, value, lent) {
     }
 
 {% if implementable %}
-    const provider = bridge.lend("_polyglue_wasm_lend_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(bridge, value));
+    const provider = polyglueBind{{ interface.cpp_name }}(bridge, value);
     lent.push(provider);
     return bridge.words(provider);
 {% else %}
     throw new globalThis.TypeError("Expected a {{ interface.cpp_name }} returned by a PolyGlue call, because it is implemented in another language");
 {% endif %}
 }
+{% if implementable %}
+
+// A JavaScript object binds as the most derived interface it implements, of any module, so every view reaches native code and a cast in another language finds it.
+function polyglueBind{{ interface.cpp_name }}(bridge, value) {
+    const descendant = descendantOf("{{ interface.identity }}", value);
+    return descendant === undefined ? bridge.lend("_polyglue_wasm_lend_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(bridge, value)) : descendant.lend(bridge, value);
+}
+{% endif %}
 
 // Writes a reference of {{ interface.cpp_name }} into call words: a caller lends it for the call, and a JavaScript implementation hands it over for its result.
 function polyglueWrite{{ interface.cpp_name }}(exchange, value) {
@@ -437,6 +445,15 @@ function polyglueModuleBridge() {
 // The classes the IDL names. Native code creates each one the first time it calls the empty service slot, and the module that defines them is read only then, so it may import this module.
 {% for interface in created %}
 declareCreator("{{ interface.identity }}", () => ServiceRegistry.set({{ interface.cpp_name }}, new (implementationClass(polyglueImplementations, "{{ profile.implementations }}", "{{ interface.implementation }}", "{{ interface.identity }}"))()));
+{% endfor %}
+{% endif %}
+{% if profile.declares_descendants(plan) %}
+
+// The derived interfaces JavaScript implements, under every base they inherit, even a base of another module. A JavaScript object that has every operation of one binds as it when it crosses as that base.
+{% for interface in plan.interfaces if interface.ancestors and interface.hosted_in_js() %}
+{% for ancestor in interface.ancestors %}
+declareDescendant("{{ ancestor.identity }}", globalThis.Object.freeze({ depth: {{ interface.ancestors | length }}, accepts: (value) => {% for operation in profile.operations_of(interface) %}typeof value?.{{ operation.cpp_name }} === "function"{% if not loop.last %} && {% endif %}{% endfor %}, lend: (bridge, value) => bridge.lend("_polyglue_wasm_lend_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(bridge, value)) }));
+{% endfor %}
 {% endfor %}
 {% endif %}
 {% set helpers = profile.exported_helpers(plan) %}

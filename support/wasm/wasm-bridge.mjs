@@ -114,6 +114,16 @@ export class WasmBridge {
         }
     }
 
+    // Stores a reference that already reaches native code. The slot retains its own reference, so the caller keeps and releases the token as before.
+    putService(entryPoint, token) {
+        const words = this.#find(token).words;
+
+        this.#withWords(tokenWidth, (address) => {
+            this.#write(address, words);
+            check(this.#module[entryPoint](address));
+        });
+    }
+
     getService(entryPoint) {
         return this.#withWords(tokenWidth, (output) => {
             this.#write(output, new BigUint64Array(tokenWidth));

@@ -8,7 +8,9 @@
 #include <string>
 #include <vector>
 
+#include "cpp-audit-clock.hpp"
 #include "cpp-clock.hpp"
+#include "cpp-countdown-timer.hpp"
 
 namespace app::accounts {
 
@@ -50,6 +52,24 @@ class CppAccounts final : public Accounts {
         }
 
         return {history.value.back(), history.visits};
+    }
+
+    std::shared_ptr<AuditClock> auditClock() override {
+        return std::make_shared<CppAuditClock>();
+    }
+
+    // A clock of the domain module casts to the audit clock of this module only when its provider advertises it.
+    int64_t driftOf(std::shared_ptr<domain::Clock> clock) override {
+        const auto auditClock = AuditClock::cast(clock);
+        return auditClock ? auditClock->drift() : -1;
+    }
+
+    std::shared_ptr<domain::Clock> resend(std::shared_ptr<domain::Clock> clock) override {
+        return clock;
+    }
+
+    std::shared_ptr<domain::Timer> timer() override {
+        return std::make_shared<CppCountdownTimer>();
     }
 
    private:

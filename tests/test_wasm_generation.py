@@ -23,7 +23,7 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
     js = (bundle / "demo.mjs").read_text(encoding="utf-8")
     assert "requireInteger(polyglueField1, 64, false)" in js
     assert "decodeInteger(words[offset + 1], 16, true)" in js
-    assert 'import { PolyGlue, ServiceRegistry, polyglueRuntime } from "./support/wasm/polyglue.mjs";' in js
+    assert 'import { PolyGlue, ServiceRegistry, descendantOf, polyglueRuntime, proxyOwners } from "./support/wasm/polyglue.mjs";' in js
     assert "globalThis.BigInt.asUintN(64, globalThis.BigInt(requireInteger(polyglueArg1, 64, true)))" in js
     types = (bundle / "demo.d.mts").read_text(encoding="utf-8")
     assert "readonly id: bigint;" in types

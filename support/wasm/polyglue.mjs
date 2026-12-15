@@ -7,6 +7,25 @@ import { WasmBridge, abiVersion } from "./wasm-bridge.mjs";
 const runtimeKey = globalThis.Symbol.for("polyglue.runtime");
 const serviceKey = globalThis.Symbol.for("polyglue.service");
 
+// The owner behind every proxy of every module, so a proxy that one module returns lends its own reference when another module passes it, and a cast of any module finds it.
+const proxyOwnersKey = globalThis.Symbol.for("polyglue.proxy-owners");
+globalThis[proxyOwnersKey] ??= new globalThis.WeakMap();
+export const proxyOwners = globalThis[proxyOwnersKey];
+
+// The derived interfaces JavaScript implements, by the identity of every base they inherit, deepest first. Each generated module declares its own when the app imports it, even under a base another module declares, so a JavaScript object passed or stored as a base binds as the most derived interface it implements.
+const descendantsKey = globalThis.Symbol.for("polyglue.descendants");
+globalThis[descendantsKey] ??= new globalThis.Map();
+
+export function declareDescendant(baseIdentity, descendant) {
+    const known = globalThis[descendantsKey].get(baseIdentity) ?? [];
+    globalThis[descendantsKey].set(baseIdentity, [...known, descendant].sort((left, right) => right.depth - left.depth));
+}
+
+// The most derived interface of a base that a JavaScript object implements, or undefined when it implements none.
+export function descendantOf(baseIdentity, value) {
+    return globalThis[descendantsKey].get(baseIdentity)?.find((descendant) => descendant.accepts(value));
+}
+
 // The creators of the implementations the IDL names, by service identity. The generated module of each interface declares its creators when the app imports it, and the global record lets the support copy of each module reach the same creators.
 const creatorsKey = globalThis.Symbol.for("polyglue.creators");
 globalThis[creatorsKey] ??= new globalThis.Map();
@@ -135,6 +154,29 @@ export const ServiceRegistry = globalThis.Object.freeze({
     set(type, provider) {
         const found = implementation(type);
         const bridge = found.bridge();
+        const owner = proxyOwners.get(provider);
+
+        // A proxy is stored as the reference it already holds, so the slot reaches its provider directly.
+        if (owner !== undefined) {
+            bridge.putService(`_polyglue_wasm_service_put_${found.suffix}`, owner.retained);
+            return;
+        }
+
+        // A JavaScript object of a derived interface, of any module, is stored as that interface, so a caller of the slot can cast it down.
+        const descendant = descendantOf(found.identity, provider);
+
+        if (descendant !== undefined) {
+            const lent = descendant.lend(bridge, provider);
+
+            try {
+                bridge.putService(`_polyglue_wasm_service_put_${found.suffix}`, lent);
+            } finally {
+                lent.release();
+            }
+
+            return;
+        }
+
         bridge.setService(`_polyglue_wasm_service_set_${found.suffix}`, found.dispatch(bridge, provider));
     },
     get(type) {

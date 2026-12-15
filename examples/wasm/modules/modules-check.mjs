@@ -52,4 +52,18 @@ check(service.latest(new accounts.TallyListAccount([], 0)).value === null, "An e
 const relayed = service.relay(new accounts.TallyClock({ now: () => 7n }, 1));
 check(relayed instanceof accounts.TallyClock && relayed.visits === 2 && relayed.value.now() === 7n, "An instance over an interface reference carries a JavaScript clock through C++");
 
+// A derived interface of the accounts module inherits a domain interface, and keeps its derived view when it crosses as the domain base.
+const auditClock = service.auditClock();
+check(auditClock.drift() === 7n && service.driftOf(auditClock) === 7n, "A C++ audit clock crosses as the domain clock and keeps its drift");
+const javaScriptAuditClock = { now: () => 40n, drift: () => 3n };
+check(service.driftOf(javaScriptAuditClock) === 3n && service.driftOf({ now: () => 1n }) === -1n, "A JavaScript audit clock keeps its drift when it crosses as the domain clock, and a plain clock has none");
+check(accounts.AuditClock.cast(service.resend(auditClock))?.drift() === 7n && accounts.AuditClock.cast(service.resend({ now: () => 1n })) === null, "A clock returned as the domain base casts back to the audit clock only when it is one");
+domain.ServiceRegistry.set(domain.Clock, javaScriptAuditClock);
+check(service.driftOf(domain.ServiceRegistry.get(domain.Clock)) === 3n && accounts.AuditClock.cast(domain.ServiceRegistry.get(domain.Clock))?.drift() === 3n, "A JavaScript audit clock stored in the domain clock slot keeps its drift");
+domain.ServiceRegistry.set(domain.Clock, auditClock);
+check(service.driftOf(domain.ServiceRegistry.get(domain.Clock)) === 7n, "A C++ audit clock stored in the domain clock slot is the same reference");
+domain.ServiceRegistry.clear(domain.Clock);
+const timer = service.timer();
+check(timer.seconds() === 90 && accounts.CountdownTimer.cast(timer)?.remaining() === 220, "A C++ countdown crosses as the domain timer and casts back");
+
 console.log("WASM32 modules interop passed");

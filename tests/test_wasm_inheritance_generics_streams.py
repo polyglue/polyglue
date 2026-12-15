@@ -27,9 +27,13 @@ def test_wasm_derived_interfaces_call_inherited_operations_and_cast_down_through
     # A derived provider table embeds its base tables, and its own entries dispatch from the root interface's operations to its own.
     assert "{ {::polyglue::abi::abiVersion, sizeof(zoo_animal_table)}, { {::polyglue::abi::abiVersion, sizeof(zoo_resident_table)}, provideZooDogZooResidentName }, provideZooDogZooAnimalLegs }," in cpp
     assert "return polyglue_provider_supports(token, zoo_dog_contract(), sizeof(zoo_dog_table));" in cpp
-    assert 'export const Dog = globalThis.Object.freeze({\n    name: "Dog",\n    cast: (value) => polyglueCastDog(value),\n    [polyglueServiceKey]: globalThis.Object.freeze({ name: "Dog", suffix: "zoo_dog", dispatch: polyglueDispatchDog, proxy: polyglueProxyDog, bridge: polyglueModuleBridge }),\n});' in js
+    assert 'export const Dog = globalThis.Object.freeze({\n    name: "Dog",\n    cast: (value) => polyglueCastDog(value),\n' in js
+    assert '[polyglueServiceKey]: globalThis.Object.freeze({ name: "Dog", identity: "zoo.Dog", suffix: "zoo_dog", dispatch: polyglueDispatchDog, proxy: polyglueProxyDog, bridge: polyglueModuleBridge }),\n});' in js
     assert 'return owner.bridge.supports("_polyglue_wasm_supports_zoo_dog", owner.retained) ? polyglueProxyDog(owner.bridge, owner.retained) : null;' in js
     assert 'return typeof value.name === "function" && typeof value.legs === "function" && typeof value.bark === "function" ? value : null;' in js
+    # A derived interface JavaScript implements is declared under every base, so a JavaScript object passed as a base of any module binds as the most derived interface it has every operation of.
+    assert 'declareDescendant("zoo.Resident", globalThis.Object.freeze({ depth: 2, accepts: (value) => typeof value?.name === "function" && typeof value?.legs === "function" && typeof value?.bark === "function",' in js
+    assert 'lend: (bridge, value) => bridge.lend("_polyglue_wasm_lend_zoo_dog", polyglueDispatchDog(bridge, value)) }));' in js
     assert '"_polyglue_wasm_invoke_zoo_resident_name"' in js.split("function polyglueProxyDog(")[1].split("function polyglueAdoptDog(")[0]
     assert "export interface Dog extends Animal {" in types
     assert "export declare const Dog: ServiceType<Dog> & { cast(value: Resident | null | undefined): Dog | null };" in types.replace("ImplementableServiceType", "ServiceType")

@@ -13,6 +13,11 @@ interface Clock +cpp +js {
     now(): int64;
 }
 
+/// A timer of the domain. Only C++ implements it.
+interface Timer +cpp {
+    seconds(): int32;
+}
+
 /// How often a value was seen.
 record Tally<T> {
     value: T;

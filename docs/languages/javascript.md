@@ -890,7 +890,7 @@ The ownership of the parameter decides how long a function from C++ works in you
 
 ### Inheritance
 
-A derived interface extends its base in TypeScript, and a proxy of a derived interface also has every inherited operation. A reference of a base interface casts down with the derived interface's `cast`, which returns `null` when the implementation does not advertise that interface. The result is a view of the same reference, so releasing either releases both, and the garbage collector releases it once neither is used. A JavaScript object casts when it implements every operation.
+A derived interface extends its base in TypeScript, and a proxy of a derived interface also has every inherited operation. A reference of a base interface casts down with the derived interface's `cast`, which returns `null` when the implementation does not advertise that interface. The result is a view of the same reference, so releasing either releases both, and the garbage collector releases it once neither is used. A JavaScript object casts when it implements every operation, and a JavaScript object passed or stored as a base binds as the most derived interface it has every operation of, so C++ casts it down too.
 
 🟨 **JavaScript · Adopt a Resident and Treat It as a Dog**
 
@@ -1072,6 +1072,28 @@ ServiceRegistry.set(Clock, { now: () => 1n });
 
 The full example is [modules/modules-check.mjs](../../examples/wasm/modules/modules-check.mjs).
 
+#### Inherit an Interface of Another Module
+
+📄 **IDL · Describe an Audit Clock That Inherits the Domain Clock**
+
+```idl
+import domain.{Clock};
+
+interface AuditClock : Clock +cpp +js {
+    drift(): int64;
+}
+```
+
+🟨 **JavaScript · Store a JavaScript Audit Clock as the Domain Clock**
+
+```js
+const auditClock = { now: () => 40n, drift: () => 3n };
+ServiceRegistry.set(Clock, auditClock);
+const drift = AuditClock.cast(ServiceRegistry.get(Clock))?.drift();
+```
+
+The accounts module declares `AuditClock` under the domain `Clock` when the app imports it. So a JavaScript object with `now` and `drift` binds as an audit clock even when the domain module passes or stores it, and C++ and `AuditClock.cast` find its drift. A proxy that the accounts module returns also casts through the domain module, because every module shares one map from proxies to their native references.
+
 ### Names
 
 `@c.name` renames the C symbols of a declaration. JavaScript names do not change.
@@ -1123,7 +1145,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - A stream item that holds a `DataRef` inside a record. No target generates it yet.
-- Inheritance of interfaces with async operations, and inheriting an interface of another module. No target generates them yet.
+- Inheritance of interfaces with async operations. No target generates it yet.
 - A cancellable-start companion for a promise without a declared `CancellationToken`.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.

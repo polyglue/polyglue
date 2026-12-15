@@ -152,6 +152,16 @@ class WasmProfile:
 
         return [name, f"polyglueRead{name}", f"polyglueWrite{name}"]
 
+    # A module declares the derived interfaces JavaScript implements, so a JavaScript object passed as a base of any module binds as the most derived one.
+    @staticmethod
+    def declares_descendants(plan: NativePlan) -> bool:
+        return any(interface.ancestors and interface.hosted_in_js() for interface in plan.interfaces)
+
+    # A module whose interfaces JavaScript implements looks up their descendants when it binds a JavaScript object.
+    @staticmethod
+    def binds_descendants(plan: NativePlan) -> bool:
+        return any(interface.hosted_in_js() and not interface.callback for interface in plan.interfaces)
+
     def exported_helpers(self, plan: NativePlan) -> list[str]:
         types = [record.type for record in plan.records] + [definition.type for definition in plan.enums]
         names = [helper for native_type in types for helper in self.helpers(native_type) if helper != native_type.cpp_name]

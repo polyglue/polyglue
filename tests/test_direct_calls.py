@@ -180,7 +180,7 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert 'return bridge.callStatic("_polyglue_wasm_static_greetings_greeter_create", 1, 4, true, false, (input, inputValues) => {' in script
     assert "}, (output, outputValues) => polyglueReadGreeter(polyglueExchange, output, 0));" in script
     assert "input.set(polyglueWriteListener(polyglueExchange, polyglueArg1), 0);" in script
-    assert 'const provider = bridge.lend("_polyglue_wasm_lend_greetings_listener", polyglueDispatchListener(bridge, value));' in script
+    assert "const provider = polyglueBindListener(bridge, value);" in script and 'bridge.lend("_polyglue_wasm_lend_greetings_listener", polyglueDispatchListener(bridge, value))' in script
     assert 'throw new globalThis.TypeError("Expected a Greeter returned by a PolyGlue call, because it is implemented in another language");' in script
     assert "function polyglueDispatchGreeter" not in script
     assert 'suffix: "greetings_greeter", dispatch: null' in script

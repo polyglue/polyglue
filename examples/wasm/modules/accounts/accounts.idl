@@ -1,8 +1,18 @@
-import domain.{User, Role, Clock, Tally};
+import domain.{User, Role, Clock, Timer, Tally};
 
 record Account {
     owner: User;
     role: Role;
+}
+
+/// A clock that also reports its drift, inheriting the domain clock. C++ or JavaScript implements it.
+interface AuditClock : Clock +cpp +js {
+    drift(): int64;
+}
+
+/// A countdown that also reports what remains, inheriting the domain timer. Only C++ implements it.
+interface CountdownTimer : Timer +cpp {
+    remaining(): int32;
 }
 
 /// The accounts are implemented in C++ and use the types of the domain module.
@@ -20,4 +30,12 @@ interface Accounts +cpp {
     latest(history: Tally<list<Account>>): Tally<optional<Account>>;
     /// Returns a clock with one more visit, through an instance over an interface reference.
     relay(tally: Tally<Clock>): Tally<Clock>;
+    /// Returns a C++ audit clock.
+    auditClock(): AuditClock;
+    /// Returns the drift of a clock that is an audit clock, or -1 for any other clock.
+    driftOf(clock: Clock): int64;
+    /// Returns the same clock.
+    resend(clock: Clock): Clock;
+    /// Returns a C++ countdown as a domain timer.
+    timer(): Timer;
 }

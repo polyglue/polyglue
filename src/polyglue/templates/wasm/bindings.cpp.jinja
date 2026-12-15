@@ -326,6 +326,17 @@ using ::{{ plan.namespace }}::detail::WordBridge;
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_set_{{ interface.c_name }}(std::uint32_t key) {
     return polyglue::wasm::Services::set(key, WordBridge::{{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
 }
+
+// Stores a reference JavaScript already holds, which the slot retains.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_put_{{ interface.c_name }}(std::uint32_t owner) {
+    ::polyglue::abi::Token token{};
+
+    if (!polyglue::wasm::Values::readToken(owner, token)) {
+        return ::polyglue::Status::InvalidArgument;
+    }
+
+    return polyglue_service_set({{ interface.c_name }}_service_key(), token);
+}
 {% endif %}
 
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_lend_{{ interface.c_name }}(std::uint32_t key, std::uint32_t output) {
