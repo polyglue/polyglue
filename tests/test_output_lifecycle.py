@@ -9,7 +9,7 @@ from polyglue.compiler import Compiler
 from polyglue.output_inventory import OutputInventory
 from polyglue.semantic_error import SemanticError
 
-SOURCE = "record Box<T> { value: T; } specialize Box<int32> as IntBox; record Holder { box: IntBox; } interface Store { read(): Holder; async load(): Holder; }"
+SOURCE = "record Box<T> { value: T; } specialize Box<int32> as IntBox; private specialize Box<Box<int32>> as Nested; record Holder { box: IntBox; } interface Store { read(): Holder; async load(): Holder; }"
 
 
 def module(root: Path, source: str = SOURCE, targets: str = "{c: {}, cpp: {}}") -> Path:
@@ -56,7 +56,10 @@ def test_the_manifest_records_inputs_identities_and_capabilities_with_relative_p
     assert len(document["input_fingerprint"]) == 64 and len(document["public_api"]) == 64
     assert document["abi"] == sha256((root / "polyglue-abi.json").read_bytes()).hexdigest()
     assert document["support"]["files"] == sum(1 for name in document["files"] if name.startswith("support/"))
-    assert document["generic_owners"] == {"demo.Box<int32>": {"definition": "demo.Box", "owner": "demo"}}
+    assert document["generic_owners"] == {
+        "demo.Box<int32>": {"definition": "demo.Box", "owner": "demo", "arguments": ["int32"], "c_name": "demo_box_int32", "specializations": {"IntBox": "public"}},
+        "demo.Box<demo.Box<int32>>": {"definition": "demo.Box", "owner": "demo", "arguments": ["demo.Box<int32>"], "c_name": "demo_box_box_int32", "specializations": {"Nested": "private"}},
+    }
     assert document["capabilities"] == {"calls": ["async", "sync"], "types": ["generics", "interfaces", "records"]}
     assert document["retired"] == {}
     assert str(tmp_path) not in text

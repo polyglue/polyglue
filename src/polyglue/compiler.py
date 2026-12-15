@@ -334,7 +334,10 @@ class Compiler:
         if formatter is not None:
             files = formatter.format(target, files, span)
         templates = dict(sorted(loader.selected.items()))
-        owners = {name: {"definition": ".".join(instance.definition), "owner": ".".join(instance.owner)} for name, instance in sorted(analysis.instances.items()) if instance.owner == plan.module}
+        # The manifest records each instance the module owns with its arguments, its C name and every specialize name with its visibility.
+        c_names = {record.type.instance: record.type.c_name for record in plan.records if record.type.instance}
+        specializations = {name: {alias: "public" if public else "private" for alias, instance, public in plan.specializations if instance == name} for name in c_names}
+        owners = {name: {"definition": ".".join(instance.definition), "owner": ".".join(instance.owner), "arguments": list(instance.argument_names), "c_name": c_names[name], "specializations": specializations[name]} for name, instance in sorted(analysis.instances.items()) if instance.owner == plan.module}
         metadata = {
             "generator_version": inputs.generator_version,
             "declared_targets": list(manifest.targets),

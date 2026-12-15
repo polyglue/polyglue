@@ -432,6 +432,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         frozenset(types[identity].c_name for identity in recursive),
         collect_notes(analysis, entries, types, records, enums, lowered_interfaces, lowered_constants),
         prefix,
+        tuple((declaration.name, types[identity].instance, declaration.public) for identity, declaration, _ in specializations),
     )
     declared.declare(plan, {identity: declaration.span for identity, (declaration, _) in entries.items()}, source_span)
     return plan

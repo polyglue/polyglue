@@ -632,7 +632,7 @@ Concrete instantiations are collected automatically from reachable signatures. C
 - A private non-escaping instantiation may use a private physical name with the same identity.
 - The owner, arguments, visibility and physical names are recorded in the generated manifest. Duplicates are never generated.
 
-Status: source analysis expands every concrete generic use with its arguments substituted, rejects illegal positions with the expansion chain, enforces `max_specializations` and `max_specialization_depth` on the instantiation graph and resolves each owner by explicit `specialize` or the unique nearest module. C and C++ generate the instances a module owns, with C++ explicit specializations and `specialize` aliases. Objective-C generates each owned instance as its own class named after its C name, such as `PageUser` for `Page<User>`. Kotlin does the same with a class per instance and a `typealias` per `specialize` name. JS/TS generates a class per instance, such as `PageUser`, and exports each `specialize` alias as the same class. A module that imports a generic record uses the instances its dependency owns on every target, through the dependency's own types and specialize names, and an explicit `specialize` must be reachable from every module that uses the instance. A module also creates and owns instances of a generic record another module defines, which C++ emits as explicit specializations in the defining module's namespace, and every module declares the templates of all the generic records it defines. Recording owners in the manifest is planned. Swift generates each instance the module owns as its own struct named from its definition and arguments, such as `PageUser`, and a `specialize` alias as a `typealias`.
+Status: source analysis expands every concrete generic use with its arguments substituted, rejects illegal positions with the expansion chain, enforces `max_specializations` and `max_specialization_depth` on the instantiation graph and resolves each owner by explicit `specialize` or the unique nearest module. C and C++ generate the instances a module owns, with C++ explicit specializations and `specialize` aliases. Objective-C generates each owned instance as its own class named after its C name, such as `PageUser` for `Page<User>`. Kotlin does the same with a class per instance and a `typealias` per `specialize` name. JS/TS generates a class per instance, such as `PageUser`, and exports each `specialize` alias as the same class. A module that imports a generic record uses the instances its dependency owns on every target, through the dependency's own types and specialize names, and an explicit `specialize` must be reachable from every module that uses the instance. A module also creates and owns instances of a generic record another module defines, which C++ emits as explicit specializations in the defining module's namespace, and every module declares the templates of all the generic records it defines. The manifest records each instance the module owns with its arguments, C name and specialize names (section 10.4). Swift generates each instance the module owns as its own struct named from its definition and arguments, such as `PageUser`, and a `specialize` alias as a `typealias`.
 
 Status: Dart generates the instances a module owns as classes named after their C names, such as `BoxInt32` for `Box<int32>`, and a `specialize` name as a `typedef` of its instance class.
 
@@ -2184,7 +2184,7 @@ Status: `generate` records an input fingerprint over the generator version and f
 
 ### 10.4 Output ownership and publication
 
-Each output path has exactly one owning manifest. The generated manifest records the module, target, generator version and the SHA-256 of every owned file, the generation input fingerprint, the declared target set, the source and hash of every loaded template, the support identity, the public API digest of the target's generated names, the ABI fingerprint, the owners of the module's generic instances, the capabilities the generated code contains and the retired file inventory. Capabilities list the type categories and call directions present, never verified cases, which come only from test evidence. It contains only relative paths and no timestamps.
+Each output path has exactly one owning manifest. The generated manifest records the module, target, generator version and the SHA-256 of every owned file, the generation input fingerprint, the declared target set, the source and hash of every loaded template, the support identity, the public API digest of the target's generated names, the ABI fingerprint, each generic instance the module owns with its definition, owner, arguments, C name and specialize names with their visibility, the capabilities the generated code contains and the retired file inventory. Capabilities list the type categories and call directions present, never verified cases, which come only from test evidence. It contains only relative paths and no timestamps.
 
 ```json
 {
@@ -2204,7 +2204,9 @@ Each output path has exactly one owning manifest. The generated manifest records
   "support": {"files": 120, "sha256": "<sha256>"},
   "public_api": "<sha256>",
   "abi": "<sha256>",
-  "generic_owners": {},
+  "generic_owners": {
+    "domain.Page<domain.User>": {"definition": "domain.Page", "owner": "domain", "arguments": ["domain.User"], "c_name": "domain_page_user", "specializations": {"UserPage": "public"}}
+  },
   "capabilities": {"calls": ["sync"], "types": ["records"]}
 }
 ```

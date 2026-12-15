@@ -34,6 +34,8 @@ class NativePlan:
     notes: Mapping[str, NativeNote] = field(default_factory=dict)
     # The C prefix of the module, which starts every C name the plan declares.
     prefix: str = ""
+    # Each specialize declaration of the module as its name, the generic instance it names and whether it is public, which the manifest records.
+    specializations: tuple[tuple[str, str, bool], ...] = ()
 
     @property
     def records(self) -> tuple[NativeRecord, ...]:
