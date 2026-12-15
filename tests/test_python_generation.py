@@ -66,7 +66,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "words[offset + 1 : offset + 1 + 4] = (polyglue_transfer_atelier_tool if transfer else polyglue_lend_atelier_tool)(value.tool, exchange)" in bindings
     assert "call = polyglue_async_call.AsyncCall(lambda words, values: polyglue_words.Words.decode_text(values[0]), token)" in bindings
     assert (
-        "from .bindings import Agenda, Aisle, Booking, Borrow, Brand, Brush, Cabinet, Caption, Courier, Cupboard, Darkroom, DEFAULT_MOOD, Easel, Engraver, Forge, FRAMES, Gallery, Grip, GripBlob, GripBoard, GripEmpty, GripHeld, Gripper, GripPick, GripRack, GripShelved, GripSpare, GripTiers, Guest, Inventory, Kettle, Kiln, LARGEST, MAX_CANVASES, Mood, Mount, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Palette, Pegboard, Plaque, PlaqueCaptioned, PlaqueMany, PlaquePlain, PlaqueSpare, Point, PointPage, Postman, Potter, Printer, Profile, Progress, Proof, Rail, Reservation, Retoucher, Rigger, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, STAMP, Steward, Store, Studio, Survey, TallyDataRef, TallyHanger, TallyListPoint, TallyOptionalPoint, TallyPoint, TeaKettle, Tint, Tool, Toolbox, WELCOME"
+        "from .bindings import Agenda, Aisle, Booking, Borrow, Brand, Brush, Cabinet, Caption, Courier, Cupboard, Darkroom, DEFAULT_MOOD, Easel, Engraver, Forge, FRAMES, Gallery, Grip, GripBlob, GripBoard, GripEmpty, GripHeld, Gripper, GripPick, GripRack, GripShelved, GripSpare, GripTiers, Guest, Inventory, Kettle, Kiln, LARGEST, MAX_CANVASES, Mood, Mount, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Palette, Pegboard, Plaque, PlaqueCaptioned, PlaqueMany, PlaquePlain, PlaqueSpare, Point, PointPage, Postman, Potter, Printer, Profile, Progress, Proof, Rail, Reservation, Retoucher, Rigger, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, Spinner, STAMP, Steward, Store, Studio, Survey, TallyDataRef, TallyHanger, TallyListPoint, TallyOptionalPoint, TallyPoint, TeaKettle, Tint, Tool, Toolbox, WELCOME"
         in api
     )
 
@@ -160,7 +160,6 @@ def test_python_package_cannot_take_the_name_of_the_app_binary(tmp_path):
     [
         ("interface Animal +cpp { name(): string; } interface Dog : Animal +python { bark(): string; }", "NATIVE_UNSUPPORTED", "Python can implement Dog only when it can also implement every interface it inherits"),
         ("interface Clock +cpp { release(): void; }", "PYTHON_NAME_COLLISION", "Clock.release collides with a member of the generated Python proxy"),
-        ("callback Ticks(): Stream<int32>;", "NATIVE_UNSUPPORTED", "Python callbacks that return a stream are not implemented yet: Ticks"),
         ("record Item { pass: int32; }", "PYTHON_NAME_COLLISION", "pass is a Python keyword"),
         ("interface Listener +python { heard(): void; } record ListenerProxy { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ListenerProxy collides"),
         ("variant Shape { Circle; } record ShapeCircle { x: int32; }", "PYTHON_NAME_COLLISION", "The generated Python name ShapeCircle collides"),

@@ -10,8 +10,13 @@ record Reading {
     valid: bool;
 }
 
+/// Returns a stream of tick counts up to the limit.
+callback Ticker(limit: int64): Stream<int64>;
+
 interface Sensor {
     readings(count: int32): Stream<Reading>;
     ticks(): Stream<int64>;
     broken(): Stream<Unit>;
+    /// Asks the ticker for a stream and sums the ticks it yields.
+    sum(limit: int64, ticker: Ticker): int64;
 }

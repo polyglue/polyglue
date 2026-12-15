@@ -1822,7 +1822,6 @@ NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *ph
 
 The `objc` target rejects these IDL features today.
 
-- A callback whose signature has callbacks.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
 

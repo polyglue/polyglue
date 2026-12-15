@@ -78,6 +78,19 @@ class CppGallery final : public Gallery::Provider {
         });
     }
 
+    void spin(std::int32_t count, Spinner spinner, polyglue::Completion<std::int64_t> completion) override {
+        workers.emplace_back([count, spinner = std::move(spinner), completion = std::move(completion)]() mutable {
+            auto pieces = spinner(count).subscribe();
+            std::int64_t spun = 0;
+
+            while (const auto piece = pieces.next()) {
+                spun += *piece;
+            }
+
+            (void)completion.complete(spun);
+        });
+    }
+
     void stack(Mount mount, polyglue::Completion<std::string> completion) override {
         auto framed = mount.caption("a");
         storedMount = std::move(mount);

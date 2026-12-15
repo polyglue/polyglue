@@ -8,7 +8,7 @@ import sys
 import types
 import uuid
 import weakref
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 
 from atelier.api import (
     DEFAULT_MOOD,
@@ -586,6 +586,13 @@ class AtelierChecks:
         Check.require(pacing(1, 3) and not pacing(2, 3), "Python owns the progress callback an async C++ operation completes with")
         Check.require(await gallery.frame(lambda title: f"<{title}>", "dusk") == "<dusk>", "C++ calls a one-shot Python caption once from a worker thread")
         Check.require(await gallery.probe(3, None) == -1 and await gallery.probe(3, lambda done, total: done != 2) == 1, "An async C++ operation calls an optional Python callback from a worker thread")
+
+        async def spinner(count: int) -> AsyncIterator[int]:
+            for piece in range(1, count + 1):
+                await asyncio.sleep(0)
+                yield piece * 10
+
+        Check.require(await gallery.spin(3, spinner) == 60, "C++ reads the stream a Python async generator function returns, which runs on the event loop that passed it")
         Check.require(await gallery.stack(Mount(name="python", caption=lambda title: title + "!", spare=None)) == "a!" and gallery.restack("z") == "z!", "C++ keeps a Python caption inside a mount an async operation passed")
         album = await gallery.album(Proof(photo=PolyGlueData.copy(bytes([4, 5, 6])), caption="noon"))
         Check.require(len(album) == 2 and album[1].caption == "noon copy" and [proof.photo.to_bytes() for proof in album] == [bytes([4, 5, 6]), bytes([5, 6])], "An async C++ operation takes and returns DataRef values inside records and lists")

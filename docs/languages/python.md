@@ -363,6 +363,47 @@ ServiceRegistry.set(Potter, PythonPotter())
 thrown = await asyncio.to_thread(Studio.throw_pots)
 ```
 
+A callback can return a stream too. Pass an async generator function while an event loop is running. Each stream it returns runs on that loop.
+
+📄 **IDL · Declare a Callback That Returns a Stream**
+
+```idl
+callback Spinner(count: int32): Stream<int32>;
+
+interface Gallery +cpp {
+    async spin(count: int32, spinner: Spinner): int64;
+}
+```
+
+🟦 **C++ · Read the Stream a Callback Returns**
+
+```cpp
+void spin(std::int32_t count, Spinner spinner, polyglue::Completion<std::int64_t> completion) override {
+    workers.emplace_back([count, spinner = std::move(spinner), completion = std::move(completion)]() mutable {
+        auto pieces = spinner(count).subscribe();
+        std::int64_t spun = 0;
+
+        while (const auto piece = pieces.next()) {
+            spun += *piece;
+        }
+
+        (void)completion.complete(spun);
+    });
+}
+```
+
+🐍 **Python · Pass an Async Generator as the Callback**
+
+```python
+async def spinner(count: int) -> AsyncIterator[int]:
+    for piece in range(1, count + 1):
+        await asyncio.sleep(0)
+        yield piece * 10
+
+
+spun = await gallery.spin(3, spinner)
+```
+
 A stream can also carry interface references and `PolyGlueData` buffers in both directions, directly or inside a record, an optional, a list, a map, a `Result` or a variant. Each item holds its own references, so you can keep an item after the loop moves on.
 
 🐍 **Python · Read Rulers and Frames**
@@ -967,7 +1008,6 @@ class PythonCourier(Courier):
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Callbacks that return a stream.
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 

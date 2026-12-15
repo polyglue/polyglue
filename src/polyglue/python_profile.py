@@ -128,10 +128,6 @@ class PythonProfile:
             if operation.cpp_name in RESERVED_MEMBERS:
                 raise SemanticError("PYTHON_NAME_COLLISION", f"{interface.cpp_name}.{operation.cpp_name} collides with a member of the generated Python proxy. Rename it with @python.name", self.span)
 
-            # A Python callback is a plain function, so it has no event loop to run the pump of a stream it returns.
-            if operation.result.stream_element is not None and interface.callback:
-                raise self.unsupported(f"Python callbacks that return a stream are not implemented yet: {interface.cpp_name}")
-
             for argument in operation.arguments:
                 self.check_name(argument.cpp_name)
 
@@ -156,10 +152,10 @@ class PythonProfile:
     def provides_async(plan: NativePlan) -> bool:
         return any(interface.implementable_in("python") and interface.has_async for interface in plan.interfaces)
 
-    # The stream types a Python implementation returns, which each get an offer function that hands one item to the native stream.
+    # The stream types a Python implementation or function returns, which each get an offer function that hands one item to the native stream.
     @staticmethod
     def produced_streams(plan: NativePlan) -> set[str]:
-        return {operation.result.stream for interface in plan.interfaces if interface.implementable_in("python") and not interface.callback for operation in interface.operations if operation.result.stream_element is not None}
+        return {operation.result.stream for interface in plan.interfaces if interface.implementable_in("python") for operation in interface.operations if operation.result.stream_element is not None}
 
     # An implementation runs its coroutines and the pumps of the streams it returns on the event loop that was running when it was set.
     @staticmethod

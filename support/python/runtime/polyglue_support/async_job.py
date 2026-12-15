@@ -14,13 +14,13 @@ class AsyncJob:
     # The tasks still running, kept here because the loop holds only weak references to its tasks.
     running: typing.ClassVar[set[asyncio.Task[tuple[list[int], list[bytes | None]]]]] = set()
 
-    # The event loop that runs the coroutines of an implementation, taken when the implementation is set.
+    # The event loop that runs the coroutines and stream pumps of an implementation or a function, taken when it is set or passed to native code. The message says what needs the running loop.
     @staticmethod
-    def loop() -> asyncio.AbstractEventLoop:
+    def loop(message: str) -> asyncio.AbstractEventLoop:
         try:
             return asyncio.get_running_loop()
         except RuntimeError:
-            raise PolyGlueError(PolyGlueStatus.INVALID_STATE, "Set a Python implementation with async operations inside a running asyncio event loop, which then runs its coroutines") from None
+            raise PolyGlueError(PolyGlueStatus.INVALID_STATE, message) from None
 
     # Called on the native thread that starts the operation. A closed loop leaves the coroutine unstarted and fails the operation.
     @staticmethod

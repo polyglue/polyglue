@@ -6101,6 +6101,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - 2026-12-08: Python lends `PolyGlueData` buffers to C++ as views and receives `DataRef` results, proven by the `Darkroom` checks of `examples/python` with exact copy counts, a shared slice and the read-only rule for shared bytes.
 - 2026-12-08: Python passes lists of interface references as whole synchronous arguments and results in both directions, proven by `Studio.rack` and the Python `Toolbox` of `examples/python` with weak reference checks that the lent and transferred references are released.
 - 2026-12-08: Python creates named `@python.implementation` classes with async operations on the event loop of the thread whose call creates them, and a creation without a loop fails with `NOT_READY` and is retried later, proven by the `Postman` checks of `examples/python`.
+- 2026-12-15: Python callbacks return streams. An async generator function passed to C++ runs each stream it returns on the event loop that passed it, proven by `Gallery.spin` in `examples/python`. The C++ callback bridge moves a returned stream source to the caller, proven by `Sensor.sum` in `examples/native-streams` under ASan, UBSan and TSan.
 
 #### Acceptance criteria
 

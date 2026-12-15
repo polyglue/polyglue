@@ -311,7 +311,14 @@ class {{ interface.cpp_name }}Proxy(polyglue_reference.NativeReference):
 {{ call(operation, true) | indent(8, first=true) }}
 
 
+{% if operation.result.stream_element is not none %}
+# The pumps of the streams this function returns run on the event loop that was running when it was passed to native code.
+{% endif %}
 def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None]], tuple[list[int], list[bytes | None]]]:
+{% if operation.result.stream_element is not none %}
+    loop = polyglue_async_job.AsyncJob.loop("Pass a Python function that returns a stream inside a running asyncio event loop, which then runs the pumps of its streams")
+
+{% endif %}
     def dispatch(operation: int, words: list[int], values: list[bytes | None]) -> tuple[list[int], list[bytes | None]]:
         if operation != 0:
             raise polyglue_error.PolyGlueError(polyglue_status.PolyGlueStatus.INVALID_ARGUMENT)
@@ -433,7 +440,7 @@ class {{ interface.cpp_name }}Proxy({{ interface.cpp_name }}, {{ profile.named(b
 {% if interface.has_async %}
 # Native code may start an async operation from any thread, so its coroutine runs on the event loop that was running when the implementation was set.{% if interface.operations | selectattr("result.stream_element") | list %} The pumps of the streams it returns run there too.{% endif +%}
 def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None], object], tuple[list[int], list[bytes | None]] | None]:
-    loop = polyglue_async_job.AsyncJob.loop()
+    loop = polyglue_async_job.AsyncJob.loop("Set a Python implementation with async operations inside a running asyncio event loop, which then runs its coroutines")
 
     def dispatch(operation: int, words: list[int], values: list[bytes | None], job: object = None) -> tuple[list[int], list[bytes | None]] | None:
 {% else %}
@@ -442,7 +449,7 @@ def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_na
 {% endif %}
 def polyglue_dispatch_{{ interface.c_name }}(implementation: {{ interface.cpp_name }}) -> Callable[[int, list[int], list[bytes | None]], tuple[list[int], list[bytes | None]]]:
 {% if profile.uses_loop(interface) %}
-    loop = polyglue_async_job.AsyncJob.loop()
+    loop = polyglue_async_job.AsyncJob.loop("Set a Python implementation that returns streams inside a running asyncio event loop, which then runs their pumps")
 
 {% endif %}
     def dispatch(operation: int, words: list[int], values: list[bytes | None]) -> tuple[list[int], list[bytes | None]]:

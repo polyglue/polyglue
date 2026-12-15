@@ -59,6 +59,17 @@ class Sensor final : public telemetry::Sensor {
         return std::move(source);
     }
 
+    int64_t sum(int64_t limit, telemetry::Ticker ticker) override {
+        auto ticks = ticker(limit).subscribe();
+        int64_t summed = 0;
+
+        while (const auto tick = ticks.next()) {
+            summed += *tick;
+        }
+
+        return summed;
+    }
+
     Units broken() override {
         auto [producer, source] = Units::create();
         CHECK(producer.end(polyglue::Status::ProviderFailed) == polyglue::Status::Ok);
@@ -102,6 +113,29 @@ int main() {
 
         auto empty = client->ticks().subscribe();
         CHECK(!empty.next().has_value());
+
+        // A C++ lambda returns a stream through the callback bridge, and the provider reads every tick while a ticker thread sends them.
+        std::vector<std::thread> tickers;
+        // clang-format off
+        const auto summed = client->sum(4, [&tickers](int64_t limit) {
+            auto [producer, source] = telemetry::check::Ticks::create();
+
+            tickers.emplace_back([limit, producer = std::move(producer)]() mutable {
+                for (int64_t tick = 1; tick <= limit; ++tick) {
+                    CHECK(producer.send(tick) == polyglue::Status::Ok);
+                }
+
+                CHECK(producer.end() == polyglue::Status::Ok);
+            });
+            return std::move(source);
+        });
+        // clang-format on
+
+        for (auto& ticker : tickers) {
+            ticker.join();
+        }
+
+        CHECK(summed == 10);
 
         auto failed = client->broken().subscribe();
 

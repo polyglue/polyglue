@@ -107,6 +107,9 @@ interface Courier +python {
     async lineup(prefixes: list<string>): list<Caption>;
 }
 
+/// Spins pieces for a count, which a Python async generator yields as a stream.
+callback Spinner(count: int32): Stream<int32>;
+
 /// A potter implemented in Python, whose async generators C++ reads as streams while they run on the event loop the potter was set on.
 interface Potter +python {
     pieces(count: int32): Stream<Point>;
@@ -463,6 +466,8 @@ interface Gallery +cpp {
     async stack(mount: Mount): string;
     /// Frames a title with the caption of the mount the last stack kept.
     restack(title: string): string;
+    /// Asks the spinner for a stream on a worker thread and sums the pieces it yields.
+    async spin(count: int32, spinner: Spinner): int64;
 }
 
 /// A rail of hooks that also hangs a frame, inheriting the framing module's hanger.

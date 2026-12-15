@@ -10,7 +10,7 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.functi
         ::polyglue::detail::ProviderScope providers(::polyglue::detail::Runtime::context());
 {% endif %}
 {% if invoke.result.c_name != "void" %}
-        const auto value = function({% for arg in invoke.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
+        auto value = function({% for arg in invoke.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if invoke.result.owned_name %}
         return submit(resultCookie, {{ to_c(invoke.result, "value") }});
 {% else %}
