@@ -109,6 +109,15 @@ polyglue_status status = polyglue_context_open(&options, &context);
 
 The limits are `providers`, `operations`, `cancellations`, `values`, `references`, `attachments`, `streams` and `data`.
 
+To check that a test released everything it created, read the live objects of each kind with `polyglue_context_counts_read`. Fill the header, and the call fills one count per kind, with the same names as the limits. `polyglue_runtime_context` gives the context of the process runtime, which holds the service slots.
+
+⚙️ **C · Read the Live Objects of a Context**
+
+```c
+polyglue_context_counts counts = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_context_counts)}};
+polyglue_status status = polyglue_context_counts_read(context, &counts);
+```
+
 This complete program implements the calculator above in C and calls it from C. It is a short version of [examples/native/calculator-fixture.c](../../examples/native/calculator-fixture.c) and [examples/native/calculator-c.c](../../examples/native/calculator-c.c).
 
 ⚙️ **C · Implement the Calculator and Call It**

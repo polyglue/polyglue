@@ -65,6 +65,7 @@ class Runtime {
     Status awaitAttachment(detail::Token attachment, std::uint64_t timeoutMilliseconds);
     Status releaseAttachment(detail::Token attachment);
     Status awaitContext(detail::Token control, std::uint64_t timeoutMilliseconds);
+    Status countContext(detail::Token control, abi::ContextCounts& counts);
     Status retain(detail::Token owner, detail::Token& retained);
     Status lease(detail::Token owner, std::uint32_t flags, detail::Token& lease);
     Status weaken(detail::Token owner, detail::Token& weak);

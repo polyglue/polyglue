@@ -211,6 +211,19 @@ typedef struct polyglue_context_options {
     polyglue_limit data;
 } polyglue_context_options;
 
+// The live objects of each kind in a context, so a conformance check can prove that every kind returns to its baseline. The caller sets the header and the core fills every count.
+typedef struct polyglue_context_counts {
+    polyglue_abi_header header;
+    uint64_t providers;
+    uint64_t operations;
+    uint64_t cancellations;
+    uint64_t values;
+    uint64_t references;
+    uint64_t attachments;
+    uint64_t streams;
+    uint64_t data;
+} polyglue_context_counts;
+
 POLYGLUE_API const char* POLYGLUE_CALL polyglue_status_name(polyglue_status status);
 
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_open(const polyglue_context_options* options, polyglue_token* control);
@@ -218,6 +231,7 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_close(polyglue_token
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_release(polyglue_token control);
 
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_await_closed(polyglue_token control, uint64_t timeoutMilliseconds);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_counts_read(polyglue_token control, polyglue_context_counts* counts);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_close(polyglue_token attachment);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_await_closed(polyglue_token attachment, uint64_t timeoutMilliseconds);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_release(polyglue_token attachment);
@@ -281,6 +295,7 @@ using ProviderDescriptor = polyglue_provider_descriptor;
 using ProviderCall = polyglue_provider_call;
 using Limit = polyglue_limit;
 using ContextOptions = polyglue_context_options;
+using ContextCounts = polyglue_context_counts;
 using DestroyProvider = polyglue_destroy_provider;
 using ErrorDetails = polyglue_error_details;
 inline constexpr auto abiVersion = POLYGLUE_ABI_VERSION;

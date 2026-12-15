@@ -45,6 +45,43 @@ class ContextLimitsTest {
         require(polyglue_context_release(context) == Status::Ok);
     }
 
+    static abi::ContextCounts counts(abi::Token context) {
+        abi::ContextCounts counts{};
+        counts.header = {abi::abiVersion, sizeof(abi::ContextCounts)};
+        require(polyglue_context_counts_read(context, &counts) == Status::Ok);
+        return counts;
+    }
+
+    // The counts follow each creation and release, so a check can prove that a kind returns to its baseline, and a malformed header or an unknown context reads nothing.
+    static void countsFollowEveryCreationAndRelease() {
+        const auto context = open(options());
+        require(counts(context).cancellations == 0);
+        std::vector<abi::Token> sources(3);
+
+        for (auto& source : sources) {
+            require(polyglue_cancel_source_create(context, &source) == Status::Ok);
+        }
+
+        require(counts(context).cancellations == 3);
+
+        for (const auto& source : sources) {
+            require(polyglue_cancel_source_release(source) == Status::Ok);
+        }
+
+        const auto released = counts(context);
+        require(released.cancellations == 0 && released.providers == 0 && released.data == 0);
+
+        abi::ContextCounts malformed{};
+        malformed.header = {abi::abiVersion, sizeof(abi::ContextCounts) - 8};
+        require(polyglue_context_counts_read(context, &malformed) == Status::InvalidDescriptor);
+        malformed.header = {abi::abiVersion + 1, sizeof(abi::ContextCounts)};
+        require(polyglue_context_counts_read(context, &malformed) == Status::IncompatibleAbi);
+        require(polyglue_context_counts_read(context, nullptr) == Status::InvalidArgument);
+        malformed.header = {abi::abiVersion, sizeof(abi::ContextCounts)};
+        require(polyglue_context_counts_read(abi::Token{}, &malformed) != Status::Ok);
+        close(context);
+    }
+
     // Malformed options never open a context, and absent options leave every counter unbounded.
     static void rejectsMalformedOptions() {
         abi::Token context{};
@@ -172,6 +209,7 @@ class ContextLimitsTest {
 }  // namespace polyglue::test
 
 int main() {
+    polyglue::test::ContextLimitsTest::countsFollowEveryCreationAndRelease();
     polyglue::test::ContextLimitsTest::rejectsMalformedOptions();
     polyglue::test::ContextLimitsTest::zeroIsMalformedAndOneAdmitsOne();
     polyglue::test::ContextLimitsTest::concurrentReservationsStayExact();

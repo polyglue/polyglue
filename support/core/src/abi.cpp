@@ -56,6 +56,16 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_context_await_closed(polyglue_
     return AbiBoundary::callRuntime(&Runtime::awaitContext, control, timeoutMilliseconds);
 }
 
+extern "C" polyglue_status POLYGLUE_CALL polyglue_context_counts_read(polyglue_token control, polyglue_context_counts* counts) {
+    const auto valid = AbiBoundary::contextCounts(counts);
+
+    if (valid != polyglue::Status::Ok) {
+        return valid;
+    }
+
+    return AbiBoundary::callRuntime(&Runtime::countContext, control, *counts);
+}
+
 extern "C" polyglue_status POLYGLUE_CALL polyglue_context_attach(polyglue_token scope, const polyglue_executor* owner, polyglue_token* attachment) {
     if (!AbiBoundary::aligned(attachment)) {
         return polyglue::Status::InvalidArgument;

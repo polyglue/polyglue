@@ -20,6 +20,17 @@ Future<void> _expectStatus(WidgetTester tester, String message) async {
   expect(expected, findsOneWidget, reason: 'The audio command did not render $message within 30 seconds.');
 }
 
+// A displaced provider is released on the thread that owns it, so the count can lag the clear that displaced it by a few frames.
+Future<void> _expectProviders(WidgetTester tester, OwnerLayers layers, int baseline) async {
+  final elapsed = Stopwatch()..start();
+
+  while (layers.liveProviders != baseline && elapsed.elapsed < const Duration(seconds: 10)) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+
+  expect(layers.liveProviders, baseline, reason: 'Every layer released its provider after the slot was cleared');
+}
+
 Matcher _fails(PolyGlueStatus status) => throwsA(isA<PolyGlueError>().having((error) => error.status, 'status', status));
 
 void main() {
@@ -54,6 +65,7 @@ void main() {
 
   testWidgets('C++, the platform and Dart take turns as the playback owner', (tester) async {
     final layers = OwnerLayers.open();
+    final baseline = layers.liveProviders;
 
     try {
       final owner = ServiceRegistry.get<PlaybackOwner>();
@@ -79,5 +91,10 @@ void main() {
     } finally {
       ServiceRegistry.clear<PlaybackOwner>();
     }
+
+    await _expectProviders(tester, layers, baseline);
+
+    // Closing fails with drainPending while native code still holds a Dart object, so it proves the Dart layer's roots were released on its isolate.
+    await PolyGlue.close();
   });
 }

@@ -3828,7 +3828,7 @@ Section 16 lists the caller and provider combinations that must run. Depends on 
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** The Flutter audio app sets one `PlaybackOwner` slot from C++, the platform and Dart in turn, and its test proves layer replacement, no resurrection on clear and cleanup on attachment close. The Flutter Android run has not passed yet because Maven Central failed to respond in hosted CI on `9d6ee32`. 2026-12-15: the browser variant runs in the Flutter Web journal app, where C++, a JavaScript module of the page and Dart set one `PageOwner` slot in turn, and it passed locally in Chromium 159. Root baseline assertions and a second engine generation are not done.
+- **Progress:** The Flutter audio app sets one `PlaybackOwner` slot from C++, the platform and Dart in turn, and its test proves layer replacement, no resurrection on clear and cleanup on attachment close. The Flutter Android run has not passed yet because Maven Central failed to respond in hosted CI on `9d6ee32`. 2026-12-15: the browser variant runs in the Flutter Web journal app, where C++, a JavaScript module of the page and Dart set one `PageOwner` slot in turn, and it passed locally in Chromium 159. 2026-12-15: `polyglue_context_counts_read` reads the live objects of a context, and the audio test now requires every C++, platform and Dart provider to return to its baseline after the slot is cleared and `PolyGlue.close()` to succeed, which fails while native code still holds a Dart root. Not yet run in hosted CI. A second engine generation is not done.
 
 #### Description
 

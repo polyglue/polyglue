@@ -60,6 +60,18 @@ class AbiBoundary {
     }
 
     // Absent options leave every counter unbounded. A set limit is a positive count, so a zero maximum, a flag other than zero or one or reserved bits is a malformed descriptor.
+    static Status contextCounts(const abi::ContextCounts* counts) noexcept {
+        if (counts == nullptr || !aligned(counts)) {
+            return Status::InvalidArgument;
+        }
+
+        if (counts->header.structSize != sizeof(*counts)) {
+            return Status::InvalidDescriptor;
+        }
+
+        return counts->header.abiVersion == abi::abiVersion ? Status::Ok : Status::IncompatibleAbi;
+    }
+
     static Status contextLimits(const abi::ContextOptions* options, ContextLimits& limits) noexcept {
         if (options == nullptr) {
             return Status::Ok;

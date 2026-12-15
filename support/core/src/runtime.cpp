@@ -355,6 +355,30 @@ Status Runtime::awaitContext(detail::Token control, std::uint64_t timeoutMillise
     return drained ? Status::Ok : Status::DrainPending;
 }
 
+// Reads every live counter of a context, closing or not, so a check can compare it with a baseline.
+Status Runtime::countContext(detail::Token control, abi::ContextCounts& counts) {
+    std::shared_ptr<Context> context;
+
+    {
+        const std::lock_guard lock(storedMutex);
+        const auto status = findContext(control, context);
+
+        if (status != Status::Ok) {
+            return status;
+        }
+    }
+
+    counts.providers = context->liveProviders.load(std::memory_order_acquire);
+    counts.operations = context->liveOperations.load(std::memory_order_acquire);
+    counts.cancellations = context->liveCancellations.load(std::memory_order_acquire);
+    counts.values = context->liveValues.load(std::memory_order_acquire);
+    counts.references = context->liveReferences.load(std::memory_order_acquire);
+    counts.attachments = context->liveAttachments.load(std::memory_order_acquire);
+    counts.streams = context->liveStreams.load(std::memory_order_acquire);
+    counts.data = context->liveData.load(std::memory_order_acquire);
+    return Status::Ok;
+}
+
 Status Runtime::lease(detail::Token owner, std::uint32_t flags, detail::Token& lease) {
     const auto created = createService(owner, nullptr);
 
