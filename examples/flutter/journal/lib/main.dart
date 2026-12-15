@@ -2,13 +2,16 @@ import 'package:flutter/widgets.dart';
 import 'package:journal/journal.dart';
 import 'package:polyglue_dart_web_example/journal_checks.dart';
 
-/// Loads the app binary next to the page, runs the journal checks of the Dart Web sample inside Flutter and shows the result. The browser check reads the printed line.
+import 'owner_layers.dart';
+
+/// Loads the app binary next to the page, runs the journal checks of the Dart Web sample and the three-layer owner checks inside Flutter and shows the result. The browser check reads the printed line.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PolyGlue.load();
 
   try {
     await verifyJournal();
+    OwnerLayers.verify();
   } catch (error) {
     debugPrint('Flutter Web journal failed: $error');
     rethrow;

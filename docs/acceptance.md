@@ -31,9 +31,6 @@ CI runs every row on each push. To repeat a row on your machine, run the command
 A caller holds a reference to an interface, not to the language behind it. These checks change the implementation while the caller keeps the same code and the same reference:
 
 - The Flutter audio test sets a `PlaybackOwner` from C++, then from Kotlin or Swift, then from Dart. One Dart reference, taken before the first set, reaches each layer in turn. Clearing the Dart layer leaves the slot empty, so only an explicit set restores a layer.
+- The Flutter Web journal app sets one `PageOwner` from C++, then from a JavaScript module of the page, then from Dart, and checks the same order of replacement and clearing in Chromium (`flutter.yml`, Web).
 - The WASM service check lets JavaScript and C++ take turns setting the same service, and every caller reaches the latest one (`wasm.yml`, Media player service).
 - The greetings examples pass a listener written in the calling language to the same C++ `Greeter` that every other language calls.
-
-## What is not covered yet
-
-- The browser variant of the three-layer sample is not built yet.

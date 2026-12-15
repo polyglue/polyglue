@@ -90,6 +90,13 @@ interface Clock +cpp +dart +js {
     ticks(count: int32): Stream<int64>;
 }
 
+/// Names the layer whose implementation serves the page, so the Flutter Web app checks which of the C++, JavaScript and Dart layers a caller reaches.
+interface PageOwner +cpp +dart +js {
+    /// Sets the C++ layer in the slot.
+    static useCpp(): void;
+    owner(): string;
+}
+
 /// A shelf implemented in C++.
 interface Shelf +cpp {
     label(): string;

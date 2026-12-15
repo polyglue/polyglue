@@ -2,6 +2,8 @@
 
 The Flutter app loads the journal app binary, a C++ core compiled to WebAssembly, through the generated Dart Web packages. It then runs the same checks as the [Dart Web journal sample](../../dart/web) and shows the result.
 
+The app is also the browser variant of the three-layer sample. C++, a JavaScript module of the page and Dart set one `PageOwner` slot in turn. A reference taken before the first set reaches the latest layer, and clearing the Dart layer leaves the slot empty instead of bringing back the hidden JavaScript layer.
+
 ```text
 Flutter Web → Dart Web → JavaScript bundle → C++ in WebAssembly
 ```

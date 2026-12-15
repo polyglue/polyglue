@@ -1,11 +1,13 @@
 #include <cstdint>
 #include <memory>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <utility>
 
 #include "cpp-archive.hpp"
 #include "cpp-compass.hpp"
 #include "cpp-journal.hpp"
+#include "cpp-page-owner.hpp"
 
 std::shared_ptr<app::atlas::Compass> app::atlas::Compass::create() {
     return std::make_shared<CppCompass>();
@@ -26,6 +28,10 @@ std::shared_ptr<app::journal::Archive> app::journal::Archive::shared() {
 
 std::string app::journal::Clock::zone() {
     return "UTC";
+}
+
+void app::journal::PageOwner::useCpp() {
+    polyglue::ServiceRegistry::set<PageOwner>(std::make_shared<CppPageOwner>());
 }
 
 int32_t app::journal::Archive::opened() {
