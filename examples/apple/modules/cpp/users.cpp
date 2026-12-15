@@ -39,6 +39,14 @@ app::domain::Tally<app::repository::Account> CppUsers::recount(app::domain::Tall
     return {tally.value, tally.visits + 1};
 }
 
+app::domain::Tally<std::optional<app::repository::Account>> CppUsers::latest(app::domain::Tally<std::vector<app::repository::Account>> history) {
+    if (history.value.empty()) {
+        return {std::nullopt, history.visits};
+    }
+
+    return {history.value.back(), history.visits};
+}
+
 }  // namespace app::repository::example
 
 std::shared_ptr<app::repository::Users> app::repository::Users::create(std::shared_ptr<app::domain::Clock> clock) {

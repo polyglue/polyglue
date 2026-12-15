@@ -44,4 +44,9 @@ check(counted instanceof domain.TallyInt32 && counted.value === 80 && counted.vi
 const recounted = service.recount(new accounts.TallyAccount(new accounts.Account(new domain.User(3n, "bo"), domain.Role.Admin), 4));
 check(recounted instanceof accounts.TallyAccount && recounted.visits === 5 && recounted.value.owner.name === "bo", "The accounts module creates an instance of the domain module's generic record");
 
+const owner = new accounts.Account(new domain.User(3n, "bo"), domain.Role.Admin);
+const last = service.latest(new accounts.TallyListAccount([owner], 2));
+check(last instanceof accounts.TallyOptionalAccount && last.visits === 2 && last.value.owner.name === "bo", "Instances over a list and an optional of records cross from JavaScript");
+check(service.latest(new accounts.TallyListAccount([], 0)).value === null, "An empty history has no latest account");
+
 console.log("WASM32 modules interop passed");

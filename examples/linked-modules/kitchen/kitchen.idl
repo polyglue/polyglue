@@ -18,4 +18,6 @@ interface Kitchen +cpp {
     visit(score: Tally<int32>): Tally<int32>;
     /// Counts one more serving of a portion, an instance this module creates from the pantry module's generic record.
     recount(tally: Tally<Portion>): Tally<Portion>;
+    /// Returns the last portion of a history with its visits, through instances over a list and an optional.
+    latest(history: Tally<list<Portion>>): Tally<optional<Portion>>;
 }

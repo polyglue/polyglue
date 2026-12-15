@@ -31,6 +31,10 @@ int main(void) {
         CHECK(counted != nil && counted.value == 80 && counted.visits == 3);
         KitchenTallyPortion *recounted = [kitchen recount:[[KitchenTallyPortion alloc] initWithValue:portion visits:4] error:&error];
         CHECK(recounted != nil && recounted.visits == 5 && recounted.value.item.grams == 100);
+        KitchenTallyOptionalPortion *last = [kitchen latest:[[KitchenTallyListPortion alloc] initWithValue:@[portion, cooked] visits:2] error:&error];
+        CHECK(last != nil && last.visits == 2 && last.value.item.grams == 200);
+        KitchenTallyOptionalPortion *none = [kitchen latest:[[KitchenTallyListPortion alloc] initWithValue:@[] visits:0] error:&error];
+        CHECK(none != nil && none.value == nil);
         printf("Objective-C linked modules passed\n");
     }
 

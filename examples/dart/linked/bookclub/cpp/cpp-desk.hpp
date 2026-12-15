@@ -2,6 +2,7 @@
 #define POLYGLUE_EXAMPLE_CPP_DESK_HPP
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -50,6 +51,14 @@ class CppDesk final : public Desk {
 
     app::shelf::Count<Loan> recount(app::shelf::Count<Loan> loans) override {
         return {loans.value, loans.visits + 1};
+    }
+
+    app::shelf::Count<std::optional<Loan>> latest(app::shelf::Count<std::vector<Loan>> history) override {
+        if (history.value.empty()) {
+            return {std::nullopt, history.visits};
+        }
+
+        return {history.value.back(), history.visits};
     }
 };
 

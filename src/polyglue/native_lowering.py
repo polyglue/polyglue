@@ -574,8 +574,8 @@ def instance_types(instances: list[GenericInstance], definitions: Mapping[tuple[
         declaration, scope = definitions[instance.definition]
         arguments = tuple(lower_type(argument, scope, types, prefix) for argument in instance.arguments)
 
-        if any(not argument.cpp_name or argument.captures_providers or argument.buffer or argument.stream or argument.cancellation for argument in arguments):
-            raise unsupported("Generic arguments with interface references, callbacks, buffers, streams, optionals or lists of records are not implemented", instance.span)
+        if any(argument.captures_providers or argument.buffer or argument.stream or argument.cancellation for argument in arguments):
+            raise unsupported("Generic arguments with interface references, callbacks, buffers or streams are not implemented", instance.span)
 
         stem = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)[0]
         template = templates[instance.definition]

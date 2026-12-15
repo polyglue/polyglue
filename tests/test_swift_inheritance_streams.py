@@ -58,10 +58,10 @@ def test_generic_instances_are_concrete_structs_named_from_their_arguments(tmp_p
 
 
 def test_generic_instance_names_cover_every_argument_kind(tmp_path):
-    fields = "a: Box<bool>; b: Box<date>; c: Box<uuid>; d: Box<bytes>; g: Box<list<int32>>; h: Box<Tag>; i: Box<Kind>; j: Box<uint8>; k: Box<Box<int64>>; l: Box<string>;"
+    fields = "a: Box<bool>; b: Box<date>; c: Box<uuid>; d: Box<bytes>; g: Box<list<int32>>; h: Box<Tag>; i: Box<Kind>; j: Box<uint8>; k: Box<Box<int64>>; l: Box<string>; m: Box<list<Tag>>; n: Box<optional<Tag>>;"
     source = generate(tmp_path, f"record Tag {{ id: int32; }} enum Kind {{ One = 1 }} record Box<T> {{ item: T; }} record Holder {{ {fields} }} interface Store {{ save(holder: Holder): void; }}")
 
-    for name in ("BoxBool", "BoxDate", "BoxUuid", "BoxData", "BoxInt32List", "BoxTag", "BoxKind", "BoxUInt8", "BoxBoxInt64", "BoxString"):
+    for name in ("BoxBool", "BoxDate", "BoxUuid", "BoxData", "BoxInt32List", "BoxTag", "BoxKind", "BoxUInt8", "BoxBoxInt64", "BoxString", "BoxTagList", "BoxOptionalTag"):
         assert f"public struct {name}: Swift.Sendable {{" in source
 
 

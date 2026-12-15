@@ -66,6 +66,8 @@ from atelier.api import (
     Steward,
     Store,
     Studio,
+    TallyListPoint,
+    TallyOptionalPoint,
     TallyPoint,
     Tool,
     Toolbox,
@@ -754,6 +756,8 @@ class AtelierChecks:
         Check.require(Studio.widen(Mat(width=3, tone=Tone.IVORY)) == Mat(width=5, tone=Tone.BLACK), "A record and an enum of an imported module cross")
         Check.require(Studio.visit(Score(value=80, visits=2)) == TallyInt32(value=80, visits=3), "A generic instance the framing module owns crosses through atelier")
         Check.require(Studio.recount(TallyPoint(value=Point(x=2, y=3), visits=4)) == TallyPoint(value=Point(x=2, y=3), visits=5), "Atelier creates an instance of the framing module's generic record")
+        Check.require(Studio.latest(TallyListPoint(value=[Point(x=1, y=1), Point(x=2, y=3)], visits=2)) == TallyOptionalPoint(value=Point(x=2, y=3), visits=2), "Instances over a list and an optional of records cross from Python")
+        Check.require(Studio.latest(TallyListPoint(value=[], visits=0)).value is None, "An empty history has no latest point")
         Check.require(Studio.mats([Tone.BLACK, Tone.IVORY]) == (Mat(width=0, tone=Tone.BLACK), Mat(width=1, tone=Tone.IVORY)), "A list of an imported record crosses")
 
         class PythonHanger(Hanger):

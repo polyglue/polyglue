@@ -2,6 +2,7 @@
 #include <chrono>
 #include <map>
 #include <memory>
+#include <optional>
 #include <polyglue/cancellation-source.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
@@ -314,6 +315,14 @@ framing::Tally<int32_t> atelier::Studio::visit(framing::Tally<int32_t> score) {
 
 framing::Tally<atelier::Point> atelier::Studio::recount(framing::Tally<atelier::Point> tally) {
     return {tally.value, tally.visits + 1};
+}
+
+framing::Tally<std::optional<atelier::Point>> atelier::Studio::latest(framing::Tally<std::vector<atelier::Point>> history) {
+    if (history.value.empty()) {
+        return {std::nullopt, history.visits};
+    }
+
+    return {history.value.back(), history.visits};
 }
 
 std::vector<framing::Mat> atelier::Studio::mats(std::vector<framing::Tone> tones) {

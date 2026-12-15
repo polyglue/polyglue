@@ -318,6 +318,8 @@ interface Ledger +cpp {
     static visit(score: Tally<int32>): Tally<int32>;
     /// Counts one more visit of an amount, an instance the ledger creates from the rates module's generic record.
     static recount(tally: Tally<Amount>): Tally<Amount>;
+    /// Returns the last amount of a history with its visits, through instances over a list and an optional.
+    static latest(history: Tally<list<Amount>>): Tally<optional<Amount>>;
     static ask(source: RateSource, pair: string): int32;
     holder(): string;
     add(entry: Entry): int32;

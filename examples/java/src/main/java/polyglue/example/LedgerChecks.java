@@ -57,6 +57,8 @@ import polyglue.example.ledger.Seat;
 import polyglue.example.ledger.Sharing;
 import polyglue.example.ledger.Sorter;
 import polyglue.example.ledger.Statistics;
+import polyglue.example.ledger.TallyListPortion;
+import polyglue.example.ledger.TallyOptionalPortion;
 import polyglue.example.ledger.TallyPortion;
 import polyglue.example.ledger.Tier;
 import polyglue.example.ledger.Triage;
@@ -440,6 +442,9 @@ public final class LedgerChecks {
         check(kitchen.visit(new Score(80, 2)).equals(new Score(80, 3)), "A generic instance the pantry module owns keeps its specialize name in the importing module");
         TallyPortion recounted = kitchen.recount(new TallyPortion(cooked, 4));
         check(recounted.visits() == 5 && recounted.value().equals(cooked), "The ledger module creates an instance of the pantry module's generic record");
+        TallyOptionalPortion last = kitchen.latest(new TallyListPortion(List.of(cooked), 2));
+        check(last.visits() == 2 && cooked.equals(last.value()), "Instances over a list and an optional of records cross from Java");
+        check(kitchen.latest(new TallyListPortion(List.of(), 0)).value() == null, "An empty history has no latest portion");
     }
 
     private static void verifyReferences() {

@@ -47,6 +47,20 @@ static polyglue_status POLYGLUE_CALL recount(void* cookie, repository_tally_acco
     return submit(resultCookie, tally);
 }
 
+static polyglue_status POLYGLUE_CALL latest(void* cookie, repository_tally_list_account history, repository_users_latest_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    repository_tally_optional_account last = {{0}, history.visits};
+
+    if (history.value.count > 0) {
+        last.value.present = 1;
+        last.value.value = history.value.items[history.value.count - 1];
+    }
+
+    return submit(resultCookie, last);
+}
+
 static polyglue_status POLYGLUE_CALL clock_now(void* cookie, int64_t* result, polyglue_error_details** details) {
     (void)details;
 
@@ -81,7 +95,7 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 // A C caller of the repository module uses the domain module's separately generated types and interface.
 int main(void) {
-    static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates, visit, recount};
+    static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates, visit, recount, latest};
     static const dom_clock_table clockTable = {{POLYGLUE_ABI_VERSION, sizeof(dom_clock_table)}, clock_now};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token clockOwner = POLYGLUE_TOKEN_INIT;
@@ -107,6 +121,12 @@ int main(void) {
     repository_tally_account_owned recounted = {0};
     CHECK(repository_users_recount(users, tally, &recounted, NULL) == POLYGLUE_OK && recounted.visits == 5 && recounted.value.owner.id == 9 && recounted.value.role == DOM_ROLE_ADMIN);
     repository_tally_account_owned_clear(&recounted);
+
+    const repository_account history[] = {account, {account.owner, DOM_ROLE_MEMBER}};
+    const repository_tally_list_account listed = {{history, 2}, 3};
+    repository_tally_optional_account_owned last = {0};
+    CHECK(repository_users_latest(users, listed, &last, NULL) == POLYGLUE_OK && last.visits == 3 && last.value.present == 1 && last.value.value.role == DOM_ROLE_MEMBER);
+    repository_tally_optional_account_owned_clear(&last);
 
     polyglue_token returned = POLYGLUE_TOKEN_INIT;
     int64_t now = 0;

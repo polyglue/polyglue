@@ -25,4 +25,6 @@ interface Desk +cpp {
     visit(score: Count<int32>): Count<int32>;
     /// Counts one more loan, an instance this module creates from the shelf module's generic record.
     recount(loans: Count<Loan>): Count<Loan>;
+    /// Returns the last loan of a history with its visits, through instances over a list and an optional.
+    latest(history: Count<list<Loan>>): Count<optional<Loan>>;
 }

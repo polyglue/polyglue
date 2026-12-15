@@ -1,4 +1,4 @@
-import { Account, Accounts, PolyGlue, TallyAccount } from "./accounts/accounts.mjs";
+import { Account, Accounts, PolyGlue, TallyAccount, TallyListAccount, TallyOptionalAccount } from "./accounts/accounts.mjs";
 import { Clock, Role, Score, ServiceRegistry, TallyInt32, User } from "./domain/domain.mjs";
 
 // The accounts declarations use the domain types, and both modules reach the one app binary that PolyGlue loads.
@@ -10,10 +10,11 @@ export async function check(): Promise<number> {
     const clock: Clock = service.clock();
     const counted: TallyInt32 = service.visit(new Score(80, 2));
     const recounted: TallyAccount = service.recount(new TallyAccount(new Account(user, Role.Admin), 4));
+    const last: TallyOptionalAccount = service.latest(new TallyListAccount([new Account(user, Role.Admin)], 2));
     ServiceRegistry.set(Clock, { now: () => 1n });
 
     // @ts-expect-error An account needs a domain user.
     new Account("ann", Role.Member);
 
-    return Number(service.stamp({ now: () => 2n })) + role + counted.visits + recounted.visits;
+    return Number(service.stamp({ now: () => 2n })) + role + counted.visits + recounted.visits + last.visits;
 }

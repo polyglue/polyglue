@@ -482,6 +482,9 @@ public static class Program
         Expect.True(Ledger.Visit(new Score(80, 2)) == new Score(80, 3), "A generic instance the rates module owns keeps its specialize name in the importing module");
         TallyAmount recounted = Ledger.Recount(new TallyAmount(new Amount(120, "EUR"), 4));
         Expect.True(recounted.Visits == 5 && recounted.Value == new Amount(120, "EUR"), "The ledger creates an instance of the rates module's generic record");
+        TallyOptionalAmount last = Ledger.Latest(new TallyListAmount(new[] { new Amount(80, "BRL"), new Amount(120, "EUR") }, 2));
+        Expect.True(last.Visits == 2 && last.Value == new Amount(120, "EUR"), "Instances over a list and an optional of records cross from C#");
+        Expect.True(Ledger.Latest(new TallyListAmount(Array.Empty<Amount>(), 0)).Value is null, "An empty history has no latest amount");
         Expect.True(Ledger.Ask(new CSharpRateSource(), "USD/BRL") == 5400, "C++ calls a C# implementation of an imported interface");
     }
 

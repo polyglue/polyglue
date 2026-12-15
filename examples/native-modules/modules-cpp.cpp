@@ -3,8 +3,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -30,6 +32,7 @@ class Users final : public repository::Users {
     std::shared_ptr<app::domain::Clock> clock() override { return storedClock; }
     app::domain::Tally<int32_t> visit(app::domain::Tally<int32_t> score) override { return {score.value, score.visits + 1}; }
     app::domain::Tally<repository::Account> recount(app::domain::Tally<repository::Account> tally) override { return {tally.value, tally.visits + 1}; }
+    app::domain::Tally<std::optional<repository::Account>> latest(app::domain::Tally<std::vector<repository::Account>> history) override { return {history.value.empty() ? std::nullopt : std::optional<repository::Account>(history.value.back()), history.visits}; }
 
     // A stream of another module's record type ends at once.
     Updates updates() override {
@@ -62,6 +65,10 @@ int main() {
         // The repository module creates this instance from the domain module's generic record.
         const app::domain::Tally<repository::Account> recounted = users->recount({{user, app::domain::Role::Member}, 4});
         CHECK(recounted.visits == 5 && recounted.value.owner.name == "Bo");
+        // Instances over a list and an optional of records carry the elements through the C ABI.
+        const auto last = users->latest({{{user, app::domain::Role::Member}, {user, app::domain::Role::Admin}}, 2});
+        CHECK(last.visits == 2 && last.value.has_value() && last.value->role == app::domain::Role::Admin);
+        CHECK(!users->latest({{}, 0}).value.has_value());
         auto updates = users->updates().subscribe();
         updates.request(1);
         CHECK(!updates.next());

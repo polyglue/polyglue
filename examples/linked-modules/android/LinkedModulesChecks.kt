@@ -2,6 +2,8 @@ package polyglue.example
 
 import polyglue.example.kitchen.Kitchen
 import polyglue.example.kitchen.Portion
+import polyglue.example.kitchen.TallyListPortion
+import polyglue.example.kitchen.TallyOptionalPortion
 import polyglue.example.kitchen.TallyPortion
 import polyglue.example.pantry.Diet
 import polyglue.example.pantry.Item
@@ -42,5 +44,9 @@ internal object LinkedModulesChecks {
 
         // The kitchen module creates this instance from the pantry module's generic record.
         check(kitchen.recount(TallyPortion(cooked, 4)) == TallyPortion(cooked, 5))
+
+        // Instances over a list and an optional of records carry the elements both ways.
+        check(kitchen.latest(TallyListPortion(listOf(cooked), 2)) == TallyOptionalPortion(cooked, 2))
+        check(kitchen.latest(TallyListPortion(emptyList(), 0)) == TallyOptionalPortion(null, 0))
     }
 }

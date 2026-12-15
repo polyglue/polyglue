@@ -39,4 +39,12 @@ std::shared_ptr<::app::pantry::Scale> CppKitchen::scale() {
     return {tally.value, tally.visits + 1};
 }
 
+::app::pantry::Tally<std::optional<::app::kitchen::Portion>> CppKitchen::latest(::app::pantry::Tally<std::vector<::app::kitchen::Portion>> history) {
+    if (history.value.empty()) {
+        return {std::nullopt, history.visits};
+    }
+
+    return {history.value.back(), history.visits};
+}
+
 }  // namespace fixture

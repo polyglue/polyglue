@@ -4,7 +4,9 @@
 #include <app/accounts/accounts.hpp>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "cpp-clock.hpp"
 
@@ -36,6 +38,14 @@ class CppAccounts final : public Accounts {
 
     domain::Tally<Account> recount(domain::Tally<Account> tally) override {
         return {tally.value, tally.visits + 1};
+    }
+
+    domain::Tally<std::optional<Account>> latest(domain::Tally<std::vector<Account>> history) override {
+        if (history.value.empty()) {
+            return {std::nullopt, history.visits};
+        }
+
+        return {history.value.back(), history.visits};
     }
 
    private:

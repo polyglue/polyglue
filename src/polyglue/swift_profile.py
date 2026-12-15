@@ -255,7 +255,10 @@ def swift_argument_word(native_type: NativeType) -> str:
     if native_type.uuid:
         return "Uuid"
 
-    element = native_type.array_element or native_type.list_element
+    if native_type.optional_payload is not None:
+        return "Optional" + swift_argument_word(native_type.optional_payload)
+
+    element = native_type.array_element or native_type.list_element or native_type.record_element
 
     if element is not None:
         return swift_argument_word(element) + "List"

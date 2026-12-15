@@ -67,7 +67,7 @@ def test_python_bundle_holds_the_package_the_runtime_and_one_extension_source(tm
     assert "words[offset + 1 : offset + 1 + 4] = (polyglue_transfer_atelier_tool if transfer else polyglue_lend_atelier_tool)(value.tool, exchange)" in bindings
     assert "call = polyglue_async_call.AsyncCall(lambda words, values: polyglue_words.Words.decode_text(values[0]), token)" in bindings
     assert (
-        "from .bindings import Agenda, Aisle, Booking, Brush, Cabinet, Caption, Courier, Cupboard, Darkroom, DEFAULT_MOOD, Easel, Engraver, FRAMES, Gallery, Grip, GripEmpty, GripHeld, Gripper, GripRack, GripShelved, GripSpare, Guest, Inventory, Kiln, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Pegboard, Point, PointPage, Postman, Potter, Printer, Profile, Progress, Proof, Reservation, Retoucher, Rigger, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, STAMP, Steward, Store, Studio, TallyPoint, Tint, Tool, Toolbox, WELCOME"
+        "from .bindings import Agenda, Aisle, Booking, Brush, Cabinet, Caption, Courier, Cupboard, Darkroom, DEFAULT_MOOD, Easel, Engraver, FRAMES, Gallery, Grip, GripEmpty, GripHeld, Gripper, GripRack, GripShelved, GripSpare, Guest, Inventory, Kiln, LARGEST, MAX_CANVASES, Mood, NO_DISCOUNT, NO_SIZES, OPEN_ON_SUNDAY, Order, PagePoint, Pegboard, Point, PointPage, Postman, Potter, Printer, Profile, Progress, Proof, Reservation, Retoucher, Rigger, Ruler, SCALE, SeatError, Shape, ShapeCircle, ShapeEmpty, ShapeLabel, Sharing, Shelf, SIZES, STAMP, Steward, Store, Studio, TallyListPoint, TallyOptionalPoint, TallyPoint, Tint, Tool, Toolbox, WELCOME"
         in api
     )
 

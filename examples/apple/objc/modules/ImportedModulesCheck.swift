@@ -20,6 +20,8 @@ struct ImportedModulesCheck {
             precondition(counted.value == 80 && counted.visits == 3)
             let recounted = try kitchen.recount(TallyPortion(value: Portion.make(item: flour, measure: .Gram, diet: .Vegan, extras: [], configure: nil), visits: 4))
             precondition(recounted.visits == 5 && recounted.value.item.grams == 100)
+            let last = try kitchen.latest(TallyListPortion(value: [cooked], visits: 2))
+            precondition(last.visits == 2 && last.value?.item.grams == 200)
             print("Imported Swift linked modules passed")
         }
     }

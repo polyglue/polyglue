@@ -2,6 +2,7 @@
 #define POLYGLUE_EXAMPLE_CPP_KITCHEN_HPP
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -48,6 +49,14 @@ class CppKitchen final : public Kitchen {
 
     ::app::pantry::Tally<Portion> recount(::app::pantry::Tally<Portion> tally) override {
         return {tally.value, tally.visits + 1};
+    }
+
+    ::app::pantry::Tally<std::optional<Portion>> latest(::app::pantry::Tally<std::vector<Portion>> history) override {
+        if (history.value.empty()) {
+            return {std::nullopt, history.visits};
+        }
+
+        return {history.value.back(), history.visits};
     }
 };
 

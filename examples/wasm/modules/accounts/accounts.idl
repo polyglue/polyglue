@@ -16,4 +16,6 @@ interface Accounts +cpp {
     visit(score: Tally<int32>): Tally<int32>;
     /// Counts one more visit of an account, an instance this module creates from the domain module's generic record.
     recount(tally: Tally<Account>): Tally<Account>;
+    /// Returns the last account of a history with its visits, through instances over a list and an optional.
+    latest(history: Tally<list<Account>>): Tally<optional<Account>>;
 }

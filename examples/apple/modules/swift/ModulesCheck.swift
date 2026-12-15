@@ -30,6 +30,9 @@ struct ModulesCheck {
         expect(counted.value == 80 && counted.visits == 3, "A generic instance the domain module owns crosses through the repository module")
         let recounted = try users.recount(tally: TallyAccount(value: Account(owner: user, role: .member), visits: 4))
         expect(recounted.visits == 5 && recounted.value.owner.name == user.name, "The repository module creates an instance of the domain module's generic record")
+        let last = try users.latest(history: TallyAccountList(value: [Account(owner: user, role: .member), Account(owner: user, role: .admin)], visits: 2))
+        expect(last.visits == 2 && last.value?.role == .admin, "Instances over a list and an optional of records cross from Swift")
+        expect(try users.latest(history: TallyAccountList(value: [], visits: 0)).value == nil, "An empty history has no latest account")
         print("Swift modules passed")
     }
 }
