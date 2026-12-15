@@ -579,8 +579,9 @@ def instance_types(instances: list[GenericInstance], definitions: Mapping[tuple[
         declaration, scope = definitions[instance.definition]
         arguments = tuple(lower_type(argument, scope, types, prefix) for argument in instance.arguments)
 
-        if any(argument.buffer or argument.stream or argument.cancellation for argument in arguments):
-            raise unsupported("Generic arguments with buffers, streams or cancellation tokens are not implemented", instance.span)
+        # Analysis already keeps views and streams out of records, and a cancellation token is only a direct parameter.
+        if any(argument.buffer for argument in arguments):
+            raise unsupported("A DataRef generic argument is not implemented", instance.span)
 
         stem = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)[0]
         template = templates[instance.definition]
