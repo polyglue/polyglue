@@ -408,6 +408,7 @@ interface Breeder +java {
     endless(): Stream<int64>;
     visitors(): Stream<Visitor>;
     photos(): Stream<DataRef>;
+    snapshots(): Stream<Snapshot>;
 }
 
 /// The kennel is implemented in C++, and Java subscribes to its walks and names.
@@ -425,6 +426,9 @@ interface Kennel +cpp {
     photos(count: int32): Stream<DataRef>;
     nicknames(breeder: Breeder): string;
     photoSizes(breeder: Breeder): int64;
+    /// Streams snapshots whose photos the producer releases after each send, so each item holds its own photo.
+    snapshots(count: int32): Stream<Snapshot>;
+    snapshotLabels(breeder: Breeder): string;
 }
 
 /// A labeled photo that shares its bytes instead of copying them.

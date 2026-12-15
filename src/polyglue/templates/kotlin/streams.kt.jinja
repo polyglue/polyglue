@@ -22,12 +22,12 @@ internal object PolyGlueStreams {
     internal fun offer{{ loop.index0 }}(producer: kotlin.LongArray, item: {{ profile.type(element) }}): kotlin.Int {
         val words = kotlin.LongArray({{ width }})
         val bytes = {% if slots %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }}){% else %}null{% endif +%}
-{% if element.interface %}
-        // The item is lent for the offer, and the stream retains its own reference.
+{% if element.captures_tokens %}
+        // The item is lent for the offer, and the stream retains its own references and DataRef owners.
         val polyglueExchange = polyglue.support.PolyGlueExchange.caller()
 
         try {
-            {{ profile.encode(element, "item", "words", 0, "null", "1") }}
+            {{ profile.encode(element, "item", "words", 0, "bytes" if slots else "null", "1") }}
             return nativeOffer{{ loop.index0 }}(producer, words, bytes)
         } finally {
             polyglueExchange.release()

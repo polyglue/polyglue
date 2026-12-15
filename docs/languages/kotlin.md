@@ -847,7 +847,35 @@ An `async` operation that returns `Stream<T>` is a `suspend` function that retur
 val rounds = clinic.rounds(3).toList()
 ```
 
-A stream can also carry interface references and `PolyGlueData` buffers in both directions. Each item holds its own reference. An async operation that returns a stream is a `suspend` function that returns the `Flow`.
+A stream can also carry interface references and `PolyGlueData` buffers in both directions, directly or inside a record, an optional, a list, a map, a `Result` or a variant. Each item holds its own references. An async operation that returns a stream is a `suspend` function that returns the `Flow`.
+
+📄 **IDL · Stream Proofs in Both Directions**
+
+```idl
+interface Groomer +kotlin {
+    async proofs(count: int32): Stream<Proof>;
+}
+
+interface Clinic +cpp {
+    async prints(count: int32): Stream<Proof>;
+}
+```
+
+🤖 **Kotlin · Stream New Proofs to C++**
+
+```kotlin
+override suspend fun proofs(count: Int): Flow<Proof> = flow {
+    for (index in 0 until count) {
+        emit(Proof(PolyGlueData.copyOf(byteArrayOf(index.toByte(), 7)), "proof $index"))
+    }
+}
+```
+
+🤖 **Kotlin · Read the Proofs C++ Streams**
+
+```kotlin
+val prints = clinic.prints(2).toList()
+```
 
 ### Custom names
 
@@ -977,7 +1005,6 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Variant cases that hold callbacks
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
 - `WeakRef` and `private` declarations
-- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant
 
 ## Next steps
 

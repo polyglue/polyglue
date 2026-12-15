@@ -668,9 +668,28 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_PolyGlueStreams_nativ
 
     std::array<jlong, {{ width }}> output{};
     [[maybe_unused]] polyglue::jni::ByteArrays outputValues(env, bytes);
+{% set nested = element.captures_tokens and not element.interface and not element.data_ref %}
+{% if nested %}
+    // The event lends the references and DataRef owners its item holds, so an owned copy in the process runtime retains them, and its writer retains them again for Kotlin, which adopts them.
+    ::polyglue::abi::Token scope{};
+    const auto opened = static_cast<::polyglue::Status>(polyglue_runtime_context(&scope));
+
+    if (opened != ::polyglue::Status::Ok) {
+        return polyglue::jni::Values::statusWord(opened);
+    }
+
+    {{ element.owned_name | cpp_abi }} item{};
+    const auto copied = static_cast<::polyglue::Status>(polyglue_private_copy_{{ element.owned_name }}(scope, taken.value, &item));
+    const std::unique_ptr<{{ element.owned_name | cpp_abi }}, decltype(&{{ element.owned_name }}_clear)> ownedItem(&item, {{ element.owned_name }}_clear);
+
+    if (copied != ::polyglue::Status::Ok) {
+        return polyglue::jni::Values::statusWord(copied);
+    }
+
+{% endif %}
     // The event holds a view of its item until it is cleared, so text, bytes and lists are copied from views, and a reference or DataRef is retained for the reader.
     const auto write = [&]() noexcept -> ::polyglue::Status {
-{{ write_value(element, "taken.value", "output.data()", 0, "outputValues", retain=element.interface or element.data_ref) | trim | indent(8, first=true) }}
+{{ write_value(element, "item" if nested else "taken.value", "output.data()", 0, "outputValues", retain=element.interface or element.data_ref) | trim | indent(8, first=true) }}
         return ::polyglue::Status::Ok;
     };
     const auto written = write();

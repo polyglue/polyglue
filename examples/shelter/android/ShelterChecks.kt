@@ -82,6 +82,10 @@ internal object ShelterChecks {
         check(Setup.verifyGroomer() == 1 && KotlinGroomer.created.get() == 1)
         check(Setup.brushed() == "[brush 0][brush 1][brush 2]")
         check(Setup.tagged() == "bo,pup") { "C++ awaits a Kotlin async operation that takes a collar and returns dogs" }
+        check(Setup.proofed() == "[proof 0:07][proof 1:17]") { "C++ reads DataRef values inside the stream items of a Kotlin flow" }
+        // A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
+        KotlinGroomer.streamedPhotos.forEach { it.write(byteArrayOf(1, 2)) }
+        check(KotlinGroomer.streamedPhotos.size == 2 && KotlinGroomer.streamedPhotos.all { it.toByteArray().toList() == listOf<Byte>(1, 2) }) { "The glue keeps no owner of a DataRef a Kotlin flow streams inside a record" }
         check(Setup.mounted() == "dusk mounted:89" && KotlinGroomer.mountedPhotos.map { it.toByteArray().toList() } == listOf(listOf<Byte>(7), listOf<Byte>(8, 9))) { "An async Kotlin implementation receives DataRef values inside records and lists and returns one inside an optional record" }
         // A PolyGlueData is writable only while it is the sole owner of its bytes, so the write proves the glue released the owner the groomer transferred inside its result.
         val freshPrint = KotlinGroomer.freshPrint
@@ -372,6 +376,8 @@ internal object ShelterChecks {
         val last = clinic.leash(listOf(Collar(KotlinPup(), "red"), Collar(KotlinPup(), "blue")))
         check(last?.tag == "blue" && last.dog.name() == "pup") { "Dogs cross inside the list and optional of an async operation" }
         check(clinic.leash(emptyList()) == null)
+        val prints = clinic.prints(2).toList()
+        check(prints.map { it.caption } == listOf("print 0", "print 1") && prints.map { it.photo.toByteArray().toList() } == listOf(listOf<Byte>(0, 9), listOf<Byte>(1, 9))) { "Kotlin reads DataRef values inside the stream items of a C++ stream" }
         val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"))
         check(album.size == 2 && album[1].caption == "noon copy" && album.map { it.photo.toByteArray().toList() } == listOf(listOf<Byte>(4, 5, 6), listOf<Byte>(5, 6))) { "An async C++ operation takes and returns DataRef values inside records and lists" }
     }

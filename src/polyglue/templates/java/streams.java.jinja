@@ -27,8 +27,8 @@ final class PolyGlueStreams {
     static int offer{{ loop.index0 }}(long[] producer, {{ profile.boxed(element) }} item) {
         long[] words = new long[{{ width }}];
         byte[][] bytes = {% if profile.layout.byte_slots(element) %}new byte[{{ width }}][]{% else %}null{% endif %};
-{% if element.interface %}
-        // The item is lent for the offer, and the stream retains its own reference.
+{% if element.captures_tokens %}
+        // The item is lent for the offer, and the stream retains its own references and DataRef owners.
         polyglue.support.PolyGlueExchange polyglueExchange = polyglue.support.PolyGlueExchange.caller();
 
         try {

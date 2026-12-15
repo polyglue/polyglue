@@ -48,7 +48,7 @@ from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
 # The targets whose stream items hold interface references and DataRef values inside records, optionals, lists, maps, results and variants.
-NESTED_STREAM_TARGETS = {"c", "cpp"}
+NESTED_STREAM_TARGETS = {"c", "cpp", "java", "kotlin"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.

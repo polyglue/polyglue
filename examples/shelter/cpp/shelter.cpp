@@ -108,6 +108,26 @@ std::string app::shelter::Setup::tagged() {
     return names;
 }
 
+// Reads the proofs a Kotlin flow streams and names their captions and bytes, so DataRef values cross inside stream items from Kotlin.
+std::string app::shelter::Setup::proofed() {
+    auto proofs = polyglue::ServiceRegistry::get<Groomer>()->proofs(2).get().subscribe();
+    std::string proofed;
+
+    while (const auto proof = proofs.next()) {
+        proofed += "[" + proof->caption + ":";
+        // clang-format off
+        proof->photo.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                proofed += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        proofed += "]";
+    }
+
+    return proofed;
+}
+
 std::string app::shelter::Setup::brushed() {
     auto brushes = polyglue::ServiceRegistry::get<Groomer>()->brushes(3).get().subscribe();
     std::string brushed;

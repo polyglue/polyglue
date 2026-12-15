@@ -205,6 +205,38 @@ public Flow.Publisher<Walk> litter(int count) {
 }
 ```
 
+An item can also hold interface references and `PolyGlueData` buffers, directly or inside a record, an optional, a list, a map, a `Result` or a variant, in both directions. Each item holds its own references, so the publisher may drop its own after it publishes the item.
+
+📄 **IDL · Stream Snapshots in Both Directions**
+
+```idl
+interface Breeder +java {
+    snapshots(): Stream<Snapshot>;
+}
+
+interface Kennel +cpp {
+    snapshots(count: int32): Stream<Snapshot>;
+}
+```
+
+☕ **Java · Send Snapshots as a Stream**
+
+```java
+@Override
+public Flow.Publisher<Snapshot> snapshots() {
+    List<Snapshot> snapshots = List.of(new Snapshot("a", PolyGlueData.copyOf(new byte[] {1, 2})), new Snapshot("b", PolyGlueData.copyOf(new byte[] {3, 4, 5})));
+    return new CountingPublisher<>(snapshots.size(), index -> snapshots.get((int) index), null);
+}
+```
+
+☕ **Java · Read the Snapshots C++ Streams**
+
+```java
+Collector<Snapshot> snapshots = new Collector<Snapshot>(Integer.MAX_VALUE);
+kennel.snapshots(2).subscribe(snapshots);
+List<Snapshot> received = snapshots.await().items();
+```
+
 ### Receive Buffers
 
 A Java implementation receives buffers as `PolyGlueData`. A `DataView` or `MutableDataView` lives only for the call: read it with `toByteArray()` or change it with `write(bytes)` there, because any use after the call returns throws `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `PolyGlueData` it returns goes to C++ without a copy. A `DataRef` inside a record, an optional, a list, a map value or a `Result` follows the same rules in both directions, so the implementation may keep the one it receives. A Java lambda passed as a callback receives buffers the same way.
@@ -676,6 +708,5 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

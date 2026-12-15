@@ -5900,6 +5900,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: Kotlin passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `shelter` example passes a Kotlin groomer to C++, which awaits it and returns it.
 - **Progress:** 2026-12-14: Kotlin passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, and lists of dates, timestamps, durations, uuid values, sets and maps. The `shelter` example checks both on the desktop JVM.
 - **Progress:** 2026-12-15: Kotlin async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Groomer.mount` and `Clinic.album` in `examples/shelter` on the JVM with CheckJNI.
+- **Progress:** 2026-12-15: Kotlin stream items hold interface references and `DataRef` values inside records, optionals, lists, maps, results and variants in both directions, checked by `Groomer.proofs` and `Clinic.prints` in `examples/shelter` on the JVM with CheckJNI.
 
 #### Description
 
@@ -5941,6 +5942,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: Java passes a whole list of interface references as an argument or result in both call directions. The `java` example checks Java notifiers in a C++ list, C++ ledgers in a Java list and a Java implementation that receives and returns them.
 - **Progress:** 2026-12-14: Java passes `Result` values as parameters, record fields, list elements and optional payloads, and through async operations, in both call directions, and lists of dates, timestamps, durations, uuid values, sets and maps. The `java` example checks both on the desktop JVM.
 - **Progress:** 2026-12-15: Java async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Clock.mount` and `Bank.album` in `examples/java` on the JVM with CheckJNI.
+- **Progress:** 2026-12-15: Java stream items hold interface references and `DataRef` values inside records, optionals, lists, maps, results and variants in both directions, checked by `Breeder.snapshots` and `Kennel.snapshots` in `examples/java` on the JVM with CheckJNI.
 
 #### Description
 

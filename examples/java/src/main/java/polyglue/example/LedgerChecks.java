@@ -380,6 +380,10 @@ public final class LedgerChecks {
         check(breeder.stopped(), "Cancelling a stream cancels the Java publisher");
         check(kennel.nicknames(breeder).equals("ann,bo"), "C++ reads the Java references a Java publisher produces");
         check(kennel.photoSizes(breeder) == 5L, "C++ reads the shared buffers a Java publisher produces");
+        check(kennel.snapshotLabels(breeder).equals("a:12,b:345"), "C++ reads DataRef values inside the stream items of a Java publisher");
+        // A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
+        breeder.streamedPhotos().forEach(photo -> photo.write(new byte[] {7, 7}));
+        check(breeder.streamedPhotos().stream().allMatch(photo -> photo.toByteArray()[0] == 7 && photo.toByteArray()[1] == 7), "The glue keeps no owner of a DataRef a Java publisher streams inside a record");
 
         Collector<Resident> dogs = new Collector<Resident>(Integer.MAX_VALUE);
         kennel.dogs(2).subscribe(dogs);
@@ -388,6 +392,11 @@ public final class LedgerChecks {
         Collector<PolyGlueData> photos = new Collector<PolyGlueData>(Integer.MAX_VALUE);
         kennel.photos(3).subscribe(photos);
         check(photos.await().items().stream().map(photo -> photo.toByteArray().length).toList().equals(List.of(1, 2, 3)), "A stream of DataRef items shares each buffer");
+
+        Collector<Snapshot> snapshots = new Collector<Snapshot>(Integer.MAX_VALUE);
+        kennel.snapshots(2).subscribe(snapshots);
+        List<Snapshot> received = snapshots.await().items();
+        check(received.stream().map(Snapshot::label).toList().equals(List.of("print 0", "print 1")) && Arrays.equals(received.get(1).photo().toByteArray(), new byte[] {1, 9}), "Java reads DataRef values inside the stream items of a C++ stream");
     }
 
     // C++ reads and writes the bytes Java lends without a copy, keeps a shared reference, returns new storage and carries a DataRef inside a record.

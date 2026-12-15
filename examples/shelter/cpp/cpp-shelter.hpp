@@ -596,6 +596,7 @@ class CppShelter final : public Shelter {
 class CppClinic final : public Clinic::Provider {
    public:
     using Rounds = decltype(std::declval<Walker&>().names());
+    using Prints = decltype(std::declval<Groomer&>().proofs(0).get());
 
     CppClinic() noexcept {
         ++storedOpened;
@@ -674,6 +675,25 @@ class CppClinic final : public Clinic::Provider {
         workers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
                 if (producer.send("round " + std::to_string(index)) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        (void)completion.complete(std::move(source));
+    }
+
+    void prints(int32_t count, polyglue::Completion<Prints> completion) override {
+        auto [producer, source] = Prints::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                const std::vector<std::uint8_t> bytes{static_cast<std::uint8_t>(index), 9};
+                auto photo = polyglue::DataRef::copy(bytes);
+
+                if (producer.send(Proof{photo, "print " + std::to_string(index)}) != polyglue::Status::Ok) {
                     return;
                 }
             }

@@ -68,6 +68,18 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
         return listOf(collar.dog, KotlinPup())
     }
 
+    // Streams new proofs and keeps their photos, so the checks can write each one once C++ dropped every item.
+    override suspend fun proofs(count: Int): Flow<Proof> {
+        delay(1)
+        return flow {
+            for (index in 0 until count) {
+                val photo = PolyGlueData.copyOf(byteArrayOf(index.toByte(), 7))
+                streamedPhotos = streamedPhotos + photo
+                emit(Proof(photo, "proof $index"))
+            }
+        }
+    }
+
     override suspend fun brushes(count: Int): Flow<String> {
         delay(1)
         return flow {
@@ -92,6 +104,10 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
         // The shared photos the last mount kept.
         @Volatile
         var mountedPhotos: List<PolyGlueData> = emptyList()
+
+        // The photos the last proofs flow streamed.
+        @Volatile
+        var streamedPhotos: List<PolyGlueData> = emptyList()
 
         // The new photo the last mount returned, which only the groomer still owns once C++ drops the result.
         @Volatile

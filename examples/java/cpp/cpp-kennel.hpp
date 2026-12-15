@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <polyglue/data-ref.hpp>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -24,6 +25,7 @@ class CppKennel final : public Kennel {
     using Closures = decltype(std::declval<Kennel&>().closures());
     using Dogs = decltype(std::declval<Kennel&>().dogs(0));
     using Photos = decltype(std::declval<Kennel&>().photos(0));
+    using Snapshots = decltype(std::declval<Kennel&>().snapshots(0));
 
     CppKennel() = default;
     CppKennel(const CppKennel&) = delete;
@@ -128,6 +130,44 @@ class CppKennel final : public Kennel {
         }
 
         return nicknames;
+    }
+
+    // Each snapshot holds a photo the worker releases after sending it.
+    Snapshots snapshots(std::int32_t count) override {
+        auto [producer, source] = Snapshots::create(2);
+
+        storedWorkers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < count; ++index) {
+                const std::vector<std::uint8_t> bytes{static_cast<std::uint8_t>(index), 9};
+
+                if (producer.send(Snapshot{"print " + std::to_string(index), polyglue::DataRef::copy(bytes)}) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    // Names the labels and bytes of the snapshots a Java publisher produces.
+    std::string snapshotLabels(std::shared_ptr<Breeder> breeder) override {
+        auto subscription = breeder->snapshots().subscribe();
+        std::string labels;
+
+        while (const auto snapshot = subscription.next()) {
+            labels += (labels.empty() ? "" : ",") + snapshot->label + ":";
+            // clang-format off
+            snapshot->photo.read([&](std::span<const std::uint8_t> bytes) {
+                for (const auto byte : bytes) {
+                    labels += std::to_string(byte);
+                }
+            });
+            // clang-format on
+        }
+
+        return labels;
     }
 
     // Adds the sizes of the shared buffers a Java publisher produces.
