@@ -24,4 +24,6 @@ sh examples/flutter/login/check.sh "$PWD/build/flutter-login-android" android:em
 
 The mobile builds fetch and verify libcurl 8.23.0 and build it for the loopback HTTP fixture. On iOS, XCTest records the integration results in the build directory. [libcurl license](https://curl.se/docs/copyright.html)
 
+On macOS, Linux and Windows the script then runs a second entry point, [lib/restart_check.dart](lib/restart_check.dart), with `flutter run`. It sets a Dart `LoginService` in the slot, and [restart-check.py](restart-check.py) performs one full hot restart. The restart ends the isolate without `PolyGlue.close()`, so the new generation must find the slot already empty.
+
 The test uses fictional credentials. It holds the HTTP response while the form shows its pending state. It then checks a successful login, invalid credentials, an unavailable API and a transport failure. [Login IDL](../../login/login.idl) · [C++ provider](../../login/login-provider.cpp) · [Cross-layer calls](../../../docs/cross-layer-calls.md)

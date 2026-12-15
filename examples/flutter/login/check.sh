@@ -71,3 +71,10 @@ cd "$work/app"
 flutter pub get --enforce-lockfile
 flutter analyze
 run_flutter_test integration_test/login_test.dart
+
+# A hot restart ends the isolate without closing PolyGlue, so the restarted generation must find the login slot that the previous one set already cleared. flutter run restarts desktop apps, so the check runs there.
+case "$platform" in
+    macos | linux | windows)
+        uv run --project "$repo" --locked python "$example/restart-check.py" "$device"
+        ;;
+esac
