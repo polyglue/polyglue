@@ -1,6 +1,7 @@
 """Runs the restart entry with flutter run, performs one full hot restart and checks that the new generation found the login slot empty."""
 
 import json
+import shutil
 import subprocess
 import sys
 import threading
@@ -19,7 +20,13 @@ class RestartCheck:
         self.failure = ""
 
     def run(self) -> None:
-        command = ["flutter", "run", "--machine", "--debug", "--no-pub", "-d", self.device, "-t", "lib/restart_check.dart"]
+        # Windows starts flutter.bat only by its full path, which which() finds through PATHEXT.
+        flutter = shutil.which("flutter")
+
+        if flutter is None:
+            raise SystemExit("PolyGlue hot restart check needs flutter on PATH")
+
+        command = [flutter, "run", "--machine", "--debug", "--no-pub", "-d", self.device, "-t", "lib/restart_check.dart"]
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
         watchdog = threading.Timer(TIMEOUT_SECONDS, process.kill)
         watchdog.start()
