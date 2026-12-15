@@ -33,19 +33,19 @@ def test_dart_async_providers_queue_native_operations_for_the_isolate_event_loop
     assert "auto job = polyglue::dart::Job::create(0, completion, execution, 1, true, 2, true, finishCourierWarehouseFetch);" in bridge
     assert "return static_cast<const polyglue::dart::Provider*>(cookie)->enqueue(std::move(job));" in bridge
     assert "return courier_warehouse_fetch_fail(job.completion(), polyglue::dart::Job::terminal(status));" in bridge
-    assert "const auto completed = courier_warehouse_fetch_complete(job.completion(), value);" in bridge
+    assert "return courier_warehouse_fetch_complete(job.completion(), value);" in bridge
     assert "return courier_warehouse_rest_complete(job.completion());" in bridge
     assert "polyglue_dart_bind_courier_warehouse" in bridge
 
 
-def test_dart_async_providers_release_transferred_results_and_mark_tagged_results(tmp_path):
+def test_dart_async_providers_complete_by_adopting_transferred_results_and_mark_tagged_results(tmp_path):
     source = "interface Ticket +cpp { number(): int32; } interface Office +dart { async open(): Ticket; async check(): Result<int32, string>; async find(): optional<int32>; }"
     Compiler.from_file(project(tmp_path / "project", source)).generate("dart", tmp_path / "dart")
     adapter = (tmp_path / "dart/dart/lib/src/demo_office_adapter.dart").read_text(encoding="utf-8")
     bridge = (tmp_path / "dart/demo-dart.cpp").read_text(encoding="utf-8")
 
     assert "final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);\n                final value = await provider.open();\n                polyglueWriteTicket(polyglueExchange, value, output, 0);" in adapter
-    assert "const auto released = polyglue_provider_release(value);\n        return completed != ::polyglue::Status::Ok ? completed : released;" in bridge
+    assert "return polyglue_private_demo_office_open_complete_owned(job.completion(), value);" in bridge and "polyglue_provider_release(value)" not in bridge
     assert bridge.count("job->output()[0] = 2;") == 2
 
 

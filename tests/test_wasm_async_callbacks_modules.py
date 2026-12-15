@@ -63,7 +63,7 @@ def test_wasm_async_operations_lend_and_hand_over_interface_references(tmp_path)
 
     assert "}, (output, outputValues) => polyglueReadLabel(polyglueExchange, output, 0), polyglueExchange.lent);" in js
     assert "polyglueWriteLabel(polyglueExchange, value)" in js
-    assert "polyglue::detail::WordReferences::release(" in cpp
+    assert "(void)polyglue_private_labels_store_wrap_complete_owned(completion, value);" in cpp
 
 
 def test_wasm_callbacks_are_functions_with_their_declared_lifetimes(tmp_path):

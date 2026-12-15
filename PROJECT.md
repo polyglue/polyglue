@@ -2956,6 +2956,7 @@ An accepted operation has exactly one caller-visible terminal outcome: success, 
 - **Reentrancy.** No core lock is held across conversion, entry or enqueue. User converters, schedulers and destructors are treated as reentrant.
 - **Inline completion.** Completion state is initialized and start resources retained before provider entry. An accepted call returns its operation owner even when already terminal.
 - **Late results.** Late or duplicate completions are consumed and released without calling the consumer.
+- **Transferred results.** A managed implementation transfers new owners for the references and `DataRef` values in its result, and the completion adopts them instead of retaining others. Nothing else holds them when the caller resumes, so a `DataRef` the implementation kept is writable again at once.
 
 | Host | Capture point |
 | --- | --- |

@@ -300,7 +300,7 @@ def test_kotlin_async_operations_pass_interface_references(tmp_path):
     assert "val polyglueExchange = polyglue.support.PolyGlueExchange.caller()" in desk
     assert "Binding_nativeFinish" not in glue.split("DeskBinding_nativeStart")[0].split("RelayBinding")[0]
     assert "const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value, &retained));" in glue
-    assert "Completing retains the result for the caller" in glue
+    assert "(void)polyglue_private_greetings_relay_pass_complete_owned(completion, value);" in glue
 
 
 SHARED_NESTED = """

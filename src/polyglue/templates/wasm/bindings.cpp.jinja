@@ -1,4 +1,4 @@
-{% from "tagged-word-codecs.cpp.jinja" import codec, keyed_codec, read_value, record_list_codec, release_decoded, release_value, write_value %}
+{% from "tagged-word-codecs.cpp.jinja" import codec, keyed_codec, read_value, record_list_codec, write_value %}
 {% from "native-word-operations.cpp.jinja" import call_native, provide, decode_arguments %}
 {% macro base_table(owner, chain) %}{ {::polyglue::abi::abiVersion, sizeof({{ chain[0].c_name }}_table)}, {% if chain | length > 1 %}{{ base_table(owner, chain[1:]) }}, {% endif %}{% for operation in chain[0].operations %}{{ profile.provide_name(owner, operation) }}{% if not loop.last %}, {% endif %}{% endfor %} }{% endmacro %}
 {% macro consume(operation, receiver) %}
@@ -215,21 +215,15 @@ extern "C" EMSCRIPTEN_KEEPALIVE void polyglue_wasm_finish_{{ operation.function 
             return ::polyglue::Status::Ok;
         }();
 
-        // Completing checks and copies the value itself and fails the operation when it cannot, so a decoded value never fails twice.
+        // Completing checks and copies the value itself and fails the operation when it cannot, so a decoded value never fails twice. It adopts the owners JavaScript transferred, so nothing else still holds them when the caller resumes.
         if (decoded == ::polyglue::Status::Ok) {
+{% if operation.result.captures_tokens and not operation.result.stream %}
+            (void)polyglue_private_{{ operation.async_prefix }}_complete_owned(completion, value);
+{% else %}
             (void){{ operation.async_prefix }}_complete(completion, value);
-        }
-{% if operation.result.interface or operation.result.data_ref %}
-
-        // Completing retains the result for the caller, so the owner JavaScript transferred is released here.
-{{ release_value(operation.result, "output.data()", 0, jni=false) | trim | indent(8, first=true) }}
-{% elif operation.result.captures_tokens %}
-
-        // Completing retains the references and shared bytes in the result for the caller, so the owners JavaScript transferred are released here.
-        if (decoded == ::polyglue::Status::Ok) {
-{{ release_decoded(operation.result, "value", jni=false) | trim | indent(12, first=true) }}
-        }
 {% endif %}
+        }
+
         return decoded;
 {% else %}
         (void)result;

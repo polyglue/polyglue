@@ -69,3 +69,50 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
 
     return status;
 }
+{% if not operation.result.stream and (operation.result.interface or operation.result.data_ref or operation.result.captures_tokens) %}
+
+/* Completes with a result whose references a managed implementation transferred. The payload adopts them instead of retaining others, so nothing else still holds them when the caller resumes, and every failure releases them. */
+static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_complete_owned(polyglue_token completion, {{ operation.result.c_name }} result) {
+    uint64_t size = 0;
+    polyglue_status status = {{ check(operation.result, "result", "&size") }};
+
+    if (status == POLYGLUE_OK && size > SIZE_MAX - sizeof(result)) {
+        status = POLYGLUE_RESOURCE_EXHAUSTED;
+    }
+
+    {{ operation.result.c_name }} *data = status == POLYGLUE_OK ? ({{ operation.result.c_name }} *)malloc(sizeof(*data) + (size_t)size) : NULL;
+
+    if (status == POLYGLUE_OK && !data) {
+        status = POLYGLUE_RESOURCE_EXHAUSTED;
+    }
+
+    if (status != POLYGLUE_OK) {
+{% if operation.result.interface or operation.result.data_ref %}
+        {{ release(operation.result) }}(&result);
+{% else %}
+        uint64_t remaining = UINT64_MAX;
+        polyglue_private_drop_{{ operation.result.c_name }}(&result, &remaining);
+{% endif %}
+        const polyglue_status failure = status == POLYGLUE_INVALID_ARGUMENT ? POLYGLUE_INVALID_DESCRIPTOR : status;
+        status = {{ operation.async_prefix }}_fail(completion, failure);
+        return status == POLYGLUE_OK ? failure : status;
+    }
+
+{% if operation.result.interface or operation.result.data_ref %}
+    *data = result;
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
+{% else %}
+    uint8_t *cursor = (uint8_t *)(data + 1);
+    *data = {{ capture(operation.result, "result", "&cursor") }};
+    polyglue_async_payload payload = {data, {{ operation.async_prefix }}_held_destroy};
+{% endif %}
+    status = polyglue_async_complete(completion, {{ operation.async_prefix }}_contract(), POLYGLUE_OK, &payload);
+
+    /* A completion that the runtime did not accept still releases what the payload owns. */
+    if (payload.data) {
+        payload.destroy(payload.data);
+    }
+
+    return status;
+}
+{% endif %}

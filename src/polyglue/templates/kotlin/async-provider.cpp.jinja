@@ -37,20 +37,20 @@ static void finish_{{ provided_suffix }}([[maybe_unused]] JNIEnv* env, ::polyglu
     };
     const auto valid = validate();
 
-    if (valid == ::polyglue::Status::Ok) {
-        (void){{ operation.async_prefix }}_complete(completion{% if output_width %}, value{% endif %});
-    } else {
+    if (valid != ::polyglue::Status::Ok) {
         (void){{ operation.async_prefix }}_fail(completion, valid);
-    }
 {% if operation.result.interface or operation.result.data_ref %}
 
-    // Completing retains the result for the caller, so the owner token the JVM implementation transferred is released here.
-{{ release_value(operation.result, "output.data()", 0) | trim | indent(4, first=true) }}
-{% elif operation.result.captures_tokens %}
-
-    // Completing retains the references and shared bytes in the result for the caller, so the owner tokens the JVM implementation transferred are released here.
-    if (valid == ::polyglue::Status::Ok) {
-{{ release_decoded(operation.result, "value") | trim | indent(8, first=true) }}
+        // The owner token the JVM implementation transferred never reached the completion, so it is released here.
+{{ release_value(operation.result, "output.data()", 0) | trim | indent(8, first=true) }}
+{% endif %}
+        return;
     }
+
+{% if operation.result.captures_tokens and not operation.result.stream %}
+    // The completion adopts the owner tokens the JVM implementation transferred, so nothing else still holds them when the caller resumes.
+    (void)polyglue_private_{{ operation.async_prefix }}_complete_owned(completion, value);
+{% else %}
+    (void){{ operation.async_prefix }}_complete(completion{% if output_width %}, value{% endif %});
 {% endif %}
 }
