@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "progress-c.h"
+#include "receipt-cpp.hpp"
 #include "transfers.hpp"
 
 #define CHECK(condition)                                                                 \
@@ -117,6 +118,10 @@ class Downloader final : public transfers::Downloader::Provider {
         (void)completion.complete();
     }
 
+    bool audit(int64_t total, transfers::Inspect inspect) override { return inspect(std::make_shared<Receipt>(total)); }
+
+    int64_t settle(int64_t total, transfers::Issue issue) override { return issue(total)->total(); }
+
    private:
     transfers::Progress kept;
     transfers::Progress escaped;
@@ -154,6 +159,17 @@ class CallbackChecks {
         CHECK(downloader->fire(9) && !watched.expired());
         downloader->forget();
         CHECK(watched.expired());
+
+        // A callback receives a reference it may keep after the call, and returns one the implementation reads.
+        std::shared_ptr<transfers::Receipt> audited;
+        // clang-format off
+        CHECK(downloader->audit(5, [&audited](std::shared_ptr<transfers::Receipt> receipt) {
+            audited = std::move(receipt);
+            return audited->total() == 5;
+        }));
+        // clang-format on
+        CHECK(audited->total() == 5);
+        CHECK(downloader->settle(7, [](int64_t total) { return std::make_shared<Receipt>(total * 2); }) == 14);
 
         try {
             (void)downloader->run(1, nullptr);

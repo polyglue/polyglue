@@ -6,6 +6,9 @@ extern "C" inline polyglue_status POLYGLUE_CALL polyglue_bridge_{{ invoke.functi
 {% if invoke.result.captures_list %}
         ::polyglue::detail::ListValue listValues;
 {% endif %}
+{% if invoke.result.captures_providers %}
+        ::polyglue::detail::ProviderScope providers(::polyglue::detail::Runtime::context());
+{% endif %}
 {% if invoke.result.c_name != "void" %}
         const auto value = function({% for arg in invoke.arguments %}{{ from_c(arg.type, "arg" ~ loop.index) }}{% if not loop.last %}, {% endif %}{% endfor %});
 {% if invoke.result.owned_name %}
@@ -41,6 +44,9 @@ inline {{ qualified(invoke.result) }} Bridge<{{ callback.c_name }}_table>::call(
 {% endif %}
 {% if invoke.arguments | selectattr("type.captures_list") | list %}
     ::polyglue::detail::ListValue listValues;
+{% endif %}
+{% if invoke.arguments | selectattr("type.captures_providers") | list %}
+    ::polyglue::detail::ProviderScope providers(::polyglue::detail::Runtime::context());
 {% endif %}
     ::polyglue::abi::ErrorDetails* polyglueDetails = nullptr;
     const auto polyglueStatus = static_cast<::polyglue::Status>({{ invoke.function }}(owner{% for arg in invoke.arguments %}, {{ to_c(arg.type, "polyglueArg" ~ loop.index) }}{% endfor %}{% if invoke.result.c_name != "void" %}, &polyglueResult{% endif %}, &polyglueDetails));

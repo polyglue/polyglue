@@ -1163,6 +1163,34 @@ By default the callback is valid only during the call, and a later invocation fa
 
 An async operation takes callbacks too. Its `_start` retains each callback argument with `polyglue_provider_retain` and releases it when the execution ends, so the provider may invoke it from any thread until it completes. A retained callback stays valid as long as the provider holds its own reference. A one-shot callback crosses only synchronous operations, and generation fails for one in an async operation.
 
+A callback can take and return interface references. A reference it receives is lent for the invocation, so call `polyglue_provider_retain` to keep it. This code comes from [progress-c.c](../../examples/native-callbacks/progress-c.c).
+
+📄 **IDL · Describe a Receipt That a Callback Inspects**
+
+```idl
+interface Receipt {
+    total(): int64;
+}
+
+callback Inspect(receipt: Receipt): bool;
+
+interface Downloader {
+    audit(total: int64, inspect: Inspect): bool;
+}
+```
+
+🇨 **C · Read the Receipt the Downloader Lends**
+
+```c
+static polyglue_status POLYGLUE_CALL transfers_check_inspect(void* cookie, polyglue_token receipt, uint8_t* result, polyglue_error_details** details) {
+    (void)cookie;
+    int64_t total = 0;
+    const polyglue_status status = transfers_receipt_total(receipt, &total, details);
+    *result = status == POLYGLUE_OK && total == 4 ? 1 : 0;
+    return status;
+}
+```
+
 ### Streams
 
 An operation can return `Stream<T>`, a sequence of items that arrive over time. The provider creates the stream, returns the source and keeps the producer.
@@ -1392,7 +1420,7 @@ These IDL features are not generated for C. The generator stops with a diagnosti
 
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations fails with `NATIVE_UNSUPPORTED`.
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.
-- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback fail with `NATIVE_UNSUPPORTED`.
+- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes a callback fail with `NATIVE_UNSUPPORTED`.
 - Variant cases that hold callbacks fail with `NATIVE_UNSUPPORTED`. A case can hold a `DataRef`, and interfaces directly or inside a record, an optional, a list, a map, a nested list or a `Result`.
 
 Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, an async operation does not take a callback. The diagnostic names the file, the line and the reason.

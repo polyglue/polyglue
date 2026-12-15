@@ -10,6 +10,7 @@ static int cProgressCalls = 0;
 static polyglue_token callerAttachment = {0};
 static polyglue_token downloader = {0};
 static polyglue_token progress = {0};
+static polyglue_token inspect = {0};
 
 static uint8_t POLYGLUE_CALL transfers_check_is_current(void* cookie) {
     (void)cookie;
@@ -32,6 +33,15 @@ static polyglue_status POLYGLUE_CALL transfers_check_progress(void* cookie, int6
     return POLYGLUE_OK;
 }
 
+// Reads the total of the receipt the downloader lends for this call.
+static polyglue_status POLYGLUE_CALL transfers_check_inspect(void* cookie, polyglue_token receipt, uint8_t* result, polyglue_error_details** details) {
+    (void)cookie;
+    int64_t total = 0;
+    const polyglue_status status = transfers_receipt_total(receipt, &total, details);
+    *result = status == POLYGLUE_OK && total == 4 ? 1 : 0;
+    return status;
+}
+
 static void POLYGLUE_CALL transfers_check_destroy(void* cookie) {
     (void)cookie;
 }
@@ -39,6 +49,7 @@ static void POLYGLUE_CALL transfers_check_destroy(void* cookie) {
 int transfers_check_c_caller_open(void) {
     static const polyglue_executor caller = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_executor)}, NULL, transfers_check_is_current, transfers_check_reject, NULL};
     static const transfers_progress_table table = {{POLYGLUE_ABI_VERSION, sizeof(transfers_progress_table)}, transfers_check_progress};
+    static const transfers_inspect_table inspectTable = {{POLYGLUE_ABI_VERSION, sizeof(transfers_inspect_table)}, transfers_check_inspect};
     polyglue_token context = {0};
     ownerThread = 1;
     int failures = 0;
@@ -46,6 +57,7 @@ int transfers_check_c_caller_open(void) {
     failures += polyglue_context_attach(context, &caller, &callerAttachment) != POLYGLUE_OK;
     failures += polyglue_service_get(transfers_downloader_service_key(), &downloader) != POLYGLUE_OK;
     failures += transfers_progress_bind(callerAttachment, &table, NULL, transfers_check_destroy, &progress) != POLYGLUE_OK;
+    failures += transfers_inspect_bind(callerAttachment, &inspectTable, NULL, transfers_check_destroy, &inspect) != POLYGLUE_OK;
     return failures == 0 ? 0 : 1;
 }
 
@@ -55,6 +67,8 @@ int transfers_check_c_caller_run(void) {
     int failures = 0;
     failures += transfers_downloader_run(downloader, 3, progress, &done, NULL) != POLYGLUE_OK || done != 3 || cProgressCalls != 3;
     failures += transfers_downloader_elsewhere(downloader, progress, &status, NULL) != POLYGLUE_OK || status != POLYGLUE_WRONG_EXECUTOR || cProgressCalls != 3;
+    uint8_t audited = 0;
+    failures += transfers_downloader_audit(downloader, 4, inspect, &audited, NULL) != POLYGLUE_OK || audited != 1;
     return failures == 0 ? 0 : 1;
 }
 
@@ -67,6 +81,7 @@ int transfers_check_c_caller_run_without_progress(void) {
 int transfers_check_c_caller_close(void) {
     int failures = 0;
     failures += polyglue_provider_release(progress) != POLYGLUE_OK;
+    failures += polyglue_provider_release(inspect) != POLYGLUE_OK;
     failures += polyglue_provider_release(downloader) != POLYGLUE_OK;
     failures += polyglue_attachment_close(callerAttachment) != POLYGLUE_OK;
     failures += polyglue_attachment_release(callerAttachment) != POLYGLUE_OK;

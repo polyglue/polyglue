@@ -4448,7 +4448,7 @@ The Dart adapter keys its attachment by owner thread ID, which section 13 forbid
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** 2026-12-15: C and C++ async operations take scoped and retained callback arguments, which the start retains until execution ends, checked by `Downloader.count` and `Downloader.hold` in `examples/native-callbacks` under ASan, UBSan and TSan. Swift, Objective-C, Kotlin, Java, Python, C# and JS/TS async operations take them in both directions, checked by each target sample. Dart async callbacks need a design for native worker threads that call a Dart function, and one-shot callbacks in async operations and stored callbacks remain.
+- **Progress:** 2026-12-15: C and C++ async operations take scoped and retained callback arguments, which the start retains until execution ends, checked by `Downloader.count` and `Downloader.hold` in `examples/native-callbacks` under ASan, UBSan and TSan. Swift, Objective-C, Kotlin, Java, Python, C# and JS/TS async operations take them in both directions, checked by each target sample. Dart async callbacks need a design for native worker threads that call a Dart function, and one-shot callbacks in async operations and stored callbacks remain. C and C++ callbacks take and return interface references, checked by `Downloader.audit` and `Downloader.settle` in `examples/native-callbacks`.
 
 #### Description
 

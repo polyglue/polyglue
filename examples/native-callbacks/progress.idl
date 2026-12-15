@@ -2,6 +2,17 @@ callback Progress(done: int64, total: int64): bool;
 
 callback Label(value: string): string;
 
+/// A receipt that callbacks receive and return.
+interface Receipt {
+    total(): int64;
+}
+
+/// Inspects a receipt the downloader hands over.
+callback Inspect(receipt: Receipt): bool;
+
+/// Issues a receipt for a total.
+callback Issue(total: int64): Receipt;
+
 interface Downloader {
     run(size: int64, progress: Progress): int64;
     keep(@ownership("retained") progress: Progress): void;
@@ -15,4 +26,8 @@ interface Downloader {
     async count(size: int64, progress: Progress): int64;
     /// Keeps a progress callback past the async call that passed it.
     async hold(@ownership("retained") progress: Progress): void;
+    /// Hands a new receipt to the inspect callback.
+    audit(total: int64, inspect: Inspect): bool;
+    /// Asks the issue callback for a receipt and reads its total.
+    settle(total: int64, issue: Issue): int64;
 }

@@ -199,7 +199,7 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("async callback Done(): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; record Holder { done: Done; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; interface Service { make(): Done; }", "NATIVE_UNSUPPORTED"),
-        ("callback Done(service: Service): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
+        ("callback Inner(): void; callback Done(inner: Inner): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
         ('callback Done(): void; interface Service { run(@ownership("borrowed") done: Done): void; }', "ANNOTATION_ARGUMENTS"),
         ("callback Done(): void; interface Service { run(@ownership(1) done: Done): void; }", "ANNOTATION_ARGUMENTS"),
         ('callback Done(): void; interface Service { run(@thread("main") done: Done): void; }', "ANNOTATION_PLACEMENT"),
@@ -1603,6 +1603,19 @@ def test_async_operations_take_callbacks_except_on_dart(tmp_path):
 
     with pytest.raises(SemanticError, match="A one-shot callback crosses only synchronous operations"):
         Compiler.from_file(project(tmp_path / "once", 'callback Done(): void; interface Broker { async run(@ownership("one-shot") done: Done): void; }')).validate("cpp")
+
+
+def test_callbacks_take_and_return_interface_references_only_on_c_and_cpp(tmp_path):
+    source = "interface Receipt { total(): int64; } callback Inspect(receipt: Receipt): bool; callback Issue(total: int64): Receipt; interface Till { audit(inspect: Inspect): bool; settle(issue: Issue): int64; }"
+    output = tmp_path / "out"
+    Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
+    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+
+    # A callback lends the references it passes and returns through a provider scope, like an interface operation.
+    assert cpp.count("::polyglue::detail::ProviderScope providers(::polyglue::detail::Runtime::context());") >= 2
+
+    with pytest.raises(SemanticError, match="Callback signatures with interface references are generated for C and C"):
+        Compiler.from_file(project(tmp_path / "managed", source)).validate("kotlin")
 
 
 def test_async_values_hold_the_interface_references_inside_them_in_c_and_cpp(tmp_path):

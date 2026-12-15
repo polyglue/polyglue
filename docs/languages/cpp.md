@@ -746,6 +746,40 @@ const auto done = downloader->count(4, [](int64_t done, int64_t total) { return 
 
 This comes from [progress-cpp.cpp](../../examples/native-callbacks/progress-cpp.cpp).
 
+A callback can take and return interface references as `std::shared_ptr`. The function may keep a reference it receives after the call.
+
+📄 **IDL · Describe Callbacks That Pass Receipts**
+
+```idl
+interface Receipt {
+    total(): int64;
+}
+
+callback Inspect(receipt: Receipt): bool;
+
+callback Issue(total: int64): Receipt;
+
+interface Downloader {
+    audit(total: int64, inspect: Inspect): bool;
+    settle(total: int64, issue: Issue): int64;
+}
+```
+
+🟦 **C++ · Hand a Receipt to the Callback**
+
+```cpp
+bool audit(int64_t total, transfers::Inspect inspect) override { return inspect(std::make_shared<Receipt>(total)); }
+
+int64_t settle(int64_t total, transfers::Issue issue) override { return issue(total)->total(); }
+```
+
+🟦 **C++ · Inspect and Issue Receipts**
+
+```cpp
+const auto audited = downloader->audit(5, [](std::shared_ptr<transfers::Receipt> receipt) { return receipt->total() == 5; });
+const auto settled = downloader->settle(7, [](int64_t total) { return std::make_shared<Receipt>(total * 2); });
+```
+
 ### Streams
 
 📄 **IDL · Describe a Sensor That Streams Readings**
@@ -868,7 +902,7 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
 - Variant cases that hold callbacks
-- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
+- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes a callback
 
 ## Next steps
 
