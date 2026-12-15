@@ -102,6 +102,7 @@ interface Retoucher +swift {
     pin(photo: DataRef): void;
     print(size: int32): DataRef;
     async develop(photo: DataRef): DataRef;
+    async mount(proofs: list<Proof>): optional<Proof>;
     frame(proof: Proof): Proof;
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
     choose(photo: DataRef): Result<DataRef, string>;
@@ -142,6 +143,7 @@ interface Timeline +cpp {
     retouch(retoucher: Retoucher): string;
     tint(tint: Tint): string;
     develop(retoucher: Retoucher): string;
+    mountWith(retoucher: Retoucher): string;
     frame(retoucher: Retoucher, mount: Mount): string;
     collect(retoucher: Retoucher): string;
     bundle(proof: Proof, extra: optional<DataRef>): list<DataRef>;
@@ -157,6 +159,7 @@ interface Planner +cpp {
     async later(day: date, by: duration): Reply;
     async rank(verdict: Verdict, scores: list<Result<int32, Mood>>): list<Result<int32, Mood>>;
     async develop(photo: DataRef): DataRef;
+    async album(proof: Proof): list<Proof>;
     /// Seats the first guest of a group with a pass, so guests cross inside async values.
     async seat(group: list<Guest>, pass: Pass): Entry;
 }

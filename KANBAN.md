@@ -5763,6 +5763,7 @@ The owner reviewed `docs/idl-feature-guide.md` on 2026-12-01. The separate "Impl
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: C async operations pass `DataRef` values inside records, optionals, lists and variants: the start retains every owner in place until execution ends, and a completed value holds its own until it is taken, checked by `Loader.keep` and `Loader.stack` in `examples/native-data-values`.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists, checked by `Lead.Board` and `Lead.Tiers` in `examples/native-async-references` under ASan and UBSan. Every other target holds them too. A `Result` case crosses too, checked by `Lead.Pick` with an agent and a gap. A `DataRef` case crosses directly, in a list and in a record, checked by `Shelf` in `examples/native-data-values`.
 - **Progress:** 2026-12-15: C async operations pass interface references inside lists, records, optionals, maps, results and variants: the start retains every reference in place until execution ends, and a completed value holds its own until it is taken, checked by `Crew` in `examples/native-async-references` under the sanitizers.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
@@ -5789,6 +5790,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: C++ async operations pass `DataRef` values inside records, optionals, lists and variants: the start retains every owner in place until execution ends, and a completed value holds its own until it is taken, checked by `Loader.keep` and `Loader.stack` in `examples/native-data-values`.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists, checked by `Lead.Board` and `Lead.Tiers` in `examples/native-async-references` under ASan and UBSan. Every other target holds them too. A `Result` case crosses too, checked by `Lead.Pick` with an agent and a gap. A `DataRef` case crosses directly, in a list and in a record, checked by `Shelf` in `examples/native-data-values`.
 - **Progress:** 2026-12-15: C++ async operations pass interface references inside lists, records, optionals, maps, results and variants: the start retains every reference in place until execution ends, and a completed value holds its own until it is taken, checked by `Crew` in `examples/native-async-references` under the sanitizers.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
@@ -5815,6 +5817,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Swift async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Retoucher.mount` and `Planner.album` in `examples/apple/timeline`.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Entry.Board` and `Entry.Tiers` in `examples/apple/timeline`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
 - **Progress:** 2026-12-15: Swift async operations pass interfaces inside lists, records, optionals and variants in both directions, checked by `Planner.seat` and a Swift `Attendee.greet` that C++ awaits in `examples/apple/timeline`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
@@ -5849,6 +5852,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Objective-C async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Retoucher.mount` and `Timeline.album` in `examples/apple/objc/timeline`.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Admission.Board` and `Admission.Tiers` in `examples/apple/objc/timeline`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
 - **Progress:** 2026-12-15: Objective-C async operations pass interfaces inside lists, records and optionals in both directions, checked by `Timeline.seat` and an Objective-C `Retoucher.greet` that C++ awaits in `examples/apple/objc/timeline`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.

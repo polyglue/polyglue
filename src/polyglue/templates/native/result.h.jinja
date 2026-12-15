@@ -103,10 +103,10 @@ static inline {{ result.c_name }} polyglue_private_capture_{{ result.c_name }}({
 
     return value;
 }
-{% if result.captures_providers and plan.has_async %}
+{% if result.captures_tokens and plan.has_async %}
 {% set holds %}
 {% for label, type in branches %}
-{% if type.captures_providers %}
+{% if type.captures_tokens %}
     if (value->tag == {{ loop.index0 }}) {
 {{ hold(type, "&value->payload." ~ label) | trim | indent(8, first=true) }}
     }
@@ -115,7 +115,7 @@ static inline {{ result.c_name }} polyglue_private_capture_{{ result.c_name }}({
 {% endset %}
 {% set drops %}
 {% for label, type in branches %}
-{% if type.captures_providers %}
+{% if type.captures_tokens %}
     if (value->tag == {{ loop.index0 }}) {
 {{ drop(type, "&value->payload." ~ label) | trim | indent(8, first=true) }}
     }

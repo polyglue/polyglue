@@ -13,13 +13,13 @@
 {% macro copy(type, scope, input, output) -%}
 {% if type.weak_target %}polyglue_weak_retain({{ input }}, &{{ output }}){% elif type.buffer == "reference" %}polyglue_data_retain({{ input }}, &{{ output }}){% elif type.stream %}polyglue_stream_adopt({{ input }}, &{{ output }}){% elif type.interface %}polyglue_provider_retain({{ input }}, &{{ output }}){% elif type.array_element %}polyglue_array_copy({{ scope }}, {{ type.value_kind }}, polyglue_private_view_{{ type.c_name }}({{ input }}), &{{ output }}){% elif type.list_element %}polyglue_list_copy({{ scope }}, {{ type.value_kind }}, polyglue_private_view_{{ type.c_name }}({{ input }}), &{{ output }}){% elif type.value_kind %}polyglue_value_copy({{ scope }}, {{ type.value_kind }}, {{ input }}, &{{ output }}){% else %}polyglue_private_copy_{{ type.owned_name }}({{ scope }}, {{ input }}, &{{ output }}){% endif %}
 {%- endmacro %}
-{# An async operation keeps a captured value past the call, so it retains every interface reference the value names in place and releases them in the same order. #}
+{# An async operation keeps a captured value past the call, so it retains every interface reference and DataRef owner the value names in place and releases them in the same order. #}
 {% macro hold(type, pointer) -%}
-{% if type.interface %}
+{% if type.interface or type.data_ref %}
 {
     polyglue_token *owner = {{ pointer }};
     polyglue_token fresh = {{ plan.guard }}_ZERO;
-    const polyglue_status status = polyglue_provider_retain(*owner, &fresh);
+    const polyglue_status status = {{ "polyglue_data_retain" if type.data_ref else "polyglue_provider_retain" }}(*owner, &fresh);
 
     if (status != POLYGLUE_OK) {
         return status;
@@ -39,12 +39,12 @@
 {% endif %}
 {%- endmacro %}
 {% macro drop(type, pointer) -%}
-{% if type.interface %}
+{% if type.interface or type.data_ref %}
 if (*remaining == 0) {
     return;
 }
 
-polyglue_provider_clear({{ pointer }});
+{{ "polyglue_data_clear" if type.data_ref else "polyglue_provider_clear" }}({{ pointer }});
 --*remaining;
 {% else %}
 polyglue_private_drop_{{ type.c_name }}({{ pointer }}, remaining);
@@ -55,14 +55,14 @@ static inline polyglue_status polyglue_private_hold_{{ type.c_name }}({{ type.c_
 static inline void polyglue_private_drop_{{ type.c_name }}({{ type.c_name }} *value, uint64_t *remaining);
 {%- endmacro %}
 {% macro hold_functions(type, holds, drops) -%}
-/* Retains in place every interface reference the captured value names and counts them, so a failure releases exactly the ones it retained. */
+/* Retains in place every interface reference and DataRef owner the captured value names and counts them, so a failure releases exactly the ones it retained. */
 static inline polyglue_status polyglue_private_hold_{{ type.c_name }}({{ type.c_name }} *value, uint64_t *held) {
 {{ holds }}
 
     return POLYGLUE_OK;
 }
 
-/* Releases at most remaining interface references of the captured value, in the order they were retained. */
+/* Releases at most remaining interface references and DataRef owners of the captured value, in the order they were retained. */
 static inline void polyglue_private_drop_{{ type.c_name }}({{ type.c_name }} *value, uint64_t *remaining) {
 {{ drops }}
 }

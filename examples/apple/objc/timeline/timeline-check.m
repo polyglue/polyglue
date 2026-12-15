@@ -218,6 +218,7 @@ static void checkVerdicts(TimelineTimeline *timeline) {
 
     // An async Objective-C implementation keeps the DataRef C++ passes and completes with a new one.
     const uint8_t kept[] = {5, 6};
+    CHECK([[timeline mountWith:retoucher error:&error] isEqualToString:@"dusk mounted:89"]);
     CHECK([[timeline developWith:retoucher error:&error] isEqualToString:@"67"] && [[retoucher.developed bytesWithError:&error] isEqualToData:[NSData dataWithBytes:kept length:sizeof(kept)]]);
 
     // An async C++ operation takes and returns a DataRef. Its completion arrives on a global queue, so the check waits with a semaphore.
@@ -230,6 +231,18 @@ static void checkVerdicts(TimelineTimeline *timeline) {
         dispatch_semaphore_signal(developedDone);
     }];
     CHECK(dispatch_semaphore_wait(developedDone, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0 && [developedBytes isEqualToData:[NSData dataWithBytes:developedFilm length:sizeof(developedFilm)]]);
+
+    // DataRef values cross inside the records and lists of an async operation in both directions.
+    const uint8_t noon[] = {4, 5, 6};
+    const uint8_t noonSlice[] = {5, 6};
+    dispatch_semaphore_t albumDone = dispatch_semaphore_create(0);
+    __block NSArray<TimelineProof *> *proofs = nil;
+    TimelineProof *noonProof = [[TimelineProof alloc] initWithPhoto:[PolyGlueObjcData dataWithBytesOfData:[NSData dataWithBytes:noon length:sizeof(noon)] error:&error] caption:@"noon"];
+    [timeline album:noonProof completion:^(NSArray<TimelineProof *> *_Nullable result, NSError *_Nullable albumError) {
+        proofs = albumError == nil ? result : nil;
+        dispatch_semaphore_signal(albumDone);
+    }];
+    CHECK(dispatch_semaphore_wait(albumDone, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0 && proofs.count == 2 && [proofs[1].caption isEqualToString:@"noon copy"] && [[proofs[0].photo bytesWithError:&error] isEqualToData:[NSData dataWithBytes:noon length:sizeof(noon)]] && [[proofs[1].photo bytesWithError:&error] isEqualToData:[NSData dataWithBytes:noonSlice length:sizeof(noonSlice)]]);
 
     // Hosts cross inside the list and optional of an async operation in both directions.
     dispatch_semaphore_t seatedDone = dispatch_semaphore_create(0);

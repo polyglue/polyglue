@@ -209,7 +209,7 @@ static inline polyglue_status polyglue_private_copy_{{ keyed.owned_name }}(polyg
 
     return POLYGLUE_OK;
 }
-{% if keyed.captures_providers and plan.has_async %}
+{% if keyed.captures_tokens and plan.has_async %}
 {% set holds %}
     for (uint64_t index = 0; index < value->count; ++index) {
         {{ item }} *entry = ({{ item }} *)&value->items[index];

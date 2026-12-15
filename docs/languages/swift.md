@@ -971,6 +971,34 @@ func develop(photo: PolyGlueData) async throws -> PolyGlueData {
 let photo = try await planner.develop(photo: try PolyGlueData.copy(Foundation.Data([1, 2, 3])))
 ```
 
+A `DataRef` also crosses inside the records, lists and optionals of an async operation. The operation keeps every one of them until it ends, so an implementation may keep them too.
+
+📄 **IDL · Mount Proofs Asynchronously**
+
+```idl
+interface Retoucher +swift {
+    async mount(proofs: list<Proof>): optional<Proof>;
+}
+
+interface Planner +cpp {
+    async album(proof: Proof): list<Proof>;
+}
+```
+
+🍎 **Swift · Mount the Proofs C++ Passes**
+
+```swift
+func mount(proofs: [Proof]) async throws -> Proof? {
+    proofs.last.map { Proof(photo: $0.photo, caption: $0.caption + " mounted") }
+}
+```
+
+🍎 **Swift · Build an Album in C++**
+
+```swift
+let album = try await planner.album(proof: Proof(photo: try PolyGlueData.copy(Foundation.Data([4, 5, 6])), caption: "noon"))
+```
+
 🍎 **Swift · Tint a Photo in a Closure**
 
 ```swift

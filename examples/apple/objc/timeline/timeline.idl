@@ -96,6 +96,7 @@ interface Timeline +cpp {
     retouch(retoucher: Retoucher): string;
     tint(tint: Tint): string;
     developWith(retoucher: Retoucher): string;
+    mountWith(retoucher: Retoucher): string;
     frame(retoucher: Retoucher, mount: Mount): string;
     collect(retoucher: Retoucher): string;
     bundlePhotos(proof: Proof, extra: optional<DataRef>): list<DataRef>;
@@ -103,6 +104,7 @@ interface Timeline +cpp {
     catalog(retoucher: Retoucher): string;
     albumOf(photo: DataRef): map<string, DataRef>;
     async develop(photo: DataRef): DataRef;
+    async album(proof: Proof): list<Proof>;
     /// Answers with the last pass, so hosts cross inside async values.
     async seat(passes: list<Pass>): optional<Pass>;
     greetWith(retoucher: Retoucher): string;
@@ -127,6 +129,7 @@ interface Retoucher +objc {
     pin(photo: DataRef): void;
     print(size: int32): DataRef;
     async develop(photo: DataRef): DataRef;
+    async mount(proofs: list<Proof>): optional<Proof>;
     frame(proof: Proof): Proof;
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
     choose(photo: DataRef): Result<DataRef, string>;

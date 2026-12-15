@@ -28,6 +28,12 @@ class CppPlanner final : public Planner::Provider {
         (void)completion.complete(std::move(scores));
     }
 
+    // Completes with the proof Swift passed and a copy that shares a slice of its photo, so DataRef values cross inside async values.
+    void album(Proof proof, polyglue::Completion<std::vector<Proof>> completion) override {
+        Proof copy{proof.photo.slice(1, proof.photo.size() - 1), proof.caption + " copy"};
+        (void)completion.complete(std::vector<Proof>{std::move(proof), std::move(copy)});
+    }
+
     // Completes with a slice of the photo Swift passed, which shares its bytes.
     void develop(polyglue::DataRef photo, polyglue::Completion<polyglue::DataRef> completion) override {
         (void)completion.complete(photo.slice(1, photo.size() - 1));

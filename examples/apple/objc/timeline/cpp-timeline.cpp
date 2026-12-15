@@ -335,6 +335,33 @@ std::string CppTimeline::developWith(std::shared_ptr<Retoucher> retoucher) {
     return result;
 }
 
+// Hands an Objective-C retoucher proofs that hold shared photos, awaits the proof it mounts and names its caption and bytes.
+std::string CppTimeline::mountWith(std::shared_ptr<Retoucher> retoucher) {
+    const std::vector<std::uint8_t> dawn{7};
+    const std::vector<std::uint8_t> dusk{8, 9};
+    const auto mounted = retoucher->mount({Proof{::polyglue::DataRef::copy(dawn), "dawn"}, Proof{::polyglue::DataRef::copy(dusk), "dusk"}}).get();
+
+    if (!mounted) {
+        return "none";
+    }
+
+    std::string result = mounted->caption + ":";
+    // clang-format off
+    mounted->photo.read([&](std::span<const std::uint8_t> bytes) {
+        for (const auto byte : bytes) {
+            result += std::to_string(byte);
+        }
+    });
+    // clang-format on
+    return result;
+}
+
+// Completes with the proof Objective-C passed and a copy that shares a slice of its photo, so DataRef values cross inside async values.
+void CppTimeline::album(Proof proof, ::polyglue::Completion<std::vector<Proof>> completion) {
+    Proof copy{proof.photo.slice(1, proof.photo.size() - 1), proof.caption + " copy"};
+    (void)completion.complete(std::vector<Proof>{std::move(proof), std::move(copy)});
+}
+
 // Completes with a slice of the photo Objective-C passed, which shares its bytes.
 void CppTimeline::develop(::polyglue::DataRef photo, ::polyglue::Completion<::polyglue::DataRef> completion) {
     (void)completion.complete(photo.slice(1, photo.size() - 1));

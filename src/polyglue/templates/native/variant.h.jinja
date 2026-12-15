@@ -118,16 +118,16 @@ static inline int polyglue_private_valid_{{ variant.type.c_name }}({{ variant.ty
     }
 }
 {% endif %}
-{% if variant.type.captures_providers and plan.has_async %}
+{% if variant.type.captures_tokens and plan.has_async %}
 {% set holds %}
-{% for case in variant.fields if case.type.captures_providers %}
+{% for case in variant.fields if case.type.captures_tokens %}
     if (value->tag == {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}) {
 {{ hold(case.type, "&value->payload." ~ case.c_member) | trim | indent(8, first=true) }}
     }
 {% endfor %}
 {% endset %}
 {% set drops %}
-{% for case in variant.fields if case.type.captures_providers %}
+{% for case in variant.fields if case.type.captures_tokens %}
     if (value->tag == {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}) {
 {{ drop(case.type, "&value->payload." ~ case.c_member) | trim | indent(8, first=true) }}
     }

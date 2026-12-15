@@ -73,6 +73,9 @@ struct TimelineCheck {
         let photo = try await planner.develop(photo: try PolyGlueData.copy(Foundation.Data([1, 2, 3])))
         let developedPhoto = try photo.bytes()
         precondition(developedPhoto == Foundation.Data([2, 3]), "An async C++ operation takes and returns a DataRef")
+        let album = try await planner.album(proof: Proof(photo: try PolyGlueData.copy(Foundation.Data([4, 5, 6])), caption: "noon"))
+        let albumBytes = try album.map { try $0.photo.bytes() }
+        precondition(album.count == 2 && album[1].caption == "noon copy" && albumBytes == [Foundation.Data([4, 5, 6]), Foundation.Data([5, 6])], "An async C++ operation takes and returns DataRef values inside records and lists")
 
         let usher = try timeline.invite(name: "Eva")
         let seatedEntry = try await planner.seat(group: [try timeline.invite(name: "Ivo"), usher], pass: Pass(guest: usher, seat: 4))
@@ -276,6 +279,8 @@ struct TimelineCheck {
         let developed = try timeline.develop(retoucher: retoucher)
         let kept = try retoucher.developed.withLock { try $0?.bytes() }
         precondition(developed == "67" && kept == Foundation.Data([5, 6]), "An async Swift implementation keeps the DataRef it receives and returns a new one")
+        let mounted = try timeline.mountWith(retoucher: retoucher)
+        precondition(mounted == "dusk mounted:89", "An async Swift implementation receives DataRef values inside records and lists and returns one inside an optional record")
 
         let negative = Mutex<PolyGlueData?>(nil)
         let tinted = try timeline.tint { photo, shade in

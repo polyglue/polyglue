@@ -97,8 +97,22 @@ class Loader final : public archive::Loader::Provider {
         pending.emplace(std::move(completion));
     }
 
+    // The loader keeps the page until it completes later, after the caller released its own owners.
+    void keep(archive::Page page, polyglue::Completion<archive::Page> completion) override {
+        kept.emplace(std::move(page));
+        keeping.emplace(std::move(completion));
+    }
+
+    // Answers at once with the last shelf, whose DataRef values the completed result holds until the caller takes it.
+    void stack(std::vector<archive::Shelf> shelves, polyglue::Completion<std::optional<archive::Shelf>> completion) override {
+        const auto top = shelves.empty() ? std::optional<archive::Shelf>{} : std::optional<archive::Shelf>{shelves.back()};
+        CHECK(completion.complete(top) == polyglue::Status::Ok);
+    }
+
     std::vector<polyglue::DataRef> held;
     std::optional<polyglue::Completion<uint64_t>> pending;
+    std::optional<archive::Page> kept;
+    std::optional<polyglue::Completion<archive::Page>> keeping;
 };
 
 }  // namespace archive::check
@@ -167,6 +181,21 @@ int main() {
         loader->pending.reset();
         loader->held.clear();
         CHECK(measured.get() == 6);
+
+        // Async values hold DataRef owners inside records, optionals, lists and variants until the operation ends.
+        auto keptPage = [&] {
+            auto first = polyglue::DataRef::copy(bytes);
+            return client->keep(archive::Page{first, {first.slice(1, 2)}});
+        }();
+        CHECK(loader->kept && loader->kept->cover && loader->kept->cover->size() == 4 && loader->kept->chunks.size() == 1 && loader->kept->chunks[0].size() == 2);
+        CHECK(loader->keeping->complete(std::move(*loader->kept)) == polyglue::Status::Ok);
+        loader->keeping.reset();
+        loader->kept.reset();
+        const auto page = keptPage.get();
+        CHECK(page.cover && page.cover->size() == 4 && page.chunks.size() == 1 && page.chunks[0].size() == 2);
+        const auto top = client->stack({archive::Shelf{archive::Shelf::Cover{polyglue::DataRef::copy(bytes)}}, archive::Shelf{archive::Shelf::Chunks{{polyglue::DataRef::copy(bytes)}}}}).get();
+        CHECK(top && std::get<archive::Shelf::Chunks>(top->value).value.size() == 1 && std::get<archive::Shelf::Chunks>(top->value).value[0].size() == 4);
+        CHECK(!client->stack({}).get());
     }
 
     stored = polyglue::DataRef();

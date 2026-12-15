@@ -843,7 +843,7 @@ A call that starts with an already cancelled token returns `POLYGLUE_CANCELLED` 
 
 ### Interfaces Inside Async Values
 
-An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant. The start retains every reference the value names, so you can release yours right after it returns. The provider can use them until its execution ends. The completed value holds its own references until you take it, and your copy is yours to clear. This code is based on [examples/native-async-references/agents-c.c](../../examples/native-async-references/agents-c.c).
+An async operation also takes and returns interfaces and `DataRef` values inside a list, a record, an optional, a map, a `Result` or a variant. The start retains every reference and `DataRef` owner the value names, so you can release yours right after it returns. The provider can use them until its execution ends. The completed value holds its own references until you take it, and your copy is yours to clear. This code is based on [examples/native-async-references/agents-c.c](../../examples/native-async-references/agents-c.c).
 
 📄 **IDL · Describe a Crew That Gathers Agents**
 

@@ -379,7 +379,7 @@ class DiskPhotoLoader final : public app::demo::PhotoLoader::Provider {
 
 ### Interfaces Inside Async Values
 
-An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant. The operation keeps every one of them alive until it ends, and the completed value keeps them until you take it, so neither side has to hold them. This code is based on [examples/native-async-references](../../examples/native-async-references).
+An async operation also takes and returns interfaces and `DataRef` values inside a list, a record, an optional, a map, a `Result` or a variant. The operation keeps every one of them alive until it ends, and the completed value keeps them until you take it, so neither side has to hold them. The `Loader.keep` operation in [examples/native-data-values](../../examples/native-data-values) passes a page of `DataRef` values this way. This code is based on [examples/native-async-references](../../examples/native-async-references).
 
 📄 **IDL · Describe a Crew That Gathers Agents**
 

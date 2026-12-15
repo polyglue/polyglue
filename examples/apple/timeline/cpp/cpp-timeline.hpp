@@ -192,6 +192,27 @@ class CppTimeline final : public Timeline {
         return result;
     }
 
+    // Hands a Swift retoucher proofs that hold shared photos, awaits the proof it mounts and names its caption and bytes.
+    std::string mountWith(std::shared_ptr<Retoucher> retoucher) override {
+        const std::vector<std::uint8_t> dawn{7};
+        const std::vector<std::uint8_t> dusk{8, 9};
+        const auto mounted = retoucher->mount({Proof{polyglue::DataRef::copy(dawn), "dawn"}, Proof{polyglue::DataRef::copy(dusk), "dusk"}}).get();
+        std::string result = mounted ? mounted->caption + ":" : "none";
+
+        if (!mounted) {
+            return result;
+        }
+
+        // clang-format off
+        mounted->photo.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                result += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        return result;
+    }
+
     // Hands a Swift retoucher and a Swift closure a proof that holds a shared photo, and reads the proofs they return, so a DataRef inside a record reaches Swift and comes back.
     std::string frame(std::shared_ptr<Retoucher> retoucher, Mount mount) override {
         const std::vector<std::uint8_t> photo{5, 6};

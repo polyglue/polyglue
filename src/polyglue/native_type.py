@@ -58,6 +58,11 @@ class NativeType:
     def data_ref(self) -> bool:
         return self.buffer == "reference"
 
+    # An async operation retains in place every interface reference and DataRef owner a value holds, so it keeps them alive past the call.
+    @property
+    def captures_tokens(self) -> bool:
+        return self.captures_providers or self.captures_buffers
+
     @property
     def record(self) -> bool:
         return len(self.identity) > 1 and not (self.nominal or self.interface or self.result_arguments or self.optional_payload or self.array_element or self.list_element or self.stream_element or self.record_element or self.set_key or self.weak_target)

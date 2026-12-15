@@ -166,4 +166,21 @@
     // clang-format on
 }
 
+// Keeps the shared photos of the proofs C++ passed after the operation ends, and answers on a global queue with the last proof mounted.
+- (void)mount:(NSArray<TimelineProof *> *)proofs completion:(void (^)(TimelineProof *_Nullable result, NSError *_Nullable error))completion {
+    NSMutableArray<PolyGlueObjcData *> *photos = [NSMutableArray array];
+
+    for (TimelineProof *proof in proofs) {
+        [photos addObject:proof.photo];
+    }
+
+    storedKept = [storedKept arrayByAddingObjectsFromArray:photos];
+    TimelineProof *last = proofs.lastObject;
+    // clang-format off
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        completion(last == nil ? nil : [[TimelineProof alloc] initWithPhoto:last.photo caption:[last.caption stringByAppendingString:@" mounted"]], nil);
+    });
+    // clang-format on
+}
+
 @end

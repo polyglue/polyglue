@@ -56,4 +56,10 @@ final class SwiftRetoucher: Retoucher, Sendable {
         developed.withLock { $0 = photo }
         return try PolyGlueData.copy(Foundation.Data(try photo.bytes().map { $0 + 1 }))
     }
+
+    // Keeps the shared photos of the proofs C++ passed after the operation ends, and answers with the last proof mounted.
+    func mount(proofs: [Proof]) async throws -> Proof? {
+        kept.withLock { $0.append(contentsOf: proofs.map(\.photo)) }
+        return proofs.last.map { Proof(photo: $0.photo, caption: $0.caption + " mounted") }
+    }
 }

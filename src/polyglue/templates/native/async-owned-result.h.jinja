@@ -40,7 +40,7 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
 
     *data = retained;
     polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
-{% elif operation.result.captures_providers %}
+{% elif operation.result.captures_tokens %}
     uint8_t *cursor = (uint8_t *)(data + 1);
     *data = {{ capture(operation.result, "result", "&cursor") }};
     uint64_t held = 0;

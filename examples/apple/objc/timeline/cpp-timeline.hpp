@@ -34,6 +34,7 @@ class CppTimeline final : public Timeline::Provider {
     std::string retouch(std::shared_ptr<Retoucher> retoucher) override;
     std::string tint(Tint tint) override;
     std::string developWith(std::shared_ptr<Retoucher> retoucher) override;
+    std::string mountWith(std::shared_ptr<Retoucher> retoucher) override;
     std::string frame(std::shared_ptr<Retoucher> retoucher, Mount mount) override;
     std::string collect(std::shared_ptr<Retoucher> retoucher) override;
     std::string catalog(std::shared_ptr<Retoucher> retoucher) override;
@@ -41,6 +42,7 @@ class CppTimeline final : public Timeline::Provider {
     std::vector<::polyglue::DataRef> bundlePhotos(Proof proof, std::optional<::polyglue::DataRef> extra) override;
     ::polyglue::Result<::polyglue::DataRef, std::string> choosePhoto(std::optional<::polyglue::DataRef> photo) override;
     void develop(::polyglue::DataRef photo, ::polyglue::Completion<::polyglue::DataRef> completion) override;
+    void album(Proof proof, ::polyglue::Completion<std::vector<Proof>> completion) override;
     void seat(std::vector<Pass> passes, ::polyglue::Completion<std::optional<Pass>> completion) override;
     std::string greetWith(std::shared_ptr<Retoucher> retoucher) override;
 };

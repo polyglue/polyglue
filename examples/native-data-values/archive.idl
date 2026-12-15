@@ -27,4 +27,6 @@ interface Archive {
 interface Loader {
     async fetch(size: int32): DataRef;
     async measure(data: DataRef, extra: DataRef): uint64;
+    async keep(page: Page): Page;
+    async stack(shelves: list<Shelf>): optional<Shelf>;
 }

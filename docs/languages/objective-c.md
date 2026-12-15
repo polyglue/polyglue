@@ -1353,6 +1353,39 @@ interface Retoucher +objc {
 }];
 ```
 
+A `DataRef` also crosses inside the records, lists and optionals of an async operation. The operation keeps every one of them until it ends, so an implementation may keep them too.
+
+📄 **IDL · Mount Proofs Asynchronously**
+
+```idl
+interface Retoucher +objc {
+    async mount(proofs: list<Proof>): optional<Proof>;
+}
+
+interface Timeline +cpp {
+    async album(proof: Proof): list<Proof>;
+}
+```
+
+🅾️ **Objective-C · Mount the Proofs C++ Passes**
+
+```objc
+- (void)mount:(NSArray<TimelineProof *> *)proofs completion:(void (^)(TimelineProof *_Nullable result, NSError *_Nullable error))completion {
+    TimelineProof *last = proofs.lastObject;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        completion(last == nil ? nil : [[TimelineProof alloc] initWithPhoto:last.photo caption:[last.caption stringByAppendingString:@" mounted"]], nil);
+    });
+}
+```
+
+🅾️ **Objective-C · Build an Album in C++**
+
+```objc
+[timeline album:proof completion:^(NSArray<TimelineProof *> *_Nullable proofs, NSError *_Nullable error) {
+    NSData *first = [proofs.firstObject.photo bytesWithError:nil];
+}];
+```
+
 🅾️ **Objective-C · Tint a Photo in a Block**
 
 ```objc

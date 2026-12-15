@@ -88,6 +88,33 @@ static polyglue_status POLYGLUE_CALL measure(void* cookie, polyglue_token comple
     return POLYGLUE_OK;
 }
 
+static polyglue_token keepCompletion = POLYGLUE_TOKEN_INIT;
+static polyglue_token keepExecution = POLYGLUE_TOKEN_INIT;
+static archive_page keptPage;
+
+/* The loader answers later, so the page it was given must keep its DataRef owners after the caller released them. */
+static polyglue_status POLYGLUE_CALL keep(void* cookie, polyglue_token completion, polyglue_token execution, archive_page page) {
+    (void)cookie;
+    keepCompletion = completion;
+    keepExecution = execution;
+    keptPage = page;
+    return POLYGLUE_OK;
+}
+
+static polyglue_status POLYGLUE_CALL stack(void* cookie, polyglue_token completion, polyglue_token execution, archive_list_shelf shelves) {
+    archive_optional_shelf top = {0, {ARCHIVE_SHELF_EMPTY, {0}}};
+    (void)cookie;
+
+    if (shelves.count > 0) {
+        top.present = 1;
+        top.value = shelves.items[shelves.count - 1];
+    }
+
+    CHECK(archive_loader_stack_complete(completion, top) == POLYGLUE_OK);
+    finish(completion, execution);
+    return POLYGLUE_OK;
+}
+
 static void POLYGLUE_CALL destroy(void* cookie) {
     (void)cookie;
 }
@@ -133,7 +160,7 @@ int main(void) {
     CHECK(archive_archive_shelve(owner, coverShelf, &shelved, NULL) == POLYGLUE_OK && shelved.tag == ARCHIVE_SHELF_COVER && polyglue_data_size(shelved.payload.cover, &shelvedSize) == POLYGLUE_OK && shelvedSize == 4);
     archive_shelf_owned_clear(&shelved);
 
-    static const archive_loader_table loaderTable = {{POLYGLUE_ABI_VERSION, sizeof(archive_loader_table)}, fetch, measure};
+    static const archive_loader_table loaderTable = {{POLYGLUE_ABI_VERSION, sizeof(archive_loader_table)}, fetch, measure, keep, stack};
     polyglue_token loader = POLYGLUE_TOKEN_INIT;
     polyglue_token operation = POLYGLUE_TOKEN_INIT;
     polyglue_token fetched = POLYGLUE_TOKEN_INIT;
@@ -148,6 +175,22 @@ int main(void) {
     CHECK(archive_loader_measure(context, loader, stored, stored, &operation2) == POLYGLUE_OK);
     CHECK(archive_loader_measure_take(operation2, &measured, NULL) == POLYGLUE_OK && measured == 8);
     CHECK(polyglue_async_operation_release(operation2) == POLYGLUE_OK);
+
+    /* The started operation retains the DataRef owners inside the page, so the caller releases its own before the loader answers. */
+    polyglue_token scratch = POLYGLUE_TOKEN_INIT;
+    CHECK(polyglue_data_retain(stored, &scratch) == POLYGLUE_OK);
+    const archive_page page = {{1, scratch}, {&scratch, 1}};
+    polyglue_token operation3 = POLYGLUE_TOKEN_INIT;
+    CHECK(archive_loader_keep(context, loader, page, &operation3) == POLYGLUE_OK);
+    polyglue_data_clear(&scratch);
+    uint64_t keptSize = 0;
+    CHECK(keptPage.cover.present == 1 && polyglue_data_size(keptPage.cover.value, &keptSize) == POLYGLUE_OK && keptSize == 4 && keptPage.chunks.count == 1);
+    CHECK(archive_loader_keep_complete(keepCompletion, keptPage) == POLYGLUE_OK);
+    finish(keepCompletion, keepExecution);
+    archive_page_owned keptOwned = {{0, 0, POLYGLUE_TOKEN_INIT}, {NULL, 0}};
+    CHECK(archive_loader_keep_take(operation3, &keptOwned, NULL) == POLYGLUE_OK && keptOwned.cover.present == 1 && keptOwned.chunks.count == 1);
+    archive_page_owned_clear(&keptOwned);
+    CHECK(polyglue_async_operation_release(operation3) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(loader) == POLYGLUE_OK);
 
     polyglue_data_copy_count(&after, NULL);

@@ -3,7 +3,7 @@
 {% for arg in operation.arguments if arg.type.cancellation %}
 {% set token.index = operation.arguments.index(arg) + 1 %}
 {% endfor %}
-{% set held = operation.arguments | selectattr("type.captures_providers") | rejectattr("type.interface") | list %}
+{% set held = operation.arguments | selectattr("type.captures_tokens") | rejectattr("type.interface") | rejectattr("type.data_ref") | list %}
 {% set retained = operation.arguments | selectattr("type.cancellation") | list + operation.arguments | selectattr("type.buffer", "eq", "reference") | list + operation.arguments | selectattr("type.interface") | list + held %}
 {% set owner_result = operation.result.buffer == "reference" or operation.result.interface or operation.result.stream %}
 {% macro unwind(previous_arguments) -%}
@@ -55,7 +55,7 @@ static inline void POLYGLUE_CALL {{ operation.async_prefix }}_arguments_destroy(
     free(arguments);
 }
 {% endif %}
-{% if operation.result.captures_providers and not operation.result.interface %}
+{% if operation.result.captures_tokens and not operation.result.interface and not operation.result.data_ref %}
 
 /* The completed payload owns the references its captured value names until it is destroyed, and delivery retains others for the caller. */
 static inline void POLYGLUE_CALL {{ operation.async_prefix }}_held_destroy(void *data) {
