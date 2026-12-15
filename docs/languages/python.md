@@ -595,12 +595,47 @@ async def main() -> None:
 
 The slot binds the object as a tea kettle, so the boiling it inherits reaches it and C++ casts it down with `TeaKettle::cast`. A C++ tea kettle returned as a kettle is a `TeaKettle` in Python. [check.py](../../examples/python/check.py) also checks a `Palette` that inherits the synchronous `Tool`.
 
+### Interfaces Inside Async Values
+
+An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. [check.py](../../examples/python/check.py) checks both directions.
+
+📄 **IDL · Describe a Gallery and a Courier That Pass Tools**
+
+```idl
+record Shelf {
+    label: string;
+    tool: Tool;
+    spare: optional<Brush>;
+}
+
+interface Gallery +cpp {
+    async rack(shelves: list<Shelf>): optional<Shelf>;
+}
+
+interface Courier +python {
+    async stock(shelf: Shelf): list<Tool>;
+}
+```
+
+🐍 **Python · Rack Two Shelves**
+
+```python
+shelf = await gallery.rack([Shelf(label="a", tool=pencil, spare=None), Shelf(label="b", tool=ruler, spare=None)])
+```
+
+🐍 **Python · Stock a Shelf With a Coroutine**
+
+```python
+class PythonCourier(Courier):
+    async def stock(self, shelf: Shelf) -> list[Tool]:
+        return [shelf.tool]
+```
+
 ## Not available yet
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Callbacks that return a stream.
-- Lists of interface references in async operations.
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.

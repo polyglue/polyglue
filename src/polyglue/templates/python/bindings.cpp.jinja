@@ -261,8 +261,37 @@ class Module {
 
     // Hands the result of a finished {{ operation.cpp_name }} to its Python consumer. A returned reference is retained for Python and released here when it never reaches Python.
     static ::polyglue::abi::Status {{ ("deliver_" ~ operation.function) | camel }}(polyglue::python::AsyncCall& call, ::polyglue::abi::Token operation, ::polyglue::abi::ErrorDetails** details) noexcept {
-        const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
+{% set nested = operation.result.captures_providers and not operation.result.interface %}
+        const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if nested %} scope{% endif %}{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
             auto& target = *static_cast<polyglue::python::AsyncCall*>(cookie);
+{% if nested %}
+            // The delivered value lends the references the operation holds, so an owned copy retains them, and its writer retains them again for Python, which adopts them.
+            {{ operation.result.owned_name | cpp_abi }} owned{};
+            const auto copied = static_cast<::polyglue::Status>(polyglue_private_copy_{{ operation.result.owned_name }}(scope, value, &owned));
+
+            if (copied != ::polyglue::Status::Ok) {
+                {{ operation.result.owned_name }}_clear(&owned);
+                return copied;
+            }
+
+            // clang-format off
+            const auto delivered = [&]() noexcept -> ::polyglue::Status {
+                std::array<std::uint64_t, {{ output_width }}> words{};
+{% if output_slots %}
+                const auto values = polyglue::detail::ByteValues::create({{ output_width }});
+
+                if (!values) {
+                    return ::polyglue::Status::ResourceExhausted;
+                }
+
+{% endif %}
+{{ write_value(operation.result, "owned", "words.data()", 0, "values.get()" if output_slots else "nullptr", owned=true, jni=false) | trim | indent(16, first=true) }}
+                return target.materialize(words, {{ "values.get()" if output_slots else "nullptr" }}, {{ output_width if output_slots else 0 }});
+            }();
+            // clang-format on
+            {{ operation.result.owned_name }}_clear(&owned);
+            return delivered;
+{% else %}
 {% if output_width %}
             std::array<std::uint64_t, {{ output_width }}> words{};
 {% endif %}
@@ -286,6 +315,7 @@ class Module {
 {% endif %}
 
             return delivered;
+{% endif %}
         };
 
         return polyglue_private_{{ operation.async_prefix }}_deliver(operation, materialize, &call, details);

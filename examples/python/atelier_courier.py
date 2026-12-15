@@ -1,6 +1,6 @@
 import asyncio
 
-from atelier.api import Courier, Tool
+from atelier.api import Courier, Shelf, Tool
 from atelier_pencil import PythonPencil
 from polyglue_support.cancellation_token import CancellationToken
 from polyglue_support.data import PolyGlueData
@@ -26,6 +26,11 @@ class PythonCourier(Courier):
 
     async def lend(self, name: str) -> Tool:
         return PythonPencil()
+
+    # Answers with the tool of the shelf and a Python pencil.
+    async def stock(self, shelf: Shelf) -> list[Tool]:
+        await asyncio.sleep(0)
+        return [shelf.tool, PythonPencil()]
 
     # Keeps the shared photo C++ passed after the coroutine ends, and answers with a new photo one brighter.
     async def develop(self, photo: PolyGlueData) -> PolyGlueData:

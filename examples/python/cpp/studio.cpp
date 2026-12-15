@@ -366,7 +366,8 @@ std::string atelier::Studio::hang(std::shared_ptr<framing::Hanger> hanger, std::
 std::string atelier::Studio::send(std::string parcel) {
     const auto courier = polyglue::ServiceRegistry::get<Courier>();
     const auto delivered = courier->deliver(std::move(parcel)).get();
-    return delivered + "," + courier->lend("chisel").get()->name();
+    const auto stocked = courier->stock(Shelf{"top", std::make_shared<CppRuler>(), std::nullopt}).get();
+    return delivered + "," + courier->lend("chisel").get()->name() + "," + stocked.front()->name() + "," + stocked.back()->name();
 }
 
 // Hands the Python courier a shared photo on a worker thread, awaits the shared photo its coroutine returns and reads it.

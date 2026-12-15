@@ -11,6 +11,7 @@
 #include <polyglue/status.hpp>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "cpp-ruler.hpp"
 
@@ -61,6 +62,10 @@ class CppGallery final : public Gallery::Provider {
         (void)title;
         const std::shared_ptr<Tool> ruler = std::make_shared<CppRuler>();
         (void)completion.complete(ruler);
+    }
+
+    void rack(std::vector<Shelf> shelves, polyglue::Completion<std::optional<Shelf>> completion) override {
+        (void)completion.complete(shelves.empty() ? std::optional<Shelf>() : std::optional<Shelf>(shelves.back()));
     }
 
     void refuse(std::int32_t code, polyglue::Completion<std::int32_t> completion) override {
