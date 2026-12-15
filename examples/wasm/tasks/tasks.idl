@@ -4,6 +4,12 @@ callback Progress(done: int32, total: int32): bool;
 /// A label callback turns a text into another one.
 callback Label(value: string): string;
 
+/// Counts the steps the progress callback it receives accepts.
+callback Survey(count: int32, progress: Progress): int32;
+
+/// Returns a label that adds a prefix.
+callback Brand(prefix: string): Label;
+
 /// A stamp that callbacks receive and return.
 interface Stamp +cpp +js {
     mark(): string;
@@ -105,6 +111,12 @@ interface PostOffice +cpp {
     maybe(count: int32, progress: optional<Progress>): int32;
     /// Passes a JavaScript tracer no label, then one that frames the text.
     relabeledWith(tracer: Tracer): string;
+    /// Hands the survey callback a progress callback that stops at the last step.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a label and names two texts with it.
+    brand(brand: Brand): string;
+    /// Has a JavaScript tracer call a C++ survey lambda and a C++ brand lambda.
+    surveyedWith(tracer: Tracer): string;
 }
 
 /// A tracer is implemented in JavaScript and calls the C++ progress callback of its async operation between awaits.
@@ -115,6 +127,10 @@ interface Tracer +js {
     tagger(prefix: string): Label;
     /// Names the text with an optional label callback, or keeps it as it is without one.
     relabel(text: string, label: optional<Label>): string;
+    /// Hands the survey callback a progress callback that accepts odd steps.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a label and names one text with it.
+    brand(brand: Brand): string;
 }
 
 /// A clock that JavaScript implements. The IDL names its class, so the generated code creates it the first time C++ calls its service.

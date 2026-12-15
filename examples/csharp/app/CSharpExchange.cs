@@ -118,6 +118,18 @@ public sealed class CSharpExchange : Exchange
         return caption is null ? title : caption(title);
     }
 
+    // Hands the C++ survey a C# progress delegate that accepts odd steps.
+    public int Survey(int count, Survey survey)
+    {
+        return survey(count, (done, total) => done % 2 == 1);
+    }
+
+    // Asks the C++ brand for a caption and captions one title with it.
+    public string Brand(Brand brand)
+    {
+        return brand("<")("x");
+    }
+
     // Asks the C++ function for a stamp and reads its mark.
     public string StampWith(Carve carve)
     {

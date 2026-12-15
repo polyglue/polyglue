@@ -43,6 +43,27 @@
     return YES;
 }
 
+// Hands the C++ survey a step block that multiplies by ten.
+- (BOOL)survey:(int32_t)arg1 survey:(TasksSurvey)arg2 result:(int32_t *)result error:(NSError *_Nullable *_Nullable)error {
+    TasksStep tens = ^BOOL(int32_t index, int32_t *value, NSError **failure) {
+      (void)failure;
+      *value = index * 10;
+      return YES;
+    };
+    return arg2(arg1, tens, result, error);
+}
+
+// Asks the C++ brand for a transform and applies it to one text.
+- (nullable NSString *)brand:(TasksBrand)arg1 error:(NSError *_Nullable *_Nullable)error {
+    TasksTransform transform = arg1(@"<", error);
+
+    if (transform == nil) {
+        return nil;
+    }
+
+    return transform(@"x", error);
+}
+
 // Returns a step block that C++ owns after this call.
 - (nullable TasksStep)stepper:(int32_t)arg1 error:(NSError *_Nullable *_Nullable)error {
     (void)error;

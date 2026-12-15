@@ -229,6 +229,31 @@ int32_t CppBakery::retastedWith(std::shared_ptr<objc_tasks::Taster> taster) {
     return taster->retaste(3, [](int32_t index) { return index * 2; });
 }
 
+int32_t CppBakery::survey(int32_t count, objc_tasks::Survey survey) {
+    return survey(count, [](int32_t index) { return index * 2; });
+}
+
+std::string CppBakery::brand(objc_tasks::Brand brand) {
+    const auto transform = brand("#");
+    return transform("a") + transform("b");
+}
+
+// An Objective-C taster calls a C++ survey lambda with an Objective-C step block, and a C++ brand lambda that returns a C++ transform.
+std::string CppBakery::surveyedWith(std::shared_ptr<objc_tasks::Taster> taster) {
+    // clang-format off
+    const auto summed = taster->survey(3, [](int32_t count, objc_tasks::Step step) {
+        int32_t total = 0;
+
+        for (int32_t index = 1; index <= count; ++index) {
+            total += step(index);
+        }
+
+        return total;
+    });
+    // clang-format on
+    return std::to_string(summed) + "," + taster->brand([](std::string prefix) { return [prefix](std::string text) { return prefix + text; }; });
+}
+
 int32_t CppBakery::serve() {
     return served(polyglue::ServiceRegistry::get<objc_tasks::Baker>());
 }

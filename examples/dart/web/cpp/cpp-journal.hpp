@@ -123,6 +123,32 @@ class CppJournal final : public Journal {
         return answered;
     }
 
+    int32_t round(int32_t rings, Round round) override {
+        return round(rings, [](int32_t ring) { return ring != 2; });
+    }
+
+    std::string tower(Tower tower) override {
+        const auto bell = tower(2);
+        return std::string(bell(1) ? "ring" : "quiet") + "," + (bell(2) ? "ring" : "quiet");
+    }
+
+    // A Dart ringer calls a C++ round lambda with a Dart bell, and a C++ tower lambda that returns a C++ bell.
+    std::string roundedBy(std::shared_ptr<Ringer> ringer) override {
+        // clang-format off
+        const auto answered = ringer->round(4, [](int32_t rings, Bell bell) {
+            int32_t count = 0;
+
+            for (int32_t ring = 1; ring <= rings; ++ring) {
+                count += bell(ring) ? 1 : 0;
+            }
+
+            return count;
+        });
+        // clang-format on
+        const auto bell = ringer->tower([](int32_t limit) { return [limit](int32_t ring) { return ring < limit; }; });
+        return std::to_string(answered) + "," + bell;
+    }
+
     // A Dart ringer takes an absent and a present optional bell.
     std::string listenedBy(std::shared_ptr<Ringer> ringer) override {
         return std::to_string(ringer->listen(4, std::nullopt)) + "," + std::to_string(ringer->listen(4, [](int32_t ring) { return ring % 2 == 0; }));

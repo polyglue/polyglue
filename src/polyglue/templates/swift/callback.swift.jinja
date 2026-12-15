@@ -31,7 +31,11 @@ package func polyglue_swift_{{ invoke.function }}(_ cookie: Swift.UnsafeMutableR
 {% for arg in invoke.arguments if arg.type.buffer == "mutable" %}
         try PolyGlueSupport.Values.writeBack(polyglueBuffer{{ invoke.arguments.index(arg) + 1 }}, into: arg{{ invoke.arguments.index(arg) + 1 }})
 {% endfor %}
-{% if invoke.result.data_ref %}
+{% if invoke.result.callback %}
+        // The closure's provider stays alive until the caller has retained the returned callback during submit.
+        let lent = try polyglue_swift_lend_{{ invoke.result.interface }}(polyglue_swift_{{ invoke.result.interface }}_Closure(value))
+        return submit(resultCookie, lent.borrow())
+{% elif invoke.result.data_ref %}
         // The caller retains the shared bytes it keeps during submit, so the Swift reference is lent.
         return submit(resultCookie, value.borrow())
 {% elif invoke.result.owned_name %}

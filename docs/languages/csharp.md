@@ -582,6 +582,45 @@ var quiet = scheduler.Maybe(3, null);
 var counted = scheduler.Maybe(3, (done, total) => done != 2);
 ```
 
+### 🪆 Callbacks That Take Callbacks
+
+A callback can take a callback or return one. A callback it receives lasts for that call, and a callback it returns belongs to the caller.
+
+📄 **IDL · Describe a Survey and a Brand**
+
+```idl
+callback Progress(done: int32, total: int32): bool;
+callback Caption(title: string): string;
+callback Survey(count: int32, progress: Progress): int32;
+callback Brand(prefix: string): Caption;
+
+interface Exchange {
+    survey(count: int32, survey: Survey): int32;
+    brand(brand: Brand): string;
+}
+```
+
+🟪 **C# · Hand the Survey a Progress Delegate**
+
+```csharp
+public int Survey(int count, Survey survey)
+{
+    return survey(count, (done, total) => done % 2 == 1);
+}
+
+public string Brand(Brand brand)
+{
+    return brand("<")("x");
+}
+```
+
+🟪 **C# · Pass a Survey and a Brand**
+
+```csharp
+var accepted = scheduler.Survey(4, (count, progress) => Enumerable.Range(1, count).Count(done => progress(done, count)));
+var branded = scheduler.Brand(prefix => title => prefix + title);
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes delegates too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/csharp](../../examples/csharp).
@@ -1016,7 +1055,7 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters.
 - Variant cases that hold callbacks.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

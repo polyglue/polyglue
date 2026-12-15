@@ -2,6 +2,12 @@ callback Progress(done: int64, total: int64): bool;
 
 callback Label(value: string): string;
 
+/// Walks a size and reports each step to the progress callback it receives.
+callback Survey(size: int64, progress: Progress): int64;
+
+/// Returns a label that adds a prefix, which the caller owns.
+callback Brand(prefix: string): Label;
+
 /// A receipt that callbacks receive and return.
 interface Receipt {
     total(): int64;
@@ -36,4 +42,8 @@ interface Downloader {
     maybe(size: int64, progress: optional<Progress>): int64;
     /// Keeps the progress callback when there is one, or forgets the kept one.
     follow(@ownership("retained") progress: optional<Progress>): void;
+    /// Hands the survey callback a progress callback that stops at the last step.
+    survey(size: int64, survey: Survey): int64;
+    /// Asks the brand callback for a label and names two texts with it.
+    brand(brand: Brand): string;
 }

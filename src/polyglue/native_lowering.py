@@ -2,7 +2,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
-from graphlib import TopologicalSorter
+from graphlib import CycleError, TopologicalSorter
 
 from polyglue.annotation_catalog import ANNOTATIONS
 from polyglue.annotation_validation import annotation_string
@@ -357,6 +357,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         graph.add(record_node(lowered))
 
     lowered_interfaces = []
+    # The callbacks each callback signature names, which come before it so a language alias can name them.
+    callback_uses: dict[tuple[str, ...], tuple[tuple[str, ...], ...]] = {}
     streams: dict[str, NativeType] = {}
     symbols: dict[str, SourceSpan | None] = {}
 
@@ -384,10 +386,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             invoke = lowered.operations[0]
 
             signature = (invoke.result, *(argument.type for argument in invoke.arguments))
-
-            if any(item.callback for item in signature):
-                raise unsupported("Callback signatures with callbacks are not implemented", declaration.span)
-
+            callback_uses[identity] = tuple(item.identity for item in signature if item.callback)
             lowered_interfaces.append((identity, declaration, lowered))
 
     # Contracts are sealed after every interface node exists, so interfaces may refer to each other. A base is sealed before the interfaces that inherit it.
@@ -395,7 +394,13 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     interface_identities = set()
     sealed = dict(declared.interfaces)
     pending = {identity: (declaration, unsealed) for identity, declaration, unsealed in lowered_interfaces}
-    order = TopologicalSorter({identity: tuple(base for base in (unsealed.base,) if base in pending) for identity, (_, unsealed) in pending.items()}).static_order()
+    dependencies = {identity: tuple(base for base in (unsealed.base,) if base in pending) + callback_uses.get(identity, ()) for identity, (_, unsealed) in pending.items()}
+
+    try:
+        order = tuple(TopologicalSorter(dependencies).static_order())
+    except CycleError as error:
+        cycle = error.args[1]
+        raise unsupported(f"Callback signatures cannot name each other in a cycle: {' -> '.join('.'.join(identity) for identity in cycle)}", pending[cycle[0]][0].span) from error
 
     for identity in order:
         declaration, unsealed = pending[identity]

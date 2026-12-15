@@ -843,6 +843,50 @@ const auto quiet = downloader->maybe(3, std::nullopt);
 const auto reported = downloader->maybe(3, [](int64_t done, int64_t) { return done < 2; });
 ```
 
+A callback can take a callback or return one. A callback it receives lasts for that call, and a callback it returns belongs to the caller.
+
+📄 **IDL · Describe a Survey and a Brand**
+
+```idl
+callback Progress(done: int64, total: int64): bool;
+callback Label(value: string): string;
+callback Survey(size: int64, progress: Progress): int64;
+callback Brand(prefix: string): Label;
+
+interface Downloader {
+    survey(size: int64, survey: Survey): int64;
+    brand(brand: Brand): string;
+}
+```
+
+🟦 **C++ · Hand the Survey a Progress Lambda**
+
+```cpp
+int64_t survey(int64_t size, transfers::Survey survey) override {
+    return survey(size, [](int64_t done, int64_t total) { return done < total; });
+}
+
+std::string brand(transfers::Brand brand) override {
+    const auto label = brand("#");
+    return label("a") + label("b");
+}
+```
+
+🟦 **C++ · Pass a Survey and a Brand**
+
+```cpp
+const auto accepted = downloader->survey(4, [](int64_t size, transfers::Progress progress) {
+    int64_t done = 0;
+
+    while (done < size && progress(done + 1, size)) {
+        ++done;
+    }
+
+    return done;
+});
+const auto branded = downloader->brand([](std::string prefix) { return [prefix](std::string value) { return prefix + value; }; });
+```
+
 ### Streams
 
 📄 **IDL · Describe a Sensor That Streams Readings**
@@ -965,7 +1009,7 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
 - Variant cases that hold callbacks
-- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback
+- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters
 
 ## Next steps
 

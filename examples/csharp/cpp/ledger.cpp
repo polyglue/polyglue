@@ -207,6 +207,22 @@ std::string app::ledger::Ledger::recaptionedWith(std::shared_ptr<Exchange> excha
     return exchange->recaption("a", std::nullopt) + "," + exchange->recaption("b", [](std::string title) { return "[" + title + "]"; });
 }
 
+// Hands a C# exchange a survey lambda that receives a C# progress delegate, and a brand lambda that returns a C++ caption.
+std::string app::ledger::Ledger::surveyedWith(std::shared_ptr<Exchange> exchange) {
+    // clang-format off
+    const auto counted = exchange->survey(4, [](int32_t count, Progress progress) {
+        int32_t accepted = 0;
+
+        for (int32_t done = 1; done <= count; ++done) {
+            accepted += progress(done, count) ? 1 : 0;
+        }
+
+        return accepted;
+    });
+    // clang-format on
+    return std::to_string(counted) + "," + exchange->brand([](std::string prefix) { return [prefix](std::string title) { return prefix + title; }; });
+}
+
 // A C# exchange asks a C++ callback for a stamp, which C++ carves and C# reads.
 std::string app::ledger::Ledger::stampedWith(std::shared_ptr<Exchange> exchange) {
     return exchange->stampWith([](std::string text) { return std::make_shared<CppStamp>(text + "!"); });

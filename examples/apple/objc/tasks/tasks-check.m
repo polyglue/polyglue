@@ -187,6 +187,33 @@ static void checkCallbacks(TasksBakery *bakery) {
       return YES;
     };
     CHECK([bakery maybe:3 step:tens result:&maybe error:&error] && maybe == 60);
+    CHECK([[bakery surveyedWith:taster error:&error] isEqualToString:@"60,<x"]);
+    TasksSurvey sum = ^BOOL(int32_t count, TasksStep step, int32_t *value, NSError **failure) {
+      int32_t total = 0;
+
+      for (int32_t index = 1; index <= count; ++index) {
+          int32_t stepped = 0;
+
+          if (!step(index, &stepped, failure)) {
+              return NO;
+          }
+
+          total += stepped;
+      }
+
+      *value = total;
+      return YES;
+    };
+    int32_t surveyed = 0;
+    CHECK([bakery survey:3 survey:sum result:&surveyed error:&error] && surveyed == 12);
+    TasksBrand brand = ^TasksTransform _Nullable(NSString *prefix, NSError **failure) {
+        (void)failure;
+        return ^NSString *_Nullable(NSString *text, NSError **inner) {
+            (void)inner;
+            return [prefix stringByAppendingString:text];
+        };
+    };
+    CHECK([[bakery brand:brand error:&error] isEqualToString:@"#a#b"]);
     TasksStep times = [bakery multiplier:4 error:&error];
     int32_t multiplied = 0;
     CHECK(times != nil && times(5, &multiplied, &error) && multiplied == 20);

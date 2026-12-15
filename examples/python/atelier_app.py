@@ -1,6 +1,6 @@
 import dataclasses
 
-from atelier.api import Caption, Forge, Inventory, Printer, Progress, SeatError, Shelf, Studio
+from atelier.api import Brand, Caption, Forge, Inventory, Printer, Progress, SeatError, Shelf, Studio, Survey
 from atelier_pencil import PythonPencil
 from polyglue_support.cancellation_token import CancellationToken
 from polyglue_support.failure import Failure
@@ -33,6 +33,12 @@ class PythonPrinter(Printer):
 
     def recaption(self, title: str, caption: Caption | None) -> str:
         return title if caption is None else caption(title)
+
+    def survey(self, count: int, survey: Survey) -> int:
+        return survey(count, lambda done, total: done % 2 == 1)
+
+    def brand(self, brand: Brand) -> str:
+        return brand("<")("x")
 
     def frame(self, title: str, caption: Caption) -> str:
         PythonPrinter.escaped = caption

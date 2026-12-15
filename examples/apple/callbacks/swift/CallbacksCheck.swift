@@ -19,6 +19,16 @@ final class SwiftUploader: Uploader, Sendable {
         kept.withLock { $0 = progress }
     }
 
+    // Hands the C++ survey a Swift progress closure that accepts odd steps.
+    func survey(size: Int64, survey: (Int64, (Int64, Int64) throws -> Bool) throws -> Int64) throws -> Int64 {
+        try survey(size) { done, _ in done % 2 == 1 }
+    }
+
+    // Asks the C++ brand for a label and names one text with it.
+    func brand(brand: (String) throws -> (String) throws -> String) throws -> String {
+        try brand("<")("x")
+    }
+
     // Keeps the optional C++ callback, or forgets the kept one without it.
     func follow(progress: (@Sendable (Int64, Int64) throws -> Bool)?) throws {
         kept.withLock { $0 = progress }
@@ -111,6 +121,17 @@ struct CallbacksCheck {
         expect(try downloader.settle(total: 9) { _ in audited } == 5, "C++ reads the receipt a Swift closure returns")
         expect(try downloader.maybe(count: 3, progress: nil) == -1, "Swift passes no optional progress closure")
         expect(try downloader.maybe(count: 3) { done, _ in done != 2 } == 2, "Swift passes a present optional progress closure")
+        let surveyed = try downloader.survey(size: 4) { size, progress in
+            var accepted: Int64 = 0
+
+            for done in 1...size where try progress(done, size) {
+                accepted += 1
+            }
+
+            return accepted
+        }
+        expect(surveyed == 3, "A Swift closure receives a C++ progress callback and calls it")
+        expect(try downloader.brand { prefix in { value in prefix + value } } == "#a#b", "C++ calls the label a Swift closure returns")
         let pace = try downloader.pacer(step: 2)
         expect(try pace(1, 3), "Swift calls the progress closure C++ returns after the call")
         expect(try !pace(2, 3), "The returned progress closure stops when the step does not fit")

@@ -162,6 +162,31 @@ class CppPostOffice final : public PostOffice::Provider {
         return tracer->relabel("a", std::nullopt) + "," + tracer->relabel("b", [](std::string text) { return "[" + text + "]"; });
     }
 
+    int32_t survey(int32_t count, Survey survey) override {
+        return survey(count, [](int32_t done, int32_t total) { return done < total; });
+    }
+
+    std::string brand(Brand brand) override {
+        const auto label = brand("#");
+        return label("a") + label("b");
+    }
+
+    // A JavaScript tracer calls a C++ survey lambda with a JavaScript progress function, and a C++ brand lambda that returns a C++ label.
+    std::string surveyedWith(std::shared_ptr<Tracer> tracer) override {
+        // clang-format off
+        const auto counted = tracer->survey(4, [](int32_t count, Progress progress) {
+            int32_t accepted = 0;
+
+            for (int32_t done = 1; done <= count; ++done) {
+                accepted += progress(done, count) ? 1 : 0;
+            }
+
+            return accepted;
+        });
+        // clang-format on
+        return std::to_string(counted) + "," + tracer->brand([](std::string prefix) { return [prefix](std::string text) { return prefix + text; }; });
+    }
+
     std::string stampWith(std::shared_ptr<Tracer> tracer) override {
         return tracer->stamp([](std::string text) { return std::make_shared<CppStamp>(text + "!"); });
     }

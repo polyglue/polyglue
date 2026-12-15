@@ -178,6 +178,8 @@ async function verifyProofs(api, postOffice) {
         stamp: () => "",
         tagger: (prefix) => (text) => prefix + text,
         relabel: (text, label) => (label === null ? text : label(text)),
+        survey: () => 0,
+        brand: () => "",
         async trace(count, progress) {
             late = progress;
             let done = 0;
@@ -199,9 +201,12 @@ async function verifyProofs(api, postOffice) {
         return stamp.mark();
     }) === "paid" && inspected.mark() === "paid", "A JavaScript function receives a C++ stamp and keeps it after the call");
     check(postOffice.carve((text) => ({ mark: () => `${text}?` })) === "void?", "C++ reads the JavaScript stamp a JavaScript function returns");
-    check(postOffice.stampWith({ trace: async () => 0, stamp: (carve) => carve("late").mark(), tagger: () => (text) => text, relabel: (text) => text }) === "late!", "A JavaScript implementation reads the stamp a C++ lambda returns");
-    check(postOffice.taggedWith({ trace: async () => 0, stamp: () => "", tagger: (prefix) => (text) => prefix + text, relabel: (text) => text }) === "#a#b", "C++ calls the label a JavaScript implementation returns after the call");
-    check(postOffice.relabeledWith({ trace: async () => 0, stamp: () => "", tagger: () => (text) => text, relabel: (text, label) => (label === null ? text : label(text)) }) === "a,[b]", "A JavaScript implementation takes an absent and a present optional C++ label");
+    check(postOffice.stampWith({ trace: async () => 0, stamp: (carve) => carve("late").mark(), tagger: () => (text) => text, relabel: (text) => text, survey: () => 0, brand: () => "" }) === "late!", "A JavaScript implementation reads the stamp a C++ lambda returns");
+    check(postOffice.taggedWith({ trace: async () => 0, stamp: () => "", tagger: (prefix) => (text) => prefix + text, relabel: (text) => text, survey: () => 0, brand: () => "" }) === "#a#b", "C++ calls the label a JavaScript implementation returns after the call");
+    check(postOffice.relabeledWith({ trace: async () => 0, stamp: () => "", tagger: () => (text) => text, relabel: (text, label) => (label === null ? text : label(text)), survey: () => 0, brand: () => "" }) === "a,[b]", "A JavaScript implementation takes an absent and a present optional C++ label");
+    check(postOffice.surveyedWith({ trace: async () => 0, stamp: () => "", tagger: () => (text) => text, relabel: (text) => text, survey: (count, survey) => survey(count, (done) => done % 2 === 1), brand: (brand) => brand("<")("x") }) === "2,<x", "A JavaScript implementation calls C++ callbacks that take and return JavaScript functions");
+    check(postOffice.survey(4, (count, progress) => Array.from({ length: count }, (_, index) => index + 1).filter((done) => progress(done, count)).length) === 3, "A JavaScript function receives a C++ progress callback and calls it");
+    check(postOffice.brand((prefix) => (text) => prefix + text) === "#a#b", "C++ calls the label a JavaScript function returns");
     check(postOffice.maybe(3, null) === -1 && postOffice.maybe(3, (done) => done !== 2) === 2, "JavaScript passes an absent and a present optional progress callback");
     const pace = postOffice.pacer(2);
     check(pace(1, 3) && !pace(2, 3), "JavaScript calls the progress callback C++ returns after the call");

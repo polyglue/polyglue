@@ -19,7 +19,7 @@ import '{{ profile.source(name) }}';
 {% endfor %}
 import '{{ interface.c_name }}.dart';
 {% set referenced = profile.referenced_interfaces(interface) %}
-{% for other in referenced if not profile.call_only(other) %}
+{% for other in profile.named_interfaces(interface, referenced) if not profile.call_only(other) %}
 import '{{ profile.source(other.c_name) }}';
 {% endfor %}
 {% for source in profile.adapter_sources(referenced) %}
@@ -53,7 +53,7 @@ DartDispatch dispatch{{ interface.cpp_name }}(DartBridge bridge, {{ interface.cp
 {% if operation.result.result_arguments %}
 {{ encode_result(operation.result, profile) }}
 {% else %}
-                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }};
+                {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.invalidDescriptor") }}
 {% endif %}
 {% else %}
                 provider({% for arg, offset in profile.layout.fields(operation.arguments) %}{{ profile.receive(arg.type, "input", offset, "inputValues") }}{% if not loop.last %}, {% endif %}{% endfor %});

@@ -11,7 +11,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
+import polyglue.example.shelter.Coach
 import polyglue.example.shelter.Collar
+import polyglue.example.shelter.Course
 import polyglue.example.shelter.Dog
 import polyglue.example.shelter.Fetch
 import polyglue.example.shelter.Groomer
@@ -33,6 +35,15 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
 
     // Counts the laps the optional C++ callback accepts, or answers -1 without one.
     override fun listen(laps: Int, lap: Lap?): Int = if (lap == null) -1 else (1..laps).count { lap(it) }
+
+    // Hands the C++ course a Kotlin lap function that accepts odd laps.
+    override fun course(laps: Int, course: Course): Int = course(laps) { lap -> lap % 2 == 1 }
+
+    // Asks the C++ coach for a lap function and asks it about laps one and three.
+    override fun coach(coach: Coach): String {
+        val lap = coach(3)
+        return "${lap(1)},${lap(3)}"
+    }
 
     // Returns a lap callback that C++ owns after this call.
     override fun pacer(limit: Int): Lap = { lap -> lap < limit }

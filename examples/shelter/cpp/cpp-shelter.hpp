@@ -699,6 +699,15 @@ class CppClinic final : public Clinic::Provider {
         });
     }
 
+    int32_t course(int32_t laps, Course course) override {
+        return course(laps, [](int32_t lap) { return lap != 2; });
+    }
+
+    std::string coach(Coach coach) override {
+        const auto lap = coach(2);
+        return std::string(lap(1) ? "go" : "stop") + "," + (lap(2) ? "go" : "stop");
+    }
+
     int32_t maybe(int32_t laps, std::optional<Lap> lap) override {
         if (!lap) {
             return -1;

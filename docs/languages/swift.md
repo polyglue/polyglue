@@ -684,6 +684,51 @@ let quiet = try downloader.maybe(count: 3, progress: nil)
 let counted = try downloader.maybe(count: 3) { done, _ in done != 2 }
 ```
 
+#### 🪆 Callbacks That Take Callbacks
+
+A callback can take a callback or return one. A callback it receives lasts for that call, and a callback it returns belongs to the caller.
+
+📄 **IDL · Describe a Survey and a Brand**
+
+```idl
+callback Progress(done: int64, total: int64): bool;
+callback Label(value: string): string;
+callback Survey(size: int64, progress: Progress): int64;
+callback Brand(prefix: string): Label;
+
+interface Uploader {
+    survey(size: int64, survey: Survey): int64;
+    brand(brand: Brand): string;
+}
+```
+
+🍎 **Swift · Hand the Survey a Progress Closure**
+
+```swift
+func survey(size: Int64, survey: (Int64, (Int64, Int64) throws -> Bool) throws -> Int64) throws -> Int64 {
+    try survey(size) { done, _ in done % 2 == 1 }
+}
+
+func brand(brand: (String) throws -> (String) throws -> String) throws -> String {
+    try brand("<")("x")
+}
+```
+
+🍎 **Swift · Pass a Survey and a Brand**
+
+```swift
+let accepted = try downloader.survey(size: 4) { size, progress in
+    var counted: Int64 = 0
+
+    for done in 1...size where try progress(done, size) {
+        counted += 1
+    }
+
+    return counted
+}
+let branded = try downloader.brand { prefix in { value in prefix + value } }
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too, as `@escaping @Sendable` closures, because the operation runs after the call that starts it returns. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `.staleHandle`. A one-shot callback crosses only synchronous operations.
@@ -1192,7 +1237,7 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - `WeakRef` and `private` declarations
 - Variant cases that hold callbacks
-- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback
+- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters
 
 ## Next steps
 

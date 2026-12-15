@@ -108,6 +108,17 @@ final class DartRinger implements Ringer {
   Bell chime(int limit) =>
       (ring) => ring < limit;
 
+  // Hands the C++ round a Dart bell that answers odd rings.
+  @override
+  int round(int rings, Round round) => round(rings, (ring) => ring.isOdd);
+
+  // Asks the C++ tower for a bell and rings it on rings one and three.
+  @override
+  String tower(Tower tower) {
+    final bell = tower(3);
+    return '${bell(1)},${bell(3)}';
+  }
+
   // Counts the rings the optional C++ bell answers, or answers -1 without one.
   @override
   int listen(int rings, Bell? bell) => bell == null ? -1 : [for (var ring = 1; ring <= rings; ring++) ring].where(bell).length;
@@ -264,6 +275,16 @@ Future<void> verifyJournal() async {
   check(journal.fetchWith((label) => kept!) == 'oak', 'C++ reads the shelf a Dart function returns');
   check(journal.fetchedBy(ringer) == 'oak', 'A Dart implementation reads the shelf a C++ lambda returns');
   check(journal.chimedBy(ringer) == 'ring,quiet', 'C++ rings the bell a Dart implementation returns after the call');
+  check(journal.roundedBy(ringer) == '2,true,false', 'A Dart implementation calls C++ callbacks that take and return Dart functions');
+  check(journal.round(3, (rings, bell) => [for (var ring = 1; ring <= rings; ring++) ring].where(bell).length) == 2, 'A Dart function receives a C++ bell and rings it');
+  check(
+    journal.tower(
+          (limit) =>
+              (ring) => ring < limit,
+        ) ==
+        'ring,quiet',
+    'C++ rings the bell a Dart function returns',
+  );
   check(journal.listenedBy(ringer) == '-1,2', 'A Dart implementation takes an absent and a present optional C++ bell');
   check(journal.maybe(3, null) == -1 && journal.maybe(3, (ring) => ring != 2) == 2, 'Dart passes an absent and a present optional bell');
   final pace = journal.pacer(2);

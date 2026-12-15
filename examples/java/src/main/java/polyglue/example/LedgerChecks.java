@@ -20,6 +20,7 @@ import polyglue.example.ledger.Animal;
 import polyglue.example.ledger.Bank;
 import polyglue.example.ledger.Basket;
 import polyglue.example.ledger.Board;
+import polyglue.example.ledger.Brand;
 import polyglue.example.ledger.Cashier;
 import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clinic;
@@ -58,6 +59,7 @@ import polyglue.example.ledger.Sharing;
 import polyglue.example.ledger.Snapshot;
 import polyglue.example.ledger.Sorter;
 import polyglue.example.ledger.Statistics;
+import polyglue.example.ledger.Survey;
 import polyglue.example.ledger.TallyDataRef;
 import polyglue.example.ledger.TallyListPortion;
 import polyglue.example.ledger.TallyOptionalPortion;
@@ -256,6 +258,16 @@ public final class LedgerChecks {
         }) == 2 && reached[0].deliver("again") == 5, "A Java lambda receives a C++ notifier and keeps it after the call");
         JavaNotifier made = new JavaNotifier();
         check(packer.make(channel -> made) == 5 && "hello".equals(made.lastMessage()), "C++ delivers through the Java notifier a Java lambda returns");
+        check(packer.survey(4, (count, progress) -> {
+            int accepted = 0;
+
+            for (int done = 1; done <= count; done++) {
+                accepted += progress.invoke(done, count) ? 1 : 0;
+            }
+
+            return accepted;
+        }) == 3, "A Java lambda receives a C++ progress callback and calls it");
+        check("#a#b".equals(packer.brand(prefix -> text -> prefix + text)), "C++ calls the label a Java lambda returns");
         check(packer.maybe(3, null) == -1 && packer.maybe(3, (done, total) -> done != 2) == 2, "Java passes an absent and a present optional progress callback");
         Progress pace = packer.pacer(2);
         check(pace.invoke(1, 3) && !pace.invoke(2, 3), "Java calls the progress callback C++ returns after the call");
@@ -804,6 +816,18 @@ public final class LedgerChecks {
         @Override
         public String relabel(String text, Label label) {
             return label == null ? text : label.invoke(text);
+        }
+
+        // Hands the C++ survey a Java progress lambda that accepts odd steps.
+        @Override
+        public int survey(int count, Survey survey) {
+            return survey.invoke(count, (done, total) -> done % 2 == 1);
+        }
+
+        // Asks the C++ brand for a label and names one text with it.
+        @Override
+        public String brand(Brand brand) {
+            return brand.invoke("<").invoke("x");
         }
     }
 

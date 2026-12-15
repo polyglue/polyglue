@@ -1026,6 +1026,40 @@ const quiet = postOffice.maybe(3, null);
 const counted = postOffice.maybe(3, (done) => done !== 2);
 ```
 
+#### 🪆 Callbacks That Take Callbacks
+
+A callback can take a callback or return one. A callback it receives lasts for that call, and a callback it returns belongs to the caller.
+
+📄 **IDL · Describe a Survey and a Brand**
+
+```idl
+callback Progress(done: int32, total: int32): bool;
+callback Label(value: string): string;
+callback Survey(count: int32, progress: Progress): int32;
+callback Brand(prefix: string): Label;
+
+interface Tracer {
+    survey(count: int32, survey: Survey): int32;
+    brand(brand: Brand): string;
+}
+```
+
+🟨 **JavaScript · Hand the Survey a Progress Function**
+
+```javascript
+const tracer = {
+  survey: (count, survey) => survey(count, (done) => done % 2 === 1),
+  brand: (brand) => brand("<")("x"),
+};
+```
+
+🟨 **JavaScript · Pass a Survey and a Brand**
+
+```javascript
+const accepted = postOffice.survey(4, (count, progress) => Array.from({ length: count }, (_, index) => index + 1).filter((done) => progress(done, count)).length);
+const branded = postOffice.brand((prefix) => (text) => prefix + text);
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until its promise settles, so C++ may call your function after the call that started the operation returned, and your async implementation may call a C++ callback between awaits. A call after the operation settles fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).
@@ -1436,7 +1470,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
 - Variants whose payload is a callback.
-- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback. No target generates them yet.
+- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters. No target generates them yet.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

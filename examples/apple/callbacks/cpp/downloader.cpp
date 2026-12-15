@@ -77,6 +77,15 @@ int64_t CppDownloader::maybe(int64_t count, std::optional<app::callbacks::Progre
     return accepted;
 }
 
+int64_t CppDownloader::survey(int64_t size, app::callbacks::Survey survey) {
+    return survey(size, [](int64_t done, int64_t total) { return done < total; });
+}
+
+std::string CppDownloader::brand(app::callbacks::Brand brand) {
+    const auto label = brand("#");
+    return label("a") + label("b");
+}
+
 app::callbacks::Progress CppDownloader::pacer(int64_t step) {
     return [step](int64_t done, int64_t total) { return done + step <= total; };
 }

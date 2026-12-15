@@ -579,6 +579,53 @@ int quiet = packer.maybe(3, null);
 int counted = packer.maybe(3, (done, total) -> done != 2);
 ```
 
+### 🪆 Callbacks That Take Callbacks
+
+A callback can take a callback or return one. A callback it receives lasts for that call, and a callback it returns belongs to the caller.
+
+📄 **IDL · Describe a Survey and a Brand**
+
+```idl
+callback Progress(done: int32, total: int32): bool;
+callback Label(value: string): string;
+callback Survey(count: int32, progress: Progress): int32;
+callback Brand(prefix: string): Label;
+
+interface Sorter {
+    survey(count: int32, survey: Survey): int32;
+    brand(brand: Brand): string;
+}
+```
+
+☕ **Java · Hand the Survey a Progress Lambda**
+
+```java
+@Override
+public int survey(int count, Survey survey) {
+    return survey.invoke(count, (done, total) -> done % 2 == 1);
+}
+
+@Override
+public String brand(Brand brand) {
+    return brand.invoke("<").invoke("x");
+}
+```
+
+☕ **Java · Pass a Survey and a Brand**
+
+```java
+int accepted = packer.survey(4, (count, progress) -> {
+    int counted = 0;
+
+    for (int done = 1; done <= count; done++) {
+        counted += progress.invoke(done, count) ? 1 : 0;
+    }
+
+    return counted;
+});
+String branded = packer.brand(prefix -> text -> prefix + text);
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations.
@@ -843,6 +890,6 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
-- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

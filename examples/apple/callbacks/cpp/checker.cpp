@@ -62,6 +62,29 @@ class UploaderChecks {
 
         uploader->follow(std::nullopt);
 
+        // A Swift uploader calls a C++ survey lambda with a Swift progress closure, and a C++ brand lambda that returns a C++ label.
+        // clang-format off
+        const auto surveyed = uploader->survey(4, [](int64_t size, app::callbacks::Progress progress) {
+            int64_t accepted = 0;
+
+            for (int64_t done = 1; done <= size; ++done) {
+                accepted += progress(done, size) ? 1 : 0;
+            }
+
+            return accepted;
+        });
+        // clang-format on
+
+        if (surveyed != 2) {
+            return "survey counted " + std::to_string(surveyed);
+        }
+
+        const auto branded = uploader->brand([](std::string prefix) { return [prefix](std::string value) { return prefix + value; }; });
+
+        if (branded != "<x") {
+            return "brand gave " + branded;
+        }
+
         auto steps = std::make_shared<std::string>();
         // clang-format off
         const auto pushed = uploader->push(3, [steps](int64_t done, int64_t) {

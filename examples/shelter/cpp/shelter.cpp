@@ -151,6 +151,23 @@ std::string app::shelter::Setup::listened() {
     return std::to_string(groomer->listen(4, std::nullopt)) + "," + std::to_string(groomer->listen(4, [](int32_t lap) { return lap % 2 == 0; }));
 }
 
+// C++ hands the Kotlin groomer a course lambda that receives a Kotlin lap function, and a coach lambda that returns a C++ lap lambda.
+std::string app::shelter::Setup::coursed() {
+    const auto groomer = polyglue::ServiceRegistry::get<Groomer>();
+    // clang-format off
+    const auto counted = groomer->course(4, [](int32_t laps, Lap lap) {
+        int32_t accepted = 0;
+
+        for (int32_t index = 1; index <= laps; ++index) {
+            accepted += lap(index) ? 1 : 0;
+        }
+
+        return accepted;
+    });
+    // clang-format on
+    return std::to_string(counted) + "," + groomer->coach([](int32_t limit) { return [limit](int32_t lap) { return lap < limit; }; });
+}
+
 // C++ keeps the lap callback the Kotlin groomer returns and calls it after the call returned, also through a copy.
 std::string app::shelter::Setup::paced() {
     const auto pace = polyglue::ServiceRegistry::get<Groomer>()->pacer(2);

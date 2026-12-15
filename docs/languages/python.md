@@ -700,6 +700,42 @@ quiet = easel.maybe(3, None)
 counted = easel.maybe(3, lambda done, total: done != 2)
 ```
 
+### 🪆 Callbacks That Take Callbacks
+
+A callback can take a callback or return one. A callback it receives lasts for that call, and a callback it returns belongs to the caller.
+
+📄 **IDL · Describe a Survey and a Brand**
+
+```idl
+callback Progress(done: int32, total: int32): bool;
+callback Caption(title: string): string;
+callback Survey(count: int32, progress: Progress): int32;
+callback Brand(prefix: string): Caption;
+
+interface Printer {
+    survey(count: int32, survey: Survey): int32;
+    brand(brand: Brand): string;
+}
+```
+
+🐍 **Python · Hand the Survey a Progress Function**
+
+```python
+def survey(self, count: int, survey: Survey) -> int:
+    return survey(count, lambda done, total: done % 2 == 1)
+
+
+def brand(self, brand: Brand) -> str:
+    return brand("<")("x")
+```
+
+🐍 **Python · Pass a Survey and a Brand**
+
+```python
+accepted = easel.survey(4, lambda count, progress: sum(1 for done in range(1, count + 1) if progress(done, count)))
+branded = easel.brand(lambda prefix: lambda title: prefix + title)
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `STALE_HANDLE`. A one-shot callback crosses only synchronous operations.
@@ -822,7 +858,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
-- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters.
 
 ## Next steps
 

@@ -159,7 +159,7 @@ def swift_module_name(manifest: SourceManifest) -> str:
 def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(), callbacks: dict[str, NativeOperation] | None = None, external: dict[tuple[str, ...], str] | None = None, escaping: bool = False) -> str:
     # An optional closure always escapes, so a retained one is only marked Sendable.
     if native_type.optional_payload is not None and native_type.optional_payload.callback:
-        closure = swift_closure((callbacks or {})[native_type.optional_payload.interface], call_only, external)
+        closure = swift_closure((callbacks or {})[native_type.optional_payload.interface], call_only, external, callbacks)
         return f"(@Sendable {closure})?" if native_type.lifetime == "retained" else f"({closure})?"
 
     if native_type.optional_payload is not None:
@@ -168,7 +168,7 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
 
     # A callback is a closure. A retained one and one passed to an async operation outlive the call that receives them, so only they are escaping and must be Sendable (section 13).
     if native_type.callback:
-        closure = swift_closure((callbacks or {})[native_type.interface], call_only, external)
+        closure = swift_closure((callbacks or {})[native_type.interface], call_only, external, callbacks)
         return f"@escaping @Sendable {closure}" if escaping or native_type.lifetime == "retained" else closure
 
     # A declaration of another module is named through that module, so it never clashes with a local name.
@@ -285,9 +285,9 @@ def swift_argument_word(native_type: NativeType) -> str:
     return SCALAR_NAMES[native_type.c_name]
 
 
-def swift_closure(invoke: NativeOperation, call_only: frozenset[str] = frozenset(), external: dict[tuple[str, ...], str] | None = None) -> str:
-    arguments = ", ".join(swift_type(argument.type, call_only, external=external) for argument in invoke.arguments)
-    result = "Swift.Void" if invoke.result.c_name == "void" else swift_type(invoke.result, call_only, external=external)
+def swift_closure(invoke: NativeOperation, call_only: frozenset[str] = frozenset(), external: dict[tuple[str, ...], str] | None = None, callbacks: dict[str, NativeOperation] | None = None) -> str:
+    arguments = ", ".join(swift_type(argument.type, call_only, callbacks, external) for argument in invoke.arguments)
+    result = "Swift.Void" if invoke.result.c_name == "void" else swift_type(invoke.result, call_only, callbacks, external)
     return f"({arguments}) throws -> {result}"
 
 

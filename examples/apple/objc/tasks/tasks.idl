@@ -13,6 +13,12 @@ callback Transform(text: string): string;
 /// C++ passes a step block that an Objective-C taster calls.
 callback Step(index: int32): int32;
 
+/// Sums the step callback it receives over a count.
+callback Survey(count: int32, step: Step): int32;
+
+/// Returns a transform that adds a prefix.
+callback Brand(prefix: string): Transform;
+
 /// C++ hands a receipt to an Objective-C block.
 callback Inspect(receipt: Receipt): string;
 
@@ -41,6 +47,10 @@ interface Taster +cpp +objc {
     stepper(factor: int32): Step;
     /// Sums an optional step block over a count, or answers -1 without one.
     retaste(count: int32, step: optional<Step>): int32;
+    /// Hands the survey callback a step block that multiplies by ten.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a transform and applies it to one text.
+    brand(brand: Brand): string;
 }
 
 /// Objective-C implements the oven, and C++ reads the streams it returns one item at a time.
@@ -105,4 +115,10 @@ interface Bakery +cpp {
     maybe(count: int32, step: optional<Step>): int32;
     /// Passes an Objective-C taster no step block, then one that doubles, and answers the doubled sum.
     retastedWith(taster: Taster): int32;
+    /// Hands the survey callback a step callback that doubles.
+    survey(count: int32, survey: Survey): int32;
+    /// Asks the brand callback for a transform and applies it to two texts.
+    brand(brand: Brand): string;
+    /// Has an Objective-C taster call a C++ survey lambda and a C++ brand lambda.
+    surveyedWith(taster: Taster): string;
 }

@@ -440,6 +440,23 @@ std::string atelier::Studio::recaptioned() {
     return printer->recaption("a", std::nullopt) + "," + printer->recaption("b", [](std::string title) { return "[" + title + "]"; });
 }
 
+// Hands the Python printer a survey lambda that receives a Python progress function, and a brand lambda that returns a C++ caption.
+std::string atelier::Studio::surveyed() {
+    const auto printer = polyglue::ServiceRegistry::get<Printer>();
+    // clang-format off
+    const auto counted = printer->survey(4, [](int32_t count, Progress progress) {
+        int32_t accepted = 0;
+
+        for (int32_t done = 1; done <= count; ++done) {
+            accepted += progress(done, count) ? 1 : 0;
+        }
+
+        return accepted;
+    });
+    // clang-format on
+    return std::to_string(counted) + "," + printer->brand([](std::string prefix) { return [prefix](std::string title) { return prefix + title; }; });
+}
+
 // Tracks a delivery with the Python courier, whose coroutine reports each leg to a C++ callback.
 std::string atelier::Studio::tracked() {
     std::string legs;

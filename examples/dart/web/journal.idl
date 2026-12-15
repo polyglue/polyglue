@@ -71,6 +71,12 @@ callback Grew(count: int64): void;
 /// Hears one ring of a clock and answers whether it should ring again.
 callback Bell(ring: int32): bool;
 
+/// Counts the rings the bell it receives answers.
+callback Round(rings: int32, bell: Bell): int32;
+
+/// Returns a bell that answers rings under a limit.
+callback Tower(limit: int32): Bell;
+
 /// Inspects a shelf that C++ hands over.
 callback Inspect(shelf: Shelf): int32;
 
@@ -155,6 +161,10 @@ interface Ringer +dart {
     chime(limit: int32): Bell;
     /// Counts the rings an optional bell answers, or answers -1 without one.
     listen(rings: int32, bell: optional<Bell>): int32;
+    /// Hands the round callback a bell that answers odd rings.
+    round(rings: int32, round: Round): int32;
+    /// Asks the tower callback for a bell and rings it twice.
+    tower(tower: Tower): string;
 }
 
 /// A lantern implemented in Dart, which reads the token C++ passes to it.
@@ -239,6 +249,12 @@ interface Journal +cpp {
     maybe(rings: int32, bell: optional<Bell>): int32;
     /// Passes a Dart ringer no bell, then one that answers even rings.
     listenedBy(ringer: Ringer): string;
+    /// Hands the round callback a bell that skips the second ring.
+    round(rings: int32, round: Round): int32;
+    /// Asks the tower callback for a bell and rings it twice.
+    tower(tower: Tower): string;
+    /// Has a Dart ringer call a C++ round lambda and a C++ tower lambda.
+    roundedBy(ringer: Ringer): string;
     /// Trims a Dart lantern with a live token.
     trimWith(lantern: Lantern): string;
     /// Adds an amount to every byte of a photo in place and answers its size.

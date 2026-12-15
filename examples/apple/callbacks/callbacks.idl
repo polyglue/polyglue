@@ -4,6 +4,12 @@ callback Progress(done: int64, total: int64): bool;
 /// Turns a text into a label.
 callback Label(value: string): string;
 
+/// Counts the steps the progress callback it receives accepts.
+callback Survey(size: int64, progress: Progress): int64;
+
+/// Returns a label that adds a prefix.
+callback Brand(prefix: string): Label;
+
 /// A receipt that C++ issues and callbacks pass around.
 interface Receipt +cpp {
     total(): int64;
@@ -33,6 +39,10 @@ interface Downloader +cpp {
     pacer(step: int64): Progress;
     /// Counts the steps an optional progress callback accepts, or answers -1 without one.
     maybe(count: int64, progress: optional<Progress>): int64;
+    /// Hands the survey callback a progress callback that stops at the last step.
+    survey(size: int64, survey: Survey): int64;
+    /// Asks the brand callback for a label and names two texts with it.
+    brand(brand: Brand): string;
 }
 
 /// Counts on a C++ worker thread and reports each step to a Swift closure until the count completes.
@@ -55,6 +65,10 @@ interface Uploader +swift {
     relabel(text: string, label: optional<Label>): string;
     /// Keeps the progress callback when there is one, or forgets the kept one.
     follow(@ownership("retained") progress: optional<Progress>): void;
+    /// Hands the survey callback a progress callback that accepts odd steps.
+    survey(size: int64, survey: Survey): int64;
+    /// Asks the brand callback for a label and names one text with it.
+    brand(brand: Brand): string;
 }
 
 /// Drives a Swift uploader from C++.

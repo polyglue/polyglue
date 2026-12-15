@@ -189,6 +189,7 @@ public static class Program
         Expect.True(await Task.Run(() => Ledger.StaffWith(own, new CounterTeller())) == "Olá, Ana,Olá, Ana", "C++ awaits a C# async operation that takes a booth and returns tellers");
         Expect.True(Ledger.StampedWith(own) == "late!", "A C# implementation reads the stamp a C++ function returns");
         Expect.True(Ledger.TitledWith(own) == "No. 1,No. 2", "C++ calls the caption a C# implementation returns after the call");
+        Expect.True(Ledger.SurveyedWith(own) == "2,<x", "A C# implementation calls C++ callbacks that take and return C# delegates");
         Expect.True(Ledger.RecaptionedWith(own) == "a,[b]", "A C# implementation takes an absent and a present optional C++ caption");
         Expect.True(await Task.Run(() => Ledger.TrackWith(own)) == "1:12", "A C# implementation calls the C++ callback of an async operation from another thread");
         Expect.True(await Task.Run(() => Ledger.ClipWith(own)) == "[clip 0:07][clip 1:17]", "C++ reads DataRef values inside the stream items of a C# async stream");
@@ -343,6 +344,8 @@ public static class Program
         Stamp? inspected = null;
         Expect.True(scheduler.Inspect(stamp => { inspected = stamp; return stamp.Mark(); }) == "paid" && inspected?.Mark() == "paid", "A C# function receives a C++ stamp and keeps it after the call");
         Expect.True(scheduler.Carve(text => new CSharpStamp(text + "?")) == "void?", "C++ reads the C# stamp a C# function returns");
+        Expect.True(scheduler.Survey(4, (count, progress) => Enumerable.Range(1, count).Count(done => progress(done, count))) == 3, "A C# delegate receives a C++ progress callback and calls it");
+        Expect.True(scheduler.Brand(prefix => title => prefix + title) == "#a#b", "C++ calls the caption a C# delegate returns");
         Expect.True(scheduler.Maybe(3, null) == -1 && scheduler.Maybe(3, (done, total) => done != 2) == 2, "C# passes an absent and a present optional progress callback");
         var pace = scheduler.Pacer(2);
         Expect.True(pace(1, 3) && !pace(2, 3), "C# calls the progress callback C++ returns after the call");

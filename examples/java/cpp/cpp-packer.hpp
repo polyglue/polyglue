@@ -85,7 +85,29 @@ class CppPacker final : public Packer {
 
         // A Java sorter takes an absent and a present optional label.
         const auto relabeled = sorter->relabel("x", std::nullopt) + sorter->relabel("y", [](std::string value) { return value + "?"; });
-        return relabeled == "xy?" ? "ok" : "optional label gave " + relabeled;
+        if (relabeled != "xy?") {
+            return "optional label gave " + relabeled;
+        }
+
+        // A Java sorter calls a C++ survey lambda with a Java progress lambda, and a C++ brand lambda that returns a C++ label.
+        // clang-format off
+        const auto surveyed = sorter->survey(4, [](int32_t count, Progress progress) {
+            int32_t accepted = 0;
+
+            for (int32_t done = 1; done <= count; ++done) {
+                accepted += progress(done, count) ? 1 : 0;
+            }
+
+            return accepted;
+        });
+        // clang-format on
+
+        if (surveyed != 2) {
+            return "survey counted " + std::to_string(surveyed);
+        }
+
+        const auto branded = sorter->brand([](std::string prefix) { return [prefix](std::string value) { return prefix + value; }; });
+        return branded == "<x" ? "ok" : "brand gave " + branded;
     }
 
     int32_t reach(Reach reach) override {
@@ -94,6 +116,15 @@ class CppPacker final : public Packer {
 
     int32_t make(Make make) override {
         return make("audit")->deliver("hello");
+    }
+
+    int32_t survey(int32_t count, Survey survey) override {
+        return survey(count, [](int32_t done, int32_t total) { return done < total; });
+    }
+
+    std::string brand(Brand brand) override {
+        const auto label = brand("#");
+        return label("a") + label("b");
     }
 
     int32_t maybe(int32_t count, std::optional<Progress> progress) override {

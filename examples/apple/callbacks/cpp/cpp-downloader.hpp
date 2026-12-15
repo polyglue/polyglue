@@ -23,6 +23,8 @@ class CppDownloader final : public app::callbacks::Downloader {
     int64_t settle(int64_t total, app::callbacks::Issue issue) override;
     app::callbacks::Progress pacer(int64_t step) override;
     int64_t maybe(int64_t count, std::optional<app::callbacks::Progress> progress) override;
+    int64_t survey(int64_t size, app::callbacks::Survey survey) override;
+    std::string brand(app::callbacks::Brand brand) override;
 
    private:
     app::callbacks::Progress kept;

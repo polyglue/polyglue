@@ -1164,6 +1164,43 @@ final quiet = journal.maybe(3, null);
 final counted = journal.maybe(3, (ring) => ring != 2);
 ```
 
+#### 🪆 Callbacks That Take Callbacks
+
+A callback can take a callback or return one. A callback it receives lasts for that call, and a callback it returns belongs to the caller.
+
+📄 **IDL · Describe a Round and a Tower**
+
+```idl
+callback Bell(ring: int32): bool;
+callback Round(rings: int32, bell: Bell): int32;
+callback Tower(limit: int32): Bell;
+
+interface Ringer {
+    round(rings: int32, round: Round): int32;
+    tower(tower: Tower): string;
+}
+```
+
+🎯 **Dart · Hand the Round a Bell**
+
+```dart
+@override
+int round(int rings, Round round) => round(rings, (ring) => ring.isOdd);
+
+@override
+String tower(Tower tower) {
+  final bell = tower(3);
+  return '${bell(1)},${bell(3)}';
+}
+```
+
+🎯 **Dart · Pass a Round and a Tower**
+
+```dart
+final answered = journal.round(3, (rings, bell) => [for (var ring = 1; ring <= rings; ring++) ring].where(bell).length);
+final rang = journal.tower((limit) => (ring) => ring < limit);
+```
+
 ### Streams
 
 An operation that returns `Stream<T>` becomes a Dart `Stream<T>`. Here a C++ kennel streams the walks of its dogs.
@@ -1785,7 +1822,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
-- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters.
 - Callbacks as arguments of async operations.
 
 ## Next steps

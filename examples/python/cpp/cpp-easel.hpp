@@ -25,6 +25,15 @@ class CppEasel final : public Easel {
         return forge("pencil")->name();
     }
 
+    int32_t survey(int32_t count, Survey survey) override {
+        return survey(count, [](int32_t done, int32_t total) { return done < total; });
+    }
+
+    std::string brand(Brand brand) override {
+        const auto caption = brand("#");
+        return caption("a") + caption("b");
+    }
+
     int32_t maybe(int32_t count, std::optional<Progress> progress) override {
         if (!progress) {
             return -1;

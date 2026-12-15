@@ -788,6 +788,41 @@ val quiet = clinic.maybe(3, null)
 val counted = clinic.maybe(3) { lap -> lap != 2 }
 ```
 
+#### 🪆 Callbacks That Take Callbacks
+
+A callback can take a callback or return one. A callback it receives lasts for that call, and a callback it returns belongs to the caller.
+
+📄 **IDL · Describe a Course and a Coach**
+
+```idl
+callback Lap(lap: int32): bool;
+callback Course(laps: int32, lap: Lap): int32;
+callback Coach(limit: int32): Lap;
+
+interface Groomer {
+    course(laps: int32, course: Course): int32;
+    coach(coach: Coach): string;
+}
+```
+
+🤖 **Kotlin · Hand the Course a Lap Function**
+
+```kotlin
+override fun course(laps: Int, course: Course): Int = course(laps) { lap -> lap % 2 == 1 }
+
+override fun coach(coach: Coach): String {
+    val lap = coach(3)
+    return "${lap(1)},${lap(3)}"
+}
+```
+
+🤖 **Kotlin · Pass a Course and a Coach**
+
+```kotlin
+val counted = clinic.course(3) { laps, lap -> (1..laps).count { lap(it) } }
+val answers = clinic.coach { limit -> { lap -> lap < limit } }
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/shelter](../../examples/shelter).
@@ -1125,7 +1160,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - Variant cases that hold callbacks
-- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback
+- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters
 - `WeakRef` and `private` declarations
 
 ## Next steps

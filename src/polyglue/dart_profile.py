@@ -453,6 +453,11 @@ class DartProfile:
         names = {payload.interface for payload in payloads if payload.interface and payload.interface not in declared}
         return [self.interfaces[name] for name in sorted(names)]
 
+    # A callback adapter writes the types of its arguments, while a callback it returns is only adopted or transferred, so its type is not named there.
+    def named_interfaces(self, callback: NativeInterface, referenced: list[NativeInterface]) -> list[NativeInterface]:
+        written = {item.interface for argument in callback.operations[0].arguments for item in DartProfile.nested_types(argument.type)}
+        return [other for other in referenced if not other.callback or other.c_name in written]
+
     # A derived interface's proxy and Dart implementation handle its own operations first, then each ancestor's from the direct base to the root, so one index names every operation the interface reaches.
     @staticmethod
     def operations(interface: NativeInterface) -> tuple[NativeOperation, ...]:

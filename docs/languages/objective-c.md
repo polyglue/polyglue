@@ -1050,6 +1050,78 @@ TasksStep tens = ^BOOL(int32_t index, int32_t *value, NSError **failure) {
 [bakery maybe:3 step:tens result:&maybe error:&error];
 ```
 
+#### 🪆 Callbacks That Take Callbacks
+
+A callback can take a callback or return one. A callback it receives lasts for that call, and a callback it returns belongs to the caller.
+
+📄 **IDL · Describe a Survey and a Brand**
+
+```idl
+callback Transform(text: string): string;
+callback Step(index: int32): int32;
+callback Survey(count: int32, step: Step): int32;
+callback Brand(prefix: string): Transform;
+
+interface Taster {
+    survey(count: int32, survey: Survey): int32;
+    brand(brand: Brand): string;
+}
+```
+
+🅾️ **Objective-C · Hand the Survey a Step Block**
+
+```objc
+- (BOOL)survey:(int32_t)arg1 survey:(TasksSurvey)arg2 result:(int32_t *)result error:(NSError *_Nullable *_Nullable)error {
+    TasksStep tens = ^BOOL(int32_t index, int32_t *value, NSError **failure) {
+      (void)failure;
+      *value = index * 10;
+      return YES;
+    };
+    return arg2(arg1, tens, result, error);
+}
+
+- (nullable NSString *)brand:(TasksBrand)arg1 error:(NSError *_Nullable *_Nullable)error {
+    TasksTransform transform = arg1(@"<", error);
+
+    if (transform == nil) {
+        return nil;
+    }
+
+    return transform(@"x", error);
+}
+```
+
+🅾️ **Objective-C · Pass a Survey and a Brand**
+
+```objc
+TasksSurvey sum = ^BOOL(int32_t count, TasksStep step, int32_t *value, NSError **failure) {
+  int32_t total = 0;
+
+  for (int32_t index = 1; index <= count; ++index) {
+      int32_t stepped = 0;
+
+      if (!step(index, &stepped, failure)) {
+          return NO;
+      }
+
+      total += stepped;
+  }
+
+  *value = total;
+  return YES;
+};
+int32_t surveyed = 0;
+[bakery survey:3 survey:sum result:&surveyed error:&error];
+TasksBrand brand = ^TasksTransform _Nullable(NSString *prefix, NSError **failure) {
+  (void)failure;
+  return ^NSString *_Nullable(NSString *text, NSError **inner) {
+    (void)inner;
+    return [prefix stringByAppendingString:text];
+  };
+};
+NSString *branded = [bakery brand:brand error:&error];
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes blocks too. The operation keeps a plain block until the implementation finishes the operation, so the implementation may call it from another queue meanwhile, and a call after that fails with `PolyGlueStatusStaleHandle`. A one-shot callback crosses only synchronous operations.
@@ -1621,7 +1693,7 @@ The `objc` target rejects these IDL features today.
 - A callback whose signature has callbacks.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
-- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters.
 
 ## Next steps
 

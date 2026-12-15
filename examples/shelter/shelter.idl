@@ -98,6 +98,12 @@ callback Mount(proof: Proof): Proof;
 /// Reports each lap of a walk and answers whether the walk goes on.
 callback Lap(lap: int32): bool;
 
+/// Runs a course of laps and asks the lap callback it receives about each one.
+callback Course(laps: int32, lap: Lap): int32;
+
+/// Returns a lap callback that accepts laps under a limit.
+callback Coach(limit: int32): Lap;
+
 /// Inspects a dog that the other language hands over.
 callback Inspect(dog: Dog): bool;
 
@@ -237,6 +243,10 @@ interface Clinic +cpp {
     pacer(limit: int32): Lap;
     /// Counts the laps an optional lap callback accepts, or answers -1 without one.
     maybe(laps: int32, lap: optional<Lap>): int32;
+    /// Hands the course callback a lap callback that skips the second lap.
+    course(laps: int32, course: Course): int32;
+    /// Asks the coach callback for a lap callback and asks it about the first two laps.
+    coach(coach: Coach): string;
 }
 
 /// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.
@@ -255,6 +265,10 @@ interface Groomer +kotlin {
     pacer(limit: int32): Lap;
     /// Counts the laps an optional lap callback accepts, or answers -1 without one.
     listen(laps: int32, lap: optional<Lap>): int32;
+    /// Hands the course callback a lap callback that accepts odd laps.
+    course(laps: int32, course: Course): int32;
+    /// Asks the coach callback for a lap callback and asks it about laps one and three.
+    coach(coach: Coach): string;
 }
 
 /// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.
@@ -276,4 +290,5 @@ interface Setup +cpp {
     static picked(): string;
     static paced(): string;
     static listened(): string;
+    static coursed(): string;
 }

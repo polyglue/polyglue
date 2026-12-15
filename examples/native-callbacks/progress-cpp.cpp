@@ -144,6 +144,15 @@ class Downloader final : public transfers::Downloader::Provider {
         return [step](int64_t done, int64_t total) { return done + step <= total; };
     }
 
+    int64_t survey(int64_t size, transfers::Survey survey) override {
+        return survey(size, [](int64_t done, int64_t total) { return done < total; });
+    }
+
+    std::string brand(transfers::Brand brand) override {
+        const auto label = brand("#");
+        return label("a") + label("b");
+    }
+
    private:
     transfers::Progress kept;
     transfers::Progress escaped;
@@ -208,6 +217,31 @@ class CallbackChecks {
         const auto pace = downloader->pacer(2);
         const auto copied = pace;
         CHECK(pace(1, 3) && !copied(2, 3));
+
+        // A callback receives a scoped callback for its own call, so it may call it then and finds it stale afterwards.
+        transfers::Progress surveyed;
+        // clang-format off
+        CHECK(downloader->survey(4, [&surveyed](int64_t size, transfers::Progress progress) {
+            int64_t done = 0;
+
+            while (done < size && progress(done + 1, size)) {
+                ++done;
+            }
+
+            surveyed = progress;
+            return done;
+        }) == 3);
+        // clang-format on
+
+        try {
+            (void)surveyed(1, 2);
+            CHECK(false);
+        } catch (const polyglue::RuntimeError& error) {
+            CHECK(error.status() == polyglue::Status::StaleHandle);
+        }
+
+        // A callback returns a callback that its caller owns.
+        CHECK(downloader->brand([](std::string prefix) { return [prefix](std::string value) { return prefix + value; }; }) == "#a#b");
 
         try {
             (void)downloader->run(1, nullptr);

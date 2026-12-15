@@ -199,7 +199,7 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("async callback Done(): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; record Holder { done: Done; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; interface Service { async make(): Done; }", "NATIVE_UNSUPPORTED"),
-        ("callback Inner(): void; callback Done(inner: Inner): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
+        ("callback Ping(pong: Pong): void; callback Pong(ping: Ping): void; interface Service { run(ping: Ping): void; }", "NATIVE_UNSUPPORTED"),
         ('callback Done(): void; interface Service { run(@ownership("borrowed") done: Done): void; }', "ANNOTATION_ARGUMENTS"),
         ("callback Done(): void; interface Service { run(@ownership(1) done: Done): void; }", "ANNOTATION_ARGUMENTS"),
         ('callback Done(): void; interface Service { run(@thread("main") done: Done): void; }', "ANNOTATION_PLACEMENT"),

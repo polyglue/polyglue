@@ -1231,6 +1231,52 @@ transfers_downloader_maybe(downloader, 2, transfers_optional_progress_none(), &d
 transfers_downloader_maybe(downloader, 2, transfers_optional_progress_some(progress), &done, NULL);
 ```
 
+A callback can take a callback or return one. A callback it receives lasts for that call, and a callback it returns belongs to the caller. In C, the progress token a survey receives is a lease for that call.
+
+📄 **IDL · Describe a Survey and a Brand**
+
+```idl
+callback Progress(done: int64, total: int64): bool;
+callback Label(value: string): string;
+callback Survey(size: int64, progress: Progress): int64;
+callback Brand(prefix: string): Label;
+
+interface Downloader {
+    survey(size: int64, survey: Survey): int64;
+    brand(brand: Brand): string;
+}
+```
+
+🇨 **C · Survey With the Lent Progress Callback**
+
+```c
+static polyglue_status POLYGLUE_CALL transfers_check_survey(void* cookie, int64_t size, polyglue_token lentProgress, int64_t* result, polyglue_error_details** details) {
+    (void)cookie;
+    int64_t done = 0;
+    uint8_t goesOn = 1;
+
+    while (done < size && goesOn) {
+        const polyglue_status status = transfers_progress_invoke(lentProgress, done + 1, size, &goesOn, details);
+
+        if (status != POLYGLUE_OK) {
+            return status;
+        }
+
+        done += goesOn ? 1 : 0;
+    }
+
+    *result = done;
+    return POLYGLUE_OK;
+}
+```
+
+🇨 **C · Pass the Survey**
+
+```c
+int64_t surveyed = 0;
+transfers_downloader_survey(downloader, 4, survey, &surveyed, NULL);
+```
+
 ### Streams
 
 An operation can return `Stream<T>`, a sequence of items that arrive over time. The provider creates the stream, returns the source and keeps the producer.
@@ -1460,7 +1506,7 @@ These IDL features are not generated for C. The generator stops with a diagnosti
 
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations fails with `NATIVE_UNSUPPORTED`.
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.
-- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback fail with `NATIVE_UNSUPPORTED`.
+- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters fail with `NATIVE_UNSUPPORTED`.
 - Variant cases that hold callbacks fail with `NATIVE_UNSUPPORTED`. A case can hold a `DataRef`, and interfaces directly or inside a record, an optional, a list, a map, a nested list or a `Result`.
 
 Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, an async operation does not take a callback. The diagnostic names the file, the line and the reason.
