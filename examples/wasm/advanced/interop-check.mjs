@@ -114,6 +114,18 @@ async function verifyCancellation(api) {
     await rejects(hasStatus(api.PolyGlueStatus.Cancelled), () => pending, "Aborting later cancels the pending async call");
     check((await api.Timer.alarm("tea", 4)) === "tea in 4 minutes", "JavaScript awaits a static async C++ operation");
     await rejects((error) => hasStatus(api.PolyGlueStatus.InvalidArgument)(error) && error.details?.message === "minutes must be positive", () => api.Timer.alarm("tea", 0), "A failed static async operation keeps its status and message");
+
+    // An async operation without a declared token has a cancellable start. Cancelling a pending call settles its promise once as cancelled, and cancelling a settled call does nothing.
+    const lingering = timer.startLinger(0);
+    await turn();
+    lingering.cancel();
+    lingering.cancel();
+    await rejects(hasStatus(api.PolyGlueStatus.Cancelled), () => lingering.promise, "Cancelling a cancellable start cancels the pending async call");
+    const quick = timer.startLinger(3);
+    check((await quick.promise) === 3, "A cancellable start that is not cancelled completes");
+    quick.cancel();
+    const alarm = api.Timer.startAlarm("tea", 2);
+    check((await alarm.promise) === "tea in 2 minutes" && Object.isFrozen(alarm), "A static async operation has a cancellable start too");
 }
 
 // A C++ stream is an AsyncIterable with demand and ordering, an early break cancels it, and a JavaScript AsyncIterable crosses through C++ and back.

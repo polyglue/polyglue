@@ -37,6 +37,11 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     assert "return polyglue_private_tasks_post_office_twice_deliver(token, materialize, &delivery, details);" in cpp
     assert "#include <polyglue/wasm-async.hpp>" in cpp
 
+    # A promise has no cancel method, so a call-only interface also gets a cancellable start, while an interface JavaScript implements keeps only its declared methods.
+    assert 'return bridge.invokeCancellable(retained, "_polyglue_wasm_start_tasks_post_office_twice", "_polyglue_wasm_take_tasks_post_office_twice", 1, 1, false, false, (input, inputValues) => {' in js
+    assert "startTwice(value: bigint): PolyGlueAsyncCall<bigint>;" in types
+    assert "startDeliver" not in types
+
     # An async start hands the provider no error details, because its failure travels through the completion, but it still names the operation.
     assert 'return provider->call(0, input, output, inputValues.get(), nullptr, nullptr, "tasks.Courier.deliver");' in cpp
     assert 'return provider->call(1, input, output, nullptr, nullptr, nullptr, "tasks.Courier.check");' in cpp

@@ -1,5 +1,5 @@
 import { Animal, Darkroom, Dog, Keeper, PageInt64, PageTag, PolyGlue, PolyGlueData, Tag, TagPage, Timer } from "./bundle/advanced.mjs";
-import type { Feed, Resident } from "./bundle/advanced.mjs";
+import type { Feed, PolyGlueAsyncCall, Resident } from "./bundle/advanced.mjs";
 
 // Inheritance, generic records, AbortSignal parameters and AsyncIterable streams keep their TypeScript types.
 export async function check(): Promise<bigint> {
@@ -15,6 +15,8 @@ export async function check(): Promise<bigint> {
     const counts: PageInt64 = keeper.counts(1);
     const probed: number = Timer.shared().probe(1, new AbortController().signal);
     const alarm: Promise<string> = Timer.alarm("tea", 4);
+    const lingering: PolyGlueAsyncCall<number> = Timer.shared().startLinger(1);
+    const alarmCall: Promise<string> = Timer.startAlarm("tea", 4).promise;
     const stream: AsyncIterable<bigint> = keeper.count(3n);
     const feed: Feed = { values: async function* () { yield 1n; }, names: async function* () { yield "rex"; }, labels: async function* () { yield new Tag("a", 1); }, pages: async function* () { yield new TagPage([], 0n); }, dogs: async function* () { yield local; }, photos: async function* () { yield PolyGlueData.allocate(1); }, aborted: (signal: AbortSignal) => signal.aborted };
     const names: AsyncIterable<string> = keeper.relayNames(feed);

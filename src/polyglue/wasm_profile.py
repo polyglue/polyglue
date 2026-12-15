@@ -104,6 +104,14 @@ class WasmProfile:
                 if operation.cpp_name in {"release", "then"}:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript method name: {operation.cpp_name}", span)
 
+            # A call-only interface and the static operations get a cancellable start beside each async operation without a declared token.
+            companions = [*(interface.statics), *(() if interface.implementable_in("js") else WasmProfile.operations_of(interface))]
+            starts = {WasmProfile.start_name(operation) for operation in companions if WasmProfile.cancellable_start(operation)}
+            taken = starts & {operation.cpp_name for operation in (*interface.statics, *WasmProfile.operations_of(interface))}
+
+            if taken:
+                raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the cancellable start name: {min(taken)}", span)
+
             # The static operations live on the exported object that also names the service slot and casts a reference down, so they cannot use its properties.
             reserved_statics = {"name", "then", "cast"} if interface.ancestors else {"name", "then"}
 
@@ -335,6 +343,15 @@ class WasmProfile:
     @staticmethod
     def exchanges(operation: NativeOperation) -> bool:
         return any(WasmProfile.handles(item) for item in (operation.result, *(argument.type for argument in operation.arguments))) or WasmProfile.lends(operation)
+
+    # A JavaScript promise has no cancel method, so an async operation without a declared CancellationToken also gets a start that returns its promise and a cancel function.
+    @staticmethod
+    def cancellable_start(operation: NativeOperation) -> bool:
+        return operation.async_contract is not None and WasmProfile.cancellation_index(operation) == 0
+
+    @staticmethod
+    def start_name(operation: NativeOperation) -> str:
+        return f"start{operation.cpp_name[:1].upper()}{operation.cpp_name[1:]}"
 
     # The one-based position of an operation's declared CancellationToken, or zero without one.
     @staticmethod

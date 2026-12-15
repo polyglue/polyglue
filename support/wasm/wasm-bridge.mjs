@@ -651,19 +651,31 @@ export class WasmBridge {
 
     // Starts an async operation on a native implementation, or a static one when the owner is null. The promise settles after native code signals the terminal operation, and the providers the call lent stay bound until then.
     invokeAsync(owner, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode, lent) {
+        return this.invokeCancellable(owner, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode, lent).promise;
+    }
+
+    // Starts an async operation and returns its promise with a cancel function. Cancelling asks the operation to stop, and the promise still settles once, with a cancelled failure when the cancellation wins.
+    invokeCancellable(owner, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode, lent) {
+        const started = { pending: 0 };
         let pending;
 
         try {
-            pending = this.#startAsync(owner === null ? null : this.#find(owner).words, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode);
+            pending = this.#startAsync(owner === null ? null : this.#find(owner).words, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode, started);
         } catch (error) {
             pending = Promise.reject(error);
         }
 
-        return pending.finally(() => {
+        const promise = pending.finally(() => {
             for (const provider of lent) {
                 provider.release();
             }
         });
+        const cancel = () => {
+            if (started.pending !== 0) {
+                check(this.#module._polyglue_wasm_async_cancel(started.pending));
+            }
+        };
+        return Object.freeze({ promise, cancel });
     }
 
     // Runs an async operation of a JavaScript implementation. The dispatch already decoded the arguments, and this settles the native completion exactly once with the result or the failure.
@@ -686,7 +698,7 @@ export class WasmBridge {
         });
     }
 
-    #startAsync(owner, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode) {
+    #startAsync(owner, startPoint, takePoint, inputWidth, outputWidth, inputValues, outputValues, encode, decode, started) {
         const key = this.#allocateKey();
         const pending = this.#module._malloc(tokenWidth * wordBytes) >>> 0;
 
@@ -696,6 +708,9 @@ export class WasmBridge {
 
         return new Promise((resolve, reject) => {
             this.#operations.set(key, () => {
+                // The operation is taken now, so a later cancel has nothing to stop.
+                started.pending = 0;
+
                 try {
                     resolve(this.#takeAsync(pending, takePoint, outputWidth, outputValues, decode));
                 } catch (error) {
@@ -720,6 +735,7 @@ export class WasmBridge {
                     this.#write(argumentsAt, words);
                     this.#write(pending, new BigUint64Array(tokenWidth));
                     check(owner === null ? this.#module[startPoint](argumentsAt, inputHandle, pending, key) : this.#module[startPoint](address, argumentsAt, inputHandle, pending, key));
+                    started.pending = pending;
                 }));
             } catch (error) {
                 this.#operations.delete(key);

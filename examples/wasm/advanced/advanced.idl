@@ -108,6 +108,8 @@ interface Timer +cpp {
     static async alarm(label: string, minutes: int32): string;
     probe(size: int32, cancellation: CancellationToken): int32;
     async wait(size: int32, cancellation: CancellationToken): int32;
+    /// Declares no token, so JavaScript cancels it through its cancellable start.
+    async linger(size: int32): int32;
 }
 
 interface Keeper +cpp {

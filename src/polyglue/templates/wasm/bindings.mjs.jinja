@@ -183,7 +183,7 @@ function polyglueProduce{{ profile.stream_name(stream) }}(bridge, value) {
 }
 
 {% endfor %}
-{% macro call(operation, invoke, owner) %}
+{% macro call(operation, invoke, owner, cancellable=false) %}
 {% set width = profile.layout.field_width(operation.arguments) %}
 {% set body %}
 bridge.{{ invoke }}({{ owner }}"_polyglue_wasm_{{ "invoke" if owner else "static" }}_{{ operation.function }}", {{ width }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, (input, inputValues) => {
@@ -203,7 +203,7 @@ const polyglueExchange = { bridge, implementation: false, lent: [] };
 {% endfor %}
 }
 {%- endset %}
-return bridge.invokeAsync({{ owner or "null, " }}"_polyglue_wasm_start_{{ operation.function }}", "_polyglue_wasm_take_{{ operation.function }}", {{ width }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, {{ encoder }}, (output, outputValues) => {% if operation.result.c_name == "void" %}undefined{% else %}{{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %}, {{ "polyglueExchange.lent" if profile.lends(operation) else "[]" }});
+return bridge.{{ "invokeCancellable" if cancellable else "invokeAsync" }}({{ owner or "null, " }}"_polyglue_wasm_start_{{ operation.function }}", "_polyglue_wasm_take_{{ operation.function }}", {{ width }}, {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, {{ encoder }}, (output, outputValues) => {% if operation.result.c_name == "void" %}undefined{% else %}{{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %}, {{ "polyglueExchange.lent" if profile.lends(operation) else "[]" }});
 {% elif profile.lends(operation) %}
 
 try {
@@ -223,6 +223,12 @@ return {{ body }};
         const bridge = polyglueModuleBridge();
 {{ call(operation, "callStatic", "") | trim | indent(8, first=true) }}
     },
+{% if profile.cancellable_start(operation) %}
+    {{ profile.start_name(operation) }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+        const bridge = polyglueModuleBridge();
+{{ call(operation, "callStatic", "", true) | trim | indent(8, first=true) }}
+    },
+{% endif %}
 {% endfor %}
 {%- endmacro %}
 const polyglueProxyOwners = proxyOwners;
@@ -358,6 +364,11 @@ function polyglueProxy{{ interface.cpp_name }}(bridge, retained) {
         {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {{ call(operation, "invoke", "retained, ") | trim | indent(12, first=true) }}
         },
+{% if not interface.implementable_in("js") and profile.cancellable_start(operation) %}
+        {{ profile.start_name(operation) }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+{{ call(operation, "invoke", "retained, ", true) | trim | indent(12, first=true) }}
+        },
+{% endif %}
 {% endfor %}
         release: () => retained.release(),
     });

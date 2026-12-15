@@ -209,7 +209,14 @@ def test_wasm_void_listeners_may_return_a_value_but_not_a_promise(tmp_path):
     assert "value !== undefined" not in dispatcher
 
 
-@pytest.mark.parametrize(("source", "code", "message"), [("interface Greeter +cpp { static name(): string; greet(): string; }", "WASM_NAME_COLLISION", "JavaScript static name: name")])
+@pytest.mark.parametrize(
+    ("source", "code", "message"),
+    [
+        ("interface Greeter +cpp { static name(): string; greet(): string; }", "WASM_NAME_COLLISION", "JavaScript static name: name"),
+        ("interface Greeter +cpp { async fetch(): string; startFetch(): string; }", "WASM_NAME_COLLISION", "cancellable start name: startFetch"),
+        ("interface Greeter +cpp { static async ping(): int32; static startPing(): int32; }", "WASM_NAME_COLLISION", "cancellable start name: startPing"),
+    ],
+)
 def test_wasm_rejects_unsupported_direct_calls_before_writing(tmp_path, source, code, message):
     with pytest.raises(SemanticError, match=message) as raised:
         compiler(tmp_path, source).generate("wasm", tmp_path / "out")

@@ -935,6 +935,31 @@ const pending = timer.wait(0, controller.signal);
 controller.abort(); // pending rejects with PolyGlueStatus.Cancelled
 ```
 
+A promise has no cancel method. So every async method of an interface you only call, and every static async operation, also has a `start` method when it declares no `CancellationToken`. It starts the same operation and returns a `PolyGlueAsyncCall` with the `promise` and a `cancel()` function. Cancelling asks the operation to stop, and the promise still settles once: it rejects with `PolyGlueStatus.Cancelled` when the cancellation wins. Calling `cancel()` after the promise settled does nothing. An interface you implement in JavaScript has no `start` methods, because your own object needs none.
+
+📄 **IDL · Describe a Timer Without a Token**
+
+```idl
+interface Timer +cpp {
+    static shared(): Timer;
+    async linger(size: int32): int32;
+}
+```
+
+🟨 **JavaScript · Cancel a Linger Through Its Start Method**
+
+```js
+const call = Timer.shared().startLinger(0);
+call.cancel(); // call.promise rejects with PolyGlueStatus.Cancelled
+```
+
+🟨 **TypeScript · Keep the Call Typed**
+
+```ts
+const call: PolyGlueAsyncCall<number> = Timer.shared().startLinger(5);
+const size: number = await call.promise;
+```
+
 ### Streams
 
 A `Stream<T>` result is an `AsyncIterable<T>`. Iterating it subscribes once, keeps a window of demand and delivers items in order. Leaving the loop early cancels the subscription, a failed stream throws its status and a second iteration throws `PolyGlueStatus.InvalidState`. A stream that is never iterated releases its source when it is garbage collected. A JavaScript implementation returns any `AsyncIterable`, such as an async generator, and PolyGlue asks it for items only after a subscriber asks for them. An item that cannot be encoded ends the stream as `ProviderFailed`.
@@ -1185,7 +1210,6 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Lists of interfaces in async operations.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - A stream item that holds a `DataRef` inside a record. No target generates it yet.
-- A cancellable-start companion for a promise without a declared `CancellationToken`.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

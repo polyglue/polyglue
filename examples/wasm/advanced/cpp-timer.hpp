@@ -26,9 +26,19 @@ class CppTimer final : public Timer::Provider {
         storedPending.emplace(std::move(completion));
     }
 
+    void linger(int32_t size, polyglue::Completion<int32_t> completion) override {
+        if (size > 0) {
+            (void)completion.complete(size);
+            return;
+        }
+
+        storedLingering.emplace(std::move(completion));
+    }
+
    private:
     std::optional<polyglue::CancellationToken> storedToken;
     std::optional<polyglue::Completion<int32_t>> storedPending;
+    std::optional<polyglue::Completion<int32_t>> storedLingering;
 };
 
 }  // namespace app::advanced::fixture

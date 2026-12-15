@@ -51,6 +51,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_async_release(std:
     return polyglue::wasm::Values::readToken(operation, token) ? polyglue_async_operation_release(token) : polyglue::Status::InvalidArgument;
 }
 
+// A JavaScript caller cancels an operation it started through a cancellable start. Its promise still settles once.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_async_cancel(std::uint32_t operation) {
+    polyglue::abi::Token token{};
+    return polyglue::wasm::Values::readToken(operation, token) ? polyglue_async_cancel(token) : polyglue::Status::InvalidArgument;
+}
+
 // A JavaScript implementation asks whether its caller cancelled before it starts the work.
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_execution_cancelled(std::uint32_t execution, std::uint32_t output) {
     polyglue::abi::Token token{};
