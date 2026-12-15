@@ -21,6 +21,8 @@ Future<void> main() async {
 
   // The browser reports an uncaught Dart error without its message, so the page prints it first.
   try {
+    final above = BigInt.two.pow(62) + BigInt.from(7);
+    check(ServiceRegistry.get<Clock>().now() == above, 'Dart reads the JavaScript clock with an exact 64-bit value');
     await verifyJournal();
   } catch (error) {
     print('Dart Web journal failed: $error');

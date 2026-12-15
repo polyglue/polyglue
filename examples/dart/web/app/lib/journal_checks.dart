@@ -68,11 +68,8 @@ final class DartTorch implements Torch {
   int beam() => 30;
 }
 
-/// The checks use only the public API, so the same library compiles for native and Web. JavaScript set the clock before Dart starts.
+/// The checks use only the public API, so the same library compiles and runs on native and Web.
 Future<void> verifyJournal() async {
-  final above = BigInt.two.pow(62) + BigInt.from(7);
-  check(ServiceRegistry.get<Clock>().now() == above, 'Dart reads the JavaScript clock with an exact 64-bit value');
-
   final journal = Journal.create('Ana');
 
   check(journal.owner() == 'Ana', 'A static factory reaches the C++ implementation');

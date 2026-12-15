@@ -565,6 +565,27 @@ jobs:
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
           dart run bin/linked_check.dart | tee "$work/linked.log"
           grep -q "Dart linked modules passed" "$work/linked.log"
+      - name: Journal checks on native
+        shell: bash
+        run: |
+          work="$PWD/build/dart-journal"
+          web="$PWD/examples/dart/web"
+          # The page's checks also run natively, so one Dart library proves both sides of the conditional exports.
+          uv run --locked polyglue generate --config examples/dart/web/polyglue.yaml --target dart
+          uv run --locked polyglue generate --config examples/dart/web/polyglue.yaml --target cpp
+          cmake -S examples/dart/web/cpp -B "$work/native" -DPOLYGLUE_ATLAS_DART_BUNDLE="$web/atlas/generated/dart" -DPOLYGLUE_JOURNAL_DART_BUNDLE="$web/generated/dart" -DPOLYGLUE_ATLAS_CPP_BUNDLE="$web/atlas/generated/cpp" -DPOLYGLUE_JOURNAL_CPP_BUNDLE="$web/generated/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel --target journal-dart
+          dart pub get --offline --directory "$web/atlas/generated/dart/dart"
+          dart pub get --offline --directory "$web/generated/dart/dart"
+          cd "$web/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/journal_check.dart | tee "$work/journal.log"
+          grep -q "Dart native journal passed" "$work/journal.log"
       - name: Async providers and callbacks
         shell: bash
         run: |
