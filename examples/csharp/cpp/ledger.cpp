@@ -194,6 +194,26 @@ std::shared_ptr<app::ledger::Exchange> app::ledger::Ledger::forward(std::shared_
 }
 
 // Hands a C# exchange a booth of the teller, awaits the tellers it staffs and greets through each one.
+// Reads the attachments a C# exchange streams and names their titles and bytes, so DataRef values cross inside stream items from C#.
+std::string app::ledger::Ledger::clipWith(std::shared_ptr<Exchange> exchange) {
+    auto clippings = exchange->clippings(2).get().subscribe();
+    std::string clipped;
+
+    while (const auto clipping = clippings.next()) {
+        clipped += "[" + clipping->title + ":";
+        // clang-format off
+        clipping->image.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                clipped += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        clipped += "]";
+    }
+
+    return clipped;
+}
+
 // Hands a C# exchange attachments that hold shared images and names the title and bytes of the attachment it mounts, so DataRef values cross inside async values both ways.
 std::string app::ledger::Ledger::mountWith(std::shared_ptr<Exchange> exchange) {
     const std::vector<std::uint8_t> dawn{7};

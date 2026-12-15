@@ -78,6 +78,7 @@ interface Potter +python {
     endless(): Stream<int64>;
     tools(): Stream<Tool>;
     frames(): Stream<DataRef>;
+    proofs(): Stream<Proof>;
     async batches(count: int32): Stream<int32>;
 }
 
@@ -94,6 +95,8 @@ interface Kiln +cpp {
     async glaze(count: int32): Stream<int32>;
     rulers(count: int32): Stream<Tool>;
     frames(count: int32): Stream<DataRef>;
+    /// Streams proofs whose photos the producer releases after each send, so each item holds its own photo.
+    prints(count: int32): Stream<Proof>;
 }
 
 /// Tints a photo in place, given a shared negative, and returns a shared print.
@@ -399,6 +402,7 @@ interface Studio +cpp {
     static sample(): int64;
     static toolNames(): string;
     static frameSizes(): int64;
+    static proofed(): string;
     static batched(): int64;
     static mail(letter: string): string;
     static forward(postman: Postman): Postman;

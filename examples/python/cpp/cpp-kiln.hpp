@@ -21,6 +21,7 @@ class CppKiln final : public Kiln::Provider {
     using Names = decltype(std::declval<Kiln::Provider&>().names());
     using Rulers = decltype(std::declval<Kiln::Provider&>().rulers(0));
     using Frames = decltype(std::declval<Kiln::Provider&>().frames(0));
+    using Prints = decltype(std::declval<Kiln::Provider&>().prints(0));
     using Cracked = decltype(std::declval<Kiln::Provider&>().cracked());
 
     CppKiln() = default;
@@ -78,6 +79,25 @@ class CppKiln final : public Kiln::Provider {
         start([count, producer = std::move(producer)]() mutable {
             for (std::int32_t index = 0; index < count; ++index) {
                 if (producer.send(std::make_shared<CppRuler>()) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+    // Each proof holds a photo the worker releases after sending it.
+    Prints prints(std::int32_t count) override {
+        auto [producer, source] = Prints::create(2);
+        // clang-format off
+        start([count, producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < count; ++index) {
+                const std::vector<std::uint8_t> bytes{static_cast<std::uint8_t>(index), 9};
+
+                if (producer.send(Proof{polyglue::DataRef::copy(bytes), "print " + std::to_string(index)}) != polyglue::Status::Ok) {
                     return;
                 }
             }

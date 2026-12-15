@@ -1,7 +1,8 @@
 import asyncio
 from collections.abc import AsyncIterator
+from typing import ClassVar
 
-from atelier.api import Point, Potter, Studio, Tool
+from atelier.api import Point, Potter, Proof, Studio, Tool
 from atelier_pencil import PythonPencil
 from polyglue_support.data import PolyGlueData
 from polyglue_support.error import PolyGlueError
@@ -12,6 +13,9 @@ from polyglue_support.status import PolyGlueStatus
 class PythonPotter(Potter):
     # Whether the endless generator stopped because C++ cancelled its stream.
     stopped = False
+
+    # The photos the last proofs generator streamed.
+    streamed: ClassVar[list[PolyGlueData]] = []
 
     async def pieces(self, count: int) -> AsyncIterator[Point]:
         for index in range(count):
@@ -29,6 +33,13 @@ class PythonPotter(Potter):
     async def tools(self) -> AsyncIterator[Tool]:
         yield PythonPencil()
         yield Studio.ruler()
+
+    # Streams new proofs and keeps their photos, so the checks can write each one once C++ dropped every item.
+    async def proofs(self) -> AsyncIterator[Proof]:
+        PythonPotter.streamed = [PolyGlueData.copy(b"\x01\x02"), PolyGlueData.copy(b"\x03\x04\x05")]
+
+        for index, photo in enumerate(PythonPotter.streamed):
+            yield Proof(photo=photo, caption=f"proof {index}")
 
     async def frames(self) -> AsyncIterator[PolyGlueData]:
         for content in (b"ab", b"cde"):

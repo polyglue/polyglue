@@ -151,11 +151,35 @@ class Module {
         std::uint32_t terminal = 0;
         const std::unique_ptr<{{ stream.stream }}_event, decltype(&{{ stream.stream }}_event_clear)> owned(status == ::polyglue::Status::Ok ? &taken : nullptr, {{ stream.stream }}_event_clear);
 
+{% set nested = element.captures_tokens and not element.interface and not element.data_ref %}
+{% if nested %}
+        // The event lends the references and DataRef owners its item holds, so an owned copy in the process runtime retains them, and its writer retains them again for Python, which adopts them.
+        {{ element.owned_name | cpp_abi }} item{};
+        const std::unique_ptr<{{ element.owned_name | cpp_abi }}, decltype(&{{ element.owned_name }}_clear)> ownedItem(&item, {{ element.owned_name }}_clear);
+{% endif %}
+
         if (status == ::polyglue::Status::Ok) {
             kind = taken.kind;
             terminal = taken.status;
             const auto write = [&]() noexcept -> ::polyglue::Status {
+{% if nested %}
+                ::polyglue::abi::Token scope{};
+                const auto opened = static_cast<::polyglue::Status>(polyglue_runtime_context(&scope));
+
+                if (opened != ::polyglue::Status::Ok) {
+                    return opened;
+                }
+
+                const auto copied = static_cast<::polyglue::Status>(polyglue_private_copy_{{ element.owned_name }}(scope, taken.value, &item));
+
+                if (copied != ::polyglue::Status::Ok) {
+                    return copied;
+                }
+
+{{ write_value(element, "item", "words.data()", 0, "values.get()" if slots else "nullptr", owned=true, jni=false) | trim | indent(16, first=true) }}
+{% else %}
 {{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false, retain=element.interface or element.data_ref) | trim | indent(16, first=true) }}
+{% endif %}
                 return ::polyglue::Status::Ok;
             };
             status = kind == ::polyglue::abi::streamItem ? write() : ::polyglue::Status::Ok;

@@ -508,6 +508,26 @@ int64_t atelier::Studio::batched() {
     return total;
 }
 
+// Names the captions and bytes of the proofs the Python potter streams, so DataRef values cross inside stream items from Python.
+std::string atelier::Studio::proofed() {
+    auto proofs = polyglue::ServiceRegistry::get<Potter>()->proofs().subscribe();
+    std::string proofed;
+
+    while (const auto proof = proofs.next()) {
+        proofed += "[" + proof->caption + ":";
+        // clang-format off
+        proof->photo.read([&](std::span<const std::uint8_t> bytes) {
+            for (const auto byte : bytes) {
+                proofed += std::to_string(byte);
+            }
+        });
+        // clang-format on
+        proofed += "]";
+    }
+
+    return proofed;
+}
+
 // Adds the sizes of the shared buffers the Python potter streams.
 int64_t atelier::Studio::frameSizes() {
     auto frames = polyglue::ServiceRegistry::get<Potter>()->frames().subscribe();

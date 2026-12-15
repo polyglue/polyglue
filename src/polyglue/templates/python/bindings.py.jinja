@@ -243,8 +243,8 @@ def polyglue_take_{{ stream.stream }}(subscription: polyglue_reference.Token) ->
 def polyglue_offer_{{ stream.stream }}(producer: polyglue_reference.Token, item: {{ profile.type_hint(stream.stream_element) }}) -> int:
     words: list[int] = [0] * {{ profile.width(stream.stream_element) }}
     values: list[bytes | None] = [None] * {{ profile.width(stream.stream_element) if profile.slots(stream.stream_element) else 0 }}
-{% if stream.stream_element.interface %}
-    # The item is lent for the offer, and the stream retains its own reference.
+{% if stream.stream_element.captures_tokens and not stream.stream_element.data_ref %}
+    # The item is lent for the offer, and the stream retains its own references and DataRef owners.
     exchange = polyglue_exchange.Exchange(polyglue_native().release)
 
     try:

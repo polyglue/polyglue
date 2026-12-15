@@ -25,6 +25,7 @@ class CppTicker final : public Ticker::Provider {
     using Halted = decltype(std::declval<Ticker::Provider&>().halted());
     using Accounts = decltype(std::declval<Ticker::Provider&>().accounts());
     using Scans = decltype(std::declval<Ticker::Provider&>().scans());
+    using Prints = decltype(std::declval<Ticker::Provider&>().prints());
 
     CppTicker() = default;
     CppTicker(const CppTicker&) = delete;
@@ -81,6 +82,19 @@ class CppTicker final : public Ticker::Provider {
         start([producer = std::move(producer)]() mutable {
             (void)producer.send(std::make_shared<CppLoan>());
             (void)producer.send(std::make_shared<CppLoan>());
+            (void)producer.end();
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+    // Streams attachments whose images the worker releases after sending them.
+    Prints prints() override {
+        auto [producer, source] = Prints::create(2);
+        // clang-format off
+        start([producer = std::move(producer)]() mutable {
+            (void)producer.send(Attachment{"print 0", polyglue::DataRef::copy(std::vector<std::uint8_t>{0, 9})});
+            (void)producer.send(Attachment{"print 1", polyglue::DataRef::copy(std::vector<std::uint8_t>{1, 9})});
             (void)producer.end();
         });
         // clang-format on

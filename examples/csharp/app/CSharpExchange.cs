@@ -69,6 +69,27 @@ public sealed class CSharpExchange : Exchange
         return Ticks(count);
     }
 
+    // The images the last clippings stream sent.
+    public static IReadOnlyList<PolyGlueData> Clipped { get; private set; } = [];
+
+    // Answers later with a stream of new attachments, and keeps their images so the checks can write each one once C++ dropped every item.
+    public async Task<IAsyncEnumerable<Attachment>> ClippingsAsync(int count, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        var clippings = Enumerable.Range(0, count).Select(index => new Attachment($"clip {index}", PolyGlueData.Copy([(byte)index, 7]))).ToArray();
+        Clipped = clippings.Select(clipping => clipping.Image).ToArray();
+        return Clippings(clippings);
+    }
+
+    private static async IAsyncEnumerable<Attachment> Clippings(IReadOnlyList<Attachment> clippings)
+    {
+        foreach (var clipping in clippings)
+        {
+            await Task.Yield();
+            yield return clipping;
+        }
+    }
+
     private static async IAsyncEnumerable<int> Ticks(int count)
     {
         for (var tick = 1; tick <= count; tick++)

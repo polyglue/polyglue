@@ -363,13 +363,40 @@ ServiceRegistry.set(Potter, PythonPotter())
 thrown = await asyncio.to_thread(Studio.throw_pots)
 ```
 
-A stream can also carry interface references and `PolyGlueData` buffers in both directions. Each item holds its own reference, so you can keep an item after the loop moves on.
+A stream can also carry interface references and `PolyGlueData` buffers in both directions, directly or inside a record, an optional, a list, a map, a `Result` or a variant. Each item holds its own references, so you can keep an item after the loop moves on.
 
 🐍 **Python · Read Rulers and Frames**
 
 ```python
 names = [tool.name() async for tool in kiln.rulers(2)]
 frames = [frame.to_bytes() async for frame in kiln.frames(3)]
+```
+
+📄 **IDL · Stream Proofs in Both Directions**
+
+```idl
+interface Potter +python {
+    proofs(): Stream<Proof>;
+}
+
+interface Kiln +cpp {
+    prints(count: int32): Stream<Proof>;
+}
+```
+
+🐍 **Python · Stream New Proofs to C++**
+
+```python
+class PythonPotter(Potter):
+    async def proofs(self) -> AsyncIterator[Proof]:
+        for index, content in enumerate((b"\x01\x02", b"\x03\x04\x05")):
+            yield Proof(photo=PolyGlueData.copy(content), caption=f"proof {index}")
+```
+
+🐍 **Python · Read the Proofs C++ Streams**
+
+```python
+prints = [proof async for proof in kiln.prints(2)]
 ```
 
 ## Share Buffers
@@ -674,7 +701,6 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant.
 
 ## Next steps
 

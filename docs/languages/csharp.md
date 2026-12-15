@@ -578,6 +578,48 @@ while (const auto amount = amounts.next()) {
 }
 ```
 
+An item can also hold interfaces and `PolyGlueData` buffers, directly or inside a record, an optional, a list, a map, a `Result` or a variant, in both directions. Each item holds its own references, so the iterator may drop its own after it yields the item.
+
+📄 **IDL · Stream Attachments in Both Directions**
+
+```idl
+interface Exchange +csharp {
+    async clippings(count: int32): Stream<Attachment>;
+}
+
+interface Ticker +cpp {
+    prints(): Stream<Attachment>;
+}
+```
+
+🟪 **C# · Stream New Attachments to C++**
+
+```csharp
+public async Task<IAsyncEnumerable<Attachment>> ClippingsAsync(int count, CancellationToken cancellationToken)
+{
+    await Task.Yield();
+    return Clippings(count);
+}
+
+private static async IAsyncEnumerable<Attachment> Clippings(int count)
+{
+    for (var index = 0; index < count; index++)
+    {
+        await Task.Yield();
+        yield return new Attachment($"clip {index}", PolyGlueData.Copy([(byte)index, 7]));
+    }
+}
+```
+
+🟪 **C# · Read the Attachments C++ Streams**
+
+```csharp
+await foreach (var print in ticker.Prints())
+{
+    prints.Add(print);
+}
+```
+
 An async operation returns a `Task<IAsyncEnumerable<T>>`. When the reader stops early, PolyGlue disposes your iterator, so its `finally` blocks run. An iterator that throws `PolyGlueException` ends the stream with that status, and any other exception ends it with `ProviderFailed`.
 
 ## Share Buffers
@@ -848,4 +890,3 @@ The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, 
 - Variant cases that hold callbacks.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
-- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant.

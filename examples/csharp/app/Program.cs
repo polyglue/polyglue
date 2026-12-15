@@ -187,6 +187,14 @@ public static class Program
         Expect.True(await Task.Run(() => Ledger.ConvertWith(own, 5)) == 10, "C++ awaits an async C# implementation passed as a reference");
         Expect.True(await Ledger.Forward(own).ConvertAsync(4) == 8, "A C# implementation returned by C++ still answers its async operations");
         Expect.True(await Task.Run(() => Ledger.StaffWith(own, new CounterTeller())) == "Olá, Ana,Olá, Ana", "C++ awaits a C# async operation that takes a booth and returns tellers");
+        Expect.True(await Task.Run(() => Ledger.ClipWith(own)) == "[clip 0:07][clip 1:17]", "C++ reads DataRef values inside the stream items of a C# async stream");
+        // A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
+        foreach (var image in CSharpExchange.Clipped)
+        {
+            image.Write([1, 1]);
+        }
+
+        Expect.True(CSharpExchange.Clipped.Count == 2 && CSharpExchange.Clipped.All(image => image.ToArray().SequenceEqual((byte[])[1, 1])), "The glue keeps no owner of a DataRef a C# async stream sends inside a record");
         Expect.True(await Task.Run(() => Ledger.MountWith(own)) == "dusk mounted:89" && CSharpExchange.Mounted.Count == 2 && CSharpExchange.Mounted[1].ToArray().SequenceEqual((byte[])[8, 9]), "An async C# implementation receives DataRef values inside records and lists and returns one inside an optional record");
         // A PolyGlueData is writable only while it is the sole owner of its bytes, so the write proves the glue released the owner the exchange transferred inside its result.
         var freshPrint = CSharpExchange.FreshPrint;
@@ -390,6 +398,15 @@ public static class Program
         {
             scans.Add(scan);
         }
+
+        var prints = new List<Attachment>();
+
+        await foreach (var print in ticker.Prints())
+        {
+            prints.Add(print);
+        }
+
+        Expect.True(prints.Count == 2 && prints[1].Title == "print 1" && prints[1].Image.ToArray().SequenceEqual((byte[])[1, 9]), "C# reads DataRef values inside the stream items of a C++ stream");
 
         Expect.True(accounts.Count == 2 && accounts.All(account => account.Name() == "loan"), "A stream of interface references hands C# references it keeps after each item");
         Expect.True(scans.Count == 2 && scans[1].ToArray().SequenceEqual((byte[])[2, 2]), "A stream of shared bytes hands C# buffers it keeps after each item");

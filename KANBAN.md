@@ -6069,6 +6069,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: Python passes lists of interface references inside records, optionals and results in both directions, and a direct list of records that hold references now fails generation as the guide states instead of passing the check unproven.
 - **Progress:** 2026-12-14: Python passes and receives references to an interface with async operations that it implements, as direct arguments and results. The `atelier` example passes a Python postman, lent on the running event loop, to C++, which awaits it and returns it.
 - **Progress:** 2026-12-15: Python async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Courier.mount` and `Gallery.album` in `examples/python`.
+- **Progress:** 2026-12-15: Python stream items hold interface references and `DataRef` values inside records, optionals, lists, maps, results and variants in both directions, checked by `Potter.proofs` and `Kiln.prints` in `examples/python`, whose producer proves by a write that no owner stays behind.
 
 #### Description
 
@@ -6118,6 +6119,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: The native glue now releases the owner tokens a C# implementation transfers for references inside lists in its result, which it leaked before.
 - **Progress:** 2026-12-14: C# passes and receives references to an interface with async operations that it implements, as direct arguments and results. The C# example passes a C# exchange to C++, which awaits it and returns it.
 - **Progress:** 2026-12-15: C# async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Exchange.mount` and `Ticker.album` in `examples/csharp`.
+- **Progress:** 2026-12-15: C# stream items hold interface references and `DataRef` values inside records, optionals, lists, maps, results and variants in both directions, checked by `Exchange.clippings` and `Ticker.prints` in `examples/csharp`, whose producer proves by a write that no owner stays behind.
 - **Finished:** 2026-12-08
 
 #### Description

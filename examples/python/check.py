@@ -642,6 +642,11 @@ class AtelierChecks:
         Check.require(PythonPotter.stopped, "Cancelling a stream closes the Python generator that produces it")
         Check.require(await asyncio.to_thread(Studio.tool_names) == "pencil,ruler", "C++ reads Python and C++ references a Python generator yields")
         Check.require(await asyncio.to_thread(Studio.frame_sizes) == 5, "C++ reads shared buffers a Python generator yields")
+        Check.require(await asyncio.to_thread(Studio.proofed) == "[proof 0:12][proof 1:345]", "C++ reads DataRef values inside the stream items of a Python generator")
+        # A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
+        for photo in PythonPotter.streamed:
+            photo.write(b"\x07\x07")
+        Check.require(all(photo.to_bytes()[:2] == b"\x07\x07" for photo in PythonPotter.streamed), "The glue keeps no owner of a DataRef a Python generator streams inside a record")
         Check.require(await asyncio.to_thread(Studio.batched) == 1234, "C++ awaits the async iterable an async Python operation returns")
         ServiceRegistry.clear(Potter)
 
@@ -687,6 +692,8 @@ class AtelierChecks:
 
         Check.require([tool.name() async for tool in kiln.rulers(2)] == ["ruler", "ruler"], "A stream of interface references keeps each C++ object")
         Check.require([frame.to_bytes() async for frame in kiln.frames(3)] == [b"\x00", b"\x01\x01", b"\x02\x02\x02"], "A stream of DataRef items shares each buffer")
+        prints = [proof async for proof in kiln.prints(2)]
+        Check.require([proof.caption for proof in prints] == ["print 0", "print 1"] and prints[1].photo.to_bytes() == b"\x01\x09", "Python reads DataRef values inside the stream items of a C++ stream")
 
     # C++ reads and writes shared bytes in place, so a call copies nothing, and only filling and reading them from Python copies.
     @staticmethod
