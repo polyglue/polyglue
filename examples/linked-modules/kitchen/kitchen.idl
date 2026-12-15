@@ -1,4 +1,4 @@
-import pantry.{Item, Measure, Diet, Scale};
+import pantry.{Item, Measure, Diet, Scale, Tally};
 
 record Portion {
     item: Item;
@@ -14,4 +14,6 @@ interface Kitchen +cpp {
     weigh(scale: Scale, item: Item): int32;
     scale(): Scale;
     swap(measures: list<Measure>): list<Measure>;
+    /// Counts one more visit of a score the pantry module owns.
+    visit(score: Tally<int32>): Tally<int32>;
 }

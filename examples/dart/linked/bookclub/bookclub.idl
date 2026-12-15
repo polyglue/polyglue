@@ -1,4 +1,4 @@
-import shelf.{Book, Genre, Mark, Reader};
+import shelf.{Book, Genre, Mark, Reader, Count};
 
 record Loan {
     book: Book;
@@ -21,4 +21,6 @@ interface Desk +cpp {
     read(reader: Reader, book: Book): int32;
     label(book: Book): Label;
     tally(counts: list<Tally<int32>>): Tally<int32>;
+    /// Counts one more visit of a score the shelf module owns.
+    visit(score: Count<int32>): Count<int32>;
 }

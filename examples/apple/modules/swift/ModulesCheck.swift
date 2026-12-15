@@ -26,6 +26,8 @@ struct ModulesCheck {
         expect(renamed.map(\.name) == ["user7!", "ana!"] && renamed.map(\.id) == [7, 2], "A list of domain records crosses the repository module in both directions")
         expect(try users.clock().now() == 41, "A domain interface implemented in Swift comes back through the repository module")
         expect(try users.stamp() == 42, "C++ calls the Swift clock it keeps")
+        let counted: Score = try users.visit(score: TallyInt32(value: 80, visits: 2))
+        expect(counted.value == 80 && counted.visits == 3, "A generic instance the domain module owns crosses through the repository module")
         print("Swift modules passed")
     }
 }

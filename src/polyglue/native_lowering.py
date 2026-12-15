@@ -92,8 +92,11 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     prefixes = {name: module_prefix(name, c_prefixes[name], source_span) for name in (*dependencies, module)}
     declared = NativeSymbols()
 
+    owned: dict[str, NativeAlias] = {}
+
     for name in dependencies:
-        lower_module(analysis, source_span, target, name, prefixes[name], types, graph, module_policy(naming, name), declared, dart_web)
+        dependency = lower_module(analysis, source_span, target, name, prefixes[name], types, graph, module_policy(naming, name), declared, dart_web)
+        owned.update((alias.type.c_name, alias) for alias in dependency.aliases)
 
     plan = lower_module(analysis, source_span, target, module, prefixes[module], types, graph, module_policy(naming, module), declared, dart_web)
     imported: dict[tuple[str, ...], dict[tuple[str, ...], NativeType]] = {}
@@ -102,12 +105,9 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         defining_module = native_type.identity[:-1]
 
         if native_type.identity in types and defining_module != module:
-            if native_type.instance:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Instances owned by another module are not implemented: {native_type.instance}", source_span)
-
             imported.setdefault(defining_module, {})[native_type.identity] = native_type
 
-    imports = tuple(NativeImport(name, prefixes[name], tuple(native_type for _, native_type in sorted(imported[name].items()))) for name in sorted(imported))
+    imports = tuple(NativeImport(name, prefixes[name], tuple(native_type for _, native_type in sorted(imported[name].items())), tuple(owned[native_type.c_name] for native_type in imported[name].values() if native_type.c_name in owned)) for name in sorted(imported))
     return replace(plan, imports=imports)
 
 
@@ -1161,9 +1161,6 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
         # A generic use names its instance by the definition's module and the canonical instance name.
         if node.arguments:
             identity = (*identity[:-1], instance_name(node, scope, types))
-
-            if identity not in types:
-                raise unsupported("Instances owned by another module are not implemented", node.span)
 
         # An alias shares its instance type, which is read again because lowering can refine it.
         if identity in types:

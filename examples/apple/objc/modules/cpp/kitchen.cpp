@@ -31,4 +31,8 @@ std::shared_ptr<::app::pantry::Scale> CppKitchen::scale() {
     return std::make_shared<CppScale>();
 }
 
+::app::pantry::Tally<int32_t> CppKitchen::visit(::app::pantry::Tally<int32_t> score) {
+    return {score.value, score.visits + 1};
+}
+
 }  // namespace fixture

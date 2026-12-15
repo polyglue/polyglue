@@ -20,6 +20,7 @@ class CppUsers final : public app::repository::Users {
     std::vector<app::domain::User> rename(std::vector<app::domain::User> users, std::string suffix) override;
     std::shared_ptr<app::domain::Clock> clock() override;
     int64_t stamp() override;
+    app::domain::Tally<int32_t> visit(app::domain::Tally<int32_t> score) override;
 
    private:
     std::shared_ptr<app::domain::Clock> storedClock;

@@ -1,4 +1,4 @@
-import domain.{User, Role, Clock};
+import domain.{User, Role, Clock, Tally};
 
 record Account {
     owner: User;
@@ -12,4 +12,6 @@ interface Accounts +cpp {
     save(account: Account): Role;
     stamp(clock: Clock): int64;
     clock(): Clock;
+    /// Counts one more visit of a score the domain module owns.
+    visit(score: Tally<int32>): Tally<int32>;
 }

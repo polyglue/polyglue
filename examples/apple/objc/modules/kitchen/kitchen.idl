@@ -1,4 +1,4 @@
-import pantry.{Item, Measure, Diet, Scale};
+import pantry.{Item, Measure, Diet, Scale, Tally};
 
 /// A portion holds records, enums and flags that the pantry module declares.
 record Portion {
@@ -15,4 +15,6 @@ interface Kitchen +cpp {
     cook(portion: Portion): Portion;
     weigh(scale: Scale, item: Item): int32;
     scale(): Scale;
+    /// Counts one more visit of a score the pantry module owns.
+    visit(score: Tally<int32>): Tally<int32>;
 }

@@ -6,6 +6,8 @@ import polyglue.example.pantry.Diet
 import polyglue.example.pantry.Item
 import polyglue.example.pantry.Measure
 import polyglue.example.pantry.Scale
+import polyglue.example.pantry.Score
+import polyglue.example.pantry.TallyInt32
 
 // A Kotlin scale of the pantry module that C++ reaches through the kitchen module.
 internal class KotlinScale : Scale {
@@ -32,5 +34,9 @@ internal object LinkedModulesChecks {
         val scale = kitchen.scale()
         check(scale.weigh(Item("oil", 20)) == 23)
         check(kitchen.weigh(scale, Item("oil", 20)) == 230)
+
+        // The pantry module owns the generic instance, and its specialize name is a typealias of the same class.
+        val counted: Score = kitchen.visit(TallyInt32(80, 2))
+        check(counted == TallyInt32(80, 3))
     }
 }

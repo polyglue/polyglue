@@ -16,6 +16,8 @@ struct ImportedModulesCheck {
             var weight: Int32 = 0
             try kitchen.weigh(scale, item: flour, result: &weight)
             precondition(weight == 1050)
+            let counted = try kitchen.visit(TallyInt32(value: 80, visits: 2))
+            precondition(counted.value == 80 && counted.visits == 3)
             print("Imported Swift linked modules passed")
         }
     }

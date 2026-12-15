@@ -66,6 +66,10 @@ class JavaProfile(KotlinProfile):
         super().__init__(plan, span, package=package, min_sdk=JAVA_TIME_SDK, imports=imports, header=header)
         self.package_declaration = self.package
 
+    # Java has no type aliases, so it names each instance after its specialize name, in its own module and in the modules that import it.
+    def instance_names(self) -> Mapping[str, str]:
+        return self.aliases
+
     # Java has no keyword escape, so a declaration named like a keyword cannot be emitted, and an operation named like a member of java.lang.Object would override it.
     @staticmethod
     def check_names(plan: NativePlan, span: SourceSpan) -> None:

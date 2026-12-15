@@ -31,7 +31,7 @@ class KotlinProfile:
     language = "kotlin"
 
     def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: "Mapping[tuple[str, ...], KotlinProfile] | None" = None, header: str | None = None) -> None:
-        plan = InstanceNaming.plan(plan)
+        plan = InstanceNaming.plan(plan, self.instance_names())
         self.package = package if package is not None else plan.namespace.replace("::", ".")
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
@@ -93,6 +93,10 @@ class KotlinProfile:
         self.layout = KotlinWordLayout(self.merged, span, "KOTLIN")
         self.element_layouts = self.list_element_layouts(self.merged)
         self.nested_keyed = self.element_keyed(self.merged)
+
+    # The names this language gives generic instances by C name. Kotlin names each after its C name and declares a typealias for each specialize name.
+    def instance_names(self) -> Mapping[str, str]:
+        return {}
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         # Kotlin names each concrete generic instance after its C name, such as PageUser, and the JNI glue only uses C names.

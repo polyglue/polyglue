@@ -12,3 +12,11 @@ enum Role {
 interface Clock {
     now(): int64;
 }
+
+/// How often a value was seen.
+record Tally<T> {
+    value: T;
+    visits: int32;
+}
+
+specialize Tally<int32> as Score;

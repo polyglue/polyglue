@@ -308,6 +308,10 @@ framing::Mat atelier::Studio::widen(framing::Mat mat) {
     return framing::Mat{mat.width + 2, mat.tone == framing::Tone::Ivory ? framing::Tone::Black : framing::Tone::Ivory};
 }
 
+framing::Tally<int32_t> atelier::Studio::visit(framing::Tally<int32_t> score) {
+    return {score.value, score.visits + 1};
+}
+
 std::vector<framing::Mat> atelier::Studio::mats(std::vector<framing::Tone> tones) {
     std::vector<framing::Mat> mats;
 

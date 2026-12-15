@@ -9,6 +9,7 @@ from polyglue import generated_output
 from polyglue.abi_inventory import AbiInventory
 from polyglue.cli import main
 from polyglue.compiler import Compiler
+from polyglue.instance_naming import InstanceNaming
 from polyglue.native_lowering import lower_native
 from polyglue.semantic_error import SemanticError
 from polyglue.source_config import load_source_config
@@ -1354,21 +1355,35 @@ def generic_modules(root: Path, base: str, consumer: str) -> Path:
     return root
 
 
-@pytest.mark.parametrize(
-    ("base", "consumer", "module", "message"),
-    [
-        ("record Box<T> { item: T; } record Holder { box: Box<int32>; }", "import base.Box; record Use { box: Box<int32>; }", ("consumer",), "Instances owned by another module are not implemented: base.Box<int32>"),
-        ("record Box<T> { item: T; } record Holder { box: Box<int32>; }", "import base.Box; specialize Box<int32> as IntBox;", ("base",), "Instances owned by another module are not implemented"),
-        ("record Box<T> { item: T; }", "import base.Box; specialize Box<int32> as IntBox;", ("consumer",), "Instances of a generic record defined in another module are not implemented"),
-    ],
-)
-def test_generic_records_reject_instances_across_modules(tmp_path, base, consumer, module, message):
-    root = generic_modules(tmp_path / "modules", base, consumer)
+def test_an_importing_module_uses_the_instance_its_dependency_owns(tmp_path):
+    root = generic_modules(tmp_path / "modules", "record Box<T> { item: T; } specialize Box<int32> as IntBox;", "import base.Box; interface Shop { swap(box: Box<int32>): Box<int32>; }")
+    analysis, manifests, _ = load_source_config(root / "consumer" / "module.yaml")
+    c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
+    plan = lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "cpp", ("consumer",), c_prefixes)
+    imported = plan.imports[0]
+
+    # The consumer generates no copy: the instance and its specialize name come from the module that owns them.
+    assert plan.records == () and [native_type.c_name for native_type in imported.types] == ["base_box_int32"]
+    assert [alias.cpp_name for alias in imported.aliases] == ["IntBox"]
+    assert InstanceNaming.plan(plan).interfaces[0].operations[0].result.cpp_name == "BoxInt32"
+
+
+def test_a_specialize_must_be_reachable_from_every_use(tmp_path):
+    root = generic_modules(tmp_path / "modules", "record Box<T> { item: T; } record Holder { box: Box<int32>; }", "import base.Box; specialize Box<int32> as IntBox;")
+
+    with pytest.raises(SemanticError, match="consumer specializes base.Box<int32>, but base uses it without depending on consumer") as error:
+        load_source_config(root / "consumer" / "module.yaml")
+
+    assert error.value.diagnostic.code == "GENERIC_OWNER"
+
+
+def test_generic_records_reject_instances_of_a_definition_in_another_module(tmp_path):
+    root = generic_modules(tmp_path / "modules", "record Box<T> { item: T; }", "import base.Box; specialize Box<int32> as IntBox;")
     analysis, manifests, _ = load_source_config(root / "consumer" / "module.yaml")
     c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
 
-    with pytest.raises(SemanticError, match=message):
-        lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "cpp", module, c_prefixes)
+    with pytest.raises(SemanticError, match="Instances of a generic record defined in another module are not implemented"):
+        lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "cpp", ("consumer",), c_prefixes)
 
 
 def test_explicit_names_apply_to_their_own_target_only(tmp_path):

@@ -23,3 +23,11 @@ interface Converter +cpp {
 interface RateSource +cpp +csharp {
     current(pair: string): Rate;
 }
+
+/// How often a value was seen.
+record Tally<T> {
+    value: T;
+    visits: int32;
+}
+
+specialize Tally<int32> as Score;

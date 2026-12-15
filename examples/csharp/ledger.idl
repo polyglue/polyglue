@@ -1,4 +1,4 @@
-import rates.{Rate, Quote, Converter, RateSource};
+import rates.{Rate, Quote, Converter, RateSource, Tally};
 
 /// Whether an entry adds money or takes it away.
 enum Kind {
@@ -314,6 +314,8 @@ interface Ledger +cpp {
     static spot(pair: string): Rate;
     static convert(cents: int64, rate: Rate): int64;
     static quotes(rates: list<Rate>): list<Quote>;
+    /// Counts one more visit of a score the rates module owns.
+    static visit(score: Tally<int32>): Tally<int32>;
     static ask(source: RateSource, pair: string): int32;
     holder(): string;
     add(entry: Entry): int32;

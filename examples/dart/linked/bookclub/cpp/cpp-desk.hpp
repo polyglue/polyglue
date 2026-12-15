@@ -43,6 +43,10 @@ class CppDesk final : public Desk {
 
         return total;
     }
+
+    app::shelf::Count<int32_t> visit(app::shelf::Count<int32_t> score) override {
+        return {score.value, score.visits + 1};
+    }
 };
 
 }  // namespace app::bookclub

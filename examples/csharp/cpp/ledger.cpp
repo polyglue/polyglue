@@ -390,6 +390,10 @@ int64_t app::ledger::Ledger::convert(int64_t cents, app::rates::Rate rate) {
     return app::rates::Converter::create()->convert(cents, std::move(rate));
 }
 
+app::rates::Tally<int32_t> app::ledger::Ledger::visit(app::rates::Tally<int32_t> score) {
+    return {score.value, score.visits + 1};
+}
+
 std::vector<app::rates::Quote> app::ledger::Ledger::quotes(std::vector<app::rates::Rate> rates) {
     std::vector<app::rates::Quote> quotes;
 

@@ -699,7 +699,7 @@ Dog.cast(resident)?.bark(2)
 
 ### Generic records
 
-Each concrete instance of a generic record is its own Kotlin class, named after it like the C name, such as `PageVisit` for `Page<Visit>` and `PageString` for `Page<string>`. A `specialize Page<Visit> as VisitPage;` adds `typealias VisitPage = PageVisit`. Instances of a generic record that another module defines are not available yet.
+Each concrete instance of a generic record is its own Kotlin class, named after it like the C name, such as `PageVisit` for `Page<Visit>` and `PageString` for `Page<string>`. A `specialize Page<Visit> as VisitPage;` adds `typealias VisitPage = PageVisit`. An importing module uses the instances its dependency owns. An instance a module creates from a generic record of another module is not available yet.
 
 ### Cancellation tokens
 

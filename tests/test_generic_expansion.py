@@ -63,8 +63,14 @@ def test_owner_is_the_unique_nearest_module_or_an_explicit_specialization(tmp_pa
 
     repository = tmp_path / "repository/idl/main.idl"
     repository.write_text(repository.read_text(encoding="utf-8") + " specialize Page<User> as UserPage;", encoding="utf-8")
-    instance = analyze_sources(modules, [("repository",), ("network",)]).instances["common.Page<domain.User>"]
+    instance = analyze_sources(modules, [("repository",)]).instances["common.Page<domain.User>"]
     assert (instance.owner, instance.explicit) == (("repository",), True)
+
+    # The network module does not depend on the repository module, so it could not use the instance the repository owns.
+    with pytest.raises(SemanticError, match="repository specializes common.Page<domain.User>, but network uses it without depending on repository") as stranded:
+        analyze_sources(modules, [("repository",), ("network",)])
+
+    assert stranded.value.code == "GENERIC_OWNER" and len(stranded.value.related) == 1
 
     network = tmp_path / "network/idl/main.idl"
     network.write_text(network.read_text(encoding="utf-8") + " specialize Page<User> as LatestPage;", encoding="utf-8")

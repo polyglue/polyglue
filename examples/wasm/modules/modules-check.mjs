@@ -38,4 +38,7 @@ const shared = accounts.ServiceRegistry.get(domain.Clock);
 check(shared.now() === 9n && service.stamp(shared) === 90n, "Both modules reach the same instance and the same service slots");
 domain.ServiceRegistry.clear(domain.Clock);
 
+const counted = service.visit(new domain.Score(80, 2));
+check(counted instanceof domain.TallyInt32 && counted.value === 80 && counted.visits === 3, "A generic instance the domain module owns crosses through the accounts module");
+
 console.log("WASM32 modules interop passed");

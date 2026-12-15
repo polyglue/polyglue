@@ -30,6 +30,7 @@ import polyglue.example.pantry.Diet;
 import polyglue.example.pantry.Item;
 import polyglue.example.pantry.Measure;
 import polyglue.example.pantry.Scale;
+import polyglue.example.pantry.Score;
 import polyglue.example.ledger.Snapshot;
 import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Decline;
@@ -435,6 +436,7 @@ public final class LedgerChecks {
         check(scale.weigh(flour) == 105 && kitchen.weigh(scale, flour) == 1050, "A C++ implementation of an imported interface reaches Java and returns");
         check(kitchen.weigh(item -> item.grams() * 2, sugar) == 100, "A Java implementation of an imported interface reaches C++");
         check(kitchen.swap(List.of(Measure.Gram, Measure.Piece)).equals(List.of(Measure.Piece, Measure.Gram)), "Lists of imported enums cross both ways");
+        check(kitchen.visit(new Score(80, 2)).equals(new Score(80, 3)), "A generic instance the pantry module owns keeps its specialize name in the importing module");
     }
 
     private static void verifyReferences() {

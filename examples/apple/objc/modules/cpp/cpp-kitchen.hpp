@@ -14,6 +14,7 @@ class CppKitchen final : public ::app::kitchen::Kitchen {
     ::app::kitchen::Portion cook(::app::kitchen::Portion portion) override;
     int32_t weigh(std::shared_ptr<::app::pantry::Scale> scale, ::app::pantry::Item item) override;
     std::shared_ptr<::app::pantry::Scale> scale() override;
+    ::app::pantry::Tally<int32_t> visit(::app::pantry::Tally<int32_t> score) override;
 };
 
 }  // namespace fixture

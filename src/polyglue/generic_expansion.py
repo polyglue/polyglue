@@ -214,6 +214,12 @@ def owner(name: str, usage: Usage, reach: Mapping[tuple[str, ...], frozenset[tup
 
     if usage.explicit:
         module = next(iter(usage.explicit))
+        stranded = sorted(use for use in usage.uses if module not in reach[use])
+
+        # Every module that uses the instance must reach its owner, because the owner generates it once for all of them.
+        if stranded:
+            raise SemanticError("GENERIC_OWNER", f"{'.'.join(module)} specializes {name}, but {'.'.join(stranded[0])} uses it without depending on {'.'.join(module)}, so specialize it in a module every use reaches", usage.uses[stranded[0]], (usage.explicit[module],))
+
         return GenericInstance(name, usage.definition, module, True, usage.explicit[module], usage.arguments)
 
     needed = usage.modules | {usage.definition[:-1]}

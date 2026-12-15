@@ -73,7 +73,7 @@ from atelier_app import PythonPrinter
 from atelier_courier import PythonCourier
 from atelier_postman import PythonPostman
 from atelier_potter import PythonPotter
-from framing.api import Frame, Hanger, Mat, Tone
+from framing.api import Frame, Hanger, Mat, Score, TallyInt32, Tone
 from polyglue_support.cancellation_source import CancellationSource
 from polyglue_support.data import PolyGlueData
 from polyglue_support.duration import PolyGlueDuration
@@ -751,6 +751,7 @@ class AtelierChecks:
     def modules() -> None:
         Check.require(Frame.area(3, 4) == 12, "A second module of the app binary calls C++")
         Check.require(Studio.widen(Mat(width=3, tone=Tone.IVORY)) == Mat(width=5, tone=Tone.BLACK), "A record and an enum of an imported module cross")
+        Check.require(Studio.visit(Score(value=80, visits=2)) == TallyInt32(value=80, visits=3), "A generic instance the framing module owns crosses through atelier")
         Check.require(Studio.mats([Tone.BLACK, Tone.IVORY]) == (Mat(width=0, tone=Tone.BLACK), Mat(width=1, tone=Tone.IVORY)), "A list of an imported record crosses")
 
         class PythonHanger(Hanger):

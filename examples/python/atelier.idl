@@ -1,4 +1,4 @@
-import framing.{Mat, Tone, Hanger};
+import framing.{Mat, Tone, Hanger, Tally};
 
 enum Mood {
     Calm = 0,
@@ -367,6 +367,8 @@ interface Studio +cpp {
     static forward(postman: Postman): Postman;
     static mailWith(postman: Postman, letter: string): string;
     static widen(mat: Mat): Mat;
+    /// Counts one more visit of a score the framing module owns.
+    static visit(score: Tally<int32>): Tally<int32>;
     static mats(tones: list<Tone>): list<Mat>;
     static hang(hanger: Hanger, title: string): string;
     static weigh(parcel: string): string;

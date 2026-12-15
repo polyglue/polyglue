@@ -16,3 +16,11 @@ flags Mark {
 interface Reader +dart {
     read(book: Book): int32;
 }
+
+/// How often a value was seen.
+record Count<T> {
+    value: T;
+    visits: int32;
+}
+
+specialize Count<int32> as Score;

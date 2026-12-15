@@ -30,6 +30,15 @@ static polyglue_status POLYGLUE_CALL save(void* cookie, repository_account accou
     return POLYGLUE_OK;
 }
 
+static polyglue_status POLYGLUE_CALL visit(void* cookie, dom_tally_int32 score, dom_tally_int32* result, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    const dom_score counted = {score.value, score.visits + 1};
+    *result = counted;
+    return POLYGLUE_OK;
+}
+
 static polyglue_status POLYGLUE_CALL clock_now(void* cookie, int64_t* result, polyglue_error_details** details) {
     (void)details;
 
@@ -64,7 +73,7 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 // A C caller of the repository module uses the domain module's separately generated types and interface.
 int main(void) {
-    static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates};
+    static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates, visit};
     static const dom_clock_table clockTable = {{POLYGLUE_ABI_VERSION, sizeof(dom_clock_table)}, clock_now};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token clockOwner = POLYGLUE_TOKEN_INIT;
@@ -81,6 +90,10 @@ int main(void) {
     const repository_account account = {{9, {(const uint8_t*)name, 3}, 0}, DOM_ROLE_ADMIN};
     dom_role role = 0;
     CHECK(repository_users_save(users, account, &role, NULL) == POLYGLUE_OK && role == DOM_ROLE_MEMBER);
+
+    const dom_score score = {80, 2};
+    dom_tally_int32 counted = {0, 0};
+    CHECK(repository_users_visit(users, score, &counted, NULL) == POLYGLUE_OK && counted.value == 80 && counted.visits == 3);
 
     polyglue_token returned = POLYGLUE_TOKEN_INIT;
     int64_t now = 0;

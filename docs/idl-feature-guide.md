@@ -2843,6 +2843,8 @@ C reads the page as a generated `shop_page_product` struct. Python generates the
 ProductPage page = Listing.Create().FirstPage();
 ```
 
+A module that imports a generic record uses the instances its dependency owns, such as `Page<Product>` when the dependency declares `specialize Page<Product> as ProductPage;` or uses it. The importing module gets no copy, so every module passes the same type. An instance a module creates from a generic record of another module, such as `Page<Order>` in the orders module, is not available yet.
+
 ## 🛑 Cancellation
 
 A `CancellationToken` parameter lets the caller ask a long operation to stop. A token only observes cancellation, and only its source can cancel.
