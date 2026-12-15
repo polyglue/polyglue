@@ -106,12 +106,14 @@ struct ObjcTable<{{ interface.c_name }}_table> {
 
 {% endif %}
 {% set async_operations = (interface.statics | list + inherited + interface.operations | list) | selectattr("async_prefix") | list %}
+{# An interface with only static operations has no instance table, so its statics table names its async starters. #}
+{% set async_table = interface.c_name ~ ("_statics_table" if interface.pure_static else "_table") %}
 {% if async_operations %}
 namespace polyglue {
 
 // Starts each async operation and delivers its result or failure to the caller's copied completion block on a global queue.
 template <>
-struct ObjcAsync<{{ interface.c_name }}_table> {
+struct ObjcAsync<{{ async_table }}> {
 {% for operation in async_operations %}
 {% set result = operation.result %}
 {% set has_result = result.c_name != "void" %}
@@ -262,7 +264,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
     {{ profile.completion_block(operation, "deliver") }} = [completion copy];
     NSError *error = nil;
 
-    if (!polyglue::ObjcAsync<{{ interface.c_name }}_table>::{{ ("start_" ~ operation.function) | camel }}({% if receiver %}storedOwner, {% endif %}{% for arg in operation.arguments %}arg{{ loop.index }}, {% endfor %}deliver, nullptr, &error)) {
+    if (!polyglue::ObjcAsync<{{ async_table }}>::{{ ("start_" ~ operation.function) | camel }}({% if receiver %}storedOwner, {% endif %}{% for arg in operation.arguments %}arg{{ loop.index }}, {% endfor %}deliver, nullptr, &error)) {
 {% if operation.result.c_name != "void" %}
         {{ profile.type(operation.result) }} empty{};
 {% endif %}
@@ -278,7 +280,7 @@ struct ObjcAsync<{{ interface.c_name }}_table> {
     NSError *error = nil;
     ::polyglue::abi::Token operation{};
 
-    if (!polyglue::ObjcAsync<{{ interface.c_name }}_table>::{{ ("start_" ~ operation.function) | camel }}({% if receiver %}storedOwner, {% endif %}{% for arg in operation.arguments %}arg{{ loop.index }}, {% endfor %}deliver, &operation, &error)) {
+    if (!polyglue::ObjcAsync<{{ async_table }}>::{{ ("start_" ~ operation.function) | camel }}({% if receiver %}storedOwner, {% endif %}{% for arg in operation.arguments %}arg{{ loop.index }}, {% endfor %}deliver, &operation, &error)) {
 {% if operation.result.c_name != "void" %}
         {{ profile.type(operation.result) }} empty{};
 {% endif %}
