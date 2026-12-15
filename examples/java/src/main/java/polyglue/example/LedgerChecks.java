@@ -109,6 +109,7 @@ public final class LedgerChecks {
             verifyRelease();
             verifyServices();
             verifyFactories();
+            CameraChecks.verify();
         } finally {
             ServiceRegistry.drainDeferredReleases();
         }

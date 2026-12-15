@@ -34,6 +34,7 @@ public static class Program
         VerifyCallbacks();
         VerifyBuffers();
         await VerifyStreams();
+        CameraChecks.Verify();
         Console.WriteLine("C# ledger checks passed");
         return 0;
     }

@@ -83,6 +83,7 @@ from atelier_palette import PythonPalette
 from atelier_postman import PythonPostman
 from atelier_potter import PythonPotter
 from atelier_tea_kettle import PythonTeaKettle
+from camera_checks import CameraChecks
 from framing.api import Frame, Hanger, Mat, Score, TallyInt32, Tone
 from polyglue_support.cancellation_source import CancellationSource
 from polyglue_support.data import PolyGlueData
@@ -834,6 +835,7 @@ class AtelierChecks:
         AtelierChecks.cancellation()
         AtelierChecks.asynchronous()
         AtelierChecks.buffers()
+        CameraChecks.run()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

@@ -35,7 +35,7 @@ A type cannot have the same name as a part of its namespace, because C# code tha
 
 ## Build
 
-The example app has two modules: `ledger` and `rates`, which `ledger` imports. Generate both targets of each module, then build the native library with CMake:
+The example app has three modules: `ledger`, `rates`, which `ledger` imports, and the shared `camera` sample. Generate both targets of each module, then build the native library with CMake:
 
 💻 **Shell · Generate the Code and Build the Native Module**
 
@@ -44,7 +44,9 @@ polyglue generate --config examples/csharp/polyglue.yaml --module ledger --targe
 polyglue generate --config examples/csharp/polyglue.yaml --module ledger --target csharp --output build/csharp-ledger/csharp
 polyglue generate --config examples/csharp/polyglue.yaml --module rates --target cpp --output build/csharp-ledger/rates-cpp
 polyglue generate --config examples/csharp/polyglue.yaml --module rates --target csharp --output build/csharp-ledger/rates-csharp
-cmake -S examples/csharp/cpp -B build/csharp-ledger/native -DPOLYGLUE_CPP_BUNDLE=build/csharp-ledger/cpp -DPOLYGLUE_CSHARP_BUNDLE=build/csharp-ledger/csharp -DPOLYGLUE_RATES_CPP_BUNDLE=build/csharp-ledger/rates-cpp -DPOLYGLUE_RATES_CSHARP_BUNDLE=build/csharp-ledger/rates-csharp -DCMAKE_BUILD_TYPE=Release
+polyglue generate --config examples/csharp/polyglue.yaml --module camera --target cpp --output build/csharp-ledger/camera-cpp
+polyglue generate --config examples/csharp/polyglue.yaml --module camera --target csharp --output build/csharp-ledger/camera-csharp
+cmake -S examples/csharp/cpp -B build/csharp-ledger/native -DPOLYGLUE_CPP_BUNDLE=build/csharp-ledger/cpp -DPOLYGLUE_CSHARP_BUNDLE=build/csharp-ledger/csharp -DPOLYGLUE_RATES_CPP_BUNDLE=build/csharp-ledger/rates-cpp -DPOLYGLUE_RATES_CSHARP_BUNDLE=build/csharp-ledger/rates-csharp -DPOLYGLUE_CAMERA_CPP_BUNDLE=build/csharp-ledger/camera-cpp -DPOLYGLUE_CAMERA_CSHARP_BUNDLE=build/csharp-ledger/camera-csharp -DCMAKE_BUILD_TYPE=Release
 cmake --build build/csharp-ledger/native --config Release
 ```
 

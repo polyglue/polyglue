@@ -52,10 +52,13 @@ jobs:
           uv run --locked polyglue generate --config examples/csharp/polyglue.yaml --module ledger --target csharp --output "$work/csharp"
           uv run --locked polyglue generate --config examples/csharp/polyglue.yaml --module rates --target cpp --output "$work/rates-cpp"
           uv run --locked polyglue generate --config examples/csharp/polyglue.yaml --module rates --target csharp --output "$work/rates-csharp"
-          cmake -S examples/csharp/cpp -B "$work/native" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_CSHARP_BUNDLE="$work/csharp" -DPOLYGLUE_RATES_CPP_BUNDLE="$work/rates-cpp" -DPOLYGLUE_RATES_CSHARP_BUNDLE="$work/rates-csharp" -DCMAKE_BUILD_TYPE=Release
+          uv run --locked polyglue generate --config examples/csharp/polyglue.yaml --module camera --target cpp --output "$work/camera-cpp"
+          uv run --locked polyglue generate --config examples/csharp/polyglue.yaml --module camera --target csharp --output "$work/camera-csharp"
+          cmake -S examples/csharp/cpp -B "$work/native" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_CSHARP_BUNDLE="$work/csharp" -DPOLYGLUE_RATES_CPP_BUNDLE="$work/rates-cpp" -DPOLYGLUE_RATES_CSHARP_BUNDLE="$work/rates-csharp" -DPOLYGLUE_CAMERA_CPP_BUNDLE="$work/camera-cpp" -DPOLYGLUE_CAMERA_CSHARP_BUNDLE="$work/camera-csharp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           dotnet run --project examples/csharp/app/LedgerChecks.csproj --configuration Release | tee "$work/run.log"
           grep -Fq "C# ledger checks passed" "$work/run.log"
+          grep -Fq "C# camera passed" "$work/run.log"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "dotnet=dotnet --version"

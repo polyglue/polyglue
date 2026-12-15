@@ -3757,7 +3757,7 @@ Section 13 defines a direct C++ provider called from an application-owned worker
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** `examples/camera` converts RGB8, RGBA8 and BGRA8 frames with padded strides and odd sizes to grayscale byte for byte against an independent reference with exact copy counts, and rejects invalid frames before writing. Device capture needs a physical device, and managed targets wait for [KB-459](#kb-459).
+- **Progress:** `examples/camera` converts RGB8, RGBA8 and BGRA8 frames with padded strides and odd sizes to grayscale byte for byte against an independent reference with exact copy counts, and rejects invalid frames before writing. Device capture needs a physical device. 2026-12-15: Java, Python, C#, Dart and JS/TS run the same fixtures and copy counts, so every target checks them: C and C++ in `cxx.yml`, Swift, Objective-C, Kotlin on the JVM, Java with CheckJNI, Python, C#, Dart Native, and JS/TS in Node and Chromium.
 
 #### Description
 
@@ -3765,7 +3765,7 @@ Section 16 defines an image sample with fixtures and device capture. Depends on 
 
 #### Acceptance criteria
 
-- [ ] Known-pixel fixtures for RGB8, RGBA8, BGRA8, padded stride and odd sizes give exact output and copy counts on every target.
+- [x] Known-pixel fixtures for RGB8, RGBA8, BGRA8, padded stride and odd sizes give exact output and copy counts on every target.
 - [ ] Real capture on Android and Apple devices is recorded separately, and unsupported formats are rejected.
 
 #### Attachments

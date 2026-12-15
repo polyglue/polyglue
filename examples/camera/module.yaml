@@ -12,3 +12,12 @@ targets:
     prefix: Cam
   kotlin:
     package: sample.camera
+  java:
+    package: sample.camera
+  python:
+    package: camera
+  csharp:
+    namespace: Camera
+  dart:
+    package: camera
+  wasm: {}

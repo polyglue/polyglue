@@ -328,6 +328,26 @@ jobs:
           dart run bin/buffers_check.dart
           dart compile exe bin/buffers_check.dart -o buffers-check.exe
           ./buffers-check.exe
+      - name: Camera
+        shell: bash
+        run: |
+          work="$PWD/build/dart-camera"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/camera/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/camera/module.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_CAMERA_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/camera/dart/pubspec.yaml examples/camera/dart/pubspec.lock "$work/app/"
+          cp examples/camera/dart/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/camera_check.dart
       - name: Optionals
         shell: bash
         run: |
