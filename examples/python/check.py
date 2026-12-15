@@ -79,8 +79,8 @@ from atelier.api import (
 )
 from atelier_app import PythonPrinter
 from atelier_courier import PythonCourier
-from atelier_pencil import PythonPencil
 from atelier_palette import PythonPalette
+from atelier_pencil import PythonPencil
 from atelier_postman import PythonPostman
 from atelier_potter import PythonPotter
 from atelier_tea_kettle import PythonTeaKettle
