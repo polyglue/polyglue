@@ -45,6 +45,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Streams](#-streams) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Weak references](#-weak-references) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Documentation and deprecation](#-documentation-and-deprecation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
@@ -3290,6 +3291,130 @@ total = PhotoEditor.create().checksum(PolyGlueData.copy(bytes([1, 2, 3])))
 ```csharp
 var total = PhotoEditor.Create().Checksum(PolyGlueData.Copy([1, 2, 3]));
 ```
+
+## 🪶 Weak References
+
+A `WeakRef<T>` names an implementation without keeping it alive. Use it when one object must find another without owning it, such as a checkout that remembers the last cart. Locking it returns the implementation while some owner still holds it, and nothing after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions.
+
+📄 **IDL · Remember the Last Cart**
+
+```idl
+/// Remembers the last cart without keeping it alive.
+interface Checkout +cpp {
+    static create(): Checkout;
+    remember(cart: WeakRef<Cart>): void;
+    recall(): WeakRef<Cart>;
+}
+```
+
+🟦 **C++ · Implement the Checkout**
+
+```cpp
+class CppCheckout final : public shop::Checkout {
+   public:
+    void remember(polyglue::WeakRef<shop::Cart> cart) override {
+        storedCart = std::move(cart);
+    }
+
+    polyglue::WeakRef<shop::Cart> recall() override {
+        return storedCart;
+    }
+
+   private:
+    polyglue::WeakRef<shop::Cart> storedCart;
+};
+```
+
+🟦 **C++ · Count the Remembered Cart**
+
+```cpp
+if (auto cart = checkout->recall().lock()) {
+    const auto items = cart->count();
+}
+```
+
+⚙️ **C · Remember a Cart and Lock It Later**
+
+```c
+polyglue_token weak = POLYGLUE_TOKEN_INIT;
+polyglue_token remembered = POLYGLUE_TOKEN_INIT;
+polyglue_token owner = POLYGLUE_TOKEN_INIT;
+uint32_t present = 0;
+
+polyglue_provider_weaken(cart, &weak);
+shop_checkout_remember(checkout, weak, &details);
+shop_checkout_recall(checkout, &remembered, &details);
+polyglue_weak_upgrade(remembered, &owner, &present);
+```
+
+🍎 **Swift · Remember a Cart**
+
+```swift
+let checkout = try Checkout.create()
+try checkout.remember(cart: try PolyGlueWeakRef(cart))
+let items = try checkout.recall().lock()?.count()
+```
+
+🅾️ **Objective-C · Remember a Cart**
+
+```objc
+ShopCheckout *checkout = [ShopCheckout createWithError:&error];
+PolyGlueObjcWeakRef<ShopCart *> *weak = [[PolyGlueObjcWeakRef alloc] initWeakening:cart error:&error];
+[checkout remember:weak error:&error];
+ShopCart *remembered = [[checkout recallWithError:&error] lockWithError:&error];
+```
+
+🤖 **Kotlin · Remember a Cart**
+
+```kotlin
+val checkout = Checkout.create()
+checkout.remember(cart.toWeakRef())
+val items = checkout.recall().lock()?.count()
+```
+
+☕ **Java · Remember a Cart**
+
+```java
+Checkout checkout = Checkout.create();
+checkout.remember(Cart.weaken(cart));
+Cart remembered = checkout.recall().lock();
+```
+
+🎯 **Dart · Remember a Cart**
+
+```dart
+final checkout = Checkout.create();
+checkout.remember(Cart.weaken(cart));
+final items = checkout.recall().lock()?.count();
+```
+
+🟨 **TypeScript · Remember a Cart**
+
+```ts
+const checkout = Checkout.create();
+checkout.remember(Cart.weaken(cart));
+const items = checkout.recall().lock()?.count();
+```
+
+🐍 **Python · Remember a Cart**
+
+```python
+checkout = Checkout.create()
+checkout.remember(Cart.weaken(cart))
+remembered = checkout.recall().lock()
+```
+
+🟪 **C# · Remember a Cart**
+
+```csharp
+var checkout = Checkout.Create();
+checkout.Remember(Cart.Weaken(cart));
+var items = checkout.Recall().Lock()?.Count();
+```
+
+Only a reference that another language implements can be weakened, such as the cart C++ created. Weakening an object of the calling language fails with an invalid argument, because it has no native owner. The object a lock returns is a strong reference, so the cart stays alive until it is released. The weak reference has its own release, `release()` in most languages and `Dispose()` in C#, which frees the weak ticket at once and never affects the cart. Garbage-collected languages also release it when the collector frees it.
+
+A Dart implementation cannot be the target of a `WeakRef`, because Dart locks a weak reference only to an interface it calls. Lists, sets, maps, results and streams of weak references, and weak references in async operations, are not generated yet.
 
 ## 🔤 Custom Names
 
