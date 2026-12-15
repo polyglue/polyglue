@@ -1,0 +1,22 @@
+module:
+  name: blocking
+sources: [blocking.idl]
+targets:
+  c: {}
+  cpp:
+    namespace: sample::blocking
+  swift:
+    module: Blocking
+  objc:
+    module: BlockingObjc
+    prefix: Blk
+  kotlin:
+    package: sample.blocking
+  java:
+    package: sample.blocking
+  python:
+    package: blocking
+  csharp:
+    namespace: Blocking
+  dart:
+    package: blocking

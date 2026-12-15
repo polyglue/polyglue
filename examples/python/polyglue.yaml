@@ -1,7 +1,8 @@
-# The atelier app: three modules that compile into one app binary, the atelier_native extension module.
+# The atelier app: four modules that compile into one app binary, the atelier_native extension module.
 project:
   name: atelier
 modules:
   - module.yaml
   - framing/module.yaml
   - ../camera/module.yaml
+  - ../http/blocking/module.yaml

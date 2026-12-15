@@ -93,6 +93,15 @@ jobs:
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_CAMERA_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           ctest --test-dir "$work/native" --output-on-failure --output-junit junit.xml
+      - name: Blocking HTTP worker
+        run: |
+          work="$PWD/build/objc-blocking"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target objc --config examples/http/blocking/module.yaml --output "$work/objc"
+          uv run --locked polyglue generate --target cpp --config examples/http/blocking/module.yaml --output "$work/cpp"
+          cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_BLOCKING_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          uv run --locked python examples/http/run-check.py "$work/native/objc-check" | grep -F "Objective-C blocking worker passed"
       - name: Results, lists and constants
         run: |
           work="$PWD/build/objc-catalog"

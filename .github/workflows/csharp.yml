@@ -69,6 +69,16 @@ jobs:
           cmake --build "$work/native" --config Release --parallel
           dotnet build examples/http/transport/csharp/TransportChecks.csproj --configuration Release
           uv run --locked python examples/http/run-check.py dotnet examples/http/transport/csharp/bin/Release/net11.0/TransportChecks.dll | grep -F "C# HTTP transport passed"
+      - name: Generate, build and run the C# blocking worker
+        run: |
+          work="$PWD/build/blocking-csharp"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --config examples/http/blocking/module.yaml --target cpp --output "$work/cpp"
+          uv run --locked polyglue generate --config examples/http/blocking/module.yaml --target csharp --output "$work/csharp"
+          cmake -S examples/http/blocking -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_CSHARP_BUNDLE="$work/csharp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel --target blocking_native
+          dotnet build examples/http/blocking/csharp/BlockingChecks.csproj --configuration Release
+          uv run --locked python examples/http/run-check.py dotnet examples/http/blocking/csharp/bin/Release/net11.0/BlockingChecks.dll | grep -F "C# blocking worker passed"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "dotnet=dotnet --version"

@@ -36,6 +36,24 @@ A Swift caller in [swift/HttpCheck.swift](swift/HttpCheck.swift) awaits the same
 
 The `Buffers` step of `swift.yml`, the JVM step of `kotlin.yml` and the `HTTP transport` steps of `java.yml`, `dart.yml`, `wasm.yml` and `csharp.yml` run the checks with `run-check.py`, which starts the fixture server and passes its port as the last argument.
 
+## Blocking worker
+
+[blocking/blocking.idl](blocking/blocking.idl) is the legacy blocking client of section 13.13. `BlockingHttpClient.requestBlocking` is C++ that opens one connection, waits for the whole reply and returns on the thread that called it, so an application calls it only from its own worker. Each check calls it from a worker while its main thread or event loop keeps a heartbeat. The fixture waits 0.3 seconds before it answers, so at least ten heartbeats prove the main thread never waited. `NativeThread.current()` names the native thread, so each check also proves the worker made the call, ran the request and got the reply on one thread. A refused connection reaches the caller as a provider failure with the client's message.
+
+| Language | Worker | Check |
+| --- | --- | --- |
+| C | A `pthread` | [c/worker-check.c](blocking/c/worker-check.c) |
+| C++ | A `std::thread` | [cpp/worker-check.cpp](blocking/cpp/worker-check.cpp) |
+| Swift | A `Thread` | [swift/BlockingCheck.swift](blocking/swift/BlockingCheck.swift) |
+| Objective-C | An `NSThread` | [objc/blocking-check.m](blocking/objc/blocking-check.m) |
+| Kotlin | `withContext` on an injected single-thread dispatcher | [kotlin/BlockingCheck.kt](blocking/kotlin/BlockingCheck.kt) |
+| Java | An `ExecutorService` | [java/polyglue/example/BlockingCheck.java](blocking/java/polyglue/example/BlockingCheck.java) |
+| Python | A `threading.Thread`, while the call releases the interpreter | [python/blocking_check.py](blocking/python/blocking_check.py) |
+| Dart | `Isolate.run` with its own client | [dart/blocking_check.dart](blocking/dart/blocking_check.dart) |
+| C# | A `Thread` | [csharp/Program.cs](blocking/csharp/Program.cs) |
+
+JavaScript has no blocking client, because a blocking call would stop the browser or Node event loop, so the module declares no `wasm` target. The `Blocking HTTP worker` steps of `cxx.yml`, `swift.yml` and `objective-c.yml`, the JVM step of `kotlin.yml`, the `Python` workflow, `Execute the Java blocking worker with CheckJNI` in `java.yml`, `Blocking worker isolate` in `dart.yml` and `Generate, build and run the C# blocking worker` in `csharp.yml` run the checks with `run-check.py`.
+
 ## How it differs from the specification sketch
 
 - An async operation passes a `DataRef` only as a direct argument or result. So the response is an `HttpExchange` object with a `body()` method, and a request body is the second argument of `send`. A request without a body uses `request`, which keeps an absent body different from an empty one.

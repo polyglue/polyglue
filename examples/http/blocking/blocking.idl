@@ -1,0 +1,17 @@
+/// The reply of one blocking request, with the native thread that ran it.
+record BlockingReply {
+    status: int32;
+    body: bytes;
+    thread: uint64;
+}
+
+/// Legacy blocking C++ networking (section 13.13). A call opens one connection, waits for the whole reply and returns on the caller's thread, so an application calls it only from its own worker thread, never from a UI thread or an event loop.
+interface BlockingHttpClient +cpp {
+    static create(): BlockingHttpClient;
+    requestBlocking(url: string): BlockingReply;
+}
+
+/// Names the native thread a caller is on, so a check can prove that a blocking call returned on the thread that made it.
+interface NativeThread +cpp {
+    static current(): uint64;
+}

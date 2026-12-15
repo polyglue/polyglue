@@ -2,13 +2,13 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (41 tasks) | DOING (4 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (180 tasks, 30 days) |
+| TODO (40 tasks) | DOING (5 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (180 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 |
 | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 | **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 | — | — | — | **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 |
 | **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 | — | — | — | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 |
 | **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 | — | — | — | **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | — | — | — | — | **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 | — | — | — | **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | — | — | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | — | — | **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 |
 | **[KB-413 · Generate one Apple module when Swift and Objective-C are both declared](#kb-413)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 |
@@ -35,16 +35,16 @@
 | **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-417 · Resolve acronyms and digits in generated names](#kb-417)**<br>🟡 medium · `fix` · 3/10 |
 | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-414 · Name Dart entry files from the module and stop hardcoding the pubspec version](#kb-414)**<br>🟡 medium · `feature` · 3/10 |
 | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-412 · Implement the `targets.objc.swift_names` flags](#kb-412)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | **[KB-411 · Configure the Swift argument label policy](#kb-411)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-485 · Record physical-device smoke tests for Android and iOS](#kb-485)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-392 · Generate private declarations as module-local](#kb-392)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-556 · Return owned error details from async calls](#kb-556)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 |
-| **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-535 · Support Python 3.12 and newer for the generator and the generated Python bindings](#kb-535)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 |
+| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-411 · Configure the Swift argument label policy](#kb-411)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-485 · Record physical-device smoke tests for Android and iOS](#kb-485)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | **[KB-401 · Generate weak interface references](#kb-401)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | **[KB-399 · Generate UUID values](#kb-399)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-393 · Copy `///` documentation into generated sources](#kb-393)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-372 · Add the C# backend](#kb-372)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-392 · Generate private declarations as module-local](#kb-392)**<br>🟢 low · `feature` · 3/10 | — | — | — | — | **[KB-371 · Add the Python bindings backend](#kb-371)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-556 · Return owned error details from async calls](#kb-556)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 |
+| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | **[KB-535 · Support Python 3.12 and newer for the generator and the generated Python bindings](#kb-535)**<br>🟠 high · `feature` · 3/10 |
+| — | — | — | — | — | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 |
 | — | — | — | — | — | **[KB-512 · Pass references to interfaces with async operations in C and C++](#kb-512)**<br>🟠 high · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-510 · Generate sets, maps and uuid keys on the managed targets](#kb-510)**<br>🟠 high · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-508 · Lower CancellationToken on the managed targets and add cancellable-start companions](#kb-508)**<br>🟠 high · `feature` · 6/10 |
@@ -3736,10 +3736,11 @@ Section 16 defines an HTTP sample whose provider uses a real platform transport.
 ### KB-466
 
 - **Title:** Add the blocking HTTP application-worker sample
-- **Status:** todo
+- **Status:** doing
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 4
+- **Progress:** 2026-12-15: `examples/http/blocking` calls the blocking C++ client from an application worker in C, C++, Swift, Objective-C, Kotlin, Java, Python, Dart and C#, locally on macOS. Hosted CI on Linux and Windows has not run it yet.
 
 #### Description
 

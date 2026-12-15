@@ -7,6 +7,7 @@ val shelterKotlinBundle = file(providers.gradleProperty("polyglueShelterKotlinBu
 val greetingsKotlinBundle = file(providers.gradleProperty("polyglueGreetingsKotlinBundle").get())
 val cameraKotlinBundle = file(providers.gradleProperty("polyglueCameraKotlinBundle").get())
 val transportKotlinBundle = file(providers.gradleProperty("polyglueTransportKotlinBundle").get())
+val blockingKotlinBundle = file(providers.gradleProperty("polyglueBlockingKotlinBundle").get())
 val libraryPath = file(providers.gradleProperty("polyglueLibraryPath").get())
 
 dependencies {
@@ -20,12 +21,12 @@ dependencyLocking {
 kotlin {
     jvmToolchain(17)
     sourceSets.named("main") {
-        kotlin.srcDirs("../shelter/app", "../shelter/android", "../greetings/android", "../camera/kotlin", "../http/transport/kotlin")
+        kotlin.srcDirs("../shelter/app", "../shelter/android", "../greetings/android", "../camera/kotlin", "../http/transport/kotlin", "../http/blocking/kotlin")
     }
 }
 
 // Each generated Kotlin bundle adds its sources, and the first one adds the PolyGlue Kotlin support, through its generated Gradle snippet.
-listOf(shelterKotlinBundle, greetingsKotlinBundle, cameraKotlinBundle, transportKotlinBundle).forEach { bundle -> apply(from = bundle.resolve("polyglue-integration.gradle")) }
+listOf(shelterKotlinBundle, greetingsKotlinBundle, cameraKotlinBundle, transportKotlinBundle, blockingKotlinBundle).forEach { bundle -> apply(from = bundle.resolve("polyglue-integration.gradle")) }
 
 application {
     mainClass = "polyglue.example.JvmChecksKt"

@@ -282,6 +282,16 @@ jobs:
           cmake --build build/http-client --parallel
           ctest --test-dir build/http-client --output-on-failure --output-junit junit.xml
 
+      - name: Blocking HTTP worker
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          mkdir -p build
+          uv run --locked polyglue generate --config examples/http/blocking/module.yaml --target cpp --output build/generated-blocking
+          cmake -S examples/http/blocking -B build/blocking-check -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-blocking" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/blocking-check --parallel
+          uv run --locked python examples/http/run-check.py build/blocking-check/blocking-c-check | grep -F "C blocking worker passed"
+          uv run --locked python examples/http/run-check.py build/blocking-check/blocking-cpp-check | grep -F "C++ blocking worker passed"
+
       - name: Camera grayscale fixtures
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

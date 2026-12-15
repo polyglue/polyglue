@@ -85,6 +85,18 @@ jobs:
           find "$work/java/java" "$work/java/support/java" examples/http/transport/java -name '*.java' > "$work/sources.txt"
           javac -Werror -Xlint:all -d "$work/classes" "@$work/sources.txt"
           uv run --locked python examples/http/run-check.py java -Xcheck:jni -Djava.library.path="$work/native/lib" -cp "$work/classes" polyglue.example.TransportCheck | grep -F "Java HTTP transport passed"
+      - name: Execute the Java blocking worker with CheckJNI
+        run: |
+          root=$(pwd -W 2>/dev/null || pwd)
+          work="$root/build/blocking-java"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target java --config examples/http/blocking/module.yaml --output "$work/java"
+          uv run --locked polyglue generate --target cpp --config examples/http/blocking/module.yaml --output "$work/cpp"
+          cmake -S examples/http/blocking -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_JAVA_BUNDLE="$work/java" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          find "$work/java/java" "$work/java/support/java" examples/http/blocking/java -name '*.java' > "$work/sources.txt"
+          javac -Werror -Xlint:all -d "$work/classes" "@$work/sources.txt"
+          uv run --locked python examples/http/run-check.py java -Xcheck:jni -Djava.library.path="$work/native/lib" -cp "$work/classes" polyglue.example.BlockingCheck | grep -F "Java blocking worker passed"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version"

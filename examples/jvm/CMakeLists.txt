@@ -9,6 +9,8 @@ set(POLYGLUE_CAMERA_KOTLIN_BUNDLE "" CACHE PATH "Generated Kotlin bundle of exam
 set(POLYGLUE_CAMERA_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of examples/camera")
 set(POLYGLUE_TRANSPORT_KOTLIN_BUNDLE "" CACHE PATH "Generated Kotlin bundle of examples/http/transport")
 set(POLYGLUE_TRANSPORT_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of examples/http/transport")
+set(POLYGLUE_BLOCKING_KOTLIN_BUNDLE "" CACHE PATH "Generated Kotlin bundle of examples/http/blocking")
+set(POLYGLUE_BLOCKING_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of examples/http/blocking")
 
 add_subdirectory("${POLYGLUE_SHELTER_KOTLIN_BUNDLE}/support" support)
 include("${POLYGLUE_SHELTER_KOTLIN_BUNDLE}/support/jni/jni-target.cmake")
@@ -43,8 +45,18 @@ target_link_libraries(transport-fixture PRIVATE polyglue::cpp)
 target_compile_options(transport-fixture PRIVATE ${polyglue_warnings})
 set_target_properties(transport-fixture PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 
+add_library(blocking-fixture OBJECT ../http/blocking/cpp/blocking-http-client.cpp "${POLYGLUE_BLOCKING_CPP_BUNDLE}/blocking.cpp")
+target_include_directories(blocking-fixture PRIVATE "${POLYGLUE_BLOCKING_CPP_BUNDLE}" ../http/blocking/cpp)
+target_link_libraries(blocking-fixture PRIVATE polyglue::cpp)
+target_compile_options(blocking-fixture PRIVATE ${polyglue_warnings})
+set_target_properties(blocking-fixture PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+
 # The app binary takes the name polyglue.yaml gives it, so the generated support loads it on the first call. The $<0:> expression keeps multi-config generators from adding a configuration folder, so every host finds the library in one place.
-add_library(jvm_checks SHARED "${POLYGLUE_GREETINGS_KOTLIN_BUNDLE}/greetings-kotlin.cpp" "${POLYGLUE_SHELTER_KOTLIN_BUNDLE}/shelter-kotlin.cpp" "${POLYGLUE_CAMERA_KOTLIN_BUNDLE}/camera-kotlin.cpp" "${POLYGLUE_TRANSPORT_KOTLIN_BUNDLE}/transport-kotlin.cpp")
-target_link_libraries(jvm_checks PRIVATE polyglue::cpp polyglue::jni greetings-fixture shelter-fixture camera-fixture transport-fixture)
+add_library(jvm_checks SHARED "${POLYGLUE_GREETINGS_KOTLIN_BUNDLE}/greetings-kotlin.cpp" "${POLYGLUE_SHELTER_KOTLIN_BUNDLE}/shelter-kotlin.cpp" "${POLYGLUE_CAMERA_KOTLIN_BUNDLE}/camera-kotlin.cpp" "${POLYGLUE_TRANSPORT_KOTLIN_BUNDLE}/transport-kotlin.cpp" "${POLYGLUE_BLOCKING_KOTLIN_BUNDLE}/blocking-kotlin.cpp")
+target_link_libraries(jvm_checks PRIVATE polyglue::cpp polyglue::jni greetings-fixture shelter-fixture camera-fixture transport-fixture blocking-fixture)
+
+if(WIN32)
+    target_link_libraries(jvm_checks PRIVATE ws2_32)
+endif()
 target_compile_options(jvm_checks PRIVATE ${polyglue_warnings})
 set_target_properties(jvm_checks PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>")

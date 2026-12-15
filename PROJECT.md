@@ -3436,6 +3436,8 @@ Without Sendable support the facade and request are built on the worker from tra
 | C# | Thread or Task.Run calling client.RequestBlocking(request) | await client.RequestAsync(request) |
 | JS, TS, Flutter Web, WASM | Only a proven worker-local transport, otherwise rejected | Host async bridge |
 
+Status: `examples/http/blocking` implements `BlockingHttpClient.requestBlocking(url)` in C++ over one blocking socket per call and calls it from an application worker in C, C++, Swift, Objective-C, Kotlin, Java, Python, Dart and C#, each proving the reply arrives on the calling thread while the main thread or event loop keeps a heartbeat. The module declares no WASM target, so JS/TS have no blocking path.
+
 - A blocked worker is expected and never justifies blocking a UI, cooperative pool or browser loop. Async C++ transport uses the async IDL method with no caller worker.
 - Reverse callbacks validate their own executor. A synchronous callback needing another actor, isolate or loop fails before entry. Progress uses async callbacks or streams, never fire-and-forget conversion.
 - A worker never awaits a callback that needs that same worker.

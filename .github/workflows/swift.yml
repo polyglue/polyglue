@@ -245,6 +245,18 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/transport-swift/native-abi" -I "$work/modules" -Xcc "-I$work/transport-swift/support/c/include" examples/http/transport/swift/TransportCheck.swift examples/http/transport/swift/SwiftHttpTransport.swift "$work/modules/libTransport.a" "$work/modules/libPolyGlue.a" "$work/transport-native/libtransport-core.a" "$work/transport-native/support/libpolyglue-runtime.a" -lc++ -o "$work/transport"
           uv run --locked python examples/http/run-check.py "$work/transport" | grep -F "Swift HTTP transport passed"
 
+      - name: Blocking HTTP worker
+        run: |
+          work="$PWD/build/apple"
+          bundle="$work/blocking-swift"
+          uv run --locked polyglue generate --target swift --config examples/http/blocking/module.yaml --output "$bundle"
+          uv run --locked polyglue generate --target cpp --config examples/http/blocking/module.yaml --output "$work/blocking-cpp"
+          cmake -S examples/http/blocking -B "$work/blocking-native" -DPOLYGLUE_GENERATED_DIR="$work/blocking-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/blocking-native" --parallel --target blocking-core
+          sh examples/apple/swift-module.sh "$bundle" "$work/modules"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/http/blocking/swift/BlockingCheck.swift "$work/modules/libBlocking.a" "$work/modules/libPolyGlue.a" "$work/blocking-native/libblocking-core.a" "$work/blocking-native/support/libpolyglue-runtime.a" -lc++ -o "$work/blocking"
+          uv run --locked python examples/http/run-check.py "$work/blocking" | grep -F "Swift blocking worker passed"
+
       - name: Variants and time
         run: |
           work="$PWD/build/apple"

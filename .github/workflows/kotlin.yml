@@ -168,18 +168,19 @@ jobs:
           root=$(pwd -W 2>/dev/null || pwd)
           work="$root/build/jvm"
           mkdir -p "$work"
-          for sample in shelter greetings camera transport; do
+          for sample in shelter greetings camera transport blocking; do
             uv run --locked polyglue generate --target kotlin --config examples/jvm/polyglue.yaml --module "$sample" --output "$work/$sample-kotlin"
             uv run --locked polyglue generate --target cpp --config examples/jvm/polyglue.yaml --module "$sample" --output "$work/$sample-cpp"
           done
-          cmake -S examples/jvm -B "$work/native" -DPOLYGLUE_SHELTER_KOTLIN_BUNDLE="$work/shelter-kotlin" -DPOLYGLUE_SHELTER_CPP_BUNDLE="$work/shelter-cpp" -DPOLYGLUE_GREETINGS_KOTLIN_BUNDLE="$work/greetings-kotlin" -DPOLYGLUE_GREETINGS_CPP_BUNDLE="$work/greetings-cpp" -DPOLYGLUE_CAMERA_KOTLIN_BUNDLE="$work/camera-kotlin" -DPOLYGLUE_CAMERA_CPP_BUNDLE="$work/camera-cpp" -DPOLYGLUE_TRANSPORT_KOTLIN_BUNDLE="$work/transport-kotlin" -DPOLYGLUE_TRANSPORT_CPP_BUNDLE="$work/transport-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake -S examples/jvm -B "$work/native" -DPOLYGLUE_SHELTER_KOTLIN_BUNDLE="$work/shelter-kotlin" -DPOLYGLUE_SHELTER_CPP_BUNDLE="$work/shelter-cpp" -DPOLYGLUE_GREETINGS_KOTLIN_BUNDLE="$work/greetings-kotlin" -DPOLYGLUE_GREETINGS_CPP_BUNDLE="$work/greetings-cpp" -DPOLYGLUE_CAMERA_KOTLIN_BUNDLE="$work/camera-kotlin" -DPOLYGLUE_CAMERA_CPP_BUNDLE="$work/camera-cpp" -DPOLYGLUE_TRANSPORT_KOTLIN_BUNDLE="$work/transport-kotlin" -DPOLYGLUE_TRANSPORT_CPP_BUNDLE="$work/transport-cpp" -DPOLYGLUE_BLOCKING_KOTLIN_BUNDLE="$work/blocking-kotlin" -DPOLYGLUE_BLOCKING_CPP_BUNDLE="$work/blocking-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          result=$(examples/jvm/gradlew --no-daemon --project-dir examples/jvm -PpolyglueShelterKotlinBundle="$work/shelter-kotlin" -PpolyglueGreetingsKotlinBundle="$work/greetings-kotlin" -PpolyglueCameraKotlinBundle="$work/camera-kotlin" -PpolyglueTransportKotlinBundle="$work/transport-kotlin" -PpolyglueLibraryPath="$work/native/lib" run checkMissingBinary installDist)
+          result=$(examples/jvm/gradlew --no-daemon --project-dir examples/jvm -PpolyglueShelterKotlinBundle="$work/shelter-kotlin" -PpolyglueGreetingsKotlinBundle="$work/greetings-kotlin" -PpolyglueCameraKotlinBundle="$work/camera-kotlin" -PpolyglueTransportKotlinBundle="$work/transport-kotlin" -PpolyglueBlockingKotlinBundle="$work/blocking-kotlin" -PpolyglueLibraryPath="$work/native/lib" run checkMissingBinary installDist)
           printf '%s\n' "$result"
           printf '%s\n' "$result" | grep -Fq 'JVM direct calls, inheritance, generics, cancellation and streams passed'
           printf '%s\n' "$result" | grep -Eq 'Missing app binary reported: PolyGlue could not load the app binary (libjvm_checks\.(so|dylib)|jvm_checks\.dll)'
           # The fixture server's port is the last argument, so the transport check runs from the installed classpath instead of through Gradle.
           uv run --locked python examples/http/run-check.py java -Xcheck:jni -Djava.library.path="$work/native/lib" -cp "$root/examples/jvm/build/install/polyglue-jvm/lib/*" polyglue.example.TransportCheckKt | grep -F "Kotlin HTTP transport passed"
+          uv run --locked python examples/http/run-check.py java -Xcheck:jni -Djava.library.path="$work/native/lib" -cp "$root/examples/jvm/build/install/polyglue-jvm/lib/*" polyglue.example.BlockingCheckKt | grep -F "Kotlin blocking worker passed"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version"

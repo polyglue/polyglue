@@ -54,3 +54,5 @@ __pycache__/
 /examples/csharp/app/obj/
 /examples/http/transport/csharp/bin/
 /examples/http/transport/csharp/obj/
+/examples/http/blocking/csharp/bin/
+/examples/http/blocking/csharp/obj/
