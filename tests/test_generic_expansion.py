@@ -52,10 +52,10 @@ def test_owner_is_the_unique_nearest_module_or_an_explicit_specialization(tmp_pa
         ("repository",): make_module(tmp_path, "repository", "import common.Page; import domain.User; interface Users { page(): Page<User>; }", [("common",), ("domain",)]),
         ("network",): make_module(tmp_path, "network", "import common.Page; import domain.User; interface Feed { latest(): Page<User>; }", [("common",), ("domain",)]),
     }
-    instance = analyze_sources(modules, [("repository",), ("network",)]).instances["common.Page<domain.User>"]
-    assert (instance.owner, instance.explicit) == (("domain",), False)
+    # The only use owns the instance, so the domain module, which never uses it, still generates the same output on its own.
+    instance = analyze_sources(modules, [("repository",)]).instances["common.Page<domain.User>"]
+    assert (instance.owner, instance.explicit) == (("repository",), False)
 
-    modules[("domain",)] = SourceModule(modules[("domain",)].manifest)
     with pytest.raises(SemanticError, match="No unique module owns common.Page<domain.User>. Uses in network, repository compete") as raised:
         analyze_sources(modules, [("repository",), ("network",)])
 

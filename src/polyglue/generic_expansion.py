@@ -222,9 +222,9 @@ def owner(name: str, usage: Usage, reach: Mapping[tuple[str, ...], frozenset[tup
 
         return GenericInstance(name, usage.definition, module, True, usage.explicit[module], usage.arguments)
 
+    # Without a specialize the owner is the use every other use reaches, so a module generated on its own emits each instance it owns from its own sources.
     needed = usage.modules | {usage.definition[:-1]}
-    candidates = {module for module, reached in reach.items() if needed <= reached and all(module in reach[use] for use in usage.uses)}
-    nearest = [module for module in candidates if all(module in reach[other] for other in candidates)]
+    nearest = [module for module in usage.uses if needed <= reach[module] and all(module in reach[use] for use in usage.uses)]
 
     if len(nearest) != 1:
         uses = sorted(usage.uses)
