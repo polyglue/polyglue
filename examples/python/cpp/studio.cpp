@@ -469,6 +469,16 @@ std::string atelier::Studio::captioned() {
     return read + hung + printer->rehang("z") + (refused.isSuccess() ? "" : "-");
 }
 
+// C++ reads Python captions inside a plaque and a board, and hands the Python printer C++ captions in both.
+std::string atelier::Studio::plaqued() {
+    const auto printer = polyglue::ServiceRegistry::get<Printer>();
+    const auto plaqueOf = printer->plaqueOf("v");
+    const auto* captioned = std::get_if<Plaque::Captioned>(&plaqueOf.value);
+    const auto boards = printer->boards({"m", "n"});
+    const auto board = printer->board({{"b", [](std::string title) { return title + "2"; }}, {"a", [](std::string title) { return title + "1"; }}});
+    return (captioned != nullptr ? captioned->value("x") : "") + printer->plaque(Plaque{Plaque::Captioned{[](std::string title) { return title + "#"; }}}) + printer->plaque(Plaque{Plaque::Plain{"p"}}) + boards.at("m")("x") + boards.at("n")("x") + board;
+}
+
 // Tracks a delivery with the Python courier, whose coroutine reports each leg to a C++ callback.
 std::string atelier::Studio::tracked() {
     std::string legs;

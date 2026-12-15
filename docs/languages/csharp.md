@@ -680,6 +680,44 @@ var captions = scheduler.Captions(["a", "b"]);
 var attempted = scheduler.Attempt("t");
 ```
 
+A variant case and a map value hold callbacks the same way, and their reader owns them.
+
+📄 **IDL · Describe a Seal and a Board of Captions**
+
+```idl
+variant Seal {
+    Plain: string;
+    Captioned: Caption;
+}
+
+interface Exchange {
+    sealOf(prefix: string): Seal;
+    boards(prefixes: list<string>): map<string, Caption>;
+}
+```
+
+🟪 **C# · Return Captions in a Variant and a Map**
+
+```csharp
+public Seal SealOf(string prefix)
+{
+    return new Seal.Captioned(Titler(prefix));
+}
+
+public IReadOnlyDictionary<string, Caption> Boards(IReadOnlyList<string> prefixes)
+{
+    return prefixes.ToDictionary(prefix => prefix, Titler);
+}
+```
+
+🟪 **C# · Call the Captions a Variant and a Map Hold**
+
+```csharp
+var captioned = scheduler.SealOf("#") is Seal.Captioned sealOf ? sealOf.Value("x") : "";
+var boards = scheduler.Boards(["m", "n"]);
+var boarded = boards["m"]("x");
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes delegates too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns. This code comes from [examples/csharp](../../examples/csharp).
@@ -1139,6 +1177,5 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- Variant cases and map values that hold callbacks.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

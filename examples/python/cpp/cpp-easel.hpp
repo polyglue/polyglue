@@ -3,12 +3,14 @@
 
 #include <atelier.hpp>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "cpp-ruler.hpp"
@@ -45,6 +47,52 @@ class CppEasel final : public Easel {
 
     Mount mount(std::string prefix) override {
         return Mount{"cpp", [prefix](std::string title) { return prefix + title; }, [](std::string title) { return title + "?"; }};
+    }
+
+    std::string plaque(Plaque plaque) override {
+        std::string captioned;
+
+        if (const auto* plain = std::get_if<Plaque::Plain>(&plaque.value)) {
+            captioned = plain->value;
+        } else if (const auto* caption = std::get_if<Plaque::Captioned>(&plaque.value)) {
+            captioned = caption->value("a");
+        } else if (const auto* spare = std::get_if<Plaque::Spare>(&plaque.value)) {
+            captioned = spare->value ? (*spare->value)("s") : "-";
+        } else if (const auto* many = std::get_if<Plaque::Many>(&plaque.value)) {
+            captioned = tally(many->value);
+        }
+
+        storedPlaque = std::move(plaque);
+        return captioned;
+    }
+
+    std::string replaque(std::string title) override {
+        const auto* caption = storedPlaque ? std::get_if<Plaque::Captioned>(&storedPlaque->value) : nullptr;
+        return caption != nullptr ? caption->value(title) : "";
+    }
+
+    Plaque plaqueOf(std::string prefix) override {
+        return Plaque{Plaque::Captioned{[prefix](std::string title) { return prefix + title; }}};
+    }
+
+    std::string board(std::map<std::string, Caption> captions) override {
+        std::string boarded;
+
+        for (const auto& [key, caption] : captions) {
+            boarded += caption(key);
+        }
+
+        return boarded;
+    }
+
+    std::map<std::string, Caption> boards(std::vector<std::string> prefixes) override {
+        std::map<std::string, Caption> boards;
+
+        for (const auto& prefix : prefixes) {
+            boards.emplace(prefix, [prefix](std::string title) { return prefix + title; });
+        }
+
+        return boards;
     }
 
     std::string tally(std::vector<Caption> captions) override {
@@ -147,6 +195,7 @@ class CppEasel final : public Easel {
     Progress kept;
     Progress escaped;
     std::optional<Mount> storedMount;
+    std::optional<Plaque> storedPlaque;
 };
 
 }  // namespace atelier

@@ -26,6 +26,7 @@ import polyglue.example.shelter.Refusal
 import polyglue.example.shelter.Setup
 import polyglue.example.shelter.Shelter
 import polyglue.example.shelter.Spot
+import polyglue.example.shelter.Stride
 import polyglue.example.shelter.Verdict
 import polyglue.example.shelter.Visit
 import polyglue.example.shelter.Walk
@@ -89,6 +90,7 @@ internal object ShelterChecks {
         check(Setup.listened() == "-1,2") { "A Kotlin implementation takes an absent and a present optional C++ callback" }
         check(Setup.walked() == "route,follow,limits,attempt") { "C++ and a Kotlin implementation exchange lap callbacks inside records, lists and results" }
         check(Setup.coursed() == "2,true,false") { "A Kotlin implementation calls C++ callbacks that take and return Kotlin functions" }
+        check(Setup.strode() == "stride,follow,boards,1") { "C++ and a Kotlin implementation exchange lap callbacks inside variants and maps" }
         check(Setup.awaited() == "pacing,lineup,once,-1,2") { "C++ owns the Kotlin lap functions async Kotlin operations complete with and lends them one-shot and optional C++ callbacks" }
         check(Setup.strolled() == "1:12") { "A Kotlin implementation calls the C++ callback of an async operation from its coroutine" }
         // A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
@@ -393,6 +395,13 @@ internal object ShelterChecks {
         val limits = clinic.limits(2)
         check(limits.size == 2 && !limits[0](1) && limits[1](1)) { "Kotlin calls a returned list of C++ lap callbacks" }
         check(clinic.spare(2)?.invoke(1) == true && clinic.spare(0) == null) { "Kotlin calls an optional C++ lap callback" }
+        check(clinic.stride(Stride.Steady(4)) == 4 && clinic.stride(Stride.Spare(null)) == 0 && clinic.stride(Stride.Many(listOf({ _ -> true }, { _ -> false }))) == 1) { "C++ reads Kotlin lap functions in variant cases" }
+        check(clinic.stride(Stride.Paced { lap -> lap < 3 }) == 1 && clinic.restride(2) && !clinic.restride(3)) { "C++ keeps a Kotlin lap function inside a variant after the call" }
+        val strideOf = clinic.strideOf(2)
+        check(strideOf is Stride.Paced && strideOf.value(1) && !strideOf.value(2)) { "Kotlin calls the C++ lap callback inside a returned variant" }
+        check(clinic.board(mapOf("odd" to { lap -> lap % 2 == 1 }, "even" to { lap -> lap % 2 == 0 })) == 1) { "C++ calls a map of Kotlin lap functions" }
+        val boards = clinic.boards(2)
+        check(boards.size == 2 && boards[1]?.invoke(1) == false && boards[2]?.invoke(1) == true) { "Kotlin calls a returned map of C++ lap callbacks" }
         val attempted = clinic.attempt(2)
         check(attempted is PolyGlueResult.Success && attempted.value(1) && clinic.attempt(0) is PolyGlueResult.Failure) { "Kotlin calls a C++ lap callback inside a result" }
         check(clinic.course(3) { laps, lap -> (1..laps).count { lap(it) } } == 2) { "A Kotlin function receives a C++ lap callback and calls it" }

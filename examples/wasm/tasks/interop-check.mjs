@@ -251,8 +251,20 @@ async function verifyProofs(api, postOffice) {
         reseal: (text) => (sealed === null ? "" : sealed.label(text)),
         labels: (prefixes) => prefixes.map((prefix) => (text) => prefix + text),
         attempt: (prefix) => (prefix.length > 0 ? { ok: true, value: (text) => prefix + text } : { ok: false, error: api.Refusal.Closed }),
+        markOf: (prefix) => api.Mark.Named((text) => prefix + text),
+        mark: (mark) => (mark.tag === "Named" ? mark.value("t") : ""),
+        boards: (prefixes) => new Map(prefixes.map((prefix) => [prefix, (text) => prefix + text])),
+        board: (labels) => [...labels.keys()].sort().map((key) => labels.get(key)("k")).join(""),
     };
     check(postOffice.sealedWith(sealer) === "jxy?axbxtxw!z!-", "C++ and a JavaScript implementation exchange labels inside records, lists and results");
+    check(postOffice.markedWith(sealer) === "vxt#mxnxk1k2", "C++ and a JavaScript implementation exchange labels inside variants and maps");
+    check(postOffice.mark(api.Mark.Plain("p")) === "p" && postOffice.mark(api.Mark.Spare(null)) === "-" && postOffice.mark(api.Mark.Many([(text) => `1${text}`, (text) => `2${text}`])) === "1x2x", "C++ reads JavaScript labels in variant cases");
+    check(postOffice.mark(api.Mark.Named((text) => `${text}!`)) === "a!" && postOffice.remark("z") === "z!", "C++ keeps a JavaScript label inside a variant after the call");
+    const markOf = postOffice.markOf("#");
+    check(markOf.tag === "Named" && markOf.value("x") === "#x", "JavaScript calls the C++ label inside a returned variant");
+    check(postOffice.board(new Map([["b", (text) => `${text}2`], ["a", (text) => `${text}1`]])) === "a1b2", "C++ calls a map of JavaScript labels");
+    const boards = postOffice.boards(["m", "n"]);
+    check(boards.size === 2 && boards.get("m")("x") === "mx" && boards.get("n")("x") === "nx", "JavaScript calls a returned map of C++ labels");
     check(postOffice.maybe(3, null) === -1 && postOffice.maybe(3, (done) => done !== 2) === 2, "JavaScript passes an absent and a present optional progress callback");
     const pace = postOffice.pacer(2);
     check(pace(1, 3) && !pace(2, 3), "JavaScript calls the progress callback C++ returns after the call");

@@ -52,6 +52,10 @@ from atelier.api import (
     Order,
     PagePoint,
     Pegboard,
+    PlaqueCaptioned,
+    PlaqueMany,
+    PlaquePlain,
+    PlaqueSpare,
     Point,
     PointPage,
     Postman,
@@ -240,6 +244,7 @@ class AtelierChecks:
         Check.require(Studio.crafted() == "ruler", "A Python implementation names the tool a C++ function returns")
         Check.require(Studio.titled() == "No. 1,No. 2", "C++ calls the caption a Python implementation returns after the call")
         Check.require(Studio.captioned() == "pxy?axbxtxw!z!-", "C++ and a Python implementation exchange captions inside records, lists and results")
+        Check.require(Studio.plaqued() == "vxt#mxnxk1k2", "C++ and a Python implementation exchange captions inside variants and maps")
         Check.require(Studio.surveyed() == "2,<x", "A Python implementation calls C++ callbacks that take and return Python functions")
         Check.require(Studio.recaptioned() == "a,[b]", "A Python implementation takes an absent and a present optional C++ caption")
         message = Studio.engraving()
@@ -484,6 +489,13 @@ class AtelierChecks:
         attempted = easel.attempt("t")
         Check.require(isinstance(attempted, Success) and attempted.value("x") == "tx" and isinstance(easel.attempt(""), Failure), "Python calls a C++ caption inside a result")
         Check.require(easel.maybe(3, None) == -1 and easel.maybe(3, lambda done, total: done != 2) == 2, "Python passes an absent and a present optional progress callback")
+        Check.require(easel.plaque(PlaquePlain("p")) == "p" and easel.plaque(PlaqueSpare(None)) == "-" and easel.plaque(PlaqueMany([lambda title: "1" + title, lambda title: "2" + title])) == "1x2x", "C++ reads Python captions in variant cases")
+        Check.require(easel.plaque(PlaqueCaptioned(lambda title: title + "!")) == "a!" and easel.replaque("z") == "z!", "C++ keeps a Python caption inside a variant after the call")
+        plaque_of = easel.plaque_of("#")
+        Check.require(isinstance(plaque_of, PlaqueCaptioned) and plaque_of.value("x") == "#x", "Python calls the C++ caption inside a returned variant")
+        Check.require(easel.board({"b": lambda title: title + "2", "a": lambda title: title + "1"}) == "a1b2", "C++ calls a map of Python captions")
+        boards = easel.boards(["m", "n"])
+        Check.require(len(boards) == 2 and boards["m"]("x") == "mx" and boards["n"]("x") == "nx", "Python calls a returned map of C++ captions")
         pace = easel.pacer(2)
         Check.require(pace(1, 3) and not pace(2, 3), "Python calls the progress callback C++ returns after the call")
         Check.fails(PolyGlueStatus.PROVIDER_FAILED, lambda: easel.render(1, lambda done, total: 1 / 0), "An exception in a callback fails the call")

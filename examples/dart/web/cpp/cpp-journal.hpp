@@ -185,6 +185,64 @@ class CppJournal final : public Journal {
         return std::string(pealed ? "peal" : "no peal") + "," + (hung && ringer->rehang(3) && !ringer->rehang(2) ? "hang" : "no hang") + "," + (listed ? "bells" : "no bells") + "," + (tried ? "attempt" : "no attempt");
     }
 
+    int32_t carillon(Carillon carillon) override {
+        int32_t answered = 0;
+
+        if (const auto* steady = std::get_if<Carillon::Steady>(&carillon.value)) {
+            answered = steady->value;
+        } else if (const auto* rung = std::get_if<Carillon::Rung>(&carillon.value)) {
+            answered = rung->value(1) ? 1 : 0;
+        } else if (const auto* spare = std::get_if<Carillon::Spare>(&carillon.value)) {
+            answered = spare->value && (*spare->value)(1) ? 1 : 0;
+        } else if (const auto* many = std::get_if<Carillon::Many>(&carillon.value)) {
+            answered = toll(many->value);
+        }
+
+        storedCarillon = std::move(carillon);
+        return answered;
+    }
+
+    bool recarillon(int32_t ring) override {
+        const auto* rung = storedCarillon ? std::get_if<Carillon::Rung>(&storedCarillon->value) : nullptr;
+        return rung != nullptr && rung->value(ring);
+    }
+
+    Carillon carillonOf(int32_t limit) override {
+        return Carillon{Carillon::Rung{[limit](int32_t ring) { return ring < limit; }}};
+    }
+
+    int32_t board(std::map<std::string, Bell> bells) override {
+        int32_t answered = 0;
+
+        for (const auto& [name, bell] : bells) {
+            answered += bell(1) ? 1 : 0;
+        }
+
+        return answered;
+    }
+
+    std::map<int32_t, Bell> towers(int32_t count) override {
+        std::map<int32_t, Bell> towers;
+
+        for (int32_t limit = 1; limit <= count; ++limit) {
+            towers.emplace(limit, [limit](int32_t ring) { return ring < limit; });
+        }
+
+        return towers;
+    }
+
+    // C++ reads Dart bells inside a carillon and a map, and hands a Dart ringer C++ bells in both.
+    std::string rungBy(std::shared_ptr<Ringer> ringer) override {
+        const auto carillonOf = ringer->carillonOf(2);
+        const auto* rung = std::get_if<Carillon::Rung>(&carillonOf.value);
+        const auto towers = ringer->towers(2);
+        const auto rang = ringer->carillon(Carillon{Carillon::Rung{[](int32_t ring) { return ring == 1; }}}) && !ringer->carillon(Carillon{Carillon::Steady{1}});
+        const auto boarded = ringer->board({{"odd", [](int32_t ring) { return ring % 2 == 1; }}, {"even", [](int32_t ring) { return ring % 2 == 0; }}});
+        const auto carilloned = rung != nullptr && rung->value(1) && !rung->value(2);
+        const auto listed = towers.size() == 2 && !towers.at(1)(1) && towers.at(2)(1);
+        return std::string(carilloned ? "carillon" : "no carillon") + "," + (rang ? "rung" : "not rung") + "," + (listed ? "towers" : "no towers") + "," + std::to_string(boarded);
+    }
+
     // A Dart ringer calls a C++ round lambda with a Dart bell, and a C++ tower lambda that returns a C++ bell.
     std::string roundedBy(std::shared_ptr<Ringer> ringer) override {
         // clang-format off
@@ -374,6 +432,7 @@ class CppJournal final : public Journal {
 
    private:
     std::optional<Peal> storedPeal;
+    std::optional<Carillon> storedCarillon;
     std::string storedOwner;
     std::vector<Entry> storedEntries;
     Grew storedListener;

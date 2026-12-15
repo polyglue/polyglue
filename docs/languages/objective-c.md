@@ -1176,6 +1176,51 @@ NSArray<TasksTransform> *transforms = [bakery transforms:@[ @"a", @"b" ] error:&
 TasksTransformSpoilResult *attempted = [bakery attempt:@"t" error:&error];
 ```
 
+A variant case and a map value hold callbacks the same way, and their reader owns them.
+
+📄 **IDL · Describe a Glaze and a Board of Transforms**
+
+```idl
+variant Glaze {
+    Plain: string;
+    Brushed: Transform;
+}
+
+interface Taster {
+    glazeOf(prefix: string): Glaze;
+    boards(prefixes: list<string>): map<string, Transform>;
+}
+```
+
+🅾️ **Objective-C · Return Transforms in a Variant and a Map**
+
+```objc
+- (nullable TasksGlaze *)glazeOf:(NSString *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    return [TasksGlaze brushed:prefixed(arg1)];
+}
+
+- (nullable NSDictionary<NSString *, TasksTransform> *)boards:(NSArray<NSString *> *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    NSMutableDictionary<NSString *, TasksTransform> *boards = [NSMutableDictionary dictionary];
+
+    for (NSString *prefix in arg1) {
+        boards[prefix] = prefixed(prefix);
+    }
+
+    return boards;
+}
+```
+
+🅾️ **Objective-C · Call the Transforms a Variant and a Map Hold**
+
+```objc
+TasksGlaze *glazeOf = [bakery glazeOf:@"#" error:&error];
+NSString *brushed = glazeOf.tag == TasksGlazeTagBrushed ? glazeOf.brushed(@"x", &error) : @"";
+NSDictionary<NSString *, TasksTransform> *boards = [bakery boards:@[ @"m", @"n" ] error:&error];
+NSString *boarded = boards[@"m"](@"x", &error);
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes blocks too. The operation keeps a plain block until the implementation finishes the operation, so the implementation may call it from another queue meanwhile, and a call after that fails with `PolyGlueStatusStaleHandle`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns.
@@ -1780,7 +1825,6 @@ The `objc` target rejects these IDL features today.
 - A callback whose signature has callbacks.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
-- Variant cases and map values that hold callbacks.
 
 ## Next steps
 

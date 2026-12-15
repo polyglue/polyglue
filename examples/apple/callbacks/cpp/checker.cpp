@@ -2,6 +2,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 
 #include "callbacks.hpp"
 #include "cpp-receipt.hpp"
@@ -96,6 +97,17 @@ class UploaderChecks {
 
         if (gathered != "sxy?axbxtxw!z!-") {
             return "parcels gave " + gathered;
+        }
+
+        // C++ reads Swift labels inside a variant and a map, and hands Swift C++ labels in both.
+        const auto tagOf = uploader->tagOf("v");
+        const auto* namedTag = std::get_if<app::callbacks::Tag::Named>(&tagOf.value);
+        const auto boards = uploader->boards({"m", "n"});
+        const auto board = uploader->board({{"b", [](std::string value) { return value + "2"; }}, {"a", [](std::string value) { return value + "1"; }}});
+        const auto keyed = (namedTag != nullptr ? namedTag->value("x") : "") + uploader->tag(app::callbacks::Tag{app::callbacks::Tag::Named{[](std::string value) { return value + "#"; }}}) + uploader->tag(app::callbacks::Tag{app::callbacks::Tag::Plain{"p"}}) + boards.at("m")("x") + boards.at("n")("x") + board;
+
+        if (keyed != "vxt#mxnxk1k2") {
+            return "variants and maps gave " + keyed;
         }
 
         auto steps = std::make_shared<std::string>();

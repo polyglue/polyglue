@@ -218,6 +218,15 @@ std::string app::ledger::Ledger::sealedWith(std::shared_ptr<Exchange> exchange) 
     return read + sealed + exchange->reseal("z") + (refused.isSuccess() ? "" : "-");
 }
 
+// C++ reads C# captions inside a seal and a board, and hands the C# exchange C++ captions in both.
+std::string app::ledger::Ledger::stampedSealsWith(std::shared_ptr<Exchange> exchange) {
+    const auto sealOf = exchange->sealOf("v");
+    const auto* captioned = std::get_if<Seal::Captioned>(&sealOf.value);
+    const auto boards = exchange->boards({"m", "n"});
+    const auto board = exchange->board({{"b", [](std::string title) { return title + "2"; }}, {"a", [](std::string title) { return title + "1"; }}});
+    return (captioned != nullptr ? captioned->value("x") : "") + exchange->stamp(Seal{Seal::Captioned{[](std::string title) { return title + "#"; }}}) + exchange->stamp(Seal{Seal::Plain{"p"}}) + boards.at("m")("x") + boards.at("n")("x") + board;
+}
+
 // Hands a C# exchange a survey lambda that receives a C# progress delegate, and a brand lambda that returns a C++ caption.
 std::string app::ledger::Ledger::surveyedWith(std::shared_ptr<Exchange> exchange) {
     // clang-format off

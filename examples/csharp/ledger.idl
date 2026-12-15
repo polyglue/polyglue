@@ -168,6 +168,14 @@ callback Survey(count: int32, progress: Progress): int32;
 /// Returns a caption that adds a prefix.
 callback Brand(prefix: string): Caption;
 
+/// A seal: plain text, or captions that caption each title.
+variant Seal {
+    Plain: string;
+    Captioned: Caption;
+    Spare: optional<Caption>;
+    Many: list<Caption>;
+}
+
 /// An envelope that holds the caption callbacks it titles letters with.
 record Envelope {
     name: string;
@@ -202,6 +210,16 @@ interface Scheduler +cpp {
     captions(prefixes: list<string>): list<Caption>;
     /// Returns a caption for a prefix that is not empty and refuses otherwise.
     attempt(prefix: string): Result<Caption, Refusal>;
+    /// Keeps the seal and captions a title with each of its captions, or answers the plain text.
+    stamp(seal: Seal): string;
+    /// Captions a title with the caption of the kept seal after the call that passed it.
+    restamp(title: string): string;
+    /// Returns a seal whose caption adds the prefix.
+    sealOf(prefix: string): Seal;
+    /// Captions one title with each caption of the board, in key order.
+    board(captions: map<string, Caption>): string;
+    /// Returns one caption by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Caption>;
     run(steps: int32, progress: Progress): int32;
     keep(@ownership("retained") progress: Progress): void;
     fire(done: int32): bool;
@@ -299,6 +317,14 @@ interface Exchange +csharp {
     captions(prefixes: list<string>): list<Caption>;
     /// Returns a C# caption for a prefix that is not empty and refuses otherwise.
     attempt(prefix: string): Result<Caption, Refusal>;
+    /// Returns a seal whose C# caption adds the prefix.
+    sealOf(prefix: string): Seal;
+    /// Captions a title with the C++ caption of the seal.
+    stamp(seal: Seal): string;
+    /// Returns one C# caption by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Caption>;
+    /// Captions one title with each C++ caption of the board, in key order.
+    board(captions: map<string, Caption>): string;
 }
 
 /// An account of the ledger. Every savings account and loan is also an account.
@@ -427,6 +453,7 @@ interface Ledger +cpp {
     static recaptionedWith(exchange: Exchange): string;
     static surveyedWith(exchange: Exchange): string;
     static sealedWith(exchange: Exchange): string;
+    static stampedSealsWith(exchange: Exchange): string;
     static countNames(page: Page<string>): int32;
     @csharp.name("Balance")
     static total(@csharp.name("entries") amounts: list<Amount>): int64;

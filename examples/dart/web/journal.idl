@@ -77,6 +77,14 @@ callback Round(rings: int32, bell: Bell): int32;
 /// Returns a bell that answers rings under a limit.
 callback Tower(limit: int32): Bell;
 
+/// A carillon: a steady number of rings, or bells that answer each ring.
+variant Carillon {
+    Steady: int32;
+    Rung: Bell;
+    Spare: optional<Bell>;
+    Many: list<Bell>;
+}
+
 /// A peal holds the bells it rings.
 record Peal {
     name: string;
@@ -182,6 +190,14 @@ interface Ringer +dart {
     bells(count: int32): list<Bell>;
     /// Returns a Dart bell for a positive limit and a loud tone otherwise.
     attempt(limit: int32): Result<Bell, Tone>;
+    /// Returns a carillon whose Dart bell answers rings under the limit.
+    carillonOf(limit: int32): Carillon;
+    /// Rings the C++ bell of the carillon once.
+    carillon(carillon: Carillon): bool;
+    /// Returns one Dart bell by limit for each limit from one to the count.
+    towers(count: int32): map<int32, Bell>;
+    /// Counts the C++ bells of the board that answer the first ring.
+    board(bells: map<string, Bell>): int32;
 }
 
 /// A lantern implemented in Dart, which reads the token C++ passes to it.
@@ -286,6 +302,18 @@ interface Journal +cpp {
     attempt(limit: int32): Result<Bell, Tone>;
     /// Reads Dart bells inside a peal, a list and a result, and hands a Dart ringer a peal it keeps.
     pealedBy(ringer: Ringer): string;
+    /// Keeps the carillon and counts the bells that answer the first ring, or answers the steady rings.
+    carillon(carillon: Carillon): int32;
+    /// Rings the bell of the kept carillon after the call that passed it.
+    recarillon(ring: int32): bool;
+    /// Returns a carillon whose bell answers rings under the limit.
+    carillonOf(limit: int32): Carillon;
+    /// Counts the bells of the board that answer the first ring.
+    board(bells: map<string, Bell>): int32;
+    /// Returns one bell by limit for each limit from one to the count.
+    towers(count: int32): map<int32, Bell>;
+    /// Reads Dart bells inside a carillon and a map, and hands a Dart ringer C++ bells in both.
+    rungBy(ringer: Ringer): string;
     /// Trims a Dart lantern with a live token.
     trimWith(lantern: Lantern): string;
     /// Adds an amount to every byte of a photo in place and answers its size.

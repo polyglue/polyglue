@@ -161,6 +161,27 @@ public sealed class CSharpExchange : Exchange
         return prefix.Length > 0 ? PolyGlueResult<Caption, Refusal>.Success(Titler(prefix)) : PolyGlueResult<Caption, Refusal>.Failure(Refusal.Frozen);
     }
 
+    // Returns a seal of a C# caption that C++ owns after this call.
+    public Seal SealOf(string prefix)
+    {
+        return new Seal.Captioned(Titler(prefix));
+    }
+
+    public string Stamp(Seal seal)
+    {
+        return seal is Seal.Captioned captioned ? captioned.Value("t") : "";
+    }
+
+    public IReadOnlyDictionary<string, Caption> Boards(IReadOnlyList<string> prefixes)
+    {
+        return prefixes.ToDictionary(prefix => prefix, Titler);
+    }
+
+    public string Board(IReadOnlyDictionary<string, Caption> captions)
+    {
+        return string.Concat(captions.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => entry.Value("k")));
+    }
+
     // Asks the C++ function for a stamp and reads its mark.
     public string StampWith(Carve carve)
     {

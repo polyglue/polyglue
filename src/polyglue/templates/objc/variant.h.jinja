@@ -30,7 +30,7 @@ __attribute__((objc_subclassing_restricted))
 @property (nonatomic, readonly) {{ profile.variant_tag(variant.type) }} tag;
 {% for case in payloads %}
 /// The {{ profile.case_name(case) }} payload. It is {{ "nil" if profile.is_object(case.type) else "zero" }} when another case is held.
-@property (nonatomic, readonly{% if profile.is_object(case.type) %}, nullable{% endif %}{% if profile.copies_field(case.type) %}, copy{% elif profile.is_object(case.type) %}, strong{% endif %}) {{ profile.type(case.type) }}{% if not profile.is_object(case.type) %} {% endif %}{{ profile.case_name(case) }};
+@property (nonatomic, readonly{% if profile.is_object(case.type) %}, nullable{% endif %}{% if profile.copies_field(case.type) %}, copy{% elif profile.is_object(case.type) %}, strong{% endif %}) {{ profile.property(case.type, profile.case_name(case)) }};
 {% endfor %}
 + (instancetype)new NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;

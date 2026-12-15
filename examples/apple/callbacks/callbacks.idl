@@ -17,6 +17,14 @@ record Parcel {
     spare: optional<Label>;
 }
 
+/// A tag: plain text, or labels that name each text.
+variant Tag {
+    Plain: string;
+    Named: Label;
+    Spare: optional<Label>;
+    Many: list<Label>;
+}
+
 /// Why a label was not given.
 enum Refusal {
     Closed = 1,
@@ -67,6 +75,16 @@ interface Downloader +cpp {
     labels(prefixes: list<string>): list<Label>;
     /// Returns a label for a prefix that is not empty and refuses otherwise.
     attempt(prefix: string): Result<Label, Refusal>;
+    /// Keeps the tag and names a text with each of its labels, or answers the plain text.
+    tag(tag: Tag): string;
+    /// Names a text with the label of the kept tag after the call that passed it.
+    retag(text: string): string;
+    /// Returns a tag whose label adds the prefix.
+    tagOf(prefix: string): Tag;
+    /// Names one text with each label of the board, in key order.
+    board(labels: map<string, Label>): string;
+    /// Returns one label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
 }
 
 /// Counts on a C++ worker thread and reports each step to a Swift closure until the count completes.
@@ -121,6 +139,14 @@ interface Uploader +swift {
     labels(prefixes: list<string>): list<Label>;
     /// Returns a Swift label for a prefix that is not empty and refuses otherwise.
     attempt(prefix: string): Result<Label, Refusal>;
+    /// Returns a tag whose Swift label adds the prefix.
+    tagOf(prefix: string): Tag;
+    /// Names a text with the C++ label of the tag.
+    tag(tag: Tag): string;
+    /// Returns one Swift label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
+    /// Names one text with each C++ label of the board, in key order.
+    board(labels: map<string, Label>): string;
 }
 
 /// Drives a Swift uploader from C++.

@@ -3,12 +3,14 @@
 
 #include <cstdint>
 #include <ledger.hpp>
+#include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "cpp-stamp.hpp"
@@ -40,6 +42,52 @@ class CppScheduler final : public Scheduler {
 
     Envelope envelope(std::string prefix) override {
         return Envelope{"cpp", [prefix](std::string title) { return prefix + title; }, [](std::string title) { return title + "?"; }};
+    }
+
+    std::string stamp(Seal seal) override {
+        std::string stamped;
+
+        if (const auto* plain = std::get_if<Seal::Plain>(&seal.value)) {
+            stamped = plain->value;
+        } else if (const auto* caption = std::get_if<Seal::Captioned>(&seal.value)) {
+            stamped = caption->value("a");
+        } else if (const auto* spare = std::get_if<Seal::Spare>(&seal.value)) {
+            stamped = spare->value ? (*spare->value)("s") : "-";
+        } else if (const auto* many = std::get_if<Seal::Many>(&seal.value)) {
+            stamped = stack(many->value);
+        }
+
+        storedSeal = std::move(seal);
+        return stamped;
+    }
+
+    std::string restamp(std::string title) override {
+        const auto* caption = storedSeal ? std::get_if<Seal::Captioned>(&storedSeal->value) : nullptr;
+        return caption != nullptr ? caption->value(title) : "";
+    }
+
+    Seal sealOf(std::string prefix) override {
+        return Seal{Seal::Captioned{[prefix](std::string title) { return prefix + title; }}};
+    }
+
+    std::string board(std::map<std::string, Caption> captions) override {
+        std::string boarded;
+
+        for (const auto& [key, caption] : captions) {
+            boarded += caption(key);
+        }
+
+        return boarded;
+    }
+
+    std::map<std::string, Caption> boards(std::vector<std::string> prefixes) override {
+        std::map<std::string, Caption> boards;
+
+        for (const auto& prefix : prefixes) {
+            boards.emplace(prefix, [prefix](std::string title) { return prefix + title; });
+        }
+
+        return boards;
     }
 
     std::string stack(std::vector<Caption> captions) override {
@@ -135,6 +183,7 @@ class CppScheduler final : public Scheduler {
     Progress kept;
     Progress escaped;
     std::optional<Envelope> storedEnvelope;
+    std::optional<Seal> storedSeal;
 };
 
 }  // namespace app::ledger

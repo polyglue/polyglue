@@ -790,6 +790,42 @@ captions = easel.captions(["a", "b"])
 attempted = easel.attempt("t")
 ```
 
+A variant case and a map value hold callbacks the same way, and their reader owns them.
+
+📄 **IDL · Describe a Plaque and a Board of Captions**
+
+```idl
+variant Plaque {
+    Plain: string;
+    Captioned: Caption;
+}
+
+interface Printer {
+    plaqueOf(prefix: string): Plaque;
+    boards(prefixes: list<string>): map<string, Caption>;
+}
+```
+
+🐍 **Python · Return Captions in a Variant and a Map**
+
+```python
+def plaque_of(self, prefix: str) -> Plaque:
+    return PlaqueCaptioned(self.titler(prefix))
+
+
+def boards(self, prefixes: list[str]) -> dict[str, Caption]:
+    return {prefix: self.titler(prefix) for prefix in prefixes}
+```
+
+🐍 **Python · Call the Captions a Variant and a Map Hold**
+
+```python
+plaque_of = easel.plaque_of("#")
+captioned = plaque_of.value("x") if isinstance(plaque_of, PlaqueCaptioned) else ""
+boards = easel.boards(["m", "n"])
+boarded = boards["m"]("x")
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `STALE_HANDLE`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns.
@@ -934,7 +970,6 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Callbacks that return a stream.
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
-- Variant cases and map values that hold callbacks.
 
 ## Next steps
 

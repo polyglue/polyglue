@@ -26,6 +26,14 @@ record Parcel {
     size: int32;
 }
 
+/// A stamp mark: plain text, or labels that name each text.
+variant Mark {
+    Plain: string;
+    Named: Label;
+    Spare: optional<Label>;
+    Many: list<Label>;
+}
+
 /// An envelope holds the label callbacks it names texts with.
 record Envelope {
     name: string;
@@ -143,6 +151,18 @@ interface PostOffice +cpp {
     attempt(prefix: string): Result<Label, Refusal>;
     /// Reads JavaScript labels inside an envelope, a list and a result, and hands a JavaScript sealer an envelope it keeps.
     sealedWith(sealer: Sealer): string;
+    /// Keeps the mark and names a text with each of its labels, or answers the plain text.
+    mark(mark: Mark): string;
+    /// Names a text with the label of the kept mark after the call that passed it.
+    remark(text: string): string;
+    /// Returns a mark whose label adds the prefix.
+    markOf(prefix: string): Mark;
+    /// Names one text with each label of the board, in key order.
+    board(labels: map<string, Label>): string;
+    /// Returns one label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
+    /// Reads JavaScript labels inside a mark and a board, and hands a JavaScript sealer C++ labels in both.
+    markedWith(sealer: Sealer): string;
     /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
     async pacing(step: int32): Progress;
     /// Names the text with a one-shot label, then again to prove the second call fails.
@@ -172,6 +192,14 @@ interface Waiter +js {
 interface Sealer +js {
     /// Returns an envelope whose JavaScript labels add the prefix.
     envelope(prefix: string): Envelope;
+    /// Returns a mark whose JavaScript label adds the prefix.
+    markOf(prefix: string): Mark;
+    /// Names a text with the C++ label of the mark.
+    mark(mark: Mark): string;
+    /// Returns one JavaScript label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
+    /// Names one text with each C++ label of the board, in key order.
+    board(labels: map<string, Label>): string;
     /// Keeps the envelope and names a text with its C++ label.
     seal(envelope: Envelope): string;
     /// Names a text with the label of the kept envelope after the call that passed it.

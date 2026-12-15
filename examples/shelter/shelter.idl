@@ -111,6 +111,14 @@ record Walk {
     spare: optional<Lap>;
 }
 
+/// A stride: a steady number of laps, or lap callbacks that decide each lap.
+variant Stride {
+    Steady: int32;
+    Paced: Lap;
+    Spare: optional<Lap>;
+    Many: list<Lap>;
+}
+
 /// Inspects a dog that the other language hands over.
 callback Inspect(dog: Dog): bool;
 
@@ -276,6 +284,16 @@ interface Clinic +cpp {
     async listen(laps: int32, lap: optional<Lap>): int32;
     /// Keeps the walk until the walk completes and answers what its lap callback says about the first lap.
     async queue(walk: Walk): bool;
+    /// Keeps the stride and counts the lap callbacks that accept the first lap, or answers the steady laps.
+    stride(stride: Stride): int32;
+    /// Asks the lap callback of the kept stride about a lap after the call that passed it.
+    restride(lap: int32): bool;
+    /// Returns a stride whose lap callback accepts laps under the limit.
+    strideOf(limit: int32): Stride;
+    /// Counts the lap callbacks of the board that accept the first lap.
+    board(laps: map<string, Lap>): int32;
+    /// Returns one lap callback by limit for each limit from one to the count.
+    boards(count: int32): map<int32, Lap>;
 }
 
 /// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.
@@ -316,6 +334,14 @@ interface Groomer +kotlin {
     async listenLater(laps: int32, lap: optional<Lap>): int32;
     /// Completes with one Kotlin lap function for each limit from one to the count.
     async lineup(count: int32): list<Lap>;
+    /// Returns a stride whose Kotlin lap function accepts laps under the limit.
+    strideOf(limit: int32): Stride;
+    /// Asks the C++ lap callback of the stride about the first lap.
+    stride(stride: Stride): bool;
+    /// Returns one Kotlin lap function by limit for each limit from one to the count.
+    boards(count: int32): map<int32, Lap>;
+    /// Counts the C++ lap callbacks of the board that accept the first lap.
+    board(laps: map<string, Lap>): int32;
 }
 
 /// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.
@@ -340,4 +366,5 @@ interface Setup +cpp {
     static coursed(): string;
     static walked(): string;
     static awaited(): string;
+    static strode(): string;
 }

@@ -685,6 +685,50 @@ List<Label> labels = packer.labels(List.of("a", "b"));
 PolyGlueResult<Label, Decline> attempted = packer.attempt("t");
 ```
 
+A variant case and a map value hold callbacks the same way, and their reader owns them.
+
+📄 **IDL · Describe a Tag and a Board of Labels**
+
+```idl
+variant Tag {
+    Plain: string;
+    Named: Label;
+}
+
+interface Sorter {
+    tagOf(prefix: string): Tag;
+    boards(prefixes: list<string>): map<string, Label>;
+}
+```
+
+☕ **Java · Return Labels in a Variant and a Map**
+
+```java
+@Override
+public Tag tagOf(String prefix) {
+    return new Tag.Named(text -> prefix + text);
+}
+
+@Override
+public Map<String, Label> boards(List<String> prefixes) {
+    Map<String, Label> boards = new HashMap<>();
+
+    for (String prefix : prefixes) {
+        boards.put(prefix, text -> prefix + text);
+    }
+
+    return boards;
+}
+```
+
+☕ **Java · Call the Labels a Variant and a Map Hold**
+
+```java
+String named = packer.tagOf("#") instanceof Tag.Named tagOf ? tagOf.value().invoke("x") : "";
+Map<String, Label> boards = packer.boards(List.of("m", "n"));
+String boarded = boards.get("m").invoke("x");
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns.
@@ -972,6 +1016,5 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
-- Variant cases and map values that hold callbacks.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

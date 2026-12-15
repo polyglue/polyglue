@@ -2,6 +2,7 @@
 #define POLYGLUE_EXAMPLE_CPP_DOWNLOADER_HPP
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -32,11 +33,17 @@ class CppDownloader final : public app::callbacks::Downloader {
     std::string tally(std::vector<app::callbacks::Label> labels) override;
     std::vector<app::callbacks::Label> labels(std::vector<std::string> prefixes) override;
     polyglue::Result<app::callbacks::Label, app::callbacks::Refusal> attempt(std::string prefix) override;
+    std::string tag(app::callbacks::Tag tag) override;
+    std::string retag(std::string text) override;
+    app::callbacks::Tag tagOf(std::string prefix) override;
+    std::string board(std::map<std::string, app::callbacks::Label> labels) override;
+    std::map<std::string, app::callbacks::Label> boards(std::vector<std::string> prefixes) override;
 
    private:
     app::callbacks::Progress kept;
     app::callbacks::Progress escaped;
     std::optional<app::callbacks::Parcel> storedParcel;
+    std::optional<app::callbacks::Tag> storedTag;
 };
 
 }  // namespace app::callbacks::example

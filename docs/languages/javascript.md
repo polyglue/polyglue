@@ -1109,6 +1109,40 @@ const labels = postOffice.labels(["a", "b"]);
 const attempted = postOffice.attempt("t");
 ```
 
+A variant case and a map value hold callbacks the same way, and their reader owns them.
+
+📄 **IDL · Describe a Mark and a Board of Labels**
+
+```idl
+variant Mark {
+    Plain: string;
+    Named: Label;
+}
+
+interface Sealer {
+    markOf(prefix: string): Mark;
+    boards(prefixes: list<string>): map<string, Label>;
+}
+```
+
+🟨 **TypeScript · Return Labels in a Variant and a Map**
+
+```ts
+const sealer = {
+    markOf: (prefix: string) => Mark.Named((text) => prefix + text),
+    boards: (prefixes: readonly string[]) => new Map(prefixes.map((prefix) => [prefix, (text: string) => prefix + text])),
+};
+```
+
+🟨 **TypeScript · Call the Labels a Variant and a Map Hold**
+
+```ts
+const markOf = postOffice.markOf("#");
+const named = markOf.tag === "Named" ? markOf.value("x") : "";
+const boards = postOffice.boards(["m", "n"]);
+const boarded = boards.get("m")?.("x");
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until its promise settles, so C++ may call your function after the call that started the operation returned, and your async implementation may call a C++ callback between awaits. A call after the operation settles fails with `PolyGlueStatus.StaleHandle`. An async operation also takes optional callbacks and completes with a callback that the caller owns. A one-shot callback works once until a C++ operation completes, and a JavaScript implementation of an async operation takes no one-shot callback, because the lease ends when its dispatch returns. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).
@@ -1544,7 +1578,6 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- Variant cases and map values that hold callbacks.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

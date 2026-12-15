@@ -342,6 +342,61 @@ std::string CppBakery::trayedWith(std::shared_ptr<objc_tasks::Taster> taster) {
     return read + loaded + taster->reload("z") + (refused.isSuccess() ? "" : "-");
 }
 
+std::string CppBakery::glaze(objc_tasks::Glaze glaze) {
+    std::string glazed;
+
+    if (const auto* plain = std::get_if<objc_tasks::Glaze::Plain>(&glaze.value)) {
+        glazed = plain->value;
+    } else if (const auto* brushed = std::get_if<objc_tasks::Glaze::Brushed>(&glaze.value)) {
+        glazed = brushed->value("a");
+    } else if (const auto* spare = std::get_if<objc_tasks::Glaze::Spare>(&glaze.value)) {
+        glazed = spare->value ? (*spare->value)("s") : "-";
+    } else if (const auto* many = std::get_if<objc_tasks::Glaze::Many>(&glaze.value)) {
+        glazed = tally(many->value);
+    }
+
+    storedGlaze = std::move(glaze);
+    return glazed;
+}
+
+std::string CppBakery::reglaze(std::string text) {
+    const auto* brushed = storedGlaze ? std::get_if<objc_tasks::Glaze::Brushed>(&storedGlaze->value) : nullptr;
+    return brushed != nullptr ? brushed->value(text) : "";
+}
+
+objc_tasks::Glaze CppBakery::glazeOf(std::string prefix) {
+    return objc_tasks::Glaze{objc_tasks::Glaze::Brushed{[prefix](std::string text) { return prefix + text; }}};
+}
+
+std::string CppBakery::board(std::map<std::string, objc_tasks::Transform> transforms) {
+    std::string boarded;
+
+    for (const auto& [key, transform] : transforms) {
+        boarded += transform(key);
+    }
+
+    return boarded;
+}
+
+std::map<std::string, objc_tasks::Transform> CppBakery::boards(std::vector<std::string> prefixes) {
+    std::map<std::string, objc_tasks::Transform> boards;
+
+    for (const auto& prefix : prefixes) {
+        boards.emplace(prefix, [prefix](std::string text) { return prefix + text; });
+    }
+
+    return boards;
+}
+
+// C++ reads Objective-C transforms inside a glaze and a board, and hands an Objective-C taster C++ transforms in both.
+std::string CppBakery::glazedWith(std::shared_ptr<objc_tasks::Taster> taster) {
+    const auto glazeOf = taster->glazeOf("v");
+    const auto* brushed = std::get_if<objc_tasks::Glaze::Brushed>(&glazeOf.value);
+    const auto boards = taster->boards({"m", "n"});
+    const auto board = taster->board({{"b", [](std::string text) { return text + "2"; }}, {"a", [](std::string text) { return text + "1"; }}});
+    return (brushed != nullptr ? brushed->value("x") : "") + taster->glaze(objc_tasks::Glaze{objc_tasks::Glaze::Brushed{[](std::string text) { return text + "#"; }}}) + taster->glaze(objc_tasks::Glaze{objc_tasks::Glaze::Plain{"p"}}) + boards.at("m")("x") + boards.at("n")("x") + board;
+}
+
 // An Objective-C taster calls a C++ survey lambda with an Objective-C step block, and a C++ brand lambda that returns a C++ transform.
 std::string CppBakery::surveyedWith(std::shared_ptr<objc_tasks::Taster> taster) {
     // clang-format off

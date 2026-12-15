@@ -182,6 +182,19 @@ std::string app::shelter::Setup::walked() {
     return std::string(routed ? "route" : "no route") + "," + (followed && groomer->refollow(3) && !groomer->refollow(2) ? "follow" : "no follow") + "," + (listed ? "limits" : "no limits") + "," + (tried ? "attempt" : "no attempt");
 }
 
+// C++ reads the Kotlin lap functions a Kotlin groomer returns in a variant and a map, and hands it C++ lap lambdas in both.
+std::string app::shelter::Setup::strode() {
+    const auto groomer = polyglue::ServiceRegistry::get<Groomer>();
+    const auto stride = groomer->strideOf(2);
+    const auto* paced = std::get_if<Stride::Paced>(&stride.value);
+    const auto boards = groomer->boards(2);
+    const auto followed = groomer->stride(Stride{Stride::Paced{[](int32_t lap) { return lap == 1; }}}) && !groomer->stride(Stride{Stride::Steady{1}});
+    const auto boarded = groomer->board({{"odd", [](int32_t lap) { return lap % 2 == 1; }}, {"even", [](int32_t lap) { return lap % 2 == 0; }}});
+    const auto routed = paced != nullptr && paced->value(1) && !paced->value(2);
+    const auto listed = boards.size() == 2 && !boards.at(1)(1) && boards.at(2)(1);
+    return std::string(routed ? "stride" : "no stride") + "," + (followed ? "follow" : "no follow") + "," + (listed ? "boards" : "no boards") + "," + std::to_string(boarded);
+}
+
 // C++ awaits Kotlin lap functions, alone and in a list, and lends the Kotlin groomer a one-shot and an optional C++ lap callback until each operation completes.
 std::string app::shelter::Setup::awaited() {
     const auto groomer = polyglue::ServiceRegistry::get<Groomer>();

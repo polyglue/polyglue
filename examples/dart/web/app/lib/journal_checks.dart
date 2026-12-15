@@ -109,6 +109,19 @@ final class DartRinger implements Ringer {
   @override
   Result<Bell, Tone> attempt(int limit) => limit > 0 ? Result.success((ring) => ring < limit) : Result.failure(Tone.Loud);
 
+  // Returns a carillon of a Dart bell that C++ owns after this call.
+  @override
+  Carillon carillonOf(int limit) => CarillonRung((ring) => ring < limit);
+
+  @override
+  bool carillon(Carillon carillon) => carillon is CarillonRung && carillon.value(1);
+
+  @override
+  Map<int, Bell> towers(int count) => {for (var limit = 1; limit <= count; limit++) limit: (ring) => ring < limit};
+
+  @override
+  int board(Map<String, Bell> bells) => bells.values.where((bell) => bell(1)).length;
+
   @override
   void keep(Bell bell) => kept = bell;
 
@@ -298,6 +311,14 @@ Future<void> verifyJournal() async {
   check(journal.fetchedBy(ringer) == 'oak', 'A Dart implementation reads the shelf a C++ lambda returns');
   check(journal.chimedBy(ringer) == 'ring,quiet', 'C++ rings the bell a Dart implementation returns after the call');
   check(journal.pealedBy(ringer) == 'peal,hang,bells,attempt', 'C++ and a Dart implementation exchange bells inside records, lists and results');
+  check(journal.rungBy(ringer) == 'carillon,rung,towers,1', 'C++ and a Dart implementation exchange bells inside variants and maps');
+  check(journal.carillon(CarillonSteady(4)) == 4 && journal.carillon(CarillonSpare(null)) == 0 && journal.carillon(CarillonMany([(ring) => true, (ring) => false])) == 1, 'C++ reads Dart bells in variant cases');
+  check(journal.carillon(CarillonRung((ring) => ring < 3)) == 1 && journal.recarillon(2) && !journal.recarillon(3), 'C++ keeps a Dart bell inside a variant after the call');
+  final carillonOf = journal.carillonOf(2);
+  check(carillonOf is CarillonRung && carillonOf.value(1) && !carillonOf.value(2), 'Dart rings the C++ bell inside a returned variant');
+  check(journal.board({'odd': (ring) => ring.isOdd, 'even': (ring) => ring.isEven}) == 1, 'C++ rings a map of Dart bells');
+  final towers = journal.towers(2);
+  check(towers.length == 2 && towers[1]?.call(1) == false && towers[2]?.call(1) == true, 'Dart rings a returned map of C++ bells');
   check(journal.hang(Peal('dart', (ring) => ring < 3)) == 1 && journal.rehang(2) && !journal.rehang(3), 'C++ keeps a Dart bell inside a peal after the call');
   final peal = journal.peal(2);
   check(peal.bell(1) && !peal.bell(2) && peal.spare?.call(1) == true, 'Dart rings the C++ bells inside a returned peal');

@@ -20,6 +20,7 @@ import polyglue.example.shelter.Groomer
 import polyglue.example.shelter.Lap
 import polyglue.example.shelter.Proof
 import polyglue.example.shelter.Refusal
+import polyglue.example.shelter.Stride
 import polyglue.example.shelter.Walk
 import polyglue.support.CancellationToken
 import polyglue.support.PolyGlueData
@@ -67,6 +68,16 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
 
     // Returns one Kotlin lap function for each limit.
     override fun limits(count: Int): List<Lap> = (1..count).map { limit -> { lap: Int -> lap < limit } }
+
+    // Returns a stride of a Kotlin lap function that C++ owns after this call.
+    override fun strideOf(limit: Int): Stride = Stride.Paced { lap -> lap < limit }
+
+    override fun stride(stride: Stride): Boolean = stride is Stride.Paced && stride.value(1)
+
+    // Returns one Kotlin lap function by limit.
+    override fun boards(count: Int): Map<Int, Lap> = (1..count).associateWith { limit -> { lap: Int -> lap < limit } }
+
+    override fun board(laps: Map<String, Lap>): Int = laps.values.count { lap -> lap(1) }
 
     // Returns a Kotlin lap function, or refuses a limit that is not positive.
     override fun attempt(limit: Int): PolyGlueResult<Lap, Refusal> = if (limit > 0) PolyGlueResult.Success<Lap>({ lap -> lap < limit }) else PolyGlueResult.Failure(Refusal.Closed)

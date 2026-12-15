@@ -874,6 +874,39 @@ val limits = clinic.limits(2)
 val attempted = clinic.attempt(2)
 ```
 
+A variant case and a map value hold callbacks the same way, and their reader owns them.
+
+📄 **IDL · Describe a Stride and a Board of Lap Callbacks**
+
+```idl
+variant Stride {
+    Steady: int32;
+    Paced: Lap;
+}
+
+interface Groomer {
+    strideOf(limit: int32): Stride;
+    boards(count: int32): map<int32, Lap>;
+}
+```
+
+🤖 **Kotlin · Return Lap Functions in a Variant and a Map**
+
+```kotlin
+override fun strideOf(limit: Int): Stride = Stride.Paced { lap -> lap < limit }
+
+override fun boards(count: Int): Map<Int, Lap> = (1..count).associateWith { limit -> { lap: Int -> lap < limit } }
+```
+
+🤖 **Kotlin · Call the Lap Callbacks a Variant and a Map Hold**
+
+```kotlin
+val stride = clinic.strideOf(2)
+val goesOn = stride is Stride.Paced && stride.value(1)
+val boards = clinic.boards(2)
+val firstGoesOn = boards[2]?.invoke(1) == true
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns. This code comes from [examples/shelter](../../examples/shelter).
@@ -1234,7 +1267,6 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- Variant cases and map values that hold callbacks
 - `WeakRef` and `private` declarations
 
 ## Next steps

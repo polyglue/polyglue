@@ -340,6 +340,14 @@ record Parcel {
     spare: optional<Label>;
 }
 
+/// A tag: plain text, or labels that name each text.
+variant Tag {
+    Plain: string;
+    Named: Label;
+    Spare: optional<Label>;
+    Many: list<Label>;
+}
+
 /// Reaches a notifier that the other language hands over.
 callback Reach(notifier: Notifier): int32;
 
@@ -379,6 +387,16 @@ interface Packer +cpp {
     labels(prefixes: list<string>): list<Label>;
     /// Returns a label for a prefix that is not empty and declines otherwise.
     attempt(prefix: string): Result<Label, Decline>;
+    /// Keeps the tag and names a text with each of its labels, or answers the plain text.
+    tag(tag: Tag): string;
+    /// Names a text with the label of the kept tag after the call that passed it.
+    retag(text: string): string;
+    /// Returns a tag whose label adds the prefix.
+    tagOf(prefix: string): Tag;
+    /// Names one text with each label of the board, in key order.
+    board(labels: map<string, Label>): string;
+    /// Returns one label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
 }
 
 /// Java implements the sorter, and C++ passes it scoped lambdas.
@@ -404,6 +422,14 @@ interface Sorter +java {
     labels(prefixes: list<string>): list<Label>;
     /// Returns a Java label for a prefix that is not empty and declines otherwise.
     attempt(prefix: string): Result<Label, Decline>;
+    /// Returns a tag whose Java label adds the prefix.
+    tagOf(prefix: string): Tag;
+    /// Names a text with the C++ label of the tag.
+    tag(tag: Tag): string;
+    /// Returns one Java label by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Label>;
+    /// Names one text with each C++ label of the board, in key order.
+    board(labels: map<string, Label>): string;
 }
 
 /// C++ implements every resident. Java calls them and casts a received resident down to the interface it needs.

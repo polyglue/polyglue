@@ -108,6 +108,43 @@ static TasksTransform prefixed(NSString *prefix) {
     return arg1.length > 0 ? [TasksTransformSpoilResult successWithValue:prefixed(arg1)] : [TasksTransformSpoilResult failureWithError:TasksSpoilBurnt];
 }
 
+// Returns a glaze of an Objective-C transform that C++ owns after this call.
+- (nullable TasksGlaze *)glazeOf:(NSString *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    return [TasksGlaze brushed:prefixed(arg1)];
+}
+
+- (nullable NSString *)glaze:(TasksGlaze *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    return arg1.tag == TasksGlazeTagBrushed ? arg1.brushed(@"t", error) : @"";
+}
+
+- (nullable NSDictionary<NSString *, TasksTransform> *)boards:(NSArray<NSString *> *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    NSMutableDictionary<NSString *, TasksTransform> *boards = [NSMutableDictionary dictionary];
+
+    for (NSString *prefix in arg1) {
+        boards[prefix] = prefixed(prefix);
+    }
+
+    return boards;
+}
+
+- (nullable NSString *)board:(NSDictionary<NSString *, TasksTransform> *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    NSMutableString *boarded = [NSMutableString string];
+
+    for (NSString *key in [arg1.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+        NSString *transformed = arg1[key](@"k", error);
+
+        if (transformed == nil) {
+            return nil;
+        }
+
+        [boarded appendString:transformed];
+    }
+
+    return boarded;
+}
+
 // Returns a step block that C++ owns after this call.
 - (nullable TasksStep)stepper:(int32_t)arg1 error:(NSError *_Nullable *_Nullable)error {
     (void)error;

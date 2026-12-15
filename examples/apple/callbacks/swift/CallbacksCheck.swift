@@ -58,6 +58,27 @@ final class SwiftUploader: Uploader, Sendable {
         prefix.isEmpty ? .failure(.closed) : .success({ value in prefix + value })
     }
 
+    // Returns a tag of a Swift label that C++ owns after this call.
+    func tagOf(prefix: String) throws -> Tag {
+        .named({ value in prefix + value })
+    }
+
+    func tag(tag: Tag) throws -> String {
+        guard case .named(let label) = tag else {
+            return ""
+        }
+
+        return try label("t")
+    }
+
+    func boards(prefixes: [String]) throws -> [PolyGlueTextKey: @Sendable (String) throws -> String] {
+        Dictionary(uniqueKeysWithValues: prefixes.map { prefix in (PolyGlueTextKey(prefix), { @Sendable value in prefix + value }) })
+    }
+
+    func board(labels: [PolyGlueTextKey: @Sendable (String) throws -> String]) throws -> String {
+        try labels.keys.sorted().map { key in try labels[key]?("k") ?? "" }.joined()
+    }
+
     // Keeps the optional C++ callback, or forgets the kept one without it.
     func follow(progress: (@Sendable (Int64, Int64) throws -> Bool)?) throws {
         kept.withLock { $0 = progress }
@@ -206,6 +227,15 @@ struct CallbacksCheck {
         if case .success = try downloader.attempt(prefix: "") {
             fatalError("C++ refuses a label for an empty prefix")
         }
+        expect(try downloader.tag(tag: .plain("p")) == "p" && downloader.tag(tag: .spare(nil)) == "-" && downloader.tag(tag: .many([{ value in "1" + value }, { value in "2" + value }])) == "1x2x", "C++ reads Swift labels in variant cases")
+        expect(try downloader.tag(tag: .named({ value in value + "!" })) == "a!" && downloader.retag(text: "z") == "z!", "C++ keeps a Swift label inside a variant after the call")
+        guard case .named(let tagOf) = try downloader.tagOf(prefix: "#") else {
+            fatalError("C++ returns a named tag")
+        }
+        expect(try tagOf("x") == "#x", "Swift calls the C++ label inside a returned variant")
+        expect(try downloader.board(labels: ["b": { value in value + "2" }, "a": { value in value + "1" }]) == "a1b2", "C++ calls a map of Swift labels")
+        let boards = try downloader.boards(prefixes: ["m", "n"])
+        expect(try boards.count == 2 && boards["m"]?("x") == "mx" && boards["n"]?("x") == "nx", "Swift calls a returned map of C++ labels")
         let pace = try downloader.pacer(step: 2)
         expect(try pace(1, 3), "Swift calls the progress closure C++ returns after the call")
         expect(try !pace(2, 3), "The returned progress closure stops when the step does not fit")

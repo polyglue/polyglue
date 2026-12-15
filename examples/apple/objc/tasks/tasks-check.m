@@ -189,6 +189,7 @@ static void checkCallbacks(TasksBakery *bakery) {
     CHECK([bakery maybe:3 step:tens result:&maybe error:&error] && maybe == 60);
     CHECK([[bakery surveyedWith:taster error:&error] isEqualToString:@"60,<x"]);
     CHECK([[bakery trayedWith:taster error:&error] isEqualToString:@"oxy?axbxtxw!z!-"]);
+    CHECK([[bakery glazedWith:taster error:&error] isEqualToString:@"vxt#mxnxk1k2"]);
     TasksSurvey sum = ^BOOL(int32_t count, TasksStep step, int32_t *value, NSError **failure) {
       int32_t total = 0;
 
@@ -229,6 +230,17 @@ static void checkCallbacks(TasksBakery *bakery) {
     CHECK([[bakery tally:@[ one, shout ] error:&error] isEqualToString:@"1xx!"]);
     NSArray<TasksTransform> *transforms = [bakery transforms:@[ @"a", @"b" ] error:&error];
     CHECK(transforms.count == 2 && [transforms[0](@"x", &error) isEqualToString:@"ax"] && [transforms[1](@"x", &error) isEqualToString:@"bx"]);
+    CHECK([[bakery glaze:[TasksGlaze plain:@"p"] error:&error] isEqualToString:@"p"] && [[bakery glaze:[TasksGlaze spare:nil] error:&error] isEqualToString:@"-"] && [[bakery glaze:[TasksGlaze many:@[ one, shout ]] error:&error] isEqualToString:@"1xx!"]);
+    CHECK([[bakery glaze:[TasksGlaze brushed:shout] error:&error] isEqualToString:@"a!"] && [[bakery reglaze:@"z" error:&error] isEqualToString:@"z!"]);
+    TasksGlaze *glazeOf = [bakery glazeOf:@"#" error:&error];
+    CHECK(glazeOf.tag == TasksGlazeTagBrushed && [glazeOf.brushed(@"x", &error) isEqualToString:@"#x"]);
+    TasksTransform two = ^NSString *_Nullable(NSString *text, NSError **failure) {
+        (void)failure;
+        return [text stringByAppendingString:@"2"];
+    };
+    CHECK([[bakery board:@{@"b" : two, @"a" : one} error:&error] isEqualToString:@"1ab2"]);
+    NSDictionary<NSString *, TasksTransform> *boards = [bakery boards:@[ @"m", @"n" ] error:&error];
+    CHECK(boards.count == 2 && [boards[@"m"](@"x", &error) isEqualToString:@"mx"] && [boards[@"n"](@"x", &error) isEqualToString:@"nx"]);
     TasksTransformSpoilResult *attempted = [bakery attempt:@"t" error:&error];
     CHECK(attempted.isSuccess && [attempted.value(@"x", &error) isEqualToString:@"tx"] && ![bakery attempt:@"" error:&error].isSuccess);
     TasksStep times = [bakery multiplier:4 error:&error];

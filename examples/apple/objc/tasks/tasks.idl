@@ -26,6 +26,14 @@ record Tray {
     spare: optional<Transform>;
 }
 
+/// A glaze: plain text, or transforms that it applies to each text.
+variant Glaze {
+    Plain: string;
+    Brushed: Transform;
+    Spare: optional<Transform>;
+    Many: list<Transform>;
+}
+
 /// Why a transform was not given.
 enum Spoil {
     Burnt = 1,
@@ -73,6 +81,14 @@ interface Taster +cpp +objc {
     transforms(prefixes: list<string>): list<Transform>;
     /// Returns an Objective-C transform for a prefix that is not empty and refuses otherwise.
     attempt(prefix: string): Result<Transform, Spoil>;
+    /// Returns a glaze whose Objective-C transform adds the prefix.
+    glazeOf(prefix: string): Glaze;
+    /// Applies the C++ transform of the glaze to a text.
+    glaze(glaze: Glaze): string;
+    /// Returns one Objective-C transform by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Transform>;
+    /// Applies each C++ transform of the board to one text, in key order.
+    board(transforms: map<string, Transform>): string;
 }
 
 /// Objective-C implements the oven, and C++ reads the streams it returns one item at a time.
@@ -177,4 +193,16 @@ interface Bakery +cpp {
     attempt(prefix: string): Result<Transform, Spoil>;
     /// Reads Objective-C transforms inside a tray, a list and a result, and hands an Objective-C taster a tray it keeps.
     trayedWith(taster: Taster): string;
+    /// Keeps the glaze and applies each of its transforms to a text, or answers the plain text.
+    glaze(glaze: Glaze): string;
+    /// Applies the transform of the kept glaze after the call that passed it.
+    reglaze(text: string): string;
+    /// Returns a glaze whose transform adds the prefix.
+    glazeOf(prefix: string): Glaze;
+    /// Applies each transform of the board to one text, in key order.
+    board(transforms: map<string, Transform>): string;
+    /// Returns one transform by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Transform>;
+    /// Reads Objective-C transforms inside a glaze and a board, and hands an Objective-C taster C++ transforms in both.
+    glazedWith(taster: Taster): string;
 }

@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/data-ref.hpp>
@@ -12,6 +13,7 @@
 #include <tasks.hpp>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "cpp-stamp.hpp"
@@ -285,6 +287,60 @@ class CppPostOffice final : public PostOffice::Provider {
         return read + sealed + sealer->reseal("z") + (refused.isSuccess() ? "" : "-");
     }
 
+    std::string mark(Mark mark) override {
+        std::string marked;
+
+        if (const auto* plain = std::get_if<Mark::Plain>(&mark.value)) {
+            marked = plain->value;
+        } else if (const auto* named = std::get_if<Mark::Named>(&mark.value)) {
+            marked = named->value("a");
+        } else if (const auto* spare = std::get_if<Mark::Spare>(&mark.value)) {
+            marked = spare->value ? (*spare->value)("s") : "-";
+        } else if (const auto* many = std::get_if<Mark::Many>(&mark.value)) {
+            marked = stack(many->value);
+        }
+
+        storedMark = std::move(mark);
+        return marked;
+    }
+
+    std::string remark(std::string text) override {
+        const auto* named = storedMark ? std::get_if<Mark::Named>(&storedMark->value) : nullptr;
+        return named != nullptr ? named->value(text) : "";
+    }
+
+    Mark markOf(std::string prefix) override {
+        return Mark{Mark::Named{[prefix](std::string text) { return prefix + text; }}};
+    }
+
+    std::string board(std::map<std::string, Label> labels) override {
+        std::string boarded;
+
+        for (const auto& [key, label] : labels) {
+            boarded += label(key);
+        }
+
+        return boarded;
+    }
+
+    std::map<std::string, Label> boards(std::vector<std::string> prefixes) override {
+        std::map<std::string, Label> boards;
+
+        for (const auto& prefix : prefixes) {
+            boards.emplace(prefix, [prefix](std::string text) { return prefix + text; });
+        }
+
+        return boards;
+    }
+
+    std::string markedWith(std::shared_ptr<Sealer> sealer) override {
+        const auto markOf = sealer->markOf("v");
+        const auto* named = std::get_if<Mark::Named>(&markOf.value);
+        const auto boards = sealer->boards({"m", "n"});
+        const auto board = sealer->board({{"b", [](std::string text) { return text + "2"; }}, {"a", [](std::string text) { return text + "1"; }}});
+        return (named != nullptr ? named->value("x") : "") + sealer->mark(Mark{Mark::Named{[](std::string text) { return text + "#"; }}}) + sealer->mark(Mark{Mark::Plain{"p"}}) + boards.at("m")("x") + boards.at("n")("x") + board;
+    }
+
     std::string stampWith(std::shared_ptr<Tracer> tracer) override {
         return tracer->stamp([](std::string text) { return std::make_shared<CppStamp>(text + "!"); });
     }
@@ -447,6 +503,7 @@ class CppPostOffice final : public PostOffice::Provider {
 
    private:
     std::optional<Envelope> storedEnvelope;
+    std::optional<Mark> storedMark;
     std::vector<std::pair<int32_t, polyglue::Completion<int32_t>>> storedPending;
     std::optional<polyglue::Future<std::string>> storedDelivery;
     std::optional<polyglue::Future<void>> storedCheck;

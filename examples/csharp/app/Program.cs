@@ -191,6 +191,7 @@ public static class Program
         Expect.True(Ledger.TitledWith(own) == "No. 1,No. 2", "C++ calls the caption a C# implementation returns after the call");
         Expect.True(await Task.Run(() => Ledger.AwaitedWith(own)) == "pacing,lineup,<memo>,-1,2", "C++ owns the C# callbacks async C# operations complete with and lends them one-shot and optional C++ callbacks");
         Expect.True(Ledger.SealedWith(own) == "cxy?axbxtxw!z!-", "C++ and a C# implementation exchange captions inside records, lists and results");
+        Expect.True(Ledger.StampedSealsWith(own) == "vxt#mxnxk1k2", "C++ and a C# implementation exchange captions inside variants and maps");
         Expect.True(Ledger.SurveyedWith(own) == "2,<x", "A C# implementation calls C++ callbacks that take and return C# delegates");
         Expect.True(Ledger.RecaptionedWith(own) == "a,[b]", "A C# implementation takes an absent and a present optional C++ caption");
         Expect.True(await Task.Run(() => Ledger.TrackWith(own)) == "1:12", "A C# implementation calls the C++ callback of an async operation from another thread");
@@ -357,6 +358,12 @@ public static class Program
         var attempted = scheduler.Attempt("t");
         Expect.True(attempted.IsSuccess && attempted.Value("x") == "tx" && !scheduler.Attempt("").IsSuccess, "C# calls a C++ caption inside a result");
         Expect.True(scheduler.Maybe(3, null) == -1 && scheduler.Maybe(3, (done, total) => done != 2) == 2, "C# passes an absent and a present optional progress callback");
+        Expect.True(scheduler.Stamp(new Seal.Plain("p")) == "p" && scheduler.Stamp(new Seal.Spare(null)) == "-" && scheduler.Stamp(new Seal.Many([title => "1" + title, title => "2" + title])) == "1x2x", "C++ reads C# captions in variant cases");
+        Expect.True(scheduler.Stamp(new Seal.Captioned(title => title + "!")) == "a!" && scheduler.Restamp("z") == "z!", "C++ keeps a C# caption inside a variant after the call");
+        Expect.True(scheduler.SealOf("#") is Seal.Captioned sealOf && sealOf.Value("x") == "#x", "C# calls the C++ caption inside a returned variant");
+        Expect.True(scheduler.Board(new Dictionary<string, Caption> { ["b"] = title => title + "2", ["a"] = title => title + "1" }) == "a1b2", "C++ calls a map of C# captions");
+        var boards = scheduler.Boards(["m", "n"]);
+        Expect.True(boards.Count == 2 && boards["m"]("x") == "mx" && boards["n"]("x") == "nx", "C# calls a returned map of C++ captions");
         var pace = scheduler.Pacer(2);
         Expect.True(pace(1, 3) && !pace(2, 3), "C# calls the progress callback C++ returns after the call");
         var failed = Expect.Throws<PolyGlueException>(() => scheduler.Run(1, (done, total) => throw new InvalidOperationException("broken")));

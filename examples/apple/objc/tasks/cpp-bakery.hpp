@@ -2,6 +2,7 @@
 #define OBJC_TASKS_CPP_BAKERY_HPP
 
 #include <atomic>
+#include <map>
 #include <mutex>
 #include <objc-tasks.hpp>
 #include <optional>
@@ -76,9 +77,16 @@ class CppBakery final : public objc_tasks::Bakery::Provider {
     std::vector<objc_tasks::Transform> transforms(std::vector<std::string> prefixes) override;
     polyglue::Result<objc_tasks::Transform, objc_tasks::Spoil> attempt(std::string prefix) override;
     std::string trayedWith(std::shared_ptr<objc_tasks::Taster> taster) override;
+    std::string glaze(objc_tasks::Glaze glaze) override;
+    std::string reglaze(std::string text) override;
+    objc_tasks::Glaze glazeOf(std::string prefix) override;
+    std::string board(std::map<std::string, objc_tasks::Transform> transforms) override;
+    std::map<std::string, objc_tasks::Transform> boards(std::vector<std::string> prefixes) override;
+    std::string glazedWith(std::shared_ptr<objc_tasks::Taster> taster) override;
 
    private:
     std::optional<objc_tasks::Tray> storedTray;
+    std::optional<objc_tasks::Glaze> storedGlaze;
     std::mutex storedLock;
     objc_tasks::Progress storedReport;
     std::vector<std::thread> storedWorkers;

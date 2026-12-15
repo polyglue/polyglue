@@ -1254,6 +1254,41 @@ final bells = journal.bells(2);
 final attempted = journal.attempt(2);
 ```
 
+A variant case and a map value hold callbacks the same way, and their reader owns them.
+
+📄 **IDL · Describe a Carillon and a Map of Bells**
+
+```idl
+variant Carillon {
+    Steady: int32;
+    Rung: Bell;
+}
+
+interface Ringer {
+    carillonOf(limit: int32): Carillon;
+    towers(count: int32): map<int32, Bell>;
+}
+```
+
+🎯 **Dart · Return Bells in a Variant and a Map**
+
+```dart
+@override
+Carillon carillonOf(int limit) => CarillonRung((ring) => ring < limit);
+
+@override
+Map<int, Bell> towers(int count) => {for (var limit = 1; limit <= count; limit++) limit: (ring) => ring < limit};
+```
+
+🎯 **Dart · Ring the Bells a Variant and a Map Hold**
+
+```dart
+final carillonOf = journal.carillonOf(2);
+final rings = carillonOf is CarillonRung && carillonOf.value(1);
+final towers = journal.towers(2);
+final towerRings = towers[2]?.call(1) == true;
+```
+
 ### Streams
 
 An operation that returns `Stream<T>` becomes a Dart `Stream<T>`. Here a C++ kennel streams the walks of its dogs.
@@ -1874,7 +1909,6 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
-- Variant cases and map values that hold callbacks.
 - Callbacks as arguments of async operations.
 
 ## Next steps

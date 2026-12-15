@@ -1,6 +1,6 @@
 import dataclasses
 
-from atelier.api import Brand, Caption, Forge, Inventory, Mount, Printer, Progress, SeatError, Shelf, Studio, Survey
+from atelier.api import Brand, Caption, Forge, Inventory, Mount, Plaque, PlaqueCaptioned, Printer, Progress, SeatError, Shelf, Studio, Survey
 from atelier_pencil import PythonPencil
 from polyglue_support.cancellation_token import CancellationToken
 from polyglue_support.failure import Failure
@@ -59,6 +59,19 @@ class PythonPrinter(Printer):
 
     def attempt(self, prefix: str) -> Success[Caption] | Failure[SeatError]:
         return Success(self.titler(prefix)) if prefix else Failure(SeatError.CLOSED)
+
+    # Returns a plaque of a Python caption that C++ owns after this call.
+    def plaque_of(self, prefix: str) -> Plaque:
+        return PlaqueCaptioned(self.titler(prefix))
+
+    def plaque(self, plaque: Plaque) -> str:
+        return plaque.value("t") if isinstance(plaque, PlaqueCaptioned) else ""
+
+    def boards(self, prefixes: list[str]) -> dict[str, Caption]:
+        return {prefix: self.titler(prefix) for prefix in prefixes}
+
+    def board(self, captions: dict[str, Caption]) -> str:
+        return "".join(captions[key]("k") for key in sorted(captions))
 
     def frame(self, title: str, caption: Caption) -> str:
         PythonPrinter.escaped = caption

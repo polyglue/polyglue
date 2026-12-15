@@ -14,12 +14,12 @@ stored{{ case.cpp_name }}
 {% if profile.is_object(case.type) %}({{ stored(case) }} == other->{{ stored(case) }} || [{{ stored(case) }} isEqual:other->{{ stored(case) }}]){% elif case.type.float_width %}polyglue::FloatWord::comparable({{ stored(case) }}) == polyglue::FloatWord::comparable(other->{{ stored(case) }}){% else %}{{ stored(case) }} == other->{{ stored(case) }}{% endif %}
 {%- endmacro %}
 {% macro hash(case) -%}
-{% if profile.is_object(case.type) %}{{ stored(case) }}.hash{% elif case.type.float_width %}static_cast<NSUInteger>(polyglue::FloatWord::comparable({{ stored(case) }})){% else %}static_cast<NSUInteger>({{ stored(case) }}){% endif %}
+{% if profile.is_object(case.type) %}[{{ stored(case) }} hash]{% elif case.type.float_width %}static_cast<NSUInteger>(polyglue::FloatWord::comparable({{ stored(case) }})){% else %}static_cast<NSUInteger>({{ stored(case) }}){% endif %}
 {%- endmacro %}
 @implementation {{ name }} {
     {{ tag }} storedTag;
 {% for case in payloads %}
-    {{ profile.type(case.type) }}{% if not profile.is_object(case.type) %} {% endif %}{{ stored(case) }};
+    {{ profile.property(case.type, stored(case)) }};
 {% endfor %}
 }
 

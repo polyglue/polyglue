@@ -784,6 +784,44 @@ let labels = try downloader.labels(prefixes: ["a", "b"])
 let attempted = try downloader.attempt(prefix: "t")
 ```
 
+A variant case and a map value hold callbacks the same way, and their reader owns them.
+
+📄 **IDL · Describe a Tag and a Board of Labels**
+
+```idl
+variant Tag {
+    Plain: string;
+    Named: Label;
+}
+
+interface Uploader {
+    tagOf(prefix: string): Tag;
+    boards(prefixes: list<string>): map<string, Label>;
+}
+```
+
+🍎 **Swift · Return Labels in a Variant and a Map**
+
+```swift
+func tagOf(prefix: String) throws -> Tag {
+    .named({ value in prefix + value })
+}
+
+func boards(prefixes: [String]) throws -> [PolyGlueTextKey: @Sendable (String) throws -> String] {
+    Dictionary(uniqueKeysWithValues: prefixes.map { prefix in (PolyGlueTextKey(prefix), { @Sendable value in prefix + value }) })
+}
+```
+
+🍎 **Swift · Call the Labels a Variant and a Map Hold**
+
+```swift
+if case .named(let tagOf) = try downloader.tagOf(prefix: "#") {
+    print(try tagOf("x"))
+}
+let boards = try downloader.boards(prefixes: ["m", "n"])
+let boarded = try boards["m"]?("x")
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too, as `@escaping @Sendable` closures, because the operation runs after the call that starts it returns. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `.staleHandle`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns.
@@ -1315,7 +1353,6 @@ let tinted = try timeline.tint { photo, shade in
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - `WeakRef` and `private` declarations
-- Variant cases and map values that hold callbacks
 
 ## Next steps
 

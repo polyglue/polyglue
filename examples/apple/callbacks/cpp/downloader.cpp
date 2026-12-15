@@ -1,6 +1,8 @@
+#include <map>
 #include <memory>
 #include <optional>
 #include <utility>
+#include <variant>
 
 #include "cpp-downloader.hpp"
 #include "cpp-receipt.hpp"
@@ -130,6 +132,52 @@ polyglue::Result<app::callbacks::Label, app::callbacks::Refusal> CppDownloader::
 
 app::callbacks::Progress CppDownloader::pacer(int64_t step) {
     return [step](int64_t done, int64_t total) { return done + step <= total; };
+}
+
+std::string CppDownloader::tag(app::callbacks::Tag tag) {
+    std::string tagged;
+
+    if (const auto* plain = std::get_if<app::callbacks::Tag::Plain>(&tag.value)) {
+        tagged = plain->value;
+    } else if (const auto* named = std::get_if<app::callbacks::Tag::Named>(&tag.value)) {
+        tagged = named->value("a");
+    } else if (const auto* spare = std::get_if<app::callbacks::Tag::Spare>(&tag.value)) {
+        tagged = spare->value ? (*spare->value)("s") : "-";
+    } else if (const auto* many = std::get_if<app::callbacks::Tag::Many>(&tag.value)) {
+        tagged = tally(many->value);
+    }
+
+    storedTag = std::move(tag);
+    return tagged;
+}
+
+std::string CppDownloader::retag(std::string text) {
+    const auto* named = storedTag ? std::get_if<app::callbacks::Tag::Named>(&storedTag->value) : nullptr;
+    return named != nullptr ? named->value(text) : "";
+}
+
+app::callbacks::Tag CppDownloader::tagOf(std::string prefix) {
+    return app::callbacks::Tag{app::callbacks::Tag::Named{[prefix](std::string value) { return prefix + value; }}};
+}
+
+std::string CppDownloader::board(std::map<std::string, app::callbacks::Label> labels) {
+    std::string boarded;
+
+    for (const auto& [key, label] : labels) {
+        boarded += label(key);
+    }
+
+    return boarded;
+}
+
+std::map<std::string, app::callbacks::Label> CppDownloader::boards(std::vector<std::string> prefixes) {
+    std::map<std::string, app::callbacks::Label> boards;
+
+    for (const auto& prefix : prefixes) {
+        boards.emplace(prefix, [prefix](std::string value) { return prefix + value; });
+    }
+
+    return boards;
 }
 
 }  // namespace app::callbacks::example

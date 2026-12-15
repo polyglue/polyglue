@@ -75,6 +75,14 @@ interface Printer +python {
     captions(prefixes: list<string>): list<Caption>;
     /// Returns a Python caption for a prefix that is not empty and refuses otherwise.
     attempt(prefix: string): Result<Caption, SeatError>;
+    /// Returns a plaque whose Python caption adds the prefix.
+    plaqueOf(prefix: string): Plaque;
+    /// Captions a title with the C++ caption of the plaque.
+    plaque(plaque: Plaque): string;
+    /// Returns one Python caption by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Caption>;
+    /// Captions one title with each C++ caption of the board, in key order.
+    board(captions: map<string, Caption>): string;
 }
 
 /// A courier implemented in Python, whose deliveries C++ and Python await while its coroutines run on the event loop it was set on.
@@ -362,6 +370,14 @@ callback Survey(count: int32, progress: Progress): int32;
 /// Returns a caption that adds a prefix.
 callback Brand(prefix: string): Caption;
 
+/// A plaque: plain text, or captions that caption each title.
+variant Plaque {
+    Plain: string;
+    Captioned: Caption;
+    Spare: optional<Caption>;
+    Many: list<Caption>;
+}
+
 /// A mount that holds the caption callbacks it frames titles with.
 record Mount {
     name: string;
@@ -409,6 +425,16 @@ interface Easel +cpp {
     captions(prefixes: list<string>): list<Caption>;
     /// Returns a caption for a prefix that is not empty and refuses otherwise.
     attempt(prefix: string): Result<Caption, SeatError>;
+    /// Keeps the plaque and captions a title with each of its captions, or answers the plain text.
+    plaque(plaque: Plaque): string;
+    /// Captions a title with the caption of the kept plaque after the call that passed it.
+    replaque(title: string): string;
+    /// Returns a plaque whose caption adds the prefix.
+    plaqueOf(prefix: string): Plaque;
+    /// Captions one title with each caption of the board, in key order.
+    board(captions: map<string, Caption>): string;
+    /// Returns one caption by prefix for each prefix.
+    boards(prefixes: list<string>): map<string, Caption>;
 }
 
 /// A gallery whose C++ implementation answers some requests at once and holds others until a later call completes them.
@@ -486,6 +512,7 @@ interface Studio +cpp {
     static recaptioned(): string;
     static surveyed(): string;
     static captioned(): string;
+    static plaqued(): string;
     static tracked(): string;
     static awaited(): string;
     static throwPots(): string;

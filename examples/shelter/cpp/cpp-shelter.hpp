@@ -711,6 +711,52 @@ class CppClinic final : public Clinic::Provider {
         return Walk{"route", [limit](int32_t lap) { return lap < limit; }, [](int32_t lap) { return lap == 1; }};
     }
 
+    int32_t stride(Stride stride) override {
+        int32_t accepted = 0;
+
+        if (const auto* steady = std::get_if<Stride::Steady>(&stride.value)) {
+            accepted = steady->value;
+        } else if (const auto* paced = std::get_if<Stride::Paced>(&stride.value)) {
+            accepted = paced->value(1) ? 1 : 0;
+        } else if (const auto* spare = std::get_if<Stride::Spare>(&stride.value)) {
+            accepted = spare->value && (*spare->value)(1) ? 1 : 0;
+        } else if (const auto* many = std::get_if<Stride::Many>(&stride.value)) {
+            accepted = tally(many->value);
+        }
+
+        storedStride = std::move(stride);
+        return accepted;
+    }
+
+    bool restride(int32_t lap) override {
+        const auto* paced = storedStride ? std::get_if<Stride::Paced>(&storedStride->value) : nullptr;
+        return paced != nullptr && paced->value(lap);
+    }
+
+    Stride strideOf(int32_t limit) override {
+        return Stride{Stride::Paced{[limit](int32_t lap) { return lap < limit; }}};
+    }
+
+    int32_t board(std::map<std::string, Lap> laps) override {
+        int32_t accepted = 0;
+
+        for (const auto& [name, lap] : laps) {
+            accepted += lap(1) ? 1 : 0;
+        }
+
+        return accepted;
+    }
+
+    std::map<int32_t, Lap> boards(int32_t count) override {
+        std::map<int32_t, Lap> boards;
+
+        for (int32_t limit = 1; limit <= count; ++limit) {
+            boards.emplace(limit, [limit](int32_t lap) { return lap < limit; });
+        }
+
+        return boards;
+    }
+
     int32_t tally(std::vector<Lap> laps) override {
         int32_t accepted = 0;
 
@@ -841,6 +887,7 @@ class CppClinic final : public Clinic::Provider {
 
    private:
     std::optional<Walk> storedWalk;
+    std::optional<Stride> storedStride;
     std::vector<std::thread> workers;
     std::optional<polyglue::CancellationToken> token;
     std::optional<polyglue::Completion<std::string>> pending;

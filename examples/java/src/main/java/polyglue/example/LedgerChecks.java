@@ -9,12 +9,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 import polyglue.example.ledger.Agenda;
 import polyglue.example.ledger.Animal;
 import polyglue.example.ledger.Bank;
@@ -61,6 +63,7 @@ import polyglue.example.ledger.Snapshot;
 import polyglue.example.ledger.Sorter;
 import polyglue.example.ledger.Statistics;
 import polyglue.example.ledger.Survey;
+import polyglue.example.ledger.Tag;
 import polyglue.example.ledger.TallyDataRef;
 import polyglue.example.ledger.TallyListPortion;
 import polyglue.example.ledger.TallyOptionalPortion;
@@ -277,6 +280,12 @@ public final class LedgerChecks {
         check(labels.size() == 2 && "ax".equals(labels.get(0).invoke("x")) && "bx".equals(labels.get(1).invoke("x")), "Java calls a returned list of C++ labels");
         check(packer.attempt("t") instanceof PolyGlueResult.Success<Label, Decline> attempted && "tx".equals(attempted.value().invoke("x")) && packer.attempt("") instanceof PolyGlueResult.Failure<Label, Decline>, "Java calls a C++ label inside a result");
         check(packer.maybe(3, null) == -1 && packer.maybe(3, (done, total) -> done != 2) == 2, "Java passes an absent and a present optional progress callback");
+        check("p".equals(packer.tag(new Tag.Plain("p"))) && "-".equals(packer.tag(new Tag.Spare(null))) && "1x2x".equals(packer.tag(new Tag.Many(List.of(text -> "1" + text, text -> "2" + text)))), "C++ reads Java labels in variant cases");
+        check("a!".equals(packer.tag(new Tag.Named(text -> text + "!"))) && "z!".equals(packer.retag("z")), "C++ keeps a Java label inside a variant after the call");
+        check(packer.tagOf("#") instanceof Tag.Named tagOf && "#x".equals(tagOf.value().invoke("x")), "Java calls the C++ label inside a returned variant");
+        check("a1b2".equals(packer.board(Map.of("b", text -> text + "2", "a", text -> text + "1"))), "C++ calls a map of Java labels");
+        Map<String, Label> boards = packer.boards(List.of("m", "n"));
+        check(boards.size() == 2 && "mx".equals(boards.get("m").invoke("x")) && "nx".equals(boards.get("n").invoke("x")), "Java calls a returned map of C++ labels");
         Progress pace = packer.pacer(2);
         check(pace.invoke(1, 3) && !pace.invoke(2, 3), "Java calls the progress callback C++ returns after the call");
     }
@@ -873,6 +882,33 @@ public final class LedgerChecks {
         @Override
         public PolyGlueResult<Label, Decline> attempt(String prefix) {
             return prefix.isEmpty() ? PolyGlueResult.failure(Decline.Expired) : PolyGlueResult.success(text -> prefix + text);
+        }
+
+        // Returns a tag of a Java label that C++ owns after this call.
+        @Override
+        public Tag tagOf(String prefix) {
+            return new Tag.Named(text -> prefix + text);
+        }
+
+        @Override
+        public String tag(Tag tag) {
+            return tag instanceof Tag.Named named ? named.value().invoke("t") : "";
+        }
+
+        @Override
+        public Map<String, Label> boards(List<String> prefixes) {
+            Map<String, Label> boards = new HashMap<>();
+
+            for (String prefix : prefixes) {
+                boards.put(prefix, text -> prefix + text);
+            }
+
+            return boards;
+        }
+
+        @Override
+        public String board(Map<String, Label> labels) {
+            return new TreeMap<>(labels).values().stream().map(label -> label.invoke("k")).collect(Collectors.joining());
         }
     }
 

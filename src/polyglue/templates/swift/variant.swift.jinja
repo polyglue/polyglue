@@ -62,8 +62,10 @@ package func polyglueWithNative<Result>(_ value: {{ name }}, _ body: ({{ native 
 {% endif %}
 {% endfor %}
     }
+{% if record.fields | selectattr("type.owned_name") | rejectattr("type.data_ref") | list | length < record.fields | length %}
 
     return try body(native)
+{% endif %}
 }
 {% else %}
 package func polyglueToNative(_ value: {{ name }}) -> {{ native }} {

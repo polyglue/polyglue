@@ -2,11 +2,14 @@
 #define POLYGLUE_EXAMPLE_CPP_PACKER_HPP
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/runtime-error.hpp>
 #include <string>
 #include <utility>
+#include <variant>
+#include <vector>
 
 #include "cpp-recorder.hpp"
 #include "ledger.hpp"
@@ -120,7 +123,17 @@ class CppPacker final : public Packer {
         const auto wrapped = sorter->wrap(Parcel{"cpp", [](std::string value) { return value + "!"; }, std::nullopt});
         const auto read = parcel.label("x") + (parcel.spare ? (*parcel.spare)("y") : "") + labels[0]("x") + labels[1]("x") + attempted.value()("x");
         const auto gathered = read + wrapped + sorter->rewrap("z") + (declined.isSuccess() ? "" : "-");
-        return gathered == "jxy?axbxtxw!z!-" ? "ok" : "parcels gave " + gathered;
+        if (gathered != "jxy?axbxtxw!z!-") {
+            return "parcels gave " + gathered;
+        }
+
+        // C++ reads Java labels inside a variant and a map, and hands Java C++ labels in both.
+        const auto tagOf = sorter->tagOf("v");
+        const auto* namedTag = std::get_if<Tag::Named>(&tagOf.value);
+        const auto boards = sorter->boards({"m", "n"});
+        const auto board = sorter->board({{"b", [](std::string value) { return value + "2"; }}, {"a", [](std::string value) { return value + "1"; }}});
+        const auto keyed = (namedTag != nullptr ? namedTag->value("x") : "") + sorter->tag(Tag{Tag::Named{[](std::string value) { return value + "#"; }}}) + sorter->tag(Tag{Tag::Plain{"p"}}) + boards.at("m")("x") + boards.at("n")("x") + board;
+        return keyed == "vxt#mxnxk1k2" ? "ok" : "variants and maps gave " + keyed;
     }
 
     int32_t reach(Reach reach) override {
@@ -145,6 +158,52 @@ class CppPacker final : public Packer {
 
     Parcel parcel(std::string prefix) override {
         return Parcel{"cpp", [prefix](std::string value) { return prefix + value; }, [](std::string value) { return value + "?"; }};
+    }
+
+    std::string tag(Tag tag) override {
+        std::string tagged;
+
+        if (const auto* plain = std::get_if<Tag::Plain>(&tag.value)) {
+            tagged = plain->value;
+        } else if (const auto* named = std::get_if<Tag::Named>(&tag.value)) {
+            tagged = named->value("a");
+        } else if (const auto* spare = std::get_if<Tag::Spare>(&tag.value)) {
+            tagged = spare->value ? (*spare->value)("s") : "-";
+        } else if (const auto* many = std::get_if<Tag::Many>(&tag.value)) {
+            tagged = tally(many->value);
+        }
+
+        storedTag = std::move(tag);
+        return tagged;
+    }
+
+    std::string retag(std::string text) override {
+        const auto* named = storedTag ? std::get_if<Tag::Named>(&storedTag->value) : nullptr;
+        return named != nullptr ? named->value(text) : "";
+    }
+
+    Tag tagOf(std::string prefix) override {
+        return Tag{Tag::Named{[prefix](std::string value) { return prefix + value; }}};
+    }
+
+    std::string board(std::map<std::string, Label> labels) override {
+        std::string boarded;
+
+        for (const auto& [key, label] : labels) {
+            boarded += label(key);
+        }
+
+        return boarded;
+    }
+
+    std::map<std::string, Label> boards(std::vector<std::string> prefixes) override {
+        std::map<std::string, Label> boards;
+
+        for (const auto& prefix : prefixes) {
+            boards.emplace(prefix, [prefix](std::string value) { return prefix + value; });
+        }
+
+        return boards;
     }
 
     std::string tally(std::vector<Label> labels) override {
@@ -201,6 +260,7 @@ class CppPacker final : public Packer {
    private:
     Progress storedKept;
     std::optional<Parcel> storedParcel;
+    std::optional<Tag> storedTag;
 };
 
 }  // namespace app::ledger
