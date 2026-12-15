@@ -2,12 +2,15 @@ package polyglue.example;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Flow;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import polyglue.example.ledger.Clock;
+import polyglue.example.ledger.Notifier;
+import polyglue.example.ledger.Seat;
 import polyglue.support.CancellationToken;
 import polyglue.support.PolyGlueData;
 
@@ -41,6 +44,12 @@ public final class JavaClock implements Clock {
     @Override
     public CompletableFuture<Instant> later(Duration by) {
         return CompletableFuture.supplyAsync(() -> NOW.plus(by));
+    }
+
+    // Answers on another thread with the notifier of the seat.
+    @Override
+    public CompletableFuture<List<Notifier>> assign(Seat seat) {
+        return CompletableFuture.supplyAsync(() -> List.of(seat.notifier()));
     }
 
     // Keeps the shared photo C++ passed and answers on another thread with a new photo one brighter.

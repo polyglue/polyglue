@@ -5895,6 +5895,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Java async operations pass interfaces inside lists, records and optionals in both directions, checked by `Bank.seat` and a Java `Clock.assign` that C++ awaits in `examples/java`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: Java calls async static operations of C++ interfaces as static methods that return a `CompletableFuture`, checked by `Bank.convert` in `examples/java`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The Java ledger rotates a crew and a spare.

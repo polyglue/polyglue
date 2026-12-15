@@ -457,6 +457,42 @@ Clerk clerk = desk -> new Desk(List.of(new JavaNotifier(), desk.notifiers().get(
 
 These snippets come from the [Java example](../../examples/java), where C++ calls each Java notifier, creates the branches and hands a Java roster its own ledgers.
 
+### Interfaces Inside Async Values
+
+An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them.
+
+📄 **IDL · Describe a Bank and a Clock That Pass Notifiers**
+
+```idl
+record Seat {
+    notifier: Notifier;
+    name: string;
+}
+
+interface Bank +cpp {
+    async seat(seats: list<Seat>): optional<Seat>;
+}
+
+interface Clock +java {
+    async assign(seat: Seat): list<Notifier>;
+}
+```
+
+☕ **Java · Seat Two Notifiers**
+
+```java
+Seat last = bank.seat(List.of(new Seat(email, "ana"), new Seat(sms, "bo"))).get();
+```
+
+☕ **Java · Assign a Seat With a Future**
+
+```java
+@Override
+public CompletableFuture<List<Notifier>> assign(Seat seat) {
+    return CompletableFuture.supplyAsync(() -> List.of(seat.notifier()));
+}
+```
+
 ## Results Inside Values
 
 A result can be a parameter, a record field, a list element, an optional payload or part of an async operation's values, as well as a return value. A `Result<void, E>` succeeds with `PolyGlueResult.success(null)`.
@@ -601,7 +637,6 @@ A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStat
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- Lists of interfaces in async operations.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.

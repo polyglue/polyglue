@@ -173,6 +173,10 @@ class CppBank final : public Bank::Provider {
     // Completes with a slice of the photo Java passed, which shares its bytes.
     void develop(polyglue::DataRef photo, polyglue::Completion<polyglue::DataRef> completion) override { (void)completion.complete(photo.slice(1, photo.size() - 1)); }
 
+    void seat(std::vector<Seat> seats, polyglue::Completion<std::optional<Seat>> completion) override {
+        (void)completion.complete(seats.empty() ? std::optional<Seat>() : std::optional<Seat>(seats.back()));
+    }
+
     // The ranking puts the verdict's points first and the scores after them in reverse order.
     void rank(Verdict verdict, std::vector<polyglue::Result<std::int32_t, Decline>> scores, polyglue::Completion<std::vector<polyglue::Result<std::int32_t, Decline>>> completion) override {
         std::ranges::reverse(scores);

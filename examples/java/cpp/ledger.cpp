@@ -202,6 +202,13 @@ std::shared_ptr<app::ledger::Clock> app::ledger::Checks::relay(std::shared_ptr<C
     return clock;
 }
 
+// Hands the Java clock a seat with a C++ recorder and delivers through the notifiers it answers with, so notifiers cross inside async values both ways.
+std::int32_t app::ledger::Checks::verifyAssign() {
+    const auto recorder = std::make_shared<CppRecorder>();
+    const auto notifiers = polyglue::ServiceRegistry::get<Clock>()->assign(Seat{recorder, "eve"}).get();
+    return notifiers.size() == 1 && notifiers.front()->deliver("hello") == 5 && recorder->last() == "hello" ? 1 : 0;
+}
+
 // Hands the Java clock a shared photo to develop, awaits the shared photo it returns and reads it.
 std::string app::ledger::Checks::developed() {
     const std::vector<std::uint8_t> photo{5, 6};

@@ -497,7 +497,7 @@ public final class LedgerChecks {
         check(timer.seconds() == 90 && oven != null && oven.degrees() == 220, "A C++ oven timer crosses as the pantry timer and casts back");
     }
 
-    private static void verifyReferences() {
+    private static void verifyReferences() throws InterruptedException, ExecutionException, TimeoutException {
         JavaNotifier notifier = new JavaNotifier();
 
         Ledger ledger = Ledger.create("bank");
@@ -522,6 +522,8 @@ public final class LedgerChecks {
         check(blocked.notifiers().isEmpty() && blocked.spare() == null && blocked.picked().equals(PolyGlueResult.failure(Decline.Blocked)), "An empty desk is blocked and keeps no spares");
         List<Seat> seats = ledger.seats(List.of(new Seat(notifier, "ana"), new Seat(second, "bo")));
         check(seats.size() == 3 && "bo".equals(seats.get(0).name()) && seats.get(0).notifier().deliver("seat") == 4 && "seat".equals(second.lastMessage()) && seats.get(2).notifier().deliver("x") == 1, "A list of records with Java and C++ notifiers crosses both ways");
+        Seat lastSeat = Bank.shared().seat(List.of(new Seat(notifier, "ana"), new Seat(second, "bo"))).get(5, TimeUnit.SECONDS);
+        check(lastSeat != null && "bo".equals(lastSeat.name()) && lastSeat.notifier().deliver("late") == 4 && "late".equals(second.lastMessage()), "Notifiers cross inside the list and optional of an async operation");
         Row row = ledger.row(new Row(seats, null));
         check("cpp".equals(row.seats().get(0).name()) && row.spare().size() == 3 && "bo".equals(row.spare().get(0).name()), "A list of records with notifiers crosses inside a record and an optional");
         Post seated = ledger.rotate(new Post.Staffed(second));
@@ -587,6 +589,7 @@ public final class LedgerChecks {
         check(!ServiceRegistry.contains(Clock.class) && JavaClock.created() == 0, "Nothing creates the named clock before a call reaches its slot");
         check(Checks.verifyClock() == 1, "The first C++ call creates the Java clock the IDL names and waits for its async answer");
         check(Checks.verifyClock() == 1 && JavaClock.created() == 1, "Later calls reach the same clock, which was created once");
+        check(Checks.verifyAssign() == 1, "C++ awaits a Java async operation that takes a seat and returns notifiers");
         check(Checks.ticked() == 1234L, "C++ awaits the publisher an async Java operation returns and reads its items in order");
         check("67".equals(Checks.developed()) && Arrays.equals(JavaClock.developed().toByteArray(), new byte[] {5, 6}), "An async Java implementation keeps the DataRef it receives and returns a new one");
         ServiceRegistry.clear(Clock.class);
