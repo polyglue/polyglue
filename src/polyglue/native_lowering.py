@@ -590,7 +590,7 @@ def instance_types(instances: list[GenericInstance], definitions: Mapping[tuple[
         c_name = "_".join(parts)
         reserve(c_name, c_names, instance.span)
         identity = (*instance.owner, instance.name)
-        cpp_name = f"{template}<{', '.join(argument.cpp_name for argument in arguments)}>"
+        cpp_name = f"{template}<{', '.join(cpp_spelling(argument) for argument in arguments)}>"
         types[identity] = NativeType(identity, f"{prefix}_{c_name}", cpp_name, generic=template, instance=instance.name, generic_arguments=arguments, generic_module=instance.definition[:-1])
         # A use names the instance from its definition, and an instance name is unique in the project, so the use finds the instance this module owns there.
         types[(*instance.definition[:-1], instance.name)] = types[identity]
@@ -614,6 +614,14 @@ def lower_aliases(specializations: Iterable[tuple[tuple[str, ...], Declaration, 
         aliases.append(NativeAlias(f"{prefix}_{c_name}", cpp_name, types[identity]))
 
     return tuple(aliases)
+
+
+# A list of records has no C++ name of its own, because the C++ templates qualify its element, so an instance name spells it as a vector.
+def cpp_spelling(native_type: NativeType) -> str:
+    if native_type.record_element is not None and not native_type.cpp_name:
+        return f"::std::vector<{cpp_spelling(native_type.record_element)}>"
+
+    return native_type.cpp_name
 
 
 # An argument's word is its C name without the prefix of the module that names it. An interface reference crosses as a token, so its word comes from the interface's own C name.
