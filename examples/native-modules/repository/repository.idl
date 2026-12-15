@@ -5,6 +5,11 @@ record Account {
     role: Role;
 }
 
+/// A clock that also measures elapsed time, inheriting the domain module's clock.
+interface Stopwatch : Clock {
+    elapsed(): int64;
+}
+
 interface Users {
     find(id: uint64): User;
     save(account: Account): Role;
@@ -18,4 +23,6 @@ interface Users {
     latest(history: Tally<list<Account>>): Tally<optional<Account>>;
     /// Returns a clock with one more visit, through an instance over an interface reference.
     relay(tally: Tally<Clock>): Tally<Clock>;
+    /// Returns a stopwatch, which a caller can also use as a domain clock.
+    stopwatch(): Stopwatch;
 }

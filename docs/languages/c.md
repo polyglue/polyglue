@@ -1298,7 +1298,7 @@ These IDL features are not generated for C. The generator stops with a diagnosti
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations fails with `NATIVE_UNSUPPORTED`.
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback fail with `NATIVE_UNSUPPORTED`.
-- Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one fail with `NATIVE_UNSUPPORTED`.
+- Inheriting an interface with async operations, and an operation that overloads an inherited one fail with `NATIVE_UNSUPPORTED`.
 
 Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, an async operation accepts an interface reference only as a direct parameter or result, not inside a record. The diagnostic names the file, the line and the reason.
 

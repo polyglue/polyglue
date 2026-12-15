@@ -414,7 +414,9 @@ class Compiler:
         header = self.native_header(manifest, target)
         c_header = self.c_include(manifest, target)
 
-        context = {"plan": plan, "abi": abi, "checked_types": checked_types, "dependencies": dependencies, "external": external, "specialized": specialized}
+        # A base interface of another module is named in its own namespace.
+        foreign = {".".join(identity): namespace for identity, namespace in external.items()}
+        context = {"plan": plan, "abi": abi, "checked_types": checked_types, "dependencies": dependencies, "external": external, "specialized": specialized, "foreign": foreign}
         note_style = {"wasm": "typescript"}.get(target, target)
         environment.globals.update(c_notes=NoteRenderer(plan.notes, "c"), notes=NoteRenderer(plan.notes, note_style))
         environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.enums for member in definition.members})

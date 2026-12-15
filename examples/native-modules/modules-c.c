@@ -69,6 +69,23 @@ static polyglue_status POLYGLUE_CALL relay(void* cookie, repository_tally_clock 
     return submit(resultCookie, tally);
 }
 
+static polyglue_token stopwatchOwner = POLYGLUE_TOKEN_INIT;
+
+static polyglue_status POLYGLUE_CALL stopwatch(void* cookie, repository_users_stopwatch_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    return submit(resultCookie, stopwatchOwner);
+}
+
+static polyglue_status POLYGLUE_CALL stopwatch_elapsed(void* cookie, int64_t* result, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    *result = 3;
+    return POLYGLUE_OK;
+}
+
 static polyglue_status POLYGLUE_CALL clock_now(void* cookie, int64_t* result, polyglue_error_details** details) {
     (void)details;
 
@@ -103,7 +120,7 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 // A C caller of the repository module uses the domain module's separately generated types and interface.
 int main(void) {
-    static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates, visit, recount, latest, relay};
+    static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates, visit, recount, latest, relay, stopwatch};
     static const dom_clock_table clockTable = {{POLYGLUE_ABI_VERSION, sizeof(dom_clock_table)}, clock_now};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token clockOwner = POLYGLUE_TOKEN_INIT;
@@ -111,6 +128,9 @@ int main(void) {
     CHECK(polyglue_context_open(NULL, &context) == POLYGLUE_OK);
     streamScope = context;
     CHECK(dom_clock_bind(context, &clockTable, NULL, destroy, &clockOwner) == POLYGLUE_OK);
+    // The stopwatch table starts with the table of its base, the domain module's clock.
+    static const repository_stopwatch_table stopwatchTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_stopwatch_table)}, {{POLYGLUE_ABI_VERSION, sizeof(dom_clock_table)}, clock_now}, stopwatch_elapsed};
+    CHECK(repository_stopwatch_bind(context, &stopwatchTable, NULL, destroy, &stopwatchOwner) == POLYGLUE_OK);
     CHECK(repository_users_bind(context, &usersTable, &clockOwner, destroy, &users) == POLYGLUE_OK);
 
     dom_user_owned found = {0};
@@ -148,6 +168,14 @@ int main(void) {
     CHECK(dom_clock_now(relayed.value, &now, NULL) == POLYGLUE_OK && now == 1700000000);
     repository_tally_clock_owned_clear(&relayed);
 
+    // A stopwatch of the repository module answers as the domain module's clock through its base view.
+    polyglue_token watch = POLYGLUE_TOKEN_INIT;
+    int64_t elapsed = 0;
+    CHECK(repository_users_stopwatch(users, &watch, NULL) == POLYGLUE_OK);
+    CHECK(dom_clock_now(watch, &now, NULL) == POLYGLUE_OK && now == 1700000000);
+    CHECK(repository_stopwatch_elapsed(watch, &elapsed, NULL) == POLYGLUE_OK && elapsed == 3);
+    polyglue_provider_clear(&watch);
+
     polyglue_token stream = POLYGLUE_TOKEN_INIT;
     polyglue_token subscription = POLYGLUE_TOKEN_INIT;
     repository_stream_dom_user_event event;
@@ -159,6 +187,7 @@ int main(void) {
 
     CHECK(polyglue_provider_release(users) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(clockOwner) == POLYGLUE_OK);
+    CHECK(polyglue_provider_release(stopwatchOwner) == POLYGLUE_OK);
     CHECK(polyglue_context_close(context) == POLYGLUE_OK);
     CHECK(polyglue_context_release(context) == POLYGLUE_OK);
     puts("C modules passed");

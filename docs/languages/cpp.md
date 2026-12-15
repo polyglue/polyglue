@@ -502,6 +502,15 @@ std::shared_ptr<app::demo::Animal> animal = dog;
 auto again = app::demo::Dog::cast(animal);
 ```
 
+The base can also come from a module you import, such as a `Stopwatch` that inherits the `Clock` of a domain module. A C++ stopwatch passed or stored as the domain clock still crosses as a stopwatch, so a later `cast` finds it.
+
+🟦 **C++ · Store a Stopwatch as the Domain Clock**
+
+```cpp
+polyglue::ServiceRegistry::set<app::domain::Clock>(std::make_shared<CppStopwatch>());
+auto stopwatch = repository::Stopwatch::cast(polyglue::ServiceRegistry::get<app::domain::Clock>());
+```
+
 ### Overloads
 
 📄 **IDL · Describe a Log That Writes Numbers or Words**
@@ -640,7 +649,7 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
-- Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one
+- Inheriting an interface with async operations, and an operation that overloads an inherited one
 
 ## Next steps
 

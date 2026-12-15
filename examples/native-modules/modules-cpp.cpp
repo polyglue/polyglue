@@ -23,6 +23,13 @@ class Clock final : public app::domain::Clock {
     int64_t now() override { return 42; }
 };
 
+// A stopwatch of the repository module, which C++ also passes as the domain module's clock.
+class Stopwatch final : public repository::Stopwatch {
+   public:
+    int64_t now() override { return 7; }
+    int64_t elapsed() override { return 3; }
+};
+
 using Updates = decltype(std::declval<repository::Users&>().updates());
 
 class Users final : public repository::Users {
@@ -30,6 +37,7 @@ class Users final : public repository::Users {
     app::domain::User find(uint64_t id) override { return {id, "Bo", true}; }
     app::domain::Role save(repository::Account account) override { return account.owner.active ? app::domain::Role::Admin : app::domain::Role::Member; }
     std::shared_ptr<app::domain::Clock> clock() override { return storedClock; }
+    std::shared_ptr<repository::Stopwatch> stopwatch() override { return std::make_shared<Stopwatch>(); }
     app::domain::Tally<int32_t> visit(app::domain::Tally<int32_t> score) override { return {score.value, score.visits + 1}; }
     app::domain::Tally<repository::Account> recount(app::domain::Tally<repository::Account> tally) override { return {tally.value, tally.visits + 1}; }
     app::domain::Tally<std::shared_ptr<app::domain::Clock>> relay(app::domain::Tally<std::shared_ptr<app::domain::Clock>> tally) override { return {tally.value, tally.visits + 1}; }
@@ -72,6 +80,12 @@ int main() {
         CHECK(!users->latest({{}, 0}).value.has_value());
         const auto relayed = users->relay({users->clock(), 1});
         CHECK(relayed.visits == 2 && relayed.value->now() == 42);
+        // A stopwatch set as the domain module's clock binds with its own table, so a cast through the C ABI still finds it.
+        polyglue::ServiceRegistry::set<app::domain::Clock>(users->stopwatch());
+        const auto clock = polyglue::ServiceRegistry::get<app::domain::Clock>();
+        const auto stopwatch = repository::Stopwatch::cast(clock);
+        CHECK(clock->now() == 7 && stopwatch && stopwatch->elapsed() == 3);
+        polyglue::ServiceRegistry::clear<app::domain::Clock>();
         auto updates = users->updates().subscribe();
         updates.request(1);
         CHECK(!updates.next());

@@ -1310,13 +1310,19 @@ def test_async_static_operations_start_on_the_statics_provider_in_the_process_ru
     assert "::demo::Weather::forecast(::std::move(copied1), ::std::move(completionOwner));" in statics
 
 
-def test_interface_inheritance_rejects_a_base_from_another_module(tmp_path):
+def test_an_interface_inherits_a_base_from_another_module(tmp_path):
     config = layered_project(tmp_path / "layered", "import domain.Clock; interface Watch : Clock { tick(): void; }")
     analysis, manifests, _ = load_source_config(config)
     c_prefixes = {name: manifest.c_prefix for name, manifest in manifests.items()}
+    plan = lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "cpp", ("repository",), c_prefixes)
+    watch = next(interface for interface in plan.interfaces if interface.cpp_name == "Watch")
 
-    with pytest.raises(SemanticError, match="Inheriting an interface of another module is not implemented"):
-        lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "cpp", ("repository",), c_prefixes)
+    # The base crosses only as the class the derived interface extends, so the module imports it for that alone.
+    assert [ancestor.identity for ancestor in watch.ancestors] == ["domain.Clock"]
+    assert [native_type.identity for item in plan.imports for native_type in item.types] == [("domain", "Clock")]
+
+    with pytest.raises(SemanticError, match="Inheriting an interface of another module is not implemented for the kotlin target"):
+        lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "kotlin", ("repository",), c_prefixes)
 
 
 def test_generic_records_lower_concrete_instances_and_aliases(tmp_path):

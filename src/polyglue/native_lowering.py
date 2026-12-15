@@ -105,6 +105,14 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     plan = lower_module(analysis, source_span, target, module, prefixes, types, graph, module_policy(naming, module), declared, dart_web, templates)
     imported: dict[tuple[str, ...], dict[tuple[str, ...], NativeType]] = {}
 
+    # A base interface of another module is imported, because the derived interface extends its class and reaches its table.
+    for interface in plan.interfaces:
+        for ancestor in interface.ancestors:
+            identity = tuple(ancestor.identity.split("."))
+
+            if identity[:-1] != module:
+                imported.setdefault(identity[:-1], {})[identity] = types[identity]
+
     # An instance of a generic record another module defines specializes that module's template, so the module imports it even when no other type of it crosses.
     for record in plan.records:
         if record.type.generic_module and record.type.generic_module != module:
@@ -376,9 +384,9 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     # Contracts are sealed after every interface node exists, so interfaces may refer to each other. A base is sealed before the interfaces that inherit it.
     interfaces = []
     interface_identities = set()
-    sealed: dict[tuple[str, ...], NativeInterface] = {}
+    sealed = dict(declared.interfaces)
     pending = {identity: (declaration, unsealed) for identity, declaration, unsealed in lowered_interfaces}
-    order = TopologicalSorter({identity: () if unsealed.base is None else (unsealed.base,) for identity, (_, unsealed) in pending.items()}).static_order()
+    order = TopologicalSorter({identity: tuple(base for base in (unsealed.base,) if base in pending) for identity, (_, unsealed) in pending.items()}).static_order()
 
     for identity in order:
         declaration, unsealed = pending[identity]
@@ -786,14 +794,14 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
     if body.base is not None:
         base = scope.resolve(body.base.name, body.base.span)
 
-        if base[:-1] != identity[:-1]:
-            raise unsupported("Inheriting an interface of another module is not implemented", body.base.span)
+        if base[:-1] != identity[:-1] and target not in REFERENCE_TARGETS:
+            raise unsupported(f"Inheriting an interface of another module is not implemented for the {target} target", body.base.span)
 
     c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, "callbacks" if callback else "interfaces", type_name=True)
     c_interface = f"{prefix}_{c_name}"
     c_members: dict[str, SourceSpan | None] = dict.fromkeys(("header", "base"))
     # Generated proxies keep their provider and context in these members, so an operation cannot take their names.
-    cpp_members = {"bind", "connect", "cast", "storedReference", "storedContext", cpp_name}
+    cpp_members = {"bind", "connect", "cast", "polyglueBind", "storedReference", "storedContext", cpp_name}
     cpp_signatures: dict[str, dict[tuple[object, ...], SourceSpan]] = {}
     operations = []
     statics: list[NativeOperation] = []

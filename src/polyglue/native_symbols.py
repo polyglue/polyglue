@@ -39,6 +39,8 @@ HEADER_SUFFIXES = ("H", "HPP", "ALIGNOF", "STATIC_ASSERT", "ZERO")
 class NativeSymbols:
     def __init__(self) -> None:
         self.owners: dict[str, tuple[str, SourceSpan | None]] = {}
+        # The sealed interfaces of every module lowered so far, so an interface can inherit a base from a module it imports.
+        self.interfaces: dict[tuple[str, ...], NativeInterface] = {}
 
     def add(self, name: str, owner: str, span: SourceSpan | None, fallback: SourceSpan) -> None:
         earlier = self.owners.get(name)
@@ -52,6 +54,8 @@ class NativeSymbols:
     def declare(self, plan: NativePlan, spans: Mapping[tuple[str, ...], SourceSpan], fallback: SourceSpan) -> None:
         for name, owner, identity in plan_symbols(plan):
             self.add(name, owner, None if identity is None else spans.get(identity), fallback)
+
+        self.interfaces.update((tuple(interface.identity.split(".")), interface) for interface in plan.interfaces)
 
 
 def plan_symbols(plan: NativePlan) -> Iterator[tuple[str, str, tuple[str, ...] | None]]:
