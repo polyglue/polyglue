@@ -232,8 +232,11 @@ class DartProfile:
                 if referenced.implementable_in("dart"):
                     raise SemanticError("NATIVE_UNSUPPORTED", f"Dart receives references only to interfaces it calls, and Dart can implement {referenced.cpp_name}. Leave +dart out of its markers", span)
 
-    # The interfaces a value references, directly or through optionals, results, lists, map values and record fields.
+    # The interfaces a value references, directly or through optionals, results, lists, map values and record fields. A callback is a Dart function, not a reference.
     def referenced_names(self, native_type: NativeType) -> set[str]:
+        if native_type.callback:
+            return set()
+
         if native_type.interface:
             return {native_type.interface}
 
@@ -848,6 +851,10 @@ class DartProfile:
 
             return f"{references}.writeBytes({offset}, {value})"
 
+        # A Dart implementation hands native code an owner for the function it returns.
+        if native_type.callback and native_type.lifetime == "returned":
+            return f"polyglueTransfer{native_type.cpp_name}({exchange}, {value}, {words}, {offset})"
+
         # The exchange decides the ownership: a caller lends a reference until the call returns, and a Dart implementation hands native code an owner for its result.
         if native_type.interface:
             return f"polyglueWrite{native_type.cpp_name}({exchange}, {value}, {words}, {offset})"
@@ -932,6 +939,9 @@ class DartProfile:
             return f"{references}.{reader}({offset})"
 
         # The exchange decides the ownership: a caller takes over a reference a native call returned, and a Dart implementation retains one lent for its call. The proxy releases it on close.
+        if native_type.callback and native_type.lifetime == "returned":
+            return f"polyglueAdopt{native_type.cpp_name}({exchange}, {words}, {offset})"
+
         if native_type.callback:
             return f"polyglueRead{native_type.cpp_name}({exchange}, {words}, {offset}, {'true' if native_type.lifetime == 'retained' else 'false'})"
 

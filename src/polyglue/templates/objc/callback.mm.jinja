@@ -62,6 +62,15 @@ PolyGlueObjcProvider *ObjcCallback<{{ interface.c_name }}_table>::lend({{ block 
         storedOwner = [[PolyGlueObjcProvider alloc] initTakingOwner:kept];
     }
 
+    return block(lease, storedOwner);
+}
+
+// A returned callback belongs to the caller, so the block takes over the owner token native code transferred.
+{{ block }} ObjcCallback<{{ interface.c_name }}_table>::adopt(::polyglue::abi::Token owner) {
+    return block(owner, [[PolyGlueObjcProvider alloc] initTakingOwner:owner]);
+}
+
+{{ block }} ObjcCallback<{{ interface.c_name }}_table>::block(::polyglue::abi::Token lease, PolyGlueObjcProvider *_Nullable storedOwner) {
     return ^{{ profile.callback_block(interface).split(" (^)", 1)[0] if profile.returns_object(invoke.result) else "BOOL" }}({{ profile.callback_block(interface).split("(^)(", 1)[1] }} {
 {{ call_body(invoke, profile, "lease") | indent(8, first=true) }}
     };

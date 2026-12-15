@@ -36,6 +36,15 @@ class UploaderChecks {
             return "issued receipt read " + std::to_string(settled);
         }
 
+        // C++ owns the label a Swift uploader returns, so it works after the call and through a copy.
+        const auto tag = uploader->tagger("#");
+        const auto copied = tag;
+        const auto tagged = tag("a") + copied("b");
+
+        if (tagged != "#a#b") {
+            return "returned label gave " + tagged;
+        }
+
         auto steps = std::make_shared<std::string>();
         // clang-format off
         const auto pushed = uploader->push(3, [steps](int64_t done, int64_t) {

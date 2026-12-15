@@ -1110,6 +1110,34 @@ final label = journal.fetchWith((label) => journal.shelf());
 String fetch(Fetch fetch) => fetch('pine').label();
 ```
 
+#### ↩️ Returned Callbacks
+
+An operation can return a callback. The caller owns the function, so it may keep it and call it later. This code comes from [examples/dart/web](../../examples/dart/web).
+
+📄 **IDL · Describe a Ringer That Returns a Bell**
+
+```idl
+callback Bell(ring: int32): bool;
+
+interface Ringer {
+    chime(limit: int32): Bell;
+}
+```
+
+🎯 **Dart · Return a Bell Function**
+
+```dart
+@override
+Bell chime(int limit) => (ring) => ring < limit;
+```
+
+🎯 **Dart · Ring the Returned Bell Later**
+
+```dart
+final pace = journal.pacer(2);
+final rings = pace(1);
+```
+
 ### Streams
 
 An operation that returns `Stream<T>` becomes a Dart `Stream<T>`. Here a C++ kennel streams the walks of its dogs.

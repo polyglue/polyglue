@@ -64,6 +64,12 @@ package func polyglue_swift_scoped_{{ interface.c_name }}(_ owner: polyglue_toke
     { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(owner{% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_argument }}{{ "&" if arg.type.buffer == "mutable" }}polyglueValue{{ loop.index }}{% endfor %}) }
 }
 
+// A returned callback belongs to the caller, so the closure takes over the owner token native code transferred.
+package func polyglue_swift_returned_{{ interface.c_name }}(_ owner: polyglue_token) -> @Sendable {{ closure }} {
+    let reference = PolyGlueSupport.Provider(taking: owner)
+    return { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(reference.borrow(){% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_argument }}{{ "&" if arg.type.buffer == "mutable" }}polyglueValue{{ loop.index }}{% endfor %}) }
+}
+
 // A retained callback may be kept after the call, so the closure retains its own reference.
 package func polyglue_swift_retained_{{ interface.c_name }}(_ owner: polyglue_token) throws -> @Sendable {{ closure }} {
     let reference = try PolyGlueSupport.Provider(retaining: owner)

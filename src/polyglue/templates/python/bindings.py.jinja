@@ -343,6 +343,23 @@ def polyglue_lend_{{ interface.c_name }}(value: object, exchange: polyglue_excha
     status, token = polyglue_native().{{ "bind_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(value))
     polyglue_error.PolyGlueError.check(status)
     return list(exchange.keep(token))
+{% if interface.c_name in profile.returned_callbacks(plan) %}
+
+
+# An implementation transfers an owner token for the function it returns. A received callback retains a new reference, and a Python function becomes a new provider.
+def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_exchange.Exchange) -> list[int]:
+    if isinstance(value, {{ interface.cpp_name }}Proxy):
+        status, token = polyglue_native().retain(value.polyglue_token)
+        polyglue_error.PolyGlueError.check(status)
+        return list(token)
+
+    if not callable(value):
+        raise TypeError(f"Expected a callable {{ interface.cpp_name }}, got {type(value).__name__}")
+
+    status, token = polyglue_native().{{ "bind_" ~ interface.c_name }}(polyglue_dispatch_{{ interface.c_name }}(value))
+    polyglue_error.PolyGlueError.check(status)
+    return list(token)
+{% endif %}
 {% endfor %}
 {% for interface in plan.interfaces if not interface.callback %}
 {% set implementable = interface.implementable_in("python") %}

@@ -24,6 +24,10 @@ class CppScheduler final : public Scheduler {
         return carve("void")->mark();
     }
 
+    Progress pacer(int32_t step) override {
+        return [step](int32_t done, int32_t total) { return done + step <= total; };
+    }
+
     int32_t run(int32_t steps, Progress progress) override {
         int32_t done = 0;
 

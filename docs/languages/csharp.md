@@ -524,6 +524,36 @@ public string StampWith(Carve carve)
 }
 ```
 
+### ↩️ Returned Callbacks
+
+An operation can return a callback. The caller owns it, so it may keep the delegate and call it later. This code comes from [examples/csharp](../../examples/csharp).
+
+📄 **IDL · Describe an Exchange That Returns a Caption**
+
+```idl
+callback Caption(title: string): string;
+
+interface Exchange {
+    titler(prefix: string): Caption;
+}
+```
+
+🟪 **C# · Return a Caption Delegate**
+
+```csharp
+public Caption Titler(string prefix)
+{
+    return title => prefix + title;
+}
+```
+
+🟪 **C# · Call the Returned Pacer Later**
+
+```csharp
+var pace = scheduler.Pacer(2);
+var goesOn = pace(1, 3);
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes delegates too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/csharp](../../examples/csharp).

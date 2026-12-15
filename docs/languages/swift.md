@@ -624,6 +624,35 @@ func settle(total: Int64, issue: (Int64) throws -> Receipt) throws -> Int64 {
 }
 ```
 
+#### ↩️ Returned Callbacks
+
+An operation can return a callback. The caller owns it, so it may keep the closure and call it later. This code comes from [examples/apple/callbacks](../../examples/apple/callbacks).
+
+📄 **IDL · Describe an Uploader That Returns a Label**
+
+```idl
+callback Label(value: string): string;
+
+interface Uploader {
+    tagger(prefix: string): Label;
+}
+```
+
+🍎 **Swift · Return a Label Closure**
+
+```swift
+func tagger(prefix: String) throws -> (String) throws -> String {
+    { value in prefix + value }
+}
+```
+
+🍎 **Swift · Call the Returned Pacer Later**
+
+```swift
+let pace = try downloader.pacer(step: 2)
+let goesOn = try pace(1, 3)
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too, as `@escaping @Sendable` closures, because the operation runs after the call that starts it returns. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `.staleHandle`. A one-shot callback crosses only synchronous operations.

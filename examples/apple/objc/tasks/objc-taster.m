@@ -20,6 +20,16 @@
     return YES;
 }
 
+// Returns a step block that C++ owns after this call.
+- (nullable TasksStep)stepper:(int32_t)arg1 error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    return ^BOOL(int32_t index, int32_t *result, NSError **failure) {
+      (void)failure;
+      *result = index * arg1;
+      return YES;
+    };
+}
+
 // Asks the C++ lambda for a receipt and reads its label.
 - (nullable NSString *)label:(TasksIssue)arg1 error:(NSError *_Nullable *_Nullable)error {
     TasksReceipt *receipt = arg1(@"wheat", error);

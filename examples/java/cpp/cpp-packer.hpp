@@ -69,7 +69,16 @@ class CppPacker final : public Packer {
         }
 
         const auto hired = sorter->hire([](const std::string&) { return std::make_shared<CppRecorder>(); });
-        return hired == 5 ? "ok" : "hired notifier answered " + std::to_string(hired);
+
+        if (hired != 5) {
+            return "hired notifier answered " + std::to_string(hired);
+        }
+
+        // C++ owns the label a Java sorter returns, so it works after the call and through a copy.
+        const auto tag = sorter->tagger("#");
+        const auto copied = tag;
+        const auto tagged = tag("a") + copied("b");
+        return tagged == "#a#b" ? "ok" : "returned label gave " + tagged;
     }
 
     int32_t reach(Reach reach) override {
@@ -78,6 +87,10 @@ class CppPacker final : public Packer {
 
     int32_t make(Make make) override {
         return make("audit")->deliver("hello");
+    }
+
+    Progress pacer(int32_t step) override {
+        return [step](int32_t done, int32_t total) { return done + step <= total; };
     }
 
    private:

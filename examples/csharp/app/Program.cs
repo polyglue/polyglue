@@ -188,6 +188,7 @@ public static class Program
         Expect.True(await Ledger.Forward(own).ConvertAsync(4) == 8, "A C# implementation returned by C++ still answers its async operations");
         Expect.True(await Task.Run(() => Ledger.StaffWith(own, new CounterTeller())) == "Olá, Ana,Olá, Ana", "C++ awaits a C# async operation that takes a booth and returns tellers");
         Expect.True(Ledger.StampedWith(own) == "late!", "A C# implementation reads the stamp a C++ function returns");
+        Expect.True(Ledger.TitledWith(own) == "No. 1,No. 2", "C++ calls the caption a C# implementation returns after the call");
         Expect.True(await Task.Run(() => Ledger.TrackWith(own)) == "1:12", "A C# implementation calls the C++ callback of an async operation from another thread");
         Expect.True(await Task.Run(() => Ledger.ClipWith(own)) == "[clip 0:07][clip 1:17]", "C++ reads DataRef values inside the stream items of a C# async stream");
         // A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
@@ -341,6 +342,8 @@ public static class Program
         Stamp? inspected = null;
         Expect.True(scheduler.Inspect(stamp => { inspected = stamp; return stamp.Mark(); }) == "paid" && inspected?.Mark() == "paid", "A C# function receives a C++ stamp and keeps it after the call");
         Expect.True(scheduler.Carve(text => new CSharpStamp(text + "?")) == "void?", "C++ reads the C# stamp a C# function returns");
+        var pace = scheduler.Pacer(2);
+        Expect.True(pace(1, 3) && !pace(2, 3), "C# calls the progress callback C++ returns after the call");
         var failed = Expect.Throws<PolyGlueException>(() => scheduler.Run(1, (done, total) => throw new InvalidOperationException("broken")));
         Expect.True(failed.Status == PolyGlueStatus.ProviderFailed, "An exception in a C# function fails the call");
 

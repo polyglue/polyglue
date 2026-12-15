@@ -132,6 +132,17 @@ class CppPostOffice final : public PostOffice::Provider {
         return carve("void")->mark();
     }
 
+    Progress pacer(int32_t step) override {
+        return [step](int32_t done, int32_t total) { return done + step <= total; };
+    }
+
+    // C++ owns the label a JavaScript tracer returns, so it works after the call and through a copy.
+    std::string taggedWith(std::shared_ptr<Tracer> tracer) override {
+        const auto tag = tracer->tagger("#");
+        const auto copied = tag;
+        return tag("a") + copied("b");
+    }
+
     std::string stampWith(std::shared_ptr<Tracer> tracer) override {
         return tracer->stamp([](std::string text) { return std::make_shared<CppStamp>(text + "!"); });
     }

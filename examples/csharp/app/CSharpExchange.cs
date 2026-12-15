@@ -106,6 +106,12 @@ public sealed class CSharpExchange : Exchange
     public static PolyGlueData? FreshPrint { get; private set; }
 
     // Keeps the shared images of the attachments C++ passed after the operation ends, and answers with the last attachment mounted.
+    // Returns a caption that C++ owns after this call.
+    public Caption Titler(string prefix)
+    {
+        return title => prefix + title;
+    }
+
     // Asks the C++ function for a stamp and reads its mark.
     public string StampWith(Carve carve)
     {

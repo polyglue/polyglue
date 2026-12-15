@@ -151,6 +151,8 @@ interface Ringer +dart {
     tryOnce(@ownership("one-shot") bell: Bell): bool;
     ring(): int32;
     fetch(fetch: Fetch): string;
+    /// Returns a bell that C++ owns and rings after this operation returned.
+    chime(limit: int32): Bell;
 }
 
 /// A lantern implemented in Dart, which reads the token C++ passes to it.
@@ -227,6 +229,10 @@ interface Journal +cpp {
     fetchWith(fetch: Fetch): string;
     /// Has a Dart ringer read a shelf that a C++ lambda fetches.
     fetchedBy(ringer: Ringer): string;
+    /// Returns a bell that answers while a ring stays under the limit, which the caller owns and may ring later.
+    pacer(limit: int32): Bell;
+    /// Rings the bell a Dart ringer returns, after the call and through a copy.
+    chimedBy(ringer: Ringer): string;
     /// Trims a Dart lantern with a live token.
     trimWith(lantern: Lantern): string;
     /// Adds an amount to every byte of a photo in place and answers its size.

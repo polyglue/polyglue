@@ -37,6 +37,8 @@ interface Baker +cpp +objc {
 interface Taster +cpp +objc {
     taste(step: Step, count: int32): int32;
     label(issue: Issue): string;
+    /// Returns a step block that C++ owns and calls after this operation returned.
+    stepper(factor: int32): Step;
 }
 
 /// Objective-C implements the oven, and C++ reads the streams it returns one item at a time.
@@ -93,4 +95,8 @@ interface Bakery +cpp {
     issued(issue: Issue): string;
     /// Has an Objective-C taster label a receipt that a C++ lambda issues.
     labelWith(taster: Taster): string;
+    /// Returns a step callback that multiplies by a factor, which the caller owns and may call later.
+    multiplier(factor: int32): Step;
+    /// Calls the step block an Objective-C taster returns, after the call and through a copy.
+    steppedWith(taster: Taster): int32;
 }

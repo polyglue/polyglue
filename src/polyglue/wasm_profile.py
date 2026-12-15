@@ -462,7 +462,11 @@ class WasmProfile:
         return self.encode_value(native_type, value, words, offset, references, invalid, exchange) + ";"
 
     def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
-        # A callback is only an operation argument, so a caller always lends its JavaScript function for the call.
+        # A JavaScript implementation transfers an owner for the function it returns.
+        if native_type.callback and native_type.lifetime == "returned":
+            return f"{words}.set(polyglueTransfer{native_type.cpp_name}({exchange}.bridge, {value}), {offset})"
+
+        # A caller lends its JavaScript function for the call.
         if native_type.callback:
             return f"{words}.set(polyglueLend{native_type.cpp_name}({exchange}.bridge, {value}, {exchange}.lent), {offset})"
 
@@ -553,6 +557,10 @@ class WasmProfile:
         # A JavaScript implementation receives a native cancellation token as an AbortSignal, observed until its call or promise settles.
         if native_type.cancellation:
             return f"{exchange}.bridge.observeCancellation({words}.subarray({offset}, {offset} + 4), {exchange}.lent)"
+
+        # A caller owns a returned callback, as a function that keeps the owner the call transferred.
+        if native_type.callback and native_type.lifetime == "returned":
+            return f"polyglueAdopt{native_type.cpp_name}({exchange}.bridge, {words}, {offset})"
 
         # A JavaScript implementation receives a native callback as a function that keeps its owner only when its parameter is retained.
         if native_type.callback:

@@ -47,8 +47,6 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-# The targets whose operations return callbacks, which the caller owns like a retained callback argument.
-RETURNED_CALLBACK_TARGETS = {"c", "cpp"}
 # The targets whose async operations take callbacks, which the start retains until execution ends like the references it passes.
 ASYNC_CALLBACK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # These targets accept an overload only with an explicit target name on it.
@@ -854,7 +852,7 @@ def lower_interface(
             raise SemanticError("NATIVE_NAME_COLLISION", f"Native identifier collision: {cpp_method}", method.metadata.span, () if earlier is None else (earlier,))
 
         cpp_signatures[cpp_method][signature] = method.metadata.span
-        result = lower_return_type(method.return_type, scope, types, prefix, results, target in RETURNED_CALLBACK_TARGETS)
+        result = lower_return_type(method.return_type, scope, types, prefix, results)
         function = f"{c_interface}_{c_method}"
         async_prefix = function if method.asynchronous else ""
 
@@ -1072,19 +1070,16 @@ def callback_lifetime(metadata: SyntaxMetadata) -> str:
     return lifetime
 
 
-def lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, results: dict[str, NativeType], returns_callbacks: bool = False) -> NativeType:
+def lower_return_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, results: dict[str, NativeType]) -> NativeType:
     if node.name == ("Stream",):
         return lower_stream(node, scope, types, prefix)
 
     if node.name != ("Result",):
         lowered = lower_type(node, scope, types, prefix, result=True)
 
-        # A returned callback is owned by the caller, which may keep it and call it until it drops it, like a retained callback argument.
-        if lowered.callback and returns_callbacks:
-            return replace(lowered, lifetime="retained")
-
+        # A returned callback is owned by the caller, which adopts the owner token and may keep and call it until it drops it.
         if lowered.callback:
-            raise unsupported("Returned callbacks are generated for C and C++", node.span)
+            return replace(lowered, lifetime="returned")
 
         if lowered.cancellation:
             raise unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)

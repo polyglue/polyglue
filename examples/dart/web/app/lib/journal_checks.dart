@@ -103,6 +103,11 @@ final class DartRinger implements Ringer {
     }
   }
 
+  // Returns a bell that C++ owns after this call.
+  @override
+  Bell chime(int limit) =>
+      (ring) => ring < limit;
+
   // Asks the C++ function for a shelf and reads its label.
   @override
   String fetch(Fetch fetch) => fetch('pine').label();
@@ -254,6 +259,9 @@ Future<void> verifyJournal() async {
   check(kept != null && kept.label() == 'oak', 'A Dart function keeps the C++ shelf it received after the call');
   check(journal.fetchWith((label) => kept!) == 'oak', 'C++ reads the shelf a Dart function returns');
   check(journal.fetchedBy(ringer) == 'oak', 'A Dart implementation reads the shelf a C++ lambda returns');
+  check(journal.chimedBy(ringer) == 'ring,quiet', 'C++ rings the bell a Dart implementation returns after the call');
+  final pace = journal.pacer(2);
+  check(pace(1) && !pace(2), 'Dart rings the bell C++ returns after the call');
   ServiceRegistry.set<Hearth>(DartCampHearth());
   check(journal.hearthLogs() == 5 && await ServiceRegistry.get<Hearth>().warm(4) == 12, 'A Dart camp hearth stored as a hearth keeps its logs and runs the async operation it inherits');
   ServiceRegistry.clear<Hearth>();

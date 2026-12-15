@@ -159,6 +159,8 @@ interface Scheduler +cpp {
     inspect(inspect: Inspect): string;
     /// Asks the carve callback for a stamp and reads its mark.
     carve(carve: Carve): string;
+    /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    pacer(step: int32): Progress;
     run(steps: int32, progress: Progress): int32;
     keep(@ownership("retained") progress: Progress): void;
     fire(done: int32): bool;
@@ -230,6 +232,8 @@ interface Exchange +csharp {
     async clippings(count: int32): Stream<Attachment>;
     async track(legs: int32, progress: Progress): int32;
     stampWith(carve: Carve): string;
+    /// Returns a caption callback that C++ owns and calls after this operation returned.
+    titler(prefix: string): Caption;
 }
 
 /// An account of the ledger. Every savings account and loan is also an account.
@@ -353,6 +357,7 @@ interface Ledger +cpp {
     static clipWith(exchange: Exchange): string;
     static trackWith(exchange: Exchange): string;
     static stampedWith(exchange: Exchange): string;
+    static titledWith(exchange: Exchange): string;
     static countNames(page: Page<string>): int32;
     @csharp.name("Balance")
     static total(@csharp.name("entries") amounts: list<Amount>): int64;

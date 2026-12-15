@@ -646,6 +646,34 @@ def craft(self, forge: Forge) -> str:
     return forge("ruler").name()
 ```
 
+### ↩️ Returned Callbacks
+
+An operation can return a callback. The caller owns it, so it may keep the function and call it later. This code comes from [examples/python](../../examples/python).
+
+📄 **IDL · Describe a Printer That Returns a Caption**
+
+```idl
+callback Caption(title: string): string;
+
+interface Printer {
+    titler(prefix: string): Caption;
+}
+```
+
+🐍 **Python · Return a Caption Function**
+
+```python
+def titler(self, prefix: str) -> Caption:
+    return lambda title: prefix + title
+```
+
+🐍 **Python · Call the Returned Pacer Later**
+
+```python
+pace = easel.pacer(2)
+goes_on = pace(1, 3)
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `STALE_HANDLE`. A one-shot callback crosses only synchronous operations.

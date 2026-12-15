@@ -736,6 +736,33 @@ val named = clinic.fetchWith { name -> KotlinDog(name) }
 override fun pick(fetch: Fetch): String = fetch("max").name(true)
 ```
 
+#### ↩️ Returned Callbacks
+
+An operation can return a callback. The caller owns it, so it may keep the function and call it later. This code comes from [examples/shelter](../../examples/shelter).
+
+📄 **IDL · Describe a Clinic That Returns a Pacer**
+
+```idl
+callback Lap(lap: int32): bool;
+
+interface Clinic {
+    pacer(limit: int32): Lap;
+}
+```
+
+🤖 **Kotlin · Return a Lap Function**
+
+```kotlin
+override fun pacer(limit: Int): Lap = { lap -> lap < limit }
+```
+
+🤖 **Kotlin · Call the Returned Pacer Later**
+
+```kotlin
+val pace = clinic.pacer(2)
+val goesOn = pace(1)
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/shelter](../../examples/shelter).

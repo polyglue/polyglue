@@ -699,6 +699,10 @@ class CppClinic final : public Clinic::Provider {
         });
     }
 
+    Lap pacer(int32_t limit) override {
+        return [limit](int32_t lap) { return lap < limit; };
+    }
+
     // A one-shot lap admits one call, so the second call reports InvalidState.
     bool lapOnce(Lap lap) override {
         const auto first = lap(1);

@@ -327,6 +327,8 @@ interface Packer +cpp {
     reach(reach: Reach): int32;
     /// Asks the make callback for a notifier and delivers a message through it.
     make(make: Make): int32;
+    /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    pacer(step: int32): Progress;
 }
 
 /// Java implements the sorter, and C++ passes it scoped lambdas.
@@ -334,6 +336,8 @@ interface Sorter +java {
     sort(count: int32, progress: Progress): int32;
     name(label: Label, text: string): string;
     hire(make: Make): int32;
+    /// Returns a label callback that C++ owns and calls after this operation returned.
+    tagger(prefix: string): Label;
 }
 
 /// C++ implements every resident. Java calls them and casts a received resident down to the interface it needs.

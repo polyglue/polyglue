@@ -20,6 +20,7 @@ class CppDownloader final : public app::callbacks::Downloader {
     int32_t late() override;
     bool audit(int64_t total, app::callbacks::Inspect inspect) override;
     int64_t settle(int64_t total, app::callbacks::Issue issue) override;
+    app::callbacks::Progress pacer(int64_t step) override;
 
    private:
     app::callbacks::Progress kept;

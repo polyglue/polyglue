@@ -29,3 +29,20 @@ def test_kotlin_callbacks_are_function_types_that_cross_with_their_lifetime(tmp_
     assert not (directory / "ProgressRegistry.kt").exists()
     assert "Java_app_meter_ProgressBinding_nativeBind" in glue and "Java_app_meter_ProgressBinding_nativeInvoke" in glue
     assert "Java_app_meter_ProgressBinding_nativeSet" not in glue and "Java_app_meter_ProgressBinding_nativeGet" not in glue
+
+
+def test_jvm_implementations_transfer_the_callbacks_they_return_and_callers_adopt_them(tmp_path):
+    source = "callback Label(value: string): string; interface Tagger +kotlin +java +cpp { tagger(prefix: string): Label; }"
+    kotlin = tmp_path / "kotlin"
+    java = tmp_path / "java"
+    compiler = module(tmp_path, source)
+    compiler.generate("kotlin", kotlin)
+    compiler.generate("java", java)
+    kotlin_binding = (kotlin / "kotlin/app/meter/TaggerBinding.kt").read_text(encoding="utf-8")
+    java_binding = next(java.rglob("TaggerBinding.java")).read_text(encoding="utf-8")
+
+    # The glue releases a result token after submit, so a returned callback is transferred rather than lent through the call's exchange.
+    assert "LabelBinding.transfer(value).copyInto(output, 0)" in kotlin_binding
+    assert "return LabelBinding.adopt(polyglueResult, 0)" in kotlin_binding
+    assert "LabelBinding.transfer(polyglueValue), polyglueOutput, 0);" in java_binding
+    assert "return LabelBinding.adopt(polyglueResult, 0);" in java_binding

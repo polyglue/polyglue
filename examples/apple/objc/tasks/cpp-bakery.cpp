@@ -195,6 +195,17 @@ std::string CppBakery::labelWith(std::shared_ptr<objc_tasks::Taster> taster) {
     return taster->label([](std::string name) { return std::make_shared<fixture::CppReceipt>(name + " receipt"); });
 }
 
+objc_tasks::Step CppBakery::multiplier(int32_t factor) {
+    return [factor](int32_t index) { return index * factor; };
+}
+
+// C++ owns the step block an Objective-C taster returns, so it works after the call and through a copy.
+int32_t CppBakery::steppedWith(std::shared_ptr<objc_tasks::Taster> taster) {
+    const auto step = taster->stepper(3);
+    const auto copied = step;
+    return step(2) + copied(3);
+}
+
 int32_t CppBakery::serve() {
     return served(polyglue::ServiceRegistry::get<objc_tasks::Baker>());
 }

@@ -968,6 +968,37 @@ const tracer = {
 };
 ```
 
+#### ↩️ Returned Callbacks
+
+An operation can return a callback. The caller owns the function, so it may keep it and call it later. Its optional `release()` frees the native reference at once. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).
+
+📄 **IDL · Describe a Tracer That Returns a Label**
+
+```idl
+callback Label(value: string): string;
+
+interface Tracer {
+    tagger(prefix: string): Label;
+}
+```
+
+🟨 **JavaScript · Return a Label Function**
+
+```javascript
+const tracer = {
+  trace: async () => 0,
+  stamp: () => "",
+  tagger: (prefix) => (text) => prefix + text,
+};
+```
+
+🟨 **JavaScript · Call the Returned Pacer Later**
+
+```javascript
+const pace = postOffice.pacer(2);
+const goesOn = pace(1, 3);
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until its promise settles, so C++ may call your function after the call that started the operation returned, and your async implementation may call a C++ callback between awaits. A call after the operation settles fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).

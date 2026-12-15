@@ -27,6 +27,10 @@ class PythonPrinter(Printer):
     def craft(self, forge: Forge) -> str:
         return forge("ruler").name()
 
+    # Returns a caption function that C++ owns after this call.
+    def titler(self, prefix: str) -> Caption:
+        return lambda title: prefix + title
+
     def frame(self, title: str, caption: Caption) -> str:
         PythonPrinter.escaped = caption
         return caption(title)

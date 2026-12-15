@@ -58,6 +58,22 @@ public final class {{ profile.binding(interface) }} {
         return provider.borrow();
     }
 
+    // Gives native code an owner token for a returned lambda. A proxy retains a new reference, and a Java lambda becomes a new provider.
+    public static long[] transfer({{ interface.cpp_name }} value) {
+        polyglue.support.Values.require(value);
+
+        if (value instanceof Proxy proxy) {
+            return polyglue.support.PolyGlueProvider.retain(proxy.owner().borrow(), 0).transfer();
+        }
+
+        return bind(value, polyglue.support.ServiceRegistry.context()).transfer();
+    }
+
+    // A returned callback is an owner token that the caller adopts.
+    public static {{ interface.cpp_name }} adopt(long[] words, int offset) {
+        return new Proxy(polyglue.support.PolyGlueProvider.adopt(words, offset));
+    }
+
     // A scoped or one-shot callback is a lease that ends with the native call, so the lambda borrows it and a later call fails.
     public static {{ interface.cpp_name }} lease(long[] words, int offset) {
         return new Proxy(polyglue.support.PolyGlueProvider.lease(words, offset));

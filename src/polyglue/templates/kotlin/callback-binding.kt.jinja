@@ -52,6 +52,18 @@ internal object {{ profile.binding(interface) }} {
         return provider.borrow()
     }
 
+    // Gives native code an owner token for a returned closure. A proxy retains a new reference, and a Kotlin closure becomes a new provider.
+    internal fun transfer(value: {{ interface.cpp_name }}): kotlin.LongArray {
+        if (value is Proxy) {
+            return polyglue.support.PolyGlueProvider.retain(value.owner.borrow(), 0).transfer()
+        }
+
+        return bind(value, polyglue.support.ServiceRegistry.context).transfer()
+    }
+
+    // A returned callback is an owner token that the caller adopts.
+    internal fun adopt(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.adopt(words, offset))
+
     // A scoped or one-shot callback is a lease that ends with the native call, so the closure borrows it and a later call fails.
     internal fun lease(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.lease(words, offset))
 

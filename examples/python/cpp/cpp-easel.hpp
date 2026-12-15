@@ -24,6 +24,10 @@ class CppEasel final : public Easel {
         return forge("pencil")->name();
     }
 
+    Progress pacer(int32_t step) override {
+        return [step](int32_t done, int32_t total) { return done + step <= total; };
+    }
+
     int32_t render(int32_t size, Progress progress) override {
         int32_t done = 0;
 

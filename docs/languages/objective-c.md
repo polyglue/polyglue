@@ -966,6 +966,39 @@ NSString *label = [bakery inspect:^NSString *(TasksReceipt *receipt, NSError **f
 }
 ```
 
+#### ↩️ Returned Callbacks
+
+An operation can return a callback. The caller owns the block, so it may keep it and call it later. This code comes from [examples/apple/objc/tasks](../../examples/apple/objc/tasks).
+
+📄 **IDL · Describe a Taster That Returns a Step**
+
+```idl
+callback Step(index: int32): int32;
+
+interface Taster {
+    stepper(factor: int32): Step;
+}
+```
+
+🅾️ **Objective-C · Return a Step Block**
+
+```objc
+- (nullable TasksStep)stepper:(int32_t)arg1 error:(NSError *_Nullable *_Nullable)error {
+    return ^BOOL(int32_t index, int32_t *result, NSError **failure) {
+      *result = index * arg1;
+      return YES;
+    };
+}
+```
+
+🅾️ **Objective-C · Call the Returned Step Later**
+
+```objc
+TasksStep times = [bakery multiplier:4 error:&error];
+int32_t multiplied = 0;
+BOOL called = times(5, &multiplied, &error);
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes blocks too. The operation keeps a plain block until the implementation finishes the operation, so the implementation may call it from another queue meanwhile, and a call after that fails with `PolyGlueStatusStaleHandle`. A one-shot callback crosses only synchronous operations.

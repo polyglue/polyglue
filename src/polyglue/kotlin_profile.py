@@ -22,6 +22,8 @@ SIGNED_TYPES = {"int8_t", "int16_t", "int32_t", "int64_t"}
 RESERVED_TYPES = {"PolyGlueRuntimeError"}
 RESERVED_MEMBERS = {"clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "release", "toString", "wait"}
 MAX_JVM_PARAMETER_SLOTS = 240
+# How a Kotlin binding reads a callback by its lifetime, while scoped and one-shot callbacks are leases.
+CALLBACK_READS = {"retained": "retain", "returned": "adopt"}
 JAVA_TIME_SDK = 26
 TEMPORAL_TYPES = {"date": ("java.time.LocalDate", "Date"), "timestamp": ("java.time.Instant", "Timestamp"), "duration": ("java.time.Duration", "Duration")}
 
@@ -452,9 +454,9 @@ class KotlinProfile:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
             return f"{self.qualified(native_type, f'polyglueRead{native_type.cpp_name}')}({words}, {offset}{payload}{handles})"
 
-        # A callback reaches only a Kotlin implementation. A retained one is kept until the collector frees it, and any other is a lease for the call.
+        # A Kotlin caller adopts the owner token of a returned callback. An implementation keeps a retained one until the collector frees it, and any other is a lease for the call.
         if native_type.callback:
-            return f"{self.binding(native_type)}.{'retain' if native_type.lifetime == 'retained' else 'lease'}({words}, {offset})"
+            return f"{self.binding(native_type)}.{CALLBACK_READS.get(native_type.lifetime, 'lease')}({words}, {offset})"
 
         # The exchange decides the ownership: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
         if native_type.interface:
@@ -583,6 +585,10 @@ class KotlinProfile:
         # A Kotlin implementation's flow is pumped into a new native stream, whose source ticket native code takes over.
         if native_type.stream_element is not None:
             return f"polyglue.support.StreamProducer.produce({value}, PolyGlueStreams::offer{self.stream_index(native_type)}).copyInto({words}, {offset})"
+
+        # A Kotlin implementation transfers an owner token for the closure it returns.
+        if native_type.callback and native_type.lifetime == "returned":
+            return f"{self.binding(native_type)}.transfer({value}).copyInto({words}, {offset})"
 
         # A Kotlin caller lends a closure for the call, and native code retains it when its parameter keeps it.
         if native_type.callback:

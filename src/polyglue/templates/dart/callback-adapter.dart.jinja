@@ -72,6 +72,17 @@ void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interfa
     exchange.bridge.lendOwner(owner, words + offset);
 }
 
+/// Hands native code an owner for a function a Dart implementation returns, which native code releases after delivering the result.
+void polyglueTransfer{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {
+    final owner = exchange.bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(exchange.bridge, value));
+    exchange.bridge.transferOwner(owner, words + offset);
+}
+
+/// Takes over a callback a native call returned, which the function keeps until the collector frees it.
+{{ interface.cpp_name }} polyglueAdopt{{ interface.cpp_name }}(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {
+    return _polyglueCall{{ interface.cpp_name }}(exchange.bridge, exchange.bridge.adoptOwner(words + offset));
+}
+
 /// Reads a callback native code passes to a Dart implementation. A retained one holds its own reference until the collector frees the function. Native code lends a scoped or one-shot one as a lease for the call, so the function borrows it and the exchange forgets it when the implementation returns.
 {{ interface.cpp_name }} polyglueRead{{ interface.cpp_name }}(PolyGlueExchange exchange, Pointer<Uint64> words, int offset, bool retained) {
     final bridge = exchange.bridge;

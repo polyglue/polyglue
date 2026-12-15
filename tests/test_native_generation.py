@@ -1605,13 +1605,6 @@ def test_async_operations_take_callbacks_except_on_dart(tmp_path):
         Compiler.from_file(project(tmp_path / "once", 'callback Done(): void; interface Broker { async run(@ownership("one-shot") done: Done): void; }')).validate("cpp")
 
 
-def test_operations_return_callbacks_only_on_c_and_cpp(tmp_path):
-    source = "callback Done(): void; interface Service { make(): Done; }"
-
-    with pytest.raises(SemanticError, match="Returned callbacks are generated for C and C"):
-        Compiler.from_file(project(tmp_path / "managed", source)).validate("kotlin")
-
-
 def test_async_values_hold_the_interface_references_inside_them_in_c_and_cpp(tmp_path):
     source = "interface Agent { name(): int32; } record Team { lead: Agent; } interface Crew { async gather(agents: list<Agent>, team: Team): optional<Agent>; }"
     output = tmp_path / "out"

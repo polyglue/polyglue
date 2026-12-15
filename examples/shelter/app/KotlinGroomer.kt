@@ -31,6 +31,9 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
     // Asks the C++ callback for a dog and names it formally.
     override fun pick(fetch: Fetch): String = fetch("max").name(true)
 
+    // Returns a lap callback that C++ owns after this call.
+    override fun pacer(limit: Int): Lap = { lap -> lap < limit }
+
     // Reports each lap to the C++ callback, which stays valid until this operation completes.
     override suspend fun stroll(laps: Int, lap: Lap): Int {
         var walked = 0

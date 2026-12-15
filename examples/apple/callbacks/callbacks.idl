@@ -29,6 +29,8 @@ interface Downloader +cpp {
     audit(total: int64, inspect: Inspect): bool;
     /// Asks the issue callback for a receipt and reads its total.
     settle(total: int64, issue: Issue): int64;
+    /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    pacer(step: int64): Progress;
 }
 
 /// Counts on a C++ worker thread and reports each step to a Swift closure until the count completes.
@@ -45,6 +47,8 @@ interface Uploader +swift {
     name(@ownership("one-shot") label: Label, text: string): string;
     async push(steps: int64, progress: Progress): int64;
     settle(total: int64, issue: Issue): int64;
+    /// Returns a label callback that C++ owns and calls after this operation returned.
+    tagger(prefix: string): Label;
 }
 
 /// Drives a Swift uploader from C++.

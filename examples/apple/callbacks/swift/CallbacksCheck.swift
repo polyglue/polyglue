@@ -39,6 +39,11 @@ final class SwiftUploader: Uploader, Sendable {
         return done
     }
 
+    // Returns a label closure that C++ owns after this call.
+    func tagger(prefix: String) throws -> (String) throws -> String {
+        { value in prefix + value }
+    }
+
     // Asks the C++ closure for a receipt and reads its total.
     func settle(total: Int64, issue: (Int64) throws -> Receipt) throws -> Int64 {
         try issue(total).total()
@@ -90,6 +95,9 @@ struct CallbacksCheck {
         }
         expect(try audited.total() == 5, "A Swift closure keeps the C++ receipt it received after the call")
         expect(try downloader.settle(total: 9) { _ in audited } == 5, "C++ reads the receipt a Swift closure returns")
+        let pace = try downloader.pacer(step: 2)
+        expect(try pace(1, 3), "Swift calls the progress closure C++ returns after the call")
+        expect(try !pace(2, 3), "The returned progress closure stops when the step does not fit")
 
         try downloader.escape { _, _ in true }
         expect(try downloader.late() == Int32(PolyGlueStatus.staleHandle.rawValue), "A scoped Swift closure kept by C++ is stale after its call")

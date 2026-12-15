@@ -176,6 +176,7 @@ async function verifyProofs(api, postOffice) {
     let late = null;
     postOffice.traceWith({
         stamp: () => "",
+        tagger: (prefix) => (text) => prefix + text,
         async trace(count, progress) {
             late = progress;
             let done = 0;
@@ -197,7 +198,10 @@ async function verifyProofs(api, postOffice) {
         return stamp.mark();
     }) === "paid" && inspected.mark() === "paid", "A JavaScript function receives a C++ stamp and keeps it after the call");
     check(postOffice.carve((text) => ({ mark: () => `${text}?` })) === "void?", "C++ reads the JavaScript stamp a JavaScript function returns");
-    check(postOffice.stampWith({ trace: async () => 0, stamp: (carve) => carve("late").mark() }) === "late!", "A JavaScript implementation reads the stamp a C++ lambda returns");
+    check(postOffice.stampWith({ trace: async () => 0, stamp: (carve) => carve("late").mark(), tagger: () => (text) => text }) === "late!", "A JavaScript implementation reads the stamp a C++ lambda returns");
+    check(postOffice.taggedWith({ trace: async () => 0, stamp: () => "", tagger: (prefix) => (text) => prefix + text }) === "#a#b", "C++ calls the label a JavaScript implementation returns after the call");
+    const pace = postOffice.pacer(2);
+    check(pace(1, 3) && !pace(2, 3), "JavaScript calls the progress callback C++ returns after the call");
     throws((error) => error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle, () => late(9, 9), "The C++ callback of an async operation is stale once the operation settles");
     check(postOffice.mounted() === "dusk mounted:89" && kept.length === 2 && kept[1].toBytes().join(",") === "8,9", "An async JavaScript implementation receives DataRef values inside records and lists and returns one inside an optional record");
 

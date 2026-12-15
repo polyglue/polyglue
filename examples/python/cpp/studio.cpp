@@ -427,6 +427,13 @@ std::string atelier::Studio::crafted() {
     return polyglue::ServiceRegistry::get<Printer>()->craft([](const std::string&) { return std::make_shared<CppRuler>(); });
 }
 
+// C++ owns the caption the Python printer returns, so it works after the call and through a copy.
+std::string atelier::Studio::titled() {
+    const auto title = polyglue::ServiceRegistry::get<Printer>()->titler("No. ");
+    const auto copied = title;
+    return title("1") + "," + copied("2");
+}
+
 // Tracks a delivery with the Python courier, whose coroutine reports each leg to a C++ callback.
 std::string atelier::Studio::tracked() {
     std::string legs;

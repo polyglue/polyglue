@@ -195,6 +195,13 @@ std::shared_ptr<app::ledger::Exchange> app::ledger::Ledger::forward(std::shared_
 }
 
 // Hands a C# exchange a booth of the teller, awaits the tellers it staffs and greets through each one.
+// C++ owns the caption a C# exchange returns, so it works after the call and through a copy.
+std::string app::ledger::Ledger::titledWith(std::shared_ptr<Exchange> exchange) {
+    const auto title = exchange->titler("No. ");
+    const auto copied = title;
+    return title("1") + "," + copied("2");
+}
+
 // A C# exchange asks a C++ callback for a stamp, which C++ carves and C# reads.
 std::string app::ledger::Ledger::stampedWith(std::shared_ptr<Exchange> exchange) {
     return exchange->stampWith([](std::string text) { return std::make_shared<CppStamp>(text + "!"); });

@@ -97,12 +97,18 @@ interface PostOffice +cpp {
     carve(carve: Carve): string;
     /// Has a JavaScript tracer read a stamp that a C++ lambda carves.
     stampWith(tracer: Tracer): string;
+    /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
+    pacer(step: int32): Progress;
+    /// Calls the label a JavaScript tracer returns, after the call and through a copy.
+    taggedWith(tracer: Tracer): string;
 }
 
 /// A tracer is implemented in JavaScript and calls the C++ progress callback of its async operation between awaits.
 interface Tracer +js {
     async trace(steps: int32, progress: Progress): int32;
     stamp(carve: Carve): string;
+    /// Returns a label callback that C++ owns and calls after this operation returned.
+    tagger(prefix: string): Label;
 }
 
 /// A clock that JavaScript implements. The IDL names its class, so the generated code creates it the first time C++ calls its service.

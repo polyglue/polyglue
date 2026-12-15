@@ -237,6 +237,7 @@ class AtelierChecks:
         Check.require(Studio.printed("cake") == "[cake]" and PythonPrinter.created == 1, "The printer is created once")
         Check.require(isinstance(ServiceRegistry.get(Printer), Printer) and ServiceRegistry.contains(Printer), "Python reaches the created printer through its slot")
         Check.require(Studio.crafted() == "ruler", "A Python implementation names the tool a C++ function returns")
+        Check.require(Studio.titled() == "No. 1,No. 2", "C++ calls the caption a Python implementation returns after the call")
         message = Studio.engraving()
         Check.require(message.startswith("Creating atelier_app.MissingEngraver for atelier.Engraver failed: AttributeError") and "MissingEngraver" in message, f"A failed creation names the missing class: {message}")
 
@@ -468,6 +469,8 @@ class AtelierChecks:
         Check.require(easel.lend(borrow) == "ruler", "A Python function reads the C++ tool it receives during the call")
         Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: borrowed[0].name(), "A tool lent to a Python function is stale after the call")
         Check.require(easel.forge(lambda name: PythonPencil()) == "pencil", "C++ names the Python tool a Python function returns")
+        pace = easel.pacer(2)
+        Check.require(pace(1, 3) and not pace(2, 3), "Python calls the progress callback C++ returns after the call")
         Check.fails(PolyGlueStatus.PROVIDER_FAILED, lambda: easel.render(1, lambda done, total: 1 / 0), "An exception in a callback fails the call")
 
         Check.require(Studio.framed("sea") == "<sea>", "A Python implementation calls a scoped C++ function")

@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from jinja2 import Environment
 
 from polyglue.instance_naming import InstanceNaming
-from polyglue.kotlin_profile import JAVA_TIME_SDK, KotlinProfile
+from polyglue.kotlin_profile import CALLBACK_READS, JAVA_TIME_SDK, KotlinProfile
 from polyglue.native_defaults import java_default
 from polyglue.native_field import NativeField
 from polyglue.native_interface import NativeInterface
@@ -364,9 +364,9 @@ class JavaProfile(KotlinProfile):
             decoder = "decodeText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "decodeBytes"
             return f"polyglue.support.Values.{decoder}(polyglue.support.Values.slot({references}, {offset}))"
 
-        # A callback reaches only a Java implementation. A retained one is kept until the collector frees it, and any other is a lease for the call.
+        # A Java caller adopts the owner token of a returned callback. An implementation keeps a retained one until the collector frees it, and any other is a lease for the call.
         if native_type.callback:
-            return f"{self.binding(native_type)}.{'retain' if native_type.lifetime == 'retained' else 'lease'}({words}, {offset})"
+            return f"{self.binding(native_type)}.{CALLBACK_READS.get(native_type.lifetime, 'lease')}({words}, {offset})"
 
         # A token reaches a Java implementation lent for the call, and the implementation retains it to observe longer.
         if native_type.cancellation:
@@ -448,6 +448,10 @@ class JavaProfile(KotlinProfile):
         # A Java implementation's publisher feeds a new native stream, whose source ticket native code takes over.
         if native_type.stream_element is not None:
             return f"polyglue.support.Values.writeReference(polyglue.support.StreamProducer.produce({value}, PolyGlueStreams::offer{self.stream_index(native_type)}), {words}, {offset});"
+
+        # A Java implementation transfers an owner token for the lambda it returns.
+        if native_type.callback and native_type.lifetime == "returned":
+            return f"polyglue.support.Values.writeReference({self.binding(native_type)}.transfer({value}), {words}, {offset});"
 
         # A Java caller lends a lambda for the call, and native code retains it when its parameter keeps it.
         if native_type.callback:

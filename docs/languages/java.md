@@ -521,6 +521,36 @@ public int hire(Make make) {
 }
 ```
 
+### ↩️ Returned Callbacks
+
+An operation can return a callback. The caller owns it, so it may keep the lambda and call it later. This code comes from [examples/java](../../examples/java).
+
+📄 **IDL · Describe a Sorter That Returns a Label**
+
+```idl
+callback Label(value: string): string;
+
+interface Sorter {
+    tagger(prefix: string): Label;
+}
+```
+
+☕ **Java · Return a Label Lambda**
+
+```java
+@Override
+public Label tagger(String prefix) {
+    return text -> prefix + text;
+}
+```
+
+☕ **Java · Call the Returned Pacer Later**
+
+```java
+Progress pace = packer.pacer(2);
+boolean goesOn = pace.invoke(1, 3);
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations.

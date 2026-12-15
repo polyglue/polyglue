@@ -468,6 +468,12 @@ class PythonProfile:
         width, signed = INTEGERS[native_type.c_name]
         return f"polyglue_words.Words.decode_integer(words[{offset}], {width}, {signed})"
 
+    # The callbacks a Python implementation returns, which it transfers to native code as new providers.
+    @staticmethod
+    def returned_callbacks(plan: NativePlan) -> set[str]:
+        provided = [operation for interface in plan.interfaces if interface.implementable_in("python") for operation in interface.operations]
+        return {operation.result.interface for operation in provided if operation.result.callback}
+
     # An implementation that receives a retained callback retains its reference through one helper of the package.
     @staticmethod
     def retains_callbacks(plan: NativePlan) -> bool:

@@ -105,6 +105,17 @@ class CppJournal final : public Journal {
         return ringer->fetch([](const std::string&) { return std::make_shared<CppBookcase>(); });
     }
 
+    Bell pacer(int32_t limit) override {
+        return [limit](int32_t ring) { return ring < limit; };
+    }
+
+    // C++ owns the bell a Dart ringer returns, so it rings after the call and through a copy.
+    std::string chimedBy(std::shared_ptr<Ringer> ringer) override {
+        const auto bell = ringer->chime(2);
+        const auto copied = bell;
+        return std::string(bell(1) ? "ring" : "quiet") + "," + (copied(2) ? "ring" : "quiet");
+    }
+
     std::string trimWith(std::shared_ptr<Lantern> lantern) override {
         polyglue::CancellationSource source;
         return lantern->trim(2, source.token());

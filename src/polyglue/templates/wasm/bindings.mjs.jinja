@@ -326,6 +326,18 @@ function polyglueReceive{{ interface.cpp_name }}(exchange, words, offset, retain
     const token = exchange.bridge.retain(owner);
     return exchange.bridge.keep(polyglueCallable{{ interface.cpp_name }}(exchange.bridge, token), token);
 }
+// A caller owns a {{ interface.cpp_name }} callback a native call returns, until release or garbage collection.
+function polyglueAdopt{{ interface.cpp_name }}(bridge, words, offset) {
+    const token = bridge.adopt(words.subarray(offset, offset + 4));
+    return bridge.keep(polyglueCallable{{ interface.cpp_name }}(bridge, token), token);
+}
+// A JavaScript implementation hands native code an owner for the function it returns, which becomes a new provider.
+function polyglueTransfer{{ interface.cpp_name }}(bridge, value) {
+    if (typeof value !== "function") {
+        throw new globalThis.TypeError("Expected a {{ interface.cpp_name }} function");
+    }
+    return bridge.transfer(bridge.lend("_polyglue_wasm_lend_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(bridge, { invoke: value })));
+}
 // An async JavaScript implementation holds a plain {{ interface.cpp_name }} callback until its promise settles, and a later call fails as stale.
 function polyglueHold{{ interface.cpp_name }}(exchange, words, offset) {
     const token = exchange.bridge.retain(words.subarray(offset, offset + 4));

@@ -62,6 +62,10 @@ int64_t CppDownloader::settle(int64_t total, app::callbacks::Issue issue) {
     return issue(total)->total();
 }
 
+app::callbacks::Progress CppDownloader::pacer(int64_t step) {
+    return [step](int64_t done, int64_t total) { return done + step <= total; };
+}
+
 }  // namespace app::callbacks::example
 
 std::shared_ptr<app::callbacks::Downloader> app::callbacks::Downloader::create() {

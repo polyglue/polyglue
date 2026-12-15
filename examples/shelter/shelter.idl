@@ -233,6 +233,8 @@ interface Clinic +cpp {
     fetchWith(fetch: Fetch): string;
     /// Calls a one-shot lap callback once, then again to prove the second call fails.
     lapOnce(@ownership("one-shot") lap: Lap): bool;
+    /// Returns a lap callback that goes on until the limit, which the caller owns and may call later.
+    pacer(limit: int32): Lap;
 }
 
 /// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.
@@ -247,6 +249,8 @@ interface Groomer +kotlin {
     async proofs(count: int32): Stream<Proof>;
     async stroll(laps: int32, lap: Lap): int32;
     pick(fetch: Fetch): string;
+    /// Returns a lap callback that C++ owns and calls after this operation returned.
+    pacer(limit: int32): Lap;
 }
 
 /// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.
@@ -266,4 +270,5 @@ interface Setup +cpp {
     static proofed(): string;
     static strolled(): string;
     static picked(): string;
+    static paced(): string;
 }

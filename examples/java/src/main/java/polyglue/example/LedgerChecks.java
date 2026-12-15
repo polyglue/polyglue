@@ -256,6 +256,8 @@ public final class LedgerChecks {
         }) == 2 && reached[0].deliver("again") == 5, "A Java lambda receives a C++ notifier and keeps it after the call");
         JavaNotifier made = new JavaNotifier();
         check(packer.make(channel -> made) == 5 && "hello".equals(made.lastMessage()), "C++ delivers through the Java notifier a Java lambda returns");
+        Progress pace = packer.pacer(2);
+        check(pace.invoke(1, 3) && !pace.invoke(2, 3), "Java calls the progress callback C++ returns after the call");
     }
 
     // A resident C++ hands out as its root interface casts down to what its C++ object offers, and C++ casts a Java visitor down to a volunteer.
@@ -789,6 +791,12 @@ public final class LedgerChecks {
         @Override
         public int hire(Make make) {
             return make.invoke("audit").deliver("hired");
+        }
+
+        // Returns a label that C++ owns after this call.
+        @Override
+        public Label tagger(String prefix) {
+            return text -> prefix + text;
         }
     }
 
