@@ -121,6 +121,7 @@ class JavaProfile(KotlinProfile):
         plan = InstanceNaming.plan(plan, self.aliases)
         directory = "java/" + self.package.replace(".", "/")
         members = plan.enum_member_names
+        weak_targets = self.weak_targets(plan)
         composites = self.merge(plan, self.imports)
         files = {f"{module_file_stem(plan.module)}-java.cpp": environment.get_template("kotlin/bindings.cpp.jinja").render(plan=composites, profile=self).encode("utf-8")}
 
@@ -145,7 +146,7 @@ class JavaProfile(KotlinProfile):
         for interface in plan.interfaces:
             kind = "callback" if interface.callback else "interface"
             binding = "callback-binding" if interface.callback else "binding"
-            files[f"{directory}/{interface.cpp_name}.java"] = environment.get_template(f"java/{kind}.java.jinja").render(interface=interface, profile=self).encode("utf-8")
+            files[f"{directory}/{interface.cpp_name}.java"] = environment.get_template(f"java/{kind}.java.jinja").render(interface=interface, profile=self, weak=interface.c_name in weak_targets).encode("utf-8")
             files[f"{directory}/{self.binding(interface)}.java"] = environment.get_template(f"java/{binding}.java.jinja").render(interface=interface, profile=self).encode("utf-8")
 
         return files
@@ -163,6 +164,10 @@ class JavaProfile(KotlinProfile):
         # A view borrows the storage of a DataRef the caller owns for the call, and a DataRef owns shared native bytes (section 12.3).
         if native_type.buffer:
             return "polyglue.support.PolyGlueData"
+
+        # A weak reference names an implementation without keeping it alive, and lock() opens it as its interface while it lives.
+        if native_type.weak_target is not None:
+            return f"polyglue.support.PolyGlueWeakRef<{self.type(native_type.weak_target)}>"
 
         if native_type.stream_element is not None:
             return f"java.util.concurrent.Flow.Publisher<{self.boxed(native_type.stream_element)}>"
@@ -385,6 +390,10 @@ class JavaProfile(KotlinProfile):
         if native_type.data_ref:
             return f"polyglue.support.PolyGlueData.adopt({words}, {offset})"
 
+        # A Java caller adopts the weak ticket a call returned, and locking it opens the owner as its interface.
+        if native_type.weak_target is not None:
+            return f"polyglue.support.PolyGlueWeakRef.adopt({words}, {offset}, {self.weak_opener(native_type)})"
+
         # A caller owns the returned stream source until a subscriber subscribes to its publisher.
         if native_type.stream_element is not None:
             return f"PolyGlueStreams.publisher{self.stream_index(native_type)}(java.util.Arrays.copyOfRange({words}, {offset}, {offset} + 4))"
@@ -451,7 +460,7 @@ class JavaProfile(KotlinProfile):
             return f"{references}[{offset}] = {encoded};"
 
         # A Java caller lends its token for the call, and the runtime retains it when the operation keeps observing. A DataRef or view is lent the same way, and native code retains a DataRef it keeps. The call's exchange holds the owner of these words until the call returns.
-        if native_type.cancellation or native_type.buffer:
+        if native_type.cancellation or native_type.buffer or native_type.weak_target is not None:
             return f"polyglue.support.Values.writeReference(polyglue.support.Values.require({value}).borrow(), {words}, {offset});"
 
         # A Java implementation's publisher feeds a new native stream, whose source ticket native code takes over.
@@ -493,6 +502,11 @@ class JavaProfile(KotlinProfile):
 
     def parameters(self, operation_arguments: tuple) -> str:
         return ", ".join(f"{self.type(argument.type)} {argument.cpp_name}" for argument in operation_arguments)
+
+    # Locking a weak reference adopts the new owner token as the interface it names.
+    def weak_opener(self, native_type: NativeType) -> str:
+        assert native_type.weak_target is not None
+        return f"owner -> {self.binding(native_type.weak_target)}.read(owner, 0, polyglue.support.PolyGlueExchange.caller())"
 
     @staticmethod
     def transfer_data(value: str, words: str, offset: str | int) -> str:

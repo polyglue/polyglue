@@ -89,6 +89,7 @@ import polyglue.support.PolyGlueData;
 import polyglue.support.PolyGlueResult;
 import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
+import polyglue.support.PolyGlueWeakRef;
 import polyglue.support.ServiceRegistry;
 
 // Calls a C++ ledger from Java and lets C++ call Java implementations, with every value kind the Java bindings map.
@@ -112,6 +113,7 @@ public final class LedgerChecks {
             verifyCancellation();
             verifyStreams();
             verifyBuffers();
+            verifyWeakReferences();
             verifyImports();
             verifyReferences();
             verifyRelease();
@@ -739,6 +741,35 @@ public final class LedgerChecks {
         }
 
         throw new IllegalStateException("The call must fail");
+    }
+
+    // A weak reference never keeps its darkroom alive. C++ keeps one, a Java implementation receives and returns one, and every copy locks to null once the last owner is released.
+    private static void verifyWeakReferences() {
+        Darkroom room = Darkroom.create();
+        Darkroom keeper = Darkroom.create();
+        PolyGlueWeakRef<Darkroom> weak = Darkroom.weaken(room);
+        check(!weak.isEmpty() && live(weak), "Java weakens a darkroom that C++ implements");
+        keeper.remember(weak);
+        check(live(keeper.recall()), "C++ keeps a weak reference Java passed and returns a copy");
+        JavaRetoucher retoucher = new JavaRetoucher();
+        check("live".equals(keeper.recognize(retoucher, weak)), "A Java implementation receives and returns a weak reference");
+
+        room.release();
+        check(!live(weak) && !live(keeper.recall()), "Every weak copy locks to null once the last owner is released");
+        check(!live(retoucher.noticed()) && "gone".equals(keeper.recognize(retoucher, weak)), "A weak reference a Java implementation kept locks to null too");
+        check(status(() -> PolyGlueWeakRef.weaken(new JavaRetoucher(), owner -> null)) == PolyGlueStatus.InvalidArgument, "A Java implementation has no native owner to weaken");
+    }
+
+    // Locks a weak darkroom and releases the strong reference at once, so the check never keeps the darkroom alive.
+    private static boolean live(PolyGlueWeakRef<Darkroom> weak) {
+        Darkroom locked = weak.lock();
+
+        if (locked == null) {
+            return false;
+        }
+
+        locked.release();
+        return true;
     }
 
     private static PolyGlueStatus status(Runnable call) {

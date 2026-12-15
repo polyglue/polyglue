@@ -564,6 +564,8 @@ interface Retoucher +java {
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
     choose(photo: DataRef): Result<DataRef, string>;
     shelve(album: map<string, DataRef>): map<string, DataRef>;
+    /// Notices a darkroom without keeping it alive and answers with the same weak reference.
+    notice(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
 }
 
 /// C++ edits photos in place. Java lends the bytes of a PolyGlueData for each call, so they are never copied.
@@ -584,6 +586,12 @@ interface Darkroom +cpp {
     bundle(snapshot: Snapshot, extra: optional<DataRef>): list<DataRef>;
     choosePhoto(photo: optional<DataRef>): Result<DataRef, string>;
     albumOf(photo: DataRef): map<string, DataRef>;
+    /// Keeps a weak reference to a darkroom, which never keeps that darkroom alive.
+    remember(room: WeakRef<Darkroom>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Darkroom>;
+    /// Hands a weak darkroom to a Java retoucher and answers live while the darkroom it answers with lives, or gone.
+    recognize(retoucher: Retoucher, room: WeakRef<Darkroom>): string;
 }
 
 /// A portion of a pantry item, so Java passes the records, enums and flags of another module.

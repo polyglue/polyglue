@@ -4,10 +4,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import polyglue.example.ledger.Darkroom;
 import polyglue.example.ledger.Retoucher;
 import polyglue.example.ledger.Snapshot;
 import polyglue.support.PolyGlueData;
 import polyglue.support.PolyGlueResult;
+import polyglue.support.PolyGlueWeakRef;
 
 // A Java retoucher. It reads and brightens the photos C++ lends it, keeps the shared photos it pins or frames and prints new shared photos.
 final class JavaRetoucher implements Retoucher {
@@ -16,6 +18,7 @@ final class JavaRetoucher implements Retoucher {
     private PolyGlueData storedPinned;
     private PolyGlueData storedFramed;
     private final List<PolyGlueData> storedKept = new ArrayList<>();
+    private PolyGlueWeakRef<Darkroom> storedNoticed;
 
     PolyGlueData measured() {
         return storedMeasured;
@@ -33,6 +36,17 @@ final class JavaRetoucher implements Retoucher {
     // The shared photos C++ passed to gather and choose, which the retoucher keeps after the calls.
     List<PolyGlueData> kept() {
         return storedKept;
+    }
+
+    // The weak darkroom C++ passed to notice, which the retoucher keeps after the call without keeping the darkroom alive.
+    PolyGlueWeakRef<Darkroom> noticed() {
+        return storedNoticed;
+    }
+
+    @Override
+    public PolyGlueWeakRef<Darkroom> notice(PolyGlueWeakRef<Darkroom> room) {
+        storedNoticed = room;
+        return room;
     }
 
     @Override

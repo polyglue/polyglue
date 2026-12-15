@@ -15,6 +15,14 @@
         return {{ profile.binding(interface) }}.cast(value);
     }
 {%- endif %}
+{% if weak %}
+
+
+    /** A weak reference to a {{ interface.cpp_name }}, which never keeps it alive. Only a reference that crosses as a native provider can be weakened, so a Java implementation fails with an invalid argument error. */
+    {{ prefix }}static polyglue.support.PolyGlueWeakRef<{{ interface.cpp_name }}> weaken({{ interface.cpp_name }} value) {
+        return polyglue.support.PolyGlueWeakRef.weaken(value, owner -> {{ profile.binding(interface) }}.read(owner, 0, polyglue.support.PolyGlueExchange.caller()));
+    }
+{%- endif %}
 {%- endmacro %}
 {% set base = interface.ancestors[0] if interface.ancestors else none %}
 

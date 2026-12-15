@@ -1006,6 +1006,58 @@ String receipt = InstantPayout.cast(payout).receipt().get();
 
 C++ casts a Java instant payout passed as a payout down to an instant payout. [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) also checks a C++ instant payout and a `Donor` that inherits the synchronous `Visitor`.
 
+## Weak References
+
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter or a result of a synchronous operation, in both directions. This code comes from [examples/java](../../examples/java).
+
+📄 **IDL · Remember a Darkroom Weakly**
+
+```idl
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    remember(room: WeakRef<Darkroom>): void;
+    recall(): WeakRef<Darkroom>;
+}
+
+interface Retoucher +java {
+    notice(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+}
+```
+
+🟦 **C++ · Keep a Weak Darkroom**
+
+```cpp
+void remember(polyglue::WeakRef<Darkroom> room) override {
+    storedRemembered = std::move(room);
+}
+
+polyglue::WeakRef<Darkroom> recall() override {
+    return storedRemembered;
+}
+```
+
+☕ **Java · Hand C++ a Weak Darkroom**
+
+```java
+Darkroom room = Darkroom.create();
+Darkroom keeper = Darkroom.create();
+PolyGlueWeakRef<Darkroom> weak = Darkroom.weaken(room);
+keeper.remember(weak);
+Darkroom locked = keeper.recall().lock();
+```
+
+☕ **Java · Receive and Return a Weak Darkroom in an Implementation**
+
+```java
+@Override
+public PolyGlueWeakRef<Darkroom> notice(PolyGlueWeakRef<Darkroom> room) {
+    storedNoticed = room;
+    return room;
+}
+```
+
+Each interface that a `WeakRef` names gets a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Weakening a Java implementation fails with `PolyGlueStatus.InvalidArgument`, because it has no native owner to weaken. The object `lock()` returns is a strong reference, so the implementation stays alive until the collector frees it or you call its `release()`. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
+
 ## Errors
 
 A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `details()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
@@ -1014,6 +1066,6 @@ A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStat
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- `WeakRef`.
+- `WeakRef` as a record field, an optional value, inside a collection, a result or a stream, and in async operations.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.
