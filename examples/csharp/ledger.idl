@@ -1,4 +1,4 @@
-import rates.{Rate, Quote, Converter, RateSource, Tally};
+import rates.{Rate, Quote, Converter, RateSource, Feed, Tally};
 
 /// Whether an entry adds money or takes it away.
 enum Kind {
@@ -218,6 +218,16 @@ interface Loan : Account +cpp {
     owed(): int64;
 }
 
+/// A rate source that also quotes a spread, inheriting the rates module's source. C++ or C# implements it.
+interface SpotSource : RateSource +cpp +csharp {
+    spread(): int32;
+}
+
+/// A live feed that also counts its ticks, inheriting the rates module's feed. Only C++ implements it.
+interface LiveFeed : Feed +cpp {
+    ticks(): int32;
+}
+
 /// A cash drawer that only C++ makes. A till is a drawer that also opens.
 interface Drawer +cpp {
     static create(): Drawer;
@@ -323,6 +333,14 @@ interface Ledger +cpp {
     /// Returns a rate source with one more visit, through an instance over an interface reference.
     static relay(tally: Tally<RateSource>): Tally<RateSource>;
     static ask(source: RateSource, pair: string): int32;
+    /// Returns a C++ spot source.
+    static spotSource(): SpotSource;
+    /// Returns the spread of a source that is a spot source, or -1 for any other source.
+    static spreadOf(source: RateSource): int32;
+    /// Returns the same source.
+    static resend(source: RateSource): RateSource;
+    /// Returns a C++ live feed as a rates feed.
+    static feed(): Feed;
     holder(): string;
     add(entry: Entry): int32;
     total(): Amount;

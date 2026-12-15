@@ -17,25 +17,22 @@ internal sealed unsafe class {{ interface.cpp_name }}Service : PolyGlueService<{
     internal override void Set({{ interface.cpp_name }} implementation)
     {
         PolyGlueNative.EnsureReady();
-{% for holder in [interface] + profile.derived(plan, interface) %}
 
         // A reference that already reaches native code is stored as it is.
-        if (implementation is {{ profile.holder(holder) }} held{{ loop.index }})
+        if (implementation is PolyGlueHeld held)
         {
-            PolyGlueException.Check(PolyGlueNative.ServicePut{{ name }}(held{{ loop.index }}.Owner.Token));
+            PolyGlueException.Check(PolyGlueNative.ServicePut{{ name }}(held.Owner.Token));
             return;
         }
-{% endfor %}
-{% for derived in profile.derived(plan, interface) if profile.provided(derived) %}
 
-        // An implementation of a derived interface is stored as that interface, so a caller of the slot can cast it down.
-        if (implementation is {{ derived.cpp_name }} derived{{ loop.index }})
+        // An implementation of a derived interface, of any module, is stored as that interface, so a caller of the slot can cast it down.
+        using var derived = PolyGlueDescendants.Bind("{{ interface.identity }}", implementation);
+
+        if (derived is not null)
         {
-            using var owner = {{ derived.cpp_name }}Binding.Bind(derived{{ loop.index }});
-            PolyGlueException.Check(PolyGlueNative.ServicePut{{ name }}(owner.Token));
+            PolyGlueException.Check(PolyGlueNative.ServicePut{{ name }}(derived.Token));
             return;
         }
-{% endfor %}
 
         PolyGlueException.Check(PolyGlueNative.ServiceSet{{ name }}(PolyGlueProvider.Allocate(implementation, {{ interface.cpp_name }}Dispatcher.Instance)));
     }

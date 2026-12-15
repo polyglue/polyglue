@@ -30,7 +30,11 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     assert "csharp/LedgerProxy.cs" not in files
     assert (tmp_path / "support/csharp/runtime/ServiceRegistry.cs").is_file() and (tmp_path / "support/csharp/csharp-bridge.cpp").is_file()
     assert not (tmp_path / "support/dart").exists()
-    assert "namespace Books;" in ledger and "public sealed class Ledger : global::System.IDisposable" in ledger
+    assert "namespace Books;" in ledger and "public class Ledger : global::System.IDisposable, global::PolyGlue.PolyGlueHeld" in ledger
+    # A derived interface registers under every base when the assembly loads, even a base of the imported rates module, so a reference received or bound as that base becomes the most derived interface.
+    services = (tmp_path / "csharp/PolyGlueServices.cs").read_text(encoding="utf-8")
+    assert 'PolyGlueDescendants.Register("rates.RateSource", new PolyGlueDescendant(1, static owner => PolyGlueNative.SupportsLedgerSpotSource(owner.Token) == (uint)PolyGlueStatus.Ok ? new SpotSourceProxy(owner) : null,' in services
+    assert "static value => value is SpotSource derived ? SpotSourceBinding.BindAs(derived) : null));" in services
     assert "public static Ledger Create(string owner) => LedgerBinding.Create(owner);" in ledger
     assert "public interface Accountant : global::PolyGlue.PolyGlueImplementable" in accountant and "void OnEntry(Entry entry);" in accountant
     ticker = (tmp_path / "csharp/Ticker.cs").read_text(encoding="utf-8")

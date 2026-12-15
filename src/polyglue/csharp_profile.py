@@ -703,9 +703,3 @@ class CsharpProfile:
     @staticmethod
     def declaring(interface: NativeInterface, operation: NativeOperation) -> NativeInterface:
         return next(owner for owner in (interface, *interface.ancestors) if operation in owner.operations)
-
-    # The interfaces of the module that derive from an interface, deepest first, so a received reference becomes the most derived type its provider advertises and a C# object binds as the most derived interface it implements.
-    @staticmethod
-    def derived(plan: NativePlan, interface: NativeInterface) -> list[NativeInterface]:
-        derived = [other for other in plan.interfaces if any(ancestor.c_name == interface.c_name for ancestor in other.ancestors)]
-        return sorted(derived, key=lambda other: (-len(other.ancestors), other.cpp_name))

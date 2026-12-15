@@ -7,8 +7,8 @@ using {{ imported }};
 
 namespace {{ profile.namespace }};
 
-// Registers the service slot of each generated interface of this module, and declares the C# implementations the IDL names, before any code of the assembly runs. Native code can then create one on its first call.
-internal static class PolyGlueServices
+// Registers the service slot of each generated interface of this module, its derived interfaces under every base they inherit, even one another module declares, and the C# implementations the IDL names, before any code of the assembly runs. Native code can then create one on its first call.
+internal static unsafe class PolyGlueServices
 {
 #pragma warning disable CA2255 // A generated module initializer is the only place that runs before the first call from any language.
     [global::System.Runtime.CompilerServices.ModuleInitializer]
@@ -16,6 +16,11 @@ internal static class PolyGlueServices
     {
 {% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
         PolyGlueSlot<{{ interface.cpp_name }}>.Service = {{ interface.cpp_name }}Service.Instance;
+{% endfor %}
+{% for interface in plan.interfaces if interface.ancestors %}
+{% for ancestor in interface.ancestors %}
+        PolyGlueDescendants.Register("{{ ancestor.identity }}", new PolyGlueDescendant({{ interface.ancestors | length }}, static owner => PolyGlueNative.Supports{{ profile.pascal(interface.c_name) }}(owner.Token) == (uint)PolyGlueStatus.Ok ? new {{ profile.holder(interface) }}(owner) : null, static value => {% if profile.provided(interface) %}value is {{ interface.cpp_name }} derived ? {{ interface.cpp_name }}Binding.BindAs(derived) : null{% else %}null{% endif %}));
+{% endfor %}
 {% endfor %}
 {% for interface in plan.interfaces if interface.implementation %}
         PolyGlueCreators.Declare("{{ interface.identity }}", "{{ interface.implementation }}", static () => ServiceRegistry.Set<{{ interface.cpp_name }}>(new global::{{ interface.implementation }}()));

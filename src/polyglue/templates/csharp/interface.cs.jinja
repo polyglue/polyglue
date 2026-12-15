@@ -38,16 +38,15 @@ using {{ imported }};
 {% else %}
 {% set base = interface.ancestors[0] if interface.ancestors else none %}
 {% set inherits = base is not none and not profile.provided(base) %}
-{% set sealed = "" if profile.derived(plan, interface) else "sealed " %}
-// Implemented only in other languages, so C# calls it through this class and never implements it. Disposing it releases the native reference.
+// Implemented only in other languages, so C# calls it through this class and never implements it. Disposing it releases the native reference. It is not sealed, because a module that imports this one may derive from it, and its constructor is internal, so only generated code creates it.
 {% if inherits %}
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public {{ sealed }}class {{ interface.cpp_name }} : {{ base.cpp_name }}
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public class {{ interface.cpp_name }} : {{ base.cpp_name }}
 {
     internal {{ interface.cpp_name }}(global::PolyGlue.PolyGlueOwner owner) : base(owner)
     {
     }
 {% else %}
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public {{ sealed }}class {{ interface.cpp_name }} : {% if base is not none %}{{ base.cpp_name }}, {% endif %}global::System.IDisposable
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public class {{ interface.cpp_name }} : {% if base is not none %}{{ base.cpp_name }}, {% endif %}global::System.IDisposable, global::PolyGlue.PolyGlueHeld
 {
     private readonly global::PolyGlue.PolyGlueOwner storedOwner;
 
@@ -57,6 +56,8 @@ using {{ imported }};
     }
 
     internal global::PolyGlue.PolyGlueOwner Owner => storedOwner;
+
+    global::PolyGlue.PolyGlueOwner global::PolyGlue.PolyGlueHeld.Owner => storedOwner;
 {% endif %}
 {% for operation in interface.statics %}
 

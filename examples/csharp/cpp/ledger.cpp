@@ -17,8 +17,10 @@
 #include "cpp-accounts.hpp"
 #include "cpp-bank.hpp"
 #include "cpp-ledger.hpp"
+#include "cpp-live-feed.hpp"
 #include "cpp-scanner.hpp"
 #include "cpp-scheduler.hpp"
+#include "cpp-spot-source.hpp"
 #include "cpp-ticker.hpp"
 
 std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string holder) {
@@ -423,6 +425,24 @@ std::vector<app::rates::Quote> app::ledger::Ledger::quotes(std::vector<app::rate
 // Asks a source of the rates module, which C# implements, for a rate.
 int32_t app::ledger::Ledger::ask(std::shared_ptr<app::rates::RateSource> source, std::string pair) {
     return source->current(std::move(pair)).basis;
+}
+
+std::shared_ptr<app::ledger::SpotSource> app::ledger::Ledger::spotSource() {
+    return std::make_shared<CppSpotSource>();
+}
+
+// A source of the rates module casts to the spot source of this module only when its provider advertises it.
+int32_t app::ledger::Ledger::spreadOf(std::shared_ptr<app::rates::RateSource> source) {
+    const auto spotSource = SpotSource::cast(source);
+    return spotSource ? spotSource->spread() : -1;
+}
+
+std::shared_ptr<app::rates::RateSource> app::ledger::Ledger::resend(std::shared_ptr<app::rates::RateSource> source) {
+    return source;
+}
+
+std::shared_ptr<app::rates::Feed> app::ledger::Ledger::feed() {
+    return std::make_shared<CppLiveFeed>();
 }
 
 // Tells every observer of the clock slot, in any language, that the clock changed.

@@ -635,6 +635,48 @@ var basis = Ledger.Ask(new CSharpRateSource(), "USD/BRL");
 
 The generated files of `ledger` import the `rates` namespace for you. Your own files add `using Forex;`, the namespace the [rates module](../../examples/csharp/rates/module.yaml) sets. Two modules cannot share a namespace, and a module cannot declare a type with the name of a type it imports. The generator reports `CSHARP_NAME_COLLISION` for both.
 
+### Inherit an Interface of Another Module
+
+📄 **IDL · Describe a Spot Source That Inherits the Rates Source**
+
+```idl
+import rates.{Rate, RateSource};
+
+interface SpotSource : RateSource +cpp +csharp {
+    spread(): int32;
+}
+```
+
+🟪 **C# · Implement a Spot Source**
+
+```csharp
+public sealed class CSharpSpotSource : SpotSource
+{
+    public Rate Current(string pair)
+    {
+        return new Rate(pair, 5300, Quote.Spot);
+    }
+
+    public int Spread()
+    {
+        return 3;
+    }
+}
+```
+
+🟪 **C# · Store the Spot Source as the Rates Source**
+
+```csharp
+ServiceRegistry.Set<RateSource>(new CSharpSpotSource());
+
+if (ServiceRegistry.Get<RateSource>() is SpotSource spotSource)
+{
+    Console.WriteLine(spotSource.Spread());
+}
+```
+
+Every module registers its derived interfaces when the assembly loads, under each base they inherit, even a base of another module. So a reference the rates module returns or stores is already the ledger's `SpotSource` when its provider offers it, and a C# `SpotSource` passed or stored as a `RateSource` keeps its spread. [Program.cs](../../examples/csharp/app/Program.cs) checks a C++ and a C# `SpotSource` and a C++ `LiveFeed` that inherits the rates `Feed`.
+
 ## Errors
 
 A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, such as `PolyGlueStatus.InvalidArgument`, and its message includes the details native code reported.
@@ -649,6 +691,6 @@ The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, 
 
 - Interface references inside the values of async operations. An async operation takes and returns an interface reference only directly.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- Inheriting an interface with async operations or an interface of another module, and an operation that overloads an inherited one.
+- Inheriting an interface with async operations, and an operation that overloads an inherited one.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

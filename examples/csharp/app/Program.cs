@@ -488,6 +488,16 @@ public static class Program
         Expect.True(Ledger.Ask(new CSharpRateSource(), "USD/BRL") == 5400, "C++ calls a C# implementation of an imported interface");
         TallyRateSource relayed = Ledger.Relay(new TallyRateSource(new CSharpRateSource(), 1));
         Expect.True(relayed.Visits == 2 && relayed.Value.Current("EUR/BRL").Basis == 5400, "An instance over an interface reference carries a C# rate source through C++");
+
+        var spotSource = Ledger.SpotSource();
+        Expect.True(spotSource.Spread() == 7 && Ledger.SpreadOf(spotSource) == 7, "A C++ spot source of the ledger crosses as the rates source and keeps its spread");
+        Expect.True(Ledger.SpreadOf(new CSharpSpotSource()) == 3 && Ledger.SpreadOf(new CSharpRateSource()) == -1, "A C# spot source keeps its spread when it crosses as the rates source, and a plain source has none");
+        Expect.True(Ledger.Resend(spotSource) is SpotSource { } resent && resent.Spread() == 7 && Ledger.Resend(new CSharpRateSource()) is not SpotSource, "A source returned as the rates base is the ledger's spot source only when it is one");
+        ServiceRegistry.Set<RateSource>(new CSharpSpotSource());
+        Expect.True(ServiceRegistry.Get<RateSource>() is SpotSource { } stored && stored.Spread() == 3 && Ledger.SpreadOf(ServiceRegistry.Get<RateSource>()) == 3, "A C# spot source stored in the rates slot keeps its spread");
+        ServiceRegistry.Clear<RateSource>();
+        var feed = Ledger.Feed();
+        Expect.True(feed.Latency() == 90 && feed is LiveFeed { } live && live.Ticks() == 220, "A C++ live feed received as the rates feed is the ledger's live feed");
     }
 
     private static void VerifyServices()
