@@ -10,6 +10,7 @@ CI runs every row on each push. To repeat a row on your machine, run the command
 | --- | --- | --- | --- |
 | Flutter on Android | Kotlin | [examples/flutter/audio](../examples/flutter/audio) | `flutter.yml`, Android, Tests |
 | Flutter on iOS and macOS | Swift | [examples/flutter/audio](../examples/flutter/audio) | `flutter.yml`, iOS and macOS, Tests |
+| Flutter Web in Chromium | C++ compiled to WASM, and C++ calling Dart back | [examples/flutter/journal](../examples/flutter/journal) | `flutter.yml`, Web, Tests |
 | Dart | C++ | [examples/greetings](../examples/greetings) | `dart.yml`, Direct calls |
 | C++ | Dart (provider and callback) | [examples/courier](../examples/courier) | `dart.yml`, Async providers and callbacks |
 | Kotlin on the JVM | C++ | [examples/jvm](../examples/jvm) | `kotlin.yml`, Desktop JVM |
@@ -35,4 +36,4 @@ A caller holds a reference to an interface, not to the language behind it. These
 
 ## What is not covered yet
 
-- Flutter Web and the browser variant of the three-layer sample wait for the Dart Web implementation.
+- The browser variant of the three-layer sample is not built yet.

@@ -1,0 +1,17 @@
+name: polyglue_flutter_journal
+publish_to: none
+version: 0.0.1+1
+environment:
+  sdk: ">=3.14.0 <4.0.0"
+# The check builds the app in build/flutter-journal-web/app, next to the Dart Web journal sample whose generated packages and checks it uses.
+dependencies:
+  atlas:
+    path: ../../../examples/dart/web/atlas/generated/dart/dart
+  flutter:
+    sdk: flutter
+  journal:
+    path: ../../../examples/dart/web/generated/dart/dart
+  polyglue_dart_web_example:
+    path: ../../../examples/dart/web/app
+dev_dependencies:
+  flutter_lints: ^6.0.0

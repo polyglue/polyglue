@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+
+example=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+repo=$(CDPATH='' cd -- "$example/../../.." && pwd -P)
+# The app's pubspec reaches the generated packages through relative paths, so the build folder is fixed.
+work="$repo/build/flutter-journal-web"
+mkdir -p "$work"
+
+cd "$repo"
+for module in atlas journal; do
+    uv run --locked polyglue generate --target wasm --config examples/dart/web/polyglue.yaml --module "$module" --output "$work/wasm-$module"
+    uv run --locked polyglue generate --target cpp --config examples/dart/web/polyglue.yaml --module "$module" --output "$work/cpp-$module"
+done
+uv run --locked polyglue generate --target dart --config examples/dart/web/polyglue.yaml
+emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/wasm-journal" -DPOLYGLUE_CPP_BUNDLE="$work/cpp-journal" -DPOLYGLUE_ATLAS_WASM_BUNDLE="$work/wasm-atlas" -DPOLYGLUE_ATLAS_CPP_BUNDLE="$work/cpp-atlas" -DPOLYGLUE_JOURNAL_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build "$work/native" --parallel
+
+if [ ! -d "$work/app/web" ]; then
+    flutter create --platforms=web --empty --no-pub --project-name polyglue_flutter_journal "$work/app"
+fi
+
+cp "$example/pubspec.yaml" "$example/pubspec.lock" "$work/app/"
+cp "$example/lib/main.dart" "$work/app/lib/"
+cd "$work/app"
+flutter pub get --enforce-lockfile
+flutter analyze
+# CanvasKit is served from the app folder, so the browser check needs no network.
+flutter build web --release --no-web-resources-cdn
+
+# PolyGlue.load finds the app binary, its loader, the JavaScript module of every module and their support next to the page.
+site="$work/app/build/web"
+cp "$work/native/journal_native.wasm" "$work/native/journal_native.mjs" "$work/wasm-journal/journal.mjs" "$work/wasm-atlas/atlas.mjs" "$site/"
+mkdir -p "$site/support/wasm"
+cp "$work/wasm-journal/support/wasm/"*.mjs "$site/support/wasm/"
+cd "$repo"
+node examples/wasm/flutter-web-check.mjs "$site"

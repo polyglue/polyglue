@@ -348,9 +348,10 @@ On Dart Web, the module offers the class on its first use after `PolyGlue.load()
 
 ## Flutter
 
-Two Flutter apps run in CI on macOS, on an iOS simulator and on an Android emulator. Each one generates the bindings, builds the native library with CMake and bundles it with a Flutter build hook in `hook/build.dart`.
+Two Flutter apps run in CI on macOS, on an iOS simulator and on an Android emulator, and the login app also runs on Linux and Windows. Each one generates the bindings, builds the native library with CMake and bundles it with a Flutter build hook in `hook/build.dart`. A third app runs in Chromium on Flutter Web.
 
 - [examples/flutter/login](../../examples/flutter/login/README.md) shows a sign-in form. It calls the generated `LoginService`, and a C++ provider sends the request to an HTTP API.
+- [examples/flutter/journal](../../examples/flutter/journal/README.md) runs the Dart Web journal checks in a Flutter Web app. It calls `await PolyGlue.load()` before `runApp`, and its build folder holds the app binary and the JavaScript module of each module next to the page.
 - [examples/flutter/audio](../../examples/flutter/audio/README.md) shows a player. Dart calls the generated `AudioPlayer`. Kotlin provides it with `MediaPlayer` on Android, and Swift provides it with `AVAudioPlayer` on Apple platforms.
 
 The plugin's native library is the app binary, so the build names it after the `binary` setting, such as `libauth_native.so` on Android, and Flutter bundles it as `auth_native.framework` on iOS and macOS. The app reaches its own exports through `PolyGlue.library`, as in [main.dart](../../examples/flutter/login/lib/main.dart).

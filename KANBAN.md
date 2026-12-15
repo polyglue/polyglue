@@ -4141,7 +4141,7 @@ Only macOS and the iOS simulator run today (sections 2 and 18).
 - **Type:** ci
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** Flutter Linux and Windows jobs build and test the login example, and they passed in hosted CI on `87f4579`. The audio example has no Linux or Windows host. The Flutter Web job can now be built on Dart Web from [KB-461](#kb-461) and is not wired yet.
+- **Progress:** Flutter Linux and Windows jobs build and test the login example, and they passed in hosted CI on `87f4579`. The audio example has no Linux or Windows host. 2026-12-15: the Flutter Web job builds `examples/flutter/journal` over the Dart Web journal packages and runs its checks in Chromium. It passed locally with Flutter 3.50.1, Emscripten 7.0.1 and Chromium 159.
 
 #### Description
 

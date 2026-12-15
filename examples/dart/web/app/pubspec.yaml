@@ -1,7 +1,7 @@
 name: polyglue_dart_web_example
 publish_to: none
 environment:
-  sdk: ">=3.14.1 <4.0.0"
+  sdk: ">=3.14.0 <4.0.0"
 dependencies:
   atlas:
     path: ../atlas/generated/dart/dart
