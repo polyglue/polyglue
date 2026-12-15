@@ -104,6 +104,7 @@ from polyglue_support.services import ServiceRegistry
 from polyglue_support.status import PolyGlueStatus
 from polyglue_support.success import Success
 from polyglue_support.timestamp import PolyGlueTimestamp
+from polyglue_support.weak_ref import PolyGlueWeakRef
 from polyglue_support.words import Words
 
 
@@ -785,6 +786,11 @@ class AtelierChecks:
                 self.views: list[PolyGlueData] = []
                 self.pinned: PolyGlueData | None = None
                 self.kept: list[PolyGlueData] = []
+                self.noticed: PolyGlueWeakRef[Darkroom] | None = None
+
+            def notice(self, room: PolyGlueWeakRef[Darkroom]) -> PolyGlueWeakRef[Darkroom]:
+                self.noticed = room
+                return room
 
             def measure(self, photo: PolyGlueData) -> int:
                 self.views.append(photo)
@@ -840,6 +846,30 @@ class AtelierChecks:
 
         Check.require(Darkroom.tint(tint) == "101112:42", "A Python function writes a lent view and hands C++ a DataRef")
         Check.require(negatives[0].to_bytes() == bytes([9]), "A Python function keeps a DataRef after its call")
+
+        # A weak reference never keeps its darkroom alive. C++ keeps one, a Python implementation receives and returns one, and every copy locks to None once the last owner is released.
+        room = Darkroom.create()
+        keeper = Darkroom.create()
+        weak = Darkroom.weaken(room)
+        Check.require(not weak.is_empty and AtelierChecks.live(weak), "Python weakens a darkroom that C++ implements")
+        keeper.remember(weak)
+        Check.require(AtelierChecks.live(keeper.recall()), "C++ keeps a weak reference Python passed and returns a copy")
+        Check.require(keeper.recognize(retoucher, weak) == "live", "A Python implementation receives and returns a weak reference")
+        room.release()
+        Check.require(not AtelierChecks.live(weak) and not AtelierChecks.live(keeper.recall()), "Every weak copy locks to None once the last owner is released")
+        Check.require(retoucher.noticed is not None and not AtelierChecks.live(retoucher.noticed) and keeper.recognize(retoucher, weak) == "gone", "A weak reference a Python implementation kept locks to None too")
+        Check.fails(PolyGlueStatus.INVALID_ARGUMENT, lambda: Darkroom.weaken(retoucher), "A Python implementation has no native owner to weaken")
+
+    # Locks a weak darkroom and releases the strong reference at once, so the check never keeps the darkroom alive.
+    @staticmethod
+    def live(weak: PolyGlueWeakRef[Darkroom]) -> bool:
+        locked = weak.lock()
+
+        if locked is None:
+            return False
+
+        locked.release()
+        return True
 
     # Dates, instants, durations and uuids cross both ways exactly, including the edges of their ranges, and values Python cannot hold fail instead of being rounded.
     @staticmethod

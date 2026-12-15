@@ -41,6 +41,7 @@ return {{ profile.decode(operation.result, "0") }}
 {% macro signature(operation, receiver, implemented=false) %}{{ "async def " if operation.async_contract else "def " }}{{ operation.cpp_name }}({% if receiver %}self{% if operation.arguments %}, {% endif %}{% endif %}{% for argument in operation.arguments %}{{ argument.cpp_name }}: {{ profile.type_hint(argument.type) }}{% if not loop.last %}, {% endif %}{% endfor %}) -> {{ profile.implementation_hint(operation.result) if implemented else profile.type_hint(operation.result) }}{% endmacro %}
 {% set provides = profile.provides(plan) %}
 {% set hinted = profile.hint_modules(plan) %}
+{% set weak_targets = plan.weak_targets %}
 {% if provides %}
 import abc
 {% endif %}
@@ -108,6 +109,9 @@ from polyglue_support import success as polyglue_success
 {% endif %}
 {% if "timestamp" in hinted %}
 from polyglue_support import timestamp as polyglue_timestamp
+{% endif %}
+{% if "weak" in hinted %}
+from polyglue_support import weak_ref as polyglue_weak_ref
 {% endif %}
 from polyglue_support import words as polyglue_words
 {% for package, alias in profile.imported_packages() %}
@@ -399,6 +403,13 @@ def polyglue_transfer_{{ interface.c_name }}(value: object, exchange: polyglue_e
     {{ signature(operation, false) }}:
 {{ call(operation, false) | indent(8, first=true) }}
 {% endfor %}
+{% if interface.c_name in weak_targets %}
+
+    # A weak reference to a {{ interface.cpp_name }}, which never keeps it alive. Only a reference that crosses as a native provider can be weakened, so a Python implementation fails with INVALID_ARGUMENT.
+    @staticmethod
+    def weaken(value: "{{ interface.cpp_name }}") -> "polyglue_weak_ref.PolyGlueWeakRef[{{ interface.cpp_name }}]":
+        return polyglue_weak_ref.PolyGlueWeakRef.weaken(value, lambda owner: polyglue_receive_{{ interface.c_name }}(owner, True))
+{% endif %}
 {% if implementable and not interface.callback %}
 
     # Binds an implementation as {{ interface.cpp_name }}. Each derived interface has its own, so an implementation crosses as the most derived interface it implements.

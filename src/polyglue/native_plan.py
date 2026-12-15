@@ -112,6 +112,11 @@ class NativePlan:
         inner = (native_type.optional_payload, native_type.record_element, native_type.list_element, native_type.array_element, native_type.set_key, native_type.map_value, *native_type.result_arguments)
         return (native_type, *(item for child in inner if child is not None for item in NativePlan.nested(child)))
 
+    # The interfaces that a WeakRef parameter or result names, which each get the function that weakens them.
+    @property
+    def weak_targets(self) -> set[str]:
+        return {target.interface for operation in self.operations for native_type in (operation.result, *(argument.type for argument in operation.arguments)) if (target := native_type.weak_target) is not None}
+
     @property
     def has_async(self) -> bool:
         return any(interface.has_async for interface in self.interfaces) or any(operation.async_prefix for operation in self.operations)

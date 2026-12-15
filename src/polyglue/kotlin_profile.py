@@ -112,7 +112,7 @@ class KotlinProfile:
         composites = self.merge(plan, self.imports)
         files = {f"{module_file_stem(plan.module)}-kotlin.cpp": jni_template.render(plan=composites, profile=self).encode("utf-8")}
         members = plan.enum_member_names
-        weak_targets = self.weak_targets(plan)
+        weak_targets = plan.weak_targets
 
         for definition in plan.enums:
             template = environment.get_template("kotlin/flags.kt.jinja" if definition.flags else "kotlin/enum.kt.jinja")
@@ -552,11 +552,6 @@ class KotlinProfile:
             return f"polyglue.support.PolyGlueWeakRef.retained({words}, {offset}, {self.weak_opener(native_type)})"
 
         return self.decode(native_type, words, offset, references, exchange)
-
-    # The interfaces that a WeakRef of this module names, which each get the function that weakens them.
-    @staticmethod
-    def weak_targets(plan: NativePlan) -> set[str]:
-        return {target.interface for operation in plan.operations for native_type in (operation.result, *(argument.type for argument in operation.arguments)) if (target := native_type.weak_target) is not None}
 
     # Locking a weak reference adopts the new owner token as the interface it names.
     def weak_opener(self, native_type: NativeType) -> str:

@@ -6,6 +6,7 @@
 #include <map>
 #include <optional>
 #include <polyglue/data-ref.hpp>
+#include <polyglue/weak-ref.hpp>
 #include <span>
 #include <string>
 #include <utility>
@@ -69,8 +70,22 @@ class CppDarkroom final : public Darkroom {
         return polyglue::Result<polyglue::DataRef, std::string>::success(std::move(*photo));
     }
 
+    void remember(polyglue::WeakRef<Darkroom> room) override {
+        storedRemembered = std::move(room);
+    }
+
+    polyglue::WeakRef<Darkroom> recall() override {
+        return storedRemembered;
+    }
+
+    // The Python retoucher receives the weak darkroom and answers with one, which C++ locks.
+    std::string recognize(std::shared_ptr<Retoucher> retoucher, polyglue::WeakRef<Darkroom> room) override {
+        return retoucher->notice(std::move(room)).lock() ? "live" : "gone";
+    }
+
    private:
     polyglue::DataRef storedKept;
+    polyglue::WeakRef<Darkroom> storedRemembered;
 };
 
 }  // namespace atelier

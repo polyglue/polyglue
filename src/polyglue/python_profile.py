@@ -179,13 +179,14 @@ class PythonProfile:
         modules |= {"cancellation"} if any(native_type.cancellation for native_type in nested) else set()
         modules |= {"stream"} if plan.streams else set()
         modules |= {"data"} if any(native_type.buffer for native_type in nested) else set()
+        modules |= {"weak"} if any(native_type.weak_target is not None for native_type in nested) else set()
         modules |= {"collections"} if any(interface.callback for interface in plan.interfaces) or PythonProfile.produced_streams(plan) else set()
         return modules | ({"collections"} if any(PythonProfile.collection(native_type) for native_type in nested) else set())
 
     # A type and every type it holds as an optional payload, a collection element, a key or a value.
     @staticmethod
     def nested_types(native_type: NativeType) -> list[NativeType]:
-        inner = [item for item in (native_type.optional_payload, native_type.stream_element, *native_type.result_arguments, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value) if item is not None]
+        inner = [item for item in (native_type.optional_payload, native_type.stream_element, native_type.weak_target, *native_type.result_arguments, native_type.record_element, native_type.array_element, native_type.list_element, native_type.set_key, native_type.map_value) if item is not None]
         return [native_type, *(nested for item in inner for nested in PythonProfile.nested_types(item))]
 
     @staticmethod
@@ -270,6 +271,10 @@ class PythonProfile:
         # A view borrows the storage of a PolyGlueData the caller owns for the call, and a DataRef owns shared native bytes.
         if native_type.buffer:
             return "polyglue_data.PolyGlueData"
+
+        # A weak reference names an implementation without keeping it alive, and lock() opens it as its interface while it lives.
+        if native_type.weak_target is not None:
+            return f"polyglue_weak_ref.PolyGlueWeakRef[{self.bare_hint(native_type.weak_target)}]"
 
         if native_type.interface or native_type.record or native_type.nominal:
             return self.named(native_type.interface or native_type.c_name, native_type.cpp_name)
@@ -364,6 +369,9 @@ class PythonProfile:
         if native_type.buffer:
             return f"words[{offset} : {offset} + 4] = polyglue_data.PolyGlueData.{'transfer' if mode == 'transfer' else 'lend'}({value})"
 
+        if native_type.weak_target is not None:
+            return f"words[{offset} : {offset} + 4] = polyglue_weak_ref.PolyGlueWeakRef.{'transfer' if mode == 'transfer' else 'lend'}({value})"
+
         if native_type.record and PythonProfile.exchanges(native_type):
             transfer = {"lend": "False", "transfer": "True"}.get(mode, "transfer")
             return f"{self.named(native_type.c_name, f'polyglue_write_{native_type.c_name}')}({value}, words, values, {offset}, exchange, {transfer})"
@@ -439,6 +447,11 @@ class PythonProfile:
         # A record codec decides at run time through its owned argument.
         if native_type.data_ref:
             return f"(polyglue_data.PolyGlueData(polyglue_token(words, {offset}), True) if {owned} else polyglue_data.PolyGlueData.retained(polyglue_token(words, {offset})))"
+
+        # A weak ticket a native result transfers is adopted, and one a native caller lends a Python implementation is retained so the implementation may keep it.
+        if native_type.weak_target is not None:
+            opener = f"lambda owner: {self.named(native_type.weak_target.interface, f'polyglue_receive_{native_type.weak_target.interface}')}(owner, True)"
+            return f"polyglue_weak_ref.PolyGlueWeakRef(polyglue_token(words, {offset}), True, {opener})" if owned is True else f"polyglue_weak_ref.PolyGlueWeakRef.retained(polyglue_token(words, {offset}), {opener})"
 
         # A view names a loan the runtime revokes when the call returns, so a Python implementation borrows it and any later use fails as a stale handle.
         if native_type.buffer:

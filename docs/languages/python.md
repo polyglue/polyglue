@@ -1004,11 +1004,61 @@ class PythonCourier(Courier):
         return [shelf.tool]
 ```
 
+## Weak References
+
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef[T]`, and `lock()` returns the implementation while some owner still holds it, or `None` after the last owner has gone. A weak reference crosses as a parameter or a result of a synchronous operation, in both directions. This code comes from [examples/python](../../examples/python).
+
+📄 **IDL · Remember a Darkroom Weakly**
+
+```idl
+interface Darkroom +cpp {
+    static create(): Darkroom;
+    remember(room: WeakRef<Darkroom>): void;
+    recall(): WeakRef<Darkroom>;
+}
+
+interface Retoucher +python {
+    notice(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+}
+```
+
+🟦 **C++ · Keep a Weak Darkroom**
+
+```cpp
+void remember(polyglue::WeakRef<Darkroom> room) override {
+    storedRemembered = std::move(room);
+}
+
+polyglue::WeakRef<Darkroom> recall() override {
+    return storedRemembered;
+}
+```
+
+🐍 **Python · Hand C++ a Weak Darkroom**
+
+```python
+room = Darkroom.create()
+keeper = Darkroom.create()
+weak = Darkroom.weaken(room)
+keeper.remember(weak)
+locked = keeper.recall().lock()
+```
+
+🐍 **Python · Receive and Return a Weak Darkroom in an Implementation**
+
+```python
+def notice(self, room: PolyGlueWeakRef[Darkroom]) -> PolyGlueWeakRef[Darkroom]:
+    self.noticed = room
+    return room
+```
+
+Each interface that a `WeakRef` names gets a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Weakening a Python implementation fails with `PolyGlueStatus.INVALID_ARGUMENT`, because it has no native owner to weaken. The object `lock()` returns is a strong reference, so the implementation stays alive until Python frees it or you call its `release()`. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
+
 ## Not available yet
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Weak references.
+- Weak references as record fields, optional values, inside collections, results or streams, and in async operations.
 
 ## Next steps
 

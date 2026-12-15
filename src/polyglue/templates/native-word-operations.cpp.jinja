@@ -94,6 +94,16 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name or ("provide_" ~ operation.
     const auto submitted = submit(resultCookie, value);
     const auto released = polyglue_data_release(value);
     return submitted != ::polyglue::Status::Ok ? submitted : released;
+{% elif operation.result.weak_target %}
+    // The managed implementation transferred a weak ticket, and the caller retains what it keeps during submit. An empty ticket names nothing to release.
+    const auto submitted = submit(resultCookie, value);
+
+    if (polyglue_provider_is_empty(value)) {
+        return submitted;
+    }
+
+    const auto released = polyglue_weak_release(value);
+    return submitted != ::polyglue::Status::Ok ? submitted : released;
 {% elif operation.result.captures_providers or operation.result.captures_buffers %}
 
     // The managed implementation transferred owner tokens for the references and shared bytes in its result, and the caller retains what it keeps during submit.

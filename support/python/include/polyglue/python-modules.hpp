@@ -9,6 +9,7 @@
 #include <polyglue/python-job.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-streams.hpp>
+#include <polyglue/python-weak.hpp>
 #include <utility>
 #include <vector>
 
@@ -42,7 +43,7 @@ class Modules {
     }
 
    private:
-    // The functions of the support runtime: cancellation sources and tokens, shared buffers, the jobs of async operations Python implements and stream subscriptions.
+    // The functions of the support runtime: cancellation sources and tokens, shared buffers, the jobs of async operations Python implements, stream subscriptions and weak references.
     static inline PyMethodDef methods[] = {
         {"cancel_source_create", Cancellation::sourceCreate, METH_NOARGS, nullptr},
         {"cancel_source_token", Cancellation::sourceToken, METH_O, nullptr},
@@ -72,6 +73,10 @@ class Modules {
         {"stream_create", Streams::create, METH_NOARGS, nullptr},
         {"stream_producer_watch", Streams::producerWatch, METH_VARARGS, nullptr},
         {"stream_end", Streams::end, METH_VARARGS, nullptr},
+        {"weak_weaken", Weak::weaken, METH_O, nullptr},
+        {"weak_upgrade", Weak::upgrade, METH_O, nullptr},
+        {"weak_retain", Weak::retain, METH_O, nullptr},
+        {"weak_release", Weak::release, METH_O, nullptr},
         {nullptr, nullptr, 0, nullptr},
     };
 

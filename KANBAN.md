@@ -6076,6 +6076,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Python passes `WeakRef<T>` as `PolyGlueWeakRef[T]` in parameters and results of synchronous operations in both directions, with a static `weaken()` on each weak target, checked by `Darkroom.remember`, `Darkroom.recall` and `Darkroom.recognize` with a Python retoucher in `examples/python`, including expiry after `release()` and the refused weakening of a Python implementation. Record fields and optional values remain.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `GripBoard` and `GripTiers` in `examples/python`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
 - **Progress:** 2026-12-15: Python async operations pass interfaces inside lists, records and optionals in both directions, checked by `Gallery.rack` and a Python `Courier.stock` that C++ awaits in `examples/python`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.

@@ -48,7 +48,7 @@ from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
 # The targets that pass a WeakRef through synchronous operations, directly, inside an optional and as a record field.
-WEAK_TARGETS = {"c", "cpp", "java", "kotlin", "objc", "swift"}
+WEAK_TARGETS = {"c", "cpp", "java", "kotlin", "objc", "python", "swift"}
 # The targets whose weak references also cross as record fields and optional values.
 WEAK_FIELD_TARGETS = {"c", "cpp", "objc", "swift"}
 # The targets whose async operations take and return callbacks, directly, as optional values and inside values. The start retains them until execution ends like the references it passes.
@@ -872,7 +872,7 @@ def lower_interface(
         weak = [weak_position(item, method.metadata.span) for item in (result, *(argument.type for argument in arguments))]
 
         if any(weak) and (target not in WEAK_TARGETS or method.asynchronous):
-            raise unsupported("WeakRef currently crosses synchronous operations on the C, C++, Java, Kotlin, Objective-C or Swift target", method.metadata.span)
+            raise unsupported("WeakRef currently crosses synchronous operations on the C, C++, Java, Kotlin, Objective-C, Python or Swift target", method.metadata.span)
 
         if target not in WEAK_FIELD_TARGETS and any(item.optional_payload is not None and item.optional_payload.weak_target is not None for item in (result, *(argument.type for argument in arguments))):
             raise unsupported("WeakRef currently crosses record fields and optional values on the C, C++, Objective-C or Swift target", method.metadata.span)
