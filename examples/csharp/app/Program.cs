@@ -33,6 +33,7 @@ public static class Program
         VerifyImports();
         VerifyCallbacks();
         VerifyBuffers();
+        VerifyWeakReferences();
         await VerifyStreams();
         CameraChecks.Verify();
         Console.WriteLine("C# ledger checks passed");
@@ -564,6 +565,63 @@ public static class Program
         var album = scanner.AlbumOf(PolyGlueData.Copy([4]));
         Expect.True(album.Count == 1 && album["receipt"].ToArray().SequenceEqual((byte[])[4]), "A C# caller receives a DataRef inside a map");
         Expect.True(scanner.Pick(bundled, 1).Value.ToArray().SequenceEqual((byte[])[3]) && scanner.Pick(bundled, 5) == PolyGlueResult<PolyGlueData, Refusal>.Failure(Refusal.Overdrawn), "Shared bytes cross C++ in a list and return in a Result");
+    }
+
+    // A weak reference never keeps its scanner alive. C++ keeps one, a C# implementation receives and returns one, directly and inside a record and an optional, and every copy locks to null once the last owner is disposed.
+    private static void VerifyWeakReferences()
+    {
+        var scanner = Scanner.Create();
+        var keeper = Scanner.Create();
+        var weak = Scanner.Weaken(scanner);
+        Expect.True(!weak.IsEmpty && Live(weak), "C# weakens a scanner that C++ implements");
+        keeper.Remember(weak);
+        Expect.True(Live(keeper.Recall()), "C++ keeps a weak reference C# passed and returns a copy");
+        var spotter = new CSharpSpotter();
+        Expect.True(keeper.Recognize(spotter, weak) == "live", "A C# implementation receives and returns a weak reference");
+
+        var other = Scanner.Create();
+        scanner.Keep(PolyGlueData.Copy([1]));
+        other.Keep(PolyGlueData.Copy([2]));
+        var backup = Scanner.Weaken(other);
+        var sighted = keeper.Resight(new Sighting("door", weak, backup));
+        Expect.True(sighted.Name == "door!" && KeptBy(sighted.Target) == 1 && sighted.Backup is not null && KeptBy(sighted.Backup) == 2, "A weak reference crosses inside a record and an optional");
+        Expect.True(keeper.Resight(new Sighting("gate", weak, null)).Backup is null, "An absent optional weak reference crosses as null");
+        var relayed = keeper.RelaySighting(spotter, new Sighting("hall", weak, backup));
+        Expect.True(relayed.Name == "hall redirected" && KeptBy(relayed.Target) == 2 && relayed.Backup is not null && KeptBy(relayed.Backup) == 1, "A C# implementation receives and returns weak references inside values");
+
+        other.Dispose();
+        scanner.Dispose();
+        Expect.True(!Live(weak) && !Live(keeper.Recall()) && !Live(sighted.Target) && !Live(relayed.Target), "Every weak copy locks to null once the last owner is disposed");
+        Expect.True(spotter.Noticed is not null && !Live(spotter.Noticed) && keeper.Recognize(spotter, weak) == "gone", "A weak reference a C# implementation kept locks to null too");
+    }
+
+    // Locks a weak scanner and reads the first byte of the receipt it keeps, which tells the scanners apart, disposing the strong reference at once.
+    private static int KeptBy(PolyGlueWeakRef<Scanner> weak)
+    {
+        var locked = weak.Lock();
+
+        if (locked is null)
+        {
+            return -1;
+        }
+
+        var first = locked.Kept().ToArray()[0];
+        locked.Dispose();
+        return first;
+    }
+
+    // Locks a weak scanner and disposes the strong reference at once, so the check never keeps the scanner alive.
+    private static bool Live(PolyGlueWeakRef<Scanner> weak)
+    {
+        var locked = weak.Lock();
+
+        if (locked is null)
+        {
+            return false;
+        }
+
+        locked.Dispose();
+        return true;
     }
 
     private static void VerifyImports()

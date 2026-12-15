@@ -1,4 +1,14 @@
 {% from "csharp/signature.jinja" import parameters, arguments %}
+{% macro weaken(interface) -%}
+{% if interface.c_name in plan.weak_targets %}
+    // A weak reference to a {{ interface.cpp_name }}, which never keeps it alive. Only a reference that crosses as a native provider can be weakened, so a C# implementation fails with InvalidArgument.
+    public static unsafe global::PolyGlue.PolyGlueWeakRef<{{ interface.cpp_name }}> Weaken({{ interface.cpp_name }} value)
+    {
+        return global::PolyGlue.PolyGlueWeakRef<{{ interface.cpp_name }}>.Weaken(value, static (owner, at) => {{ interface.cpp_name }}Binding.Adopt(owner, at));
+    }
+
+{% endif %}
+{%- endmacro %}
 #nullable enable
 
 {% if profile.imported_namespaces %}
@@ -24,7 +34,7 @@ using {{ imported }};
 {% elif profile.provided(interface) %}
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public interface {{ interface.cpp_name }} : {{ interface.ancestors[0].cpp_name if interface.ancestors else "global::PolyGlue.PolyGlueImplementable" }}
 {
-{% for operation in interface.statics %}
+{{ weaken(interface) }}{% for operation in interface.statics %}
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{{ notes.deprecated(interface.c_name ~ "." ~ operation.c_name, "    ") }}    public static {{ profile.result_type(operation) }} {{ operation.cpp_name }}({{ parameters(profile, operation) }}) => {{ interface.cpp_name }}Binding.{{ operation.cpp_name }}({{ arguments(profile, operation) }});
 
 {% endfor %}
@@ -58,6 +68,10 @@ using {{ imported }};
     internal global::PolyGlue.PolyGlueOwner Owner => storedOwner;
 
     global::PolyGlue.PolyGlueOwner global::PolyGlue.PolyGlueHeld.Owner => storedOwner;
+{% if interface.c_name in plan.weak_targets %}
+
+{{ weaken(interface) | trim("\n") }}
+{% endif %}
 {% endif %}
 {% for operation in interface.statics %}
 

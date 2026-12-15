@@ -8,6 +8,7 @@
 #include <optional>
 #include <polyglue/data-ref.hpp>
 #include <polyglue/result.hpp>
+#include <polyglue/weak-ref.hpp>
 #include <span>
 #include <string>
 #include <utility>
@@ -71,8 +72,33 @@ class CppScanner final : public Scanner {
         return {{"receipt", std::move(receipt)}};
     }
 
+    void remember(polyglue::WeakRef<Scanner> scanner) override {
+        storedRemembered = std::move(scanner);
+    }
+
+    polyglue::WeakRef<Scanner> recall() override {
+        return storedRemembered;
+    }
+
+    // The C# spotter receives the weak scanner and answers with one, which C++ locks.
+    std::string recognize(std::shared_ptr<Spotter> spotter, polyglue::WeakRef<Scanner> scanner) override {
+        return spotter->notice(std::move(scanner)).lock() ? "live" : "gone";
+    }
+
+    Sighting resight(Sighting sighting) override {
+        sighting.name += "!";
+        return sighting;
+    }
+
+    // The spotter picks one scanner of the sighting and redirects the sighting to it, so weak references cross into C# and back.
+    Sighting relaySighting(std::shared_ptr<Spotter> spotter, Sighting sighting) override {
+        auto picked = spotter->pickSighted(sighting);
+        return spotter->redirect(std::move(picked), std::move(sighting));
+    }
+
    private:
     polyglue::DataRef storedKept;
+    polyglue::WeakRef<Scanner> storedRemembered;
 };
 
 }  // namespace app::ledger

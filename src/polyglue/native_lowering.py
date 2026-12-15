@@ -48,8 +48,8 @@ from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
 # The targets that pass a WeakRef through synchronous operations, directly, inside an optional and as a record field.
-WEAK_TARGETS = {"c", "cpp", "java", "kotlin", "objc", "python", "swift"}
-WEAK_UNSUPPORTED = "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, Java, Kotlin, Objective-C, Python or Swift target"
+WEAK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift"}
+WEAK_UNSUPPORTED = "WeakRef currently crosses synchronous operations, record fields and optional values on the C, C++, C#, Java, Kotlin, Objective-C, Python or Swift target"
 # The targets whose async operations take and return callbacks, directly, as optional values and inside values. The start retains them until execution ends like the references it passes.
 ASYNC_CALLBACK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # These targets accept an overload only with an explicit target name on it.

@@ -1038,6 +1038,79 @@ var tinted = Scanner.Tint((receipt, stamp) =>
 });
 ```
 
+## Weak References
+
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `Lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/csharp](../../examples/csharp).
+
+📄 **IDL · Remember a Scanner Weakly**
+
+```idl
+record Sighting {
+    name: string;
+    target: WeakRef<Scanner>;
+    backup: optional<WeakRef<Scanner>>;
+}
+
+interface Spotter +csharp {
+    notice(scanner: WeakRef<Scanner>): WeakRef<Scanner>;
+    redirect(scanner: WeakRef<Scanner>, sighting: Sighting): Sighting;
+}
+
+interface Scanner +cpp {
+    static create(): Scanner;
+    remember(scanner: WeakRef<Scanner>): void;
+    recall(): WeakRef<Scanner>;
+    resight(sighting: Sighting): Sighting;
+}
+```
+
+🟦 **C++ · Keep a Weak Scanner**
+
+```cpp
+void remember(polyglue::WeakRef<Scanner> scanner) override {
+    storedRemembered = std::move(scanner);
+}
+
+polyglue::WeakRef<Scanner> recall() override {
+    return storedRemembered;
+}
+```
+
+🟪 **C# · Hand C++ a Weak Scanner**
+
+```csharp
+var scanner = Scanner.Create();
+var keeper = Scanner.Create();
+var weak = Scanner.Weaken(scanner);
+keeper.Remember(weak);
+var sighted = keeper.Resight(new Sighting("door", weak, null));
+var locked = sighted.Target.Lock();
+```
+
+🟪 **C# · Receive and Return Weak Scanners in an Implementation**
+
+```csharp
+public PolyGlueWeakRef<Scanner> Notice(PolyGlueWeakRef<Scanner> scanner)
+{
+    Noticed = scanner;
+    return scanner;
+}
+
+public Sighting Redirect(PolyGlueWeakRef<Scanner> scanner, Sighting sighting)
+{
+    return new Sighting(sighting.Name + " redirected", scanner, sighting.Target);
+}
+```
+
+Each interface that a `WeakRef` names gets a static `Weaken()`, which weakens a reference that another language implements, such as the scanner C++ created. A C# implementation has no native owner, so weakening one fails with `PolyGlueStatus.InvalidArgument`. The object `Lock()` returns is a strong reference, so the implementation stays alive until you dispose it or the collector frees it. The weak reference has its own `Dispose()`, which frees the weak ticket at once and never affects the implementation.
+
+🟪 **C# · Dispose a Weak Reference With `using`**
+
+```csharp
+using var weak = Scanner.Weaken(scanner);
+keeper.Remember(weak);
+```
+
 ## Import Another Module
 
 A module can use the records, enums and interfaces of another module of the app. Every module keeps its own namespace, and all of them compile into one native library and one .NET assembly with one copy of the `support/csharp/runtime` folder.
@@ -1177,4 +1250,4 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- `WeakRef`.
+- `WeakRef` inside a collection, a result or a stream, and in async operations.

@@ -128,6 +128,23 @@ record Attachment {
     image: DataRef;
 }
 
+/// A sighting names a scanner without keeping it alive, directly and as an optional backup.
+record Sighting {
+    name: string;
+    target: WeakRef<Scanner>;
+    backup: optional<WeakRef<Scanner>>;
+}
+
+/// A C# spotter that receives and returns weak scanners, directly and inside sightings.
+interface Spotter +csharp {
+    /// Notices a scanner without keeping it alive and answers with the same weak reference.
+    notice(scanner: WeakRef<Scanner>): WeakRef<Scanner>;
+    /// Answers with the backup of a sighting, or its target when it has none.
+    pickSighted(sighting: Sighting): WeakRef<Scanner>;
+    /// Returns a sighting that names the given scanner first and keeps the old target as its backup.
+    redirect(scanner: WeakRef<Scanner>, sighting: Sighting): Sighting;
+}
+
 /// Tints a receipt image in place, given a shared stamp, and returns a shared print.
 callback Tint(receipt: MutableDataView, stamp: DataRef): DataRef;
 
@@ -143,6 +160,16 @@ interface Scanner +cpp {
     bundle(attachment: Attachment, extra: optional<DataRef>): list<DataRef>;
     pick(images: list<DataRef>, index: int32): Result<DataRef, Refusal>;
     albumOf(receipt: DataRef): map<string, DataRef>;
+    /// Keeps a weak reference to a scanner, which never keeps that scanner alive.
+    remember(scanner: WeakRef<Scanner>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Scanner>;
+    /// Hands a weak scanner to a C# spotter and answers live while the scanner it answers with lives, or gone.
+    recognize(spotter: Spotter, scanner: WeakRef<Scanner>): string;
+    /// Returns a sighting with its name marked, so weak references cross inside records and optionals.
+    resight(sighting: Sighting): Sighting;
+    /// Hands a sighting to a C# spotter and returns what it answers, so a C# implementation receives and returns weak references inside values.
+    relaySighting(spotter: Spotter, sighting: Sighting): Sighting;
 }
 
 /// Reports how far a task got. Returning false stops it.

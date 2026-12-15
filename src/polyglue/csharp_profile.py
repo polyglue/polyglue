@@ -61,6 +61,9 @@ SUPPORT_TYPES = {
     "PolyGlueToken",
     "PolyGlueUnit",
     "PolyGlueValues",
+    "PolyGlueWeakHandle",
+    "PolyGlueWeakOpen",
+    "PolyGlueWeakRef",
     "PolyGlueWords",
     "PolyGlueWrite",
     "ServiceChanges",
@@ -330,6 +333,10 @@ class CsharpProfile:
         if native_type.buffer:
             return "global::PolyGlue.PolyGlueData"
 
+        # A weak reference names an implementation without keeping it alive, and Lock() opens it as its interface while it lives.
+        if native_type.weak_target is not None:
+            return f"global::PolyGlue.PolyGlueWeakRef<{self.type(native_type.weak_target, erased)}>"
+
         if native_type.boolean:
             return "bool"
 
@@ -467,6 +474,15 @@ class CsharpProfile:
 
             return f"global::PolyGlue.PolyGlueData.Transfer({value}, {words}, {offset});" if transfer else f"{call}.Lend({value}, {words}, {offset});"
 
+        # A caller lends its weak ticket for the call, and a C# implementation hands native code a new weak ticket for the one it returns.
+        if native_type.weak_target is not None:
+            weak = self.type(native_type)
+
+            if dynamic:
+                return f"{weak}.Encode({value}, {call}, {words}, {offset});"
+
+            return f"{weak}.Transfer({value}, {words}, {offset});" if transfer else f"{weak}.Lend({value}, {call}, {words}, {offset});"
+
         # A caller's .NET token is linked to a native source that the call lends.
         if native_type.cancellation:
             return f"{call}.Link({value}, {words}, {offset});"
@@ -547,6 +563,16 @@ class CsharpProfile:
                 return f"global::PolyGlue.PolyGlueData.Decode({words}, {offset}, retain)"
 
             return f"global::PolyGlue.PolyGlueData.{'Retain' if retain else 'Adopt'}({words}, {offset})"
+
+        # A caller adopts the weak ticket a native call returned, and a C# implementation retains one lent for its call. Locking it opens the owner as its interface.
+        if native_type.weak_target is not None:
+            weak = self.type(native_type)
+            opener = f"static (owner, at) => {native_type.weak_target.cpp_name}Binding.Adopt(owner, at)"
+
+            if dynamic:
+                return f"{weak}.Decode({words}, {offset}, retain, {opener})"
+
+            return f"{weak}.{'Retain' if retain else 'Adopt'}({words}, {offset}, {opener})"
 
         # A caller takes over a reference a native call returned, and a C# implementation retains one lent for its call.
         if native_type.interface:

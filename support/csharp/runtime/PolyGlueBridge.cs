@@ -66,6 +66,22 @@ internal static unsafe partial class PolyGlueBridge
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint DataRelease(PolyGlueToken* owner);
 
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_weak_weaken")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint WeakWeaken(PolyGlueToken* owner, PolyGlueToken* weak);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_weak_upgrade")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint WeakUpgrade(PolyGlueToken* weak, PolyGlueToken* owner, uint* present);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_weak_retain")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint WeakRetain(PolyGlueToken* weak, PolyGlueToken* retained);
+
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_weak_release")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint WeakRelease(PolyGlueToken* weak);
+
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_data_copy_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial void DataCopyCount(ulong* copies, ulong* bytes);

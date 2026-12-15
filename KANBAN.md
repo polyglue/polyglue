@@ -6134,6 +6134,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: C# passes `WeakRef<T>` as `PolyGlueWeakRef<T>` in parameters, results, record fields and optional values of synchronous operations in both directions, with a static `Weaken()` on each weak target and `Dispose()` for the weak ticket, checked by `Scanner.remember`, `recall`, `recognize`, `resight` and `relaySighting` with a C# `Spotter` in `examples/csharp`.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Counter.Board` and `Counter.Tiers` in `examples/csharp`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
 - **Progress:** 2026-12-15: C# async operations pass interfaces inside lists, records and optionals in both directions, checked by `Ticker.seat` and a C# `Exchange.staff` that C++ awaits in `examples/csharp`.
 - **Progress:** 2026-12-14: C# awaits async static operations of C++ interfaces as static methods that return a `Task`, checked by `Bank.AuditAsync` in `examples/csharp`.

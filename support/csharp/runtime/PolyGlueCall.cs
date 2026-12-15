@@ -40,6 +40,15 @@ internal sealed unsafe class PolyGlueCall : IDisposable
         return owner.Token;
     }
 
+    // Leases a weak ticket .NET owns until the call ends, so a concurrent dispose cannot release it meanwhile.
+    internal PolyGlueToken* Lease(PolyGlueWeakHandle weak)
+    {
+        var added = false;
+        weak.DangerousAddRef(ref added);
+        borrowed.Add(weak);
+        return weak.Token;
+    }
+
     // Lends a reference .NET already owns for the call.
     internal void Borrow(PolyGlueOwner owner, ulong* words, int offset)
     {
