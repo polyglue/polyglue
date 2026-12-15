@@ -7,12 +7,21 @@ record Page {
     chunks: list<DataRef>;
 }
 
+/// A shelf is empty, holds one cover, holds chunks or keeps a page, so variant cases that hold DataRef values cross.
+variant Shelf {
+    Empty;
+    Cover: DataRef;
+    Chunks: list<DataRef>;
+    Kept: Page;
+}
+
 interface Archive {
     find(name: string): optional<DataRef>;
     load(name: string): Result<DataRef, Failure>;
     all(): list<DataRef>;
     total(chunks: list<DataRef>): uint64;
     echo(page: optional<Page>): optional<Page>;
+    shelve(shelf: Shelf): Shelf;
 }
 
 interface Loader {

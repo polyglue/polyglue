@@ -33,6 +33,7 @@ from atelier.api import (
     Easel,
     Gallery,
     Grip,
+    GripBlob,
     GripBoard,
     GripEmpty,
     GripHeld,
@@ -367,6 +368,8 @@ class AtelierChecks:
         picked = Studio.regrip(GripPick(value=Success(ruler)))
         refused = Studio.regrip(GripPick(value=Failure("late")))
         Check.require(isinstance(picked, GripPick) and isinstance(picked.value, Success) and picked.value.value.name() == "ruler" and refused == GripPick(value=Failure("late in C++")), "Variant cases with a result cross both ways")
+        blob = Studio.regrip(GripBlob(value=PolyGlueData.copy(bytes([5, 6]))))
+        Check.require(isinstance(blob, GripBlob) and blob.value.to_bytes() == bytes([5, 6]), "Variant cases with a DataRef cross both ways")
 
         class PythonGripper(Gripper):
             def flip(self, grip: Grip) -> Grip:

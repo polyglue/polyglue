@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:studio/studio.dart';
 
@@ -236,6 +237,8 @@ Future<void> main() async {
     final picked = studio.regrip(GripPick(Result<Brush, String>.success(dab)));
     final refused = studio.regrip(GripPick(Result<Brush, String>.failure('late')));
     check(picked is GripPick && picked.value.isSuccess && picked.value.value.stroke() == 'dab' && refused is GripPick && !refused.value.isSuccess && refused.value.error == 'late in C++', 'Variant cases with a result cross both ways');
+    final blob = studio.regrip(GripBlob(PolyGlueData.copyOf(Uint8List.fromList([5, 6]))));
+    check(blob is GripBlob && blob.value.toBytes().join(',') == '5,6', 'Variant cases with a DataRef cross both ways');
     final lined = studio.line([dab, flick]);
     final hung = studio.hang({'low': flick});
     final red = DartPainter('red');

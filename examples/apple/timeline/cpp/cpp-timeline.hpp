@@ -89,6 +89,9 @@ class CppTimeline final : public Timeline {
     }
 
     // Seats an invited guest and invites the guest of a pass, so variant cases carry references both ways.
+    // A frame comes back as it is, so its shared bytes cross both ways.
+    Frame frame(Frame frame) override { return frame; }
+
     Entry admit(Entry entry) override {
         if (const auto* invited = std::get_if<Entry::Invited>(&entry.value)) {
             return Entry{Entry::Seated{Pass{invited->value, 7}}};

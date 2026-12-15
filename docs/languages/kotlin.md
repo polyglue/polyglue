@@ -940,7 +940,7 @@ val developed = clinic.develop(PolyGlueData.copyOf(byteArrayOf(1, 2, 3)))
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- Variant cases that hold callbacks or buffers
+- Variant cases that hold callbacks
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
 - `WeakRef` and `private` declarations
 

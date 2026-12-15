@@ -38,6 +38,10 @@ static void checkVariants(TimelineTimeline *timeline) {
     TimelineAdmission *picked = [timeline admit:[TimelineAdmission pick:[TimelineHostStringResult successWithValue:ana]] error:&error];
     TimelineAdmission *refused = [timeline admit:[TimelineAdmission pick:[TimelineHostStringResult failureWithError:@"late"]] error:&error];
     CHECK(picked.pick.isSuccess && [[picked.pick.value nameWithError:&error] isEqualToString:@"Ana"] && refused.pick != nil && !refused.pick.isSuccess && [refused.pick.error isEqualToString:@"late in C++"]);
+    const uint8_t blobBytes[] = {5, 6};
+    NSData *blobData = [NSData dataWithBytes:blobBytes length:sizeof(blobBytes)];
+    TimelineAdmission *blob = [timeline admit:[TimelineAdmission blob:[PolyGlueObjcData dataWithBytesOfData:blobData error:&error]] error:&error];
+    CHECK(blob.blob != nil && [[blob.blob bytesWithError:&error] isEqualToData:blobData]);
 
     TimelineEntry *count = [timeline echo:[TimelineEntry count:41] error:&error];
     CHECK(count.tag == TimelineEntryTagCount && count.count == 42 && count.note == nil && count.spot == nil);

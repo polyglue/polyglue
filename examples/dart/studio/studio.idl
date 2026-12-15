@@ -56,6 +56,7 @@ variant Grip {
     Board: map<string, Brush>;
     Tiers: list<list<Brush>>;
     Pick: Result<Brush, string>;
+    Blob: DataRef;
 }
 
 /// A kit carries brushes in a list, in a list of tips and by their slot in a map.

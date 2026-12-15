@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #define CHECK(condition)                                                                 \
@@ -76,6 +77,8 @@ class Archive final : public archive::Archive {
 
     std::optional<archive::Page> echo(std::optional<archive::Page> page) override { return page; }
 
+    archive::Shelf shelve(archive::Shelf shelf) override { return shelf; }
+
    private:
     polyglue::DataRef cover;
 };
@@ -128,6 +131,15 @@ int main() {
         const auto page = client->echo(archive::Page{stored, {stored}});
         CHECK(page && page->cover && DataInspection::storage(*page->cover) == shared && page->chunks.size() == 1 && DataInspection::storage(page->chunks[0]) == shared);
         CHECK(!client->echo(std::nullopt) && !client->echo(archive::Page{std::nullopt, {}})->cover);
+
+        // Variant cases hold DataRef values directly, in a list and in a record, and share the storage without copying it.
+        const auto cover = client->shelve(archive::Shelf{archive::Shelf::Cover{stored}});
+        CHECK(DataInspection::storage(std::get<archive::Shelf::Cover>(cover.value).value) == shared);
+        const auto chunks = client->shelve(archive::Shelf{archive::Shelf::Chunks{{stored, stored}}});
+        CHECK(std::get<archive::Shelf::Chunks>(chunks.value).value.size() == 2 && DataInspection::storage(std::get<archive::Shelf::Chunks>(chunks.value).value[1]) == shared);
+        const auto kept = client->shelve(archive::Shelf{archive::Shelf::Kept{archive::Page{stored, {}}}});
+        CHECK(DataInspection::storage(*std::get<archive::Shelf::Kept>(kept.value).value.cover) == shared);
+        CHECK(std::holds_alternative<archive::Shelf::Empty>(client->shelve(archive::Shelf{archive::Shelf::Empty{}}).value));
         CHECK(DataInspection::copies() == before);
     }
 

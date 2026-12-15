@@ -58,6 +58,13 @@ static polyglue_status POLYGLUE_CALL echo(void* cookie, archive_optional_page pa
     return submit(resultCookie, page);
 }
 
+static polyglue_status POLYGLUE_CALL shelve(void* cookie, archive_shelf shelf, archive_archive_shelve_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    return submit(resultCookie, shelf);
+}
+
 static void finish(polyglue_token completion, polyglue_token execution) {
     CHECK(polyglue_async_execution_end(execution) == POLYGLUE_OK && polyglue_async_execution_release(execution) == POLYGLUE_OK);
     CHECK(polyglue_async_completion_release(completion) == POLYGLUE_OK);
@@ -87,7 +94,7 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 /* Each returned wrapper retains its DataRef owners, and its clear function releases them without copying the bytes. */
 int main(void) {
-    static const archive_archive_table table = {{POLYGLUE_ABI_VERSION, sizeof(archive_archive_table)}, find, load, all, total, echo};
+    static const archive_archive_table table = {{POLYGLUE_ABI_VERSION, sizeof(archive_archive_table)}, find, load, all, total, echo, shelve};
     static const uint8_t bytes[4] = {1, 2, 3, 4};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token owner = POLYGLUE_TOKEN_INIT;
@@ -117,6 +124,14 @@ int main(void) {
     uint64_t size = 0;
     CHECK(archive_archive_total(owner, view, &size, NULL) == POLYGLUE_OK && size == 12);
     archive_list_data_ref_owned_clear(&listed);
+
+    /* A variant case that holds a DataRef retains it in the returned shelf, and its clear function releases it. */
+    archive_shelf coverShelf = {ARCHIVE_SHELF_COVER, {0}};
+    coverShelf.payload.cover = stored;
+    archive_shelf_owned shelved = {0, 0, {0}};
+    uint64_t shelvedSize = 0;
+    CHECK(archive_archive_shelve(owner, coverShelf, &shelved, NULL) == POLYGLUE_OK && shelved.tag == ARCHIVE_SHELF_COVER && polyglue_data_size(shelved.payload.cover, &shelvedSize) == POLYGLUE_OK && shelvedSize == 4);
+    archive_shelf_owned_clear(&shelved);
 
     static const archive_loader_table loaderTable = {{POLYGLUE_ABI_VERSION, sizeof(archive_loader_table)}, fetch, measure};
     polyglue_token loader = POLYGLUE_TOKEN_INIT;

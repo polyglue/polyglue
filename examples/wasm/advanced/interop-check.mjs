@@ -92,6 +92,8 @@ function verifyPacks(api, keeper) {
     const picked = keeper.swap(api.Spot.Pick({ ok: true, value: local }));
     const refused = keeper.swap(api.Spot.Pick({ ok: false, error: "late" }));
     check(picked.tag === "Pick" && picked.value.ok && picked.value.value.name() === "Bo" && refused.tag === "Pick" && !refused.value.ok && refused.value.error === "late in C++", "Variant cases with a result cross both ways");
+    const blob = keeper.swap(api.Spot.Blob(api.PolyGlueData.copyOf(new Uint8Array([5, 6]))));
+    check(blob.tag === "Blob" && blob.value.toBytes().join(",") === "5,6", "Variant cases with a DataRef cross both ways");
     check(keeper.walkYard(fencer) === "north:Rex,south:Bo", "A JavaScript fencer receives a map of C++ dogs and returns it with its own");
     check(keeper.groom(groomer) === "Bo:blue,Rex:red,Rex:red", "A JavaScript groomer receives records with C++ dogs in a list and returns them, even twice, with its own");
 }

@@ -75,6 +75,7 @@ variant Spot {
     Board: map<string, Dog>;
     Tiers: list<list<Dog>>;
     Pick: Result<Dog, string>;
+    Blob: DataRef;
 }
 
 /// A yard keeps dogs by their run, so maps whose values hold interface references cross directly and inside a record.

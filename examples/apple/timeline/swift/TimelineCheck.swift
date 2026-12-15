@@ -228,6 +228,10 @@ struct TimelineCheck {
             preconditionFailure("Variant cases with a result cross both ways")
         }
 
+        guard case .shot(let shot) = try timeline.frame(frame: .shot(try PolyGlueData.copy(Foundation.Data([5, 6])))), try shot.bytes() == Foundation.Data([5, 6]), case .roll(let roll) = try timeline.frame(frame: .roll([try PolyGlueData.copy(Foundation.Data([7]))])), try roll.first?.bytes() == Foundation.Data([7]) else {
+            preconditionFailure("Variant cases with a DataRef cross both ways")
+        }
+
         let ushered = try timeline.usher(attendee: attendee)
         precondition(ushered == "Rui:3")
         let welcomed = try timeline.welcome(attendee: attendee, name: "Noa")

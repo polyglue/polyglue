@@ -1187,10 +1187,7 @@ def test_variant_result_cases_share_the_result_codecs_of_operations(tmp_path):
     assert pick.result_arguments and [result.c_name for result in plan.results].count(pick.c_name) == 1
 
 
-@pytest.mark.parametrize(
-    ("source", "message"),
-    [("callback Done(): void; variant Reply { Done: Done; }", "Variant payloads with callbacks or buffers are not implemented"), ("variant Reply { Data: DataRef; }", "Variant payloads with callbacks or buffers are not implemented"), ("variant Reply { One; One; }", "NATIVE_NAME_COLLISION|Duplicate")],
-)
+@pytest.mark.parametrize(("source", "message"), [("callback Done(): void; variant Reply { Done: Done; }", "Variant payloads with callbacks are not implemented"), ("variant Reply { One; One; }", "NATIVE_NAME_COLLISION|Duplicate")])
 def test_variants_reject_unsupported_payloads(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate("cpp")

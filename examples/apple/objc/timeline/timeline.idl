@@ -69,6 +69,7 @@ variant Admission {
     Board: map<string, Host>;
     Tiers: list<list<Host>>;
     Pick: Result<Host, string>;
+    Blob: DataRef;
 }
 
 interface Timeline +cpp {

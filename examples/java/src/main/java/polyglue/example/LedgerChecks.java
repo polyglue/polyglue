@@ -541,6 +541,8 @@ public final class LedgerChecks {
         Post pickPost = ledger.rotate(new Post.Pick(PolyGlueResult.success(notifier)));
         Post latePost = ledger.rotate(new Post.Pick(PolyGlueResult.failure("late")));
         check(pickPost instanceof Post.Pick chosen && chosen.value() instanceof PolyGlueResult.Success<Notifier, String> chosenNotifier && chosenNotifier.value().deliver("pick") == 4 && "pick".equals(notifier.lastMessage()) && latePost instanceof Post.Pick late && late.value() instanceof PolyGlueResult.Failure<Notifier, String> lateResult && "late in C++".equals(lateResult.error()), "Variant cases with a result cross both ways");
+        Post blobPost = ledger.rotate(new Post.Blob(PolyGlueData.copyOf(new byte[] {5, 6})));
+        check(blobPost instanceof Post.Blob blob && Arrays.equals(blob.value().toByteArray(), new byte[] {5, 6}), "Variant cases with a DataRef cross both ways");
         List<List<Seat>> sections = ledger.sections(List.of(List.of(new Seat(notifier, "ana"), new Seat(second, "bo")), List.of()));
         check(sections.size() == 3 && sections.get(0).isEmpty() && "bo".equals(sections.get(1).get(1).name()) && sections.get(1).get(1).notifier().deliver("row") == 3 && sections.get(2).get(0).notifier().deliver("x") == 1, "Nested lists of records with Java and C++ notifiers cross both ways");
         Map<String, Notifier> channels = ledger.channels(Map.of("mail", notifier, "sms", second));

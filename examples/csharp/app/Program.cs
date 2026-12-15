@@ -158,6 +158,8 @@ public static class Program
         var picked = Ledger.Rotate(new Counter.Pick(PolyGlueResult<Teller, string>.Success(new CounterTeller())));
         var refused = Ledger.Rotate(new Counter.Pick(PolyGlueResult<Teller, string>.Failure("late")));
         Expect.True(picked is Counter.Pick { Value.IsSuccess: true } chosen && chosen.Value.Value.Greet("Uma") == "Olá, Uma" && refused is Counter.Pick { Value.IsSuccess: false } late && late.Value.Error == "late in C++", "Variant cases with a result cross both ways");
+        var blob = Ledger.Rotate(new Counter.Blob(PolyGlueData.Copy([5, 6])));
+        Expect.True(blob is Counter.Blob shared && shared.Value.ToArray().SequenceEqual((byte[])[5, 6]), "Variant cases with a DataRef cross both ways");
 
         var switched = Ledger.Methods([new Method.Cash(), new Method.Card("12"), new Method.Wire(new Amount(1, "USD"))]);
         Expect.True(switched.SequenceEqual<Method>([new Method.Card("4111"), new Method.Wire(new Amount(2, "EUR")), new Method.Cash()]), "A list of variants crosses both ways");

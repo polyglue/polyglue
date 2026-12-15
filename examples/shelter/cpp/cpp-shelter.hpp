@@ -262,6 +262,11 @@ class CppShelter final : public Shelter {
             return Spot{Spot::Board{std::move(keyed)}};
         }
 
+        // A blob comes back as it is, so its shared bytes cross both ways.
+        if (std::holds_alternative<Spot::Blob>(spot.value)) {
+            return spot;
+        }
+
         // A picked value comes back as it is, and a failure comes back with a C++ note.
         if (const auto* pick = std::get_if<Spot::Pick>(&spot.value)) {
             if (pick->value.isSuccess()) {

@@ -51,7 +51,7 @@ package func polyglueWithNative<Result>(_ value: {{ name }}, _ body: ({{ native 
 {% for case in record.fields %}
     case .{{ variant_cases[native, case.c_name] | swift_id }}{% if case.type.c_name != "void" %}(let payload){% endif %}:
         native.tag = {{ loop.index0 }}
-{% if case.type.owned_name %}
+{% if case.type.owned_name and not case.type.data_ref %}
 
         return try {{ with_view(case.type, "payload") }} { polyglueView1 in
             native.payload.{{ case.c_member }} = {{ to_c(case.type, "payload", 1, nested=true) }}

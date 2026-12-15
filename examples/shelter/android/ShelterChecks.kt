@@ -257,6 +257,8 @@ internal object ShelterChecks {
         val pickedSpot = shelter.swap(Spot.Pick(PolyGlueResult.Success(dogs[0])))
         val refused = shelter.swap(Spot.Pick(PolyGlueResult.Failure("late")))
         check(pickedSpot is Spot.Pick && pickedSpot.value.let { it is PolyGlueResult.Success && it.value.name() == "rex" } && refused is Spot.Pick && refused.value.let { it is PolyGlueResult.Failure && it.error == "late in C++" }) { "Variant cases with a result cross both ways" }
+        val blob = shelter.swap(Spot.Blob(PolyGlueData.copyOf(byteArrayOf(5, 6))))
+        check(blob is Spot.Blob && blob.value.toByteArray().toList() == listOf<Byte>(5, 6)) { "Variant cases with a DataRef cross both ways" }
         check(shelter.walkSpot(KotlinWalker()) == "rex:kotlin|max")
 
         val retoucher = KotlinRetoucher()

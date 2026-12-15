@@ -308,6 +308,11 @@ atelier::Grip atelier::Studio::regrip(Grip grip) {
         return Grip{Grip::Board{std::move(keyed)}};
     }
 
+    // A blob comes back as it is, so its shared bytes cross both ways.
+    if (std::holds_alternative<Grip::Blob>(grip.value)) {
+        return grip;
+    }
+
     // A picked value comes back as it is, and a failure comes back with a C++ note.
     if (const auto* pick = std::get_if<Grip::Pick>(&grip.value)) {
         if (pick->value.isSuccess()) {

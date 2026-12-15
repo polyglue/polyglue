@@ -64,6 +64,13 @@ record Pass {
     seat: int32;
 }
 
+/// A frame is blank, holds one shot or holds a roll, so variant cases that hold DataRef values cross.
+variant Frame {
+    Blank;
+    Shot: DataRef;
+    Roll: list<DataRef>;
+}
+
 /// An entry is open, invites a guest or holds a pass, so variant cases that hold interface references cross.
 variant Entry {
     Open;
@@ -129,6 +136,7 @@ interface Timeline +cpp {
     ask(attendee: Attendee, verdict: Verdict): Verdict;
     invite(name: string): Guest;
     admit(entry: Entry): Entry;
+    frame(frame: Frame): Frame;
     usher(attendee: Attendee): string;
     welcome(attendee: Attendee, name: string): string;
     retouch(retoucher: Retoucher): string;
