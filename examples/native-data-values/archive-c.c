@@ -102,7 +102,7 @@ static polyglue_status POLYGLUE_CALL keep(void* cookie, polyglue_token completio
 }
 
 static polyglue_status POLYGLUE_CALL stack(void* cookie, polyglue_token completion, polyglue_token execution, archive_list_shelf shelves) {
-    archive_optional_shelf top = {0, {ARCHIVE_SHELF_EMPTY, {0}}};
+    archive_optional_shelf top = {0, {ARCHIVE_SHELF_EMPTY, {POLYGLUE_TOKEN_INIT}}};
     (void)cookie;
 
     if (shelves.count > 0) {
@@ -153,9 +153,9 @@ int main(void) {
     archive_list_data_ref_owned_clear(&listed);
 
     /* A variant case that holds a DataRef retains it in the returned shelf, and its clear function releases it. */
-    archive_shelf coverShelf = {ARCHIVE_SHELF_COVER, {0}};
+    archive_shelf coverShelf = {ARCHIVE_SHELF_COVER, {POLYGLUE_TOKEN_INIT}};
     coverShelf.payload.cover = stored;
-    archive_shelf_owned shelved = {0, 0, {0}};
+    archive_shelf_owned shelved = {0, 0, {POLYGLUE_TOKEN_INIT}};
     uint64_t shelvedSize = 0;
     CHECK(archive_archive_shelve(owner, coverShelf, &shelved, NULL) == POLYGLUE_OK && shelved.tag == ARCHIVE_SHELF_COVER && polyglue_data_size(shelved.payload.cover, &shelvedSize) == POLYGLUE_OK && shelvedSize == 4);
     archive_shelf_owned_clear(&shelved);
