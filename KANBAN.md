@@ -5993,6 +5993,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-15: Dart Native async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Lab.mount` and `Darkroom.album` in `examples/dart/buffers`.
 - **Progress:** 2026-12-15: Dart Native stream items hold interface references and `DataRef` values inside records, optionals, lists, maps, results and variants in both directions, checked by `Walker.frames` and `Kennel.frames` in `examples/dart/streams`, whose producer proves by a write that no owner stays behind.
 - **Progress:** 2026-12-15: Dart implementations receive a `CancellationToken`: Dart Native retains the lent token so the implementation observes it after the call, checked by `Nurse.triage` and `Nurse.watch` in `examples/dart/cancellation`, and Dart Web wraps the `AbortSignal` of the call, checked by `Lantern.trim` in `examples/dart/web`.
+- **Progress:** 2026-12-15: Dart implementations receive retained callbacks, which they keep until the collector frees the function, and one-shot callbacks borrowed for the call, checked by `Ringer.keep` and `Ringer.tryOnce` in `examples/dart/web` on native and Web.
 
 #### Description
 
@@ -6036,6 +6037,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: JavaScript and TypeScript passes and receives references to an interface with async operations that it implements, as direct arguments and results. The WASM `tasks` example passes a JavaScript courier to C++, which awaits it and returns it.
 - **Progress:** 2026-12-15: JavaScript async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Lab.mount` and `PostOffice.album` in `examples/wasm/tasks`.
 - **Progress:** 2026-12-15: JavaScript stream items hold interface references and `DataRef` values inside records, optionals, lists, maps, results and variants in both directions, checked by `Feed.proofs` relayed through `Keeper.relayProofs` in `examples/wasm/advanced`, whose producer proves by a write that no owner stays behind.
+- **Progress:** 2026-12-15: A JavaScript implementation borrows a one-shot callback for the call instead of retaining it, because native code lends one-shot callbacks as leases that cannot be retained. The Dart Web ringer check runs through this path.
 
 #### Description
 

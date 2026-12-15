@@ -933,7 +933,7 @@ The ownership of the parameter decides how long a function from C++ works in you
 
 - A plain callback works only during the call. Calling it later fails with `PolyGlueStatus.StaleHandle`.
 - `@ownership("retained")` keeps it until the garbage collector frees the function, or until you call its `release()` to free it at once.
-- `@ownership("one-shot")` works for one call and then releases itself.
+- `@ownership("one-shot")` works only during the call, for one call. A second call fails with `PolyGlueStatus.InvalidState`.
 
 ### Inheritance
 

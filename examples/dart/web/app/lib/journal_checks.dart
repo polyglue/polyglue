@@ -84,6 +84,44 @@ final class DartTorch implements Torch {
   int beam() => 30;
 }
 
+final class DartRinger implements Ringer {
+  Bell? kept;
+
+  @override
+  void keep(Bell bell) => kept = bell;
+
+  // A one-shot bell rings once during the call, and a second ring fails.
+  @override
+  bool tryOnce(Bell bell) {
+    final rang = bell(10);
+
+    try {
+      bell(10);
+      return false;
+    } on PolyGlueError catch (error) {
+      return rang && error.status == PolyGlueStatus.invalidState;
+    }
+  }
+
+  // Rings the kept bell until it answers false.
+  @override
+  int ring() {
+    final kept = this.kept;
+
+    if (kept == null) {
+      return -1;
+    }
+
+    var rings = 0;
+
+    while (kept(rings)) {
+      rings++;
+    }
+
+    return rings * 10;
+  }
+}
+
 final class DartLantern implements Lantern {
   @override
   String trim(int wick, CancellationToken cancellation) => cancellation.isCancelled ? 'late $wick' : 'trimmed $wick';
@@ -196,6 +234,9 @@ Future<void> verifyJournal() async {
   final beacon = journal.beacon();
   check(beacon is SignalBeacon && beacon.color() == 'red' && await beacon.shine(5) == 10 && await beacon.blink() == 'on', 'A C++ signal beacon reaches Dart as itself and runs the async operation it inherits');
   check(journal.trimWith(DartLantern()) == 'trimmed 2', 'A Dart implementation reads the token C++ passes');
+  final ringer = DartRinger();
+  check(journal.ringWith(ringer) == 30, 'A Dart implementation rings a one-shot callback once and a retained callback after the call that passed it returned');
+  check(ringer.kept?.call(1) == true, 'A retained callback still works after every call returned');
   ServiceRegistry.set<Hearth>(DartCampHearth());
   check(journal.hearthLogs() == 5 && await ServiceRegistry.get<Hearth>().warm(4) == 12, 'A Dart camp hearth stored as a hearth keeps its logs and runs the async operation it inherits');
   ServiceRegistry.clear<Hearth>();

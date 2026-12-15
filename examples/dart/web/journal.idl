@@ -139,6 +139,13 @@ interface SignalBeacon : Beacon +cpp {
     color(): string;
 }
 
+/// A bell ringer implemented in Dart, which keeps one bell to ring after the call that passed it returned, and rings a one-shot bell once during its call.
+interface Ringer +dart {
+    keep(@ownership("retained") bell: Bell): void;
+    tryOnce(@ownership("one-shot") bell: Bell): bool;
+    ring(): int32;
+}
+
 /// A lantern implemented in Dart, which reads the token C++ passes to it.
 interface Lantern +dart {
     trim(wick: int32, cancellation: CancellationToken): string;
@@ -205,6 +212,8 @@ interface Journal +cpp {
     beacon(): Beacon;
     /// The logs of the camp hearth in the hearth slot, or -1 for any other hearth.
     hearthLogs(): int32;
+    /// Hands a Dart ringer a bell to keep and a bell to ring once, then asks it to ring the kept bell.
+    ringWith(ringer: Ringer): int32;
     /// Trims a Dart lantern with a live token.
     trimWith(lantern: Lantern): string;
     /// Adds an amount to every byte of a photo in place and answers its size.

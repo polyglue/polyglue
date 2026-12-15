@@ -224,12 +224,6 @@ class DartProfile:
         provided = interface.operations if interface.implementable_in("dart") else ()
 
         for operation in (*interface.operations, *interface.statics):
-            callbacks = [argument.type for argument in operation.arguments if argument.type.callback]
-
-            # A Dart implementation receives a callback as a function that closes when the call returns, so it cannot keep it.
-            if operation in provided and any(callback.lifetime != "scoped" for callback in callbacks):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"A Dart implementation receives only scoped callbacks, because a Dart function cannot be closed explicitly. Make the callback of {interface.cpp_name}.{operation.cpp_name} scoped", span)
-
             received = [operation.result, *([argument.type for argument in operation.arguments if not argument.type.callback] if operation in provided else [])]
 
             for name in sorted({name for item in received for name in self.referenced_names(item)}):
@@ -938,6 +932,9 @@ class DartProfile:
             return f"{references}.{reader}({offset})"
 
         # The exchange decides the ownership: a caller takes over a reference a native call returned, and a Dart implementation retains one lent for its call. The proxy releases it on close.
+        if native_type.callback:
+            return f"polyglueRead{native_type.cpp_name}({exchange}, {words}, {offset}, {'true' if native_type.lifetime == 'retained' else 'false'})"
+
         if native_type.interface:
             return f"polyglueRead{native_type.cpp_name}({exchange}, {words}, {offset})"
 

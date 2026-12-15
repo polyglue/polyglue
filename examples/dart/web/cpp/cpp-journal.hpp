@@ -87,6 +87,12 @@ class CppJournal final : public Journal {
         return hearth == nullptr ? -1 : hearth->logs();
     }
 
+    int32_t ringWith(std::shared_ptr<Ringer> ringer) override {
+        ringer->keep([](int32_t ring) { return ring < 3; });
+        const auto once = ringer->tryOnce([](int32_t ring) { return ring == 10; });
+        return once ? ringer->ring() : -1;
+    }
+
     std::string trimWith(std::shared_ptr<Lantern> lantern) override {
         polyglue::CancellationSource source;
         return lantern->trim(2, source.token());

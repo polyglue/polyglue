@@ -1,9 +1,6 @@
 from pathlib import Path
 
-import pytest
-
 from polyglue.compiler import Compiler
-from polyglue.semantic_error import SemanticError
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -64,19 +61,22 @@ def test_dart_callbacks_are_functions_lent_to_native_code_and_closed_after_a_dar
     assert "typedef Progress = bool Function(int done, int total);" in declaration
     assert "final value = provider(decodeInt(input[0], 32, true), decodeInt(input[1], 32, true));" in callback
     assert "final owner = exchange.bridge.bindProvider('polyglue_dart_bind_courier_progress', dispatchProgress(exchange.bridge, value));\n    exchange.lent.add(owner);" in callback
-    assert "final owner = bridge.borrowOwner(words + offset);\n    exchange.lent.add(owner);\n    return (int _arg1, int _arg2) {" in callback
-    assert "final value = polyglueExchange.closeAfter(() => provider.sort(decodeInt(input[0], 32, true), polyglueReadProgress(polyglueExchange, input, 1)));" in sorter
+    assert "final owner = bridge.borrowOwner(words + offset);\n    exchange.lent.add(owner);\n    return _polyglueCallProgress(bridge, owner);" in callback
+    assert "final value = polyglueExchange.closeAfter(() => provider.sort(decodeInt(input[0], 32, true), polyglueReadProgress(polyglueExchange, input, 1, false)));" in sorter
     assert "    @override\n    int sort(int _arg1, Progress _arg2) {" in sorter
     assert "Progress" not in library
     assert "polyglue_dart_bind_courier_progress" in bridge
     assert "polyglue_dart_service_get_courier_progress" not in bridge
 
 
-def test_dart_implementations_receive_only_scoped_callbacks(tmp_path):
-    source = 'callback Done(value: int32): void; interface Worker +dart { keep(@ownership("retained") done: Done): void; }'
+# A Dart implementation retains a retained callback, so the function works after the call, and borrows a one-shot lease for the call like a scoped one.
+def test_dart_implementations_retain_only_retained_callbacks(tmp_path):
+    source = 'callback Done(value: int32): void; interface Worker +dart { keep(@ownership("retained") done: Done): void; once(@ownership("one-shot") done: Done): void; }'
+    Compiler.from_file(project(tmp_path / "project", source)).generate("dart", tmp_path / "dart")
+    worker = (tmp_path / "dart/dart/lib/src/demo_worker_adapter.dart").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="A Dart implementation receives only scoped callbacks"):
-        Compiler.from_file(project(tmp_path / "project", source)).generate("dart", tmp_path / "dart")
+    assert "provider.keep(polyglueReadDone(polyglueExchange, input, 0, true))" in worker
+    assert "provider.once(polyglueReadDone(polyglueExchange, input, 0, false))" in worker
 
 
 # A call-only interface with async operations still crosses as a reference, so its reader and writer take the per-call exchange and its adapter imports it.

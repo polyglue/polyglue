@@ -545,9 +545,9 @@ class WasmProfile:
         if native_type.cancellation:
             return f"{exchange}.bridge.observeCancellation({words}.subarray({offset}, {offset} + 4), {exchange}.lent)"
 
-        # A JavaScript implementation receives a native callback as a function with the lifetime its parameter declares.
+        # A JavaScript implementation receives a native callback as a function that keeps its owner only when its parameter is retained.
         if native_type.callback:
-            return f'polyglueReceive{native_type.cpp_name}({exchange}, {words}, {offset}, "{native_type.lifetime}")'
+            return f"polyglueReceive{native_type.cpp_name}({exchange}, {words}, {offset}, {'true' if native_type.lifetime == 'retained' else 'false'})"
 
         # The exchange decides the ownership of a DataRef: a caller adopts a returned DataRef or a stream item retained before its event was cleared, and a JavaScript implementation retains one lent for its call.
         if native_type.data_ref:

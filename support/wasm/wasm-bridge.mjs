@@ -178,17 +178,6 @@ export class WasmBridge {
         return callable;
     }
 
-    // A one-shot native callback releases its owner after its only call, so a second call fails as a stale handle.
-    once(callable, token) {
-        return (...values) => {
-            try {
-                return callable(...values);
-            } finally {
-                token.release();
-            }
-        };
-    }
-
     // Hands the owner of a token to native code, which releases it after delivering a result, so the token no longer owns it.
     transfer(token) {
         const entry = this.#find(token);

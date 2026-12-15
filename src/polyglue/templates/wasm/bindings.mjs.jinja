@@ -317,15 +317,14 @@ function polyglueLend{{ interface.cpp_name }}(bridge, value, lent) {
     lent.push(provider);
     return bridge.words(provider);
 }
-// A native {{ interface.cpp_name }} callback reaches a JavaScript implementation as a function. A scoped one works only during the call, a one-shot one releases its owner after its call, and a retained one keeps it until release or garbage collection.
-function polyglueReceive{{ interface.cpp_name }}(exchange, words, offset, lifetime) {
+// A native {{ interface.cpp_name }} callback reaches a JavaScript implementation as a function. A retained one keeps its owner until release or garbage collection. Native code lends a scoped or one-shot one as a lease for the call, so it works only during the call, and a one-shot lease answers only its first call.
+function polyglueReceive{{ interface.cpp_name }}(exchange, words, offset, retained) {
     const owner = words.subarray(offset, offset + 4);
-    if (lifetime === "scoped") {
+    if (!retained) {
         return polyglueCallable{{ interface.cpp_name }}(exchange.bridge, exchange.bridge.borrow(owner));
     }
     const token = exchange.bridge.retain(owner);
-    const callable = polyglueCallable{{ interface.cpp_name }}(exchange.bridge, token);
-    return lifetime === "one-shot" ? exchange.bridge.once(callable, token) : exchange.bridge.keep(callable, token);
+    return exchange.bridge.keep(polyglueCallable{{ interface.cpp_name }}(exchange.bridge, token), token);
 }
 {% elif not interface.pure_static %}
 {% if implementable %}

@@ -73,8 +73,8 @@ def test_wasm_callbacks_are_functions_with_their_declared_lifetimes(tmp_path):
     assert "export type Label = (value: string) => string;" in types
     assert "input.set(polyglueLendProgress(polyglueExchange.bridge, polyglueArg2, polyglueExchange.lent), 1);" in js
     assert "function polyglueCallableProgress(bridge, token) {" in js
-    assert 'provider.watch(polyglueReceiveProgress(polyglueExchange, input, 0, "scoped"))' in js
-    assert 'provider.hold(polyglueReceiveProgress(polyglueExchange, input, 0, "retained"))' in js
+    assert "provider.watch(polyglueReceiveProgress(polyglueExchange, input, 0, false))" in js
+    assert "provider.hold(polyglueReceiveProgress(polyglueExchange, input, 0, true))" in js
     assert 'suffix: "tasks_progress"' not in js
     assert "polyglue_wasm_lend_tasks_progress(" in cpp
     assert "polyglue_wasm_service_set_tasks_progress" not in cpp

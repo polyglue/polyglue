@@ -65,11 +65,20 @@ void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interfa
     exchange.bridge.lendOwner(owner, words + offset);
 }
 
-/// Reads a callback native code passes to a Dart implementation. Native code lends it as a scoped lease for the call, so the function borrows it and the exchange forgets it when the implementation returns.
-{{ interface.cpp_name }} polyglueRead{{ interface.cpp_name }}(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {
+/// Reads a callback native code passes to a Dart implementation. A retained one holds its own reference until the collector frees the function. Native code lends a scoped or one-shot one as a lease for the call, so the function borrows it and the exchange forgets it when the implementation returns.
+{{ interface.cpp_name }} polyglueRead{{ interface.cpp_name }}(PolyGlueExchange exchange, Pointer<Uint64> words, int offset, bool retained) {
     final bridge = exchange.bridge;
+
+    if (retained) {
+        return _polyglueCall{{ interface.cpp_name }}(bridge, bridge.retainOwner(words + offset));
+    }
+
     final owner = bridge.borrowOwner(words + offset);
     exchange.lent.add(owner);
+    return _polyglueCall{{ interface.cpp_name }}(bridge, owner);
+}
+
+{{ interface.cpp_name }} _polyglueCall{{ interface.cpp_name }}(DartBridge bridge, ProviderOwner owner) {
     return ({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {{ body(operation, "bridge.invoke(owner, 'polyglue_dart_invoke_" ~ operation.function ~ "', ", "bridge") | trim | indent(8, first=true) }}
     };

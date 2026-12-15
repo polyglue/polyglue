@@ -1064,7 +1064,20 @@ packer.keep((done, total) => done == total);
 
 - Dart passes a function with any lifetime: `scoped`, `retained` or `one-shot`. Native code calls it only while the isolate is calling into native code, because a Dart function runs only on its own isolate.
 - A scoped function that native code keeps past its call is stale, and calling it fails with `PolyGlueStatus.staleHandle`. A one-shot function fails with `PolyGlueStatus.invalidState` on its second call.
-- A Dart implementation receives a callback from another language as a Dart function, valid only during its call. It receives only scoped callbacks, because a Dart function cannot be released explicitly. Generation fails for a `retained` or `one-shot` callback in an interface that Dart implements.
+- A Dart implementation receives a callback from another language as a Dart function. A scoped or one-shot function works only during the call, and a one-shot one fails with `PolyGlueStatus.invalidState` on its second call. A retained function keeps working after the call. Keep it as long as you need it, and the collector releases the native callback once nothing refers to the function.
+
+🎯 **Dart · Keep a Bell to Ring Later**
+
+```dart
+final class DartRinger implements Ringer {
+  Bell? kept;
+
+  @override
+  void keep(Bell bell) => kept = bell;
+}
+```
+
+This comes from [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart), which also checks a one-shot bell.
 
 ### Streams
 
@@ -1687,7 +1700,6 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
-- Retained and one-shot callbacks received by a Dart implementation.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
 
 ## Next steps

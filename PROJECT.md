@@ -3088,7 +3088,7 @@ flowchart TD
     I --> J["Release callback when lifetime ends"]
 ```
 
-Status: Dart generates callbacks as function types. A Dart function passed to native code is bound for the call with any lifetime and runs only while the isolate is calling into native code. A Dart implementation receives scoped callbacks as functions that close when it returns, and generation rejects retained and one-shot callbacks it would receive. `examples/courier` checks scoped, retained, one-shot and stale functions and C++ lambdas passed to a Dart implementation.
+Status: Dart generates callbacks as function types. A Dart function passed to native code is bound for the call with any lifetime and runs only while the isolate is calling into native code. A Dart implementation receives a scoped or one-shot callback as a function borrowed for the call, which closes when it returns, and retains a retained one, whose native callback the collector releases with the function, checked by `Ringer.keep` and `Ringer.tryOnce` in `examples/dart/web` on native and Web. `examples/courier` checks scoped, retained, one-shot and stale functions and C++ lambdas passed to a Dart implementation.
 
 Status: Kotlin generates a callback as a function type with the IDL name. A Kotlin lambda passed to native code is bound for the call, and native code may retain it. A Kotlin implementation receives a scoped or one-shot callback as a function over the call's lease, which fails with a stale handle after the call, and a retained callback as a function that keeps its reference until the collector frees it. `examples/meter` checks every lifetime in both directions, that a retained Kotlin lambda's JNI global reference is released once and that a retained C++ closure a Kotlin watcher drops is released by the collector.
 
@@ -3096,7 +3096,7 @@ Status: Swift generates a callback as a closure with the callback's signature. A
 
 Status: Objective-C generates a callback as a block type named after it that returns `NO`, or `nil` for an object result, and sets the error on failure. A block passed to native code is bound as a provider, and a block an Objective-C implementation receives calls through the lease of a scoped or one-shot callback, which fails after the call ends, or through its own retained owner.
 
-Status: JS/TS generates a callback as a function type with the IDL name. A JavaScript function passed to native code is bound as a provider for the call, and native code may retain it. A JavaScript implementation receives a function whose lifetime follows the parameter: a scoped one is borrowed for the dispatch and fails as a stale handle after it, a one-shot one releases its owner after its call, and a retained one keeps it until `release()` or garbage collection.
+Status: JS/TS generates a callback as a function type with the IDL name. A JavaScript function passed to native code is bound as a provider for the call, and native code may retain it. A JavaScript implementation receives a function whose lifetime follows the parameter: a scoped one is borrowed for the dispatch and fails as a stale handle after it, a one-shot one is borrowed the same way and answers only its first call, and a retained one keeps it until `release()` or garbage collection.
 
 ### 13.5 Streams
 
