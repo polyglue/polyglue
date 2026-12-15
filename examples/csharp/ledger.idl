@@ -228,6 +228,22 @@ interface LiveFeed : Feed +cpp {
     ticks(): int32;
 }
 
+/// A trust is an account that also pays out later, implemented in C#.
+interface Trust : Account +csharp {
+    async payout(): int64;
+}
+
+/// A wallet pays later. C++ or C# implements it.
+interface Wallet +cpp +csharp {
+    async pay(cents: int64): int64;
+}
+
+/// A smart wallet, which also prints a receipt later and holds cards.
+interface SmartWallet : Wallet +cpp +csharp {
+    async receipt(): string;
+    cards(): int32;
+}
+
 /// A cash drawer that only C++ makes. A till is a drawer that also opens.
 interface Drawer +cpp {
     static create(): Drawer;
@@ -306,6 +322,16 @@ interface Ledger +cpp {
     static savings(): Savings;
     static describe(account: Account): string;
     static describeService(): string;
+    /// A C++ smart wallet, which C# also calls through the wallet it inherits.
+    static smartWallet(): SmartWallet;
+    /// The same smart wallet as a wallet, which C# receives as a smart wallet.
+    static wallet(): Wallet;
+    /// Answers whether a wallet is a smart wallet, which a C# smart wallet passed as a wallet is.
+    static isSmartWallet(wallet: Wallet): bool;
+    /// The cards of the smart wallet in the wallet slot, or -1 for any other wallet.
+    static walletCards(): int32;
+    /// Answers whether an account is a trust, which a C# trust passed as an account is.
+    static isTrust(account: Account): bool;
     static till(): Drawer;
     static branch(): Branch;
     static audit(branch: Branch): string;

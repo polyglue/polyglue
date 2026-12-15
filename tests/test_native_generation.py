@@ -1289,12 +1289,6 @@ def test_interface_inheritance_orders_bases_and_advertises_views(tmp_path):
     assert "if (call.table == &Bridge<demo_dog_table>::table().base.base.header) {" in cpp
 
 
-@pytest.mark.parametrize(("source", "target", "message"), [("interface Parent { id(): int32; } interface Child : Parent { async run(): void; }", "csharp", "Inheritance of interfaces with async operations is not implemented for the csharp target")])
-def test_interface_inheritance_rejects_unsupported_hierarchies(tmp_path, source, target, message):
-    with pytest.raises(SemanticError, match=message):
-        Compiler.from_file(project(tmp_path, source)).validate(target)
-
-
 # An interface that inherits an async operation is async itself: its provider extends the provider of an async base or the class of a synchronous one, and its table embeds an entry of its own for every inherited operation.
 def test_cpp_async_interfaces_inherit_through_their_providers_and_base_views(tmp_path):
     source = "interface Worker { async run(n: int32): int32; } interface Foreman : Worker { crewSize(): int32; } interface Shift { hours(): int32; } interface NightShift : Shift { async clockIn(): string; }"

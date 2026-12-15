@@ -20,6 +20,7 @@
 #include "cpp-live-feed.hpp"
 #include "cpp-scanner.hpp"
 #include "cpp-scheduler.hpp"
+#include "cpp-smart-wallet.hpp"
 #include "cpp-spot-source.hpp"
 #include "cpp-ticker.hpp"
 
@@ -231,6 +232,27 @@ std::string app::ledger::Ledger::describe(std::shared_ptr<Account> account) {
 
 std::string app::ledger::Ledger::describeService() {
     return describe(polyglue::ServiceRegistry::get<Account>());
+}
+
+std::shared_ptr<app::ledger::SmartWallet> app::ledger::Ledger::smartWallet() {
+    return SmartWallet::wrap(std::make_shared<CppSmartWallet>());
+}
+
+std::shared_ptr<app::ledger::Wallet> app::ledger::Ledger::wallet() {
+    return smartWallet();
+}
+
+bool app::ledger::Ledger::isSmartWallet(std::shared_ptr<Wallet> wallet) {
+    return SmartWallet::cast(wallet) != nullptr;
+}
+
+int32_t app::ledger::Ledger::walletCards() {
+    const auto wallet = SmartWallet::cast(polyglue::ServiceRegistry::get<Wallet>());
+    return wallet == nullptr ? -1 : wallet->cards();
+}
+
+bool app::ledger::Ledger::isTrust(std::shared_ptr<Account> account) {
+    return Trust::cast(account) != nullptr;
 }
 
 // Returns a till as a drawer, so C# receives the most derived class its provider supports.

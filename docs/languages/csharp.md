@@ -677,6 +677,55 @@ if (ServiceRegistry.Get<RateSource>() is SpotSource spotSource)
 
 Every module registers its derived interfaces when the assembly loads, under each base they inherit, even a base of another module. So a reference the rates module returns or stores is already the ledger's `SpotSource` when its provider offers it, and a C# `SpotSource` passed or stored as a `RateSource` keeps its spread. [Program.cs](../../examples/csharp/app/Program.cs) checks a C++ and a C# `SpotSource` and a C++ `LiveFeed` that inherits the rates `Feed`.
 
+### Inherit an Interface with Async Operations
+
+An interface that inherits an async operation is async too, and its base may be async or synchronous.
+
+📄 **IDL · Describe a Smart Wallet That Is Also a Wallet**
+
+```idl
+interface Wallet +cpp +csharp {
+    async pay(cents: int64): int64;
+}
+
+interface SmartWallet : Wallet +cpp +csharp {
+    async receipt(): string;
+    cards(): int32;
+}
+```
+
+🟪 **C# · Implement a Smart Wallet**
+
+```csharp
+public sealed class CSharpSmartWallet : SmartWallet
+{
+    public async Task<long> PayAsync(long cents, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        return cents - 10;
+    }
+
+    public Task<string> ReceiptAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult("sent");
+    }
+
+    public int Cards()
+    {
+        return 2;
+    }
+}
+```
+
+🟪 **C# · Store a Smart Wallet as the Wallet**
+
+```csharp
+ServiceRegistry.Set<Wallet>(new CSharpSmartWallet());
+long paid = await ServiceRegistry.Get<Wallet>().PayAsync(100);
+```
+
+The slot binds the object as a smart wallet, so the payment it inherits reaches it and C++ casts it down with `SmartWallet::cast`. A C++ smart wallet returned as a wallet is the `SmartWallet` class in C#. [Program.cs](../../examples/csharp/app/Program.cs) also checks a `Trust` that inherits the synchronous `Account`.
+
 ## Errors
 
 A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, such as `PolyGlueStatus.InvalidArgument`, and its message includes the details native code reported.
@@ -691,6 +740,6 @@ The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, 
 
 - Interface references inside the values of async operations. An async operation takes and returns an interface reference only directly.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- Inheriting an interface with async operations, and an operation that overloads an inherited one.
+- An operation that overloads an inherited one.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

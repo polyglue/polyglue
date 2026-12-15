@@ -23,6 +23,7 @@ public static class Program
         await VerifyCancellation();
         await VerifyAsyncImplementations();
         VerifyInheritance();
+        await VerifyAsyncInheritance();
         VerifyHeldReferences();
         VerifyServices();
         VerifyCreated();
@@ -245,6 +246,24 @@ public static class Program
         var till = Ledger.Till();
         Expect.True(till is Till opened && opened.Open() == "open" && till.Count() == 3, "A C++ till received as a drawer is the Till class");
         Expect.True(Drawer.Create() is not Till && Drawer.Create().Count() == 2 && Till.Install().Open() == "open", "A plain drawer stays a drawer, and each class keeps its own factory");
+    }
+
+    // Interfaces with async operations inherit: a derived reference runs the async operations it inherits, and a derived C# implementation keeps its view when it crosses or is stored as a base.
+    private static async Task VerifyAsyncInheritance()
+    {
+        var wallet = Ledger.SmartWallet();
+        Expect.True(await wallet.PayAsync(100) == 75 && await wallet.ReceiptAsync() == "paid" && wallet.Cards() == 3, "A C++ smart wallet runs its own and its inherited async operations");
+        Expect.True(Ledger.Wallet() is SmartWallet { } received && received.Cards() == 3, "A C++ smart wallet returned as a wallet is the SmartWallet class");
+        Expect.True(Ledger.IsSmartWallet(new CSharpSmartWallet()), "A C# smart wallet passed as a wallet binds as a smart wallet");
+
+        ServiceRegistry.Set<Wallet>(new CSharpSmartWallet());
+        Expect.True(Ledger.WalletCards() == 2 && await ServiceRegistry.Get<Wallet>().PayAsync(100) == 90, "A C# smart wallet stored as a wallet keeps its cards and runs the payment it inherits");
+        ServiceRegistry.Clear<Wallet>();
+
+        Expect.True(Ledger.IsTrust(new CSharpTrust()) && !Ledger.IsTrust(new PettyAccount()), "A C# trust passed as an account binds as a trust");
+        ServiceRegistry.Set<Account>(new CSharpTrust());
+        Expect.True(Ledger.IsTrust(ServiceRegistry.Get<Account>()), "A C# trust stored as an account keeps its trust view");
+        ServiceRegistry.Clear<Account>();
     }
 
     // Interface references cross inside records, optionals, results and variants, adopted by a caller and retained and transferred by a C# implementation.
