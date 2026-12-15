@@ -188,8 +188,6 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
     ("declarations", "code"),
     [
         ("", "NATIVE_EMPTY"),
-        ("private record Hidden { id: int32; }", "NATIVE_UNSUPPORTED"),
-        ("private const Sizes: list<list<int32>> = [[1]];", "NATIVE_UNSUPPORTED"),
         ("record Empty {}", "NATIVE_UNSUPPORTED"),
         ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
         ("@other record Value { id: int32; }", "ANNOTATION_UNKNOWN"),
@@ -468,10 +466,6 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
 
     record_source = "record Entry { count: int32; } interface Service { run(input: list<Entry>): list<Entry>; }"
     Compiler.from_file(project(tmp_path / "record", record_source)).validate("wasm")
-
-    set_source = "private const Numbers: set<int32> = [1]; interface Service { run(): void; }"
-    with pytest.raises(SemanticError, match="Expected a public record, variant, interface, callback, enum or flags declaration"):
-        Compiler.from_file(project(tmp_path / "set", set_source)).validate("c")
 
 
 def test_objc_value_lists_use_foundation_types_and_scoped_native_storage(tmp_path):

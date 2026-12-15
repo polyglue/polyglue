@@ -100,7 +100,7 @@ interface Oven +objc {
 }
 
 /// Objective-C completes an async operation with a stream, and C++ reads it through the service slot.
-interface Batcher +objc {
+private interface Batcher +objc {
     async batches(count: int32): Stream<int64>;
     async knead(count: int32, step: Step): int32;
     /// Completes with an Objective-C step block that C++ owns.

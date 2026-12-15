@@ -140,7 +140,7 @@ interface Clock +java {
 
 /// The vault names a Java class whose constructor fails, so its first call reports the failure with the constructor's message.
 @java.implementation("polyglue.example.ClosedVault")
-interface Vault +java {
+private interface Vault +java {
     open(): int32;
 }
 

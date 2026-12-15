@@ -232,7 +232,7 @@ interface Clock +js {
 
 /// An alarm whose JavaScript constructor fails, so its creation reports the constructor's message.
 @javascript.implementation("JsAlarm")
-interface Alarm +js {
+private interface Alarm +js {
     ring(): string;
 }
 

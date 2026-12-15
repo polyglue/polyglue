@@ -346,7 +346,7 @@ interface Groomer +kotlin {
 
 /// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.
 @kotlin.implementation("polyglue.example.KotlinKennel")
-interface Kennel +kotlin {
+private interface Kennel +kotlin {
     open(): string;
 }
 

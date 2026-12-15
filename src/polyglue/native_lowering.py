@@ -185,18 +185,9 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     for identity, (declaration, scope) in sorted(entries.items()):
         check_metadata(declaration.metadata, target)
 
+        # A field default holds the evaluated value of the constant it names, so a private constant has nothing to generate.
         if isinstance(declaration.body, ConstantBody) and not declaration.public:
-            span = declaration.body.value.span
-            collection = analysis.collection_values.get(span)
-
-            if span in analysis.scalar_values or (collection is not None and collection.kind == "array"):
-                continue
-
-            if collection is not None and collection.kind == "list":
-                element = declaration.body.type.arguments[0]
-
-                if element.name in (VALUE_TYPES.keys() | SCALAR_SEQUENCES) or (not element.builtin and scope.symbols[scope.resolve(element.name, element.span)].kind in NOMINAL_KINDS):
-                    continue
+            continue
 
         if declaration.public and isinstance(declaration.body, ConstantBody):
             c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, "constants")
@@ -210,8 +201,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             specializations.append((identity, declaration, scope))
             continue
 
-        if not declaration.public or not isinstance(declaration.body, (RecordBody, VariantBody, InterfaceBody, EnumBody, CallableSignature)):
-            raise unsupported("Expected a public record, variant, interface, callback, enum or flags declaration", declaration.span)
+        # A private declaration is generated like a public one, because visibility only stops other modules from importing it.
+        assert isinstance(declaration.body, (RecordBody, VariantBody, InterfaceBody, EnumBody, CallableSignature))
 
         c_name, cpp_name = naming.names(declaration.metadata, declaration.name, declaration.span, declaration_category(declaration), type_name=True)
         reserve(c_name, c_names, declaration.span)

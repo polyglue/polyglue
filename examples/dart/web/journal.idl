@@ -131,7 +131,7 @@ interface Shelf +cpp {
 }
 
 /// A shelf that also counts its books, which Dart reaches through a Shelf reference with is and as.
-interface Bookcase : Shelf +cpp {
+private interface Bookcase : Shelf +cpp {
     books(): int32;
 }
 

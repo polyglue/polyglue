@@ -1,9 +1,9 @@
-enum Unit {
+private enum Unit {
     Celsius = 1,
     Fahrenheit = 2,
 }
 
-record Reading {
+private record Reading {
     sensor: uint32;
     value: float64;
     unit: Unit;
@@ -11,9 +11,9 @@ record Reading {
 }
 
 /// Returns a stream of tick counts up to the limit.
-callback Ticker(limit: int64): Stream<int64>;
+private callback Ticker(limit: int64): Stream<int64>;
 
-interface Sensor {
+private interface Sensor {
     readings(count: int32): Stream<Reading>;
     ticks(): Stream<int64>;
     broken(): Stream<Unit>;

@@ -3408,6 +3408,26 @@ interface Reviews +cpp {
 
 Each language refers to the imported types through the other module's own namespace, package or Swift module. [Configuration](configuration.md) describes the `dependencies` block.
 
+### 🔒 Private Declarations
+
+Mark a declaration `private` when only its own module uses it. Every language gets the same code as for a public declaration, so you call and implement it the same way. Another module cannot import it, and generation fails with `PRIVATE_SYMBOL` when it tries. A public declaration cannot use a private type either, which fails with `PRIVATE_SIGNATURE_TYPE`. A private constant is only used as a field default, so no language gets a constant for it.
+
+📄 **IDL · Keep a Stock Checker Inside the Shop Module**
+
+```idl
+private const RESTOCK_LEVEL: int32 = 5;
+
+private record StockLevel {
+    count: int32;
+    restockAt: int32 = RESTOCK_LEVEL;
+}
+
+private interface StockChecker +cpp {
+    static create(): StockChecker;
+    level(product: Product): StockLevel;
+}
+```
+
 ## 👉 Next Steps
 
 - 🚀 [Getting Started](getting-started.md) walks through a first module.

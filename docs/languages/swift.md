@@ -1352,7 +1352,7 @@ let tinted = try timeline.tint { photo, shade in
 
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
-- `WeakRef` and `private` declarations
+- `WeakRef`
 
 ## Next steps
 

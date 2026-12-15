@@ -111,7 +111,7 @@ interface Courier +python {
 callback Spinner(count: int32): Stream<int32>;
 
 /// A potter implemented in Python, whose async generators C++ reads as streams while they run on the event loop the potter was set on.
-interface Potter +python {
+private interface Potter +python {
     pieces(count: int32): Stream<Point>;
     names(): Stream<string>;
     broken(): Stream<int32>;

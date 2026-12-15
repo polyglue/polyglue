@@ -1579,7 +1579,6 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
 - `WeakRef`.
-- Private records and other private types. A private constant can still be used as a field default.
 
 ## Next steps
 

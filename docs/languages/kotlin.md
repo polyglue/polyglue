@@ -1267,7 +1267,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- `WeakRef` and `private` declarations
+- `WeakRef`
 
 ## Next steps
 

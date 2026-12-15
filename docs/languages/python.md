@@ -1009,7 +1009,6 @@ class PythonCourier(Courier):
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Weak references.
-- Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 
 ## Next steps
 

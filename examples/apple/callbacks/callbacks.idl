@@ -150,6 +150,6 @@ interface Uploader +swift {
 }
 
 /// Drives a Swift uploader from C++.
-interface Checker +cpp {
+private interface Checker +cpp {
     static verify(uploader: Uploader): string;
 }
