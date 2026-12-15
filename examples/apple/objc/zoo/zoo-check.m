@@ -13,6 +13,7 @@ static void checkObjcDog(ZooKeeper *keeper) {
     ObjcDog *dog = [[ObjcDog alloc] initWithName:@"Rex"];
     NSString *described = [keeper describe:dog error:&error];
     CHECK(error == nil && [described isEqualToString:@"Rex has 4 legs arfarf"]);
+    CHECK([[keeper title:dog error:&error] isEqualToString:@"Sir Rex"] && error == nil);
 
     id<ZooResident> resident = [keeper adopt:dog error:&error];
     CHECK(error == nil && resident != nil);
@@ -38,6 +39,7 @@ static void checkCppAnimals(ZooKeeper *keeper) {
     id<ZooDog> dog = [ZooDogService cast:animal error:&error];
     CHECK(error == nil && dog != nil);
     CHECK([[dog bark:2 error:&error] isEqualToString:@"woofwoof"]);
+    CHECK([[dog formalName:YES error:&error] isEqualToString:@"Sir Fido"] && [[dog nameWithError:&error] isEqualToString:@"Fido"]);
     CHECK([[keeper describe:dog error:&error] isEqualToString:@"Fido has 4 legs woofwoof"]);
 
     id<ZooAnimal> cat = [keeper cat:@"Tom" error:&error];

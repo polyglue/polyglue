@@ -94,6 +94,38 @@ The JNI support defines `JNI_OnLoad`. If your library defines its own, set the C
 
 A value outside its range, such as `uint8` 256, an instant finer than a microsecond or a string with an unpaired surrogate, fails with `PolyGlueRuntimeError` before it crosses.
 
+### Overloads
+
+Operations with the same name become Java overloads, also when a derived interface overloads an operation it inherits. Two overloads whose parameters become the same JVM types fail generation, for example `list<int32>` and `list<string>`, or `string` and `optional<string>`.
+
+📄 **IDL · Describe a Volunteer With a Formal Nickname**
+
+```idl
+interface Visitor +java {
+    nickname(): string;
+}
+
+interface Volunteer : Visitor +java {
+    nickname(formal: bool): string;
+}
+```
+
+☕ **Java · Implement Both Nicknames**
+
+```java
+final class Helper implements Volunteer {
+    @Override
+    public String nickname() {
+        return "Bo";
+    }
+
+    @Override
+    public String nickname(boolean formal) {
+        return formal ? "volunteer Bo" : nickname();
+    }
+}
+```
+
 ## Constants and Defaults
 
 The constants of a module are `public static final` fields of one class named after the module, such as `ShopConstants.MAX_CART_ITEMS`. Arrays and `bytes` can be changed in Java, so an array or `bytes` constant is a method, such as `ShopConstants.limits()`, that returns a new copy on every call.
@@ -573,6 +605,5 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- An operation that overloads an inherited one.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

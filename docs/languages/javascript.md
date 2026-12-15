@@ -1156,7 +1156,7 @@ const store = ServiceRegistry.get(Store);
 
 The C functions now use `acme_store` instead of `store`, for example `demo_acme_store_bind` in the module `demo`. `@cpp.name` renames only the C++ class, and the JavaScript names still come from the IDL names.
 
-JavaScript has no overloading, so every overload needs its own JavaScript name with `@javascript.name`. Generation fails when an overload has none, or when two methods end up with the same JavaScript name.
+JavaScript has no overloading, so every overload needs its own JavaScript name with `@javascript.name`. Generation fails when an overload has none, or when two methods end up with the same JavaScript name. When a derived interface overloads an operation it inherits, the new operation needs its own name, and the inherited one keeps its name.
 
 📄 **IDL · Describe a Bookshelf With Two Ways to Find**
 

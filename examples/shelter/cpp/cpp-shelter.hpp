@@ -28,6 +28,10 @@ class CppDog final : public Dog {
         return storedName;
     }
 
+    std::string name(bool formal) override {
+        return formal ? "Sir " + storedName : storedName;
+    }
+
     int32_t legs() override {
         return 4;
     }
@@ -94,6 +98,10 @@ class CppShelter final : public Shelter {
 
     std::string describe(std::shared_ptr<Animal> animal) override {
         return animal->name() + " has " + std::to_string(animal->legs()) + " legs";
+    }
+
+    std::string title(std::shared_ptr<Dog> dog) override {
+        return dog->name(true);
     }
 
     std::shared_ptr<Resident> admit(std::string name, bool dog) override {

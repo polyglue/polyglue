@@ -38,12 +38,14 @@ async function verifyAsyncInheritance(api, keeper) {
     const cppLantern = keeper.stormLantern();
     check((await cppLantern.light(5)) === 10 && (await cppLantern.flash()) === "on" && cppLantern.fuel() === 3, "A C++ storm lantern runs its own and its inherited async operations");
     check(api.StormLantern.cast(cppLantern)?.fuel() === 3, "A C++ storm lantern casts to itself");
+    check((await cppLantern.lightDimmed(5, true)) === 5 && (await cppLantern.lightDimmed(5, false)) === 10, "A C++ storm lantern runs the overload of its inherited operation under its JavaScript name");
 
-    const lantern = { light: async (minutes) => minutes * 3, flash: async () => "lit", fuel: () => 2 };
+    const lantern = { light: async (minutes) => minutes * 3, lightDimmed: async (minutes, dimmed) => (dimmed ? minutes : minutes * 3), flash: async () => "lit", fuel: () => 2 };
     check(keeper.isStormLantern(lantern) && !keeper.isStormLantern({ light: async (minutes) => minutes }), "A JavaScript storm lantern passed as a lantern binds as a storm lantern");
     api.ServiceRegistry.set(api.Lantern, lantern);
     const stored = api.ServiceRegistry.get(api.Lantern);
     check((await stored.light(4)) === 12 && (await api.StormLantern.cast(stored)?.flash()) === "lit", "A JavaScript storm lantern stored as a lantern runs its inherited operation through C++ and casts back");
+    check((await api.StormLantern.cast(stored)?.lightDimmed(4, true)) === 4, "C++ runs the JavaScript overload of an inherited operation");
     api.ServiceRegistry.clear(api.Lantern);
 
     const aviary = { name: () => "aviary", sing: async () => "tweet" };

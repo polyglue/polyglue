@@ -8,6 +8,8 @@ interface Animal : Resident {
 
 interface Dog : Animal {
     bark(times: int32): string;
+    /// Overloads the name it inherits.
+    name(formal: bool): string;
 }
 
 record Visit {
@@ -137,6 +139,8 @@ interface Shelter +cpp {
     static alive(): int32;
     static walking(): int32;
     describe(animal: Animal): string;
+    /// Reads the formal name of a dog of either language.
+    title(dog: Dog): string;
     admit(name: string, dog: bool): Resident;
     isDog(resident: Resident): bool;
     /// Answers whether a feeder is a night feeder, which a Kotlin night feeder passed as a feeder is.

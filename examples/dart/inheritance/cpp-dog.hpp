@@ -17,6 +17,10 @@ class CppDog final : public Dog {
         return storedName;
     }
 
+    std::string name(bool formal) override {
+        return formal ? "Sir " + storedName : storedName;
+    }
+
     int32_t legs() override {
         return 4;
     }

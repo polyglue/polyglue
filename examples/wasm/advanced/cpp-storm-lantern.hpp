@@ -16,6 +16,10 @@ class CppStormLantern final : public StormLantern::Provider {
         (void)completion.complete(minutes * 2);
     }
 
+    void light(int32_t minutes, bool dimmed, polyglue::Completion<int32_t> completion) override {
+        (void)completion.complete(dimmed ? minutes : minutes * 2);
+    }
+
     void flash(polyglue::Completion<std::string> completion) override {
         (void)completion.complete(std::string("on"));
     }

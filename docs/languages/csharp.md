@@ -106,6 +106,40 @@ A record keeps its own copy of every array and collection you pass it, so changi
 
 Every value is checked when it crosses. An enum value the IDL does not declare, a flags bit it does not declare and text with an unpaired surrogate fail with `PolyGlueStatus.InvalidArgument` before they reach native code.
 
+### Overloads
+
+Operations with the same name become C# overloads, also when a derived interface overloads an operation it inherits. C# ignores the `?` of a class type in a method signature, so two overloads whose parameters differ only that way, such as `string` and `optional<string>`, fail generation with `CSHARP_NAME_COLLISION`. `int32` and `optional<int32>` stay distinct.
+
+📄 **IDL · Describe a Savings Account With a Formal Name**
+
+```idl
+interface Account +cpp +csharp {
+    name(): string;
+}
+
+interface Savings : Account +cpp +csharp {
+    name(formal: bool): string;
+}
+```
+
+🟪 **C# · Implement Both Names**
+
+```csharp
+public sealed class HomeSavings : Savings
+{
+    public string Name() => "home";
+
+    public string Name(bool formal) => formal ? "home savings" : Name();
+}
+```
+
+🟪 **C# · Read Both Names**
+
+```csharp
+var name = savings.Name();
+var formal = savings.Name(true);
+```
+
 ## Call C++
 
 An interface implemented only in C++ (`+cpp`) is a sealed class. You get one from a static factory or from another call:
@@ -742,6 +776,5 @@ The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, 
 
 - Interface references inside the values of async operations. An async operation takes and returns an interface reference only directly.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- An operation that overloads an inherited one.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

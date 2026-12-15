@@ -11,6 +11,9 @@ interface Animal : Resident {
 /// Objective-C and C++ implement dogs, and each side reaches a dog through its Animal and Resident views.
 interface Dog : Animal {
     bark(times: int32): string;
+    /// Overloads the name it inherits, so Objective-C names it apart.
+    @objc.name("formalName")
+    name(formal: bool): string;
 }
 
 /// A shape is implemented in C++, so Objective-C only calls it.
@@ -44,6 +47,8 @@ interface Aviary : Resident {
 interface Keeper +cpp {
     static create(): Keeper;
     describe(animal: Animal): string;
+    /// Reads the formal name of a dog of either language.
+    title(dog: Dog): string;
     adopt(animal: Animal): Resident;
     dog(name: string): Animal;
     cat(name: string): Animal;

@@ -74,7 +74,7 @@ class KotlinProfile:
                 self.validate_parameters(operation.arguments, span)
 
         for interface in plan.interfaces:
-            self.check_erasure(interface.cpp_name, interface.operations, span)
+            self.check_erasure(interface.cpp_name, (*interface.operations, *(operation for ancestor in interface.ancestors for operation in ancestor.operations)), span)
             self.check_erasure(interface.cpp_name, interface.statics, span)
 
             # A class that implements a derived interface also implements its bases, so a base the language may only call cannot have a derived interface it implements.

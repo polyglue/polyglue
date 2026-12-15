@@ -223,7 +223,7 @@ Names follow PEP 8: methods, fields and parameters are snake_case, and enum memb
 
 ### Overloads
 
-Python has no overloads, so every overload of an operation needs its own `@python.name`. Generation fails when one is missing.
+Python has no overloads, so every overload of an operation needs its own `@python.name`. Generation fails when one is missing. When a derived interface overloads an operation it inherits, the new operation needs its own `@python.name`, and the inherited one keeps its name.
 
 📄 **IDL · Describe a Pantry With Two Ways to Find**
 
@@ -604,7 +604,6 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- An operation that overloads an inherited one.
 
 ## Next steps
 

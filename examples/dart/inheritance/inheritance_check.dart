@@ -23,6 +23,9 @@ final class Helper implements Volunteer {
 
   @override
   int hours() => 12;
+
+  @override
+  String formalNickname(bool formal) => formal ? 'volunteer ${nickname()}' : nickname();
 }
 
 Future<void> main() async {
@@ -41,6 +44,7 @@ Future<void> main() async {
     check(rex is Dog, 'A dog arrives as a dog');
     final dog = rex as Dog;
     check(dog.name() == 'Rex' && dog.legs() == 4 && dog.bark(2) == 'woof woof', 'A dog reaches every inherited operation');
+    check(dog.formalName(true) == 'Sir Rex', 'Dart calls the C++ overload of an inherited operation by its Dart name');
 
     // A dog passed as its base keeps its derived view, so C++ casts it down.
     check(refuge.describe(dog) == 'Rex has 4 legs and is woof', 'C++ casts a Dart reference down to a dog');
@@ -48,7 +52,7 @@ Future<void> main() async {
 
     // A Dart volunteer passed as a visitor binds as a volunteer, so C++ casts it down.
     check(refuge.greet(Guest()) == 'hello Ana', 'A plain visitor stays a visitor');
-    check(refuge.greet(Helper()) == 'thanks Bia for 12 hours', 'C++ casts a Dart volunteer down from a visitor');
+    check(refuge.greet(Helper()) == 'thanks volunteer Bia for 12 hours', 'C++ casts a Dart volunteer down from a visitor and calls the overload of its inherited nickname');
 
     // Interfaces with async operations inherit. A C++ night pump runs the pumping it inherits, and one returned as a pump arrives as a night pump.
     final nightPump = refuge.nightPump();

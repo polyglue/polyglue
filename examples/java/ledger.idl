@@ -320,6 +320,8 @@ interface Animal : Resident +cpp {
 
 interface Dog : Animal +cpp {
     bark(times: int32): string;
+    /// Overloads the name it inherits.
+    name(formal: bool): string;
 }
 
 /// Java implements the visitors, and C++ casts a visitor it receives down to a volunteer.
@@ -329,6 +331,8 @@ interface Visitor +java {
 
 interface Volunteer : Visitor +java {
     hours(): int32;
+    /// Overloads the nickname it inherits.
+    nickname(formal: bool): string;
 }
 
 /// A visitor who also pledges a donation, which the refuge hears later.

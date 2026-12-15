@@ -235,6 +235,7 @@ public static class Program
         Expect.True(loan is Loan { } held && held.Owed() == 500 && loan.Name() == "loan", "A C++ loan received as an account is the Loan class");
         var savings = Ledger.Savings();
         Expect.True(savings.Name() == "cpp savings" && savings.Earn(5) == 10, "A C++ savings account answers its own and its inherited calls");
+        Expect.True(savings.Name(true) == "cpp savings account" && Ledger.Title(savings) == "cpp savings account" && Ledger.Title(new CSharpSavings()) == "csharp savings account", "An overload of an inherited operation crosses both ways");
         Expect.True(Ledger.Describe(savings) == "cpp savings earned 200" && Ledger.Describe(loan) == "loan", "A received reference passed back as an account keeps its provider");
         Expect.True(Ledger.Describe(new CSharpSavings()) == "csharp savings earned 300" && Ledger.Describe(new PettyAccount()) == "petty", "A C# savings account passed as an account casts down in C++");
 

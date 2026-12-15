@@ -6,6 +6,10 @@ final class SwiftCat: Animal, Sendable {
         "tom"
     }
 
+    func name(formal: Bool) throws -> String {
+        formal ? "Sir tom" : try name()
+    }
+
     func legs() throws -> Int32 {
         4
     }
@@ -51,6 +55,8 @@ enum InheritanceCheck {
         let dog = try keeper.dog()
         try verify(dog.bark(times: 2) == "woof woof", "Swift calls the C++ dog")
         try verify(keeper.describe(animal: dog) == "rex has 4 legs", "A C++ dog upcasts to the animal protocol")
+        try verify(dog.name(formal: true) == "Sir rex" && dog.name() == "rex", "Swift calls both names of the C++ dog")
+        try verify(keeper.title(animal: SwiftCat()) == "Sir tom" && keeper.title(animal: dog) == "Sir rex", "C++ calls the overload of an inherited operation in either language")
 
         let favorite = try keeper.favorite()
         verify(favorite is Dog, "A C++ dog received as a name becomes a dog")

@@ -221,6 +221,11 @@ std::shared_ptr<app::ledger::Savings> app::ledger::Ledger::savings() {
     return std::make_shared<CppSavings>();
 }
 
+// Reads the formal name of a savings account of either language.
+std::string app::ledger::Ledger::title(std::shared_ptr<Savings> savings) {
+    return savings->name(true);
+}
+
 // Casts an account down to savings, so a C# savings account passed as an account keeps its derived view.
 std::string app::ledger::Ledger::describe(std::shared_ptr<Account> account) {
     if (auto savings = Savings::cast(account)) {

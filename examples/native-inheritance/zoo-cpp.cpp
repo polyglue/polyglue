@@ -21,6 +21,7 @@ namespace zoo::check {
 class Dog final : public zoo::Dog {
    public:
     std::string name() override { return "Rex"; }
+    std::string name(bool formal) override { return formal ? "Sir Rex" : name(); }
     int32_t legs() override { return 4; }
     std::string bark(int32_t times) override { return times == 2 ? "woof woof" : "woof"; }
 };
@@ -66,6 +67,7 @@ int main() {
         const std::shared_ptr<zoo::Animal> tom = polyglue::ServiceRegistry::get<zoo::Animal>();
         const auto keeper = polyglue::ServiceRegistry::get<zoo::Keeper>();
         CHECK(rex->name() == "Rex" && rex->legs() == 4 && rex->bark(2) == "woof woof");
+        CHECK(rex->name(true) == "Sir Rex" && rex->name(false) == "Rex");
 
         CHECK(keeper->describe(rex) == "Rex:4:woof");
         CHECK(keeper->describe(tom) == "Tom:4");

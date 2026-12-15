@@ -42,7 +42,7 @@ class CppRefuge final : public Refuge {
             return "hello " + visitor->nickname();
         }
 
-        return "thanks " + visitor->nickname() + " for " + std::to_string(volunteer->hours()) + " hours";
+        return "thanks " + volunteer->nickname(true) + " for " + std::to_string(volunteer->hours()) + " hours";
     }
 
     bool isAviary(std::shared_ptr<Visitor> visitor) override {

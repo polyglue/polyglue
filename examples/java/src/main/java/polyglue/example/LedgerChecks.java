@@ -258,10 +258,11 @@ public final class LedgerChecks {
         Animal turtle = Animal.cast(shelly);
 
         check(dog != null && "woof woof".equals(dog.bark(2)) && dog.legs() == 4 && "Rex".equals(dog.name()), "A resident casts down to a dog and calls every inherited operation");
+        check("Sir Rex".equals(dog.name(true)), "Java calls the C++ overload of an inherited operation");
         check(turtle != null && Dog.cast(turtle) == null, "A cast to an interface the C++ object does not offer returns null");
         check("Rex has 4 legs and is woof".equals(refuge.describe(dog)) && "Shelly has 4 legs and is quiet".equals(refuge.describe(turtle)), "C++ casts the animals Java passes back");
         check("hello Ana".equals(refuge.greet(new JavaVisitor("Ana"))), "A Java visitor reaches C++ as its base interface");
-        check("thanks Bo for 6 hours".equals(refuge.greet(new JavaVolunteer("Bo"))), "C++ casts a Java volunteer passed as a visitor down to a volunteer");
+        check("thanks volunteer Bo for 6 hours".equals(refuge.greet(new JavaVolunteer("Bo"))), "C++ casts a Java volunteer passed as a visitor down to a volunteer and calls the overload of its inherited nickname");
         check(refuge.isDonor(new JavaDonor()) && !refuge.isDonor(new JavaVisitor("Di")), "C++ casts a Java donor passed as a visitor down to a donor");
     }
 
@@ -713,6 +714,11 @@ public final class LedgerChecks {
         @Override
         public int hours() {
             return 6;
+        }
+
+        @Override
+        public String nickname(boolean formal) {
+            return formal ? "volunteer " + nickname() : nickname();
         }
     }
 

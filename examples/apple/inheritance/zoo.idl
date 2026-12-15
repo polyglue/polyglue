@@ -6,6 +6,8 @@ interface Resident {
 /// Refines Resident, so Swift implements it as a refined protocol.
 interface Animal : Resident {
     legs(): int32;
+    /// Overloads the name it inherits, so both stay callable.
+    name(formal: bool): string;
 }
 
 /// Implemented in C++, so Swift calls it through a class that conforms to Animal.
@@ -44,6 +46,8 @@ interface Aviary : Resident {
 interface Keeper +cpp {
     static create(): Keeper;
     describe(animal: Animal): string;
+    /// Reads the formal name of an animal of either language.
+    title(animal: Animal): string;
     adopt(resident: Resident): Resident;
     favorite(): Resident;
     dog(): Dog;

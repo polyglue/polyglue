@@ -9,6 +9,9 @@ interface Animal : Resident +cpp {
 
 interface Dog : Animal +cpp {
     bark(times: int32): string;
+    /// Overloads the name it inherits, so Dart names it apart.
+    @dart.name("formalName")
+    name(formal: bool): string;
 }
 
 /// Dart implements the visitors, and C++ casts a visitor it receives down to a volunteer.
@@ -18,6 +21,9 @@ interface Visitor +dart {
 
 interface Volunteer : Visitor +dart {
     hours(): int32;
+    /// Overloads the nickname it inherits, so Dart names it apart.
+    @dart.name("formalNickname")
+    nickname(formal: bool): string;
 }
 
 /// A visitor who also brings birds, which sing later.

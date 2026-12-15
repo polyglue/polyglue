@@ -497,6 +497,10 @@ std::string atelier::Studio::use(std::shared_ptr<Tool> tool) {
     return tool->name();
 }
 
+std::string atelier::Studio::title(std::shared_ptr<Brush> brush) {
+    return brush->name(true);
+}
+
 std::string atelier::Studio::useService() {
     return use(polyglue::ServiceRegistry::get<Tool>());
 }

@@ -19,6 +19,7 @@ class CppLoan final : public Loan {
 class CppSavings final : public Savings {
    public:
     std::string name() override { return "cpp savings"; }
+    std::string name(bool formal) override { return formal ? "cpp savings account" : name(); }
     int64_t earn(int64_t cents) override { return cents * 2; }
 };
 

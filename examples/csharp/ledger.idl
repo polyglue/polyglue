@@ -211,6 +211,8 @@ interface Account +cpp +csharp {
 /// An account that earns interest, implemented in C++ or in C#.
 interface Savings : Account +cpp +csharp {
     earn(cents: int64): int64;
+    /// Overloads the name it inherits.
+    name(formal: bool): string;
 }
 
 /// A loan that only C++ opens, so C# calls it.
@@ -321,6 +323,7 @@ interface Ledger +cpp {
     static loan(): Account;
     static savings(): Savings;
     static describe(account: Account): string;
+    static title(savings: Savings): string;
     static describeService(): string;
     /// A C++ smart wallet, which C# also calls through the wallet it inherits.
     static smartWallet(): SmartWallet;

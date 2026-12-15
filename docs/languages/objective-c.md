@@ -1156,7 +1156,7 @@ id<DemoStorage> storage = [DemoStorageService getWithError:&error];
 
 The Objective-C name stays `DemoStorage`, and `@cpp.name` changes only C++ names. Every target shares the C ABI, so generate all of them from the same IDL.
 
-`@objc.name` renames an Objective-C method. Objective-C has no overloads, so every overload of an operation needs its own `@objc.name`, and generation fails with `NATIVE_UNSUPPORTED` when one is missing. Two methods that would end with the same selector fail with `OBJC_NAME_COLLISION`. `@objc.selector("tickWithCount:error:")` sets every keyword of a method's selector, including the result, error and completion keywords, and a wrong keyword count fails with `OBJC_SELECTOR`.
+`@objc.name` renames an Objective-C method. Objective-C has no overloads, so every overload of an operation needs its own `@objc.name`, and generation fails with `NATIVE_UNSUPPORTED` when one is missing. When a derived interface overloads an operation it inherits, the new operation needs its own `@objc.name`, and the inherited one keeps its name. Two methods that would end with the same selector fail with `OBJC_NAME_COLLISION`. `@objc.selector("tickWithCount:error:")` sets every keyword of a method's selector, including the result, error and completion keywords, and a wrong keyword count fails with `OBJC_SELECTOR`.
 
 📄 **IDL · Describe a Ledger With Two Ways to Find**
 
@@ -1340,7 +1340,6 @@ The `objc` target rejects these IDL features today.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
 - Callbacks as record fields, results or optional payloads.
-- An operation that overloads an inherited one.
 
 ## Next steps
 

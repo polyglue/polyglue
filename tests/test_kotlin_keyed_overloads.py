@@ -53,6 +53,7 @@ def test_kotlin_emits_overloads_that_stay_distinct_after_jvm_erasure(tmp_path):
         "interface Service { find(values: map<string, int32>): int32; find(values: map<int32, int32>): int32; }",
         "interface Service { find(values: set<int32>): int32; find(values: set<string>): int32; }",
         "interface Service +cpp { static make(id: uint32): Service; static make(id: optional<uint32>): Service; run(): void; }",
+        "interface Finder { find(values: list<int32>): int32; } interface Seeker : Finder { find(values: list<string>): int32; }",
     ],
 )
 def test_kotlin_rejects_overloads_with_the_same_jvm_erasure(tmp_path, source):

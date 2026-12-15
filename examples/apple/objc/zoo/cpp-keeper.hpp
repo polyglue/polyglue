@@ -12,6 +12,7 @@ namespace fixture {
 class CppKeeper final : public objc_zoo::Keeper {
    public:
     std::string describe(std::shared_ptr<objc_zoo::Animal> animal) override;
+    std::string title(std::shared_ptr<objc_zoo::Dog> dog) override;
     std::shared_ptr<objc_zoo::Resident> adopt(std::shared_ptr<objc_zoo::Animal> animal) override;
     std::shared_ptr<objc_zoo::Animal> dog(std::string name) override;
     std::shared_ptr<objc_zoo::Animal> cat(std::string name) override;

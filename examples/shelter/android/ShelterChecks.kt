@@ -45,6 +45,8 @@ import polyglue.support.ServiceRegistry
 internal class KotlinDog(private val label: String) : Dog {
     override fun name(): String = label
 
+    override fun name(formal: Boolean): String = if (formal) "Sir $label" else label
+
     override fun legs(): Int = 4
 
     override fun bark(times: Int): String = List(times) { "arf" }.joinToString(" ")
@@ -187,6 +189,7 @@ internal object ShelterChecks {
         val dog = checkNotNull(Dog.cast(resident))
 
         check(dog.bark(2) == "woof woof" && dog.legs() == 4 && dog.name() == "fido")
+        check(dog.name(true) == "Sir fido" && shelter.title(dog) == "Sir fido" && shelter.title(KotlinDog("rex")) == "Sir rex")
         val animal: Animal = dog
         check(shelter.describe(animal) == "fido has 4 legs")
         check(shelter.isDog(dog))

@@ -49,6 +49,15 @@ static polyglue_status POLYGLUE_CALL bark(void* cookie, int32_t times, zoo_dog_b
     return submit(resultCookie, view);
 }
 
+static polyglue_status POLYGLUE_CALL formal_name(void* cookie, uint8_t formal, zoo_dog_name_bool_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    const char* value = formal ? "Sir Rex" : "Rex";
+    const polyglue_bytes_view view = {(const uint8_t*)value, strlen(value)};
+    return submit(resultCookie, view);
+}
+
 static void POLYGLUE_CALL destroy(void* cookie) {
     ++*(int*)cookie;
 }
@@ -63,12 +72,13 @@ static void check_text(polyglue_token* value, const char* expected) {
     polyglue_value_clear(value);
 }
 
-/* A derived C table embeds its base table, so one provider answers calls of its own interface and of every inherited interface. */
+/* A derived C table embeds its base table, so one provider answers calls of its own interface and of every inherited interface, and an overload of an inherited operation gets its own C name. */
 int main(void) {
     static const zoo_dog_table dogTable = {
         {POLYGLUE_ABI_VERSION, sizeof(zoo_dog_table)},
         {{POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, {{POLYGLUE_ABI_VERSION, sizeof(zoo_resident_table)}, dog_name}, four_legs},
         bark,
+        formal_name,
     };
     static const zoo_animal_table catTable = {{POLYGLUE_ABI_VERSION, sizeof(zoo_animal_table)}, {{POLYGLUE_ABI_VERSION, sizeof(zoo_resident_table)}, cat_name}, four_legs};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
@@ -86,6 +96,8 @@ int main(void) {
     CHECK(zoo_animal_legs(dog, &legs, NULL) == POLYGLUE_OK && legs == 4);
     CHECK(zoo_dog_bark(dog, 2, &value, NULL) == POLYGLUE_OK);
     check_text(&value, "woof woof");
+    CHECK(zoo_dog_name_bool(dog, 1, &value, NULL) == POLYGLUE_OK);
+    check_text(&value, "Sir Rex");
 
     CHECK(zoo_resident_name(cat, &value, NULL) == POLYGLUE_OK);
     check_text(&value, "Tom");

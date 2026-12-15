@@ -1448,6 +1448,20 @@ def test_overloads_get_signature_c_names_and_real_cpp_overloads(tmp_path):
     assert {operation.cpp_name for operation in service.operations} == {"find", "other"} and service.operations[0].function == "demo_service_find_uint64"
 
 
+# The base keeps its C name when a derived interface overloads its operation, and C++ brings the hidden base overloads back into scope.
+def test_an_inherited_overload_gets_its_own_c_name_and_keeps_the_base_in_scope(tmp_path):
+    source = "interface Animal { name(): string; } interface Dog : Animal { name(formal: bool): string; } interface Lantern { async light(minutes: int32): int32; } interface StormLantern : Lantern { async light(minutes: int32, dimmed: bool): int32; }"
+    output = tmp_path / "out"
+    compiler = Compiler.from_file(project(tmp_path / "input", source))
+    compiler.generate("cpp", output)
+    plan = compiler.validate("cpp")
+    dog = next(interface for interface in plan.interfaces if interface.cpp_name == "Dog")
+    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+
+    assert [operation.function for operation in (*dog.operations, *dog.ancestors[0].operations)] == ["demo_dog_name_bool", "demo_animal_name"]
+    assert "    using Animal::name;\n" in cpp and "        using Lantern::Provider::light;\n" in cpp and dog.ancestors[0].inherited_overloads == ()
+
+
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
@@ -1455,7 +1469,9 @@ def test_overloads_get_signature_c_names_and_real_cpp_overloads(tmp_path):
         ("interface Service { find(id: int32): int32; find(name: string): int32; }", "python", "Overloaded operation find needs @python.name on every overload for the python target"),
         ("callback First(): void; callback Second(): void; interface Service { run(done: First): void; run(done: Second): void; }", "cpp", "Native identifier collision: run"),
         ('interface Service { find(id: int32): int32; @c.name("find_int32") lookup(): int32; find(name: string): int32; }', "c", "Native identifier collision: find_int32"),
-        ("interface Parent { find(id: int32): int32; } interface Child : Parent { find(name: string): int32; }", "cpp", "An operation that overloads an inherited operation is not implemented"),
+        ("callback First(): void; callback Second(): void; interface Parent { run(done: First): void; } interface Child : Parent { run(done: Second): void; }", "cpp", "Native identifier collision: run"),
+        ("interface Parent { find(id: int32): int32; } interface Child : Parent { find(name: string): int32; }", "dart", "Overloaded operation find needs @dart.name on every overload for the dart target"),
+        ('interface Parent { find(id: int32): int32; } interface Child : Parent { @dart.name("find") find(name: string): int32; }', "dart", "Native identifier collision: find"),
     ],
 )
 def test_overloads_reject_unsupported_targets_and_colliding_mappings(tmp_path, source, target, message):

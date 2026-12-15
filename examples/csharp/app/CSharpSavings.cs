@@ -10,6 +10,11 @@ public sealed class CSharpSavings : Savings
         return "csharp savings";
     }
 
+    public string Name(bool formal)
+    {
+        return formal ? "csharp savings account" : Name();
+    }
+
     public long Earn(long cents)
     {
         return cents * 3;

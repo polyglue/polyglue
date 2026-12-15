@@ -226,6 +226,9 @@ interface Tool +cpp +python {
 /// A tool that paints, implemented in C++ or in Python.
 interface Brush : Tool +cpp +python {
     paint(stroke: string): string;
+    /// Overloads the name it inherits, so Python names it apart.
+    @python.name("formal_name")
+    name(formal: bool): string;
 }
 
 /// A palette is a tool that also mixes paint later, implemented in Python.
@@ -360,6 +363,7 @@ interface Studio +cpp {
     static ruler(): Tool;
     static brush(): Brush;
     static use(tool: Tool): string;
+    static title(brush: Brush): string;
     static stock(shelf: Shelf): Shelf;
     static pick(tool: optional<Tool>): optional<Tool>;
     static rack(tools: list<Tool>): list<Tool>;

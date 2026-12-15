@@ -6,6 +6,8 @@ import polyglue.example.shelter.Dog
 internal class KotlinPup : Dog {
     override fun name(): String = "pup"
 
+    override fun name(formal: Boolean): String = if (formal) "Sir pup" else "pup"
+
     override fun legs(): Int = 4
 
     override fun bark(times: Int): String = List(times) { "yip" }.joinToString(" ")

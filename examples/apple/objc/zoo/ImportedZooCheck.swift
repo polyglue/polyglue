@@ -14,6 +14,10 @@ final class SwiftDog: NSObject, Dog {
     func bark(_ times: Int32) throws -> String {
         String(repeating: "yip", count: Int(times))
     }
+
+    func formalName(_ formal: Bool) throws -> String {
+        formal ? "Sir Bo" : "Bo"
+    }
 }
 
 // Swift imports protocol inheritance, the call-only class hierarchy and the casts.
@@ -23,6 +27,8 @@ struct ImportedZooCheck {
         let keeper = try Keeper.create()
         let described = try keeper.describe(SwiftDog())
         precondition(described == "Bo has 3 legs yipyip")
+        let title = try keeper.title(SwiftDog())
+        precondition(title == "Sir Bo")
 
         let fido = try keeper.dog("Fido")
         let dog = try DogService.cast(fido)

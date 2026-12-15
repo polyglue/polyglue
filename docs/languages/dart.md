@@ -1467,7 +1467,7 @@ This comes from [referee_check.dart](../../examples/dart/referee/referee_check.d
 
 ### Overloads
 
-Dart has no overloads, so every overload of an operation needs its own `@dart.name`. Generation fails when one is missing or when two operations get the same Dart name.
+Dart has no overloads, so every overload of an operation needs its own `@dart.name`. Generation fails when one is missing or when two operations get the same Dart name. When a derived interface overloads an operation it inherits, the new operation needs its own `@dart.name`, and the inherited one keeps its name.
 
 📄 **IDL · Describe a Pantry With Two Ways to Find**
 
@@ -1515,7 +1515,6 @@ These features are not generated for Dart yet. Using them with the `dart` target
 
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list.
 - Interface references inside the values of async operations and to interfaces with async operations.
-- Overloads of an inherited operation.
 - A `CancellationToken` received by a Dart implementation.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.

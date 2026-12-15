@@ -18,6 +18,11 @@
     return storedName;
 }
 
+- (NSString *)formalName:(BOOL)formal error:(NSError **)error {
+    (void)error;
+    return formal ? [@"Sir " stringByAppendingString:storedName] : storedName;
+}
+
 - (BOOL)legsWithResult:(int32_t *)result error:(NSError **)error {
     (void)error;
     *result = 4;

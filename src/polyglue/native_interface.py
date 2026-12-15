@@ -29,6 +29,12 @@ class NativeInterface:
     def pure_static(self) -> bool:
         return bool(self.statics) and not self.operations and not self.ancestors
 
+    # The names of the interface's own operations that overload inherited ones. A target whose overloads hide the base ones brings those back into scope.
+    @property
+    def inherited_overloads(self) -> tuple[str, ...]:
+        inherited = {operation.cpp_name for ancestor in self.ancestors for operation in ancestor.operations}
+        return tuple(sorted({operation.cpp_name for operation in self.operations} & inherited))
+
     # Djinni splits the roles: a language that a marker names can implement the interface, and every other language only calls it.
     def implementable_in(self, language: str) -> bool:
         return not self.pure_static and (not self.implementations or language in self.implementations)

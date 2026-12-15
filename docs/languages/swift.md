@@ -517,7 +517,7 @@ A set or map with two equal keys fails the call with `.invalidArgument`, and not
 
 ### Overloads
 
-Operations with the same name are allowed when their argument labels or types differ. Swift calls the right one from the labels and types.
+Operations with the same name are allowed when their argument labels or types differ, also when a derived interface overloads an operation it inherits. Swift calls the right one from the labels and types.
 
 📄 **IDL · Describe a Pantry With Two Ways to Find**
 
@@ -948,7 +948,7 @@ let tinted = try timeline.tint { photo, shade in
 
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
-- Interfaces inside the values of async operations, and overloads across inheritance
+- Interfaces inside the values of async operations
 - `WeakRef` and `private` declarations
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
 

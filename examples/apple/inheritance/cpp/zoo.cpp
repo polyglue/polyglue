@@ -15,6 +15,10 @@ class CppDog final : public app::zoo::Dog {
         return "rex";
     }
 
+    std::string name(bool formal) override {
+        return formal ? "Sir rex" : name();
+    }
+
     int32_t legs() override {
         return 4;
     }
@@ -63,6 +67,10 @@ class CppKeeper final : public app::zoo::Keeper {
    public:
     std::string describe(std::shared_ptr<app::zoo::Animal> animal) override {
         return animal->name() + " has " + std::to_string(animal->legs()) + " legs";
+    }
+
+    std::string title(std::shared_ptr<app::zoo::Animal> animal) override {
+        return animal->name(true);
     }
 
     std::shared_ptr<app::zoo::Resident> adopt(std::shared_ptr<app::zoo::Resident> resident) override {

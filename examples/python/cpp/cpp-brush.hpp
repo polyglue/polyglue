@@ -10,6 +10,7 @@ namespace atelier {
 class CppBrush final : public Brush {
    public:
     std::string name() override { return "sable"; }
+    std::string name(bool formal) override { return formal ? "fine sable" : name(); }
     std::string paint(std::string stroke) override { return "sable " + stroke; }
 };
 

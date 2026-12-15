@@ -450,7 +450,7 @@ interface Inventory +cpp {
 }
 ```
 
-Overloads become Kotlin overloads with the same name. Two overloads whose parameters become the same JVM types fail generation with `KOTLIN_NAME_COLLISION`, for example `list<int32>` and `list<string>`, which both become `java.util.List`, or `string` and `optional<string>`.
+Overloads become Kotlin overloads with the same name, also when a derived interface overloads an operation it inherits. Two overloads whose parameters become the same JVM types fail generation with `KOTLIN_NAME_COLLISION`, for example `list<int32>` and `list<string>`, which both become `java.util.List`, or `string` and `optional<string>`.
 
 ### Constants
 
@@ -906,7 +906,7 @@ val developed = clinic.develop(PolyGlueData.copyOf(byteArrayOf(1, 2, 3)))
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list
-- Lists of interfaces in async operations, interfaces inside the values of async operations, and overloads of an inherited operation
+- Lists of interfaces in async operations and interfaces inside the values of async operations
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
 - `WeakRef` and `private` declarations
 

@@ -329,6 +329,9 @@ class AtelierChecks:
             def name(self) -> str:
                 return "python"
 
+            def formal_name(self, formal: bool) -> str:
+                return "fine python" if formal else self.name()
+
             def paint(self, stroke: str) -> str:
                 return f"python {stroke}"
 
@@ -337,6 +340,7 @@ class AtelierChecks:
                 return "pencil"
 
         Check.require(Studio.use(PythonBrush()) == "python wave" and Studio.use(PythonTool()) == "pencil", "A Python brush passed as a tool casts down in C++")
+        Check.require(brush.formal_name(True) == "fine sable" and Studio.title(brush) == "fine sable" and Studio.title(PythonBrush()) == "fine python", "An overload of an inherited operation crosses both ways under its Python name")
         stocked = Studio.stock(Shelf(label="top", tool=ruler, spare=PythonBrush()))
         Check.require(stocked.label == "top:ruler" and isinstance(stocked.tool, Brush) and stocked.tool.paint("dot") == "python dot" and stocked.spare is None, "A Python brush lent inside a record comes back inside another and outlives the call")
         Check.require(Studio.pick(None) is None and Studio.pick(PythonTool()).name() == "pencil", "Optional references cross both ways")

@@ -349,6 +349,9 @@ struct {{ stream.stream_codec }};
 {% if interface.statics %}
 
 {% endif %}
+{% for name in interface.inherited_overloads %}
+    using {{ interface_name(interface.ancestors[0]) }}::{{ name }};
+{% endfor %}
 {% for operation in interface.operations %}
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}{% if interface.has_async %}
     virtual {{ result_type(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }}) = 0;
@@ -365,6 +368,9 @@ struct {{ stream.stream_codec }};
 {% if not interface.ancestors %}
         virtual ~{{ provider_role(interface) }}() = default;
 {% endif %}
+{% for name in interface.inherited_overloads %}
+        using {{ interface_name(interface.ancestors[0]) }}{% if interface.ancestors[0].has_async %}::{{ provider_role(interface.ancestors[0]) }}{% endif %}::{{ name }};
+{% endfor %}
 {% for operation in interface.operations %}
 {% if operation.async_contract %}
         virtual void {{ operation.cpp_name }}({{ parameters(operation) }}{% if operation.arguments %}, {% endif %}::polyglue::Completion<{{ qualified(operation.result) }}>) = 0;

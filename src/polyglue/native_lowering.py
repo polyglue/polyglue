@@ -364,8 +364,9 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         if isinstance(declaration.body, InterfaceBody):
             # A redeclared inherited operation keeps its declaring interface, so only the interface's own operations are lowered here.
             own = {operation.span for operation in analysis.operations[identity] if operation.declaring == identity}
+            inherited = frozenset(operation.name for operation in analysis.operations[identity] if operation.declaring != identity and not operation.static)
             body = replace(declaration.body, methods=tuple(method for method in declaration.body.methods if method.metadata.span in own))
-            lowered = lower_interface(declaration, body, identity, scope, types, prefix, graph, results, naming, dart_web=dart_web)
+            lowered = lower_interface(declaration, body, identity, scope, types, prefix, graph, results, naming, inherited=inherited, dart_web=dart_web)
             lowered_interfaces.append((identity, declaration, lowered))
 
             if lowered.statics:
@@ -396,7 +397,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
     for identity in order:
         declaration, unsealed = pending[identity]
-        interface = seal_interface(unsealed, identity, graph, sealed, declaration.span, symbols)
+        interface = seal_interface(unsealed, identity, graph, sealed, declaration.span, symbols, target)
         sealed[identity] = interface
         interfaces.append(interface)
         interface_identities.add(identity)
@@ -799,7 +800,9 @@ def lower_enum(body: EnumBody, native_type: NativeType, flags: bool, constants: 
     return NativeEnum(native_type, tuple(members), flags, known_mask)
 
 
-def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], naming: NativeNaming, *, callback: bool = False, dart_web: bool = False) -> NativeInterface:
+def lower_interface(
+    declaration: Declaration, body: InterfaceBody, identity: tuple[str, ...], scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, graph: ContractGraph, results: dict[str, NativeType], naming: NativeNaming, *, inherited: frozenset[str] = frozenset(), callback: bool = False, dart_web: bool = False
+) -> NativeInterface:
     target = naming.target
     base = None
 
@@ -814,7 +817,8 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
     cpp_signatures: dict[str, dict[tuple[object, ...], SourceSpan]] = {}
     operations = []
     statics: list[NativeOperation] = []
-    overloaded = {name for name, count in Counter(method.name for method in body.methods).items() if count > 1}
+    # An operation that overloads an inherited one is overloaded too, so the base keeps its C name and the new operation gets a distinct one.
+    overloaded = {name for name, count in Counter(method.name for method in body.methods).items() if count > 1} | {method.name for method in body.methods if not method.static and method.name in inherited}
 
     for method in body.methods:
         check_metadata(method.metadata, target)
@@ -909,7 +913,7 @@ def statics_interface(interface: NativeInterface, identity: tuple[str, ...], gra
     return NativeInterface(c_interface, cpp_name, operations, b"", any(operation.async_prefix for operation in operations), implementations=interface.implementations, statics_of=interface.cpp_name)
 
 
-def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph, sealed: Mapping[tuple[str, ...], NativeInterface], span: SourceSpan, symbols: dict[str, SourceSpan | None]) -> NativeInterface:
+def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph, sealed: Mapping[tuple[str, ...], NativeInterface], span: SourceSpan, symbols: dict[str, SourceSpan | None], target: str) -> NativeInterface:
     contract = graph.fingerprint(identity).abi
     operations = tuple(replace(operation, async_contract=async_contract(contract, ordinal)) if operation.async_prefix else operation for ordinal, operation in enumerate(interface.operations))
     ancestors: tuple[NativeInterface, ...] = ()
@@ -922,9 +926,15 @@ def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph:
     has_async = interface.has_async or any(ancestor.has_async for ancestor in ancestors)
 
     inherited = [operation for ancestor in ancestors for operation in ancestor.operations]
+    signatures = {(operation.cpp_name, tuple(cpp_key(argument.type) for argument in operation.arguments)) for operation in inherited}
+    names = {operation.cpp_name for operation in inherited}
 
-    if {operation.cpp_name for operation in operations} & {operation.cpp_name for operation in inherited}:
-        raise unsupported("An operation that overloads an inherited operation is not implemented", span)
+    # An overload of an inherited operation needs parameters that differ in the target, and a target without faithful overloads needs a different name.
+    for operation in operations:
+        signature = (operation.cpp_name, tuple(cpp_key(argument.type) for argument in operation.arguments))
+
+        if signature in signatures or (target in NAMED_OVERLOAD_TARGETS and operation.cpp_name in names):
+            raise SemanticError("NATIVE_NAME_COLLISION", f"Native identifier collision: {operation.cpp_name}", span)
 
     for operation in inherited:
         reserve(f"{interface.c_name}_{operation.function}", symbols, span)

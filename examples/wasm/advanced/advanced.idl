@@ -36,6 +36,9 @@ interface Lantern +cpp +js {
 interface StormLantern : Lantern +cpp +js {
     async flash(): string;
     fuel(): int32;
+    /// Overloads the lighting it inherits, so JavaScript names it apart.
+    @javascript.name("lightDimmed")
+    async light(minutes: int32, dimmed: bool): int32;
 }
 
 /// A bird house that is also a resident, whose birds sing later.

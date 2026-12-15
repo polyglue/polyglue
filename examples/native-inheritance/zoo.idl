@@ -9,6 +9,8 @@ interface Animal : Resident {
 interface Dog : Animal {
     name(): string;
     bark(times: int32): string;
+    @javascript.name("formalName")
+    name(formal: bool): string;
 }
 
 interface Keeper {

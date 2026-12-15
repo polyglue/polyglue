@@ -1010,7 +1010,32 @@ demo_store_put_int32(store, 7);
 demo_store_put_string(store, text);
 ```
 
-The table has the matching members `put_int32` and `put_string`. An overload without parameters ends in `_void`. See [examples/native-overloads/directory-c.c](../../examples/native-overloads/directory-c.c).
+The table has the matching members `putInt32` and `putString`. An overload without parameters ends in `_void`. See [examples/native-overloads/directory-c.c](../../examples/native-overloads/directory-c.c).
+
+A derived interface can overload an operation it inherits. The inherited operation keeps its name, and only the new one gets the parameter types.
+
+📄 **IDL · Describe a Dog With a Formal Name**
+
+```idl
+interface Animal {
+    name(): string;
+}
+
+interface Dog : Animal {
+    name(formal: bool): string;
+}
+```
+
+⚙️ **C · Read Both Names of a Dog**
+
+```c
+polyglue_token name = POLYGLUE_TOKEN_INIT;
+polyglue_token formal = POLYGLUE_TOKEN_INIT;
+zoo_animal_name(dog, &name, NULL);
+zoo_dog_name_bool(dog, 1, &formal, NULL);
+```
+
+See [examples/native-inheritance/zoo-c.c](../../examples/native-inheritance/zoo-c.c).
 
 ### Generics
 
@@ -1307,7 +1332,6 @@ These IDL features are not generated for C. The generator stops with a diagnosti
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations fails with `NATIVE_UNSUPPORTED`.
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback fail with `NATIVE_UNSUPPORTED`.
-- An operation that overloads an inherited one fails with `NATIVE_UNSUPPORTED`.
 
 Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, an async operation accepts an interface reference only as a direct parameter or result, not inside a record. The diagnostic names the file, the line and the reason.
 

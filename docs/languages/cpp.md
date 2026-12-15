@@ -586,6 +586,37 @@ log->write(42);
 log->write(std::string("ready"));
 ```
 
+A derived interface can overload an operation it inherits. Both stay callable on the derived class.
+
+📄 **IDL · Describe a Dog With a Formal Name**
+
+```idl
+interface Animal {
+    name(): string;
+}
+
+interface Dog : Animal {
+    name(formal: bool): string;
+}
+```
+
+🟦 **C++ · Implement Both Names of a Dog**
+
+```cpp
+class Rex final : public zoo::Dog {
+   public:
+    std::string name() override { return "Rex"; }
+    std::string name(bool formal) override { return formal ? "Sir Rex" : name(); }
+};
+```
+
+🟦 **C++ · Read Both Names of a Dog**
+
+```cpp
+const std::string name = dog->name();
+const std::string formal = dog->name(true);
+```
+
 ### Generic records
 
 📄 **IDL · Describe a Page of Numbers**
@@ -706,7 +737,6 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
-- An operation that overloads an inherited one
 
 ## Next steps
 
