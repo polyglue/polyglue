@@ -214,9 +214,6 @@ class DartProfile:
         if not interface.ancestors:
             return
 
-        if self.web:
-            raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web interface inheritance, as {interface.cpp_name} declares, is not implemented", span)
-
         if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
 

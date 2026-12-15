@@ -59,6 +59,14 @@ final class DartClock implements Clock {
   }
 }
 
+final class DartTorch implements Torch {
+  @override
+  int glow() => 4;
+
+  @override
+  int beam() => 30;
+}
+
 /// The checks use only the public API, so the same library compiles for native and Web. JavaScript set the clock before Dart starts.
 Future<void> verifyJournal() async {
   final above = BigInt.two.pow(62) + BigInt.from(7);
@@ -144,6 +152,9 @@ Future<void> verifyJournal() async {
   journal.follow(counts.add);
   journal.add(entry);
   check(counts.length == 1 && counts.single == BigInt.two, 'C++ keeps a Dart function and calls it after the call returned');
+  final shelf = journal.shelf();
+  check(shelf is Bookcase && shelf.label() == 'oak' && shelf.books() == 3, 'A C++ shelf reaches Dart as the bookcase it is');
+  check(journal.shine(DartTorch()) == 34, 'C++ calls a Dart torch through its own and its inherited operation');
   final photo = PolyGlueData.copyOf(Uint8List.fromList([1, 2, 250]));
   check(journal.brighten(photo, 10) == 3 && photo.toBytes().join(',') == '11,12,4', 'C++ writes the shared bytes of a Dart PolyGlueData in place');
   check(journal.coverPhoto() == null, 'A journal has no cover before Dart lends one');

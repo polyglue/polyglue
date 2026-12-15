@@ -2,8 +2,8 @@
 import 'dart:async';
 import 'dart:js_interop';
 
-{% for interface in services %}
-import '{{ interface.c_name }}.dart';
+{% for source in web.service_sources(plan) %}
+import '{{ source }}';
 {% endfor %}
 import 'package:polyglue_support/web_bridge.dart';
 import 'package:polyglue_support/web_polyglue.dart';

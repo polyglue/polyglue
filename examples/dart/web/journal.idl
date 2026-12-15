@@ -79,6 +79,26 @@ interface Clock +cpp +dart +js {
     ticks(count: int32): Stream<int64>;
 }
 
+/// A shelf implemented in C++.
+interface Shelf +cpp {
+    label(): string;
+}
+
+/// A shelf that also counts its books, which Dart reaches through a Shelf reference with is and as.
+interface Bookcase : Shelf +cpp {
+    books(): int32;
+}
+
+/// A lamp implemented in Dart.
+interface Lamp +dart {
+    glow(): int32;
+}
+
+/// A lamp that also shines a beam, which C++ calls through its inherited operation too.
+interface Torch : Lamp +dart {
+    beam(): int32;
+}
+
 /// A journal implemented in C++ and created directly from Dart and JavaScript.
 interface Journal +cpp {
     static create(owner: string): Journal;
@@ -113,6 +133,10 @@ interface Journal +cpp {
     browse(browser: Browse): int32;
     /// Keeps a listener that hears the count after each later add.
     follow(@ownership("retained") listener: Grew): void;
+    /// The shelf of the journal, which is a bookcase.
+    shelf(): Shelf;
+    /// Adds the glow and the beam of a torch.
+    shine(torch: Torch): int32;
     /// Adds an amount to every byte of a photo in place and answers its size.
     brighten(photo: MutableDataView, amount: uint8): uint32;
     /// Keeps its own reference to a cover photo.

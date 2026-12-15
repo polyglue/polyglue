@@ -119,6 +119,18 @@ def test_javascript_and_dart_bindings_create_the_named_class_on_first_use(tmp_pa
     assert '::polyglue::abi::serviceLanguageDart, "DartClock"};' in text(tmp_path / "web/wasm", "shop-wasm.cpp")
 
 
+def test_the_javascript_bundle_hosts_interfaces_only_dart_web_implements(tmp_path):
+    source = "interface Lamp +dart { glow(): int32; }\n"
+    web = web_module(tmp_path / "web", source, "  dart: {web: true}\n  wasm: {}\n")
+    web.generate("wasm", tmp_path / "web/wasm")
+    alone = web_module(tmp_path / "alone", source, "  wasm: {}\n")
+    alone.generate("wasm", tmp_path / "alone/wasm")
+
+    # Dart Web implements the lamp through the bundle, while TypeScript still offers it only for calls.
+    assert "function polyglueDispatchLamp(" in text(tmp_path / "web/wasm", "shop.mjs") and "ImplementableServiceType<Lamp>" not in text(tmp_path / "web/wasm", "shop.d.mts")
+    assert "function polyglueDispatchLamp(" not in text(tmp_path / "alone/wasm", "shop.mjs")
+
+
 def test_javascript_and_dart_implementations_need_their_library(tmp_path):
     source = '@javascript.implementation("JsClock")\n@dart.implementation("DartClock")\ninterface Clock { now(): int64; }\n'
     compiler = web_module(tmp_path / "missing", source, "  wasm: {}\n  dart: {}\n")

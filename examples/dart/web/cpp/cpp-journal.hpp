@@ -20,6 +20,7 @@
 #include <variant>
 #include <vector>
 
+#include "cpp-bookcase.hpp"
 #include "stream-pump.hpp"
 
 namespace app::journal {
@@ -55,6 +56,14 @@ class CppJournal final : public Journal {
 
     decltype(std::declval<Journal&>().entries()) entries() override {
         return StreamPump<Entry, detail::StreamJournalEntryCodec>::start(storedEntries);
+    }
+
+    std::shared_ptr<Shelf> shelf() override {
+        return std::make_shared<CppBookcase>();
+    }
+
+    int32_t shine(std::shared_ptr<Torch> torch) override {
+        return torch->glow() + torch->beam();
     }
 
     uint32_t brighten(std::span<std::uint8_t> photo, uint8_t amount) override {

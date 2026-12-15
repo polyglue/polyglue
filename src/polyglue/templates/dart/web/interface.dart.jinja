@@ -1,6 +1,12 @@
 {% set call_only = profile.call_only(interface) %}
-{% set types = web.operation_types(interface) %}
+{% set root = profile.adapter_root(interface) %}
+{% set part = root.c_name != interface.c_name %}
+{% set base = interface.ancestors[0] if interface.ancestors else none %}
+{% set library = profile.adapter_library(interface) %}
+{% set types = web.operation_types(library) %}
+{% set operations = profile.operations(interface) %}
 {% set name = interface.cpp_name %}
+{% set proxy = "_" ~ name ~ "Proxy" %}
 {% macro parameters(operation) -%}{% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
 {% macro values(operation) -%}{% for arg in operation.arguments %}{{ web.to_js(arg.type, arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %}{%- endmacro %}
 {% macro returns(operation) -%}{% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %}{%- endmacro %}
@@ -9,34 +15,45 @@
 // ignore_for_file: deprecated_member_use_from_same_package
 
 {% endif %}
-{% if web.uses_js(interface) %}
+{% if part %}
+part of '{{ root.c_name }}.dart';
+{% else %}
+{% if web.uses_js(library) %}
 import 'dart:js_interop';
 {% endif %}
 {% if web.binary(types) %}
 import 'dart:typed_data';
 {% endif %}
 
-{% for source in web.interface_imports(interface) %}
+{% for source in web.library_imports(interface) %}
 import '{{ source }}';
 {% endfor %}
-{% if interface.statics %}
+{% if library.statics %}
 import 'service_registry.dart';
 {% endif %}
 {% for name in web.support_imports(types) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
-{% if not call_only or web.takes_callbacks(interface) %}
+{% if not call_only or web.takes_callbacks(library) %}
 import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
 {% if not interface.pure_static %}
 import 'package:polyglue_support/web_bridge.dart';
+import 'package:polyglue_support/web_reference.dart';
+{% endif %}
+{% for member in profile.adapter_parts(interface) %}
+{% if loop.first %}
+
+{% endif %}
+part '{{ member.c_name }}.dart';
+{% endfor %}
 {% endif %}
 
 {% if call_only %}
 /// Implemented in {{ interface.implementations | join(", ") }}. Dart calls it and cannot implement it.{% if not interface.pure_static %} The collector releases a reference Dart no longer uses, and release frees it at once.{% endif %}
 
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract final class {{ name }} {
-    const {{ name }}._();
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract final class {{ name }}{% if part %} extends {{ base.cpp_name }}{% elif base %} implements {{ base.cpp_name }}{% endif %} {
+    const {{ name }}._(){% if part %} : super._(){% endif %};
 {% for operation in interface.statics %}
 
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    static {{ returns(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }}) => {{ web.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
@@ -45,14 +62,14 @@ import 'package:polyglue_support/web_bridge.dart';
 
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    {{ returns(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }});
 {% endfor %}
-{% if not interface.pure_static %}
+{% if not interface.pure_static and not part %}
 
     /// Frees the native object now instead of when the collector finds this reference unused. Call it only for something heavy such as a camera, a file or a connection. A second call does nothing, and a later call through the reference fails with a stale handle.
     void release();
 {% endif %}
 }
 {% else %}
-{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract interface class {{ name }} {
+{{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}abstract interface class {{ name }}{% if base %} implements {{ base.cpp_name }}{% endif %} {
 {% for operation in interface.statics %}
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name, "    ") }}    static {{ returns(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }}) => {{ web.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});
 
@@ -80,14 +97,14 @@ import 'package:polyglue_support/web_bridge.dart';
 /// Hands this {{ name }} to the JavaScript bridge. A proxy passes its own JavaScript reference{% if not call_only %}, and a Dart implementation becomes a JavaScript object with one function per method{% endif %}.
 JSObject polyglueWebLend{{ name }}(WebBridge bridge, {{ name }} value) {
 {% if call_only %}
-    return (value as _Proxy)._js;
+    return (value as WebReference).webObject;
 {% else %}
-    if (value is _Proxy) {
-        return value._js;
+    if (value case final WebReference reference) {
+        return reference.webObject;
     }
 
     return bridge.options({
-{% for operation in interface.operations %}
+{% for operation in operations %}
 {% if operation.async_contract %}
         '{{ operation.cpp_name }}': (({% for arg in operation.arguments %}JSAny? {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %}) => bridge.serve(() => value.{{ operation.cpp_name }}({% for arg in operation.arguments %}{{ web.from_js(arg.type, arg.cpp_name) }}{% if not loop.last %}, {% endif %}{% endfor %}), {% if operation.result.c_name == "void" %}(_) => null{% else %}(result) => {{ web.to_js(operation.result, "result") }}{% endif %})).toJS,
 {% else %}
@@ -109,20 +126,35 @@ JSObject polyglueWebLend{{ name }}(WebBridge bridge, {{ name }} value) {
 {% endif %}
 }
 
-/// Takes over a JavaScript reference the bundle returned.
-{{ name }} polyglueWebAdopt{{ name }}(WebBridge bridge, JSObject value) => _Proxy(bridge, value);
+/// Takes over a JavaScript reference the bundle returned{% if profile.adopted(interface) %}, as the most derived interface its implementation advertises, so is and as reach it{% endif %}.
+{{ name }} polyglueWebAdopt{{ name }}(WebBridge bridge, JSObject value) {
+{% for derived in profile.adopted(interface) %}
+    final as{{ derived.cpp_name }} = bridge.cast('{{ derived.cpp_name }}', value);
 
-final class _Proxy {{ "extends" if call_only else "implements" }} {{ name }} {
-    _Proxy(this._bridge, this._js){{ " : super._()" if call_only }};
+    if (as{{ derived.cpp_name }} != null) {
+        return polyglueWebView{{ derived.cpp_name }}(bridge, as{{ derived.cpp_name }});
+    }
+
+{% endfor %}
+    return {{ proxy }}(bridge, value);
+}
+
+/// Wraps a JavaScript reference of exactly {{ name }}.
+{{ name }} polyglueWebView{{ name }}(WebBridge bridge, JSObject value) => {{ proxy }}(bridge, value);
+
+final class {{ proxy }} {{ "extends " ~ name ~ " implements WebReference" if call_only else "implements " ~ name ~ ", WebReference" }} {
+    {{ proxy }}(this._bridge, this.webObject){{ " : super._()" if call_only }};
 
     final WebBridge _bridge;
-    final JSObject _js;
-{% for operation in interface.operations %}
+
+    @override
+    final JSObject webObject;
+{% for operation in operations %}
 
     @override
     {{ returns(operation) }} {{ operation.cpp_name }}({{ parameters(operation) }}){{ " async" if operation.async_contract }} {
         final bridge = _bridge;
-{% set invoke = ("await bridge.callAsync" if operation.async_contract else "bridge.call") ~ "(_js, '" ~ operation.cpp_name ~ "', [" ~ values(operation) ~ "])" %}
+{% set invoke = ("await bridge.callAsync" if operation.async_contract else "bridge.call") ~ "(webObject, '" ~ operation.cpp_name ~ "', [" ~ values(operation) ~ "])" %}
 {% if operation.result.c_name == "void" %}
         {{ invoke }};
 {% else %}
@@ -135,7 +167,7 @@ final class _Proxy {{ "extends" if call_only else "implements" }} {{ name }} {
 
     @override
     void release() {
-        _bridge.call(_js, 'release', []);
+        _bridge.call(webObject, 'release', []);
     }
 {% endif %}
 }

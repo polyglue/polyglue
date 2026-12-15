@@ -29,5 +29,5 @@ export 'src/{{ record.type.c_name }}.dart'{% if profile.web %} if (dart.library.
 export 'src/{{ alias.c_name }}.dart'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ alias.c_name }}.dart'{% endif %};
 {% endfor %}
 {% for interface in plan.interfaces %}
-export 'src/{{ interface.c_name }}.dart'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ interface.c_name }}.dart'{% endif %};
+export 'src/{{ interface.c_name }}.dart'{% if profile.web %} if (dart.library.js_interop) 'src/web/{{ profile.adapter_root(interface).c_name }}.dart' show {{ interface.cpp_name }}{% endif %};
 {% endfor %}

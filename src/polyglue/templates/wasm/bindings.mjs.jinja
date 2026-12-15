@@ -211,7 +211,7 @@ const polyglueProxyOwners = new globalThis.WeakMap();
 const polyglueServiceKey = globalThis.Symbol.for("polyglue.service");
 
 {% for interface in plan.interfaces %}
-{% set implementable = interface.implementable_in("js") %}
+{% set implementable = interface.hosted_in_js() %}
 {% if implementable %}
 function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 {% for operation in profile.operations_of(interface) %}

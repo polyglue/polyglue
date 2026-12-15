@@ -202,13 +202,38 @@ def test_web_implementations_call_native_callbacks_through_the_bridge(tmp_path):
     assert "() { bridge.invoke(done as JSFunction, []); }" in job
 
 
+def test_web_call_only_hierarchies_share_one_library_and_adopt_the_most_derived_view(tmp_path):
+    source = "interface Shelf +cpp { static make(): Shelf; label(): string; }\ninterface Bookcase : Shelf +cpp { books(): int32; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    web = tmp_path / "dart/dart/lib/src/web"
+    shelf = (web / "demo_shelf.dart").read_text(encoding="utf-8")
+    bookcase = (web / "demo_bookcase.dart").read_text(encoding="utf-8")
+    barrel = (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
+
+    # Dart lets a class extend a class with a private constructor only inside its library, so the derived proxy is a part of its base's library.
+    assert "part 'demo_bookcase.dart';" in shelf and "\n\npart of 'demo_shelf.dart';\n" in bookcase
+    assert "abstract final class Bookcase extends Shelf {\n    const Bookcase._() : super._();" in bookcase
+    assert "final asBookcase = bridge.cast('Bookcase', value);" in shelf
+    assert "final class _BookcaseProxy extends Bookcase implements WebReference {" in bookcase and "bridge.call(webObject, 'label', [])" in bookcase
+    assert "export 'src/demo_bookcase.dart' if (dart.library.js_interop) 'src/web/demo_shelf.dart' show Bookcase;" in barrel
+
+
+def test_web_implementations_of_derived_interfaces_offer_every_operation(tmp_path):
+    source = "interface Lamp +dart { glow(): int32; }\ninterface Torch : Lamp +dart { beam(): int32; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    torch = (tmp_path / "dart/dart/lib/src/web/demo_torch.dart").read_text(encoding="utf-8")
+
+    assert "abstract interface class Torch implements Lamp {" in torch and "import 'demo_lamp.dart';" in torch
+    assert "'glow': (() {" in torch and "'beam': (() {" in torch
+
+
 def test_web_buffers_cross_as_the_javascript_data_they_wrap(tmp_path):
     source = "interface Editor +cpp { static make(): Editor; tint(photo: MutableDataView): void; kept(): optional<DataRef>; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
     editor = (tmp_path / "dart/dart/lib/src/web/demo_editor.dart").read_text(encoding="utf-8")
     barrel = (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
 
-    assert "bridge.call(_js, 'tint', [photo.jsData]);" in editor
+    assert "bridge.call(webObject, 'tint', [photo.jsData]);" in editor
     assert "PolyGlueData.wrap(result as JSObject)" in editor
     assert "export 'package:polyglue_support/polyglue_data.dart' if (dart.library.js_interop) 'package:polyglue_support/web_data.dart';" in barrel
 

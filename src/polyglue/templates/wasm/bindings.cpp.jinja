@@ -281,7 +281,7 @@ class WordBridge {
 {{ keyed_codec(keyed, profile) | trim }}
 
 {% endfor %}
-{% for interface in plan.interfaces if interface.implementable_in("js") %}
+{% for interface in plan.interfaces if interface.hosted_in_js() %}
 {% for operation in profile.operations_of(interface) %}
 {% if operation.async_contract %}
 {{ provide_async(operation, loop.index0, interface.identity ~ "." ~ operation.logical_name) -}}
@@ -321,7 +321,7 @@ const polyglue::wasm::Creation::Declaration {{ (interface.c_name ~ "_dart_creato
 using ::{{ plan.namespace }}::detail::WordBridge;
 
 {% for interface in plan.interfaces %}
-{% if interface.implementable_in("js") %}
+{% if interface.hosted_in_js() %}
 {% if not interface.callback %}
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_service_set_{{ interface.c_name }}(std::uint32_t key) {
     return polyglue::wasm::Services::set(key, WordBridge::{{ interface.c_name }}_wasm_table, {{ interface.c_name }}_bind, {{ interface.c_name }}_service_key());
@@ -371,7 +371,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_supports_{{ interf
 {% for operation in interface.operations %}
 {% if operation.async_contract %}
 {{ start(operation) }}
-{% if interface.implementable_in("js") %}
+{% if interface.hosted_in_js() %}
 {{ finish(operation) }}
 {% endif %}
 {% else %}

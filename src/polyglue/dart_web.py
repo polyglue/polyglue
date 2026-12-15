@@ -87,9 +87,24 @@ class DartWebProfile:
 
         return files
 
-    # A web record or interface sits next to the other web declarations, while enums and flags are shared with the native package.
+    # A web record or interface sits next to the other web declarations, while enums and flags are shared with the native package. A call-only interface lives in the library of its topmost call-only ancestor.
     def source(self, name: str) -> str:
-        return f"{name}.dart" if name in self.records or name in self.interfaces else f"../{name}.dart"
+        if name in self.interfaces:
+            return f"{self.profile.adapter_root(self.interfaces[name]).c_name}.dart"
+
+        return f"{name}.dart" if name in self.records else f"../{name}.dart"
+
+    # The libraries of the interfaces a module offers as services, once each.
+    def service_sources(self, plan: NativePlan) -> list[str]:
+        return sorted({self.source(interface.c_name) for interface in DartWebProfile.services(plan)})
+
+    # The library of an interface holds the members of its call-only hierarchy, so its imports cover every operation they declare or inherit, the base each extends or implements and the derived interfaces a reference may become.
+    def library_imports(self, interface: NativeInterface) -> list[str]:
+        members = self.profile.adapter_members(interface)
+        library = self.profile.adapter_library(interface)
+        related = [self.source(other.c_name) for member in members for other in (*member.ancestors[:1], *self.profile.adopted(member))]
+        own = self.source(interface.c_name)
+        return sorted({*self.imports(self.operation_types(library)), *related} - {own})
 
     # A web record imports the scalar helpers only when its class checks a range or compares floating-point values.
     def checks_scalars(self, record: NativeRecord) -> bool:
@@ -114,7 +129,7 @@ class DartWebProfile:
     def imports(self, types: Iterable[NativeType]) -> list[str]:
         payloads = [leaf for native_type in types for leaf in DartWebProfile.leaves(native_type)]
         names = {payload.c_name for payload in payloads if payload.record or payload.nominal} | {payload.interface for payload in payloads if payload.interface}
-        return sorted(self.source(name) for name in names)
+        return sorted({self.source(name) for name in names})
 
     @staticmethod
     def binary(types: Iterable[NativeType]) -> bool:
@@ -130,9 +145,6 @@ class DartWebProfile:
     @staticmethod
     def takes_callbacks(interface: NativeInterface) -> bool:
         return any(argument.type.callback for operation in (*interface.operations, *interface.statics) for argument in operation.arguments)
-
-    def interface_imports(self, interface: NativeInterface) -> list[str]:
-        return [name for name in self.imports(self.operation_types(interface)) if name != f"{interface.c_name}.dart"]
 
     # A pure-static interface whose statics take and return nothing never names a JavaScript type.
     @staticmethod

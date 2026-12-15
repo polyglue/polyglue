@@ -836,7 +836,8 @@ def lower_interface(declaration: Declaration, body: InterfaceBody, identity: tup
     web_implementation = web_creation(declaration, target, dart_web)
 
     graph.add(interface_node(identity, c_interface, cpp_name, operations, "callback" if callback else "interface", base))
-    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base, statics=tuple(statics), implementations=implementations, implementation=implementation or "", web_implementation=web_implementation)
+    web_host = dart_web and target == "wasm"
+    return NativeInterface(c_interface, cpp_name, tuple(operations), b"", asynchronous, callback, base, statics=tuple(statics), implementations=implementations, implementation=implementation or "", web_implementation=web_implementation, web_host=web_host)
 
 
 # The static operations of an interface form a hidden statics contract, so a static call reuses the ordinary call path through one statics provider.

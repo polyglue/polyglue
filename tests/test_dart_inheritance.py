@@ -60,13 +60,7 @@ def test_dart_calls_a_derived_interface_of_an_implementable_base(tmp_path):
     assert "abstract final class Guide implements Visitor {\n    const Guide._();" in guide and "    void release();" in guide
 
 
-@pytest.mark.parametrize(
-    ("source", "settings", "message"),
-    [
-        ("interface Animal +cpp { name(): string; } interface Dog : Animal +cpp { bark(): string; }", "{package: demo, web: true}", "Dart Web interface inheritance, as Dog declares, is not implemented"),
-        ("interface Animal +cpp { name(): string; } interface Dog : Animal +dart { bark(): string; }", "{package: demo}", "Dart can implement Dog only when it can also implement every interface it inherits"),
-    ],
-)
+@pytest.mark.parametrize(("source", "settings", "message"), [("interface Animal +cpp { name(): string; } interface Dog : Animal +dart { bark(): string; }", "{package: demo}", "Dart can implement Dog only when it can also implement every interface it inherits")])
 def test_dart_rejects_hierarchies_it_cannot_express(tmp_path, source, settings, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source, settings)).generate("dart", tmp_path / "out")

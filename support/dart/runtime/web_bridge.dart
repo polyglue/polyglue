@@ -63,6 +63,9 @@ final class WebBridge {
 
   JSAny? call(JSObject target, String method, List<JSAny?> arguments) => _settle(_calls.callMethod<JSObject>('call'.toJS, target, method.toJS, arguments.toJS));
 
+  /// The view of a reference as a derived interface when its implementation advertises it, or null.
+  JSObject? cast(String name, JSObject value) => call(token(name), 'cast', [value]) as JSObject?;
+
   /// Calls a JavaScript function, such as a native callback a Dart implementation received, with its failure as a PolyGlueError.
   JSAny? invoke(JSFunction function, List<JSAny?> arguments) => _settle(_calls.callMethod<JSObject>('invoke'.toJS, function, arguments.toJS));
 

@@ -21,6 +21,8 @@ class NativeInterface:
     implementation: str = ""
     # The Dart class the web glue declares, because Dart Web runs on the WebAssembly instance the web glue serves.
     web_implementation: str = ""
+    # Dart Web implements the interface through the generated JavaScript bundle.
+    web_host: bool = False
 
     # A pure static interface only hosts static operations, so it has no instances, provider, proxy or service slot.
     @property
@@ -30,3 +32,7 @@ class NativeInterface:
     # Djinni splits the roles: a language that a marker names can implement the interface, and every other language only calls it.
     def implementable_in(self, language: str) -> bool:
         return not self.pure_static and (not self.implementations or language in self.implementations)
+
+    # The generated JavaScript bundle takes an object for an interface JavaScript implements, and for one Dart Web implements through it. Its TypeScript types still follow the markers.
+    def hosted_in_js(self) -> bool:
+        return self.implementable_in("js") or (self.web_host and self.implementable_in("dart"))
