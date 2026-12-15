@@ -237,6 +237,13 @@ jobs:
           sh examples/apple/swift-module.sh "$work/http-swift" "$work/modules"
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/http-swift/native-abi" -I "$work/modules" -Xcc "-I$work/http-swift/support/c/include" examples/http/swift/HttpCheck.swift "$work/modules/libHttp.a" "$work/modules/libPolyGlue.a" "$work/http-native/libhttp-core.a" "$work/http-native/support/libpolyglue-runtime.a" -lc++ -o "$work/http"
           uv run --locked python examples/http/run-check.py "$work/http" | grep -Fq "Swift HTTP client passed"
+          uv run --locked polyglue generate --target swift --config examples/http/transport/module.yaml --output "$work/transport-swift"
+          uv run --locked polyglue generate --target cpp --config examples/http/transport/module.yaml --output "$work/transport-cpp"
+          cmake -S examples/http/transport -B "$work/transport-native" -DPOLYGLUE_GENERATED_DIR="$work/transport-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/transport-native" --parallel --target transport-core
+          sh examples/apple/swift-module.sh "$work/transport-swift" "$work/modules"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/transport-swift/native-abi" -I "$work/modules" -Xcc "-I$work/transport-swift/support/c/include" examples/http/transport/swift/TransportCheck.swift examples/http/transport/swift/SwiftHttpTransport.swift "$work/modules/libTransport.a" "$work/modules/libPolyGlue.a" "$work/transport-native/libtransport-core.a" "$work/transport-native/support/libpolyglue-runtime.a" -lc++ -o "$work/transport"
+          uv run --locked python examples/http/run-check.py "$work/transport" | grep -F "Swift HTTP transport passed"
 
       - name: Variants and time
         run: |

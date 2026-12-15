@@ -1,0 +1,29 @@
+/// One HTTP header field. Repeated fields stay separate entries when the transport reports them separately.
+record HttpHeader {
+    name: string;
+    value: string;
+}
+
+/// The request line and headers a transport sends.
+record HttpRequest {
+    url: string;
+    method: string;
+    headers: list<HttpHeader>;
+}
+
+/// A finished exchange. A non-success HTTP status is still a reply, and the body is always present, even when empty.
+record HttpReply {
+    status: int32;
+    headers: list<HttpHeader>;
+    body: bytes;
+}
+
+/// An HTTP transport that a managed runtime implements with its own nonblocking client, such as URLSession, HttpClient or fetch. An absent body sends no body at all.
+interface HttpTransport {
+    async fetch(input: HttpRequest, body: optional<bytes>): HttpReply;
+}
+
+/// Runs the local fixture cases against the transport in the `HttpTransport` service slot. It never blocks the caller's thread, so a transport that completes on that thread's event loop works too.
+interface TransportFixture +cpp {
+    static async verify(port: int32): string;
+}

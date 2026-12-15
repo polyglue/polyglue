@@ -3713,7 +3713,7 @@ Each example carries its own IDL, while section 16 defines shared modules under 
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 7
-- **Progress:** `examples/http` has a C++ HTTP/1.1 client on one I/O thread with chunked and length bodies, deadlines and cancellation, a C caller and a local asyncio fixture server, run under ASan, UBSan and TSan, with an on-demand live check. TLS and managed providers, which wait for buffers on the managed targets in [KB-459](#kb-459), are not done.
+- **Progress:** `examples/http` has a C++ HTTP/1.1 client on one I/O thread with chunked and length bodies, deadlines and cancellation, a C caller and a local asyncio fixture server, run under ASan, UBSan and TSan, with an on-demand live check. 2026-12-15: `examples/http/transport` adds `HttpTransport`, which Swift, Kotlin, Java, Dart, JS/TS and C# implement over URLSession, `java.net.http.HttpClient`, `dart:io`, `fetch` and .NET `HttpClient`. A C++ coroutine that never blocks its caller drives the fixture cases through each one and requires eight delayed requests to overlap. All six pass locally. Python and Objective-C have no async implementations, so they have no transport. TLS is not done.
 
 #### Description
 
@@ -3722,7 +3722,7 @@ Section 16 defines an HTTP sample whose provider uses a real platform transport.
 #### Acceptance criteria
 
 - [ ] Providers in each runtime use a real nonblocking transport.
-- [ ] A local server covers delay, partial chunks, repeated headers, empty versus absent body and disconnect.
+- [x] A local server covers delay, partial chunks, repeated headers, empty versus absent body and disconnect.
 - [ ] A separate live job reports network failure separately.
 
 #### Attachments

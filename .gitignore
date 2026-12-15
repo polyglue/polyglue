@@ -52,3 +52,5 @@ __pycache__/
 # .NET build output of the C# example.
 /examples/csharp/app/bin/
 /examples/csharp/app/obj/
+/examples/http/transport/csharp/bin/
+/examples/http/transport/csharp/obj/

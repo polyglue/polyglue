@@ -1,0 +1,17 @@
+module:
+  name: transport
+sources: [transport.idl]
+targets:
+  cpp:
+    namespace: sample::transport
+  swift:
+    module: Transport
+  kotlin:
+    package: sample.transport
+  java:
+    package: sample.transport
+  dart:
+    package: transport
+  csharp:
+    namespace: Transport
+  wasm: {}

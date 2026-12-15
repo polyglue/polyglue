@@ -1,4 +1,4 @@
-"""Starts the local fixture server, runs an HTTP client check against its port and stops the server, whatever the check returns."""
+"""Starts the local fixture server, runs an HTTP check command with the server's port as its last argument and stops the server, whatever the check returns."""
 
 import subprocess
 import sys
@@ -6,8 +6,8 @@ from pathlib import Path
 
 
 class FixtureRun:
-    def __init__(self, check: Path) -> None:
-        self.check = check
+    def __init__(self, command: list[str]) -> None:
+        self.command = command
         self.server = Path(__file__).with_name("fixture-server.py")
 
     def run(self) -> int:
@@ -19,14 +19,14 @@ class FixtureRun:
                 if not line.startswith("PORT "):
                     raise SystemExit(f"The fixture server did not report its port: {line!r}")
 
-                return subprocess.run([str(self.check), line.removeprefix("PORT ")], check=False, timeout=120).returncode
+                return subprocess.run([*self.command, line.removeprefix("PORT ")], check=False, timeout=120).returncode
             finally:
                 server.terminate()
                 server.wait(timeout=10)
 
 
 def main() -> None:
-    sys.exit(FixtureRun(Path(sys.argv[1])).run())
+    sys.exit(FixtureRun(sys.argv[1:]).run())
 
 
 if __name__ == "__main__":
