@@ -8,6 +8,13 @@ final class CancellationToken implements Finalizable {
     _natives.tokenFinalizer.attach(this, _handle.cast(), detach: this);
   }
 
+  /// Retains the token native code lends in the words of a call, so a Dart implementation keeps observing it after the call returns. Generated code calls it.
+  factory CancellationToken.received(Pointer<Uint64> words, int offset) {
+    final natives = _CancellationNatives.instance;
+    final lent = (words + offset).cast<PolyGlueToken>();
+    return CancellationToken._(natives, natives.create((token) => natives.retainToken(lent, token)));
+  }
+
   final _CancellationNatives _natives;
   Pointer<PolyGlueToken> _handle;
 

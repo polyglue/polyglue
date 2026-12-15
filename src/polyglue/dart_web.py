@@ -246,6 +246,10 @@ class DartWebProfile:
         return f"{value}.toJS"
 
     def from_js(self, native_type: NativeType, value: str, depth: int = 0) -> str:
+        # A Dart implementation keeps the AbortSignal the JavaScript bundle passes as its token.
+        if native_type.cancellation:
+            return f"CancellationToken.received({value} as JSObject)"
+
         if native_type.optional_payload is not None:
             return f"{value} == null ? null : {self.from_js(native_type.optional_payload, value, depth)}"
 

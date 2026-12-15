@@ -6,6 +6,9 @@ part of 'web_cancellation.dart';
 final class CancellationToken {
   CancellationToken._(this._signal);
 
+  /// Wraps the AbortSignal the JavaScript bundle passes to a Dart implementation, which keeps observing it after the call returns. Generated code calls it.
+  factory CancellationToken.received(JSObject signal) => CancellationToken._(signal);
+
   JSObject? _signal;
 
   /// Whether the source requested cancellation.

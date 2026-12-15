@@ -204,7 +204,6 @@ class DartProfile:
                 self.validate_references(interface, span)
 
             self.validate_inheritance(interface, span)
-            self.validate_cancellation(interface, span)
 
         constants = [DartProfile.constant_name(constant) for constant in plan.constants]
         reserved_constants = sorted(set(constants) & DART_KEYWORDS)
@@ -219,19 +218,6 @@ class DartProfile:
 
         if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
-
-    # Dart passes a token to an implementation in another language, which observes it during the call or retains it for an async operation. A Dart implementation would receive a token that native code lends for one call, which is not implemented.
-    def validate_cancellation(self, interface: NativeInterface, span: SourceSpan) -> None:
-        provided = interface.operations if interface.implementable_in("dart") else ()
-
-        for operation in (*interface.operations, *interface.statics):
-            if not any(argument.type.cancellation for argument in operation.arguments):
-                continue
-
-            name = f"{interface.cpp_name}.{operation.cpp_name}"
-
-            if operation in provided:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart cannot implement {name}, because receiving a CancellationToken in Dart is not implemented. Mark the interface with the language that implements it", span)
 
     # Dart receives a reference only to an interface it calls, because a received reference needs the explicit close that only call-only types declare. It may pass and return references to any interface.
     def validate_references(self, interface: NativeInterface, span: SourceSpan) -> None:
@@ -664,7 +650,7 @@ class DartProfile:
                 pending.extend(item.result_arguments)
                 continue
 
-            if not (item.record or item.nominal or item.value_kind or item.interface or item.buffer or item.temporal or item.uuid or self.native_int(item)) and item.c_name != "void":
+            if not (item.record or item.nominal or item.value_kind or item.interface or item.buffer or item.cancellation or item.temporal or item.uuid or self.native_int(item)) and item.c_name != "void":
                 return True
 
         return False
@@ -915,6 +901,10 @@ class DartProfile:
 
         if native_type.boolean:
             return f"decodeBool({words}[{offset}])"
+
+        # A Dart implementation retains the token native code lends for the call, so it observes it after the call returns.
+        if native_type.cancellation:
+            return f"CancellationToken.received({words}, {offset})"
 
         if native_type.float_width:
             return f"decodeFloat({words}[{offset}], {native_type.float_width})"

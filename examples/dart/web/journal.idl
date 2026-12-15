@@ -139,6 +139,11 @@ interface SignalBeacon : Beacon +cpp {
     color(): string;
 }
 
+/// A lantern implemented in Dart, which reads the token C++ passes to it.
+interface Lantern +dart {
+    trim(wick: int32, cancellation: CancellationToken): string;
+}
+
 /// A hearth implemented in Dart, which warms later.
 interface Hearth +dart {
     async warm(degrees: int32): int32;
@@ -200,6 +205,8 @@ interface Journal +cpp {
     beacon(): Beacon;
     /// The logs of the camp hearth in the hearth slot, or -1 for any other hearth.
     hearthLogs(): int32;
+    /// Trims a Dart lantern with a live token.
+    trimWith(lantern: Lantern): string;
     /// Adds an amount to every byte of a photo in place and answers its size.
     brighten(photo: MutableDataView, amount: uint8): uint32;
     /// Keeps its own reference to a cover photo.

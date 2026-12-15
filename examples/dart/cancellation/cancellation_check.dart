@@ -1,5 +1,7 @@
 import 'package:clinic/clinic.dart';
 
+import 'dart_nurse.dart';
+
 void check(bool condition, String message) {
   if (!condition) {
     throw StateError(message);
@@ -63,6 +65,16 @@ Future<void> main() async {
       throw StateError('Expected a released token to be stale');
     } on PolyGlueError catch (error) {
       check(error.status == PolyGlueStatus.staleHandle, 'A released token is stale');
+    }
+
+    // A Dart implementation keeps the tokens C++ lends and sees C++ cancel them after the call.
+    final nurse = DartNurse();
+    check(clinic.consult(nurse) == 'triaged rex', 'A Dart implementation reads the token C++ lends');
+    check(await clinic.page(nurse).timeout(const Duration(seconds: 10)) == 'watching max', 'An async Dart implementation reads the token C++ lends');
+    check(nurse.kept.length == 2 && nurse.kept.every((kept) => kept.isCancelled), 'A Dart implementation keeps observing its tokens after C++ cancels them');
+
+    for (final kept in nurse.kept) {
+      kept.release();
     }
 
     token.release();

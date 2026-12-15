@@ -169,13 +169,15 @@ def test_web_async_operations_dart_implements_answer_with_a_promise(tmp_path):
 
 
 def test_web_tokens_cross_as_the_abort_signal_of_their_source(tmp_path):
-    source = "interface Clinic +cpp { static make(): Clinic; checkup(cancellation: CancellationToken): int32; }\n"
+    source = "interface Clinic +cpp { static make(): Clinic; checkup(cancellation: CancellationToken): int32; }\ninterface Lantern +dart { trim(cancellation: CancellationToken): int32; }\n"
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
     clinic = (tmp_path / "dart/dart/lib/src/web/demo_clinic.dart").read_text(encoding="utf-8")
+    lantern = (tmp_path / "dart/dart/lib/src/web/demo_lantern.dart").read_text(encoding="utf-8")
     barrel = (tmp_path / "dart/dart/lib/demo_web.dart").read_text(encoding="utf-8")
 
     assert "import 'package:polyglue_support/web_cancellation.dart';" in clinic and "[cancellation.abortSignal]" in clinic
     assert "export 'package:polyglue_support/cancellation.dart' if (dart.library.js_interop) 'package:polyglue_support/web_cancellation.dart';" in barrel
+    assert "value.trim(CancellationToken.received(cancellation as JSObject))" in lantern
 
 
 def test_web_functions_cross_to_native_code_as_javascript_functions(tmp_path):

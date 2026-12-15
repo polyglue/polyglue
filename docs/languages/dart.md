@@ -1544,6 +1544,40 @@ source.cancel();
 - `isCancelled` tells whether the source cancelled. A token never cancels by itself.
 - The collector frees a source and a token when nothing refers to them. `release()` frees one at once, a second call does nothing and a later use throws `PolyGlueStatus.staleHandle`. Releasing a source never cancels, and its tokens keep observing it.
 
+A Dart implementation receives a token too. It holds its own reference to the token, so it can keep the token and read `isCancelled` after the call returns. On the Web the token follows the cancellation only until the call returns, as in JavaScript.
+
+📄 **IDL · Describe a Nurse That Dart Implements**
+
+```idl
+interface Nurse +dart {
+    triage(name: string, cancellation: CancellationToken): string;
+    async watch(name: string, cancellation: CancellationToken): string;
+}
+```
+
+🎯 **Dart · Read the Token C++ Passes**
+
+```dart
+final class DartNurse implements Nurse {
+  @override
+  String triage(String name, CancellationToken cancellation) => cancellation.isCancelled ? 'late $name' : 'triaged $name';
+
+  @override
+  Future<String> watch(String name, CancellationToken cancellation) async {
+    await Future<void>.delayed(Duration.zero);
+    return cancellation.isCancelled ? 'late $name' : 'watching $name';
+  }
+}
+```
+
+🟦 **C++ · Pass a Token to the Dart Nurse**
+
+```cpp
+polyglue::CancellationSource source;
+auto answer = nurse->triage("rex", source.token());
+source.cancel();
+```
+
 This comes from [cancellation_check.dart](../../examples/dart/cancellation/cancellation_check.dart).
 
 ### Results
@@ -1650,7 +1684,6 @@ In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@c
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
 - Variant cases that hold callbacks.
-- A `CancellationToken` received by a Dart implementation.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.

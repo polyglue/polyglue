@@ -5992,6 +5992,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: A Dart implementation that returns a proxy now retains a new owner, so returning the same C++ reference more than once no longer fails with `StaleHandle`, and the Dart object keeps using it. The `studio` example proves it with a caddy that returns one C++ brush three times.
 - **Progress:** 2026-12-15: Dart Native async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Lab.mount` and `Darkroom.album` in `examples/dart/buffers`.
 - **Progress:** 2026-12-15: Dart Native stream items hold interface references and `DataRef` values inside records, optionals, lists, maps, results and variants in both directions, checked by `Walker.frames` and `Kennel.frames` in `examples/dart/streams`, whose producer proves by a write that no owner stays behind.
+- **Progress:** 2026-12-15: Dart implementations receive a `CancellationToken`: Dart Native retains the lent token so the implementation observes it after the call, checked by `Nurse.triage` and `Nurse.watch` in `examples/dart/cancellation`, and Dart Web wraps the `AbortSignal` of the call, checked by `Lantern.trim` in `examples/dart/web`.
 
 #### Description
 

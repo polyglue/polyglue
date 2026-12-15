@@ -19,6 +19,7 @@ final class _CancellationNatives {
       releaseSource = library.lookupFunction<_HandleNative, _HandleDart>('polyglue_dart_cancel_source_release'),
       sourceFinalizer = NativeFinalizer(library.lookup<NativeFunction<_FinalizeNative>>('polyglue_dart_cancel_source_finalize')),
       requested = library.lookupFunction<_RequestedNative, _RequestedDart>('polyglue_dart_cancel_token_requested'),
+      retainToken = library.lookupFunction<_DeriveNative, _DeriveDart>('polyglue_dart_cancel_token_retain'),
       releaseToken = library.lookupFunction<_HandleNative, _HandleDart>('polyglue_dart_cancel_token_release'),
       tokenFinalizer = NativeFinalizer(library.lookup<NativeFunction<_FinalizeNative>>('polyglue_dart_cancel_token_finalize'));
 
@@ -32,6 +33,7 @@ final class _CancellationNatives {
   final _HandleDart releaseSource;
   final NativeFinalizer sourceFinalizer;
   final _RequestedDart requested;
+  final _DeriveDart retainToken;
   final _HandleDart releaseToken;
   final NativeFinalizer tokenFinalizer;
 

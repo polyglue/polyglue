@@ -331,6 +331,11 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_canc
     return token == nullptr || requested == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_token_requested(*token, requested);
 }
 
+// Retains a token native code lends to a Dart implementation for one call, so Dart observes it after the call returns.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_token_retain(const polyglue_token* lent, polyglue_token* retained) {
+    return lent == nullptr || retained == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_token_retain(*lent, retained);
+}
+
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_cancel_token_release(const polyglue_token* token) {
     return token == nullptr ? polyglue::Status::InvalidArgument : polyglue_cancel_token_release(*token);
 }

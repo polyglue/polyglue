@@ -87,6 +87,11 @@ class CppJournal final : public Journal {
         return hearth == nullptr ? -1 : hearth->logs();
     }
 
+    std::string trimWith(std::shared_ptr<Lantern> lantern) override {
+        polyglue::CancellationSource source;
+        return lantern->trim(2, source.token());
+    }
+
     int32_t shine(std::shared_ptr<Torch> torch) override {
         return torch->glow() + torch->beam();
     }

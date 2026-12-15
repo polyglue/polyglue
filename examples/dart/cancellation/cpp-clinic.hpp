@@ -1,16 +1,29 @@
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
+#include <vector>
 
 #include "clinic.hpp"
 
 namespace clinic {
 
-// Reads the token of a checkup, and keeps a slow treatment pending with its token until Dart cancels it or the check drops it.
+// Reads the token of a checkup, keeps a slow treatment pending with its token until Dart cancels it or the check drops it, and hands a Dart nurse tokens it cancels later.
 class CppClinic final : public Clinic::Provider {
    public:
+    CppClinic() = default;
+    CppClinic(const CppClinic&) = delete;
+    CppClinic& operator=(const CppClinic&) = delete;
+
+    ~CppClinic() override {
+        for (auto& worker : workers) {
+            worker.join();
+        }
+    }
+
     std::string checkup(std::string name, polyglue::CancellationToken cancellation) override {
         return cancellation.requested() ? "late " + name : "checked " + name;
     }
@@ -38,7 +51,25 @@ class CppClinic final : public Clinic::Provider {
         token.reset();
     }
 
+    std::string consult(std::shared_ptr<Nurse> nurse) override {
+        polyglue::CancellationSource source;
+        auto answer = nurse->triage("rex", source.token());
+        source.cancel();
+        return answer;
+    }
+
+    // The nurse answers on the isolate, so a worker thread waits for it while the isolate stays free.
+    void page(std::shared_ptr<Nurse> nurse, polyglue::Completion<std::string> completion) override {
+        workers.emplace_back([nurse = std::move(nurse), completion = std::move(completion)]() mutable {
+            polyglue::CancellationSource source;
+            auto answer = nurse->watch("max", source.token()).get();
+            source.cancel();
+            (void)completion.complete(std::move(answer));
+        });
+    }
+
    private:
+    std::vector<std::thread> workers;
     std::optional<polyglue::CancellationToken> token;
     std::optional<polyglue::Completion<std::string>> pending;
 };

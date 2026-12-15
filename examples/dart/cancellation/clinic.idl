@@ -5,4 +5,14 @@ interface Clinic +cpp {
     async treat(name: string, cancellation: CancellationToken): string;
     waiting(): bool;
     drop(): void;
+    /// Hands a Dart nurse a live token and cancels it once the nurse answered.
+    consult(nurse: Nurse): string;
+    /// Does the same through an async operation of the nurse, from a C++ worker thread.
+    async page(nurse: Nurse): string;
+}
+
+/// A Dart nurse receives the tokens C++ passes and keeps them to observe cancellation after the call.
+interface Nurse +dart {
+    triage(name: string, cancellation: CancellationToken): string;
+    async watch(name: string, cancellation: CancellationToken): string;
 }
