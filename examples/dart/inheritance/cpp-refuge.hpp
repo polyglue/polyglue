@@ -2,10 +2,12 @@
 
 #include <cstdint>
 #include <memory>
+#include <polyglue/service-registry.hpp>
 #include <string>
 #include <utility>
 
 #include "cpp-dog.hpp"
+#include "cpp-night-pump.hpp"
 #include "cpp-tag.hpp"
 #include "cpp-turtle.hpp"
 #include "refuge.hpp"
@@ -41,6 +43,23 @@ class CppRefuge final : public Refuge {
         }
 
         return "thanks " + visitor->nickname() + " for " + std::to_string(volunteer->hours()) + " hours";
+    }
+
+    bool isAviary(std::shared_ptr<Visitor> visitor) override {
+        return Aviary::cast(visitor) != nullptr;
+    }
+
+    std::shared_ptr<NightPump> nightPump() override {
+        return NightPump::wrap(std::make_shared<CppNightPump>());
+    }
+
+    std::shared_ptr<Pump> pump() override {
+        return nightPump();
+    }
+
+    int32_t nightShift() override {
+        const auto feeder = NightFeeder::cast(polyglue::ServiceRegistry::get<Feeder>());
+        return feeder == nullptr ? -1 : feeder->shift();
     }
 };
 

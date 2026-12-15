@@ -211,12 +211,12 @@ final class DartBridge {
     return true;
   }
 
-  /// Binds a Dart implementation that native code receives as an argument. The caller releases the returned owner after the call.
-  ProviderOwner bindProvider(String symbol, DartDispatch dispatch) {
+  /// Binds a Dart implementation that native code receives as an argument or a service slot stores, with the start of its async operations when it has any. The caller releases the returned owner.
+  ProviderOwner bindProvider(String symbol, DartDispatch dispatch, [DartStart? start]) {
     _ensureOpen();
     final bind = _library.lookupFunction<_BindNative, _BindDart>(symbol);
     final key = _allocateKey();
-    _roots[key] = _CallbackRoot(dispatch);
+    _roots[key] = _CallbackRoot(dispatch, start);
 
     try {
       return _own(_newToken((output) => bind(_attachment, key, output)));
@@ -399,7 +399,8 @@ final class DartBridge {
     PolyGlueError.check(owner._borrow((_, token) => put(token)));
   }
 
-  void setService(String symbol, DartDispatch dispatch, [DartStart? start]) {
+  // Attaches a lazily created implementation through the offer function of its slot, which native code sets the first time it calls the empty slot.
+  void _attachOffer(String symbol, DartDispatch dispatch, DartStart? start) {
     _ensureOpen();
     final set = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Uint32), int Function(Pointer<DartAttachment>, int)>(symbol);
     final key = _allocateKey();
@@ -418,7 +419,7 @@ final class DartBridge {
     DartDispatch? invoke;
     DartStart? begin;
     final lazyStart = start == null ? null : (int operation, Pointer<Uint64> input, DartByteValues inputValues, Pointer<Uint64> output, DartByteValues outputValues) => (begin ??= start(creation.instance))(operation, input, inputValues, output, outputValues);
-    setService(symbol, (operation, input, inputValues, output, outputValues) => (invoke ??= dispatch(creation.instance))(operation, input, inputValues, output, outputValues), lazyStart);
+    _attachOffer(symbol, (operation, input, inputValues, output, outputValues) => (invoke ??= dispatch(creation.instance))(operation, input, inputValues, output, outputValues), lazyStart);
   }
 
   ProviderOwner getService(String symbol) {

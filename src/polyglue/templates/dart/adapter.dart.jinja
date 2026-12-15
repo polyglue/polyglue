@@ -72,10 +72,10 @@ import '{{ derived.c_name }}.dart';
 import '{{ derived.c_name }}_adapter.dart';
 {% endfor %}
 {% endif %}
-{% if library.statics or inherits_foreign or (not call_only and not interface.pure_static and (not interface.has_async or profile.exchanges_any(library) or profile.produces_streams(library))) %}
+{% if library.statics or inherits_foreign or (not call_only and not interface.pure_static) %}
 import 'service_registry.dart';
 {% endif %}
-{% if not call_only and not interface.pure_static and not interface.has_async %}
+{% if not call_only and not interface.pure_static %}
 import 'package:polyglue_support/polyglue_binding.dart';
 {% if not inherits_foreign %}
 import 'package:polyglue_support/polyglue_inherited.dart';
@@ -178,8 +178,8 @@ DartDispatch dispatch{{ interface.cpp_name }}({{ interface.cpp_name }} provider)
 DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
     return (operation, input, inputValues, output, outputValues) async {
         switch (operation) {
-{% for operation in interface.operations if operation.async_contract %}
-            case {{ interface.operations.index(operation) }}:
+{% for operation in operations if operation.async_contract %}
+            case {{ operations.index(operation) }}:
 {% if profile.exchanges(operation) %}
                 final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);
 {% endif %}
@@ -213,7 +213,9 @@ DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
 {% endif %}
 }
 {% endfor %}
-{% if not interface.pure_static and (not interface.has_async or call_only) %}
+{% if not interface.pure_static %}
+{# Dart passes references only to the async interfaces it calls, so an async Dart implementation is bound only to be stored. #}
+{% if not interface.has_async or call_only %}
 
 /// Writes a reference of {{ interface.cpp_name }} into call words. A caller lends it for the call, and a Dart implementation hands native code an owner for its result, so a returned proxy retains a new reference and stays usable.
 void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {
@@ -248,6 +250,7 @@ void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interfa
         exchange.bridge.lendOwner(owner, words + offset);
     }
 }
+{% endif %}
 {% if not call_only %}
 
 /// Binds a Dart implementation as the most derived interface it implements, so its derived views reach the other language. An implementation of an interface that inherits a base of another module binds itself through polyglueProvide.
@@ -265,11 +268,11 @@ ProviderOwner polyglueBind{{ interface.cpp_name }}(DartBridge bridge, {{ interfa
 {% for derived in profile.bound(interface) %}
 
     if (value is {{ derived.cpp_name }}) {
-        return bridge.bindProvider('polyglue_dart_bind_{{ derived.c_name }}', dispatch{{ derived.cpp_name }}(value));
+        return bridge.bindProvider('polyglue_dart_bind_{{ derived.c_name }}', dispatch{{ derived.cpp_name }}(value){% if derived.has_async %}, start{{ derived.cpp_name }}(value){% endif %});
     }
 {% endfor %}
 
-    return bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value));
+    return bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value){% if interface.has_async %}, start{{ interface.cpp_name }}(value){% endif %});
 {% endif %}
 }
 
@@ -295,7 +298,7 @@ void polyglueStore{{ interface.cpp_name }}({{ interface.cpp_name }} value) {
 
 /// The default of {{ interface.cpp_name }}.polyglueProvide, which binds the implementation as {{ interface.cpp_name }}.
 void polyglueProvide{{ interface.cpp_name }}({{ interface.cpp_name }} value, PolyGlueBinding binding) {
-    binding.provide((binding.bridge as DartBridge).bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value)));
+    binding.provide((binding.bridge as DartBridge).bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value){% if interface.has_async %}, start{{ interface.cpp_name }}(value){% endif %}));
 }
 {% endif %}
 {% if inherits_foreign %}

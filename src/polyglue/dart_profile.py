@@ -595,16 +595,6 @@ class DartProfile:
     def produced_streams(plan: NativePlan) -> set[str]:
         return {operation.result.stream for interface in plan.interfaces if interface.implementable_in("dart") for operation in interface.operations if operation.result.stream_element is not None}
 
-    # A Dart implementation that returns a stream feeds it through the module bridge.
-    @staticmethod
-    def produces_streams(interface: NativeInterface) -> bool:
-        return interface.implementable_in("dart") and any(operation.result.stream_element is not None for operation in interface.operations)
-
-    # A Dart implementation whose operations exchange references reaches the module bridge to adopt them.
-    @staticmethod
-    def exchanges_any(interface: NativeInterface) -> bool:
-        return any(DartProfile.exchanges(operation) for operation in interface.operations)
-
     @staticmethod
     def uses_exchange(interface: NativeInterface) -> bool:
         # The reference writer and reader of an interface without async operations, or of one Dart only calls, take the exchange.

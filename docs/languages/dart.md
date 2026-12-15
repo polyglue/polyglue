@@ -1215,6 +1215,58 @@ int32_t starsOf(std::shared_ptr<::app::shelf::Reader> reader) override {
 
 This comes from [linked_check.dart](../../examples/dart/linked/app/bin/linked_check.dart) on Dart Native and [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) on Dart Native and Dart Web.
 
+#### Inherit an Interface with Async Operations
+
+An interface that inherits an async operation is async too, and its base may be async or synchronous. Dart Native generates it. Dart Web follows JavaScript, which does not generate it yet.
+
+📄 **IDL · Describe a Night Feeder That Is Also a Feeder**
+
+```idl
+interface Feeder +dart {
+    async feed(grams: int32): int32;
+}
+
+interface NightFeeder : Feeder +dart {
+    async lamp(): string;
+    shift(): int32;
+}
+```
+
+🎯 **Dart · Implement a Night Feeder**
+
+```dart
+final class DartNightFeeder implements NightFeeder {
+  @override
+  Future<int> feed(int grams) async => grams * 3;
+
+  @override
+  Future<String> lamp() async => 'lit';
+
+  @override
+  int shift() => 2;
+}
+```
+
+🎯 **Dart · Store a Night Feeder as the Feeder**
+
+```dart
+ServiceRegistry.set<Feeder>(DartNightFeeder());
+final grams = await ServiceRegistry.get<Feeder>().feed(4);
+```
+
+The slot binds the object as a night feeder, so the feeding it inherits reaches it and C++ casts it down.
+
+🟦 **C++ · Read the Shift of the Stored Night Feeder**
+
+```cpp
+int32_t nightShift() override {
+    const auto feeder = NightFeeder::cast(polyglue::ServiceRegistry::get<Feeder>());
+    return feeder == nullptr ? -1 : feeder->shift();
+}
+```
+
+Dart passes references only to the async interfaces it calls, so a C++ `NightPump` returned as a `Pump` arrives as a `NightPump` and runs the pumping it inherits. [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart) also checks an `Aviary` that inherits the synchronous `Visitor`.
+
 ### Buffers
 
 `DataView`, `MutableDataView` and `DataRef` parameters take a `PolyGlueData` from the package. It owns one reference to shared native bytes, so a call lends them without copying.
@@ -1463,7 +1515,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list.
 - Interface references inside the values of async operations and to interfaces with async operations.
-- Overloads of an inherited operation and inheritance of interfaces with async operations.
+- Overloads of an inherited operation, and inheritance of interfaces with async operations on Dart Web.
 - A `CancellationToken` received by a Dart implementation.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.

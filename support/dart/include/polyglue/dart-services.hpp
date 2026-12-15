@@ -34,25 +34,6 @@ class ServiceSignal {
 // The native side of the generated Dart service functions. Dart implementations and observations belong to the isolate's attachment.
 class Services {
    public:
-    template <typename Table, typename Bind>
-    static abi::Status set(Attachment* attachment, std::uint32_t key, const Table& table, Bind bindNative, abi::ServiceKey service) noexcept {
-        if (attachment == nullptr) {
-            return Status::InvalidArgument;
-        }
-
-        const auto scope = attachment->scope();
-        abi::Token owner{};
-        const auto bound = Provider::bind(attachment, &scope, key, &owner, table, bindNative);
-
-        if (bound != Status::Ok) {
-            return bound;
-        }
-
-        const auto status = polyglue_service_set(service, owner);
-        const auto released = polyglue_provider_release(owner);
-        return status != Status::Ok ? status : released;
-    }
-
     static abi::Status observe(Attachment* attachment, std::uint32_t key, abi::ServiceKey service, abi::Token* observation) noexcept {
         if (attachment == nullptr || key == 0 || observation == nullptr) {
             return Status::InvalidArgument;

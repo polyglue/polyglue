@@ -20,9 +20,44 @@ interface Volunteer : Visitor +dart {
     hours(): int32;
 }
 
+/// A visitor who also brings birds, which sing later.
+interface Aviary : Visitor +dart {
+    async sing(): string;
+}
+
+/// Feeds the animals. Dart implements it, and feeding finishes later.
+interface Feeder +dart {
+    async feed(grams: int32): int32;
+}
+
+/// A feeder for the night shift, which also lights a lamp and reports its shift.
+interface NightFeeder : Feeder +dart {
+    async lamp(): string;
+    shift(): int32;
+}
+
+/// Pumps water. C++ implements it, and pumping finishes later.
+interface Pump +cpp {
+    async pump(liters: int32): int32;
+}
+
+/// A pump for the night shift, which also glows and reports its shift.
+interface NightPump : Pump +cpp {
+    async glow(): string;
+    shift(): int32;
+}
+
 interface Refuge +cpp {
     static create(): Refuge;
     admit(name: string, kind: int32): Resident;
     describe(animal: Animal): string;
     greet(visitor: Visitor): string;
+    /// Answers whether a visitor is an aviary, which a Dart aviary passed as a visitor is.
+    isAviary(visitor: Visitor): bool;
+    /// A C++ night pump, which Dart also calls through the pump it inherits.
+    nightPump(): NightPump;
+    /// The same night pump as a pump, which Dart receives as a night pump.
+    pump(): Pump;
+    /// The shift of the night feeder Dart stored in the feeder slot, or -1 when the slot holds a plain feeder.
+    nightShift(): int32;
 }

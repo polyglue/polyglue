@@ -37,12 +37,7 @@ abstract final class ServiceRegistry {
     static void set<T extends Object>(T implementation) {
 {% for interface in plan.interfaces if not profile.call_only(interface) and not interface.callback %}
         if (T == {{ interface.cpp_name }}) {
-{% if interface.has_async %}
-            final provider = implementation as {{ interface.cpp_name }};
-            polyglueModuleBridge.setService('polyglue_dart_service_set_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(provider), start{{ interface.cpp_name }}(provider));
-{% else %}
             polyglueStore{{ interface.cpp_name }}(implementation as {{ interface.cpp_name }});
-{% endif %}
             return;
         }
 

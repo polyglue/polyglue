@@ -37,7 +37,7 @@ import 'service_registry.dart';
 {% for name in web.support_imports(types) %}
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
-{% if not call_only or web.takes_callbacks(library) %}
+{% if (not call_only and operations | rejectattr("async_contract") | list) or web.takes_callbacks(library) %}
 import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
 {% if lends %}

@@ -66,8 +66,8 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
     assert "polyglue_dart_invoke_greetings_greeter_create(polyglue::dart::Attachment* attachment, const std::uint64_t* arguments" in glue
     assert "greetings_greeter_version(&value, details);" in glue
     assert "polyglue_dart_bind_greetings_listener(" in glue
-    assert "polyglue_dart_service_set_greetings_greeter(" not in glue
-    assert "polyglue_dart_service_set_greetings_store(" in glue
+    assert "polyglue_dart_service_put_greetings_greeter(" not in glue
+    assert "polyglue_dart_service_put_greetings_store(" in glue
 
 
 # Only a static call that reads or writes a call word by index needs dart:ffi, and an unused import fails dart analyze.
