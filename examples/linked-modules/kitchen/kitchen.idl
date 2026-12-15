@@ -20,4 +20,6 @@ interface Kitchen +cpp {
     recount(tally: Tally<Portion>): Tally<Portion>;
     /// Returns the last portion of a history with its visits, through instances over a list and an optional.
     latest(history: Tally<list<Portion>>): Tally<optional<Portion>>;
+    /// Returns a scale with one more visit, through an instance over an interface reference.
+    relay(tally: Tally<Scale>): Tally<Scale>;
 }

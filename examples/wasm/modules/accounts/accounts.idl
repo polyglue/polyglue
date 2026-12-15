@@ -18,4 +18,6 @@ interface Accounts +cpp {
     recount(tally: Tally<Account>): Tally<Account>;
     /// Returns the last account of a history with its visits, through instances over a list and an optional.
     latest(history: Tally<list<Account>>): Tally<optional<Account>>;
+    /// Returns a clock with one more visit, through an instance over an interface reference.
+    relay(tally: Tally<Clock>): Tally<Clock>;
 }

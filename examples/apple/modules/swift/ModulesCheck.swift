@@ -33,6 +33,8 @@ struct ModulesCheck {
         let last = try users.latest(history: TallyAccountList(value: [Account(owner: user, role: .member), Account(owner: user, role: .admin)], visits: 2))
         expect(last.visits == 2 && last.value?.role == .admin, "Instances over a list and an optional of records cross from Swift")
         expect(try users.latest(history: TallyAccountList(value: [], visits: 0)).value == nil, "An empty history has no latest account")
+        let relayed = try users.relay(tally: TallyClock(value: SwiftClock(), visits: 1))
+        expect(try relayed.visits == 2 && relayed.value.now() == SwiftClock().now(), "An instance over an interface reference carries a Swift clock through C++")
         print("Swift modules passed")
     }
 }

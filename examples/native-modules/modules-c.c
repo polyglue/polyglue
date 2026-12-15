@@ -61,6 +61,14 @@ static polyglue_status POLYGLUE_CALL latest(void* cookie, repository_tally_list_
     return submit(resultCookie, last);
 }
 
+static polyglue_status POLYGLUE_CALL relay(void* cookie, repository_tally_clock tally, repository_users_relay_submit submit, void* resultCookie, polyglue_error_details** details) {
+    (void)details;
+
+    (void)cookie;
+    tally.visits += 1;
+    return submit(resultCookie, tally);
+}
+
 static polyglue_status POLYGLUE_CALL clock_now(void* cookie, int64_t* result, polyglue_error_details** details) {
     (void)details;
 
@@ -95,7 +103,7 @@ static void POLYGLUE_CALL destroy(void* cookie) {
 
 // A C caller of the repository module uses the domain module's separately generated types and interface.
 int main(void) {
-    static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates, visit, recount, latest};
+    static const repository_users_table usersTable = {{POLYGLUE_ABI_VERSION, sizeof(repository_users_table)}, find, save, clock, updates, visit, recount, latest, relay};
     static const dom_clock_table clockTable = {{POLYGLUE_ABI_VERSION, sizeof(dom_clock_table)}, clock_now};
     polyglue_token context = POLYGLUE_TOKEN_INIT;
     polyglue_token clockOwner = POLYGLUE_TOKEN_INIT;
@@ -133,6 +141,12 @@ int main(void) {
     CHECK(repository_users_clock(users, &returned, NULL) == POLYGLUE_OK);
     CHECK(dom_clock_now(returned, &now, NULL) == POLYGLUE_OK && now == 1700000000);
     polyglue_provider_clear(&returned);
+
+    // An instance over an interface reference borrows the clock in and returns an owned reference.
+    repository_tally_clock_owned relayed = {0};
+    CHECK(repository_users_relay(users, (repository_tally_clock){clockOwner, 1}, &relayed, NULL) == POLYGLUE_OK && relayed.visits == 2);
+    CHECK(dom_clock_now(relayed.value, &now, NULL) == POLYGLUE_OK && now == 1700000000);
+    repository_tally_clock_owned_clear(&relayed);
 
     polyglue_token stream = POLYGLUE_TOKEN_INIT;
     polyglue_token subscription = POLYGLUE_TOKEN_INIT;

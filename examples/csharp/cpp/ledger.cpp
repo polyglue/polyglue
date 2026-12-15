@@ -398,6 +398,10 @@ app::rates::Tally<app::ledger::Amount> app::ledger::Ledger::recount(app::rates::
     return {tally.value, tally.visits + 1};
 }
 
+app::rates::Tally<std::shared_ptr<app::rates::RateSource>> app::ledger::Ledger::relay(app::rates::Tally<std::shared_ptr<app::rates::RateSource>> tally) {
+    return {tally.value, tally.visits + 1};
+}
+
 app::rates::Tally<std::optional<app::ledger::Amount>> app::ledger::Ledger::latest(app::rates::Tally<std::vector<app::ledger::Amount>> history) {
     if (history.value.empty()) {
         return {std::nullopt, history.visits};

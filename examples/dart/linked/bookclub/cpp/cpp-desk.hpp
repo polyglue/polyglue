@@ -53,6 +53,10 @@ class CppDesk final : public Desk {
         return {loans.value, loans.visits + 1};
     }
 
+    app::shelf::Count<std::shared_ptr<Desk>> relay(app::shelf::Count<std::shared_ptr<Desk>> tally) override {
+        return {tally.value, tally.visits + 1};
+    }
+
     app::shelf::Count<std::optional<Loan>> latest(app::shelf::Count<std::vector<Loan>> history) override {
         if (history.value.empty()) {
             return {std::nullopt, history.visits};

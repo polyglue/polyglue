@@ -60,6 +60,9 @@ CONSTANT_SCALARS = {"int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint1
 INTEGER_TYPES = {(prefix + str(width),): ("u" if prefix == "uint" else "") + f"int{width}_t" for prefix in ("int", "uint") for width in (8, 16, 32, 64)}
 FLOAT_TYPES = {("float32",): ("float", 32), ("float64",): ("double", 64)}
 ARRAY_KINDS = {"bool": "BOOL", "float32": "F32", "float64": "F64"} | {f"{name}{width}": f"{kind}{width}" for name, kind in (("int", "I"), ("uint", "U")) for width in (8, 16, 32, 64)}
+# The C prefix or the C++ template name of each module or declaration, by its identity.
+type NamesByIdentity = Mapping[tuple[str, ...], str]
+
 VALUE_TYPES = {("string",): NativeType(("string",), "polyglue_bytes_view", "::std::string", value_kind="POLYGLUE_VALUE_UTF8", owned_name="polyglue_token"), ("bytes",): NativeType(("bytes",), "polyglue_bytes_view", "::std::vector<::std::uint8_t>", value_kind="POLYGLUE_VALUE_BYTES", owned_name="polyglue_token")}
 SCALAR_SEQUENCES = {(kind,) for kind in ARRAY_KINDS}
 TEMPORAL_TYPES = {
@@ -96,10 +99,10 @@ def lower_native(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
     templates: dict[tuple[str, ...], str] = {}
 
     for name in dependencies:
-        dependency = lower_module(analysis, source_span, target, name, prefixes[name], types, graph, module_policy(naming, name), declared, dart_web, templates)
+        dependency = lower_module(analysis, source_span, target, name, prefixes, types, graph, module_policy(naming, name), declared, dart_web, templates)
         owned.update((alias.type.c_name, alias) for alias in dependency.aliases)
 
-    plan = lower_module(analysis, source_span, target, module, prefixes[module], types, graph, module_policy(naming, module), declared, dart_web, templates)
+    plan = lower_module(analysis, source_span, target, module, prefixes, types, graph, module_policy(naming, module), declared, dart_web, templates)
     imported: dict[tuple[str, ...], dict[tuple[str, ...], NativeType]] = {}
 
     # An instance of a generic record another module defines specializes that module's template, so the module imports it even when no other type of it crosses.
@@ -152,7 +155,8 @@ def plan_types(plan: NativePlan) -> Iterator[NativeType]:
         roots.extend(item for item in (native_type.optional_payload, native_type.array_element, native_type.list_element, native_type.stream_element) if item is not None)
 
 
-def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefix: str, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy, declared: NativeSymbols, dart_web: bool, templates: dict[tuple[str, ...], str]) -> NativePlan:
+def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str, module: tuple[str, ...], prefixes: NamesByIdentity, types: dict[tuple[str, ...], NativeType], graph: ContractGraph, policy: NamingPolicy, declared: NativeSymbols, dart_web: bool, templates: dict[tuple[str, ...], str]) -> NativePlan:
+    prefix = prefixes[module]
     namespace = "::".join(module_c_parts(module, source_span))
     naming = NativeNaming(policy, target)
     entries = {}
@@ -237,7 +241,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         declaration = entries[identity][0]
         templates[identity] = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)[1]
 
-    instances = instance_types(sorted((instance for instance in analysis.instances.values() if instance.owner == module), key=lambda instance: (len(instance.name), instance.name)), definitions, types, prefix, naming, c_names, templates)
+    instances = instance_types(sorted((instance for instance in analysis.instances.values() if instance.owner == module), key=lambda instance: (len(instance.name), instance.name)), definitions, types, prefixes, naming, c_names, templates)
     aliases = lower_aliases(specializations, types, prefix, naming, c_names, cpp_names)
     records = {}
     results: dict[str, NativeType] = {}
@@ -569,18 +573,19 @@ def with_defaults(analysis: SourceAnalysis, fields: tuple[NativeField, ...], bod
 
 
 # Each concrete instance owned by the module becomes a record named after its definition and arguments. Inner instances have shorter names, so they are named first.
-def instance_types(instances: list[GenericInstance], definitions: Mapping[tuple[str, ...], tuple[Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, c_names: dict[str, SourceSpan | None], templates: Mapping[tuple[str, ...], str]) -> tuple[GenericInstance, ...]:
+def instance_types(instances: list[GenericInstance], definitions: Mapping[tuple[str, ...], tuple[Declaration, SourceScope]], types: dict[tuple[str, ...], NativeType], prefixes: NamesByIdentity, naming: NativeNaming, c_names: dict[str, SourceSpan | None], templates: NamesByIdentity) -> tuple[GenericInstance, ...]:
     for instance in instances:
+        prefix = prefixes[instance.owner]
         declaration, scope = definitions[instance.definition]
         arguments = tuple(lower_type(argument, scope, types, prefix) for argument in instance.arguments)
 
-        if any(argument.captures_providers or argument.buffer or argument.stream or argument.cancellation for argument in arguments):
-            raise unsupported("Generic arguments with interface references, callbacks, buffers or streams are not implemented", instance.span)
+        if any(argument.buffer or argument.stream or argument.cancellation for argument in arguments):
+            raise unsupported("Generic arguments with buffers, streams or cancellation tokens are not implemented", instance.span)
 
         stem = naming.names(declaration.metadata, declaration.name, declaration.span, "records", type_name=True)[0]
         template = templates[instance.definition]
         parts = [stem]
-        parts.extend(argument.c_name.removeprefix(f"{prefix}_") if argument.c_name.startswith(f"{prefix}_") else "_".join(argument.identity) for argument in arguments)
+        parts.extend(argument_word(argument, prefixes.get(argument.identity[:-1], prefix)) for argument in arguments)
         c_name = "_".join(parts)
         reserve(c_name, c_names, instance.span)
         identity = (*instance.owner, instance.name)
@@ -608,6 +613,16 @@ def lower_aliases(specializations: Iterable[tuple[tuple[str, ...], Declaration, 
         aliases.append(NativeAlias(f"{prefix}_{c_name}", cpp_name, types[identity]))
 
     return tuple(aliases)
+
+
+# An argument's word is its C name without the prefix of the module that names it. An interface reference crosses as a token, so its word comes from the interface's own C name.
+def argument_word(argument: NativeType, prefix: str) -> str:
+    word = argument.interface or argument.c_name
+
+    if word.startswith(f"{prefix}_"):
+        return word.removeprefix(f"{prefix}_")
+
+    return "_".join(argument.identity)
 
 
 def substitute(node: TypeExpression, parameters: Mapping[str, TypeExpression]) -> TypeExpression:

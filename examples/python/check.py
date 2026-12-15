@@ -66,6 +66,7 @@ from atelier.api import (
     Steward,
     Store,
     Studio,
+    TallyHanger,
     TallyListPoint,
     TallyOptionalPoint,
     TallyPoint,
@@ -765,6 +766,8 @@ class AtelierChecks:
                 return f"{title} on a {mat.tone.name.lower()} mat of {mat.width}"
 
         Check.require(Studio.hang(PythonHanger(), "Dawn") == "Dawn on a black mat of 4", "A Python implementation of an imported interface crosses")
+        relayed = Studio.relay(TallyHanger(value=PythonHanger(), visits=1))
+        Check.require(relayed.visits == 2 and relayed.value.hang("Dusk", Mat(width=2, tone=Tone.IVORY)) == "Dusk on a ivory mat of 2", "An instance over an interface reference carries a Python hanger through C++")
 
     @staticmethod
     def run() -> None:

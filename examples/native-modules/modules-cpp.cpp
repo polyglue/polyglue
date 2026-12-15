@@ -32,6 +32,7 @@ class Users final : public repository::Users {
     std::shared_ptr<app::domain::Clock> clock() override { return storedClock; }
     app::domain::Tally<int32_t> visit(app::domain::Tally<int32_t> score) override { return {score.value, score.visits + 1}; }
     app::domain::Tally<repository::Account> recount(app::domain::Tally<repository::Account> tally) override { return {tally.value, tally.visits + 1}; }
+    app::domain::Tally<std::shared_ptr<app::domain::Clock>> relay(app::domain::Tally<std::shared_ptr<app::domain::Clock>> tally) override { return {tally.value, tally.visits + 1}; }
     app::domain::Tally<std::optional<repository::Account>> latest(app::domain::Tally<std::vector<repository::Account>> history) override { return {history.value.empty() ? std::nullopt : std::optional<repository::Account>(history.value.back()), history.visits}; }
 
     // A stream of another module's record type ends at once.
@@ -69,6 +70,8 @@ int main() {
         const auto last = users->latest({{{user, app::domain::Role::Member}, {user, app::domain::Role::Admin}}, 2});
         CHECK(last.visits == 2 && last.value.has_value() && last.value->role == app::domain::Role::Admin);
         CHECK(!users->latest({{}, 0}).value.has_value());
+        const auto relayed = users->relay({users->clock(), 1});
+        CHECK(relayed.visits == 2 && relayed.value->now() == 42);
         auto updates = users->updates().subscribe();
         updates.request(1);
         CHECK(!updates.next());

@@ -320,6 +320,8 @@ interface Ledger +cpp {
     static recount(tally: Tally<Amount>): Tally<Amount>;
     /// Returns the last amount of a history with its visits, through instances over a list and an optional.
     static latest(history: Tally<list<Amount>>): Tally<optional<Amount>>;
+    /// Returns a rate source with one more visit, through an instance over an interface reference.
+    static relay(tally: Tally<RateSource>): Tally<RateSource>;
     static ask(source: RateSource, pair: string): int32;
     holder(): string;
     add(entry: Entry): int32;

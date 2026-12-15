@@ -18,6 +18,7 @@ class CppKitchen final : public ::app::kitchen::Kitchen {
     std::shared_ptr<::app::pantry::Scale> scale() override;
     ::app::pantry::Tally<int32_t> visit(::app::pantry::Tally<int32_t> score) override;
     ::app::pantry::Tally<::app::kitchen::Portion> recount(::app::pantry::Tally<::app::kitchen::Portion> tally) override;
+    ::app::pantry::Tally<std::shared_ptr<::app::pantry::Scale>> relay(::app::pantry::Tally<std::shared_ptr<::app::pantry::Scale>> tally) override;
     ::app::pantry::Tally<std::optional<::app::kitchen::Portion>> latest(::app::pantry::Tally<std::vector<::app::kitchen::Portion>> history) override;
 };
 

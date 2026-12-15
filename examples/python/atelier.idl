@@ -373,6 +373,8 @@ interface Studio +cpp {
     static recount(tally: Tally<Point>): Tally<Point>;
     /// Returns the last point of a history with its visits, through instances over a list and an optional.
     static latest(history: Tally<list<Point>>): Tally<optional<Point>>;
+    /// Returns a hanger with one more visit, through an instance over an interface reference.
+    static relay(tally: Tally<Hanger>): Tally<Hanger>;
     static mats(tones: list<Tone>): list<Mat>;
     static hang(hanger: Hanger, title: string): string;
     static weigh(parcel: string): string;

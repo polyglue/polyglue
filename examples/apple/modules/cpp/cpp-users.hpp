@@ -23,6 +23,7 @@ class CppUsers final : public app::repository::Users {
     int64_t stamp() override;
     app::domain::Tally<int32_t> visit(app::domain::Tally<int32_t> score) override;
     app::domain::Tally<app::repository::Account> recount(app::domain::Tally<app::repository::Account> tally) override;
+    app::domain::Tally<std::shared_ptr<app::domain::Clock>> relay(app::domain::Tally<std::shared_ptr<app::domain::Clock>> tally) override;
     app::domain::Tally<std::optional<app::repository::Account>> latest(app::domain::Tally<std::vector<app::repository::Account>> history) override;
 
    private:

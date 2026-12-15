@@ -5,6 +5,7 @@ import polyglue.example.kitchen.Portion
 import polyglue.example.kitchen.TallyListPortion
 import polyglue.example.kitchen.TallyOptionalPortion
 import polyglue.example.kitchen.TallyPortion
+import polyglue.example.kitchen.TallyScale
 import polyglue.example.pantry.Diet
 import polyglue.example.pantry.Item
 import polyglue.example.pantry.Measure
@@ -48,5 +49,9 @@ internal object LinkedModulesChecks {
         // Instances over a list and an optional of records carry the elements both ways.
         check(kitchen.latest(TallyListPortion(listOf(cooked), 2)) == TallyOptionalPortion(cooked, 2))
         check(kitchen.latest(TallyListPortion(emptyList(), 0)) == TallyOptionalPortion(null, 0))
+
+        // An instance over an interface reference carries a Kotlin scale through C++.
+        val relayed = kitchen.relay(TallyScale(KotlinScale(), 1))
+        check(relayed.visits == 2 && relayed.value.weigh(Item("salt", 5)) == 15)
     }
 }

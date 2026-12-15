@@ -40,6 +40,10 @@ class CppAccounts final : public Accounts {
         return {tally.value, tally.visits + 1};
     }
 
+    domain::Tally<std::shared_ptr<domain::Clock>> relay(domain::Tally<std::shared_ptr<domain::Clock>> tally) override {
+        return {tally.value, tally.visits + 1};
+    }
+
     domain::Tally<std::optional<Account>> latest(domain::Tally<std::vector<Account>> history) override {
         if (history.value.empty()) {
             return {std::nullopt, history.visits};

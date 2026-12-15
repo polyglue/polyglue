@@ -35,6 +35,8 @@ int main(void) {
         CHECK(last != nil && last.visits == 2 && last.value.item.grams == 200);
         KitchenTallyOptionalPortion *none = [kitchen latest:[[KitchenTallyListPortion alloc] initWithValue:@[] visits:0] error:&error];
         CHECK(none != nil && none.value == nil);
+        KitchenTallyScale *relayed = [kitchen relay:[[KitchenTallyScale alloc] initWithValue:[[ObjcScale alloc] init] visits:1] error:&error];
+        CHECK(relayed != nil && relayed.visits == 2 && [relayed.value weigh:salt result:&weight error:&error] && weight == 10);
         printf("Objective-C linked modules passed\n");
     }
 

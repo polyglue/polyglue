@@ -51,6 +51,10 @@ class CppKitchen final : public Kitchen {
         return {tally.value, tally.visits + 1};
     }
 
+    ::app::pantry::Tally<std::shared_ptr<::app::pantry::Scale>> relay(::app::pantry::Tally<std::shared_ptr<::app::pantry::Scale>> tally) override {
+        return {tally.value, tally.visits + 1};
+    }
+
     ::app::pantry::Tally<std::optional<Portion>> latest(::app::pantry::Tally<std::vector<Portion>> history) override {
         if (history.value.empty()) {
             return {std::nullopt, history.visits};

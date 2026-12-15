@@ -27,4 +27,6 @@ interface Desk +cpp {
     recount(loans: Count<Loan>): Count<Loan>;
     /// Returns the last loan of a history with its visits, through instances over a list and an optional.
     latest(history: Count<list<Loan>>): Count<optional<Loan>>;
+    /// Returns a desk with one more visit, through an instance over an interface reference.
+    relay(tally: Count<Desk>): Count<Desk>;
 }

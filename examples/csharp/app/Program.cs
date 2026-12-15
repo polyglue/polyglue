@@ -486,6 +486,8 @@ public static class Program
         Expect.True(last.Visits == 2 && last.Value == new Amount(120, "EUR"), "Instances over a list and an optional of records cross from C#");
         Expect.True(Ledger.Latest(new TallyListAmount(Array.Empty<Amount>(), 0)).Value is null, "An empty history has no latest amount");
         Expect.True(Ledger.Ask(new CSharpRateSource(), "USD/BRL") == 5400, "C++ calls a C# implementation of an imported interface");
+        TallyRateSource relayed = Ledger.Relay(new TallyRateSource(new CSharpRateSource(), 1));
+        Expect.True(relayed.Visits == 2 && relayed.Value.Current("EUR/BRL").Basis == 5400, "An instance over an interface reference carries a C# rate source through C++");
     }
 
     private static void VerifyServices()

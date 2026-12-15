@@ -49,4 +49,7 @@ const last = service.latest(new accounts.TallyListAccount([owner], 2));
 check(last instanceof accounts.TallyOptionalAccount && last.visits === 2 && last.value.owner.name === "bo", "Instances over a list and an optional of records cross from JavaScript");
 check(service.latest(new accounts.TallyListAccount([], 0)).value === null, "An empty history has no latest account");
 
+const relayed = service.relay(new accounts.TallyClock({ now: () => 7n }, 1));
+check(relayed instanceof accounts.TallyClock && relayed.visits === 2 && relayed.value.now() === 7n, "An instance over an interface reference carries a JavaScript clock through C++");
+
 console.log("WASM32 modules interop passed");

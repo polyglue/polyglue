@@ -60,6 +60,7 @@ import polyglue.example.ledger.Statistics;
 import polyglue.example.ledger.TallyListPortion;
 import polyglue.example.ledger.TallyOptionalPortion;
 import polyglue.example.ledger.TallyPortion;
+import polyglue.example.ledger.TallyScale;
 import polyglue.example.ledger.Tier;
 import polyglue.example.ledger.Triage;
 import polyglue.example.ledger.Walk;
@@ -445,6 +446,8 @@ public final class LedgerChecks {
         TallyOptionalPortion last = kitchen.latest(new TallyListPortion(List.of(cooked), 2));
         check(last.visits() == 2 && cooked.equals(last.value()), "Instances over a list and an optional of records cross from Java");
         check(kitchen.latest(new TallyListPortion(List.of(), 0)).value() == null, "An empty history has no latest portion");
+        TallyScale relayed = kitchen.relay(new TallyScale(item -> item.grams() * 2, 1));
+        check(relayed.visits() == 2 && relayed.value().weigh(sugar) == 10, "An instance over an interface reference carries a Java scale through C++");
     }
 
     private static void verifyReferences() {
