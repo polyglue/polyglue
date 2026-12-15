@@ -70,12 +70,8 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
     @Override
     public void set({{ interface.cpp_name }} implementation) {
 {% if implementable %}
-{% if interface.has_async %}
-        polyglue.support.ServiceRegistry.setProvider(context -> bind(implementation, context), owner -> nativeSet(owner));
-{% else %}
         // The slot keeps what a call would lend: the provider of a proxy, or the implementation bound as the most derived interface it implements.
         polyglue.support.ServiceRegistry.setProvider(context -> implementation instanceof polyglue.support.PolyGlueReference reference ? polyglue.support.PolyGlueProvider.retain(reference.owner().borrow(), 0) : provide(implementation, context), owner -> nativeSet(owner));
-{% endif %}
 {% else %}
         throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.UnsupportedCapability);
 {% endif %}
@@ -116,7 +112,6 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
 {% if implementable %}
 {% set sync_results = interface.operations | rejectattr("async_contract") | rejectattr("result.c_name", "eq", "void") | list %}
 
-{% if not interface.has_async %}
     // A Java implementation of a derived interface, of this module or one that imports it, binds as the most derived interface it implements, so its provider advertises every view and a cast in another language finds it.
     private static polyglue.support.PolyGlueProvider provide({{ interface.cpp_name }} value, polyglue.support.PolyGlueContext context) {
 {% if not interface.ancestors %}
@@ -139,7 +134,6 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
     }
 {% endif %}
 
-{% endif %}
     private static polyglue.support.PolyGlueProvider bind({{ interface.cpp_name }} polyglueProvider, polyglue.support.PolyGlueContext polyglueContext) {
         polyglue.support.Values.require(polyglueProvider);
         polyglue.support.PolyGlueCallback polyglueCallback = (polyglueOperation, polyglueInput, polyglueInputBytes, polyglueOutput, polyglueOutputBytes, polyglueCompletion, polyglueExecution, polyglueFailure) -> {
@@ -220,7 +214,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
         }
 {% if implementable %}
 
-        polyglue.support.PolyGlueProvider provider = {{ "bind" if interface.has_async else "provide" }}(value, polyglue.support.ServiceRegistry.context());
+        polyglue.support.PolyGlueProvider provider = provide(value, polyglue.support.ServiceRegistry.context());
 
         if (exchange.isImplementation()) {
             return provider.transfer();
@@ -265,7 +259,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
         }
 
         polyglue.support.PolyGlueRuntimeError.check(status);
-        return new Proxy(polyglue.support.PolyGlueProvider.retain(borrowed, 0));
+        return new Proxy(polyglue.support.PolyGlueProvider.retain(borrowed, 0){% if interface.has_async %}, polyglue.support.ServiceRegistry.context(){% endif %});
     }
 {% endif %}
 {% if not interface.pure_static %}

@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "cpp-dog.hpp"
+#include "cpp-instant-payout.hpp"
 #include "cpp-turtle.hpp"
 #include "ledger.hpp"
 
@@ -20,6 +21,18 @@ class CppRefuge final : public Refuge {
         }
 
         return std::make_shared<CppTurtle>(std::move(name));
+    }
+
+    bool isDonor(std::shared_ptr<Visitor> visitor) override {
+        return Donor::cast(visitor) != nullptr;
+    }
+
+    bool isInstant(std::shared_ptr<Payout> payout) override {
+        return InstantPayout::cast(payout) != nullptr;
+    }
+
+    std::shared_ptr<InstantPayout> instantPayout() override {
+        return InstantPayout::wrap(std::make_shared<CppInstantPayout>());
     }
 
     std::string describe(std::shared_ptr<Animal> animal) override {

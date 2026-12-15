@@ -27,6 +27,8 @@ import polyglue.example.ledger.Darkroom;
 import polyglue.example.ledger.Decline;
 import polyglue.example.ledger.Desk;
 import polyglue.example.ledger.Dog;
+import polyglue.example.ledger.Donor;
+import polyglue.example.ledger.InstantPayout;
 import polyglue.example.ledger.Inventory;
 import polyglue.example.ledger.Kennel;
 import polyglue.example.ledger.Kitchen;
@@ -40,6 +42,7 @@ import polyglue.example.ledger.OvenTimer;
 import polyglue.example.ledger.Packer;
 import polyglue.example.ledger.PageString;
 import polyglue.example.ledger.Payment;
+import polyglue.example.ledger.Payout;
 import polyglue.example.ledger.Portion;
 import polyglue.example.ledger.Post;
 import polyglue.example.ledger.Progress;
@@ -96,6 +99,7 @@ public final class LedgerChecks {
             verifyVariantsAndResults();
             verifyCallbacks();
             verifyInheritance();
+            verifyAsyncInheritance();
             verifyCancellation();
             verifyStreams();
             verifyBuffers();
@@ -256,6 +260,29 @@ public final class LedgerChecks {
         check("Rex has 4 legs and is woof".equals(refuge.describe(dog)) && "Shelly has 4 legs and is quiet".equals(refuge.describe(turtle)), "C++ casts the animals Java passes back");
         check("hello Ana".equals(refuge.greet(new JavaVisitor("Ana"))), "A Java visitor reaches C++ as its base interface");
         check("thanks Bo for 6 hours".equals(refuge.greet(new JavaVolunteer("Bo"))), "C++ casts a Java volunteer passed as a visitor down to a volunteer");
+        check(refuge.isDonor(new JavaDonor()) && !refuge.isDonor(new JavaVisitor("Di")), "C++ casts a Java donor passed as a visitor down to a donor");
+    }
+
+    // Interfaces with async operations inherit: a derived reference runs the async operations it inherits, and a derived implementation keeps its view when it crosses or is stored as a base.
+    private static void verifyAsyncInheritance() throws InterruptedException, ExecutionException, TimeoutException {
+        Refuge refuge = Refuge.create();
+        InstantPayout cppPayout = refuge.instantPayout();
+        check(cppPayout.wire(100).get(5, TimeUnit.SECONDS) == 75 && "paid".equals(cppPayout.receipt().get(5, TimeUnit.SECONDS)) && cppPayout.fee() == 25, "A C++ instant payout runs its own and its inherited async operations");
+        Payout asPayout = cppPayout;
+        InstantPayout castBack = InstantPayout.cast(asPayout);
+        check(castBack != null && castBack.fee() == 25, "A C++ instant payout held as a payout casts back");
+        check(refuge.isInstant(new JavaInstantPayout()), "A Java instant payout passed as a payout binds as an instant payout");
+
+        ServiceRegistry.set(Payout.class, new JavaInstantPayout());
+        Payout stored = ServiceRegistry.get(Payout.class);
+        InstantPayout storedInstant = InstantPayout.cast(stored);
+        check(stored.wire(100).get(5, TimeUnit.SECONDS) == 90 && storedInstant != null && "sent".equals(storedInstant.receipt().get(5, TimeUnit.SECONDS)), "A Java instant payout stored as a payout runs its inherited operation through C++ and casts back");
+        ServiceRegistry.clear(Payout.class);
+
+        ServiceRegistry.set(Visitor.class, new JavaDonor());
+        Donor donor = Donor.cast(ServiceRegistry.get(Visitor.class));
+        check(donor != null && donor.pledge().get(5, TimeUnit.SECONDS) == 500 && "Cy".equals(donor.nickname()), "A Java donor stored as a visitor keeps its async operation");
+        ServiceRegistry.clear(Visitor.class);
     }
 
     // Java passes tokens to sync and async C++ calls, cancelling ends a waiting call, and a Java triage reads the tokens C++ lends it.

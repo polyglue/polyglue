@@ -512,6 +512,55 @@ TareScale tareScale = TareScale.cast(ServiceRegistry.get(Scale.class));
 
 A derived interface extends its base from the other package and `polyglue.support.PolyGlueInherited`. Its `polyglueProvide` default, which generated code calls, binds a Java object as the derived interface, so the object keeps its derived view even when the pantry module passes or stores it. A call-only class has a protected constructor, so a call-only class of another package can extend it, and passing a Java object for it still fails with `InvalidArgument`. [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) checks a C++ and a Java `TareScale` and a C++ `OvenTimer` that inherits the pantry `Timer`.
 
+#### Inherit an Interface with Async Operations
+
+An interface that inherits an async operation is async too, and its base may be async or synchronous.
+
+📄 **IDL · Describe an Instant Payout That Is Also a Payout**
+
+```idl
+interface Payout +cpp +java {
+    async wire(cents: int64): int64;
+}
+
+interface InstantPayout : Payout +cpp +java {
+    async receipt(): string;
+    fee(): int32;
+}
+```
+
+☕ **Java · Implement an Instant Payout**
+
+```java
+final class JavaInstantPayout implements InstantPayout {
+    @Override
+    public CompletableFuture<Long> wire(long cents) {
+        return CompletableFuture.supplyAsync(() -> cents - 10);
+    }
+
+    @Override
+    public CompletableFuture<String> receipt() {
+        return CompletableFuture.completedFuture("sent");
+    }
+
+    @Override
+    public int fee() {
+        return 10;
+    }
+}
+```
+
+☕ **Java · Store an Instant Payout as the Payout and Cast It Back**
+
+```java
+ServiceRegistry.set(Payout.class, new JavaInstantPayout());
+Payout payout = ServiceRegistry.get(Payout.class);
+long sent = payout.wire(100).get();
+String receipt = InstantPayout.cast(payout).receipt().get();
+```
+
+C++ casts a Java instant payout passed as a payout down to an instant payout. [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) also checks a C++ instant payout and a `Donor` that inherits the synchronous `Visitor`.
+
 ## Errors
 
 A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `details()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
@@ -524,6 +573,6 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- Inheriting an interface with async operations, and an operation that overloads an inherited one.
+- An operation that overloads an inherited one.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

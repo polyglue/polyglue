@@ -331,12 +331,34 @@ interface Volunteer : Visitor +java {
     hours(): int32;
 }
 
+/// A visitor who also pledges a donation, which the refuge hears later.
+interface Donor : Visitor +java {
+    async pledge(): int64;
+}
+
+/// Pays money out. C++ or Java implements it, and the payment settles later.
+interface Payout +cpp +java {
+    async wire(cents: int64): int64;
+}
+
+/// An instant payout, which also prints a receipt later and charges a fee.
+interface InstantPayout : Payout +cpp +java {
+    async receipt(): string;
+    fee(): int32;
+}
+
 /// The refuge is implemented in C++. It hands out residents as their root interface and greets Java visitors.
 interface Refuge +cpp {
     static create(): Refuge;
     admit(name: string, barks: bool): Resident;
     describe(animal: Animal): string;
     greet(visitor: Visitor): string;
+    /// Answers whether a visitor is a donor, which a Java donor passed as a visitor is.
+    isDonor(visitor: Visitor): bool;
+    /// Answers whether a payout is an instant payout, which a Java instant payout passed as a payout is.
+    isInstant(payout: Payout): bool;
+    /// A C++ instant payout, which Java also calls through the payout it inherits.
+    instantPayout(): InstantPayout;
 }
 
 /// The clinic is implemented in C++, and Java passes it cancellation tokens.

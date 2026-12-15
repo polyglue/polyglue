@@ -121,7 +121,6 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
 
     clock = (package / "ClockBinding.java").read_text(encoding="utf-8")
     assert "return polyglue.support.AsyncProvider.dispatch(polyglueExecution, () -> polyglueProvider.later(by), polyglueValue -> {" in clock
-    assert "polyglue.support.ServiceRegistry.setProvider(context -> bind(implementation, context), owner -> nativeSet(owner));" in clock
     assert "private static native void nativeFinish(" in clock
 
     bank = (package / "BankBinding.java").read_text(encoding="utf-8")
