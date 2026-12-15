@@ -929,7 +929,7 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
 - Variant cases that hold callbacks
-- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes a callback
+- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback
 
 ## Next steps
 

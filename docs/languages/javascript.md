@@ -1409,7 +1409,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
 - Variants whose payload is a callback.
-- Callbacks as fields, results or optionals, and callbacks whose signature takes a callback. No target generates them yet.
+- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback. No target generates them yet.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

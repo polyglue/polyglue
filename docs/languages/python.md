@@ -796,7 +796,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
-- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback.
 
 ## Next steps
 

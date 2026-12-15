@@ -1759,7 +1759,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
-- Callbacks as record fields, results or optional payloads, and callbacks whose signature takes a callback.
+- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback.
 - Callbacks as arguments of async operations.
 
 ## Next steps

@@ -1570,7 +1570,7 @@ The `objc` target rejects these IDL features today.
 - A callback whose signature has callbacks.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
-- Callbacks as record fields, results or optional payloads.
+- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback.
 
 ## Next steps
 

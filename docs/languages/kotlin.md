@@ -1100,7 +1100,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - Variant cases that hold callbacks
-- Callbacks whose signature takes a callback, and callbacks outside operation parameters
+- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback
 - `WeakRef` and `private` declarations
 
 ## Next steps
