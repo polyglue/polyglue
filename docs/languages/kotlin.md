@@ -80,7 +80,7 @@ The same sources run on a desktop JVM. Outside Android, `jni-target.cmake` finds
 
 ## Create and call C++ objects
 
-An interface marked `+cpp` is implemented in C++. Kotlin sees a sealed interface: it can call it but not implement it. A `static` factory is a function on the interface's companion object, so you create the object on the type itself, with no registration. Use it like any other Kotlin object. The garbage collector frees the C++ object when nothing refers to it anymore.
+An interface marked `+cpp` is implemented in C++. Kotlin sees an interface it can call but not implement: passing a Kotlin object for it fails with `InvalidArgument`. A `static` factory is a function on the interface's companion object, so you create the object on the type itself, with no registration. Use it like any other Kotlin object. The garbage collector frees the C++ object when nothing refers to it anymore.
 
 🤖 **Kotlin · Create a Greeter and Greet Someone**
 
@@ -697,6 +697,15 @@ Dog.cast(resident)?.bark(2)
 
 `Dog.cast` returns the same implementation as a `Dog`, or `null` when it does not offer that interface. A cast of a C++ object holds its own reference, which the garbage collector frees. Passing a C++ object as one of its base interfaces lends its own reference, and passing a Kotlin object binds it through the most derived interface it implements, so C++ can cast it back. Kotlin can implement a derived interface only when it can also implement every interface the derived one inherits.
 
+The base can also come from a module you import, such as a kitchen `TareScale` that inherits the pantry `Scale`. A derived interface binds a Kotlin object as itself through `polyglueProvide`, which generated code calls, so the object keeps its derived view even when the pantry module passes or stores it. This code comes from [LinkedModulesChecks.kt](../../examples/linked-modules/android/LinkedModulesChecks.kt).
+
+🤖 **Kotlin · Read the Tare Scale Stored as the Pantry Scale**
+
+```kotlin
+ServiceRegistry.set(Scale::class, KotlinTareScale())
+val tare = TareScale.cast(ServiceRegistry.get(Scale::class))?.tare()
+```
+
 ### Generic records
 
 Each concrete instance of a generic record is its own Kotlin class, named after it like the C name, such as `PageVisit` for `Page<Visit>` and `PageString` for `Page<string>`. A `specialize Page<Visit> as VisitPage;` adds `typealias VisitPage = PageVisit`. An importing module uses the instances its dependency owns, and it can create its own instances of the dependency's generic record, such as `TallyPortion` for `Tally<Portion>`.
@@ -857,7 +866,7 @@ val developed = clinic.develop(PolyGlueData.copyOf(byteArrayOf(1, 2, 3)))
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list
-- Lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations or from another module, and overloads of an inherited operation
+- Lists of interfaces in async operations, interfaces inside the values of async operations, inheritance of interfaces with async operations, and overloads of an inherited operation
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
 - `WeakRef` and `private` declarations
 

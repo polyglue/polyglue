@@ -414,6 +414,13 @@ static inline const {{ interface.c_name }}_table {{ interface.c_name }}_jvm_tabl
 {% endif %}
 
 {% endfor %}
+{% for ancestor in profile.foreign_ancestors(plan) %}
+{% for operation in ancestor.operations %}
+// A derived proxy of this module calls an operation it inherits from another module through this module's glue.
+{{ consume(operation, true) }}
+
+{% endfor %}
+{% endfor %}
 {% endfilter %}
 };
 {% set created = plan.interfaces | selectattr("implementation") | list %}

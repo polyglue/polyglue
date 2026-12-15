@@ -175,6 +175,16 @@ class KotlinProfile:
         module = native_type.identity[:-1]
         return None if module == self.module else self.imports.get(module)
 
+    # The bases another module declares, whose inherited operations a derived proxy of this module calls through this module's glue.
+    def foreign_ancestors(self, plan: NativePlan) -> list[NativeInterface]:
+        found = {ancestor.c_name: ancestor for interface in plan.interfaces for ancestor in interface.ancestors if tuple(ancestor.identity.split("."))[:-1] != self.module}
+        return [found[c_name] for c_name in sorted(found)]
+
+    # An interface of a dependency, such as the base of a derived interface, keeps its own package.
+    def interface_name(self, interface: NativeInterface) -> str:
+        owner = self.imports.get(tuple(interface.identity.split("."))[:-1])
+        return interface.cpp_name if owner is None or owner.module == self.module else f"{owner.package_declaration}.{interface.cpp_name}"
+
     def qualified(self, native_type: NativeType, name: str) -> str:
         owner = self.owner(native_type)
         return name if owner is None else f"{owner.package_declaration}.{name}"

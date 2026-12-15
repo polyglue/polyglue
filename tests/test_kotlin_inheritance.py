@@ -21,7 +21,9 @@ def test_kotlin_interfaces_inherit_natively_and_reach_every_inherited_operation(
     named = (directory / "NamedBinding.kt").read_text(encoding="utf-8")
     glue = (output / "zoo-kotlin.cpp").read_text(encoding="utf-8")
 
-    assert "public interface Dog : Animal {" in dog and "fun `legs`" not in dog
+    # A derived interface binds itself by default, so a Kotlin dog lent as a base of any module keeps its derived view.
+    assert "public interface Dog : Animal, polyglue.support.PolyGlueInherited {" in dog and "fun `legs`" not in dog
+    assert "override fun polyglueProvide(binding: polyglue.support.PolyGlueBinding): kotlin.Unit = DogBinding.provide(this, binding)" in dog
     assert "public fun cast(value: Named): Dog? = DogBinding.cast(value)" in dog
     assert "internal class Proxy(override val owner: polyglue.support.PolyGlueProvider) : Dog, polyglue.support.PolyGlueReference {" in binding
     assert "override fun `legs`(): kotlin.Int {" in binding and "override fun `name`(): kotlin.String {" in binding
@@ -29,7 +31,7 @@ def test_kotlin_interfaces_inherit_natively_and_reach_every_inherited_operation(
     assert "if (status == polyglue.support.PolyGlueStatus.IncompatibleContract.code) {" in binding
 
     # A base binding hands a Kotlin object to the most derived interface it implements, so its provider advertises every view.
-    assert named.index("if (value is Dog) {\n            return DogBinding.lend(value, exchange)") < named.index("if (value is Animal) {\n            return AnimalBinding.lend(value, exchange)")
+    assert "if (value !is polyglue.support.PolyGlueInherited) {\n            return bind(value, context)\n        }" in named and "val provider = provide(value, polyglue.support.ServiceRegistry.context)" in named
     assert "if (value is polyglue.support.PolyGlueReference) {\n            return polyglue.support.PolyGlueProvider.retain(value.owner.borrow(), 0).transfer()" in named
 
     # The provider table embeds each base table, and the inherited operations use their own indices after the declared ones.

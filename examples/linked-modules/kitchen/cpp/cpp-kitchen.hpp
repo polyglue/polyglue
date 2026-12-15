@@ -6,7 +6,9 @@
 #include <utility>
 #include <vector>
 
+#include "cpp-oven-timer.hpp"
 #include "cpp-scale.hpp"
+#include "cpp-tare-scale.hpp"
 #include "kitchen.hpp"
 
 namespace app::kitchen {
@@ -53,6 +55,23 @@ class CppKitchen final : public Kitchen {
 
     ::app::pantry::Tally<std::shared_ptr<::app::pantry::Scale>> relay(::app::pantry::Tally<std::shared_ptr<::app::pantry::Scale>> tally) override {
         return {tally.value, tally.visits + 1};
+    }
+
+    std::shared_ptr<TareScale> tareScale() override {
+        return std::make_shared<CppTareScale>();
+    }
+
+    int32_t tareOf(std::shared_ptr<::app::pantry::Scale> scale) override {
+        const auto tareScale = TareScale::cast(scale);
+        return tareScale ? tareScale->tare() : -1;
+    }
+
+    std::shared_ptr<::app::pantry::Scale> reweigh(std::shared_ptr<::app::pantry::Scale> scale) override {
+        return scale;
+    }
+
+    std::shared_ptr<::app::pantry::Timer> timer() override {
+        return std::make_shared<CppOvenTimer>();
     }
 
     ::app::pantry::Tally<std::optional<Portion>> latest(::app::pantry::Tally<std::vector<Portion>> history) override {

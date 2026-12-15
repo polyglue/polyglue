@@ -1,21 +1,34 @@
 package polyglue.example
 
 import polyglue.example.kitchen.Kitchen
+import polyglue.example.kitchen.OvenTimer
 import polyglue.example.kitchen.Portion
 import polyglue.example.kitchen.TallyListPortion
 import polyglue.example.kitchen.TallyOptionalPortion
 import polyglue.example.kitchen.TallyPortion
 import polyglue.example.kitchen.TallyScale
+import polyglue.example.kitchen.TareScale
 import polyglue.example.pantry.Diet
 import polyglue.example.pantry.Item
 import polyglue.example.pantry.Measure
 import polyglue.example.pantry.Scale
 import polyglue.example.pantry.Score
 import polyglue.example.pantry.TallyInt32
+import polyglue.example.pantry.clear
+import polyglue.example.pantry.get
+import polyglue.example.pantry.set
+import polyglue.support.ServiceRegistry
 
 // A Kotlin scale of the pantry module that C++ reaches through the kitchen module.
 internal class KotlinScale : Scale {
     override fun weigh(item: Item): Int = item.grams * 3
+}
+
+// A Kotlin tare scale of the kitchen module. It inherits the pantry scale, so it keeps its tare when it crosses as a scale.
+internal class KotlinTareScale : TareScale {
+    override fun weigh(item: Item): Int = item.grams - 3
+
+    override fun tare(): Int = 3
 }
 
 internal object LinkedModulesChecks {
@@ -53,5 +66,16 @@ internal object LinkedModulesChecks {
         // An instance over an interface reference carries a Kotlin scale through C++.
         val relayed = kitchen.relay(TallyScale(KotlinScale(), 1))
         check(relayed.visits == 2 && relayed.value.weigh(Item("salt", 5)) == 15)
+
+        // A derived interface of the kitchen module inherits a pantry interface, and keeps its derived view when it crosses as the pantry base.
+        val tareScale = kitchen.tareScale()
+        check(tareScale.tare() == 7 && kitchen.tareOf(tareScale) == 7)
+        check(kitchen.tareOf(KotlinTareScale()) == 3 && kitchen.tareOf(KotlinScale()) == -1)
+        check(TareScale.cast(kitchen.reweigh(tareScale))?.tare() == 7 && TareScale.cast(kitchen.reweigh(KotlinScale())) == null)
+        ServiceRegistry.set(Scale::class, KotlinTareScale())
+        check(kitchen.tareOf(ServiceRegistry.get(Scale::class)) == 3)
+        ServiceRegistry.clear(Scale::class)
+        val timer = kitchen.timer()
+        check(timer.seconds() == 90 && OvenTimer.cast(timer)?.degrees() == 220)
     }
 }

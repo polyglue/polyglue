@@ -1321,8 +1321,8 @@ def test_an_interface_inherits_a_base_from_another_module(tmp_path):
     assert [ancestor.identity for ancestor in watch.ancestors] == ["domain.Clock"]
     assert [native_type.identity for item in plan.imports for native_type in item.types] == [("domain", "Clock")]
 
-    with pytest.raises(SemanticError, match="Inheriting an interface of another module is not implemented for the kotlin target"):
-        lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "kotlin", ("repository",), c_prefixes)
+    with pytest.raises(SemanticError, match="Inheriting an interface of another module is not implemented for the java target"):
+        lower_native(analysis, SourceSpan("module.yaml", 1, 1, 1, 1, 0, 0), "java", ("repository",), c_prefixes)
 
 
 def test_generic_records_lower_concrete_instances_and_aliases(tmp_path):
