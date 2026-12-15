@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -30,6 +31,16 @@ class CppPlanner final : public Planner::Provider {
     // Completes with a slice of the photo Swift passed, which shares its bytes.
     void develop(polyglue::DataRef photo, polyglue::Completion<polyglue::DataRef> completion) override {
         (void)completion.complete(photo.slice(1, photo.size() - 1));
+    }
+
+    // Seats the first guest of the group in the seat of the pass, or keeps the pass when the group is empty.
+    void seat(std::vector<std::shared_ptr<Guest>> group, Pass pass, polyglue::Completion<Entry> completion) override {
+        if (group.empty()) {
+            (void)completion.complete(Entry{Entry::Seated{std::move(pass)}});
+            return;
+        }
+
+        (void)completion.complete(Entry{Entry::Seated{Pass{group.front(), pass.seat}}});
     }
 };
 

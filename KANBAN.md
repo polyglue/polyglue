@@ -5795,6 +5795,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Swift async operations pass interfaces inside lists, records, optionals and variants in both directions, checked by `Planner.seat` and a Swift `Attendee.greet` that C++ awaits in `examples/apple/timeline`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: Swift awaits async static operations of C++ interfaces as `async throws` static methods, checked by `Planner.remind` in `examples/apple/timeline`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `timeline` example admits a group and a plus one.

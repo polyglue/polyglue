@@ -103,6 +103,8 @@ interface Attendee +cpp +swift {
     seat(entry: Entry): Entry;
     plan(agenda: Agenda): Agenda;
     judge(verdict: Verdict, done: Result<void, Person>): Verdict;
+    /// Greets a group later and answers with the guest who arrived last.
+    async greet(group: list<Guest>): optional<Guest>;
 }
 
 interface Timeline +cpp {
@@ -125,6 +127,7 @@ interface Timeline +cpp {
     invite(name: string): Guest;
     admit(entry: Entry): Entry;
     usher(attendee: Attendee): string;
+    welcome(attendee: Attendee, name: string): string;
     retouch(retoucher: Retoucher): string;
     tint(tint: Tint): string;
     develop(retoucher: Retoucher): string;
@@ -143,4 +146,6 @@ interface Planner +cpp {
     async later(day: date, by: duration): Reply;
     async rank(verdict: Verdict, scores: list<Result<int32, Mood>>): list<Result<int32, Mood>>;
     async develop(photo: DataRef): DataRef;
+    /// Seats the first guest of a group with a pass, so guests cross inside async values.
+    async seat(group: list<Guest>, pass: Pass): Entry;
 }

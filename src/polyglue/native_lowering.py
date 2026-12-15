@@ -48,6 +48,8 @@ from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
 ASYNC_REFERENCE_TARGETS = {"csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
+# The targets whose async operations pass interface references inside lists, records, optionals, maps, results and variants.
+NESTED_ASYNC_REFERENCE_TARGETS = {"c", "cpp", "swift"}
 # A Result crosses as an argument, a record field and inside optionals and lists on these targets. The other targets return it only as an operation result.
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
@@ -876,8 +878,8 @@ def lower_interface(
         if method.asynchronous and any(item.callback for item in values):
             raise unsupported("Async operations pass interface references without callbacks", method.metadata.span)
 
-        if method.asynchronous and target not in REFERENCE_TARGETS and any(item.captures_providers and not item.interface for item in values):
-            raise unsupported("Async operations pass interface references only as a direct parameter or result, except in C and C++", method.metadata.span)
+        if method.asynchronous and target not in NESTED_ASYNC_REFERENCE_TARGETS and any(item.captures_providers and not item.interface for item in values):
+            raise unsupported(f"Async operations of the {target} target pass interface references only as a direct parameter or result", method.metadata.span)
 
         # Symbols keep the snake_case C name, and the function table member uses camelCase like every other member.
         c_member = c_method if explicit_name(method.metadata, "c") else camel_from_snake(c_method)

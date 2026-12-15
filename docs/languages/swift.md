@@ -631,6 +631,43 @@ interface Planner +cpp {
 let reminder = try await Planner.remind(note: "standup", minutes: 5)
 ```
 
+### Interfaces Inside Async Values
+
+An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. This code is based on [examples/apple/timeline](../../examples/apple/timeline).
+
+📄 **IDL · Describe a Planner and an Attendee That Pass Guests**
+
+```idl
+record Pass {
+    guest: Guest;
+    seat: int32;
+}
+
+interface Planner +cpp {
+    async seat(group: list<Guest>, pass: Pass): Entry;
+}
+
+interface Attendee +cpp +swift {
+    async greet(group: list<Guest>): optional<Guest>;
+}
+```
+
+🍎 **Swift · Seat a Group With Await**
+
+```swift
+let entry = try await planner.seat(group: [ivo, eva], pass: Pass(guest: eva, seat: 4))
+```
+
+🍎 **Swift · Greet a Group Later**
+
+```swift
+final class SwiftAttendee: Attendee, Sendable {
+    func greet(group: [Guest]) async throws -> Guest? {
+        group.last
+    }
+}
+```
+
 ### Results
 
 📄 **IDL · Describe a Sign-In That Can Fail**
@@ -948,7 +985,6 @@ let tinted = try timeline.tint { photo, shade in
 
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
-- Interfaces inside the values of async operations
 - `WeakRef` and `private` declarations
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
 

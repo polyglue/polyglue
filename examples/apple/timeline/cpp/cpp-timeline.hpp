@@ -119,6 +119,12 @@ class CppTimeline final : public Timeline {
         return pass == nullptr ? "" : pass->value.guest->name() + ":" + std::to_string(pass->value.seat);
     }
 
+    // Awaits a Swift attendee that greets a group of C++ guests and names the guest it answers with.
+    std::string welcome(std::shared_ptr<Attendee> attendee, std::string name) override {
+        const auto last = attendee->greet({std::make_shared<CppGuest>("Ada"), std::make_shared<CppGuest>(std::move(name))}).get();
+        return last.has_value() ? (*last)->name() : "";
+    }
+
     // Lends a Swift retoucher views of a photo, pins a shared photo with it and reads the photo it prints, so buffers reach a Swift implementation and come back.
     std::string retouch(std::shared_ptr<Retoucher> retoucher) override {
         std::vector<std::uint8_t> photo{1, 2, 3};

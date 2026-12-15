@@ -20,6 +20,11 @@ final class SwiftAttendee: Attendee, Sendable {
         Verdict(points: verdict.points, note: verdict.note, history: verdict.history, pending: done)
     }
 
+    // Answers later with the guest who arrived last.
+    func greet(group: [Guest]) async throws -> Guest? {
+        group.last
+    }
+
     // An invited guest gets seat 3, and any other entry stays open.
     func seat(entry: Entry) throws -> Entry {
         guard case .invited(let guest) = entry else {
@@ -68,6 +73,12 @@ struct TimelineCheck {
         let photo = try await planner.develop(photo: try PolyGlueData.copy(Foundation.Data([1, 2, 3])))
         let developedPhoto = try photo.bytes()
         precondition(developedPhoto == Foundation.Data([2, 3]), "An async C++ operation takes and returns a DataRef")
+
+        let usher = try timeline.invite(name: "Eva")
+        let seatedEntry = try await planner.seat(group: [try timeline.invite(name: "Ivo"), usher], pass: Pass(guest: usher, seat: 4))
+        guard case .seated(let seatedPass) = seatedEntry, seatedPass.seat == 4, try seatedPass.guest.name() == "Ivo" else {
+            preconditionFailure("Guests cross inside a list, a record and a variant of an async operation")
+        }
         print("Swift timeline passed")
     }
 
@@ -211,6 +222,8 @@ struct TimelineCheck {
 
         let ushered = try timeline.usher(attendee: attendee)
         precondition(ushered == "Rui:3")
+        let welcomed = try timeline.welcome(attendee: attendee, name: "Noa")
+        precondition(welcomed == "Noa", "C++ awaits a Swift async operation that takes and returns guests inside values")
 
         let retoucher = SwiftRetoucher()
         let retouched = try timeline.retouch(retoucher: retoucher)
