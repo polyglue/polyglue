@@ -735,6 +735,12 @@ def holds_capability(native_type: NativeType) -> bool:
     return any(holds_capability(item) for item in inner if item is not None)
 
 
+# C and C++ maps hold callbacks as values that their reader owns, and the managed targets do not yet.
+def check_map_callbacks(native_type: NativeType, target: str, span: SourceSpan | None) -> None:
+    if target not in REFERENCE_TARGETS and any(item.map_value is not None and item.map_value.callback for item in NativePlan.nested(native_type)):
+        raise unsupported("Map values with callbacks are not implemented", span)
+
+
 # A callback at any depth of the type, including the fields of the records it holds.
 def holds_callbacks(native_type: NativeType) -> bool:
     return any(item.callback or item.holds_callbacks for item in NativePlan.nested(native_type))
@@ -865,6 +871,7 @@ def lower_interface(
 
         cpp_signatures[cpp_method][signature] = method.metadata.span
         result = lower_return_type(method.return_type, scope, types, prefix, results)
+        check_map_callbacks(result, target, method.metadata.span)
         function = f"{c_interface}_{c_method}"
         async_prefix = function if method.asynchronous else ""
 
@@ -1021,6 +1028,8 @@ def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], s
         if native_type.cancellation and not parameters:
             raise unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)
 
+        check_map_callbacks(native_type, naming.target, node.span)
+
         # A callback parameter takes its declared lifetime, and an optional one keeps it on its payload, which native code leases when it is present. A callback field stays stored.
         if optional_callback:
             check_metadata(metadata, naming.target, frozenset({("ownership",)}))
@@ -1068,6 +1077,7 @@ def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, 
         reserve(c_name, c_names, case.metadata.span)
         reserve(cpp_name, cpp_names, case.metadata.span)
         payload = VOID if case.payload is None else lower_return_type(case.payload, scope, types, prefix, results) if case.payload.name == ("Result",) else lower_type(case.payload, scope, types, prefix)
+        check_map_callbacks(payload, naming.target, case.metadata.span)
 
         # Interface references and DataRef values in a payload are owned tokens that the variant copies, retains and releases like a record field. A callback has no owned form.
         inner = payload.optional_payload or payload.record_element or payload
@@ -1250,8 +1260,8 @@ def lower_keyed(node: TypeExpression, scope: SourceScope, types: dict[tuple[str,
 
     value = lower_type(node.arguments[1], scope, types, prefix)
 
-    if value.callback or value.cancellation or value.stream:
-        raise unsupported("Map values with callbacks, cancellation tokens or streams are not implemented", node.span)
+    if value.cancellation or value.stream:
+        raise unsupported("Map values with cancellation tokens or streams are not implemented", node.span)
 
     c_name = f"{prefix}_map_{len(key_name)}_{key_name}_{payload_name(value, prefix)}"
     return NativeType(("map", c_name), c_name, "", owned_name=owned_name(c_name), set_key=key, map_value=value, captures_list=True, captures_providers=value.captures_providers, captures_buffers=value.captures_buffers)

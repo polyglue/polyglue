@@ -98,4 +98,8 @@ interface Downloader {
     route(step: int64): Plan;
     /// Asks the progress callback of the plan about the first step on another thread, and completes with a plan that paces the step.
     async chartLater(plan: Plan, step: int64): Plan;
+    /// Keeps the progress callbacks by name until forget and counts the ones that accept the first step.
+    board(progress: map<string, Progress>): int64;
+    /// Returns progress callbacks by step for the steps up to the count.
+    boards(count: int64): map<int64, Progress>;
 }

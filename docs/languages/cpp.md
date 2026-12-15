@@ -968,9 +968,9 @@ const auto attempted = downloader->attempt(1);
 const auto lineup = downloader->lineup(2).get();
 ```
 
-A variant case holds callbacks too, directly or inside an optional or a list, and its reader owns them the same way.
+A variant case and a map value hold callbacks too, and their reader owns them the same way.
 
-📄 **IDL · Describe a Plan Paced by Callbacks**
+📄 **IDL · Describe a Plan and a Board Paced by Callbacks**
 
 ```idl
 variant Plan {
@@ -983,6 +983,7 @@ variant Plan {
 interface Downloader {
     chart(plan: Plan): int64;
     route(step: int64): Plan;
+    boards(count: int64): map<int64, Progress>;
 }
 ```
 
@@ -1010,6 +1011,8 @@ downloader->chart(transfers::Plan{transfers::Plan::Paced{[](int64_t done, int64_
 const auto routed = downloader->route(2);
 const auto* routedPace = std::get_if<transfers::Plan::Paced>(&routed.value);
 const auto goesOn = routedPace != nullptr && routedPace->value(1, 3);
+const auto boards = downloader->boards(2);
+const auto firstGoesOn = boards.at(1)(2, 3);
 ```
 
 ### Streams
@@ -1133,7 +1136,6 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
-- Map values that hold callbacks
 
 ## Next steps
 

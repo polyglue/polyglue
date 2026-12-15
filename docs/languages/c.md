@@ -1305,9 +1305,9 @@ transfers_downloader_forget(downloader, NULL);
 
 The downloader keeps the task, so it holds the C progress callback until it forgets the task. Close the C attachment only after that.
 
-A variant case holds callbacks too, directly or inside an optional or a list. Set the tag and the payload member.
+A variant case and a map value hold callbacks too. Set the tag and the payload member of a variant, and the key and value of each map entry.
 
-📄 **IDL · Describe a Plan Paced by a Callback**
+📄 **IDL · Describe a Plan and a Board Paced by a Callback**
 
 ```idl
 variant Plan {
@@ -1317,11 +1317,12 @@ variant Plan {
 
 interface Downloader {
     chart(plan: Plan): int64;
+    board(progress: map<string, Progress>): int64;
     forget(): void;
 }
 ```
 
-🇨 **C · Pass a Plan That Holds the C Progress Callback**
+🇨 **C · Pass a Plan and a Board That Hold the C Progress Callback**
 
 ```c
 transfers_plan plan = {0};
@@ -1329,6 +1330,10 @@ plan.tag = TRANSFERS_PLAN_PACED;
 plan.payload.paced = progress;
 int64_t charted = 0;
 transfers_downloader_chart(downloader, plan, &charted, NULL);
+transfers_map_6_string_progress_entry entries[1] = {{{(const uint8_t*)"fetch", 5}, progress}};
+const transfers_map_6_string_progress board = {entries, 1};
+int64_t boarded = 0;
+transfers_downloader_board(downloader, board, &boarded, NULL);
 transfers_downloader_forget(downloader, NULL);
 ```
 
@@ -1561,7 +1566,7 @@ These IDL features are not generated for C. The generator stops with a diagnosti
 
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations fails with `NATIVE_UNSUPPORTED`.
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.
-- Map values that hold callbacks fail with `NATIVE_UNSUPPORTED`. A variant case can hold a `DataRef`, callbacks directly or inside an optional or a list, and interfaces directly or inside a record, an optional, a list, a map, a nested list or a `Result`.
+- A variant case can hold a `DataRef`, callbacks directly or inside an optional or a list, and interfaces directly or inside a record, an optional, a list, a map, a nested list or a `Result`.
 
 Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, a variant case does not hold a callback. The diagnostic names the file, the line and the reason.
 

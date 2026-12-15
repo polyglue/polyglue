@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <optional>
 #include <polyglue/service-registry.hpp>
@@ -59,6 +60,7 @@ class Downloader final : public transfers::Downloader::Provider {
         kept = nullptr;
         storedTask.reset();
         storedPlan.reset();
+        storedBoard.clear();
     }
 
     int64_t maybe(int64_t size, std::optional<transfers::Progress> progress) override {
@@ -174,6 +176,27 @@ class Downloader final : public transfers::Downloader::Provider {
 
     transfers::Plan route(int64_t step) override { return transfers::Plan{transfers::Plan::Paced{pacer(step)}}; }
 
+    int64_t board(std::map<std::string, transfers::Progress> progress) override {
+        int64_t accepted = 0;
+
+        for (const auto& [name, item] : progress) {
+            accepted += item(1, 2) ? 1 : 0;
+        }
+
+        storedBoard = std::move(progress);
+        return accepted;
+    }
+
+    std::map<int64_t, transfers::Progress> boards(int64_t count) override {
+        std::map<int64_t, transfers::Progress> boards;
+
+        for (int64_t step = 1; step <= count; ++step) {
+            boards.emplace(step, pacer(step));
+        }
+
+        return boards;
+    }
+
     void chartLater(transfers::Plan plan, int64_t step, polyglue::Completion<transfers::Plan> completion) override {
         workers.emplace_back([this, plan = std::move(plan), step, completion = std::move(completion)]() mutable {
             const auto* paced = std::get_if<transfers::Plan::Paced>(&plan.value);
@@ -283,6 +306,7 @@ class Downloader final : public transfers::Downloader::Provider {
    private:
     std::optional<transfers::Task> storedTask;
     std::optional<transfers::Plan> storedPlan;
+    std::map<std::string, transfers::Progress> storedBoard;
     transfers::Progress kept;
     transfers::Progress escaped;
     std::vector<std::thread> workers;
@@ -406,6 +430,10 @@ class CallbackChecks {
         const auto routed = downloader->route(2);
         const auto* routedPace = std::get_if<transfers::Plan::Paced>(&routed.value);
         CHECK(routedPace != nullptr && routedPace->value(1, 3) && !routedPace->value(2, 3));
+        // A map holds callbacks its reader owns.
+        CHECK(downloader->board({{"fast", progress}, {"slow", [](int64_t done, int64_t total) { return done > total; }}}) == 1);
+        const auto boards = downloader->boards(2);
+        CHECK(boards.size() == 2 && boards.at(1)(2, 3) && !boards.at(2)(2, 3));
         const auto later = downloader->chartLater(transfers::Plan{transfers::Plan::Paced{progress}}, 2).get();
         const auto* laterPace = std::get_if<transfers::Plan::Paced>(&later.value);
         CHECK(laterPace != nullptr && laterPace->value(1, 3) && !laterPace->value(2, 3));

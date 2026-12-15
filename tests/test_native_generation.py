@@ -1549,7 +1549,16 @@ def test_sets_and_maps_lower_distinct_key_arrays(tmp_path):
     assert {layout.c_name for layout in plan.keyed} == {"demo_set_string", "demo_map_6_string_int32", "demo_map_6_uint64_item", "demo_set_mode", "demo_set_bool", "demo_map_4_mode_list_string"}
 
 
-@pytest.mark.parametrize(("source", "target", "message"), [("callback Done(): void; interface Inventory { run(values: map<int32, Done>): void; }", "cpp", "Map values with callbacks, cancellation tokens or streams are not implemented")])
+# C and C++ maps hold callbacks that their reader owns, and every position a managed target lowers rejects them.
+@pytest.mark.parametrize(
+    ("source", "target", "message"),
+    [
+        ("callback Done(): void; interface Inventory { run(values: map<int32, Done>): void; }", "kotlin", "Map values with callbacks are not implemented"),
+        ("callback Done(): void; interface Inventory { runs(): optional<map<int32, Done>>; }", "swift", "Map values with callbacks are not implemented"),
+        ("callback Done(): void; variant Plan { Runs: map<int32, Done>; }", "wasm", "Map values with callbacks are not implemented"),
+        ("interface Inventory { run(values: map<int32, CancellationToken>): void; }", "cpp", "Map values with cancellation tokens or streams are not implemented"),
+    ],
+)
 def test_sets_and_maps_reject_unsupported_keys_values_and_targets(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate(target)
