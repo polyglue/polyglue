@@ -230,6 +230,18 @@ std::string app::ledger::Checks::mounted() {
     return result;
 }
 
+// Paces with the Java clock, which reports each step to a C++ callback from another thread.
+std::string app::ledger::Checks::paced() {
+    std::string steps;
+    // clang-format off
+    const auto done = polyglue::ServiceRegistry::get<Clock>()->pace(3, [&steps](std::int32_t step, std::int32_t) {
+        steps += std::to_string(step);
+        return step < 2;
+    }).get();
+    // clang-format on
+    return std::to_string(done) + ":" + steps;
+}
+
 // Hands the Java clock a shared photo to develop, awaits the shared photo it returns and reads it.
 std::string app::ledger::Checks::developed() {
     const std::vector<std::uint8_t> photo{5, 6};

@@ -29,6 +29,18 @@ class UploaderChecks {
             return "one-shot label returned " + named;
         }
 
+        auto steps = std::make_shared<std::string>();
+        // clang-format off
+        const auto pushed = uploader->push(3, [steps](int64_t done, int64_t) {
+            *steps += std::to_string(done);
+            return done < 2;
+        }).get();
+        // clang-format on
+
+        if (pushed != 1 || *steps != "12") {
+            return "async progress stopped at " + std::to_string(pushed);
+        }
+
         return "ok";
     }
 };

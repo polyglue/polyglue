@@ -422,6 +422,18 @@ std::string atelier::Studio::developed() {
     return result;
 }
 
+// Tracks a delivery with the Python courier, whose coroutine reports each leg to a C++ callback.
+std::string atelier::Studio::tracked() {
+    std::string legs;
+    // clang-format off
+    const auto done = polyglue::ServiceRegistry::get<Courier>()->track(3, [&legs](std::int32_t leg, std::int32_t) {
+        legs += std::to_string(leg);
+        return leg < 2;
+    }).get();
+    // clang-format on
+    return std::to_string(done) + ":" + legs;
+}
+
 // Hands the Python courier proofs that hold shared photos and names the caption and bytes of the proof it mounts, so DataRef values cross inside async values both ways.
 std::string atelier::Studio::mounted() {
     const std::vector<std::uint8_t> dawn{7};

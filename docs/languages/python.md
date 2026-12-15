@@ -615,6 +615,43 @@ async def main() -> None:
     print(await asyncio.to_thread(Studio.mail, "card"))
 ```
 
+### 🔁 Callbacks in Async Operations
+
+An async operation takes callbacks too. The operation keeps a plain callback until it completes, so the implementation may call it from another thread meanwhile, and a call after completion fails with `STALE_HANDLE`. A one-shot callback crosses only synchronous operations.
+
+📄 **IDL · Describe a Sketch That Reports Progress Later**
+
+```idl
+callback Progress(done: int32, total: int32): bool;
+
+interface Gallery +cpp {
+    async sketch(strokes: int32, progress: Progress): int32;
+}
+
+interface Courier +python {
+    async track(legs: int32, progress: Progress): int32;
+}
+```
+
+🐍 **Python · Sketch While Checking the Progress**
+
+```python
+strokes = await gallery.sketch(4, lambda done, total: done < 3)
+```
+
+🐍 **Python · Report Each Leg From a Coroutine**
+
+```python
+async def track(self, legs: int, progress: Progress) -> int:
+    done = 0
+
+    while done < legs and progress(done + 1, legs):
+        await asyncio.sleep(0)
+        done += 1
+
+    return done
+```
+
 ### Inherit an Interface with Async Operations
 
 An interface that inherits an async operation is async too, and its base may be async or synchronous.
@@ -701,7 +738,6 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- Callbacks as arguments of async operations.
 
 ## Next steps
 

@@ -130,6 +130,20 @@ class CppTicker final : public Ticker::Provider {
         (void)completion.complete(std::vector<Attachment>{std::move(attachment), std::move(copy)});
     }
 
+    void settle(std::int32_t steps, Progress progress, polyglue::Completion<std::int32_t> completion) override {
+        // clang-format off
+        start([steps, progress = std::move(progress), completion = std::move(completion)]() mutable {
+            std::int32_t done = 0;
+
+            while (done < steps && progress(done + 1, steps)) {
+                ++done;
+            }
+
+            (void)completion.complete(done);
+        });
+        // clang-format on
+    }
+
     void replay(std::int32_t count, polyglue::Completion<Halted> completion) override {
         auto [producer, source] = Halted::create(2);
         // clang-format off

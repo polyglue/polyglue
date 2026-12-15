@@ -68,6 +68,8 @@ interface Courier +python {
     /// Stocks a shelf, so tools cross inside async values to Python and back.
     async stock(shelf: Shelf): list<Tool>;
     async mount(proofs: list<Proof>): optional<Proof>;
+    /// Reports each leg of a delivery to a progress callback that works until the delivery completes.
+    async track(legs: int32, progress: Progress): int32;
 }
 
 /// A potter implemented in Python, whose async generators C++ reads as streams while they run on the event loop the potter was set on.
@@ -353,6 +355,8 @@ interface Gallery +cpp {
     async rack(shelves: list<Shelf>): optional<Shelf>;
     /// Answers with the proof and a copy that shares a slice of its photo, so DataRef values cross inside async values.
     async album(proof: Proof): list<Proof>;
+    /// Sketches on a worker thread and reports each stroke, so the progress callback works until the sketch completes.
+    async sketch(strokes: int32, progress: Progress): int32;
 }
 
 /// A rail of hooks that also hangs a frame, inheriting the framing module's hanger.
@@ -397,6 +401,7 @@ interface Studio +cpp {
     static send(parcel: string): string;
     static developed(): string;
     static mounted(): string;
+    static tracked(): string;
     static throwPots(): string;
     static dropPot(): int32;
     static sample(): int64;

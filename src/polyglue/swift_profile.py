@@ -156,15 +156,15 @@ def swift_module_name(manifest: SourceManifest) -> str:
     return manifest.swift_module or "".join(NAME_WORDS.resolve(part, "PascalCase") for part in manifest.name)
 
 
-def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(), callbacks: dict[str, NativeOperation] | None = None, external: dict[tuple[str, ...], str] | None = None) -> str:
+def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(), callbacks: dict[str, NativeOperation] | None = None, external: dict[tuple[str, ...], str] | None = None, escaping: bool = False) -> str:
     if native_type.optional_payload is not None:
         payload = swift_type(native_type.optional_payload, call_only, callbacks, external)
         return f"({payload})?" if " " in payload else f"{payload}?"
 
-    # A callback is a closure. Only a retained one may escape the call, so only it is escaping and must be Sendable (section 13).
+    # A callback is a closure. A retained one and one passed to an async operation outlive the call that receives them, so only they are escaping and must be Sendable (section 13).
     if native_type.callback:
         closure = swift_closure((callbacks or {})[native_type.interface], call_only, external)
-        return f"@escaping @Sendable {closure}" if native_type.lifetime == "retained" else closure
+        return f"@escaping @Sendable {closure}" if escaping or native_type.lifetime == "retained" else closure
 
     # A declaration of another module is named through that module, so it never clashes with a local name.
     name = f"{(external or {})[native_type.identity]}.{native_type.cpp_name}" if native_type.identity in (external or {}) else native_type.cpp_name

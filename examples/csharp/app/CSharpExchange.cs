@@ -106,6 +106,20 @@ public sealed class CSharpExchange : Exchange
     public static PolyGlueData? FreshPrint { get; private set; }
 
     // Keeps the shared images of the attachments C++ passed after the operation ends, and answers with the last attachment mounted.
+    // Reports each leg to the C++ callback on another thread. The callback stays valid until this operation completes.
+    public async Task<int> TrackAsync(int legs, Progress progress, CancellationToken cancellationToken)
+    {
+        var done = 0;
+
+        while (done < legs && progress(done + 1, legs))
+        {
+            await Task.Yield();
+            done++;
+        }
+
+        return done;
+    }
+
     public async Task<Attachment?> MountAsync(IReadOnlyList<Attachment> attachments, CancellationToken cancellationToken)
     {
         Mounted = attachments.Select(attachment => attachment.Image).ToArray();

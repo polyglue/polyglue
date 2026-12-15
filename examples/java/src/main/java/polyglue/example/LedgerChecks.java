@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -598,6 +599,8 @@ public final class LedgerChecks {
         Bank bank = Bank.shared();
         check(bank.total(40, 2).get(5, TimeUnit.SECONDS) == 42L, "An async C++ result completes the Java future");
         check(Arrays.equals(bank.develop(PolyGlueData.copyOf(new byte[] {1, 2, 3})).get(5, TimeUnit.SECONDS).toByteArray(), new byte[] {2, 3}), "An async C++ operation takes and returns a DataRef");
+        List<Integer> steps = new CopyOnWriteArrayList<>();
+        check(bank.count(4, (done, total) -> steps.add(done) && done < 3).get(5, TimeUnit.SECONDS) == 2 && steps.equals(List.of(1, 2, 3)), "C++ calls a Java callback from a worker thread until an async count completes");
         check("250 EUR".equals(Bank.convert(250, "EUR").get(5, TimeUnit.SECONDS)), "Java awaits a static async C++ operation");
         PolyGlueRuntimeError negative = error(Bank.convert(-1, "EUR"));
         check(negative.status() == PolyGlueStatus.InvalidArgument && negative.details() != null && "cents must not be negative".equals(negative.details().message()), "A failed static async operation keeps its status and message");
@@ -615,6 +618,7 @@ public final class LedgerChecks {
         freshPrint.write(new byte[] {1, 2});
         check(Arrays.equals(freshPrint.toByteArray(), new byte[] {1, 2}), "The glue keeps no owner of a DataRef an async Java implementation returns inside a record");
         check(Checks.ticked() == 1234L, "C++ awaits the publisher an async Java operation returns and reads its items in order");
+        check("1:12".equals(Checks.paced()), "A Java implementation calls the C++ callback of an async operation from another thread");
         check("67".equals(Checks.developed()) && Arrays.equals(JavaClock.developed().toByteArray(), new byte[] {5, 6}), "An async Java implementation keeps the DataRef it receives and returns a new one");
         ServiceRegistry.clear(Clock.class);
         check(status(Checks::verifyClock) == PolyGlueStatus.MissingService && JavaClock.created() == 1, "A cleared slot is not filled again");

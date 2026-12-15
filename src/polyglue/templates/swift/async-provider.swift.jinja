@@ -5,7 +5,9 @@ package func polyglue_swift_{{ thunk_owner ~ "_" if thunk_owner is defined else 
     }
 
     let provider = polyglue_swift_{{ interface.c_name }}_Storage.fromCookie(cookie)
-{% set throwing_input = op.arguments | selectattr("type.owned_name") | list or op.arguments | map(attribute="type.c_name") | select("in", throwing_types) | list %}
+{# A callback argument only borrows its owner, which the operation holds until it ends, so reading it cannot fail. #}
+{% set inputs = op.arguments | rejectattr("type.callback") | list %}
+{% set throwing_input = inputs | selectattr("type.owned_name") | list or inputs | map(attribute="type.c_name") | select("in", throwing_types) | list %}
 {% if throwing_input %}
 
     do {

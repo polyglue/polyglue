@@ -43,6 +43,7 @@ interface Oven +objc {
 /// Objective-C completes an async operation with a stream, and C++ reads it through the service slot.
 interface Batcher +objc {
     async batches(count: int32): Stream<int64>;
+    async knead(count: int32, step: Step): int32;
 }
 
 /// C++ implements the bakery that Objective-C calls with completion blocks, callback blocks and streams. Objective-C reaches the one shared bakery object with shared().
@@ -76,4 +77,7 @@ interface Bakery +cpp {
     spoiled(oven: Oven): int32;
     stopEarly(oven: Oven): int64;
     batched(): int64;
+    /// Proofs on a worker thread and adds what the step block answers for each index, so the block works until the proof completes.
+    async proof(count: int32, step: Step): int32;
+    kneaded(): int32;
 }

@@ -1582,12 +1582,18 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
 
 
 # An async start retains a callback argument until execution ends on C and C++, which have no one-shot lease for it.
-def test_async_operations_take_callbacks_only_on_c_and_cpp(tmp_path):
+def test_async_operations_take_callbacks_except_on_dart_and_wasm(tmp_path):
     source = "callback Done(): void; interface Broker { async run(done: Done): void; }"
-    Compiler.from_file(project(tmp_path / "callback", source)).validate("cpp")
+    output = tmp_path / "out"
+    Compiler.from_file(project(tmp_path / "callback", source)).generate("swift", output)
+    swift = (output / "demo.swift").read_text(encoding="utf-8")
+
+    # The operation outlives the call that starts it, so the Swift closure escapes and the callback is lent until the operation completes.
+    assert "done polyglueArg1: @escaping @Sendable () throws -> Swift.Void) async throws" in swift
+    assert "let polyglueLent1 = try polyglue_swift_lend_demo_done(polyglue_swift_demo_done_Closure(polyglueArg1))" in swift
 
     with pytest.raises(SemanticError, match="Async operations pass interface references without callbacks"):
-        Compiler.from_file(project(tmp_path / "managed", source)).validate("kotlin")
+        Compiler.from_file(project(tmp_path / "managed", source)).validate("dart")
 
     with pytest.raises(SemanticError, match="A one-shot callback crosses only synchronous operations"):
         Compiler.from_file(project(tmp_path / "once", 'callback Done(): void; interface Broker { async run(@ownership("one-shot") done: Done): void; }')).validate("cpp")

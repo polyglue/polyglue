@@ -10,6 +10,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -198,6 +199,15 @@ class CppBank final : public Bank::Provider {
         ++storedOpened;
     }
 
+    CppBank(const CppBank&) = delete;
+    CppBank& operator=(const CppBank&) = delete;
+
+    ~CppBank() override {
+        for (auto& worker : workers) {
+            worker.join();
+        }
+    }
+
     // The banks C++ has opened, so a check can prove that shared() opens one bank and create() opens a new one each time.
     static std::int32_t opened() noexcept {
         return storedOpened.load();
@@ -226,8 +236,21 @@ class CppBank final : public Bank::Provider {
         (void)completion.complete(std::move(scores));
     }
 
+    void count(std::int32_t steps, Progress progress, polyglue::Completion<std::int32_t> completion) override {
+        workers.emplace_back([steps, progress = std::move(progress), completion = std::move(completion)]() mutable {
+            std::int32_t done = 0;
+
+            while (done < steps && progress(done + 1, steps)) {
+                ++done;
+            }
+
+            (void)completion.complete(done);
+        });
+    }
+
    private:
     static inline std::atomic<std::int32_t> storedOpened{0};
+    std::vector<std::thread> workers;
 };
 
 }  // namespace app::ledger

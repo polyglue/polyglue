@@ -108,6 +108,8 @@ interface Ticker +cpp {
     async seat(booths: list<Booth>): optional<Booth>;
     /// Answers with the attachment and a copy that shares a slice of its image, so DataRef values cross inside async values.
     async album(attachment: Attachment): list<Attachment>;
+    /// Settles a payment on a worker thread and reports each step, so the progress callback works until the settlement completes.
+    async settle(steps: int32, progress: Progress): int32;
 }
 
 /// A scanned receipt with its shared image.
@@ -211,6 +213,7 @@ interface Exchange +csharp {
     async staff(booth: Booth): list<Teller>;
     async mount(attachments: list<Attachment>): optional<Attachment>;
     async clippings(count: int32): Stream<Attachment>;
+    async track(legs: int32, progress: Progress): int32;
 }
 
 /// An account of the ledger. Every savings account and loan is also an account.
@@ -332,6 +335,7 @@ interface Ledger +cpp {
     static staffWith(exchange: Exchange, teller: Teller): string;
     static mountWith(exchange: Exchange): string;
     static clipWith(exchange: Exchange): string;
+    static trackWith(exchange: Exchange): string;
     static countNames(page: Page<string>): int32;
     @csharp.name("Balance")
     static total(@csharp.name("entries") amounts: list<Amount>): int64;

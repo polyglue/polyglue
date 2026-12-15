@@ -705,6 +705,45 @@ override fun drop() {
 }
 ```
 
+#### 🔁 Callbacks in Async Operations
+
+An async operation takes callbacks too. The operation keeps a plain callback until it completes, so the implementation may call it from another thread meanwhile, and a call after completion fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/shelter](../../examples/shelter).
+
+📄 **IDL · Describe a Walk That Reports Each Lap**
+
+```idl
+callback Lap(lap: int32): bool;
+
+interface Clinic +cpp {
+    async walk(laps: int32, lap: Lap): int32;
+}
+
+interface Groomer +kotlin {
+    async stroll(laps: int32, lap: Lap): int32;
+}
+```
+
+🤖 **Kotlin · Walk While Counting the Laps**
+
+```kotlin
+val walked = clinic.walk(4) { lap -> lap < 3 }
+```
+
+🤖 **Kotlin · Report Each Lap From a Coroutine**
+
+```kotlin
+override suspend fun stroll(laps: Int, lap: Lap): Int {
+    var walked = 0
+
+    while (walked < laps && lap(walked + 1)) {
+        delay(1)
+        walked++
+    }
+
+    return walked
+}
+```
+
 ### Modules that import other modules
 
 📄 **IDL · Describe a Kitchen That Uses the Pantry Module**

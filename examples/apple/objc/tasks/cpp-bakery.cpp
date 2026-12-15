@@ -165,6 +165,23 @@ int64_t CppBakery::batched() {
     return total;
 }
 
+void CppBakery::proof(int32_t count, objc_tasks::Step step, polyglue::Completion<int32_t> completion) {
+    storedWorkers.emplace_back([count, step = std::move(step), completion = std::move(completion)]() mutable {
+        int32_t total = 0;
+
+        for (int32_t index = 1; index <= count; ++index) {
+            total += step(index);
+        }
+
+        (void)completion.complete(total);
+    });
+}
+
+// Kneads with the Objective-C batcher, which calls the C++ step from a global queue after the call that started it returned.
+int32_t CppBakery::kneaded() {
+    return polyglue::ServiceRegistry::get<objc_tasks::Batcher>()->knead(3, [](int32_t index) { return index * 10; }).get();
+}
+
 int32_t CppBakery::serve() {
     return served(polyglue::ServiceRegistry::get<objc_tasks::Baker>());
 }

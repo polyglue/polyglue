@@ -187,6 +187,7 @@ public static class Program
         Expect.True(await Task.Run(() => Ledger.ConvertWith(own, 5)) == 10, "C++ awaits an async C# implementation passed as a reference");
         Expect.True(await Ledger.Forward(own).ConvertAsync(4) == 8, "A C# implementation returned by C++ still answers its async operations");
         Expect.True(await Task.Run(() => Ledger.StaffWith(own, new CounterTeller())) == "Olá, Ana,Olá, Ana", "C++ awaits a C# async operation that takes a booth and returns tellers");
+        Expect.True(await Task.Run(() => Ledger.TrackWith(own)) == "1:12", "A C# implementation calls the C++ callback of an async operation from another thread");
         Expect.True(await Task.Run(() => Ledger.ClipWith(own)) == "[clip 0:07][clip 1:17]", "C++ reads DataRef values inside the stream items of a C# async stream");
         // A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
         foreach (var image in CSharpExchange.Clipped)
@@ -418,6 +419,8 @@ public static class Program
         }
 
         Expect.True(replayed.SequenceEqual([0, 1, 2]), "An async operation returns a stream");
+        var steps = new System.Collections.Concurrent.ConcurrentQueue<int>();
+        Expect.True(await ticker.SettleAsync(4, (done, total) => { steps.Enqueue(done); return done < 3; }) == 2 && steps.SequenceEqual([1, 2, 3]), "C++ calls a C# callback from a worker thread until an async settlement completes");
         var mounted = await ticker.AlbumAsync(new Attachment("noon", PolyGlueData.Copy([4, 5, 6])));
         Expect.True(mounted.Count == 2 && mounted[1].Title == "noon copy" && mounted[0].Image.ToArray().SequenceEqual((byte[])[4, 5, 6]) && mounted[1].Image.ToArray().SequenceEqual((byte[])[5, 6]), "An async C++ operation takes and returns DataRef values inside records and lists");
         var booth = await ticker.SeatAsync([new Booth(new CounterTeller(), 1), new Booth(new CounterTeller(), 2)]);

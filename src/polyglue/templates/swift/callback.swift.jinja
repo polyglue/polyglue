@@ -59,8 +59,8 @@ package enum polyglue_swift_{{ interface.c_name }}_Native {
 {{ call_method(invoke, "parameter", "static func call") }}
 }
 
-// Native code lends a scoped or one-shot callback only for the current call, so the closure borrows its reference.
-package func polyglue_swift_scoped_{{ interface.c_name }}(_ owner: polyglue_token) -> {{ closure }} {
+// Native code lends a scoped or one-shot callback only for the current call, or until an async operation completes, so the closure borrows its reference.
+package func polyglue_swift_scoped_{{ interface.c_name }}(_ owner: polyglue_token) -> @Sendable {{ closure }} {
     { ({% for arg in invoke.arguments %}polyglueValue{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) in try polyglue_swift_{{ interface.c_name }}_Native.call(owner{% for arg in invoke.arguments %}, {{ arg.cpp_name | swift_argument }}{{ "&" if arg.type.buffer == "mutable" }}polyglueValue{{ loop.index }}{% endfor %}) }
 }
 

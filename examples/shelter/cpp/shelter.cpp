@@ -128,6 +128,18 @@ std::string app::shelter::Setup::proofed() {
     return proofed;
 }
 
+// Strolls with the Kotlin groomer, which reports each lap to a C++ callback from its coroutine.
+std::string app::shelter::Setup::strolled() {
+    std::string laps;
+    // clang-format off
+    const auto walked = polyglue::ServiceRegistry::get<Groomer>()->stroll(3, [&laps](int32_t lap) {
+        laps += std::to_string(lap);
+        return lap < 2;
+    }).get();
+    // clang-format on
+    return std::to_string(walked) + ":" + laps;
+}
+
 std::string app::shelter::Setup::brushed() {
     auto brushes = polyglue::ServiceRegistry::get<Groomer>()->brushes(3).get().subscribe();
     std::string brushed;

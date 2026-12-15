@@ -685,6 +685,18 @@ class CppClinic final : public Clinic::Provider {
         (void)completion.complete(std::move(source));
     }
 
+    void walk(int32_t laps, Lap lap, polyglue::Completion<int32_t> completion) override {
+        workers.emplace_back([laps, lap = std::move(lap), completion = std::move(completion)]() mutable {
+            int32_t walked = 0;
+
+            while (walked < laps && lap(walked + 1)) {
+                ++walked;
+            }
+
+            (void)completion.complete(walked);
+        });
+    }
+
     void prints(int32_t count, polyglue::Completion<Prints> completion) override {
         auto [producer, source] = Prints::create(2);
 

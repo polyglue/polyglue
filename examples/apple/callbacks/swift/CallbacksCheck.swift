@@ -27,6 +27,18 @@ final class SwiftUploader: Uploader, Sendable {
         return try progress(done, done)
     }
 
+    // Reports each step to the C++ callback from a task. The callback stays valid until this operation completes.
+    func push(steps: Int64, progress: @escaping @Sendable (Int64, Int64) throws -> Bool) async throws -> Int64 {
+        var done: Int64 = 0
+
+        while try done < steps && progress(done + 1, steps) {
+            await Task.yield()
+            done += 1
+        }
+
+        return done
+    }
+
     // A one-shot label admits one call, so the second call fails with invalidState.
     func name(label: (String) throws -> String, text: String) throws -> String {
         let first = try label(text)
@@ -48,7 +60,7 @@ struct CallbacksCheck {
         }
     }
 
-    static func main() throws {
+    static func main() async throws {
         let downloader = try Downloader.create()
         let calls = Mutex(0)
         let sent = try downloader.run(size: 5) { done, total in
@@ -72,6 +84,13 @@ struct CallbacksCheck {
         } catch let error as PolyGlueRuntimeError {
             expect(error.status == .cancelled, "A status a Swift closure throws reaches the caller")
         }
+
+        let steps = Mutex<[Int64]>([])
+        let counted = try await Counter.create().count(steps: 4) { done, _ in
+            steps.withLock { $0.append(done) }
+            return done < 3
+        }
+        expect(counted == 2 && steps.withLock { $0 } == [1, 2, 3], "C++ calls a Swift closure from a worker thread until an async count completes")
 
         let report = try Checker.verify(uploader: SwiftUploader())
         expect(report == "ok", "C++ drives a Swift uploader with lambdas: \(report)")

@@ -285,6 +285,25 @@ int main(void) {
         CHECK([TasksBatcherService set:[[ObjcBatcher alloc] init] error:&error]);
         int64_t batched = 0;
         CHECK([bakery batchedWithResult:&batched error:&error] && batched == 600);
+        int32_t kneaded = 0;
+        CHECK([bakery kneadedWithResult:&kneaded error:&error] && kneaded == 60);
+        __block int32_t proofed = 0;
+        __block NSError *proofFailure = nil;
+        await(^(dispatch_semaphore_t done) {
+          [bakery proof:3
+              step:^BOOL(int32_t index, int32_t *result, NSError **failure) {
+                (void)failure;
+                CHECK(![NSThread isMainThread]);
+                *result = index * index;
+                return YES;
+              }
+              completion:^(int32_t result, NSError *error) {
+                proofed = result;
+                proofFailure = error;
+                dispatch_semaphore_signal(done);
+              }];
+        });
+        CHECK(proofed == 14 && proofFailure == nil);
         CHECK([TasksBatcherService clearWithError:&error]);
 
         CHECK([TasksBakerService set:[[ObjcBaker alloc] init] error:&error]);

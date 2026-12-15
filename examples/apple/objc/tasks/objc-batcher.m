@@ -16,4 +16,25 @@
     });
 }
 
+// Calls the C++ step from a global queue. The step stays valid until this operation completes.
+- (void)knead:(int32_t)arg1 step:(TasksStep)arg2 completion:(void (^)(int32_t, NSError *_Nullable))completion {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+      int32_t total = 0;
+
+      for (int32_t index = 1; index <= arg1; ++index) {
+          int32_t value = 0;
+          NSError *error = nil;
+
+          if (!arg2(index, &value, &error)) {
+              completion(0, error);
+              return;
+          }
+
+          total += value;
+      }
+
+      completion(total, nil);
+    });
+}
+
 @end

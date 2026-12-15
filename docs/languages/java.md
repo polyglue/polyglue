@@ -484,6 +484,47 @@ CompletableFuture<HttpResponse> response = HttpClient.shared().fetch("https://ex
 
 [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) checks `create()` and `shared()` on the C++ bank.
 
+### 🔁 Callbacks in Async Operations
+
+An async operation takes callbacks too. The operation keeps a plain callback until it completes, so the implementation may call it from another thread meanwhile, and a call after completion fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations.
+
+📄 **IDL · Describe a Count That Reports Progress Later**
+
+```idl
+callback Progress(done: int32, total: int32): bool;
+
+interface Bank +cpp {
+    async count(steps: int32, progress: Progress): int32;
+}
+
+interface Clock +java {
+    async pace(steps: int32, progress: Progress): int32;
+}
+```
+
+☕ **Java · Count While Checking the Progress**
+
+```java
+CompletableFuture<Integer> counted = bank.count(4, (done, total) -> done < 3);
+```
+
+☕ **Java · Report Progress From Another Thread**
+
+```java
+@Override
+public CompletableFuture<Integer> pace(int steps, Progress progress) {
+    return CompletableFuture.supplyAsync(() -> {
+        int done = 0;
+
+        while (done < steps && progress.invoke(done + 1, steps)) {
+            done++;
+        }
+
+        return done;
+    });
+}
+```
+
 ## Lists of Interfaces
 
 An operation can take or return a `list<T>` of interface references, or of records that hold them, and a `map<K, V>` whose values hold them, in both directions, as a whole value or inside a record, an optional or a result. Java receives a read-only `List<T>` or `Map<K, V>`, and every reference in it is released like any other. A Java implementation can return a reference it received, even several times, and keeps using it afterwards.
@@ -708,6 +749,5 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- Callbacks as arguments of async operations.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

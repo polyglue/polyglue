@@ -585,6 +585,44 @@ try downloader.keep { done, _ in done == 7 }
 
 A Swift implementation receives callbacks from C++ the same way. A scoped or one-shot closure that C++ keeps past its call fails with `.staleHandle`, a second call to a one-shot closure fails with `.invalidState`, and a status a closure throws reaches the caller.
 
+#### 🔁 Callbacks in Async Operations
+
+An async operation takes callbacks too, as `@escaping @Sendable` closures, because the operation runs after the call that starts it returns. The operation keeps a plain callback until it completes, so the implementation may call it from another thread meanwhile, and a call after completion fails with `.staleHandle`. A one-shot callback crosses only synchronous operations.
+
+📄 **IDL · Describe a Count That Reports Progress Later**
+
+```idl
+interface Counter +cpp {
+    static create(): Counter;
+    async count(steps: int64, progress: Progress): int64;
+}
+
+interface Uploader +swift {
+    async push(steps: int64, progress: Progress): int64;
+}
+```
+
+🍎 **Swift · Count While Checking the Progress**
+
+```swift
+let counted = try await Counter.create().count(steps: 4) { done, _ in done < 3 }
+```
+
+🍎 **Swift · Report Progress From a Task**
+
+```swift
+func push(steps: Int64, progress: @escaping @Sendable (Int64, Int64) throws -> Bool) async throws -> Int64 {
+    var done: Int64 = 0
+
+    while try done < steps && progress(done + 1, steps) {
+        await Task.yield()
+        done += 1
+    }
+
+    return done
+}
+```
+
 ### Async operations
 
 📄 **IDL · Describe a Photo Loader That Loads Later**
@@ -1056,7 +1094,6 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 - `WeakRef` and `private` declarations
 - Variant cases that hold callbacks
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
-- Callbacks as arguments of async operations
 
 ## Next steps
 

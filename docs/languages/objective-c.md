@@ -931,6 +931,61 @@ int32_t steps = 0;
 
 C++ may call a plain callback only during the call, a `@ownership("one-shot")` callback once during the call and a `@ownership("retained")` callback for as long as it keeps it. An Objective-C implementation receives C++ callbacks as the same block type. A plain or one-shot block it keeps fails with an error after the call ends.
 
+#### 🔁 Callbacks in Async Operations
+
+An async operation takes blocks too. The operation keeps a plain block until it completes, so the implementation may call it from another queue meanwhile, and a call after completion fails with `PolyGlueStatusStaleHandle`. A one-shot callback crosses only synchronous operations.
+
+📄 **IDL · Describe a Proof That Reports Each Step**
+
+```idl
+callback Step(index: int32): int32;
+
+interface Bakery +cpp {
+    async proof(count: int32, step: Step): int32;
+}
+
+interface Batcher +objc {
+    async knead(count: int32, step: Step): int32;
+}
+```
+
+🅾️ **Objective-C · Proof While Answering Each Step**
+
+```objc
+[bakery proof:3
+         step:^BOOL(int32_t index, int32_t *result, NSError **error) {
+           *result = index * index;
+           return YES;
+         }
+    completion:^(int32_t total, NSError *error) {
+      NSLog(@"%d", total);
+    }];
+```
+
+🅾️ **Objective-C · Call the Step From a Global Queue**
+
+```objc
+- (void)knead:(int32_t)arg1 step:(TasksStep)arg2 completion:(void (^)(int32_t, NSError *_Nullable))completion {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+      int32_t total = 0;
+
+      for (int32_t index = 1; index <= arg1; ++index) {
+          int32_t value = 0;
+          NSError *error = nil;
+
+          if (!arg2(index, &value, &error)) {
+              completion(0, error);
+              return;
+          }
+
+          total += value;
+      }
+
+      completion(total, nil);
+    });
+}
+```
+
 ### Streams
 
 A `Stream<T>` from C++ is a `PolyGlueObjcStream`, read once and one item at a time. `nextWithCompletion:` asks the producer for one item and calls the block once on a global queue: with the item, with `nil` when the stream ended, or with an error when it failed. Ask for the next item from inside the block. Scalar, enum and flags items are `NSNumber`, and an absent optional item is `NSNull`.

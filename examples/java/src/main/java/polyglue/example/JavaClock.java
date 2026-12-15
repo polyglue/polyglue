@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import polyglue.example.ledger.Clock;
 import polyglue.example.ledger.Notifier;
+import polyglue.example.ledger.Progress;
 import polyglue.example.ledger.Seat;
 import polyglue.example.ledger.Snapshot;
 import polyglue.support.CancellationToken;
@@ -73,6 +74,20 @@ public final class JavaClock implements Clock {
         PolyGlueData fresh = last == null ? null : PolyGlueData.copyOf(last.photo().toByteArray());
         FRESH.set(fresh);
         return CompletableFuture.supplyAsync(() -> last == null ? null : new Snapshot(last.label() + " mounted", fresh));
+    }
+
+    // Reports each step to the C++ callback from another thread. The callback stays valid until this operation completes.
+    @Override
+    public CompletableFuture<Integer> pace(int steps, Progress progress) {
+        return CompletableFuture.supplyAsync(() -> {
+            int done = 0;
+
+            while (done < steps && progress.invoke(done + 1, steps)) {
+                done++;
+            }
+
+            return done;
+        });
     }
 
     // Keeps the shared photo C++ passed and answers on another thread with a new photo one brighter.

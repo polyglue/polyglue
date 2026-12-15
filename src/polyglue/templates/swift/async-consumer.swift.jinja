@@ -1,12 +1,16 @@
 {% set receiver = op not in interface.statics %}
-    {{ "public static " if not receiver else "package " if proxy else "public " }}func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+    {{ "public static " if not receiver else "package " if proxy else "public " }}func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type(true) }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
 {% set start = (op.async_prefix ~ "_observing(context, owner, cancellation.token") if receiver else (op.function ~ "_observing(cancellation.token") %}
 {% if receiver %}
         let owner = provider.borrow()
 {% endif %}
         let context = try ServiceRegistry.context()
 {% for arg in op.arguments %}
-{% if arg.type.interface %}
+{% if arg.type.callback %}
+        let polyglueLent{{ loop.index }} = try polyglue_swift_lend_{{ arg.type.interface }}(polyglue_swift_{{ arg.type.interface }}_Closure(polyglueArg{{ loop.index }}))
+        // A callback lent to the operation stays alive until the operation completes.
+        defer { withExtendedLifetime(polyglueLent{{ loop.index }}) {} }
+{% elif arg.type.interface %}
         let polyglueLent{{ loop.index }} = try polyglueLend(polyglueArg{{ loop.index }})
         // A reference lent to the operation stays alive until the operation completes.
         defer { withExtendedLifetime(polyglueLent{{ loop.index }}) {} }

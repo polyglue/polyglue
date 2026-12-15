@@ -16,12 +16,19 @@ interface Downloader +cpp {
     late(): int32;
 }
 
+/// Counts on a C++ worker thread and reports each step to a Swift closure until the count completes.
+interface Counter +cpp {
+    static create(): Counter;
+    async count(steps: int64, progress: Progress): int64;
+}
+
 /// Implemented in Swift and called from C++ with C++ lambdas.
 interface Uploader +swift {
     send(size: int64, progress: Progress): int64;
     keep(@ownership("retained") progress: Progress): void;
     fire(done: int64): bool;
     name(@ownership("one-shot") label: Label, text: string): string;
+    async push(steps: int64, progress: Progress): int64;
 }
 
 /// Drives a Swift uploader from C++.

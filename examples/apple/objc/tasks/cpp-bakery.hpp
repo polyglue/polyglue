@@ -51,6 +51,8 @@ class CppBakery final : public objc_tasks::Bakery::Provider {
     int32_t spoiled(std::shared_ptr<objc_tasks::Oven> oven) override;
     int64_t stopEarly(std::shared_ptr<objc_tasks::Oven> oven) override;
     int64_t batched() override;
+    void proof(int32_t count, objc_tasks::Step step, polyglue::Completion<int32_t> completion) override;
+    int32_t kneaded() override;
 
    private:
     std::mutex storedLock;

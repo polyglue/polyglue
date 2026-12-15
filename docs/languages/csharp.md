@@ -491,6 +491,45 @@ public sealed class CountingAuditor : Auditor
 }
 ```
 
+### 🔁 Callbacks in Async Operations
+
+An async operation takes delegates too. The operation keeps a plain callback until it completes, so the implementation may call it from another thread meanwhile, and a call after completion fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/csharp](../../examples/csharp).
+
+📄 **IDL · Describe a Settlement That Reports Progress Later**
+
+```idl
+interface Ticker +cpp {
+    async settle(steps: int32, progress: Progress): int32;
+}
+
+interface Exchange +csharp {
+    async track(legs: int32, progress: Progress): int32;
+}
+```
+
+🟪 **C# · Settle While Checking the Progress**
+
+```csharp
+var settled = await ticker.SettleAsync(4, (done, total) => done < 3);
+```
+
+🟪 **C# · Report Each Leg From an Async Method**
+
+```csharp
+public async Task<int> TrackAsync(int legs, Progress progress, CancellationToken cancellationToken)
+{
+    var done = 0;
+
+    while (done < legs && progress(done + 1, legs))
+    {
+        await Task.Yield();
+        done++;
+    }
+
+    return done;
+}
+```
+
 ## Read Streams
 
 A `Stream<T>` result is a `PolyGlueStream<T>` from the `PolyGlue` namespace. It is an `IAsyncEnumerable<T>`, so you read it with `await foreach`. It asks C++ for one item at a time, so the producer never runs ahead of your loop. Items can be any type, including interface references and `DataRef` buffers, which you may keep after the loop.
@@ -890,4 +929,3 @@ The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, 
 - Variant cases that hold callbacks.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
-- Callbacks as arguments of async operations.

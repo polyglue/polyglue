@@ -1,7 +1,7 @@
 import asyncio
 from typing import ClassVar
 
-from atelier.api import Courier, Proof, Shelf, Tool
+from atelier.api import Courier, Progress, Proof, Shelf, Tool
 from atelier_pencil import PythonPencil
 from polyglue_support.cancellation_token import CancellationToken
 from polyglue_support.data import PolyGlueData
@@ -40,6 +40,16 @@ class PythonCourier(Courier):
         return [shelf.tool, PythonPencil()]
 
     # Keeps the shared photos of the proofs C++ passed after the coroutine ends, and answers with the last proof mounted.
+    # Reports each leg to the C++ callback, which stays valid until this coroutine completes.
+    async def track(self, legs: int, progress: Progress) -> int:
+        done = 0
+
+        while done < legs and progress(done + 1, legs):
+            await asyncio.sleep(0)
+            done += 1
+
+        return done
+
     async def mount(self, proofs: list[Proof]) -> Proof | None:
         PythonCourier.mounted = [proof.photo for proof in proofs]
         await asyncio.sleep(0)

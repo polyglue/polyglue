@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import polyglue.example.shelter.Collar
 import polyglue.example.shelter.Dog
 import polyglue.example.shelter.Groomer
+import polyglue.example.shelter.Lap
 import polyglue.example.shelter.Proof
 import polyglue.support.CancellationToken
 import polyglue.support.PolyGlueData
@@ -24,6 +25,18 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
 
     init {
         created.incrementAndGet()
+    }
+
+    // Reports each lap to the C++ callback, which stays valid until this operation completes.
+    override suspend fun stroll(laps: Int, lap: Lap): Int {
+        var walked = 0
+
+        while (walked < laps && lap(walked + 1)) {
+            delay(1)
+            walked++
+        }
+
+        return walked
     }
 
     override suspend fun groom(name: String): String {

@@ -194,6 +194,18 @@ std::shared_ptr<app::ledger::Exchange> app::ledger::Ledger::forward(std::shared_
 }
 
 // Hands a C# exchange a booth of the teller, awaits the tellers it staffs and greets through each one.
+// Tracks a delivery with a C# exchange, whose async method reports each leg to a C++ callback.
+std::string app::ledger::Ledger::trackWith(std::shared_ptr<Exchange> exchange) {
+    std::string legs;
+    // clang-format off
+    const auto done = exchange->track(3, [&legs](std::int32_t leg, std::int32_t) {
+        legs += std::to_string(leg);
+        return leg < 2;
+    }).get();
+    // clang-format on
+    return std::to_string(done) + ":" + legs;
+}
+
 // Reads the attachments a C# exchange streams and names their titles and bytes, so DataRef values cross inside stream items from C#.
 std::string app::ledger::Ledger::clipWith(std::shared_ptr<Exchange> exchange) {
     auto clippings = exchange->clippings(2).get().subscribe();

@@ -10,6 +10,7 @@
 #include <polyglue/data-ref.hpp>
 #include <polyglue/status.hpp>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -20,6 +21,28 @@ namespace atelier {
 // Answers prices at once and holds one request until resume() completes it or its caller cancels it, so Python awaits work that finishes on a later call.
 class CppGallery final : public Gallery::Provider {
    public:
+    CppGallery() = default;
+    CppGallery(const CppGallery&) = delete;
+    CppGallery& operator=(const CppGallery&) = delete;
+
+    ~CppGallery() override {
+        for (auto& worker : workers) {
+            worker.join();
+        }
+    }
+
+    void sketch(std::int32_t strokes, Progress progress, polyglue::Completion<std::int32_t> completion) override {
+        workers.emplace_back([strokes, progress = std::move(progress), completion = std::move(completion)]() mutable {
+            std::int32_t done = 0;
+
+            while (done < strokes && progress(done + 1, strokes)) {
+                ++done;
+            }
+
+            (void)completion.complete(done);
+        });
+    }
+
     void price(std::string title, polyglue::Completion<std::int64_t> completion) override {
         (void)completion.complete(static_cast<std::int64_t>(title.size()) * 100);
     }
@@ -93,6 +116,7 @@ class CppGallery final : public Gallery::Provider {
     std::mutex storedMutex;
     std::optional<polyglue::CancellationToken> storedToken;
     std::optional<polyglue::Completion<std::string>> storedHeld;
+    std::vector<std::thread> workers;
 };
 
 }  // namespace atelier

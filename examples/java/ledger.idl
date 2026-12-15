@@ -103,6 +103,8 @@ interface Bank +cpp {
     async seat(seats: list<Seat>): optional<Seat>;
     /// Answers with the snapshot and a copy that shares a slice of its photo, so DataRef values cross inside async values.
     async album(snapshot: Snapshot): list<Snapshot>;
+    /// Counts the steps of a payment on a worker thread and reports each one, so the progress callback works until the count completes.
+    async count(steps: int32, progress: Progress): int32;
 }
 
 /// Java implements the clock. The first call through its empty service slot creates the class named here, so C++ reaches it there without any setup.
@@ -115,6 +117,7 @@ interface Clock +java {
     async develop(photo: DataRef): DataRef;
     async assign(seat: Seat): list<Notifier>;
     async mount(snapshots: list<Snapshot>): optional<Snapshot>;
+    async pace(steps: int32, progress: Progress): int32;
 }
 
 /// The vault names a Java class whose constructor fails, so its first call reports the failure with the constructor's message.
@@ -160,6 +163,7 @@ interface Checks +cpp {
     static verifyClock(): int32;
     static ticked(): int64;
     static developed(): string;
+    static paced(): string;
     static verifyAssign(): int32;
     static mounted(): string;
     static verifyNotifier(notifier: Notifier): int32;
