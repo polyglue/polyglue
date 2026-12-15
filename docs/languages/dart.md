@@ -1871,7 +1871,6 @@ In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@c
 
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
-- Variant cases that hold callbacks.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.

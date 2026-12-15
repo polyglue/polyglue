@@ -1140,6 +1140,5 @@ Constants are members of a generated class named after the module, such as `Shop
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
 - Variant cases and map values that hold callbacks.
-- Variant cases that hold callbacks.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

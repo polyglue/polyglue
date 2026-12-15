@@ -934,7 +934,6 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Callbacks that return a stream.
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
-- Variant cases that hold callbacks.
 - Variant cases and map values that hold callbacks.
 
 ## Next steps

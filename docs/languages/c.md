@@ -1305,6 +1305,33 @@ transfers_downloader_forget(downloader, NULL);
 
 The downloader keeps the task, so it holds the C progress callback until it forgets the task. Close the C attachment only after that.
 
+A variant case holds callbacks too, directly or inside an optional or a list. Set the tag and the payload member.
+
+📄 **IDL · Describe a Plan Paced by a Callback**
+
+```idl
+variant Plan {
+    Fixed: int64;
+    Paced: Progress;
+}
+
+interface Downloader {
+    chart(plan: Plan): int64;
+    forget(): void;
+}
+```
+
+🇨 **C · Pass a Plan That Holds the C Progress Callback**
+
+```c
+transfers_plan plan = {0};
+plan.tag = TRANSFERS_PLAN_PACED;
+plan.payload.paced = progress;
+int64_t charted = 0;
+transfers_downloader_chart(downloader, plan, &charted, NULL);
+transfers_downloader_forget(downloader, NULL);
+```
+
 ### Streams
 
 An operation can return `Stream<T>`, a sequence of items that arrive over time. The provider creates the stream, returns the source and keeps the producer.
@@ -1534,7 +1561,7 @@ These IDL features are not generated for C. The generator stops with a diagnosti
 
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations fails with `NATIVE_UNSUPPORTED`.
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.
-- Variant cases and map values that hold callbacks fail with `NATIVE_UNSUPPORTED`. A case can hold a `DataRef`, and interfaces directly or inside a record, an optional, a list, a map, a nested list or a `Result`.
+- Map values that hold callbacks fail with `NATIVE_UNSUPPORTED`. A variant case can hold a `DataRef`, callbacks directly or inside an optional or a list, and interfaces directly or inside a record, an optional, a list, a map, a nested list or a `Result`.
 
 Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, a variant case does not hold a callback. The diagnostic names the file, the line and the reason.
 

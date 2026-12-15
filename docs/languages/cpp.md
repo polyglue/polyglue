@@ -968,6 +968,50 @@ const auto attempted = downloader->attempt(1);
 const auto lineup = downloader->lineup(2).get();
 ```
 
+A variant case holds callbacks too, directly or inside an optional or a list, and its reader owns them the same way.
+
+📄 **IDL · Describe a Plan Paced by Callbacks**
+
+```idl
+variant Plan {
+    Fixed: int64;
+    Paced: Progress;
+    Spare: optional<Progress>;
+    Many: list<Progress>;
+}
+
+interface Downloader {
+    chart(plan: Plan): int64;
+    route(step: int64): Plan;
+}
+```
+
+🟦 **C++ · Keep a Plan and Return One**
+
+```cpp
+int64_t chart(transfers::Plan plan) override {
+    int64_t charted = 0;
+
+    if (const auto* paced = std::get_if<transfers::Plan::Paced>(&plan.value)) {
+        charted = paced->value(1, 2) ? 1 : 0;
+    }
+
+    storedPlan = std::move(plan);
+    return charted;
+}
+
+transfers::Plan route(int64_t step) override { return transfers::Plan{transfers::Plan::Paced{pacer(step)}}; }
+```
+
+🟦 **C++ · Pass a Plan and Call the Callback It Holds**
+
+```cpp
+downloader->chart(transfers::Plan{transfers::Plan::Paced{[](int64_t done, int64_t total) { return done <= total; }}});
+const auto routed = downloader->route(2);
+const auto* routedPace = std::get_if<transfers::Plan::Paced>(&routed.value);
+const auto goesOn = routedPace != nullptr && routedPace->value(1, 3);
+```
+
 ### Streams
 
 📄 **IDL · Describe a Sensor That Streams Readings**
@@ -1089,7 +1133,7 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
-- Variant cases and map values that hold callbacks
+- Map values that hold callbacks
 
 ## Next steps
 

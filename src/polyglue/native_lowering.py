@@ -312,9 +312,10 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             buffers = current.captures_buffers or any(item.captures_buffers for item in resolved)
 
             capability = current.holds_capability or any(holds_capability(item) for item in resolved)
+            callbacks = current.holds_callbacks or any(holds_callbacks(item) for item in resolved)
 
-            if (providers, buffers, capability) != (current.captures_providers, current.captures_buffers, current.holds_capability):
-                types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers, holds_capability=capability)
+            if (providers, buffers, capability, callbacks) != (current.captures_providers, current.captures_buffers, current.holds_capability, current.holds_callbacks):
+                types[identity] = replace(current, captures_providers=providers, captures_buffers=buffers, holds_capability=capability, holds_callbacks=callbacks)
                 captures_changed = True
 
     # A list inside a cycle needs only a forward declaration of its element, so the order ignores the edges within a cycle.
@@ -351,7 +352,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             types[identity] = replace(record.type, owned_name=owned_name(record.type.c_name), captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
 
         if any(holds_capability(field.type) for field in fields):
-            types[identity] = replace(types[identity], holds_capability=True)
+            types[identity] = replace(types[identity], holds_capability=True, holds_callbacks=any(holds_callbacks(field.type) for field in fields))
 
         lowered = NativeRecord(types[identity], fields)
         layouts[record.type.c_name] = lowered
@@ -734,6 +735,11 @@ def holds_capability(native_type: NativeType) -> bool:
     return any(holds_capability(item) for item in inner if item is not None)
 
 
+# A callback at any depth of the type, including the fields of the records it holds.
+def holds_callbacks(native_type: NativeType) -> bool:
+    return any(item.callback or item.holds_callbacks for item in NativePlan.nested(native_type))
+
+
 # A weak reference crosses directly, inside an optional or as a record field. A collection, result or stream of weak references is not implemented.
 def weak_position(native_type: NativeType, span: SourceSpan) -> bool:
     payload = native_type.optional_payload or native_type
@@ -873,7 +879,7 @@ def lower_interface(
             raise unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)
 
         # An async start retains the references its values hold until execution ends, and a completed value holds its own until it is taken. A callback is retained the same way, so a scoped one works until execution ends and a retained one as long as its holder keeps it.
-        held = any(item.callback for native_type in (result, *(argument.type for argument in arguments)) for item in NativePlan.nested(native_type))
+        held = any(holds_callbacks(native_type) for native_type in (result, *(argument.type for argument in arguments)))
 
         if method.asynchronous and held and target not in ASYNC_CALLBACK_TARGETS:
             raise unsupported("Async operations pass interface references without callbacks", method.metadata.span)
@@ -1066,7 +1072,7 @@ def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, 
         # Interface references and DataRef values in a payload are owned tokens that the variant copies, retains and releases like a record field. A callback has no owned form.
         inner = payload.optional_payload or payload.record_element or payload
 
-        if inner.callback or payload.stream or payload.cancellation:
+        if (inner.callback and naming.target not in REFERENCE_TARGETS) or payload.stream or payload.cancellation:
             raise unsupported("Variant payloads with callbacks are not implemented", case.metadata.span)
 
         cases.append(NativeField(case.name, c_name, cpp_name, payload))

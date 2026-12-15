@@ -15,6 +15,14 @@ record Task {
     later: optional<Progress>;
 }
 
+/// A download plan: a fixed number of steps, or progress callbacks that decide each step.
+variant Plan {
+    Fixed: int64;
+    Paced: Progress;
+    Spare: optional<Progress>;
+    Many: list<Progress>;
+}
+
 /// Why a downloader cannot pace a step.
 enum PaceError {
     Stalled = 1,
@@ -82,4 +90,12 @@ interface Downloader {
     async name(@ownership("one-shot") label: Label, text: string): string;
     /// Reports each step to the progress callback when there is one, from a worker thread.
     async probe(size: int64, progress: optional<Progress>): int64;
+    /// Keeps the plan until forget and counts the callbacks that accept the first step, or answers the fixed steps.
+    chart(plan: Plan): int64;
+    /// Asks the progress callback of the kept plan about a step after the call that passed it.
+    rechart(done: int64): bool;
+    /// Returns a plan whose progress callback goes on while a step fits the total.
+    route(step: int64): Plan;
+    /// Asks the progress callback of the plan about the first step on another thread, and completes with a plan that paces the step.
+    async chartLater(plan: Plan, step: int64): Plan;
 }

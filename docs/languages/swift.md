@@ -1315,7 +1315,6 @@ let tinted = try timeline.tint { photo, shade in
 These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - `WeakRef` and `private` declarations
-- Variant cases that hold callbacks
 - Variant cases and map values that hold callbacks
 
 ## Next steps

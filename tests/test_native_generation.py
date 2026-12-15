@@ -1169,10 +1169,11 @@ def test_variant_result_cases_share_the_result_codecs_of_operations(tmp_path):
     assert pick.result_arguments and [result.c_name for result in plan.results].count(pick.c_name) == 1
 
 
-@pytest.mark.parametrize(("source", "message"), [("callback Done(): void; variant Reply { Done: Done; }", "Variant payloads with callbacks are not implemented"), ("variant Reply { One; One; }", "NATIVE_NAME_COLLISION|Duplicate")])
-def test_variants_reject_unsupported_payloads(tmp_path, source, message):
+# C and C++ variants hold callbacks that their reader owns, and the managed targets do not yet.
+@pytest.mark.parametrize(("source", "target", "message"), [("callback Done(): void; variant Reply { Done: Done; }", "kotlin", "Variant payloads with callbacks are not implemented"), ("variant Reply { One; One; }", "cpp", "NATIVE_NAME_COLLISION|Duplicate")])
+def test_variants_reject_unsupported_payloads(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
-        Compiler.from_file(project(tmp_path, source)).validate("cpp")
+        Compiler.from_file(project(tmp_path, source)).validate(target)
 
 
 def test_temporal_types_lower_to_checked_epoch_values(tmp_path):
@@ -1633,9 +1634,9 @@ def test_a_value_hands_its_callbacks_to_its_reader_on_every_target(tmp_path, tar
     assert all(snippet in generated for snippet in expected)
 
 
-@pytest.mark.parametrize("operation", ["async make(): Step;", 'async name(@ownership("one-shot") step: Step): void;', "async load(step: optional<Step>): void;", "async steps(): list<Step>;"])
+@pytest.mark.parametrize("operation", ["async make(): Step;", 'async name(@ownership("one-shot") step: Step): void;', "async load(step: optional<Step>): void;", "async steps(): list<Step>;", "async pack(crate: optional<Crate>): void;"])
 def test_async_operations_hold_every_callback_position_except_on_dart(tmp_path, operation):
-    compiler = Compiler.from_file(project(tmp_path, f"callback Step(): void; interface Maker +cpp {{ {operation} }}"))
+    compiler = Compiler.from_file(project(tmp_path, f"callback Step(): void; record Box {{ step: Step; }} record Crate {{ boxes: list<Box>; }} interface Maker +cpp {{ {operation} }}"))
 
     for target in ("cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"):
         compiler.validate(target)

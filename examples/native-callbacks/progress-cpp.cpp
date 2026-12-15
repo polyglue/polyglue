@@ -58,6 +58,7 @@ class Downloader final : public transfers::Downloader::Provider {
     void forget() override {
         kept = nullptr;
         storedTask.reset();
+        storedPlan.reset();
     }
 
     int64_t maybe(int64_t size, std::optional<transfers::Progress> progress) override {
@@ -148,6 +149,37 @@ class Downloader final : public transfers::Downloader::Provider {
     void lineup(int64_t count, polyglue::Completion<std::vector<transfers::Progress>> completion) override { (void)completion.complete(paces(count)); }
 
     void pacing(int64_t step, polyglue::Completion<transfers::Progress> completion) override { (void)completion.complete(pacer(step)); }
+
+    int64_t chart(transfers::Plan plan) override {
+        int64_t charted = 0;
+
+        if (const auto* fixed = std::get_if<transfers::Plan::Fixed>(&plan.value)) {
+            charted = fixed->value;
+        } else if (const auto* paced = std::get_if<transfers::Plan::Paced>(&plan.value)) {
+            charted = paced->value(1, 2) ? 1 : 0;
+        } else if (const auto* spare = std::get_if<transfers::Plan::Spare>(&plan.value)) {
+            charted = spare->value && spare->value.value()(1, 2) ? 1 : 0;
+        } else if (const auto* many = std::get_if<transfers::Plan::Many>(&plan.value)) {
+            charted = tally(many->value);
+        }
+
+        storedPlan = std::move(plan);
+        return charted;
+    }
+
+    bool rechart(int64_t done) override {
+        const auto* paced = storedPlan ? std::get_if<transfers::Plan::Paced>(&storedPlan->value) : nullptr;
+        return paced != nullptr && paced->value(done, done + 1);
+    }
+
+    transfers::Plan route(int64_t step) override { return transfers::Plan{transfers::Plan::Paced{pacer(step)}}; }
+
+    void chartLater(transfers::Plan plan, int64_t step, polyglue::Completion<transfers::Plan> completion) override {
+        workers.emplace_back([this, plan = std::move(plan), step, completion = std::move(completion)]() mutable {
+            const auto* paced = std::get_if<transfers::Plan::Paced>(&plan.value);
+            (void)completion.complete(paced != nullptr && paced->value(1, 2) ? route(step) : transfers::Plan{transfers::Plan::Fixed{0}});
+        });
+    }
 
     // Names the text from a worker thread after the call returns, and a second call proves the label was one-shot.
     void name(transfers::Label label, std::string text, polyglue::Completion<std::string> completion) override {
@@ -250,6 +282,7 @@ class Downloader final : public transfers::Downloader::Provider {
 
    private:
     std::optional<transfers::Task> storedTask;
+    std::optional<transfers::Plan> storedPlan;
     transfers::Progress kept;
     transfers::Progress escaped;
     std::vector<std::thread> workers;
@@ -364,6 +397,18 @@ class CallbackChecks {
         CHECK(spare && (*spare)(1, 2) && !downloader->spare(0));
         const auto attempted = downloader->attempt(1);
         CHECK(attempted.isSuccess() && attempted.value()(1, 2) && !downloader->attempt(0).isSuccess());
+
+        // A variant case holds callbacks its reader owns, so an implementation may keep them.
+        const auto progress = [](int64_t done, int64_t total) { return done <= total; };
+        CHECK(downloader->chart(transfers::Plan{transfers::Plan::Fixed{7}}) == 7 && downloader->chart(transfers::Plan{transfers::Plan::Spare{std::nullopt}}) == 0);
+        CHECK(downloader->chart(transfers::Plan{transfers::Plan::Many{{progress, progress}}}) == 2 && downloader->chart(transfers::Plan{transfers::Plan::Spare{progress}}) == 1);
+        CHECK(downloader->chart(transfers::Plan{transfers::Plan::Paced{progress}}) == 1 && downloader->rechart(1));
+        const auto routed = downloader->route(2);
+        const auto* routedPace = std::get_if<transfers::Plan::Paced>(&routed.value);
+        CHECK(routedPace != nullptr && routedPace->value(1, 3) && !routedPace->value(2, 3));
+        const auto later = downloader->chartLater(transfers::Plan{transfers::Plan::Paced{progress}}, 2).get();
+        const auto* laterPace = std::get_if<transfers::Plan::Paced>(&later.value);
+        CHECK(laterPace != nullptr && laterPace->value(1, 3) && !laterPace->value(2, 3));
 
         // A callback returns a callback that its caller owns.
         CHECK(downloader->brand([](std::string prefix) { return [prefix](std::string value) { return prefix + value; }; }) == "#a#b");

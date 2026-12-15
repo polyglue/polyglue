@@ -27,6 +27,8 @@ class NativeType:
     captures_buffers: bool = False
     # A record that holds an interface, callback, DataRef, weak reference, stream or token at any depth keeps capability identity, so it gets no derived equality (section 5.8).
     holds_capability: bool = False
+    # A record that holds a callback at any depth, which a target without async callbacks cannot pass through an async operation.
+    holds_callbacks: bool = False
     record_element: "NativeType | None" = None
     variant: bool = False
     temporal: str = ""

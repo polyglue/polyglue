@@ -100,7 +100,12 @@ int transfers_check_c_caller_run(void) {
     const transfers_task task = {{(const uint8_t*)"fetch", 5}, progress, transfers_optional_progress_none()};
     int64_t started = 0;
     failures += transfers_downloader_start(downloader, task, &started, NULL) != POLYGLUE_OK || started != 1;
-    // The downloader keeps the task and its C progress callback, so it forgets them before the C attachment closes.
+    transfers_plan plan = {0};
+    plan.tag = TRANSFERS_PLAN_PACED;
+    plan.payload.paced = progress;
+    int64_t charted = 0;
+    failures += transfers_downloader_chart(downloader, plan, &charted, NULL) != POLYGLUE_OK || charted != 1;
+    // The downloader keeps the task, the plan and their C progress callback, so it forgets them before the C attachment closes.
     failures += transfers_downloader_forget(downloader, NULL) != POLYGLUE_OK;
     polyglue_token pacer = {0};
     uint8_t goesOn = 0;
