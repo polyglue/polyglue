@@ -34,6 +34,8 @@ interface Aviary : Visitor +dart {
 /// Feeds the animals. Dart implements it, and feeding finishes later.
 interface Feeder +dart {
     async feed(grams: int32): int32;
+    /// Picks a dog to adopt, so dogs cross inside async values to Dart and back.
+    async adopt(dogs: list<Dog>): optional<Dog>;
 }
 
 /// A feeder for the night shift, which also lights a lamp and reports its shift.
@@ -45,6 +47,10 @@ interface NightFeeder : Feeder +dart {
 /// Pumps water. C++ implements it, and pumping finishes later.
 interface Pump +cpp {
     async pump(liters: int32): int32;
+    /// Answers with the last dog, so dogs cross inside async values from Dart and back.
+    async pick(dogs: list<Dog>): optional<Dog>;
+    /// Asks the Dart feeder in the feeder slot to adopt one of two C++ dogs and answers with its name.
+    async adoption(): string;
 }
 
 /// A pump for the night shift, which also glows and reports its shift.

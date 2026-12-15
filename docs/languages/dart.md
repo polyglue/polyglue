@@ -971,6 +971,37 @@ ServiceRegistry.set<Warehouse>(DartWarehouse());
 
 This comes from [courier_check.dart](../../examples/courier/dart/courier_check.dart).
 
+### Interfaces Inside Async Values
+
+An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart) checks both directions.
+
+📄 **IDL · Describe a Pump and a Feeder That Pass Dogs**
+
+```idl
+interface Pump +cpp {
+    async pick(dogs: list<Dog>): optional<Dog>;
+}
+
+interface Feeder +dart {
+    async adopt(dogs: list<Dog>): optional<Dog>;
+}
+```
+
+🎯 **Dart · Pick the Last Dog**
+
+```dart
+final picked = await pump.pick([rex, ace]);
+```
+
+🎯 **Dart · Adopt the First Dog**
+
+```dart
+final class DartFeeder implements Feeder {
+  @override
+  Future<Dog?> adopt(List<Dog> dogs) async => dogs.isEmpty ? null : dogs.first;
+}
+```
+
 ### Callbacks
 
 A `callback` becomes a Dart function type.
@@ -1514,7 +1545,7 @@ In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@c
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
 - Variant cases that hold callbacks or buffers, or interfaces inside a `Result`, a map or a nested list.
-- Interface references inside the values of async operations and to interfaces with async operations.
+- References to interfaces with async operations.
 - A `CancellationToken` received by a Dart implementation.
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.

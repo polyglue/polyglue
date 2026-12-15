@@ -5946,6 +5946,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Dart Native async operations pass interfaces inside lists and optionals in both directions, checked by `Pump.pick` and a Dart `Feeder.adopt` that C++ awaits in `examples/dart/inheritance`.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: Dart Native awaits async static operations of C++ interfaces as static methods that return a `Future`, checked by `Darkroom.expose` in `examples/dart/buffers`, and Dart Web awaits them through the JS/TS promise, checked by `Archive.file` in `examples/dart/web`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The `studio` example regrips a bundle and a spare in Dart Native.

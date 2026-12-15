@@ -1,9 +1,16 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
+#include <optional>
 #include <polyglue/async-completion.hpp>
+#include <polyglue/service-registry.hpp>
 #include <string>
+#include <thread>
+#include <utility>
+#include <vector>
 
+#include "cpp-dog.hpp"
 #include "refuge.hpp"
 
 namespace refuge {
@@ -11,6 +18,16 @@ namespace refuge {
 // A night pump only C++ makes. Its provider also answers the pumping it inherits from the pump.
 class CppNightPump final : public NightPump::Provider {
    public:
+    CppNightPump() = default;
+    CppNightPump(const CppNightPump&) = delete;
+    CppNightPump& operator=(const CppNightPump&) = delete;
+
+    ~CppNightPump() override {
+        for (auto& worker : workers) {
+            worker.join();
+        }
+    }
+
     void pump(int32_t liters, polyglue::Completion<int32_t> completion) override {
         (void)completion.complete(liters * 2);
     }
@@ -22,6 +39,24 @@ class CppNightPump final : public NightPump::Provider {
     int32_t shift() override {
         return 3;
     }
+
+    void pick(std::vector<std::shared_ptr<Dog>> dogs, polyglue::Completion<std::optional<std::shared_ptr<Dog>>> completion) override {
+        (void)completion.complete(dogs.empty() ? std::optional<std::shared_ptr<Dog>>() : std::optional<std::shared_ptr<Dog>>(dogs.back()));
+    }
+
+    // Starts the Dart adoption during the call and awaits it on a worker thread, because blocking the isolate would stop the Dart feeder.
+    void adoption(polyglue::Completion<std::string> completion) override {
+        const std::vector<std::shared_ptr<Dog>> dogs{std::make_shared<CppDog>("Rex"), std::make_shared<CppDog>("Bo")};
+        auto adopted = polyglue::ServiceRegistry::get<Feeder>()->adopt(dogs);
+
+        workers.emplace_back([adopted = std::move(adopted), completion = std::move(completion)]() mutable {
+            const auto dog = adopted.get();
+            (void)completion.complete(dog ? (*dog)->name() : std::string("nobody"));
+        });
+    }
+
+   private:
+    std::vector<std::thread> workers;
 };
 
 }  // namespace refuge

@@ -59,6 +59,8 @@ Future<void> main() async {
     check(await nightPump.pump(5) == 10 && await nightPump.glow() == 'on' && nightPump.shift() == 3, 'A C++ night pump runs its own and its inherited async operations');
     final pump = refuge.pump();
     check(pump is NightPump && pump.shift() == 3, 'A C++ night pump returned as a pump arrives as a night pump');
+    final picked = await pump.pick([dog, refuge.admit('Ace', 2) as Dog]);
+    check(picked?.name() == 'Ace' && await pump.pick([]) == null, 'Dogs cross inside the list and optional of an async operation');
 
     // A Dart night feeder stored in the feeder slot binds as a night feeder, so C++ casts it down and the feeding it inherits reaches it through the slot.
     ServiceRegistry.set<Feeder>(DartNightFeeder());
@@ -66,6 +68,7 @@ Future<void> main() async {
     check(await ServiceRegistry.get<Feeder>().feed(4) == 12, 'The feeding a Dart night feeder inherits reaches it through the feeder slot');
     ServiceRegistry.set<Feeder>(DartFeeder());
     check(refuge.nightShift() == -1 && await ServiceRegistry.get<Feeder>().feed(4) == 4, 'A plain Dart feeder is not a night feeder');
+    check(await nightPump.adoption() == 'Rex', 'C++ awaits a Dart async operation that takes dogs and returns one');
     ServiceRegistry.clear<Feeder>();
 
     // A Dart aviary passed or stored as a visitor binds as an aviary.

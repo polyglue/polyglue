@@ -143,7 +143,6 @@ def test_swift_types_wrap_optional_implementable_interfaces():
     ("target", "source", "message"),
     [
         ("objc", "interface Greeter +cpp +objc { static create(): Greeter; greet(): string; }", "Objective-C calls static operations only"),
-        ("dart", "interface Greeter +cpp { greet(): string; } record Badge { owner: Greeter; } interface Desk +cpp { async badge(): Badge; }", "Async operations of the dart target pass interface references only as a direct parameter or result"),
         ("dart", "interface Listener +cpp +dart { heard(): void; } record Badge { owner: Listener; } interface Desk +cpp { badge(): Badge; }", "Dart receives references only to interfaces it calls"),
     ],
 )

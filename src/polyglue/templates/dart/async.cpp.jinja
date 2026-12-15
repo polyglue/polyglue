@@ -29,10 +29,22 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
         return ::polyglue::Status::InvalidArgument;
     }
 
-    const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
+{% set nested = operation.result.captures_providers and not operation.result.interface %}
+    const auto materialize = [](void* cookie, ::polyglue::abi::Token{% if nested %} scope{% endif %}{% if output_width %}, {{ operation.result.c_name | cpp_abi }} value{% endif %}) noexcept -> ::polyglue::abi::Status {
         const auto deliver = *static_cast<polyglue::dart::Materialize*>(cookie);
 {% if output_width %}
         std::array<std::uint64_t, {{ output_width }}> words{};
+{% endif %}
+{% if nested %}
+        // The delivered value lends the references the operation holds, so an owned copy retains them, and its writer retains them again for Dart, which adopts them.
+        {{ operation.result.owned_name | cpp_abi }} owned{};
+        const auto copied = static_cast<::polyglue::Status>(polyglue_private_copy_{{ operation.result.owned_name }}(scope, value, &owned));
+
+        if (copied != ::polyglue::Status::Ok) {
+            {{ operation.result.owned_name }}_clear(&owned);
+            return copied;
+        }
+
 {% endif %}
 {% if output_slots %}
         const auto values = polyglue::detail::ByteValues::create({{ output_width }});
@@ -43,9 +55,13 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
 
 {% endif %}
 {% if output_width %}
-{{ write_value(operation.result, "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", jni=false, retain=operation.result.interface or operation.result.data_ref) | trim | indent(8, first=true) }}
+{{ write_value(operation.result, "owned" if nested else "value", "words.data()", 0, "values.get()" if output_slots else "nullptr", owned=nested, jni=false, retain=operation.result.interface or operation.result.data_ref) | trim | indent(8, first=true) }}
 {% endif %}
-{% if operation.result.interface or operation.result.data_ref %}
+{% if nested %}
+        const auto delivered = deliver(words.data(), {{ "values.get()" if output_slots else "nullptr" }});
+        {{ operation.result.owned_name }}_clear(&owned);
+        return delivered;
+{% elif operation.result.interface or operation.result.data_ref %}
         const auto delivered = deliver(words.data(), {{ "values.get()" if output_slots else "nullptr" }});
 
         // The operation keeps its own result, so Dart adopts a retained reference, which is released here when it never reaches Dart.

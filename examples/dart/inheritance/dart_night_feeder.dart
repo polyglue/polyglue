@@ -6,6 +6,9 @@ final class DartNightFeeder implements NightFeeder {
   Future<int> feed(int grams) async => grams * 3;
 
   @override
+  Future<Dog?> adopt(List<Dog> dogs) async => dogs.isEmpty ? null : dogs.first;
+
+  @override
   Future<String> lamp() async => 'lit';
 
   @override
