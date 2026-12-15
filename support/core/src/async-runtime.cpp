@@ -17,10 +17,12 @@ Status Runtime::validateAsyncBinding(detail::Token control, detail::Token owner,
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     std::shared_ptr<Provider> provider;
-    return findAsyncBinding(control, owner, contract, tableSize, context, provider);
+    const abi::AbiHeader* table = nullptr;
+    return findAsyncBinding(control, owner, contract, tableSize, context, provider, table);
 }
 
-Status Runtime::findAsyncBinding(detail::Token control, detail::Token owner, abi::ContractId contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const {
+// A provider of a derived interface serves an async operation of a base interface through the base view its table embeds, as a synchronous call does.
+Status Runtime::findAsyncBinding(detail::Token control, detail::Token owner, abi::ContractId contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider, const abi::AbiHeader*& table) const {
     const auto foundContext = findAdmission(control, context);
 
     if (foundContext != Status::Ok) {
@@ -42,7 +44,7 @@ Status Runtime::findAsyncBinding(detail::Token control, detail::Token owner, abi
         return Status::ClosedContext;
     }
 
-    return validateContract(*provider, contract, tableSize);
+    return selectView(*provider, contract, tableSize, table);
 }
 
 Status Runtime::prepare(detail::Token control, detail::Token owner, abi::ContractId contract, std::uint32_t tableSize, abi::ContractId operationContract, abi::AsyncEntry entry, abi::AsyncPayload& arguments, detail::Token& prepared) {
@@ -56,7 +58,8 @@ Status Runtime::prepare(detail::Token control, detail::Token owner, abi::Contrac
     std::shared_ptr<Provider> provider;
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
-    const auto compatible = findAsyncBinding(control, owner, contract, tableSize, context, provider);
+    const abi::AbiHeader* table = nullptr;
+    const auto compatible = findAsyncBinding(control, owner, contract, tableSize, context, provider, table);
 
     if (compatible != Status::Ok) {
         return compatible;
@@ -74,7 +77,7 @@ Status Runtime::prepare(detail::Token control, detail::Token owner, abi::Contrac
         return Status::ResourceExhausted;
     }
 
-    state->work = std::make_shared<AsyncWork>(provider, entry);
+    state->work = std::make_shared<AsyncWork>(provider, table, entry);
     asyncTickets.emplace(token.ticket, AsyncTicket{token.context, state});
     state->work->arguments.accept(arguments);
     state->track();
@@ -170,8 +173,7 @@ Status Runtime::start(detail::Token prepared, const detail::Token* token, TokenO
         state->work = work;
         state->delivery = owners[3];
         state->track();
-        const auto& binding = work->provider->descriptor();
-        invocation = {owners[1].abi(), owners[2].abi(), binding.table, binding.cookie, work->arguments.data()};
+        invocation = {owners[1].abi(), owners[2].abi(), work->table, work->provider->descriptor().cookie, work->arguments.data()};
         operation.publish(owners[0]);
     }
 

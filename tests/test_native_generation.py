@@ -211,7 +211,6 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("interface Service +ruby { loadData(): int32; }", "UNKNOWN_IMPLEMENTATION"),
         ("interface Service +cpp +kotlin +cpp { loadData(): int32; }", "DUPLICATE_IMPLEMENTATION"),
         ("record ServiceStatics { id: int32; } interface Service +cpp { static load(): int32; loadData(): int32; }", "NATIVE_NAME_COLLISION"),
-        ("interface Parent { async id(): int32; } interface Child : Parent {}", "NATIVE_UNSUPPORTED"),
         ("record Value { new: int32; }", "NATIVE_NAME"),
         ("record Value { _2: int32; }", "NATIVE_NAME"),
         ("record FooBar { id: int32; } record Foo_Bar { id: int32; }", "NATIVE_NAME_COLLISION"),
@@ -1290,10 +1289,25 @@ def test_interface_inheritance_orders_bases_and_advertises_views(tmp_path):
     assert "if (call.table == &Bridge<demo_dog_table>::table().base.base.header) {" in cpp
 
 
-@pytest.mark.parametrize(("source", "target", "message"), [("interface Parent { id(): int32; } interface Child : Parent { async run(): void; }", "cpp", "Inheritance of interfaces with async operations is not implemented")])
+@pytest.mark.parametrize(("source", "target", "message"), [("interface Parent { id(): int32; } interface Child : Parent { async run(): void; }", "kotlin", "Inheritance of interfaces with async operations is not implemented for the kotlin target")])
 def test_interface_inheritance_rejects_unsupported_hierarchies(tmp_path, source, target, message):
     with pytest.raises(SemanticError, match=message):
         Compiler.from_file(project(tmp_path, source)).validate(target)
+
+
+# An interface that inherits an async operation is async itself: its provider extends the provider of an async base or the class of a synchronous one, and its table embeds an entry of its own for every inherited operation.
+def test_cpp_async_interfaces_inherit_through_their_providers_and_base_views(tmp_path):
+    source = "interface Worker { async run(n: int32): int32; } interface Foreman : Worker { crewSize(): int32; } interface Shift { hours(): int32; } interface NightShift : Shift { async clockIn(): string; }"
+    output = tmp_path / "cpp"
+    Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
+    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+
+    assert "class Provider : public Worker::Provider {" in cpp and "class Provider : public Shift {" in cpp
+    assert "virtual ::polyglue::Future<int32_t> run(int32_t n) = 0;" in cpp and "static ::std::shared_ptr<Foreman> wrap(::std::shared_ptr<Provider> provider);" in cpp
+    assert "{ {::polyglue::abi::abiVersion, sizeof(demo_worker_table)}, polyglue_bridge_demo_foreman_demo_worker_run }," in cpp
+    assert "polyglue_bridge_demo_foreman_demo_worker_run(void* cookie, polyglue_token completion, polyglue_token execution, int32_t arg1) noexcept {\n    auto& provider = *static_cast<polyglue_holder_demo_foreman*>(cookie)->provider;" in cpp
+    assert "::polyglue::abi::Token polyglueBind(::polyglue::detail::ProviderScope& providers, const ::std::shared_ptr<Shift>& self) const override;" in cpp
+    assert "if (call.table == &Bridge<demo_night_shift_table>::table().base.header) {" not in cpp
 
 
 def test_async_static_operations_start_on_the_statics_provider_in_the_process_runtime(tmp_path):

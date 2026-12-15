@@ -136,7 +136,7 @@ class Runtime {
     Status findCancellation(detail::Token token, TicketKind kind, const CancellationTicket*& ticket) const;
     Status findValue(detail::Token owner, std::shared_ptr<ValueBuffer>& value) const;
     void dispatchCancellation(CancellationObserver& observer);
-    Status findAsyncBinding(detail::Token control, detail::Token owner, abi::ContractId contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider) const;
+    Status findAsyncBinding(detail::Token control, detail::Token owner, abi::ContractId contract, std::uint32_t tableSize, std::shared_ptr<Context>& context, std::shared_ptr<Provider>& provider, const abi::AbiHeader*& table) const;
     static Status validateContract(const Provider& provider, abi::ContractId contract, std::uint32_t tableSize);
     static Status selectView(const Provider& provider, abi::ContractId contract, std::uint32_t tableSize, const abi::AbiHeader*& table);
     void discardUnclaimed(AsyncOperation& operation, AsyncPayload& discarded);

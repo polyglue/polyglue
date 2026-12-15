@@ -330,9 +330,13 @@ struct {{ stream.stream_codec }};
 {% endfor %}
 {% if interface.has_async %}
 
-    class {{ provider_role(interface) }} {
+{% set root = (interface.ancestors or [interface])[-1] %}
+    // A provider of a derived interface also provides every operation it inherits, through the provider of an async base or the class of a synchronous one.
+    class {{ provider_role(interface) }}{% if interface.ancestors %} : public {{ interface_name(interface.ancestors[0]) }}{% if interface.ancestors[0].has_async %}::{{ provider_role(interface.ancestors[0]) }}{% endif %}{% endif %} {
        public:
+{% if not interface.ancestors %}
         virtual ~{{ provider_role(interface) }}() = default;
+{% endif %}
 {% for operation in interface.operations %}
 {% if operation.async_contract %}
         virtual void {{ operation.cpp_name }}({{ parameters(operation) }}{% if operation.arguments %}, {% endif %}::polyglue::Completion<{{ qualified(operation.result) }}>) = 0;
@@ -340,11 +344,23 @@ struct {{ stream.stream_codec }};
         virtual {{ qualified(operation.result) }} {{ operation.cpp_name }}({{ parameters(operation) }}) = 0;
 {% endif %}
 {% endfor %}
+
+       protected:
+        // Binds this provider with the table of its most derived interface, so it keeps every view when it crosses or is stored as a base.
+        {% if not interface.ancestors %}virtual {% endif %}::polyglue::abi::Token polyglueBind(::polyglue::detail::ProviderScope& providers, const ::std::shared_ptr<{{ interface_name(root) }}{% if root.has_async %}::{{ provider_role(root) }}{% endif %}>& self) const{% if interface.ancestors %} override{% endif %};
+
+        template <typename Table>
+        friend struct detail::Bridge;
     };
 {% if interface.implementable_in("cpp") %}
 
     // Binds a local provider once and returns a reference that crosses as that provider.
     static ::std::shared_ptr<{{ interface.cpp_name }}> wrap(::std::shared_ptr<{{ provider_role(interface) }}> provider);
+{% endif %}
+{% if interface.ancestors %}
+
+    // Returns the same provider as this interface when it implements it, or no value otherwise.
+    static ::std::shared_ptr<{{ interface.cpp_name }}> cast(const ::std::shared_ptr<{{ interface_name(interface.ancestors[-1]) }}>& value);
 {% endif %}
 
 {% else %}
@@ -390,8 +406,9 @@ struct Bridge<{{ interface.c_name }}_table> {
     static const {{ interface.c_name }}_table& table() noexcept;
     static ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> fromOwner(::polyglue::abi::Token owner);
     static ::polyglue::abi::Token toOwner(::polyglue::detail::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}>& value);
-{% if not interface.has_async %}
-    static ::polyglue::abi::Token bind(::polyglue::detail::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}>& value);
+    static ::polyglue::abi::Token bind(::polyglue::detail::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}>& value);
+{% if interface.has_async %}
+    static ::polyglue::abi::Token provide(::polyglue::detail::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}>& value) { return value->polyglueBind(providers, value); }
 {% endif %}
 };
 
@@ -491,7 +508,13 @@ struct {{ stream.stream_codec }} {
 {% endfor %}
 {% for ancestor in interface.ancestors %}
 {% for operation in ancestor.operations %}
+{% if operation.async_contract %}
+{% with bridge_name="polyglue_bridge_" ~ interface.c_name ~ "_" ~ operation.function, declaring=ancestor %}
+{% include "native/cpp-async-bridge.hpp.jinja" %}
+{% endwith %}
+{% else %}
 {{ bridge(interface, operation, "polyglue_bridge_" ~ interface.c_name ~ "_" ~ operation.function) }}
+{% endif %}
 {% endfor %}
 {% endfor %}
 extern "C" inline void POLYGLUE_CALL polyglue_destroy_{{ interface.c_name }}(void* cookie) noexcept {
@@ -511,7 +534,11 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
 {% endfor %}
 {% for ancestor in interface.ancestors %}
 {% for operation in ancestor.operations %}
+{% if operation.async_contract %}
+{% include "native/cpp-async-method.hpp.jinja" %}
+{% else %}
 {{ proxy_method(operation) }}
+{% endif %}
 {% endfor %}
 {% endfor %}
     ::polyglue::abi::Token token() const noexcept override { return storedReference.token(); }
@@ -525,6 +552,9 @@ class {{ interface.cpp_name }}Proxy final : public ::{{ plan.namespace }}::{{ in
 inline const {{ interface.c_name }}_table& Bridge<{{ interface.c_name }}_table>::table() noexcept {
     static const {{ interface.c_name }}_table table = {
         {::polyglue::abi::abiVersion, sizeof({{ interface.c_name }}_table)},
+{% if interface.ancestors %}
+        {{ view_table(interface, interface.ancestors) }},
+{% endif %}
 {% for operation in interface.operations %}
         polyglue_bridge_{{ operation.function }},
 {% endfor %}
@@ -575,7 +605,8 @@ inline ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> Bridg
     if (call.table == &table().header) {
         local = static_cast<const polyglue_holder_{{ interface.c_name }}*>(call.cookie)->provider;
     }
-{% for derived in plan.interfaces %}
+{# A provider of an async derived interface is not the consumer class, so it comes back as a proxy that casts down. #}
+{% for derived in plan.interfaces if not derived.has_async %}
 {% for ancestor in derived.ancestors %}
 {% if ancestor.c_name == interface.c_name %}
 
@@ -612,7 +643,8 @@ inline ::polyglue::abi::Token Bridge<{{ interface.c_name }}_table>::toOwner(::po
     return value->polyglueBind(providers, value);
 }
 
-inline ::polyglue::abi::Token Bridge<{{ interface.c_name }}_table>::bind(::polyglue::detail::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}>& value) {
+{% endif %}
+inline ::polyglue::abi::Token Bridge<{{ interface.c_name }}_table>::bind(::polyglue::detail::ProviderScope& providers, const ::std::shared_ptr<::{{ plan.namespace }}::{{ implementation(interface) }}>& value) {
     auto holder = ::std::make_unique<polyglue_holder_{{ interface.c_name }}>(providers.reference(), value);
     ::polyglue::abi::Token owner{};
     const auto status = static_cast<::polyglue::Status>({{ interface.c_name }}_bind(providers.reference(), &table(), holder.get(), polyglue_destroy_{{ interface.c_name }}, &owner));
@@ -625,7 +657,6 @@ inline ::polyglue::abi::Token Bridge<{{ interface.c_name }}_table>::bind(::polyg
     return providers.adopt(owner);
 }
 
-{% endif %}
 {% endfor %}
 {% for callback in plan.interfaces if callback.callback %}
 {% include "native/callback.hpp.jinja" %}
@@ -700,7 +731,13 @@ inline ::std::shared_ptr<{{ interface.cpp_name }}> {{ interface.cpp_name }}::cas
 }
 
 {% endif %}
-{% if not interface.has_async %}
+{% if interface.has_async %}
+{% set root = (interface.ancestors or [interface])[-1] %}
+inline ::polyglue::abi::Token {{ interface.cpp_name }}::{{ provider_role(interface) }}::polyglueBind(::polyglue::detail::ProviderScope& providers, const ::std::shared_ptr<{{ interface_name(root) }}{% if root.has_async %}::{{ provider_role(root) }}{% endif %}>& self) const {
+    return detail::Bridge<{{ interface.c_name }}_table>::bind(providers, {% if interface.ancestors %}::std::static_pointer_cast<{{ provider_role(interface) }}>(self){% else %}self{% endif %});
+}
+
+{% else %}
 inline ::polyglue::abi::Token {{ interface.cpp_name }}::polyglueBind(::polyglue::detail::ProviderScope& providers, const ::std::shared_ptr<{{ interface_name((interface.ancestors or [interface])[-1]) }}>& self) const {
     return detail::Bridge<{{ interface.c_name }}_table>::bind(providers, {% if interface.ancestors %}::std::static_pointer_cast<{{ interface.cpp_name }}>(self){% else %}self{% endif %});
 }
@@ -736,11 +773,10 @@ struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
         }
 
         ::polyglue::abi::Token owner{};
-{% if not interface.has_async %}
 
         // The slot binds the value as a call does: a proxy keeps its provider, and an implementation of a derived interface binds with its own table.
         ProviderScope providers(scope);
-        const auto bound = ::{{ plan.namespace }}::detail::Bridge<{{ interface.c_name }}_table>::toOwner(providers, implementation);
+        const auto bound = ::{{ plan.namespace }}::detail::Bridge<{{ interface.c_name }}_table>::{{ "provide" if interface.has_async else "toOwner" }}(providers, implementation);
         const auto retained = static_cast<::polyglue::Status>(polyglue_provider_retain(bound, &owner));
 
         if (retained != ::polyglue::Status::Ok) {
@@ -748,18 +784,6 @@ struct ServiceTraits<::{{ plan.namespace }}::{{ interface.cpp_name }}> {
         }
 
         return owner;
-{% else %}
-
-        auto holder = ::std::make_unique<::{{ plan.namespace }}::detail::polyglue_holder_{{ interface.c_name }}>(scope, implementation);
-        const auto status = static_cast<::polyglue::Status>({{ interface.c_name }}_bind(scope, &::{{ plan.namespace }}::detail::Bridge<{{ interface.c_name }}_table>::table(), holder.get(), ::{{ plan.namespace }}::detail::polyglue_destroy_{{ interface.c_name }}, &owner));
-
-        if (status != ::polyglue::Status::Ok) {
-            throw RuntimeError(status);
-        }
-
-        (void)holder.release();
-        return owner;
-{% endif %}
     }
 
     static ::std::shared_ptr<::{{ plan.namespace }}::{{ interface.cpp_name }}> reference(::polyglue::abi::Token owner) { return ::std::make_shared<::{{ plan.namespace }}::detail::{{ interface.cpp_name }}Proxy>(owner); }

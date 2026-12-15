@@ -390,7 +390,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
     for identity in order:
         declaration, unsealed = pending[identity]
-        interface = seal_interface(unsealed, identity, graph, sealed, declaration.span, symbols)
+        interface = seal_interface(unsealed, identity, graph, sealed, declaration.span, symbols, target)
         sealed[identity] = interface
         interfaces.append(interface)
         interface_identities.add(identity)
@@ -897,7 +897,7 @@ def statics_interface(interface: NativeInterface, identity: tuple[str, ...], gra
     return NativeInterface(c_interface, cpp_name, operations, b"", any(operation.async_prefix for operation in operations), implementations=interface.implementations, statics_of=interface.cpp_name)
 
 
-def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph, sealed: Mapping[tuple[str, ...], NativeInterface], span: SourceSpan, symbols: dict[str, SourceSpan | None]) -> NativeInterface:
+def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph: ContractGraph, sealed: Mapping[tuple[str, ...], NativeInterface], span: SourceSpan, symbols: dict[str, SourceSpan | None], target: str) -> NativeInterface:
     contract = graph.fingerprint(identity).abi
     operations = tuple(replace(operation, async_contract=async_contract(contract, ordinal)) if operation.async_prefix else operation for ordinal, operation in enumerate(interface.operations))
     ancestors: tuple[NativeInterface, ...] = ()
@@ -906,8 +906,11 @@ def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph:
         parent = sealed[interface.base]
         ancestors = (parent, *parent.ancestors)
 
-    if ancestors and (interface.has_async or any(ancestor.has_async for ancestor in ancestors)):
-        raise unsupported("Inheritance of interfaces with async operations is not implemented", span)
+    # An interface that inherits an async operation is async itself, so every target gives it the provider shape of an async interface.
+    has_async = interface.has_async or any(ancestor.has_async for ancestor in ancestors)
+
+    if ancestors and has_async and target not in REFERENCE_TARGETS:
+        raise unsupported(f"Inheritance of interfaces with async operations is not implemented for the {target} target", span)
 
     inherited = [operation for ancestor in ancestors for operation in ancestor.operations]
 
@@ -917,7 +920,7 @@ def seal_interface(interface: NativeInterface, identity: tuple[str, ...], graph:
     for operation in inherited:
         reserve(f"{interface.c_name}_{operation.function}", symbols, span)
 
-    return replace(interface, operations=operations, contract=contract, ancestors=ancestors, identity=".".join(identity))
+    return replace(interface, operations=operations, contract=contract, has_async=has_async, ancestors=ancestors, identity=".".join(identity))
 
 
 # The owned form of a C value type, which owns the bytes, lists and references its views borrow.

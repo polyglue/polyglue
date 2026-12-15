@@ -511,6 +511,53 @@ polyglue::ServiceRegistry::set<app::domain::Clock>(std::make_shared<CppStopwatch
 auto stopwatch = repository::Stopwatch::cast(polyglue::ServiceRegistry::get<app::domain::Clock>());
 ```
 
+#### Inherit an Interface with Async Operations
+
+An interface that inherits an async operation is async too. Its `Provider` extends the `Provider` of an async base, or the class of a synchronous base, so one provider answers every inherited operation.
+
+📄 **IDL · Describe a Foreman Who Is Also a Worker**
+
+```idl
+interface Worker {
+    async run(n: int32): int32;
+}
+
+interface Foreman : Worker {
+    async plan(days: int32): string;
+    crewSize(): int32;
+}
+```
+
+🟦 **C++ · Provide a Foreman**
+
+```cpp
+class CppForeman final : public app::crew::Foreman::Provider {
+   public:
+    void run(int32_t n, polyglue::Completion<int32_t> completion) override {
+        (void)completion.complete(n * 3);
+    }
+
+    void plan(int32_t days, polyglue::Completion<std::string> completion) override {
+        (void)completion.complete(std::to_string(days) + " days");
+    }
+
+    int32_t crewSize() override {
+        return 6;
+    }
+};
+```
+
+🟦 **C++ · Run a Foreman as a Worker and Cast It Back**
+
+```cpp
+auto foreman = app::crew::Foreman::wrap(std::make_shared<CppForeman>());
+std::shared_ptr<app::crew::Worker> worker = foreman;
+int32_t done = worker->run(4).get();
+auto again = app::crew::Foreman::cast(worker);
+```
+
+A provider stored in the slot of a base binds as its most derived interface, so `Foreman::cast(polyglue::ServiceRegistry::get<app::crew::Worker>())` finds a stored `CppForeman`. [crew-cpp.cpp](../../examples/native-async-interfaces/crew-cpp.cpp) checks a foreman and a night shift whose base is synchronous.
+
 ### Overloads
 
 📄 **IDL · Describe a Log That Writes Numbers or Words**
@@ -649,7 +696,7 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
-- Inheriting an interface with async operations, and an operation that overloads an inherited one
+- An operation that overloads an inherited one
 
 ## Next steps
 

@@ -2,11 +2,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <polyglue/service-registry.hpp>
 #include <utility>
 
+#include "cpp-foreman.hpp"
+#include "cpp-night-shift.hpp"
 #include "crew.hpp"
-
-#include <polyglue/service-registry.hpp>
 
 #define CHECK(condition)                                                                 \
     do {                                                                                 \
@@ -18,6 +19,9 @@
 
 using app::crew::Boss;
 using app::crew::Crew;
+using app::crew::Foreman;
+using app::crew::NightShift;
+using app::crew::Shift;
 using app::crew::Worker;
 using polyglue::Completion;
 
@@ -84,9 +88,35 @@ class CrewChecks {
 
         verifyRejections();
         polyglue::ServiceRegistry::clear<Boss>();
+        verifyInheritance();
     }
 
    private:
+    // A derived interface reaches the async operations it inherits through the base view of its provider, and a provider stored as a base binds as its most derived interface.
+    static void verifyInheritance() {
+        const auto foreman = Foreman::wrap(std::make_shared<CppForeman>());
+        CHECK(foreman->run(2).get() == 6 && foreman->plan(3).get() == "3 days" && foreman->crewSize() == 6);
+
+        const std::shared_ptr<Worker> worker = foreman;
+        CHECK(worker->run(4).get() == 12 && Foreman::cast(worker) == foreman);
+        CHECK(Foreman::cast(Worker::wrap(std::make_shared<CountingWorker>())) == nullptr);
+
+        polyglue::ServiceRegistry::set<Worker>(std::make_shared<CppForeman>());
+        const auto stored = Foreman::cast(polyglue::ServiceRegistry::get<Worker>());
+        CHECK(stored && stored->plan(1).get() == "1 days" && stored->run(1).get() == 3);
+        polyglue::ServiceRegistry::clear<Worker>();
+
+        // An async interface may inherit a synchronous one, and a night shift stored in the shift slot still casts down.
+        const auto nightShift = NightShift::wrap(std::make_shared<CppNightShift>());
+        CHECK(nightShift->hours() == 8 && nightShift->clockIn().get() == "22:00");
+
+        polyglue::ServiceRegistry::set<Shift>(std::make_shared<CppNightShift>());
+        const auto shift = polyglue::ServiceRegistry::get<Shift>();
+        const auto storedShift = NightShift::cast(shift);
+        CHECK(shift->hours() == 8 && storedShift && storedShift->clockIn().get() == "22:00");
+        polyglue::ServiceRegistry::clear<Shift>();
+    }
+
     static void verifyRejections() {
         try {
             (void)Worker::wrap(nullptr);

@@ -14,3 +14,19 @@ interface Boss {
     crew(worker: Worker): Crew;
     async promote(worker: Worker): Worker;
 }
+
+/// A worker who also plans the crew's days, inheriting every worker operation.
+interface Foreman : Worker {
+    async plan(days: int32): string;
+    crewSize(): int32;
+}
+
+/// A shift on the site, answered at once.
+interface Shift {
+    hours(): int32;
+}
+
+/// A night shift whose clock-in takes time, inheriting the synchronous shift.
+interface NightShift : Shift {
+    async clockIn(): string;
+}

@@ -1,5 +1,8 @@
 {% set owner_class = static_owner | default("") %}
-extern "C" {% if not owner_class %}inline {% endif %}polyglue_status POLYGLUE_CALL polyglue_bridge_{{ operation.function }}(void*{% if not owner_class %} cookie{% endif %}, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
+{# An operation a derived interface inherits gets its own entry, which reads the derived provider's holder and reports the operation under the interface that declares it. #}
+{% set entry_name = bridge_name | default("polyglue_bridge_" ~ operation.function) %}
+{% set declarer = declaring | default(interface) %}
+extern "C" {% if not owner_class %}inline {% endif %}polyglue_status POLYGLUE_CALL {{ entry_name }}(void*{% if not owner_class %} cookie{% endif %}, polyglue_token completion, polyglue_token execution{% for arg in operation.arguments %}, {{ arg.type.c_name | cpp_abi }} arg{{ loop.index }}{% endfor %}) noexcept {
 {% if not owner_class %}
     auto& provider = *static_cast<polyglue_holder_{{ interface.c_name }}*>(cookie)->provider;
 {% endif %}
@@ -19,7 +22,7 @@ extern "C" {% if not owner_class %}inline {% endif %}polyglue_status POLYGLUE_CA
 {% endif %}
             return {{ operation.async_prefix }}_complete(ticket, {{ to_c(operation.result, "*value") }});
         } catch (...) {
-            failure = ::polyglue::detail::ErrorDetailsAbi::fail(&details, "{{ interface.identity }}.{{ operation.logical_name }}", ::std::current_exception());
+            failure = ::polyglue::detail::ErrorDetailsAbi::fail(&details, "{{ declarer.identity }}.{{ operation.logical_name }}", ::std::current_exception());
         }
 
         const auto status = details != nullptr ? {{ operation.async_prefix }}_fail_details(ticket, details) : {{ operation.async_prefix }}_fail(ticket, failure);
@@ -28,7 +31,7 @@ extern "C" {% if not owner_class %}inline {% endif %}polyglue_status POLYGLUE_CA
         return {{ operation.async_prefix }}_complete(ticket{% if operation.result.c_name != "void" %}, {{ to_c(operation.result, "*value") }}{% endif %});
 {% endif %}
     };
-    auto completionOwner = ::polyglue::detail::AsyncAbi::completion<{{ qualified(operation.result) }}>(completion, execution, submit, {{ operation.async_prefix }}_fail, {{ operation.async_prefix }}_fail_details, "{{ interface.identity }}.{{ operation.logical_name }}");
+    auto completionOwner = ::polyglue::detail::AsyncAbi::completion<{{ qualified(operation.result) }}>(completion, execution, submit, {{ operation.async_prefix }}_fail, {{ operation.async_prefix }}_fail_details, "{{ declarer.identity }}.{{ operation.logical_name }}");
 
     try {
 {% for arg in operation.arguments %}
