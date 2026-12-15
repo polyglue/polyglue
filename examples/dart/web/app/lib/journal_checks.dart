@@ -46,6 +46,17 @@ final class DartClock implements Clock {
 
     return rings;
   }
+
+  @override
+  Stream<BigInt> ticks(int count) async* {
+    if (count < 0) {
+      throw const PolyGlueError(PolyGlueStatus.invalidArgument);
+    }
+
+    for (var tick = 1; tick <= count; tick += 1) {
+      yield BigInt.from(tick);
+    }
+  }
 }
 
 /// The checks use only the public API, so the same library compiles for native and Web. JavaScript set the clock before Dart starts.

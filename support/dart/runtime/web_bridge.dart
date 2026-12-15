@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -138,6 +139,14 @@ final class WebBridge {
         await _calls.callMethod<JSPromise<JSAny?>>('close'.toJS, iterator).toDart;
       }
     }
+  }
+
+  /// Offers the stream a Dart implementation returns as a JavaScript AsyncIterable. Each step waits for one item, so the Dart stream pauses with its native reader, an early end cancels it, and a failure ends the native stream with its PolyGlue status.
+  JSObject iterable<T>(Stream<T> stream, JSAny? Function(T item) convert) {
+    final iterator = StreamIterator(stream);
+    JSPromise<JSAny?> pull() => serve(iterator.moveNext, (bool more) => <JSAny?>[more.toJS, more ? convert(iterator.current) : null].toJS);
+    JSPromise<JSAny?> stop() => serve(iterator.cancel, (_) => null);
+    return _calls.callMethod<JSObject>('iterable'.toJS, pull.toJS, stop.toJS);
   }
 
   /// Runs an async operation of a Dart implementation for the JavaScript bridge. The promise resolves with the converted result, or rejects with the PolyGlue failure, and any other error fails as providerFailed.

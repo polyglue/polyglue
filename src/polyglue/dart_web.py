@@ -35,11 +35,6 @@ class DartWebProfile:
             if not self.scalar(constant.type):
                 self.reject("constants that are not scalars or text")
 
-        for interface in plan.interfaces:
-            # Dart Web reads the streams native code returns, and a Dart implementation cannot produce one yet.
-            if interface.implementable_in("dart") and any(operation.result.stream_element is not None for operation in interface.operations):
-                self.reject("streams that a Dart implementation returns")
-
     # The element of a list, which crosses as a JavaScript array, or of a scalar array, which crosses as a typed array.
     @staticmethod
     def element(native_type: NativeType) -> NativeType | None:
@@ -212,6 +207,11 @@ class DartWebProfile:
 
         if native_type.temporal == "timestamp":
             return f"bridge.bigint({value}.microsecondsSinceEpoch)"
+
+        # A Dart implementation returns a stream as the JavaScript AsyncIterable the bundle reads.
+        if native_type.stream_element is not None:
+            item = f"item{depth + 1}"
+            return f"bridge.iterable({value}, ({item}) => {self.to_js(native_type.stream_element, item, depth + 1)})"
 
         # A buffer crosses as the JavaScript PolyGlueData it wraps, so the bytes are never copied.
         if native_type.buffer:

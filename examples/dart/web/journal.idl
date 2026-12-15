@@ -75,6 +75,8 @@ interface Clock +cpp +dart +js {
     checksum(photo: DataView): uint32;
     /// Rings a bell up to a number of times, until the bell answers false, and answers how often it rang.
     chime(times: int32, bell: Bell): int32;
+    /// Streams the ticks from one to a count, or fails for a negative count.
+    ticks(count: int32): Stream<int64>;
 }
 
 /// A journal implemented in C++ and created directly from Dart and JavaScript.

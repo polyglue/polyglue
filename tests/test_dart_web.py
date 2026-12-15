@@ -9,7 +9,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
 # Declarations Dart Web does not carry yet, with the name its diagnostic uses.
-REJECTED = [("const Sizes: list<int32> = [1, 2];\n", "constants that are not scalars or text"), ("interface Feed +dart { items(): Stream<int32>; }\n", "streams that a Dart implementation returns")]
+REJECTED = [("const Sizes: list<int32> = [1, 2];\n", "constants that are not scalars or text")]
 
 
 def project(path: Path, source: str, settings: str = "{package: demo_web, web: true}", extra: str = "") -> Path:
@@ -220,6 +220,15 @@ def test_web_streams_read_the_async_iterable_a_call_returns(tmp_path):
 
     assert "return bridge.stream(result, (item1) => polyglueWebReadItem(bridge, item1 as JSObject));" in shelf
     assert "return bridge.stream(result, (item1) => bridge.dartBigInt(item1));" in shelf
+
+
+def test_web_implementations_offer_streams_as_async_iterables(tmp_path):
+    source = "interface Feed +dart { items(): Stream<int64>; async later(): Stream<string>; }\n"
+    Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
+    feed = (tmp_path / "dart/dart/lib/src/web/demo_feed.dart").read_text(encoding="utf-8")
+
+    assert "bridge.iterable(result, (item1) => bridge.bigint(item1))" in feed
+    assert "bridge.serve(() => value.later(), (result) => bridge.iterable(result, (item1) => item1.toJS))" in feed
 
 
 def test_web_results_cross_as_ok_objects(tmp_path):

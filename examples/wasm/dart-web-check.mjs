@@ -63,7 +63,7 @@ try {
     await page.evaluate(async (generatedFile) => {
         const module = await import(`/app/${generatedFile}`);
         await module.PolyGlue.load();
-        module.ServiceRegistry.set(module.Clock, { now: () => 2n ** 62n + 7n, tick: async (steps) => 2n ** 62n + 7n + BigInt(steps), checksum: (photo) => photo.size, chime: () => 0 });
+        module.ServiceRegistry.set(module.Clock, { now: () => 2n ** 62n + 7n, tick: async (steps) => 2n ** 62n + 7n + BigInt(steps), checksum: (photo) => photo.size, chime: () => 0, ticks: async function* () {} });
         const script = document.createElement("script");
         script.src = "/app/main.dart.js";
         document.body.append(script);
@@ -79,7 +79,7 @@ try {
         throw new Error(`JavaScript read ${now} from the clock Dart set`);
     }
 
-    const [ticked, refused, checksum, chimed] = await page.evaluate(async (generatedFile) => {
+    const [ticked, refused, checksum, chimed, streamed] = await page.evaluate(async (generatedFile) => {
         const module = await import(`/app/${generatedFile}`);
         const clock = module.ServiceRegistry.get(module.Clock);
         const answer = await clock.tick(3);
@@ -90,7 +90,32 @@ try {
             rings.push(ring);
             return ring < 2;
         });
-        return [answer.toString(), failure, clock.checksum(photo), `${chimed}:${rings.join(",")}`];
+        const ticks = [];
+
+        for await (const tick of clock.ticks(3)) {
+            ticks.push(tick);
+        }
+
+        for await (const tick of clock.ticks(1000)) {
+            ticks.push(tick);
+
+            if (tick === 2n) {
+                break;
+            }
+        }
+
+        const refusedTicks = await (async () => {
+            try {
+                for await (const tick of clock.ticks(-1)) {
+                    ticks.push(tick);
+                }
+
+                return "ended";
+            } catch (error) {
+                return error instanceof module.PolyGlueError ? error.status : String(error);
+            }
+        })();
+        return [answer.toString(), failure, clock.checksum(photo), `${chimed}:${rings.join(",")}`, `${ticks.join(",")}:${refusedTicks}`];
     }, generatedFile);
 
     if (ticked !== "-9223372036854775804" || refused !== "invalidArgument") {
@@ -103,6 +128,10 @@ try {
 
     if (chimed !== "2:0,1,2") {
         throw new Error(`The Dart clock rang ${chimed} through the JavaScript function`);
+    }
+
+    if (streamed !== "1,2,3,1,2:invalidArgument") {
+        throw new Error(`JavaScript read ${streamed} from the streams of the Dart clock`);
     }
 
     console.log(`Dart Web and JavaScript share one WASM instance in Chromium ${browser.version()}`);

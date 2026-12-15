@@ -3,7 +3,7 @@ import { declareCreator } from "./polyglue.mjs";
 
 // Dart Web reaches the generated JavaScript module only through these calls. Each settles a failure into a plain result, so Dart never has to catch a JavaScript exception, whose shape differs between the Dart compilers.
 export function dartWebHost(module) {
-    const calls = Object.freeze({ call, invoke, property, callAsync, construct, bigint, text, bigints, texts, set, map, items, iterate, next, close, fail, rejection, declareCreator: declareDartCreator });
+    const calls = Object.freeze({ call, invoke, property, callAsync, construct, bigint, text, bigints, texts, set, map, items, iterate, next, close, iterable, fail, rejection, declareCreator: declareDartCreator });
     return Object.freeze({ module, calls });
 }
 
@@ -94,7 +94,6 @@ function items(values) {
     return Array.from(values);
 }
 
-// A Dart implementation reports its failure through this call, so the JavaScript bridge sees a PolyGlueError that keeps its status and details.
 function iterate(iterable) {
     return iterable[Symbol.asyncIterator]();
 }
@@ -113,7 +112,23 @@ async function close(iterator) {
     await iterator.return();
 }
 
-// The failure of a Dart implementation, which a synchronous call throws and an async operation rejects with.
+// A Dart stream offered as an AsyncIterable. Each step pulls one item from Dart, and an early end cancels the Dart subscription.
+function iterable(pull, stop) {
+    const iterator = {
+        next: async () => {
+            const [more, value] = await pull();
+            return more ? { done: false, value } : { done: true, value: undefined };
+        },
+        return: async () => {
+            await stop();
+            return { done: true, value: undefined };
+        },
+        [Symbol.asyncIterator]: () => iterator,
+    };
+    return iterator;
+}
+
+// The failure of a Dart implementation, which a synchronous call throws and an async operation rejects with. A Dart implementation reports its failure through it, so the JavaScript bridge sees a PolyGlueError that keeps its status and details.
 function rejection(status, operation, phase, message) {
     return new PolyGlueError(status, operation === null ? null : { operation, phase, message });
 }
