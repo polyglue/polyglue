@@ -168,6 +168,7 @@ async function verifyStreams(api, keeper) {
     check(threw, "A stream admits one subscription");
     let returned = false;
     let entries = 0;
+    const streamed = [api.PolyGlueData.copyOf(new Uint8Array([1, 2])), api.PolyGlueData.copyOf(new Uint8Array([3, 4, 5]))];
     const feed = {
         async *values() {
             try {
@@ -192,6 +193,11 @@ async function verifyStreams(api, keeper) {
         async *photos() {
             yield api.PolyGlueData.copyOf(new Uint8Array([7, 8]));
             yield api.PolyGlueData.allocate(3);
+        },
+        async *proofs() {
+            for (const [index, photo] of streamed.entries()) {
+                yield new api.Proof(photo, `proof ${index}`);
+            }
         },
         async *dogs() {
             for (const name of ["Bo", "Max"]) {
@@ -245,6 +251,18 @@ async function verifyStreams(api, keeper) {
     }
 
     check(photos.map((photo) => photo.toBytes().join("+")).join(",") === "7+8,0+0+0", "A JavaScript stream of shared buffers reaches C++ and comes back, and each buffer stays readable after its item was read");
+    const proofs = [];
+
+    for await (const proof of keeper.relayProofs(feed)) {
+        proofs.push(proof);
+    }
+
+    check(proofs.map((proof) => `${proof.caption}:${proof.photo.toBytes().join("+")}`).join(",") === "proof 0:1+2,proof 1:3+4+5", "A JavaScript stream of DataRef values inside records reaches C++ and comes back");
+
+    // A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
+    proofs.forEach((proof) => proof.photo.release());
+    streamed.forEach((photo) => photo.write(new Uint8Array([9, 9])));
+    check(streamed.every((photo) => photo.toBytes()[0] === 9), "The glue keeps no owner of a DataRef a JavaScript stream sends inside a record");
     check(keeper.check(feed) === 1 && entries === 1, "A JavaScript feed sees an open token as an open signal, and a cancelled token stops the call before it reaches JavaScript");
 }
 

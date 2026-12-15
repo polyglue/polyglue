@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:kennel/kennel.dart';
 
@@ -75,6 +76,8 @@ Future<void> main() async {
     check(tags.length == 2 && tags[0].name() == 'tag 0' && tags[1].name() == 'tag 1', 'A stream of interface references keeps each C++ object');
     final photos = await kennel.photos(3).toList().timeout(const Duration(seconds: 10));
     check(photos.length == 3 && photos[2].size == 3 && photos[2].toBytes()[0] == 2, 'A stream of DataRef items shares each buffer');
+    final frames = await kennel.frames(2).toList().timeout(const Duration(seconds: 10));
+    check(frames.length == 2 && frames[1].label == 'print 1' && frames[1].photo.toBytes()[0] == 1, 'Dart reads DataRef values inside the stream items of a C++ stream');
 
     kennel.release();
 
@@ -91,6 +94,14 @@ Future<void> main() async {
     check(badges.length == 2 && badges[1].name() == 'badge 1', 'An async operation returns a stream of interface references that Dart keeps');
     check(await trainer.tagged(walker).timeout(const Duration(seconds: 10)) == 'tag 0,tag 1', 'C++ reads references to its own tags from a Dart stream');
     check(await trainer.photographed(walker).timeout(const Duration(seconds: 10)) == BigInt.from(2730), 'C++ reads the buffers a Dart stream shares');
+    check(await trainer.framed(walker).timeout(const Duration(seconds: 10)) == '[frame 0:12][frame 1:345]', 'C++ reads DataRef values inside the stream items of a Dart stream');
+
+    // A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
+    for (final photo in walker.streamedPhotos) {
+      photo.write(Uint8List.fromList([7, 7]));
+    }
+
+    check(walker.streamedPhotos.length == 2 && walker.streamedPhotos.every((photo) => photo.toBytes()[0] == 7), 'The glue keeps no owner of a DataRef a Dart stream sends inside a record');
     ServiceRegistry.set<Pacer>(DartPacer());
     check(await trainer.paced().timeout(const Duration(seconds: 10)) == BigInt.from(1234), 'C++ reads a stream a Dart async operation returns');
     await settle(() => walker.endlessStopped);

@@ -452,9 +452,30 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ stream.str
     const std::array<std::uint32_t, 2> kind{event.kind, static_cast<std::uint32_t>(event.status)};
     std::memcpy(reinterpret_cast<void*>(static_cast<std::uintptr_t>(header)), kind.data(), sizeof(kind));
 
+{% set nested = element.captures_tokens and not element.interface and not element.data_ref %}
     if (event.kind == ::polyglue::abi::streamItem) {
         std::array<std::uint64_t, {{ width }}> output{};
+{% if nested %}
+        // The event lends the references and DataRef owners its item holds, so an owned copy in the process runtime retains them, and its writer retains them again for JavaScript, which adopts them.
+        {{ element.owned_name | cpp_abi }} item{};
+        const std::unique_ptr<{{ element.owned_name | cpp_abi }}, decltype(&{{ element.owned_name }}_clear)> ownedItem(&item, {{ element.owned_name }}_clear);
+        ::polyglue::abi::Token scope{};
+        const auto opened = static_cast<::polyglue::Status>(polyglue_runtime_context(&scope));
+
+        if (opened != ::polyglue::Status::Ok) {
+            return opened;
+        }
+
+        const auto copied = static_cast<::polyglue::Status>(polyglue_private_copy_{{ element.owned_name }}(scope, event.value, &item));
+
+        if (copied != ::polyglue::Status::Ok) {
+            return copied;
+        }
+
+{{ write_value(element, "item", "output.data()", 0, "outputValues", owned=true, jni=false) | trim | indent(8, first=true) }}
+{% else %}
 {{ write_value(element, "event.value", "output.data()", 0, "outputValues", jni=false, retain=element.interface or element.data_ref) | trim | indent(8, first=true) }}
+{% endif %}
 {% if slots %}
 
         // JavaScript reads the values after this call returns and the event is cleared, so the text and bytes the event lends are copied first.

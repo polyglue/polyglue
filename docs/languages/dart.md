@@ -1114,6 +1114,40 @@ final tags = await kennel.tags(2).toList();
 print(tags.map((tag) => tag.name()).join(', '));
 ```
 
+An item can also hold interfaces and `PolyGlueData` buffers inside a record, an optional, a list, a map, a `Result` or a variant, in both directions. Each item holds its own references.
+
+📄 **IDL · Stream Frames in Both Directions**
+
+```idl
+record Frame {
+    label: string;
+    photo: DataRef;
+}
+
+interface Walker +dart {
+    frames(): Stream<Frame>;
+}
+
+interface Kennel +cpp {
+    frames(count: int32): Stream<Frame>;
+}
+```
+
+🎯 **Dart · Stream New Frames to C++**
+
+```dart
+@override
+Stream<Frame> frames() async* {
+  yield Frame('frame 0', PolyGlueData.copyOf(Uint8List.fromList([1, 2])));
+}
+```
+
+🎯 **Dart · Read the Frames C++ Streams**
+
+```dart
+final frames = await kennel.frames(2).toList();
+```
+
 This comes from [streams_check.dart](../../examples/dart/streams/streams_check.dart).
 
 A Dart implementation returns any Dart `Stream<T>`, such as an `async*` function. PolyGlue listens to it on the isolate and pauses it after each item until the reader asks for more. When the reader cancels, PolyGlue cancels the subscription, so the `finally` block of an `async*` function runs. A stream that fails with a `PolyGlueError` ends with its status, and any other error ends it with `providerFailed`.
@@ -1622,7 +1656,6 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 - Retained and one-shot callbacks received by a Dart implementation.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
-- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant.
 
 ## Next steps
 

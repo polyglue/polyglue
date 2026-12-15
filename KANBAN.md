@@ -5989,6 +5989,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: Dart Native passes lists of interface references, lists of records that hold them and maps whose values hold them, directly and inside records, in both directions. The `studio` example passes a kit of C++ brushes to C++ and back and through a Dart packer that returns some twice, and C++ calls Dart painters it receives in a list and a map.
 - **Progress:** 2026-12-14: A Dart implementation that returns a proxy now retains a new owner, so returning the same C++ reference more than once no longer fails with `StaleHandle`, and the Dart object keeps using it. The `studio` example proves it with a caddy that returns one C++ brush three times.
 - **Progress:** 2026-12-15: Dart Native async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Lab.mount` and `Darkroom.album` in `examples/dart/buffers`.
+- **Progress:** 2026-12-15: Dart Native stream items hold interface references and `DataRef` values inside records, optionals, lists, maps, results and variants in both directions, checked by `Walker.frames` and `Kennel.frames` in `examples/dart/streams`, whose producer proves by a write that no owner stays behind.
 
 #### Description
 
@@ -6031,6 +6032,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-14: JS/TS passes lists of interface references as arguments and results and inside records, optionals and results in both directions. A JavaScript implementation that returns a proxy now retains a new owner, so returning the same proxy twice no longer fails.
 - **Progress:** 2026-12-14: JavaScript and TypeScript passes and receives references to an interface with async operations that it implements, as direct arguments and results. The WASM `tasks` example passes a JavaScript courier to C++, which awaits it and returns it.
 - **Progress:** 2026-12-15: JavaScript async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Lab.mount` and `PostOffice.album` in `examples/wasm/tasks`.
+- **Progress:** 2026-12-15: JavaScript stream items hold interface references and `DataRef` values inside records, optionals, lists, maps, results and variants in both directions, checked by `Feed.proofs` relayed through `Keeper.relayProofs` in `examples/wasm/advanced`, whose producer proves by a write that no owner stays behind.
 
 #### Description
 

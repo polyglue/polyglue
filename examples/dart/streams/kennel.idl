@@ -6,6 +6,12 @@ record Walk {
     rating: optional<int32>;
 }
 
+/// A labeled photo, so stream items hold DataRef values inside a record.
+record Frame {
+    label: string;
+    photo: DataRef;
+}
+
 /// A tag a dog wears, implemented in C++ and streamed to Dart as a reference.
 interface Tag +cpp {
     name(): string;
@@ -21,6 +27,8 @@ interface Kennel +cpp {
     closures(): Stream<int32>;
     tags(count: int32): Stream<Tag>;
     photos(count: int32): Stream<DataRef>;
+    /// Streams frames whose photos the producer releases after each send, so each item holds its own photo.
+    frames(count: int32): Stream<Frame>;
 }
 
 /// Dart implements the walker, and C++ reads the streams it returns one item at a time.
@@ -31,6 +39,7 @@ interface Walker +dart {
     endless(): Stream<int64>;
     tags(): Stream<Tag>;
     photos(): Stream<DataRef>;
+    frames(): Stream<Frame>;
 }
 
 /// Dart implements the pacer in a service slot, and its async operation returns a stream.
@@ -50,4 +59,5 @@ interface Trainer +cpp {
     async paced(): int64;
     async tagged(walker: Walker): string;
     async photographed(walker: Walker): int64;
+    async framed(walker: Walker): string;
 }

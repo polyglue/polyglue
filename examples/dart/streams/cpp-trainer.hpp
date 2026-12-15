@@ -155,6 +155,26 @@ class CppTrainer final : public Trainer::Provider {
         });
     }
 
+    // Names the labels and bytes of the frames a Dart stream sends, read on a worker thread.
+    void framed(std::shared_ptr<Walker> walker, polyglue::Completion<std::string> completion) override {
+        workers.emplace_back([frames = walker->frames(), completion = std::move(completion)]() mutable {
+            auto subscription = frames.subscribe();
+            std::string framed;
+
+            while (const auto frame = subscription.next()) {
+                framed += "[" + frame->label + ":";
+
+                for (const auto byte : frame->photo.bytes()) {
+                    framed += std::to_string(byte);
+                }
+
+                framed += "]";
+            }
+
+            (void)completion.complete(framed);
+        });
+    }
+
     // Reads three items of an endless Dart stream and cancels, so Dart cancels its own subscription.
     void stopEarly(std::shared_ptr<Walker> walker, polyglue::Completion<int64_t> completion) override {
         workers.emplace_back([items = walker->endless(), completion = std::move(completion)]() mutable {

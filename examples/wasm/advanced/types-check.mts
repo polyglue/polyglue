@@ -1,4 +1,4 @@
-import { Animal, Darkroom, Dog, Keeper, PageInt64, PageTag, PolyGlue, PolyGlueData, Tag, TagPage, Timer } from "./bundle/advanced.mjs";
+import { Animal, Darkroom, Dog, Keeper, PageInt64, PageTag, PolyGlue, PolyGlueData, Proof, Tag, TagPage, Timer } from "./bundle/advanced.mjs";
 import type { Feed, PolyGlueAsyncCall, Resident } from "./bundle/advanced.mjs";
 
 // Inheritance, generic records, AbortSignal parameters and AsyncIterable streams keep their TypeScript types.
@@ -18,7 +18,7 @@ export async function check(): Promise<bigint> {
     const lingering: PolyGlueAsyncCall<number> = Timer.shared().startLinger(1);
     const alarmCall: Promise<string> = Timer.startAlarm("tea", 4).promise;
     const stream: AsyncIterable<bigint> = keeper.count(3n);
-    const feed: Feed = { values: async function* () { yield 1n; }, names: async function* () { yield "rex"; }, labels: async function* () { yield new Tag("a", 1); }, pages: async function* () { yield new TagPage([], 0n); }, dogs: async function* () { yield local; }, photos: async function* () { yield PolyGlueData.allocate(1); }, aborted: (signal: AbortSignal) => signal.aborted };
+    const feed: Feed = { values: async function* () { yield 1n; }, names: async function* () { yield "rex"; }, labels: async function* () { yield new Tag("a", 1); }, pages: async function* () { yield new TagPage([], 0n); }, dogs: async function* () { yield local; }, photos: async function* () { yield PolyGlueData.allocate(1); }, proofs: async function* () { yield new Proof(PolyGlueData.allocate(1), "dawn"); }, aborted: (signal: AbortSignal) => signal.aborted };
     const names: AsyncIterable<string> = keeper.relayNames(feed);
     const photo: PolyGlueData = PolyGlueData.copyOf(new Uint8Array([1, 2]));
     const checksum: number = Darkroom.create().checksum(photo);

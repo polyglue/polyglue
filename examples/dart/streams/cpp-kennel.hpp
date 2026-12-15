@@ -23,6 +23,7 @@ class CppKennel final : public Kennel {
     using Closures = decltype(std::declval<Kennel&>().closures());
     using Tags = decltype(std::declval<Kennel&>().tags(0));
     using Photos = decltype(std::declval<Kennel&>().photos(0));
+    using Frames = decltype(std::declval<Kennel&>().frames(0));
 
     CppKennel() = default;
     CppKennel(const CppKennel&) = delete;
@@ -88,6 +89,25 @@ class CppKennel final : public Kennel {
         workers.emplace_back([count, producer = std::move(producer)]() mutable {
             for (int32_t index = 0; index < count; ++index) {
                 if (producer.send(std::make_shared<CppTag>("tag " + std::to_string(index))) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    // Each frame holds a photo the worker releases after sending it.
+    Frames frames(int32_t count) override {
+        auto [producer, source] = Frames::create(2);
+
+        workers.emplace_back([count, producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < count; ++index) {
+                const std::vector<std::uint8_t> bytes{static_cast<std::uint8_t>(index), 9};
+
+                if (producer.send(Frame{"print " + std::to_string(index), polyglue::DataRef::copy(bytes)}) != polyglue::Status::Ok) {
                     return;
                 }
             }

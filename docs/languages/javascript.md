@@ -1008,6 +1008,34 @@ for await (const value of keeper.count(40n)) {
 }
 ```
 
+An item can also hold interfaces and `PolyGlueData` buffers inside a record, an optional, a list, a map, a `Result` or a variant, in both directions. Each item holds its own references.
+
+📄 **IDL · Stream Proofs Through C++**
+
+```idl
+interface Feed +js {
+    proofs(): Stream<Proof>;
+}
+
+interface Keeper +cpp {
+    relayProofs(feed: Feed): Stream<Proof>;
+}
+```
+
+🟨 **JavaScript · Stream Proofs and Read Them Back**
+
+```js
+const feed = {
+    async *proofs() {
+        yield new Proof(PolyGlueData.copyOf(new Uint8Array([1, 2])), "proof 0");
+    },
+};
+
+for await (const proof of keeper.relayProofs(feed)) {
+    console.log(proof.caption, proof.photo.toBytes());
+}
+```
+
 ### Buffers
 
 `DataView`, `MutableDataView` and `DataRef` parameters take a `PolyGlueData`. It holds one reference to shared bytes in the app binary's memory, so a call lends them to C++ without copying. A `DataRef` result is a new `PolyGlueData` that shares the same bytes.
@@ -1279,7 +1307,6 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 
 - Variants whose payload is a callback.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
-- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

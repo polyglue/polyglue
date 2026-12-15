@@ -234,6 +234,10 @@ class CppKeeper final : public Keeper {
         return feed->photos();
     }
 
+    decltype(std::declval<Feed&>().proofs()) relayProofs(std::shared_ptr<Feed> feed) override {
+        return feed->proofs();
+    }
+
     // A JavaScript feed sees an open token as an open signal, and a token cancelled before the call stops the call before it reaches JavaScript.
     int32_t check(std::shared_ptr<Feed> feed) override {
         polyglue::CancellationSource cancelled;

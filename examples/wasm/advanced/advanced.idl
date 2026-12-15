@@ -103,6 +103,7 @@ interface Feed +js {
     pages(): Stream<TagPage>;
     dogs(): Stream<Dog>;
     photos(): Stream<DataRef>;
+    proofs(): Stream<Proof>;
     aborted(cancellation: CancellationToken): bool;
 }
 
@@ -129,6 +130,8 @@ interface Keeper +cpp {
     relayPages(feed: Feed): Stream<TagPage>;
     relayDogs(feed: Feed): Stream<Dog>;
     relayPhotos(feed: Feed): Stream<DataRef>;
+    /// Returns the proofs stream of a JavaScript feed, so DataRef values inside stream items cross to C++ and back.
+    relayProofs(feed: Feed): Stream<Proof>;
     check(feed: Feed): int32;
     line(dogs: list<Dog>): list<Dog>;
     regroup(pack: Pack): Pack;

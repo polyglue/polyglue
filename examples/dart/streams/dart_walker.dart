@@ -10,6 +10,9 @@ final class DartWalker implements Walker {
   final List<Tag> badges;
   bool endlessStopped = false;
 
+  /// The photos the last frames stream sent, which the checks write once C++ dropped every item.
+  List<PolyGlueData> streamedPhotos = [];
+
   @override
   Stream<BigInt> steps(int count) async* {
     for (var step = 1; step <= count; ++step) {
@@ -45,6 +48,18 @@ final class DartWalker implements Walker {
 
   @override
   Stream<Tag> tags() => Stream<Tag>.fromIterable(badges);
+
+  @override
+  Stream<Frame> frames() async* {
+    streamedPhotos = [
+      PolyGlueData.copyOf(Uint8List.fromList([1, 2])),
+      PolyGlueData.copyOf(Uint8List.fromList([3, 4, 5])),
+    ];
+
+    for (final (index, photo) in streamedPhotos.indexed) {
+      yield Frame('frame $index', photo);
+    }
+  }
 
   @override
   Stream<PolyGlueData> photos() async* {
