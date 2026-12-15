@@ -659,6 +659,11 @@ class DartProfile:
                 pending.extend(nested for nested in (item.set_key, item.map_value) if nested is not None)
                 continue
 
+            # A result writes only its tag word itself and converts each branch through the branch's own codec.
+            if item.result_arguments:
+                pending.extend(item.result_arguments)
+                continue
+
             if not (item.record or item.nominal or item.value_kind or item.interface or item.buffer or item.temporal or item.uuid or self.native_int(item)) and item.c_name != "void":
                 return True
 

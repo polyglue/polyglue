@@ -1178,6 +1178,15 @@ def test_variants_lower_tagged_cases_with_owned_and_plain_layouts(tmp_path):
     assert next(node for node in plan.fingerprints if node.identity == ("demo", "Reply")).semantic != next(node for node in plan.fingerprints if node.identity == ("demo", "Toggle")).semantic
 
 
+def test_variant_result_cases_share_the_result_codecs_of_operations(tmp_path):
+    source = "enum Gap { Missing = 1 } variant Reply { Pick: Result<int32, Gap>; Nothing; } interface Service { reply(reply: Reply): Reply; pick(): Result<int32, Gap>; }"
+    plan = Compiler.from_file(project(tmp_path, source)).validate("cpp")
+    reply = next(record for record in plan.records if record.type.c_name == "demo_reply")
+    pick = reply.fields[0].type
+
+    assert pick.result_arguments and [result.c_name for result in plan.results].count(pick.c_name) == 1
+
+
 @pytest.mark.parametrize(
     ("source", "message"),
     [("callback Done(): void; variant Reply { Done: Done; }", "Variant payloads with callbacks or buffers are not implemented"), ("variant Reply { Data: DataRef; }", "Variant payloads with callbacks or buffers are not implemented"), ("variant Reply { One; One; }", "NATIVE_NAME_COLLISION|Duplicate")],

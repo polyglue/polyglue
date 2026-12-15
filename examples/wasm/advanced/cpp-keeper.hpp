@@ -108,6 +108,15 @@ class CppKeeper final : public Keeper {
             return Spot{Spot::Board{std::move(keyed)}};
         }
 
+        // A picked value comes back as it is, and a failure comes back with a C++ note.
+        if (const auto* pick = std::get_if<Spot::Pick>(&spot.value)) {
+            if (pick->value.isSuccess()) {
+                return Spot{*pick};
+            }
+
+            return Spot{Spot::Pick{polyglue::Result<std::shared_ptr<Dog>, std::string>::failure(pick->value.error() + " in C++")}};
+        }
+
         return Spot{Spot::Held{std::make_shared<CppDog>()}};
     }
 

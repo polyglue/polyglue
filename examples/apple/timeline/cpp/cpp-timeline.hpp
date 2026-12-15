@@ -132,6 +132,15 @@ class CppTimeline final : public Timeline {
             return Entry{Entry::Board{std::move(named)}};
         }
 
+        // A picked value comes back as it is, and a failure comes back with a C++ note.
+        if (const auto* pick = std::get_if<Entry::Pick>(&entry.value)) {
+            if (pick->value.isSuccess()) {
+                return Entry{*pick};
+            }
+
+            return Entry{Entry::Pick{polyglue::Result<std::shared_ptr<Guest>, std::string>::failure(pick->value.error() + " in C++")}};
+        }
+
         return Entry{Entry::Invited{std::make_shared<CppGuest>("Bia")}};
     }
 

@@ -137,6 +137,10 @@ class CrewCheck final {
         CHECK(std::get<agents::Lead::Board>(board.value).value.at("desk")->name() == "Jo");
         const auto tiers = client->assign(agents::Lead{agents::Lead::Tiers{{{std::make_shared<Agent>("Lu")}, {}}}}).get();
         CHECK(std::get<agents::Lead::Tiers>(tiers.value).value.front().front()->name() == "Lu");
+        const auto pick = client->assign(agents::Lead{agents::Lead::Pick{polyglue::Result<std::shared_ptr<agents::Agent>, agents::Gap>::success(std::make_shared<Agent>("Mo"))}}).get();
+        CHECK(std::get<agents::Lead::Pick>(pick.value).value.value()->name() == "Mo");
+        const auto gap = client->assign(agents::Lead{agents::Lead::Pick{polyglue::Result<std::shared_ptr<agents::Agent>, agents::Gap>::failure(agents::Gap::Missing)}}).get();
+        CHECK(std::get<agents::Lead::Pick>(gap.value).value.error() == agents::Gap::Missing);
 
         polyglue::ServiceRegistry::clear<agents::Crew>();
     }

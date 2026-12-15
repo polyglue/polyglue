@@ -51,6 +51,7 @@ variant Mood {
     Score: int8;
     Note: string;
     Trip: Visit;
+    Ticket: Result<int32, string>;
 }
 
 /// One page of items with the number of pages after it.

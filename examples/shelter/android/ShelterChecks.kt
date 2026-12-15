@@ -254,6 +254,9 @@ internal object ShelterChecks {
         val tiers = shelter.swap(Spot.Board(mapOf("front" to dogs[0])))
         val board = shelter.swap(Spot.Tiers(listOf(listOf(dogs[0]), listOf(dogs[1]))))
         check(tiers is Spot.Tiers && tiers.value.single().single().name() == "rex" && board is Spot.Board && board.value.mapValues { it.value.name() } == mapOf("0" to "rex", "1" to "ace")) { "Variant cases with a map and nested lists of references cross both ways" }
+        val pickedSpot = shelter.swap(Spot.Pick(PolyGlueResult.Success(dogs[0])))
+        val refused = shelter.swap(Spot.Pick(PolyGlueResult.Failure("late")))
+        check(pickedSpot is Spot.Pick && pickedSpot.value.let { it is PolyGlueResult.Success && it.value.name() == "rex" } && refused is Spot.Pick && refused.value.let { it is PolyGlueResult.Failure && it.error == "late in C++" }) { "Variant cases with a result cross both ways" }
         check(shelter.walkSpot(KotlinWalker()) == "rex:kotlin|max")
 
         val retoucher = KotlinRetoucher()

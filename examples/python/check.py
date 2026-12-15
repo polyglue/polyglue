@@ -37,6 +37,7 @@ from atelier.api import (
     GripEmpty,
     GripHeld,
     Gripper,
+    GripPick,
     GripRack,
     GripShelved,
     GripSpare,
@@ -363,6 +364,9 @@ class AtelierChecks:
         tiers = Studio.regrip(GripBoard(value={"front": ruler}))
         board = Studio.regrip(GripTiers(value=[[ruler], [PythonTool()]]))
         Check.require(isinstance(tiers, GripTiers) and tiers.value[0][0].name() == "ruler" and isinstance(board, GripBoard) and {key: tool.name() for key, tool in board.value.items()} == {"0": "ruler", "1": "pencil"}, "Variant cases with a map and nested lists of references cross both ways")
+        picked = Studio.regrip(GripPick(value=Success(ruler)))
+        refused = Studio.regrip(GripPick(value=Failure("late")))
+        Check.require(isinstance(picked, GripPick) and isinstance(picked.value, Success) and picked.value.value.name() == "ruler" and refused == GripPick(value=Failure("late in C++")), "Variant cases with a result cross both ways")
 
         class PythonGripper(Gripper):
             def flip(self, grip: Grip) -> Grip:

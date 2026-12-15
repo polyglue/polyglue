@@ -155,6 +155,9 @@ public static class Program
         var tiers = Ledger.Rotate(new Counter.Board(new Dictionary<string, Teller> { ["front"] = new CounterTeller() }));
         var board = Ledger.Rotate(new Counter.Tiers([[new CounterTeller()], [new CounterTeller()]]));
         Expect.True(tiers is Counter.Tiers rows && rows.Value[0][0].Greet("Ivo") == "Olá, Ivo" && board is Counter.Board keyed && keyed.Value.Count == 2 && keyed.Value["1"].Greet("Ola") == "Olá, Ola", "Variant cases with a map and nested lists of references cross both ways");
+        var picked = Ledger.Rotate(new Counter.Pick(PolyGlueResult<Teller, string>.Success(new CounterTeller())));
+        var refused = Ledger.Rotate(new Counter.Pick(PolyGlueResult<Teller, string>.Failure("late")));
+        Expect.True(picked is Counter.Pick { Value.IsSuccess: true } chosen && chosen.Value.Value.Greet("Uma") == "Olá, Uma" && refused is Counter.Pick { Value.IsSuccess: false } late && late.Value.Error == "late in C++", "Variant cases with a result cross both ways");
 
         var switched = Ledger.Methods([new Method.Cash(), new Method.Card("12"), new Method.Wire(new Amount(1, "USD"))]);
         Expect.True(switched.SequenceEqual<Method>([new Method.Card("4111"), new Method.Wire(new Amount(2, "EUR")), new Method.Cash()]), "A list of variants crosses both ways");

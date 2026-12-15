@@ -224,6 +224,10 @@ struct TimelineCheck {
             preconditionFailure("Variant cases with a map and nested lists of references cross both ways")
         }
 
+        guard case .pick(.success(let pickedGuest)) = try timeline.admit(entry: .pick(.success(try timeline.invite(name: "Uma")))), try pickedGuest.name() == "Uma", case .pick(.failure("late in C++")) = try timeline.admit(entry: .pick(.failure("late"))) else {
+            preconditionFailure("Variant cases with a result cross both ways")
+        }
+
         let ushered = try timeline.usher(attendee: attendee)
         precondition(ushered == "Rui:3")
         let welcomed = try timeline.welcome(attendee: attendee, name: "Noa")

@@ -68,6 +68,7 @@ variant Admission {
     Plus: optional<Host>;
     Board: map<string, Host>;
     Tiers: list<list<Host>>;
+    Pick: Result<Host, string>;
 }
 
 interface Timeline +cpp {

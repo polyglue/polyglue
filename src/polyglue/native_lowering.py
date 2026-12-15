@@ -258,7 +258,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
 
         # A variant lowers like a record whose fields are its cases, with void for a case without payload.
         if isinstance(body, VariantBody):
-            records[identity] = NativeRecord(types[identity], variant_cases(body, scope, types, prefix, naming))
+            records[identity] = NativeRecord(types[identity], variant_cases(body, scope, types, prefix, naming, results))
             continue
 
         if not isinstance(body, RecordBody) or body.parameters:
@@ -1038,7 +1038,7 @@ def swift_arguments(method: CallableSignature, arguments: tuple[NativeField, ...
     return tuple(replace(argument, cpp_name="_") if index < omitted and not explicit[index] else argument for index, argument in enumerate(arguments))
 
 
-def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming) -> tuple[NativeField, ...]:
+def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str, naming: NativeNaming, results: dict[str, NativeType]) -> tuple[NativeField, ...]:
     cases = []
     c_names: dict[str, SourceSpan | None] = {}
     cpp_names: dict[str, SourceSpan | None] = {}
@@ -1048,7 +1048,7 @@ def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, 
         c_name, cpp_name = naming.names(case.metadata, case.name, case.metadata.span, "enum_values", type_name=True)
         reserve(c_name, c_names, case.metadata.span)
         reserve(cpp_name, cpp_names, case.metadata.span)
-        payload = VOID if case.payload is None else lower_type(case.payload, scope, types, prefix)
+        payload = VOID if case.payload is None else lower_return_type(case.payload, scope, types, prefix, results) if case.payload.name == ("Result",) else lower_type(case.payload, scope, types, prefix)
 
         # Interface references in a payload are owned tokens that the variant copies, retains and releases like a record field. A callback has no owned form.
         inner = payload.optional_payload or payload.record_element or payload

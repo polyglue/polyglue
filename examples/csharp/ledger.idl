@@ -302,6 +302,7 @@ variant Counter {
     Relief: optional<Teller>;
     Board: map<string, Teller>;
     Tiers: list<list<Teller>>;
+    Pick: Result<Teller, string>;
 }
 
 /// A ledger implemented in C++. C# creates it with its static factory and calls it directly.

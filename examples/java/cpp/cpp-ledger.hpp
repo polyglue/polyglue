@@ -138,6 +138,15 @@ class CppLedger final : public Ledger {
             return Post{Post::Board{std::move(keyed)}};
         }
 
+        // A picked value comes back as it is, and a failure comes back with a C++ note.
+        if (const auto* pick = std::get_if<Post::Pick>(&post.value)) {
+            if (pick->value.isSuccess()) {
+                return Post{*pick};
+            }
+
+            return Post{Post::Pick{polyglue::Result<std::shared_ptr<Notifier>, std::string>::failure(pick->value.error() + " in C++")}};
+        }
+
         return Post{Post::Staffed{std::make_shared<CppRecorder>()}};
     }
 

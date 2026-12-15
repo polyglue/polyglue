@@ -233,6 +233,9 @@ Future<void> main() async {
     final back = [flick];
     final board = studio.regrip(GripTiers([front, back]));
     check(tiers is GripTiers && tiers.value.single.single.stroke() == 'dab' && board is GripBoard && board.value['0']?.stroke() == 'dab' && board.value['1']?.stroke() == 'flick', 'Variant cases with a map and nested lists of references cross both ways');
+    final picked = studio.regrip(GripPick(Result<Brush, String>.success(dab)));
+    final refused = studio.regrip(GripPick(Result<Brush, String>.failure('late')));
+    check(picked is GripPick && picked.value.isSuccess && picked.value.value.stroke() == 'dab' && refused is GripPick && !refused.value.isSuccess && refused.value.error == 'late in C++', 'Variant cases with a result cross both ways');
     final lined = studio.line([dab, flick]);
     final hung = studio.hang({'low': flick});
     final red = DartPainter('red');

@@ -35,6 +35,9 @@ static void checkVariants(TimelineTimeline *timeline) {
     TimelineAdmission *tiers = [timeline admit:[TimelineAdmission board:@{@"front": ana}] error:&error];
     TimelineAdmission *board = [timeline admit:[TimelineAdmission tiers:@[@[ana], @[[timeline invite:@"Ola" error:&error]]]] error:&error];
     CHECK(tiers.tag == TimelineAdmissionTagTiers && [[tiers.tiers[0][0] nameWithError:&error] isEqualToString:@"Ana"] && board.board.count == 2 && [[board.board[@"1"] nameWithError:&error] isEqualToString:@"Ola"]);
+    TimelineAdmission *picked = [timeline admit:[TimelineAdmission pick:[TimelineHostStringResult successWithValue:ana]] error:&error];
+    TimelineAdmission *refused = [timeline admit:[TimelineAdmission pick:[TimelineHostStringResult failureWithError:@"late"]] error:&error];
+    CHECK(picked.pick.isSuccess && [[picked.pick.value nameWithError:&error] isEqualToString:@"Ana"] && refused.pick != nil && !refused.pick.isSuccess && [refused.pick.error isEqualToString:@"late in C++"]);
 
     TimelineEntry *count = [timeline echo:[TimelineEntry count:41] error:&error];
     CHECK(count.tag == TimelineEntryTagCount && count.count == 42 && count.note == nil && count.spot == nil);

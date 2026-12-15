@@ -155,6 +155,15 @@ app::ledger::Counter app::ledger::Ledger::rotate(Counter counter) {
         return Counter{Counter::Board{std::move(keyed)}};
     }
 
+    // A picked value comes back as it is, and a failure comes back with a C++ note.
+    if (const auto* pick = std::get_if<Counter::Pick>(&counter.value)) {
+        if (pick->value.isSuccess()) {
+            return Counter{*pick};
+        }
+
+        return Counter{Counter::Pick{polyglue::Result<std::shared_ptr<Teller>, std::string>::failure(pick->value.error() + " in C++")}};
+    }
+
     return Counter{Counter::Closed{}};
 }
 

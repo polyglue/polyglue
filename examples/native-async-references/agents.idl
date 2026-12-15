@@ -21,6 +21,7 @@ variant Lead {
     Vacant;
     Board: map<string, Agent>;
     Tiers: list<list<Agent>>;
+    Pick: Result<Agent, Gap>;
 }
 
 /// Async values that hold agents keep them until the operation ends.

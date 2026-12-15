@@ -147,6 +147,9 @@ Future<void> verifyJournal() async {
   final trip = journal.feel(MoodTrip(visit));
   check(scored.first == MoodScore(127) && scored.last == const MoodQuiet(), 'Variants with a scalar case cross both ways');
   check(noted.first == const MoodNote('calm') && trip.first is MoodTrip && (trip.first as MoodTrip).value.id == visit.id, 'Variants with text and record cases cross both ways');
+  final ticketed = journal.feel(MoodTicket(Result<int, String>.success(9)));
+  final unticketed = journal.feel(MoodTicket(Result<int, String>.failure('late')));
+  check(ticketed.first == MoodTicket(Result<int, String>.success(9)) && unticketed.first == MoodTicket(Result<int, String>.failure('late')), 'Variants with a result case cross both ways');
   final titles = journal.titles(EntryPage([first, second], 3));
   check(titles.items.join(',') == 'one,two' && titles.left == 2, 'Generic records and specialize aliases cross');
   final spare = Journal.create('bea');
