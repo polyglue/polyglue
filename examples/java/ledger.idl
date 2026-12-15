@@ -314,6 +314,13 @@ callback Survey(count: int32, progress: Progress): int32;
 /// Returns a label that adds a prefix.
 callback Brand(prefix: string): Label;
 
+/// A parcel that holds the label callbacks it names texts with.
+record Parcel {
+    name: string;
+    label: Label;
+    spare: optional<Label>;
+}
+
 /// Reaches a notifier that the other language hands over.
 callback Reach(notifier: Notifier): int32;
 
@@ -341,6 +348,18 @@ interface Packer +cpp {
     survey(count: int32, survey: Survey): int32;
     /// Asks the brand callback for a label and names two texts with it.
     brand(brand: Brand): string;
+    /// Keeps the parcel and names a text with each of its labels.
+    wrap(parcel: Parcel): string;
+    /// Names a text with the label of the kept parcel after the call that passed it.
+    rewrap(text: string): string;
+    /// Returns a parcel whose labels add the prefix.
+    parcel(prefix: string): Parcel;
+    /// Names one text with each label of the list.
+    tally(labels: list<Label>): string;
+    /// Returns one label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a label for a prefix that is not empty and declines otherwise.
+    attempt(prefix: string): Result<Label, Decline>;
 }
 
 /// Java implements the sorter, and C++ passes it scoped lambdas.
@@ -356,6 +375,16 @@ interface Sorter +java {
     survey(count: int32, survey: Survey): int32;
     /// Asks the brand callback for a label and names one text with it.
     brand(brand: Brand): string;
+    /// Returns a parcel whose Java labels add the prefix.
+    parcel(prefix: string): Parcel;
+    /// Keeps the parcel and names a text with its C++ label.
+    wrap(parcel: Parcel): string;
+    /// Names a text with the label of the kept parcel after the call that passed it.
+    rewrap(text: string): string;
+    /// Returns one Java label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a Java label for a prefix that is not empty and declines otherwise.
+    attempt(prefix: string): Result<Label, Decline>;
 }
 
 /// C++ implements every resident. Java calls them and casts a received resident down to the interface it needs.

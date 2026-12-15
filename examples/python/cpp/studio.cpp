@@ -457,6 +457,18 @@ std::string atelier::Studio::surveyed() {
     return std::to_string(counted) + "," + printer->brand([](std::string prefix) { return [prefix](std::string title) { return prefix + title; }; });
 }
 
+// C++ reads Python captions inside a mount, a list and a result, and hands the Python printer a mount of C++ captions that it keeps.
+std::string atelier::Studio::captioned() {
+    const auto printer = polyglue::ServiceRegistry::get<Printer>();
+    const auto mount = printer->mount("p");
+    const auto captions = printer->captions({"a", "b"});
+    const auto attempted = printer->attempt("t");
+    const auto refused = printer->attempt("");
+    const auto hung = printer->hang(Mount{"cpp", [](std::string title) { return title + "!"; }, std::nullopt});
+    const auto read = mount.caption("x") + (mount.spare ? (*mount.spare)("y") : "") + captions[0]("x") + captions[1]("x") + attempted.value()("x");
+    return read + hung + printer->rehang("z") + (refused.isSuccess() ? "" : "-");
+}
+
 // Tracks a delivery with the Python courier, whose coroutine reports each leg to a C++ callback.
 std::string atelier::Studio::tracked() {
     std::string legs;

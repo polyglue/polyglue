@@ -47,8 +47,6 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-# The targets that keep callbacks inside records, lists, optional values and results, where whoever reads the value retains them.
-STORED_CALLBACK_TARGETS = {"c", "cpp"}
 # The targets whose async operations take callbacks, which the start retains until execution ends like the references it passes.
 ASYNC_CALLBACK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # These targets accept an overload only with an explicit target name on it.
@@ -884,10 +882,11 @@ def lower_interface(
         if method.asynchronous and any(argument.type.optional_payload is not None and argument.type.optional_payload.callback for argument in arguments):
             raise unsupported("An optional callback crosses only synchronous operations", method.metadata.span)
 
-        stored = any(stores_callback(native_type) for native_type in (result, *(argument.type for argument in arguments)))
+        # Every target reads callbacks inside the values of a synchronous operation, and C and C++ also keep them through async execution.
+        stored = any(item.callback and item.lifetime == "stored" for native_type in (result, *(argument.type for argument in arguments)) for item in NativePlan.nested(native_type))
 
-        if stored and target not in STORED_CALLBACK_TARGETS:
-            raise unsupported("Callbacks inside records, lists, optional values and results are generated for C and C++", method.metadata.span)
+        if method.asynchronous and stored and target not in REFERENCE_TARGETS:
+            raise unsupported("Callbacks inside values cross async operations on the C or C++ target", method.metadata.span)
 
         # Symbols keep the snake_case C name, and the function table member uses camelCase like every other member.
         c_member = c_method if explicit_name(method.metadata, "c") else camel_from_snake(c_method)
@@ -982,11 +981,6 @@ def signature_part(native_type: NativeType, prefix: str) -> str:
     return "_".join(native_type.identity).lower()
 
 
-# A stored callback sits inside a value, where a parameter or a result does not give it its own lifetime.
-def stores_callback(native_type: NativeType) -> bool:
-    return any(item.callback and item.lifetime == "stored" for item in NativePlan.nested(native_type))
-
-
 # Callbacks are std::function aliases, so two callbacks with the same signature are one C++ type and never distinguish overloads. Fixed-width integers are spelled with and without std.
 def cpp_key(native_type: NativeType) -> tuple[object, ...]:
     if native_type.callback:
@@ -1024,9 +1018,6 @@ def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], s
 
         if native_type.cancellation and not parameters:
             raise unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)
-
-        if not parameters and stores_callback(native_type) and naming.target not in STORED_CALLBACK_TARGETS:
-            raise unsupported("Callbacks inside records are generated for C and C++", node.span)
 
         # A callback parameter takes its declared lifetime, and an optional one keeps it on its payload, which native code leases when it is present. A callback field stays stored.
         if optional_callback:

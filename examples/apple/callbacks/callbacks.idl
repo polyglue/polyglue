@@ -10,6 +10,18 @@ callback Survey(size: int64, progress: Progress): int64;
 /// Returns a label that adds a prefix.
 callback Brand(prefix: string): Label;
 
+/// A parcel that holds the label callbacks it names texts with.
+record Parcel {
+    name: string;
+    label: Label;
+    spare: optional<Label>;
+}
+
+/// Why a label was not given.
+enum Refusal {
+    Closed = 1,
+}
+
 /// A receipt that C++ issues and callbacks pass around.
 interface Receipt +cpp {
     total(): int64;
@@ -43,6 +55,18 @@ interface Downloader +cpp {
     survey(size: int64, survey: Survey): int64;
     /// Asks the brand callback for a label and names two texts with it.
     brand(brand: Brand): string;
+    /// Keeps the parcel and names a text with each of its labels.
+    wrap(parcel: Parcel): string;
+    /// Names a text with the label of the kept parcel after the call that passed it.
+    rewrap(text: string): string;
+    /// Returns a parcel whose labels add the prefix.
+    parcel(prefix: string): Parcel;
+    /// Names one text with each label of the list.
+    tally(labels: list<Label>): string;
+    /// Returns one label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a label for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Label, Refusal>;
 }
 
 /// Counts on a C++ worker thread and reports each step to a Swift closure until the count completes.
@@ -69,6 +93,16 @@ interface Uploader +swift {
     survey(size: int64, survey: Survey): int64;
     /// Asks the brand callback for a label and names one text with it.
     brand(brand: Brand): string;
+    /// Returns a parcel whose Swift labels add the prefix.
+    parcel(prefix: string): Parcel;
+    /// Keeps the parcel and names a text with its C++ label.
+    wrap(parcel: Parcel): string;
+    /// Names a text with the label of the kept parcel after the call that passed it.
+    rewrap(text: string): string;
+    /// Returns one Swift label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a Swift label for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Label, Refusal>;
 }
 
 /// Drives a Swift uploader from C++.

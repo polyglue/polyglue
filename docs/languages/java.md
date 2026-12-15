@@ -626,6 +626,65 @@ int accepted = packer.survey(4, (count, progress) -> {
 String branded = packer.brand(prefix -> text -> prefix + text);
 ```
 
+### 🧺 Callbacks in Values
+
+A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+
+📄 **IDL · Describe a Parcel That Holds Label Callbacks**
+
+```idl
+callback Label(value: string): string;
+
+record Parcel {
+    name: string;
+    label: Label;
+    spare: optional<Label>;
+}
+
+interface Sorter {
+    parcel(prefix: string): Parcel;
+    wrap(parcel: Parcel): string;
+    rewrap(text: string): string;
+    labels(prefixes: list<string>): list<Label>;
+    attempt(prefix: string): Result<Label, Decline>;
+}
+```
+
+☕ **Java · Return and Keep Label Lambdas Inside Values**
+
+```java
+@Override
+public Parcel parcel(String prefix) {
+    return new Parcel("java", text -> prefix + text, text -> text + "?");
+}
+
+@Override
+public String wrap(Parcel parcel) {
+    wrapped = parcel;
+    return parcel.label().invoke("w");
+}
+
+@Override
+public List<Label> labels(List<String> prefixes) {
+    return prefixes.stream().<Label>map(prefix -> text -> prefix + text).toList();
+}
+
+@Override
+public PolyGlueResult<Label, Decline> attempt(String prefix) {
+    return prefix.isEmpty() ? PolyGlueResult.failure(Decline.Expired) : PolyGlueResult.success(text -> prefix + text);
+}
+```
+
+☕ **Java · Pass a Parcel and Call the Callbacks a Value Holds**
+
+```java
+packer.wrap(new Parcel("java", text -> text + "!", null));
+Parcel parcel = packer.parcel("#");
+String named = parcel.label().invoke("x");
+List<Label> labels = packer.labels(List.of("a", "b"));
+PolyGlueResult<Label, Decline> attempted = packer.attempt("t");
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations.
@@ -890,6 +949,6 @@ These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
-- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters.
+- Variant cases and map values that hold callbacks.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

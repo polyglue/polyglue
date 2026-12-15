@@ -207,6 +207,26 @@ async function verifyProofs(api, postOffice) {
     check(postOffice.surveyedWith({ trace: async () => 0, stamp: () => "", tagger: () => (text) => text, relabel: (text) => text, survey: (count, survey) => survey(count, (done) => done % 2 === 1), brand: (brand) => brand("<")("x") }) === "2,<x", "A JavaScript implementation calls C++ callbacks that take and return JavaScript functions");
     check(postOffice.survey(4, (count, progress) => Array.from({ length: count }, (_, index) => index + 1).filter((done) => progress(done, count)).length) === 3, "A JavaScript function receives a C++ progress callback and calls it");
     check(postOffice.brand((prefix) => (text) => prefix + text) === "#a#b", "C++ calls the label a JavaScript function returns");
+    check(postOffice.seal(new api.Envelope("js", (text) => `${text}!`)) === "a!" && postOffice.reseal("z") === "z!", "C++ keeps a JavaScript label inside an envelope after the call");
+    const envelope = postOffice.envelope("#");
+    check(envelope.label("x") === "#x" && envelope.spare("y") === "y?", "JavaScript calls the C++ labels inside a returned envelope");
+    check(postOffice.stack([(text) => `1${text}`, (text) => `2${text}`]) === "1x2x", "C++ calls a list of JavaScript labels");
+    const labels = postOffice.labels(["a", "b"]);
+    check(labels.length === 2 && labels[0]("x") === "ax" && labels[1]("x") === "bx", "JavaScript calls a returned list of C++ labels");
+    const attempted = postOffice.attempt("t");
+    check(attempted.ok && attempted.value("x") === "tx" && !postOffice.attempt("").ok, "JavaScript calls a C++ label inside a result");
+    let sealed = null;
+    const sealer = {
+        envelope: (prefix) => new api.Envelope("js", (text) => prefix + text, { spare: (text) => `${text}?` }),
+        seal: (kept) => {
+            sealed = kept;
+            return kept.label("w");
+        },
+        reseal: (text) => (sealed === null ? "" : sealed.label(text)),
+        labels: (prefixes) => prefixes.map((prefix) => (text) => prefix + text),
+        attempt: (prefix) => (prefix.length > 0 ? { ok: true, value: (text) => prefix + text } : { ok: false, error: api.Refusal.Closed }),
+    };
+    check(postOffice.sealedWith(sealer) === "jxy?axbxtxw!z!-", "C++ and a JavaScript implementation exchange labels inside records, lists and results");
     check(postOffice.maybe(3, null) === -1 && postOffice.maybe(3, (done) => done !== 2) === 2, "JavaScript passes an absent and a present optional progress callback");
     const pace = postOffice.pacer(2);
     check(pace(1, 3) && !pace(2, 3), "JavaScript calls the progress callback C++ returns after the call");

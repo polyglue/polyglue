@@ -1122,6 +1122,60 @@ TasksBrand brand = ^TasksTransform _Nullable(NSString *prefix, NSError **failure
 NSString *branded = [bakery brand:brand error:&error];
 ```
 
+#### 🧺 Callbacks in Values
+
+A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+
+📄 **IDL · Describe a Tray That Holds Transform Callbacks**
+
+```idl
+callback Transform(text: string): string;
+
+record Tray {
+    name: string;
+    transform: Transform;
+    spare: optional<Transform>;
+}
+
+interface Taster {
+    tray(prefix: string): Tray;
+    load(tray: Tray): string;
+    reload(text: string): string;
+    transforms(prefixes: list<string>): list<Transform>;
+    attempt(prefix: string): Result<Transform, Spoil>;
+}
+```
+
+🅾️ **Objective-C · Return and Keep Transform Blocks Inside Values**
+
+```objc
+- (nullable TasksTray *)tray:(NSString *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    TasksTransform spare = ^NSString *_Nullable(NSString *text, NSError **failure) {
+      return [text stringByAppendingString:@"?"];
+    };
+    return [[TasksTray alloc] initWithName:@"objc" transform:prefixed(arg1) spare:spare];
+}
+
+- (nullable NSString *)load:(TasksTray *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    self.loaded = arg1;
+    return arg1.transform(@"w", error);
+}
+
+- (nullable TasksTransformSpoilResult *)attempt:(NSString *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    return arg1.length > 0 ? [TasksTransformSpoilResult successWithValue:prefixed(arg1)] : [TasksTransformSpoilResult failureWithError:TasksSpoilBurnt];
+}
+```
+
+🅾️ **Objective-C · Pass a Tray and Call the Callbacks a Value Holds**
+
+```objc
+NSString *loaded = [bakery load:[[TasksTray alloc] initWithName:@"objc" transform:shout spare:nil] error:&error];
+TasksTray *tray = [bakery tray:@"#" error:&error];
+NSString *named = tray.transform(@"x", &error);
+NSArray<TasksTransform> *transforms = [bakery transforms:@[ @"a", @"b" ] error:&error];
+TasksTransformSpoilResult *attempted = [bakery attempt:@"t" error:&error];
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes blocks too. The operation keeps a plain block until the implementation finishes the operation, so the implementation may call it from another queue meanwhile, and a call after that fails with `PolyGlueStatusStaleHandle`. A one-shot callback crosses only synchronous operations.
@@ -1693,7 +1747,7 @@ The `objc` target rejects these IDL features today.
 - A callback whose signature has callbacks.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
-- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters.
+- Variant cases and map values that hold callbacks.
 
 ## Next steps
 

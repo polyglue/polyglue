@@ -420,6 +420,9 @@ class WasmProfile:
         if native_type.data_ref:
             return f"requireData({value})"
 
+        if native_type.callback:
+            return f'requireFunction({value}, "{native_type.cpp_name}")'
+
         # A reference is checked when it is written, because a JavaScript implementation and a proxy are both valid values.
         if native_type.interface:
             return f'requireObject({value}, "{native_type.cpp_name}")'
@@ -465,6 +468,10 @@ class WasmProfile:
         # A JavaScript implementation transfers an owner for the function it returns.
         if native_type.callback and native_type.lifetime == "returned":
             return f"{words}.set(polyglueTransfer{native_type.cpp_name}({exchange}.bridge, {value}), {offset})"
+
+        # A function inside a value follows the exchange: a caller lends it for the call, and a JavaScript implementation transfers an owner for its result.
+        if native_type.callback and native_type.lifetime == "stored":
+            return f"{words}.set({exchange}.implementation ? polyglueTransfer{native_type.cpp_name}({exchange}.bridge, {value}) : polyglueLend{native_type.cpp_name}({exchange}.bridge, {value}, {exchange}.lent), {offset})"
 
         # A caller lends its JavaScript function for the call.
         if native_type.callback:
@@ -561,6 +568,10 @@ class WasmProfile:
         # A caller owns a returned callback, as a function that keeps the owner the call transferred.
         if native_type.callback and native_type.lifetime == "returned":
             return f"polyglueAdopt{native_type.cpp_name}({exchange}.bridge, {words}, {offset})"
+
+        # A callback inside a value follows the exchange: a caller adopts the owner a call returns, and a JavaScript implementation retains one lent for its call.
+        if native_type.callback and native_type.lifetime == "stored":
+            return f"({exchange}.implementation ? polyglueReceive{native_type.cpp_name}({exchange}, {words}, {offset}, true) : polyglueAdopt{native_type.cpp_name}({exchange}.bridge, {words}, {offset}))"
 
         # A JavaScript implementation receives a native callback as a function that keeps its owner only when its parameter is retained.
         if native_type.callback:

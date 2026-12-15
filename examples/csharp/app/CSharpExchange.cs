@@ -13,6 +13,9 @@ public sealed class CSharpExchange : Exchange
 {
     private static int refreshes;
 
+    // The envelope the last seal call kept, whose C++ caption works after that call.
+    private Envelope? sealedEnvelope;
+
     // Completes when a caller cancels the quote this exchange is waiting on.
     public static TaskCompletionSource Stopped { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -128,6 +131,34 @@ public sealed class CSharpExchange : Exchange
     public string Brand(Brand brand)
     {
         return brand("<")("x");
+    }
+
+    // Returns an envelope of C# captions that C++ owns after this call.
+    public Envelope Envelope(string prefix)
+    {
+        return new Envelope("csharp", title => prefix + title, title => title + "?");
+    }
+
+    // Keeps the envelope, so its C++ caption works after this call.
+    public string Seal(Envelope envelope)
+    {
+        sealedEnvelope = envelope;
+        return envelope.Caption("w");
+    }
+
+    public string Reseal(string title)
+    {
+        return sealedEnvelope is null ? "" : sealedEnvelope.Caption(title);
+    }
+
+    public IReadOnlyList<Caption> Captions(IReadOnlyList<string> prefixes)
+    {
+        return prefixes.Select(Titler).ToArray();
+    }
+
+    public PolyGlueResult<Caption, Refusal> Attempt(string prefix)
+    {
+        return prefix.Length > 0 ? PolyGlueResult<Caption, Refusal>.Success(Titler(prefix)) : PolyGlueResult<Caption, Refusal>.Failure(Refusal.Frozen);
     }
 
     // Asks the C++ function for a stamp and reads its mark.

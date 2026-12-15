@@ -158,6 +158,13 @@ callback Survey(count: int32, progress: Progress): int32;
 /// Returns a caption that adds a prefix.
 callback Brand(prefix: string): Caption;
 
+/// An envelope that holds the caption callbacks it titles letters with.
+record Envelope {
+    name: string;
+    caption: Caption;
+    spare: optional<Caption>;
+}
+
 /// Runs tasks in C++ and calls the C# functions it receives within their lifetimes.
 interface Scheduler +cpp {
     static create(): Scheduler;
@@ -173,6 +180,18 @@ interface Scheduler +cpp {
     survey(count: int32, survey: Survey): int32;
     /// Asks the brand callback for a caption and captions two titles with it.
     brand(brand: Brand): string;
+    /// Keeps the envelope and captions a title with each of its captions.
+    seal(envelope: Envelope): string;
+    /// Captions a title with the caption of the kept envelope after the call that passed it.
+    reseal(title: string): string;
+    /// Returns an envelope whose captions add the prefix.
+    envelope(prefix: string): Envelope;
+    /// Captions one title with each caption of the list.
+    stack(captions: list<Caption>): string;
+    /// Returns one caption for each prefix.
+    captions(prefixes: list<string>): list<Caption>;
+    /// Returns a caption for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Caption, Refusal>;
     run(steps: int32, progress: Progress): int32;
     keep(@ownership("retained") progress: Progress): void;
     fire(done: int32): bool;
@@ -252,6 +271,16 @@ interface Exchange +csharp {
     survey(count: int32, survey: Survey): int32;
     /// Asks the brand callback for a caption and captions one title with it.
     brand(brand: Brand): string;
+    /// Returns an envelope whose C# captions add the prefix.
+    envelope(prefix: string): Envelope;
+    /// Keeps the envelope and captions a title with its C++ caption.
+    seal(envelope: Envelope): string;
+    /// Captions a title with the caption of the kept envelope after the call that passed it.
+    reseal(title: string): string;
+    /// Returns one C# caption for each prefix.
+    captions(prefixes: list<string>): list<Caption>;
+    /// Returns a C# caption for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Caption, Refusal>;
 }
 
 /// An account of the ledger. Every savings account and loan is also an account.
@@ -378,6 +407,7 @@ interface Ledger +cpp {
     static titledWith(exchange: Exchange): string;
     static recaptionedWith(exchange: Exchange): string;
     static surveyedWith(exchange: Exchange): string;
+    static sealedWith(exchange: Exchange): string;
     static countNames(page: Page<string>): int32;
     @csharp.name("Balance")
     static total(@csharp.name("entries") amounts: list<Amount>): int64;

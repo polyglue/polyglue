@@ -78,7 +78,7 @@ import 'package:polyglue_support/value_lists.dart' as _polyglueList;
 {% if optional_comparison or sequence_fields %}
 import 'package:polyglue_support/result_value.dart';
 {% endif %}
-{% if (optional_fields or record.type.owned_name) and not web_mode %}
+{% if ((optional_fields or record.type.owned_name) and not web_mode) or (web_mode and web.holds_callbacks(record)) %}
 import 'package:polyglue_support/polyglue_error.dart';
 {% endif %}
 {% if profile.handles(record.type) and not web_mode %}

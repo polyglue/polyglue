@@ -1613,11 +1613,37 @@ def test_values_hold_callbacks_that_their_reader_retains_in_c_and_cpp(tmp_path):
     assert "Bridge<demo_step_table>::fromOwner(value.step, true)" in header
     assert "Bridge<demo_step_table>::fromOwner(value.items[index], true)" in header
 
-    with pytest.raises(SemanticError, match="Callbacks inside records are generated for C and C"):
-        Compiler.from_file(project(tmp_path / "field", "callback Step(): void; record Job { step: Step; }")).validate("kotlin")
 
-    with pytest.raises(SemanticError, match="Callbacks inside records, lists, optional values and results are generated for C and C"):
-        Compiler.from_file(project(tmp_path / "list", "callback Step(): void; interface Maker { steps(): list<Step>; }")).validate("kotlin")
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        ("kotlin", ("StepBinding.read(words, offset + 0, polyglueExchange)", "StepBinding.write(value.`step`, polyglueExchange)")),
+        ("java", ("StepBinding.read(words, offset + 0, polyglueExchange)", "StepBinding.write(value.step(), polyglueExchange)")),
+        ("swift", ("public let step: @Sendable (Swift.Int32) throws -> Swift.Int32", "polyglue_swift_retained_demo_step(value.step)", "polyglueRetained(value.later)")),
+        ("python", ("polyglue_receive_demo_step((polyglue_token(words, offset + 0) if owned else polyglue_retained(polyglue_token(words, offset + 0))), True)",)),
+        ("csharp", ("StepBinding.Decode(words, offset + 0, retain)", "StepBinding.Encode(value.Step, call, words, offset + 0)")),
+        ("objc", ("ObjcCallback<demo_step_table>::wrap(value.step, true)", "@property (nonatomic, readonly, copy) DemoStep step;")),
+        ("dart", ("exchange.implementation ? polyglueReadStep(exchange, words, offset + 0, true) : polyglueAdoptStep(exchange, words, offset + 0)", "exchange.implementation ? polyglueTransferStep(exchange, value.step, words, offset + 0) : polyglueWriteStep(exchange, value.step, words, offset + 0)")),
+        ("wasm", ("exchange.implementation ? polyglueReceiveStep(exchange, words, offset + 0, true) : polyglueAdoptStep(exchange.bridge, words, offset + 0)", 'requireFunction(polyglueField1, "Step")')),
+    ],
+)
+def test_a_value_hands_its_callbacks_to_its_reader_on_every_target(tmp_path, target, expected):
+    source = "callback Step(index: int32): int32; record Job { step: Step; later: optional<Step>; } interface Maker +cpp +kotlin +java +swift +python +csharp +objc +dart +js { run(job: Job): int32; job(): Job; }"
+    output = tmp_path / "generated"
+    Compiler.from_file(project(tmp_path, source)).generate(target, output)
+    generated = "\n".join(path.read_text(encoding="utf-8") for path in output.rglob("*") if path.is_file() and path.suffix not in {".png", ".a"})
+
+    # A caller adopts the callbacks a returned value holds and lends its own for the call, and an implementation retains the ones it receives and transfers the ones it returns.
+    assert all(snippet in generated for snippet in expected)
+
+
+def test_callbacks_inside_values_cross_async_operations_only_in_c_and_cpp(tmp_path):
+    source = "callback Step(): void; interface Maker +cpp +kotlin { async steps(): list<Step>; }"
+    compiler = Compiler.from_file(project(tmp_path, source))
+    compiler.validate("cpp")
+
+    with pytest.raises(SemanticError, match="Callbacks inside values cross async operations on the C or C"):
+        compiler.validate("kotlin")
 
 
 def test_optional_callbacks_cross_only_synchronous_operations(tmp_path):

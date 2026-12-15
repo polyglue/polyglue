@@ -2,9 +2,6 @@
 
 #import "records-private.h"
 #import <polyglue/objc-provider-private.h>
-{% if plan.interfaces | selectattr("callback") | list %}
-#import <polyglue/objc-callback-private.h>
-{% endif %}
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -18,53 +15,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithPolyglueOwner:(PolyGlueObjcProvider *)owner;
 @end
 {% endif %}
-
-{% endfor %}
-{% for callback in plan.interfaces | selectattr("callback") %}
-namespace polyglue {
-
-template <>
-struct ObjcCallback<{{ callback.c_name }}_table> {
-    static PolyGlueObjcProvider *_Nullable lend({{ profile.prefix }}{{ callback.cpp_name }} _Nullable value, NSError *_Nullable *_Nullable error);
-    static {{ profile.prefix }}{{ callback.cpp_name }} _Nullable wrap(::polyglue::abi::Token lease, bool retained);
-    static {{ profile.prefix }}{{ callback.cpp_name }} _Nullable adopt(::polyglue::abi::Token owner);
-
-   private:
-    static {{ profile.prefix }}{{ callback.cpp_name }} _Nullable block(::polyglue::abi::Token lease, PolyGlueObjcProvider *_Nullable storedOwner);
-};
-
-}  // namespace polyglue
-
-{% endfor %}
-{% for optional in plan.optionals if optional.optional_payload.callback %}
-{% set payload = optional.optional_payload %}
-namespace polyglue {
-
-// An optional block crosses only as an operation parameter, which decides whether an implementation retains it.
-template <>
-struct ObjcConversion<{{ optional.c_name | cpp_abi }}> {
-    static {{ profile.parameter_type(optional) }} toObjc({{ optional.c_name }} value, bool retained) {
-        if (value.present == 0) {
-            return nil;
-        }
-
-        if (value.present != 1) {
-            throw RuntimeError(Status::InvalidDescriptor);
-        }
-
-        return ObjcCallback<{{ payload.interface }}_table>::wrap(value.value, retained);
-    }
-
-    static {{ optional.c_name | cpp_abi }} fromObjc({{ profile.parameter_type(optional) }} value, ObjcValues& capture) {
-        if (value == nil) {
-            return {{ optional.c_name }}_none();
-        }
-
-        return {{ optional.c_name }}_some(capture.lend(ObjcCallback<{{ payload.interface }}_table>::lend(value, nullptr)));
-    }
-};
-
-}  // namespace polyglue
 
 {% endfor %}
 NS_ASSUME_NONNULL_END

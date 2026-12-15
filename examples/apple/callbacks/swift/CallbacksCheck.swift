@@ -4,6 +4,8 @@ import Synchronization
 // Keeps a retained C++ callback after the call that delivered it.
 final class SwiftUploader: Uploader, Sendable {
     private let kept = Mutex<(@Sendable (Int64, Int64) throws -> Bool)?>(nil)
+    // The parcel the last wrap call kept, whose C++ label works after that call.
+    private let wrapped = Mutex<Parcel?>(nil)
 
     func send(size: Int64, progress: (Int64, Int64) throws -> Bool) throws -> Int64 {
         var done: Int64 = 0
@@ -27,6 +29,33 @@ final class SwiftUploader: Uploader, Sendable {
     // Asks the C++ brand for a label and names one text with it.
     func brand(brand: (String) throws -> (String) throws -> String) throws -> String {
         try brand("<")("x")
+    }
+
+    // Returns a parcel of Swift labels that C++ owns after this call.
+    func parcel(prefix: String) throws -> Parcel {
+        Parcel(name: "swift", label: { value in prefix + value }, spare: { value in value + "?" })
+    }
+
+    // Keeps the parcel, so its C++ label works after this call.
+    func wrap(parcel: Parcel) throws -> String {
+        wrapped.withLock { $0 = parcel }
+        return try parcel.label("w")
+    }
+
+    func rewrap(text: String) throws -> String {
+        guard let parcel = wrapped.withLock({ $0 }) else {
+            return ""
+        }
+
+        return try parcel.label(text)
+    }
+
+    func labels(prefixes: [String]) throws -> [@Sendable (String) throws -> String] {
+        prefixes.map { prefix in { value in prefix + value } }
+    }
+
+    func attempt(prefix: String) throws -> Result<@Sendable (String) throws -> String, Refusal> {
+        prefix.isEmpty ? .failure(.closed) : .success({ value in prefix + value })
     }
 
     // Keeps the optional C++ callback, or forgets the kept one without it.
@@ -132,6 +161,17 @@ struct CallbacksCheck {
         }
         expect(surveyed == 3, "A Swift closure receives a C++ progress callback and calls it")
         expect(try downloader.brand { prefix in { value in prefix + value } } == "#a#b", "C++ calls the label a Swift closure returns")
+        expect(try downloader.wrap(parcel: Parcel(name: "swift", label: { value in value + "!" })) == "a!" && downloader.rewrap(text: "z") == "z!", "C++ keeps a Swift label inside a parcel after the call")
+        let parcel = try downloader.parcel(prefix: "#")
+        expect(try parcel.label("x") == "#x" && parcel.spare?("y") == "y?", "Swift calls the C++ labels inside a returned parcel")
+        expect(try downloader.tally(labels: [{ value in "1" + value }, { value in "2" + value }]) == "1x2x", "C++ calls a list of Swift labels")
+        let labels = try downloader.labels(prefixes: ["a", "b"])
+        expect(try labels.count == 2 && labels[0]("x") == "ax" && labels[1]("x") == "bx", "Swift calls a returned list of C++ labels")
+        let attempted = try downloader.attempt(prefix: "t")
+        expect(try attempted.get()("x") == "tx", "Swift calls a C++ label inside a result")
+        if case .success = try downloader.attempt(prefix: "") {
+            fatalError("C++ refuses a label for an empty prefix")
+        }
         let pace = try downloader.pacer(step: 2)
         expect(try pace(1, 3), "Swift calls the progress closure C++ returns after the call")
         expect(try !pace(2, 3), "The returned progress closure stops when the step does not fit")

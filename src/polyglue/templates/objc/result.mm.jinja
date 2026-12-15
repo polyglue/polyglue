@@ -6,7 +6,7 @@
 {% if profile.is_object(type) %}(stored{{ field }} == other->stored{{ field }} || [stored{{ field }} isEqual:other->stored{{ field }}]){% elif type.float_width %}polyglue::FloatWord::comparable(stored{{ field }}) == polyglue::FloatWord::comparable(other->stored{{ field }}){% else %}stored{{ field }} == other->stored{{ field }}{% endif %}
 {%- endmacro %}
 {% macro hash(type, field) -%}
-{% if profile.is_object(type) %}stored{{ field }}.hash{% elif type.float_width %}static_cast<NSUInteger>(polyglue::FloatWord::comparable(stored{{ field }})){% else %}static_cast<NSUInteger>(stored{{ field }}){% endif %}
+{% if profile.is_object(type) %}[stored{{ field }} hash]{% elif type.float_width %}static_cast<NSUInteger>(polyglue::FloatWord::comparable(stored{{ field }})){% else %}static_cast<NSUInteger>(stored{{ field }}){% endif %}
 {%- endmacro %}
 {% if success.float_width or failure.float_width %}
 #include <polyglue/float-word.hpp>
@@ -15,9 +15,9 @@
 @implementation {{ name }} {
     BOOL storedSuccess;
 {% if success.c_name != "void" %}
-    {{ profile.type(success) }}{% if not profile.is_object(success) %} {% endif %}storedValue;
+    {{ profile.property(success, "storedValue") }};
 {% endif %}
-    {{ profile.type(failure) }}{% if not profile.is_object(failure) %} {% endif %}storedError;
+    {{ profile.property(failure, "storedError") }};
 }
 
 {% if success.c_name == "void" %}

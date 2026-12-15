@@ -86,6 +86,48 @@ std::string CppDownloader::brand(app::callbacks::Brand brand) {
     return label("a") + label("b");
 }
 
+std::string CppDownloader::wrap(app::callbacks::Parcel parcel) {
+    const auto wrapped = parcel.label("a") + (parcel.spare ? (*parcel.spare)("b") : "");
+    storedParcel = std::move(parcel);
+    return wrapped;
+}
+
+std::string CppDownloader::rewrap(std::string text) {
+    return storedParcel ? storedParcel->label(text) : "";
+}
+
+app::callbacks::Parcel CppDownloader::parcel(std::string prefix) {
+    return app::callbacks::Parcel{"cpp", [prefix](std::string value) { return prefix + value; }, [](std::string value) { return value + "?"; }};
+}
+
+std::string CppDownloader::tally(std::vector<app::callbacks::Label> labels) {
+    std::string tallied;
+
+    for (const auto& label : labels) {
+        tallied += label("x");
+    }
+
+    return tallied;
+}
+
+std::vector<app::callbacks::Label> CppDownloader::labels(std::vector<std::string> prefixes) {
+    std::vector<app::callbacks::Label> labels;
+
+    for (const auto& prefix : prefixes) {
+        labels.push_back([prefix](std::string value) { return prefix + value; });
+    }
+
+    return labels;
+}
+
+polyglue::Result<app::callbacks::Label, app::callbacks::Refusal> CppDownloader::attempt(std::string prefix) {
+    if (prefix.empty()) {
+        return polyglue::Result<app::callbacks::Label, app::callbacks::Refusal>::failure(app::callbacks::Refusal::Closed);
+    }
+
+    return polyglue::Result<app::callbacks::Label, app::callbacks::Refusal>::success([prefix](std::string value) { return prefix + value; });
+}
+
 app::callbacks::Progress CppDownloader::pacer(int64_t step) {
     return [step](int64_t done, int64_t total) { return done + step <= total; };
 }

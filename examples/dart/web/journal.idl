@@ -77,6 +77,13 @@ callback Round(rings: int32, bell: Bell): int32;
 /// Returns a bell that answers rings under a limit.
 callback Tower(limit: int32): Bell;
 
+/// A peal holds the bells it rings.
+record Peal {
+    name: string;
+    bell: Bell;
+    spare: optional<Bell>;
+}
+
 /// Inspects a shelf that C++ hands over.
 callback Inspect(shelf: Shelf): int32;
 
@@ -165,6 +172,16 @@ interface Ringer +dart {
     round(rings: int32, round: Round): int32;
     /// Asks the tower callback for a bell and rings it twice.
     tower(tower: Tower): string;
+    /// Returns a peal whose Dart bell answers rings under the limit.
+    peal(limit: int32): Peal;
+    /// Keeps the peal and rings its C++ bell once.
+    hang(peal: Peal): bool;
+    /// Rings the bell of the kept peal after the call that passed it.
+    rehang(ring: int32): bool;
+    /// Returns one Dart bell for each limit from one to the count.
+    bells(count: int32): list<Bell>;
+    /// Returns a Dart bell for a positive limit and a loud tone otherwise.
+    attempt(limit: int32): Result<Bell, Tone>;
 }
 
 /// A lantern implemented in Dart, which reads the token C++ passes to it.
@@ -255,6 +272,20 @@ interface Journal +cpp {
     tower(tower: Tower): string;
     /// Has a Dart ringer call a C++ round lambda and a C++ tower lambda.
     roundedBy(ringer: Ringer): string;
+    /// Keeps the peal and counts the bells that answer the first ring.
+    hang(peal: Peal): int32;
+    /// Rings the bell of the kept peal after the call that passed it.
+    rehang(ring: int32): bool;
+    /// Returns a peal whose bell answers rings under the limit.
+    peal(limit: int32): Peal;
+    /// Counts the bells of the list that answer the first ring.
+    toll(bells: list<Bell>): int32;
+    /// Returns one bell for each limit from one to the count.
+    bells(count: int32): list<Bell>;
+    /// Returns a bell for a positive limit and a loud tone otherwise.
+    attempt(limit: int32): Result<Bell, Tone>;
+    /// Reads Dart bells inside a peal, a list and a result, and hands a Dart ringer a peal it keeps.
+    pealedBy(ringer: Ringer): string;
     /// Trims a Dart lantern with a live token.
     trimWith(lantern: Lantern): string;
     /// Adds an amount to every byte of a photo in place and answers its size.

@@ -63,8 +63,16 @@ class CppBakery final : public objc_tasks::Bakery::Provider {
     int32_t survey(int32_t count, objc_tasks::Survey survey) override;
     std::string brand(objc_tasks::Brand brand) override;
     std::string surveyedWith(std::shared_ptr<objc_tasks::Taster> taster) override;
+    std::string load(objc_tasks::Tray tray) override;
+    std::string reload(std::string text) override;
+    objc_tasks::Tray tray(std::string prefix) override;
+    std::string tally(std::vector<objc_tasks::Transform> transforms) override;
+    std::vector<objc_tasks::Transform> transforms(std::vector<std::string> prefixes) override;
+    polyglue::Result<objc_tasks::Transform, objc_tasks::Spoil> attempt(std::string prefix) override;
+    std::string trayedWith(std::shared_ptr<objc_tasks::Taster> taster) override;
 
    private:
+    std::optional<objc_tasks::Tray> storedTray;
     std::mutex storedLock;
     objc_tasks::Progress storedReport;
     std::vector<std::thread> storedWorkers;

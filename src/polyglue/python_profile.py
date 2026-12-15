@@ -458,6 +458,12 @@ class PythonProfile:
         if native_type.record:
             return f"{self.named(native_type.c_name, f'polyglue_read_{native_type.c_name}')}(words, values, {offset})"
 
+        # A callback inside a value belongs to its reader: a caller adopts the owner token of a result, and an implementation retains a reference lent for the call.
+        if native_type.callback and native_type.lifetime == "stored":
+            token = f"polyglue_token(words, {offset})"
+            held = token if owned is True else f"polyglue_retained({token})" if owned is False else f"({token} if {owned} else polyglue_retained({token}))"
+            return f"{self.named(native_type.interface, f'polyglue_receive_{native_type.interface}')}({held}, True)"
+
         # An implementation keeps a retained callback, so it retains its own reference. Any other callback is a lease that ends with the call.
         if native_type.callback and native_type.lifetime == "retained" and owned is False:
             return f"{self.named(native_type.interface, f'polyglue_receive_{native_type.interface}')}(polyglue_retained(polyglue_token(words, {offset})), True)"
@@ -472,13 +478,20 @@ class PythonProfile:
     @staticmethod
     def returned_callbacks(plan: NativePlan) -> set[str]:
         provided = [operation for interface in plan.interfaces if interface.implementable_in("python") for operation in interface.operations]
-        return {operation.result.interface for operation in provided if operation.result.callback}
+        return {operation.result.interface for operation in provided if operation.result.callback} | PythonProfile.stored_callbacks(plan)
 
-    # An implementation that receives a retained callback retains its reference through one helper of the package.
+    # The callbacks that values hold, which their reader retains and an implementation transfers.
+    @staticmethod
+    def stored_callbacks(plan: NativePlan) -> set[str]:
+        types = [native_type for operation in plan.operations for native_type in (operation.result, *(argument.type for argument in operation.arguments))]
+        types.extend(field.type for record in plan.records for field in record.fields)
+        return {item.interface for native_type in types for item in NativePlan.nested(native_type) if item.callback and item.lifetime == "stored"}
+
+    # An implementation that receives a retained callback, or reads one inside a value, retains its reference through one helper of the package.
     @staticmethod
     def retains_callbacks(plan: NativePlan) -> bool:
         provided = [operation for interface in plan.interfaces if interface.implementable_in("python") for operation in interface.operations]
-        return any(argument.type.callback and argument.type.lifetime == "retained" for operation in provided for argument in operation.arguments)
+        return any(argument.type.callback and argument.type.lifetime == "retained" for operation in provided for argument in operation.arguments) or bool(PythonProfile.stored_callbacks(plan))
 
     # The operations a provider of an interface answers: its own, then those it inherits, nearest base first.
     @staticmethod

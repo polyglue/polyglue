@@ -70,6 +70,12 @@ internal object {{ profile.binding(interface) }} {
     // A retained callback keeps its reference until the collector frees the closure.
     internal fun retain(words: kotlin.LongArray, offset: kotlin.Int): {{ interface.cpp_name }} = Proxy(polyglue.support.PolyGlueProvider.retain(words, offset))
 
+    // A callback inside a value follows the exchange: a caller adopts the owner token of a result, and an implementation retains one lent for the call.
+    internal fun read(words: kotlin.LongArray, offset: kotlin.Int, exchange: polyglue.support.PolyGlueExchange): {{ interface.cpp_name }} = if (exchange.implementation) retain(words, offset) else adopt(words, offset)
+
+    // A callback inside a value follows the exchange: a caller lends it for the call, and an implementation transfers an owner token for its result.
+    internal fun write(value: {{ interface.cpp_name }}, exchange: polyglue.support.PolyGlueExchange): kotlin.LongArray = if (exchange.implementation) transfer(value) else lend(value, exchange)
+
     internal class Proxy(internal val owner: polyglue.support.PolyGlueProvider) : {{ interface.cpp_name }} {
         override fun invoke({% for arg in invoke.arguments %}`{{ arg.cpp_name }}`: {{ profile.type(arg.type) }}{% if not loop.last %}, {% endif %}{% endfor %}): {{ "kotlin.Unit" if not returns else profile.type(invoke.result) }} {
 {{ call_body(invoke, "nativeInvoke(owner.borrow(), 0, polyglueInput, polyglueInputBytes, polyglueResult, polyglueResultBytes)") | indent(12, first=true) }}

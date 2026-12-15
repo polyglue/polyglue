@@ -19,6 +19,18 @@ callback Survey(count: int32, step: Step): int32;
 /// Returns a transform that adds a prefix.
 callback Brand(prefix: string): Transform;
 
+/// A tray that holds the transform callbacks it applies to texts.
+record Tray {
+    name: string;
+    transform: Transform;
+    spare: optional<Transform>;
+}
+
+/// Why a transform was not given.
+enum Spoil {
+    Burnt = 1,
+}
+
 /// C++ hands a receipt to an Objective-C block.
 callback Inspect(receipt: Receipt): string;
 
@@ -51,6 +63,16 @@ interface Taster +cpp +objc {
     survey(count: int32, survey: Survey): int32;
     /// Asks the brand callback for a transform and applies it to one text.
     brand(brand: Brand): string;
+    /// Returns a tray whose Objective-C transforms add the prefix.
+    tray(prefix: string): Tray;
+    /// Keeps the tray and applies its C++ transform to a text.
+    load(tray: Tray): string;
+    /// Applies the transform of the kept tray after the call that passed it.
+    reload(text: string): string;
+    /// Returns one Objective-C transform for each prefix.
+    transforms(prefixes: list<string>): list<Transform>;
+    /// Returns an Objective-C transform for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Transform, Spoil>;
 }
 
 /// Objective-C implements the oven, and C++ reads the streams it returns one item at a time.
@@ -121,4 +143,18 @@ interface Bakery +cpp {
     brand(brand: Brand): string;
     /// Has an Objective-C taster call a C++ survey lambda and a C++ brand lambda.
     surveyedWith(taster: Taster): string;
+    /// Keeps the tray and applies each of its transforms to a text.
+    load(tray: Tray): string;
+    /// Applies the transform of the kept tray after the call that passed it.
+    reload(text: string): string;
+    /// Returns a tray whose transforms add the prefix.
+    tray(prefix: string): Tray;
+    /// Applies each transform of the list to one text.
+    tally(transforms: list<Transform>): string;
+    /// Returns one transform for each prefix.
+    transforms(prefixes: list<string>): list<Transform>;
+    /// Returns a transform for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Transform, Spoil>;
+    /// Reads Objective-C transforms inside a tray, a list and a result, and hands an Objective-C taster a tray it keeps.
+    trayedWith(taster: Taster): string;
 }

@@ -729,6 +729,61 @@ let accepted = try downloader.survey(size: 4) { size, progress in
 let branded = try downloader.brand { prefix in { value in prefix + value } }
 ```
 
+#### 🧺 Callbacks in Values
+
+A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+
+📄 **IDL · Describe a Parcel That Holds Label Callbacks**
+
+```idl
+callback Label(value: string): string;
+
+record Parcel {
+    name: string;
+    label: Label;
+    spare: optional<Label>;
+}
+
+interface Uploader {
+    parcel(prefix: string): Parcel;
+    wrap(parcel: Parcel): string;
+    rewrap(text: string): string;
+    labels(prefixes: list<string>): list<Label>;
+    attempt(prefix: string): Result<Label, Refusal>;
+}
+```
+
+🍎 **Swift · Return and Keep Label Closures Inside Values**
+
+```swift
+func parcel(prefix: String) throws -> Parcel {
+    Parcel(name: "swift", label: { value in prefix + value }, spare: { value in value + "?" })
+}
+
+func wrap(parcel: Parcel) throws -> String {
+    wrapped.withLock { $0 = parcel }
+    return try parcel.label("w")
+}
+
+func labels(prefixes: [String]) throws -> [@Sendable (String) throws -> String] {
+    prefixes.map { prefix in { value in prefix + value } }
+}
+
+func attempt(prefix: String) throws -> Result<@Sendable (String) throws -> String, Refusal> {
+    prefix.isEmpty ? .failure(.closed) : .success({ value in prefix + value })
+}
+```
+
+🍎 **Swift · Pass a Parcel and Call the Callbacks a Value Holds**
+
+```swift
+let wrapped = try downloader.wrap(parcel: Parcel(name: "swift", label: { value in value + "!" }))
+let parcel = try downloader.parcel(prefix: "#")
+let named = try parcel.label("x")
+let labels = try downloader.labels(prefixes: ["a", "b"])
+let attempted = try downloader.attempt(prefix: "t")
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too, as `@escaping @Sendable` closures, because the operation runs after the call that starts it returns. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `.staleHandle`. A one-shot callback crosses only synchronous operations.
@@ -1237,7 +1292,7 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 
 - `WeakRef` and `private` declarations
 - Variant cases that hold callbacks
-- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters
+- Variant cases and map values that hold callbacks
 
 ## Next steps
 

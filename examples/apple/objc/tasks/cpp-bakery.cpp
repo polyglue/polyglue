@@ -238,6 +238,61 @@ std::string CppBakery::brand(objc_tasks::Brand brand) {
     return transform("a") + transform("b");
 }
 
+std::string CppBakery::load(objc_tasks::Tray tray) {
+    const auto loaded = tray.transform("a") + (tray.spare ? (*tray.spare)("b") : "");
+    std::lock_guard lock(storedLock);
+    storedTray = std::move(tray);
+    return loaded;
+}
+
+std::string CppBakery::reload(std::string text) {
+    std::lock_guard lock(storedLock);
+    return storedTray ? storedTray->transform(text) : "";
+}
+
+objc_tasks::Tray CppBakery::tray(std::string prefix) {
+    return objc_tasks::Tray{"cpp", [prefix](std::string text) { return prefix + text; }, [](std::string text) { return text + "?"; }};
+}
+
+std::string CppBakery::tally(std::vector<objc_tasks::Transform> transforms) {
+    std::string tallied;
+
+    for (const auto& transform : transforms) {
+        tallied += transform("x");
+    }
+
+    return tallied;
+}
+
+std::vector<objc_tasks::Transform> CppBakery::transforms(std::vector<std::string> prefixes) {
+    std::vector<objc_tasks::Transform> transforms;
+
+    for (const auto& prefix : prefixes) {
+        transforms.push_back([prefix](std::string text) { return prefix + text; });
+    }
+
+    return transforms;
+}
+
+polyglue::Result<objc_tasks::Transform, objc_tasks::Spoil> CppBakery::attempt(std::string prefix) {
+    if (prefix.empty()) {
+        return polyglue::Result<objc_tasks::Transform, objc_tasks::Spoil>::failure(objc_tasks::Spoil::Burnt);
+    }
+
+    return polyglue::Result<objc_tasks::Transform, objc_tasks::Spoil>::success([prefix](std::string text) { return prefix + text; });
+}
+
+// C++ reads Objective-C transforms inside a tray, a list and a result, and hands an Objective-C taster a tray of C++ transforms that it keeps.
+std::string CppBakery::trayedWith(std::shared_ptr<objc_tasks::Taster> taster) {
+    const auto tray = taster->tray("o");
+    const auto transforms = taster->transforms({"a", "b"});
+    const auto attempted = taster->attempt("t");
+    const auto refused = taster->attempt("");
+    const auto loaded = taster->load(objc_tasks::Tray{"cpp", [](std::string text) { return text + "!"; }, std::nullopt});
+    const auto read = tray.transform("x") + (tray.spare ? (*tray.spare)("y") : "") + transforms[0]("x") + transforms[1]("x") + attempted.value()("x");
+    return read + loaded + taster->reload("z") + (refused.isSuccess() ? "" : "-");
+}
+
 // An Objective-C taster calls a C++ survey lambda with an Objective-C step block, and a C++ brand lambda that returns a C++ transform.
 std::string CppBakery::surveyedWith(std::shared_ptr<objc_tasks::Taster> taster) {
     // clang-format off

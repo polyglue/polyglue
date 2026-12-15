@@ -107,7 +107,20 @@ class CppPacker final : public Packer {
         }
 
         const auto branded = sorter->brand([](std::string prefix) { return [prefix](std::string value) { return prefix + value; }; });
-        return branded == "<x" ? "ok" : "brand gave " + branded;
+
+        if (branded != "<x") {
+            return "brand gave " + branded;
+        }
+
+        // C++ reads Java labels inside a parcel, a list and a result, and hands Java a parcel of C++ labels that it keeps.
+        const auto parcel = sorter->parcel("j");
+        const auto labels = sorter->labels({"a", "b"});
+        const auto attempted = sorter->attempt("t");
+        const auto declined = sorter->attempt("");
+        const auto wrapped = sorter->wrap(Parcel{"cpp", [](std::string value) { return value + "!"; }, std::nullopt});
+        const auto read = parcel.label("x") + (parcel.spare ? (*parcel.spare)("y") : "") + labels[0]("x") + labels[1]("x") + attempted.value()("x");
+        const auto gathered = read + wrapped + sorter->rewrap("z") + (declined.isSuccess() ? "" : "-");
+        return gathered == "jxy?axbxtxw!z!-" ? "ok" : "parcels gave " + gathered;
     }
 
     int32_t reach(Reach reach) override {
@@ -120,6 +133,46 @@ class CppPacker final : public Packer {
 
     int32_t survey(int32_t count, Survey survey) override {
         return survey(count, [](int32_t done, int32_t total) { return done < total; });
+    }
+
+    std::string wrap(Parcel parcel) override {
+        const auto wrapped = parcel.label("a") + (parcel.spare ? (*parcel.spare)("b") : "");
+        storedParcel = std::move(parcel);
+        return wrapped;
+    }
+
+    std::string rewrap(std::string text) override { return storedParcel ? storedParcel->label(text) : ""; }
+
+    Parcel parcel(std::string prefix) override {
+        return Parcel{"cpp", [prefix](std::string value) { return prefix + value; }, [](std::string value) { return value + "?"; }};
+    }
+
+    std::string tally(std::vector<Label> labels) override {
+        std::string tallied;
+
+        for (const auto& label : labels) {
+            tallied += label("x");
+        }
+
+        return tallied;
+    }
+
+    std::vector<Label> labels(std::vector<std::string> prefixes) override {
+        std::vector<Label> labels;
+
+        for (const auto& prefix : prefixes) {
+            labels.push_back([prefix](std::string value) { return prefix + value; });
+        }
+
+        return labels;
+    }
+
+    polyglue::Result<Label, Decline> attempt(std::string prefix) override {
+        if (prefix.empty()) {
+            return polyglue::Result<Label, Decline>::failure(Decline::Blocked);
+        }
+
+        return polyglue::Result<Label, Decline>::success([prefix](std::string value) { return prefix + value; });
     }
 
     std::string brand(Brand brand) override {
@@ -147,6 +200,7 @@ class CppPacker final : public Packer {
 
    private:
     Progress storedKept;
+    std::optional<Parcel> storedParcel;
 };
 
 }  // namespace app::ledger

@@ -132,6 +132,59 @@ class CppJournal final : public Journal {
         return std::string(bell(1) ? "ring" : "quiet") + "," + (bell(2) ? "ring" : "quiet");
     }
 
+    int32_t hang(Peal peal) override {
+        const int32_t answered = (peal.bell(1) ? 1 : 0) + (peal.spare && (*peal.spare)(1) ? 1 : 0);
+        storedPeal = std::move(peal);
+        return answered;
+    }
+
+    bool rehang(int32_t ring) override { return storedPeal && storedPeal->bell(ring); }
+
+    Peal peal(int32_t limit) override {
+        return Peal{"cpp", [limit](int32_t ring) { return ring < limit; }, [](int32_t ring) { return ring == 1; }};
+    }
+
+    int32_t toll(std::vector<Bell> bells) override {
+        int32_t answered = 0;
+
+        for (const auto& bell : bells) {
+            answered += bell(1) ? 1 : 0;
+        }
+
+        return answered;
+    }
+
+    std::vector<Bell> bells(int32_t count) override {
+        std::vector<Bell> bells;
+
+        for (int32_t limit = 1; limit <= count; ++limit) {
+            bells.push_back([limit](int32_t ring) { return ring < limit; });
+        }
+
+        return bells;
+    }
+
+    polyglue::Result<Bell, Tone> attempt(int32_t limit) override {
+        if (limit <= 0) {
+            return polyglue::Result<Bell, Tone>::failure(Tone::Loud);
+        }
+
+        return polyglue::Result<Bell, Tone>::success([limit](int32_t ring) { return ring < limit; });
+    }
+
+    // C++ reads Dart bells inside a peal, a list and a result, and hands a Dart ringer a peal of C++ bells that it keeps.
+    std::string pealedBy(std::shared_ptr<Ringer> ringer) override {
+        const auto peal = ringer->peal(2);
+        const auto bells = ringer->bells(2);
+        const auto attempted = ringer->attempt(2);
+        const auto refused = ringer->attempt(0);
+        const auto hung = ringer->hang(Peal{"cpp", [](int32_t ring) { return ring % 2 == 1; }, std::nullopt});
+        const auto pealed = peal.bell(1) && !peal.bell(2) && peal.spare && (*peal.spare)(1);
+        const auto listed = bells.size() == 2 && !bells[0](1) && bells[1](1);
+        const auto tried = attempted.isSuccess() && attempted.value()(1) && !refused.isSuccess() && refused.error() == Tone::Loud;
+        return std::string(pealed ? "peal" : "no peal") + "," + (hung && ringer->rehang(3) && !ringer->rehang(2) ? "hang" : "no hang") + "," + (listed ? "bells" : "no bells") + "," + (tried ? "attempt" : "no attempt");
+    }
+
     // A Dart ringer calls a C++ round lambda with a Dart bell, and a C++ tower lambda that returns a C++ bell.
     std::string roundedBy(std::shared_ptr<Ringer> ringer) override {
         // clang-format off
@@ -320,6 +373,7 @@ class CppJournal final : public Journal {
     }
 
    private:
+    std::optional<Peal> storedPeal;
     std::string storedOwner;
     std::vector<Entry> storedEntries;
     Grew storedListener;

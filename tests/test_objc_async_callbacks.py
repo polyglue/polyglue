@@ -62,7 +62,7 @@ def test_callbacks_are_block_types_lent_and_wrapped_by_lifetime(tmp_path):
     tasks = (objc / "demo-tasks.mm").read_text(encoding="utf-8")
     visitor = (objc / "demo-visitor.mm").read_text(encoding="utf-8")
     progress_source = (objc / "demo-progress.mm").read_text(encoding="utf-8")
-    private = (objc / "interfaces-private.h").read_text(encoding="utf-8")
+    private = (objc / "records-private.h").read_text(encoding="utf-8")
 
     assert "typedef BOOL (^DemoProgress)(int32_t arg1, int32_t arg2, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(Progress);" in progress
     assert "typedef NSString * _Nullable (^DemoTransform)(NSString * arg1, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(Transform);" in transform

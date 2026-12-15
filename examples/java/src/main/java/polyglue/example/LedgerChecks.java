@@ -43,6 +43,7 @@ import polyglue.example.ledger.MemberPage;
 import polyglue.example.ledger.Notifier;
 import polyglue.example.ledger.OvenTimer;
 import polyglue.example.ledger.Packer;
+import polyglue.example.ledger.Parcel;
 import polyglue.example.ledger.PageString;
 import polyglue.example.ledger.Payment;
 import polyglue.example.ledger.Payout;
@@ -268,6 +269,13 @@ public final class LedgerChecks {
             return accepted;
         }) == 3, "A Java lambda receives a C++ progress callback and calls it");
         check("#a#b".equals(packer.brand(prefix -> text -> prefix + text)), "C++ calls the label a Java lambda returns");
+        check("a!".equals(packer.wrap(new Parcel("java", text -> text + "!", null))) && "z!".equals(packer.rewrap("z")), "C++ keeps a Java label inside a parcel after the call");
+        Parcel parcel = packer.parcel("#");
+        check("#x".equals(parcel.label().invoke("x")) && "y?".equals(parcel.spare().invoke("y")), "Java calls the C++ labels inside a returned parcel");
+        check("1x2x".equals(packer.tally(List.of(text -> "1" + text, text -> "2" + text))), "C++ calls a list of Java labels");
+        List<Label> labels = packer.labels(List.of("a", "b"));
+        check(labels.size() == 2 && "ax".equals(labels.get(0).invoke("x")) && "bx".equals(labels.get(1).invoke("x")), "Java calls a returned list of C++ labels");
+        check(packer.attempt("t") instanceof PolyGlueResult.Success<Label, Decline> attempted && "tx".equals(attempted.value().invoke("x")) && packer.attempt("") instanceof PolyGlueResult.Failure<Label, Decline>, "Java calls a C++ label inside a result");
         check(packer.maybe(3, null) == -1 && packer.maybe(3, (done, total) -> done != 2) == 2, "Java passes an absent and a present optional progress callback");
         Progress pace = packer.pacer(2);
         check(pace.invoke(1, 3) && !pace.invoke(2, 3), "Java calls the progress callback C++ returns after the call");
@@ -784,6 +792,9 @@ public final class LedgerChecks {
     }
 
     private static final class JavaSorter implements Sorter {
+        // The parcel the last wrap call kept, whose C++ label works after that call.
+        private volatile Parcel wrapped;
+
         @Override
         public int sort(int count, Progress progress) {
             int done = 0;
@@ -828,6 +839,34 @@ public final class LedgerChecks {
         @Override
         public String brand(Brand brand) {
             return brand.invoke("<").invoke("x");
+        }
+
+        // Returns a parcel of Java labels that C++ owns after this call.
+        @Override
+        public Parcel parcel(String prefix) {
+            return new Parcel("java", text -> prefix + text, text -> text + "?");
+        }
+
+        // Keeps the parcel, so its C++ label works after this call.
+        @Override
+        public String wrap(Parcel parcel) {
+            wrapped = parcel;
+            return parcel.label().invoke("w");
+        }
+
+        @Override
+        public String rewrap(String text) {
+            return wrapped == null ? "" : wrapped.label().invoke(text);
+        }
+
+        @Override
+        public List<Label> labels(List<String> prefixes) {
+            return prefixes.stream().<Label>map(prefix -> text -> prefix + text).toList();
+        }
+
+        @Override
+        public PolyGlueResult<Label, Decline> attempt(String prefix) {
+            return prefix.isEmpty() ? PolyGlueResult.failure(Decline.Expired) : PolyGlueResult.success(text -> prefix + text);
         }
     }
 

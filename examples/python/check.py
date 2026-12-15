@@ -48,6 +48,7 @@ from atelier.api import (
     Kettle,
     Kiln,
     Mood,
+    Mount,
     Order,
     PagePoint,
     Pegboard,
@@ -238,6 +239,7 @@ class AtelierChecks:
         Check.require(isinstance(ServiceRegistry.get(Printer), Printer) and ServiceRegistry.contains(Printer), "Python reaches the created printer through its slot")
         Check.require(Studio.crafted() == "ruler", "A Python implementation names the tool a C++ function returns")
         Check.require(Studio.titled() == "No. 1,No. 2", "C++ calls the caption a Python implementation returns after the call")
+        Check.require(Studio.captioned() == "pxy?axbxtxw!z!-", "C++ and a Python implementation exchange captions inside records, lists and results")
         Check.require(Studio.surveyed() == "2,<x", "A Python implementation calls C++ callbacks that take and return Python functions")
         Check.require(Studio.recaptioned() == "a,[b]", "A Python implementation takes an absent and a present optional C++ caption")
         message = Studio.engraving()
@@ -473,6 +475,14 @@ class AtelierChecks:
         Check.require(easel.forge(lambda name: PythonPencil()) == "pencil", "C++ names the Python tool a Python function returns")
         Check.require(easel.survey(4, lambda count, progress: sum(1 for done in range(1, count + 1) if progress(done, count))) == 3, "A Python function receives a C++ progress callback and calls it")
         Check.require(easel.brand(lambda prefix: lambda title: prefix + title) == "#a#b", "C++ calls the caption a Python function returns")
+        Check.require(easel.hang(Mount("python", lambda title: title + "!", None)) == "a!" and easel.rehang("z") == "z!", "C++ keeps a Python caption inside a mount after the call")
+        mount = easel.mount("#")
+        Check.require(mount.caption("x") == "#x" and mount.spare is not None and mount.spare("y") == "y?", "Python calls the C++ captions inside a returned mount")
+        Check.require(easel.tally([lambda title: "1" + title, lambda title: "2" + title]) == "1x2x", "C++ calls a list of Python captions")
+        captions = easel.captions(["a", "b"])
+        Check.require([caption("x") for caption in captions] == ["ax", "bx"], "Python calls a returned list of C++ captions")
+        attempted = easel.attempt("t")
+        Check.require(isinstance(attempted, Success) and attempted.value("x") == "tx" and isinstance(easel.attempt(""), Failure), "Python calls a C++ caption inside a result")
         Check.require(easel.maybe(3, None) == -1 and easel.maybe(3, lambda done, total: done != 2) == 2, "Python passes an absent and a present optional progress callback")
         pace = easel.pacer(2)
         Check.require(pace(1, 3) and not pace(2, 3), "Python calls the progress callback C++ returns after the call")

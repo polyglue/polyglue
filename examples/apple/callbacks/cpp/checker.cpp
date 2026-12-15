@@ -85,6 +85,19 @@ class UploaderChecks {
             return "brand gave " + branded;
         }
 
+        // C++ reads Swift labels inside a parcel, a list and a result, and hands Swift a parcel of C++ labels that it keeps.
+        const auto parcel = uploader->parcel("s");
+        const auto labels = uploader->labels({"a", "b"});
+        const auto attempted = uploader->attempt("t");
+        const auto refused = uploader->attempt("");
+        const auto wrapped = uploader->wrap(app::callbacks::Parcel{"cpp", [](std::string value) { return value + "!"; }, std::nullopt});
+        const auto read = parcel.label("x") + (parcel.spare ? (*parcel.spare)("y") : "") + labels[0]("x") + labels[1]("x") + attempted.value()("x");
+        const auto gathered = read + wrapped + uploader->rewrap("z") + (refused.isSuccess() ? "" : "-");
+
+        if (gathered != "sxy?axbxtxw!z!-") {
+            return "parcels gave " + gathered;
+        }
+
         auto steps = std::make_shared<std::string>();
         // clang-format off
         const auto pushed = uploader->push(3, [steps](int64_t done, int64_t) {

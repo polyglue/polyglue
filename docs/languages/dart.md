@@ -1201,6 +1201,59 @@ final answered = journal.round(3, (rings, bell) => [for (var ring = 1; ring <= r
 final rang = journal.tower((limit) => (ring) => ring < limit);
 ```
 
+#### 🧺 Callbacks in Values
+
+A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+
+📄 **IDL · Describe a Peal That Holds Bell Callbacks**
+
+```idl
+callback Bell(ring: int32): bool;
+
+record Peal {
+    name: string;
+    bell: Bell;
+    spare: optional<Bell>;
+}
+
+interface Ringer {
+    peal(limit: int32): Peal;
+    hang(peal: Peal): bool;
+    rehang(ring: int32): bool;
+    bells(count: int32): list<Bell>;
+    attempt(limit: int32): Result<Bell, Tone>;
+}
+```
+
+🎯 **Dart · Return and Keep Bell Functions Inside Values**
+
+```dart
+@override
+Peal peal(int limit) => Peal('dart', (ring) => ring < limit, spare: (ring) => ring == 1);
+
+@override
+bool hang(Peal peal) {
+  hung = peal;
+  return peal.bell(1);
+}
+
+@override
+List<Bell> bells(int count) => [for (var limit = 1; limit <= count; limit++) (ring) => ring < limit];
+
+@override
+Result<Bell, Tone> attempt(int limit) => limit > 0 ? Result.success((ring) => ring < limit) : Result.failure(Tone.Loud);
+```
+
+🎯 **Dart · Pass a Peal and Call the Callbacks a Value Holds**
+
+```dart
+journal.hang(Peal('dart', (ring) => ring < 3));
+final peal = journal.peal(2);
+final rings = peal.bell(1);
+final bells = journal.bells(2);
+final attempted = journal.attempt(2);
+```
+
 ### Streams
 
 An operation that returns `Stream<T>` becomes a Dart `Stream<T>`. Here a C++ kennel streams the walks of its dogs.
@@ -1822,7 +1875,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - `WeakRef`.
 - Private records, enums, flags and interfaces. A private constant still works as a field default.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
-- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters.
+- Variant cases and map values that hold callbacks.
 - Callbacks as arguments of async operations.
 
 ## Next steps

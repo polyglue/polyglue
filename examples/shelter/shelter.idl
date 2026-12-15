@@ -104,6 +104,13 @@ callback Course(laps: int32, lap: Lap): int32;
 /// Returns a lap callback that accepts laps under a limit.
 callback Coach(limit: int32): Lap;
 
+/// A walk that holds the lap callbacks it asks about each lap.
+record Walk {
+    name: string;
+    lap: Lap;
+    spare: optional<Lap>;
+}
+
 /// Inspects a dog that the other language hands over.
 callback Inspect(dog: Dog): bool;
 
@@ -247,6 +254,20 @@ interface Clinic +cpp {
     course(laps: int32, course: Course): int32;
     /// Asks the coach callback for a lap callback and asks it about the first two laps.
     coach(coach: Coach): string;
+    /// Keeps the walk and counts the laps its callbacks accept on the first lap.
+    walk(walk: Walk): int32;
+    /// Asks the lap callback of the kept walk about a lap after the call that passed it.
+    rewalk(lap: int32): bool;
+    /// Returns a walk whose lap callback accepts laps under the limit.
+    route(limit: int32): Walk;
+    /// Counts the lap callbacks that accept the first lap.
+    tally(laps: list<Lap>): int32;
+    /// Returns one lap callback for each limit from one to the count.
+    limits(count: int32): list<Lap>;
+    /// Returns a lap callback for a positive limit and none otherwise.
+    spare(limit: int32): optional<Lap>;
+    /// Returns a lap callback for a positive limit and refuses otherwise.
+    attempt(limit: int32): Result<Lap, Refusal>;
 }
 
 /// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.
@@ -269,6 +290,16 @@ interface Groomer +kotlin {
     course(laps: int32, course: Course): int32;
     /// Asks the coach callback for a lap callback and asks it about laps one and three.
     coach(coach: Coach): string;
+    /// Returns a walk whose Kotlin lap function accepts laps under the limit.
+    route(limit: int32): Walk;
+    /// Keeps the walk and asks its C++ lap callback about the first lap.
+    follow(walk: Walk): bool;
+    /// Asks the lap callback of the kept walk about a lap after the call that passed it.
+    refollow(lap: int32): bool;
+    /// Returns one Kotlin lap function for each limit from one to the count.
+    limits(count: int32): list<Lap>;
+    /// Returns a Kotlin lap function for a positive limit and refuses otherwise.
+    attempt(limit: int32): Result<Lap, Refusal>;
 }
 
 /// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.
@@ -291,4 +322,5 @@ interface Setup +cpp {
     static paced(): string;
     static listened(): string;
     static coursed(): string;
+    static walked(): string;
 }

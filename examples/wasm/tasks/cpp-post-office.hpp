@@ -187,6 +187,57 @@ class CppPostOffice final : public PostOffice::Provider {
         return std::to_string(counted) + "," + tracer->brand([](std::string prefix) { return [prefix](std::string text) { return prefix + text; }; });
     }
 
+    std::string seal(Envelope envelope) override {
+        const auto sealed = envelope.label("a") + (envelope.spare ? (*envelope.spare)("b") : "");
+        storedEnvelope = std::move(envelope);
+        return sealed;
+    }
+
+    std::string reseal(std::string text) override { return storedEnvelope ? storedEnvelope->label(text) : ""; }
+
+    Envelope envelope(std::string prefix) override {
+        return Envelope{"cpp", [prefix](std::string text) { return prefix + text; }, [](std::string text) { return text + "?"; }};
+    }
+
+    std::string stack(std::vector<Label> labels) override {
+        std::string stacked;
+
+        for (const auto& label : labels) {
+            stacked += label("x");
+        }
+
+        return stacked;
+    }
+
+    std::vector<Label> labels(std::vector<std::string> prefixes) override {
+        std::vector<Label> labels;
+
+        for (const auto& prefix : prefixes) {
+            labels.push_back([prefix](std::string text) { return prefix + text; });
+        }
+
+        return labels;
+    }
+
+    polyglue::Result<Label, Refusal> attempt(std::string prefix) override {
+        if (prefix.empty()) {
+            return polyglue::Result<Label, Refusal>::failure(Refusal::Closed);
+        }
+
+        return polyglue::Result<Label, Refusal>::success([prefix](std::string text) { return prefix + text; });
+    }
+
+    // C++ reads JavaScript labels inside an envelope, a list and a result, and hands a JavaScript sealer an envelope of C++ labels that it keeps.
+    std::string sealedWith(std::shared_ptr<Sealer> sealer) override {
+        const auto envelope = sealer->envelope("j");
+        const auto labels = sealer->labels({"a", "b"});
+        const auto attempted = sealer->attempt("t");
+        const auto refused = sealer->attempt("");
+        const auto sealed = sealer->seal(Envelope{"cpp", [](std::string text) { return text + "!"; }, std::nullopt});
+        const auto read = envelope.label("x") + (envelope.spare ? (*envelope.spare)("y") : "") + labels[0]("x") + labels[1]("x") + attempted.value()("x");
+        return read + sealed + sealer->reseal("z") + (refused.isSuccess() ? "" : "-");
+    }
+
     std::string stampWith(std::shared_ptr<Tracer> tracer) override {
         return tracer->stamp([](std::string text) { return std::make_shared<CppStamp>(text + "!"); });
     }
@@ -348,6 +399,7 @@ class CppPostOffice final : public PostOffice::Provider {
     }
 
    private:
+    std::optional<Envelope> storedEnvelope;
     std::vector<std::pair<int32_t, polyglue::Completion<int32_t>>> storedPending;
     std::optional<polyglue::Future<std::string>> storedDelivery;
     std::optional<polyglue::Future<void>> storedCheck;

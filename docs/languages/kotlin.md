@@ -823,6 +823,57 @@ val counted = clinic.course(3) { laps, lap -> (1..laps).count { lap(it) } }
 val answers = clinic.coach { limit -> { lap -> lap < limit } }
 ```
 
+#### 🧺 Callbacks in Values
+
+A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+
+📄 **IDL · Describe a Walk That Holds Lap Callbacks**
+
+```idl
+callback Lap(lap: int32): bool;
+
+record Walk {
+    name: string;
+    lap: Lap;
+    spare: optional<Lap>;
+}
+
+interface Groomer {
+    route(limit: int32): Walk;
+    follow(walk: Walk): bool;
+    refollow(lap: int32): bool;
+    limits(count: int32): list<Lap>;
+    attempt(limit: int32): Result<Lap, Refusal>;
+}
+```
+
+🤖 **Kotlin · Return and Keep Lap Functions Inside Values**
+
+```kotlin
+override fun route(limit: Int): Walk = Walk("kotlin", { lap -> lap < limit }, { lap -> lap == 1 })
+
+override fun follow(walk: Walk): Boolean {
+    followed = walk
+    return walk.lap(1)
+}
+
+override fun refollow(lap: Int): Boolean = followed?.lap?.invoke(lap) ?: false
+
+override fun limits(count: Int): List<Lap> = (1..count).map { limit -> { lap: Int -> lap < limit } }
+
+override fun attempt(limit: Int): PolyGlueResult<Lap, Refusal> = if (limit > 0) PolyGlueResult.Success<Lap>({ lap -> lap < limit }) else PolyGlueResult.Failure(Refusal.Closed)
+```
+
+🤖 **Kotlin · Pass a Walk and Call the Callbacks a Value Holds**
+
+```kotlin
+clinic.walk(Walk("walk", { lap -> lap < 3 }, null))
+val route = clinic.route(2)
+val goesOn = route.lap(1)
+val limits = clinic.limits(2)
+val attempted = clinic.attempt(2)
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/shelter](../../examples/shelter).
@@ -1160,7 +1211,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - Variant cases that hold callbacks
-- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters
+- Variant cases and map values that hold callbacks
 - `WeakRef` and `private` declarations
 
 ## Next steps

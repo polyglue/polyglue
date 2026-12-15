@@ -160,7 +160,7 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
     # An optional closure always escapes, so a retained one is only marked Sendable.
     if native_type.optional_payload is not None and native_type.optional_payload.callback:
         closure = swift_closure((callbacks or {})[native_type.optional_payload.interface], call_only, external, callbacks)
-        return f"(@Sendable {closure})?" if native_type.lifetime == "retained" else f"({closure})?"
+        return f"(@Sendable {closure})?" if "retained" in (native_type.lifetime, native_type.optional_payload.lifetime) or native_type.optional_payload.lifetime == "stored" else f"({closure})?"
 
     if native_type.optional_payload is not None:
         payload = swift_type(native_type.optional_payload, call_only, callbacks, external)
@@ -169,6 +169,10 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
     # A callback is a closure. A retained one and one passed to an async operation outlive the call that receives them, so only they are escaping and must be Sendable (section 13).
     if native_type.callback:
         closure = swift_closure((callbacks or {})[native_type.interface], call_only, external, callbacks)
+        # A closure inside a value is stored with it, so it is Sendable like the value that holds it.
+        if native_type.lifetime == "stored":
+            return f"@Sendable {closure}"
+
         return f"@escaping @Sendable {closure}" if escaping or native_type.lifetime == "retained" else closure
 
     # A declaration of another module is named through that module, so it never clashes with a local name.

@@ -29,10 +29,10 @@ __attribute__((objc_subclassing_restricted))
 @property (nonatomic, readonly) BOOL isSuccess;
 {% if success.c_name != "void" %}
 /// The success value. It is {{ "nil" if profile.is_object(success) else "zero" }} when the result is a failure.
-@property (nonatomic, readonly{% if profile.is_object(success) %}, nullable, strong{% endif %}) {{ profile.type(success) }}{% if not profile.is_object(success) %} {% endif %}value;
+@property (nonatomic, readonly{% if profile.is_object(success) %}, nullable, {{ "copy" if success.callback else "strong" }}{% endif %}) {{ profile.property(success, "value") }};
 {% endif %}
 /// The business failure. It is {{ "nil" if profile.is_object(failure) else "zero" }} when the result is a success.
-@property (nonatomic, readonly{% if profile.is_object(failure) %}, nullable, strong{% endif %}) {{ profile.type(failure) }}{% if not profile.is_object(failure) %} {% endif %}error;
+@property (nonatomic, readonly{% if profile.is_object(failure) %}, nullable, {{ "copy" if failure.callback else "strong" }}{% endif %}) {{ profile.property(failure, "error") }};
 + (instancetype)new NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;
 {% if success.c_name == "void" %}

@@ -9,6 +9,7 @@
 #include <polyglue/status.hpp>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "cpp-stamp.hpp"
 
@@ -27,6 +28,46 @@ class CppScheduler final : public Scheduler {
 
     int32_t survey(int32_t count, Survey survey) override {
         return survey(count, [](int32_t done, int32_t total) { return done < total; });
+    }
+
+    std::string seal(Envelope envelope) override {
+        const auto sealed = envelope.caption("a") + (envelope.spare ? (*envelope.spare)("b") : "");
+        storedEnvelope = std::move(envelope);
+        return sealed;
+    }
+
+    std::string reseal(std::string title) override { return storedEnvelope ? storedEnvelope->caption(title) : ""; }
+
+    Envelope envelope(std::string prefix) override {
+        return Envelope{"cpp", [prefix](std::string title) { return prefix + title; }, [](std::string title) { return title + "?"; }};
+    }
+
+    std::string stack(std::vector<Caption> captions) override {
+        std::string stacked;
+
+        for (const auto& caption : captions) {
+            stacked += caption("x");
+        }
+
+        return stacked;
+    }
+
+    std::vector<Caption> captions(std::vector<std::string> prefixes) override {
+        std::vector<Caption> captions;
+
+        for (const auto& prefix : prefixes) {
+            captions.push_back([prefix](std::string title) { return prefix + title; });
+        }
+
+        return captions;
+    }
+
+    polyglue::Result<Caption, Refusal> attempt(std::string prefix) override {
+        if (prefix.empty()) {
+            return polyglue::Result<Caption, Refusal>::failure(Refusal::Overdrawn);
+        }
+
+        return polyglue::Result<Caption, Refusal>::success([prefix](std::string title) { return prefix + title; });
     }
 
     std::string brand(Brand brand) override {
@@ -93,6 +134,7 @@ class CppScheduler final : public Scheduler {
    private:
     Progress kept;
     Progress escaped;
+    std::optional<Envelope> storedEnvelope;
 };
 
 }  // namespace app::ledger

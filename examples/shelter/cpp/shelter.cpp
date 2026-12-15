@@ -168,6 +168,20 @@ std::string app::shelter::Setup::coursed() {
     return std::to_string(counted) + "," + groomer->coach([](int32_t limit) { return [limit](int32_t lap) { return lap < limit; }; });
 }
 
+// C++ reads the Kotlin lap functions a Kotlin groomer returns inside values, and hands it a walk of C++ lap lambdas that it keeps.
+std::string app::shelter::Setup::walked() {
+    const auto groomer = polyglue::ServiceRegistry::get<Groomer>();
+    const auto route = groomer->route(2);
+    const auto followed = groomer->follow(Walk{"cpp", [](int32_t lap) { return lap % 2 == 1; }, std::nullopt});
+    const auto limits = groomer->limits(2);
+    const auto attempted = groomer->attempt(2);
+    const auto refused = groomer->attempt(0);
+    const auto routed = route.lap(1) && !route.lap(2) && route.spare && (*route.spare)(1);
+    const auto listed = limits.size() == 2 && !limits[0](1) && limits[1](1);
+    const auto tried = attempted.isSuccess() && attempted.value()(1) && !refused.isSuccess() && refused.error() == Refusal::Closed;
+    return std::string(routed ? "route" : "no route") + "," + (followed && groomer->refollow(3) && !groomer->refollow(2) ? "follow" : "no follow") + "," + (listed ? "limits" : "no limits") + "," + (tried ? "attempt" : "no attempt");
+}
+
 // C++ keeps the lap callback the Kotlin groomer returns and calls it after the call returned, also through a copy.
 std::string app::shelter::Setup::paced() {
     const auto pace = polyglue::ServiceRegistry::get<Groomer>()->pacer(2);

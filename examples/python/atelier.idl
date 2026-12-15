@@ -65,6 +65,16 @@ interface Printer +python {
     survey(count: int32, survey: Survey): int32;
     /// Asks the brand callback for a caption and captions one title with it.
     brand(brand: Brand): string;
+    /// Returns a mount whose Python captions add the prefix.
+    mount(prefix: string): Mount;
+    /// Keeps the mount and captions a title with its C++ caption.
+    hang(mount: Mount): string;
+    /// Captions a title with the caption of the kept mount after the call that passed it.
+    rehang(title: string): string;
+    /// Returns one Python caption for each prefix.
+    captions(prefixes: list<string>): list<Caption>;
+    /// Returns a Python caption for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Caption, SeatError>;
 }
 
 /// A courier implemented in Python, whose deliveries C++ and Python await while its coroutines run on the event loop it was set on.
@@ -344,6 +354,13 @@ callback Survey(count: int32, progress: Progress): int32;
 /// Returns a caption that adds a prefix.
 callback Brand(prefix: string): Caption;
 
+/// A mount that holds the caption callbacks it frames titles with.
+record Mount {
+    name: string;
+    caption: Caption;
+    spare: optional<Caption>;
+}
+
 /// Borrows a tool that the other language hands over.
 callback Borrow(tool: Tool): string;
 
@@ -372,6 +389,18 @@ interface Easel +cpp {
     survey(count: int32, survey: Survey): int32;
     /// Asks the brand callback for a caption and captions two titles with it.
     brand(brand: Brand): string;
+    /// Keeps the mount and captions a title with each of its captions.
+    hang(mount: Mount): string;
+    /// Captions a title with the caption of the kept mount after the call that passed it.
+    rehang(title: string): string;
+    /// Returns a mount whose captions add the prefix.
+    mount(prefix: string): Mount;
+    /// Captions one title with each caption of the list.
+    tally(captions: list<Caption>): string;
+    /// Returns one caption for each prefix.
+    captions(prefixes: list<string>): list<Caption>;
+    /// Returns a caption for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Caption, SeatError>;
 }
 
 /// A gallery whose C++ implementation answers some requests at once and holds others until a later call completes them.
@@ -438,6 +467,7 @@ interface Studio +cpp {
     static titled(): string;
     static recaptioned(): string;
     static surveyed(): string;
+    static captioned(): string;
     static tracked(): string;
     static throwPots(): string;
     static dropPot(): int32;

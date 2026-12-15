@@ -1,6 +1,6 @@
 import dataclasses
 
-from atelier.api import Brand, Caption, Forge, Inventory, Printer, Progress, SeatError, Shelf, Studio, Survey
+from atelier.api import Brand, Caption, Forge, Inventory, Mount, Printer, Progress, SeatError, Shelf, Studio, Survey
 from atelier_pencil import PythonPencil
 from polyglue_support.cancellation_token import CancellationToken
 from polyglue_support.failure import Failure
@@ -13,6 +13,8 @@ class PythonPrinter(Printer):
     # The retained progress C++ hands over, and the scoped caption kept past its call, which the check calls later.
     followed: Progress | None = None
     escaped: Caption | None = None
+    # The mount the last hang call kept, whose C++ caption works after that call.
+    hung: Mount | None = None
     # A token the printer keeps observing after the call that lent it.
     observed: CancellationToken | None = None
 
@@ -39,6 +41,24 @@ class PythonPrinter(Printer):
 
     def brand(self, brand: Brand) -> str:
         return brand("<")("x")
+
+    # Returns a mount of Python captions that C++ owns after this call.
+    def mount(self, prefix: str) -> Mount:
+        return Mount("python", lambda title: prefix + title, lambda title: title + "?")
+
+    # Keeps the mount, so its C++ caption works after this call.
+    def hang(self, mount: Mount) -> str:
+        PythonPrinter.hung = mount
+        return mount.caption("w")
+
+    def rehang(self, title: str) -> str:
+        return "" if PythonPrinter.hung is None else PythonPrinter.hung.caption(title)
+
+    def captions(self, prefixes: list[str]) -> list[Caption]:
+        return [self.titler(prefix) for prefix in prefixes]
+
+    def attempt(self, prefix: str) -> Success[Caption] | Failure[SeatError]:
+        return Success(self.titler(prefix)) if prefix else Failure(SeatError.CLOSED)
 
     def frame(self, title: str, caption: Caption) -> str:
         PythonPrinter.escaped = caption

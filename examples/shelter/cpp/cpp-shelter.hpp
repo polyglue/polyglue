@@ -699,6 +699,54 @@ class CppClinic final : public Clinic::Provider {
         });
     }
 
+    int32_t walk(Walk walk) override {
+        const int32_t accepted = (walk.lap(1) ? 1 : 0) + (walk.spare && (*walk.spare)(1) ? 1 : 0);
+        storedWalk = std::move(walk);
+        return accepted;
+    }
+
+    bool rewalk(int32_t lap) override { return storedWalk && storedWalk->lap(lap); }
+
+    Walk route(int32_t limit) override {
+        return Walk{"route", [limit](int32_t lap) { return lap < limit; }, [](int32_t lap) { return lap == 1; }};
+    }
+
+    int32_t tally(std::vector<Lap> laps) override {
+        int32_t accepted = 0;
+
+        for (const auto& lap : laps) {
+            accepted += lap(1) ? 1 : 0;
+        }
+
+        return accepted;
+    }
+
+    std::vector<Lap> limits(int32_t count) override {
+        std::vector<Lap> limits;
+
+        for (int32_t limit = 1; limit <= count; ++limit) {
+            limits.push_back([limit](int32_t lap) { return lap < limit; });
+        }
+
+        return limits;
+    }
+
+    std::optional<Lap> spare(int32_t limit) override {
+        if (limit <= 0) {
+            return std::nullopt;
+        }
+
+        return [limit](int32_t lap) { return lap < limit; };
+    }
+
+    polyglue::Result<Lap, Refusal> attempt(int32_t limit) override {
+        if (limit <= 0) {
+            return polyglue::Result<Lap, Refusal>::failure(Refusal::Full);
+        }
+
+        return polyglue::Result<Lap, Refusal>::success([limit](int32_t lap) { return lap < limit; });
+    }
+
     int32_t course(int32_t laps, Course course) override {
         return course(laps, [](int32_t lap) { return lap != 2; });
     }
@@ -766,6 +814,7 @@ class CppClinic final : public Clinic::Provider {
     }
 
    private:
+    std::optional<Walk> storedWalk;
     std::vector<std::thread> workers;
     std::optional<polyglue::CancellationToken> token;
     std::optional<polyglue::Completion<std::string>> pending;

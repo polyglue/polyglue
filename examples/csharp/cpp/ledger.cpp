@@ -207,6 +207,17 @@ std::string app::ledger::Ledger::recaptionedWith(std::shared_ptr<Exchange> excha
     return exchange->recaption("a", std::nullopt) + "," + exchange->recaption("b", [](std::string title) { return "[" + title + "]"; });
 }
 
+// C++ reads C# captions inside an envelope, a list and a result, and hands the C# exchange an envelope of C++ captions that it keeps.
+std::string app::ledger::Ledger::sealedWith(std::shared_ptr<Exchange> exchange) {
+    const auto envelope = exchange->envelope("c");
+    const auto captions = exchange->captions({"a", "b"});
+    const auto attempted = exchange->attempt("t");
+    const auto refused = exchange->attempt("");
+    const auto sealed = exchange->seal(Envelope{"cpp", [](std::string title) { return title + "!"; }, std::nullopt});
+    const auto read = envelope.caption("x") + (envelope.spare ? (*envelope.spare)("y") : "") + captions[0]("x") + captions[1]("x") + attempted.value()("x");
+    return read + sealed + exchange->reseal("z") + (refused.isSuccess() ? "" : "-");
+}
+
 // Hands a C# exchange a survey lambda that receives a C# progress delegate, and a brand lambda that returns a C++ caption.
 std::string app::ledger::Ledger::surveyedWith(std::shared_ptr<Exchange> exchange) {
     // clang-format off

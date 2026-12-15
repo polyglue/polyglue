@@ -71,6 +71,15 @@ export function requireRecord(value, instances, name) {
     return value;
 }
 
+// A callback value is a function: a JavaScript function or one a PolyGlue call returned.
+export function requireFunction(value, name) {
+    if (typeof value !== "function") {
+        throw new TypeError(`Expected a ${name} function`);
+    }
+
+    return value;
+}
+
 // An interface value is an object: a JavaScript implementation or a proxy a PolyGlue call returned.
 export function requireObject(value, name) {
     if (value === null || typeof value !== "object") {

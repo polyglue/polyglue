@@ -621,6 +621,65 @@ var accepted = scheduler.Survey(4, (count, progress) => Enumerable.Range(1, coun
 var branded = scheduler.Brand(prefix => title => prefix + title);
 ```
 
+### 🧺 Callbacks in Values
+
+A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+
+📄 **IDL · Describe an Envelope That Holds Caption Callbacks**
+
+```idl
+callback Caption(title: string): string;
+
+record Envelope {
+    name: string;
+    caption: Caption;
+    spare: optional<Caption>;
+}
+
+interface Exchange {
+    envelope(prefix: string): Envelope;
+    seal(envelope: Envelope): string;
+    reseal(title: string): string;
+    captions(prefixes: list<string>): list<Caption>;
+    attempt(prefix: string): Result<Caption, Refusal>;
+}
+```
+
+🟪 **C# · Return and Keep Caption Delegates Inside Values**
+
+```csharp
+public Envelope Envelope(string prefix)
+{
+    return new Envelope("csharp", title => prefix + title, title => title + "?");
+}
+
+public string Seal(Envelope envelope)
+{
+    sealedEnvelope = envelope;
+    return envelope.Caption("w");
+}
+
+public IReadOnlyList<Caption> Captions(IReadOnlyList<string> prefixes)
+{
+    return prefixes.Select(Titler).ToArray();
+}
+
+public PolyGlueResult<Caption, Refusal> Attempt(string prefix)
+{
+    return prefix.Length > 0 ? PolyGlueResult<Caption, Refusal>.Success(Titler(prefix)) : PolyGlueResult<Caption, Refusal>.Failure(Refusal.Frozen);
+}
+```
+
+🟪 **C# · Pass an Envelope and Call the Callbacks a Value Holds**
+
+```csharp
+scheduler.Seal(new Envelope("csharp", title => title + "!", null));
+var envelope = scheduler.Envelope("#");
+var captioned = envelope.Caption("x");
+var captions = scheduler.Captions(["a", "b"]);
+var attempted = scheduler.Attempt("t");
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes delegates too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/csharp](../../examples/csharp).
@@ -1055,7 +1114,7 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters.
+- Variant cases and map values that hold callbacks.
 - Variant cases that hold callbacks.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.

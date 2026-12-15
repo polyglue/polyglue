@@ -19,12 +19,19 @@ import polyglue.example.shelter.Fetch
 import polyglue.example.shelter.Groomer
 import polyglue.example.shelter.Lap
 import polyglue.example.shelter.Proof
+import polyglue.example.shelter.Refusal
+import polyglue.example.shelter.Walk
 import polyglue.support.CancellationToken
 import polyglue.support.PolyGlueData
+import polyglue.support.PolyGlueResult
 
 // The IDL names this groomer with @kotlin.implementation, so the first C++ call through the empty Groomer slot creates it. It is its own coroutine scope, so its async operations run on the default dispatcher.
 internal class KotlinGroomer : Groomer, CoroutineScope {
     override val coroutineContext: CoroutineContext = SupervisorJob() + Dispatchers.Default
+
+    // The walk the last follow call kept, whose C++ lap callback works after that call.
+    @Volatile
+    private var followed: Walk? = null
 
     init {
         created.incrementAndGet()
@@ -44,6 +51,23 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
         val lap = coach(3)
         return "${lap(1)},${lap(3)}"
     }
+
+    // Returns a walk of Kotlin lap functions that C++ owns after this call.
+    override fun route(limit: Int): Walk = Walk("kotlin", { lap -> lap < limit }, { lap -> lap == 1 })
+
+    // Keeps the walk, so its C++ lap callback works after this call.
+    override fun follow(walk: Walk): Boolean {
+        followed = walk
+        return walk.lap(1)
+    }
+
+    override fun refollow(lap: Int): Boolean = followed?.lap?.invoke(lap) ?: false
+
+    // Returns one Kotlin lap function for each limit.
+    override fun limits(count: Int): List<Lap> = (1..count).map { limit -> { lap: Int -> lap < limit } }
+
+    // Returns a Kotlin lap function, or refuses a limit that is not positive.
+    override fun attempt(limit: Int): PolyGlueResult<Lap, Refusal> = if (limit > 0) PolyGlueResult.Success<Lap>({ lap -> lap < limit }) else PolyGlueResult.Failure(Refusal.Closed)
 
     // Returns a lap callback that C++ owns after this call.
     override fun pacer(limit: Int): Lap = { lap -> lap < limit }

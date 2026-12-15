@@ -856,6 +856,10 @@ class DartProfile:
 
             return f"{references}.writeBytes({offset}, {value})"
 
+        # A function inside a value follows the exchange: a caller lends it for the call, and a Dart implementation hands native code an owner for its result.
+        if native_type.callback and native_type.lifetime == "stored":
+            return f"{exchange}.implementation ? polyglueTransfer{native_type.cpp_name}({exchange}, {value}, {words}, {offset}) : polyglueWrite{native_type.cpp_name}({exchange}, {value}, {words}, {offset})"
+
         # A Dart implementation hands native code an owner for the function it returns.
         if native_type.callback and native_type.lifetime == "returned":
             return f"polyglueTransfer{native_type.cpp_name}({exchange}, {value}, {words}, {offset})"
@@ -946,6 +950,10 @@ class DartProfile:
         # The exchange decides the ownership: a caller takes over a reference a native call returned, and a Dart implementation retains one lent for its call. The proxy releases it on close.
         if native_type.callback and native_type.lifetime == "returned":
             return f"polyglueAdopt{native_type.cpp_name}({exchange}, {words}, {offset})"
+
+        # A callback inside a value follows the exchange: a caller takes over the owner a call returned, and a Dart implementation retains one lent for its call.
+        if native_type.callback and native_type.lifetime == "stored":
+            return f"({exchange}.implementation ? polyglueRead{native_type.cpp_name}({exchange}, {words}, {offset}, true) : polyglueAdopt{native_type.cpp_name}({exchange}, {words}, {offset}))"
 
         if native_type.callback:
             return f"polyglueRead{native_type.cpp_name}({exchange}, {words}, {offset}, {'true' if native_type.lifetime == 'retained' else 'false'})"

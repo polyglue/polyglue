@@ -188,6 +188,7 @@ static void checkCallbacks(TasksBakery *bakery) {
     };
     CHECK([bakery maybe:3 step:tens result:&maybe error:&error] && maybe == 60);
     CHECK([[bakery surveyedWith:taster error:&error] isEqualToString:@"60,<x"]);
+    CHECK([[bakery trayedWith:taster error:&error] isEqualToString:@"oxy?axbxtxw!z!-"]);
     TasksSurvey sum = ^BOOL(int32_t count, TasksStep step, int32_t *value, NSError **failure) {
       int32_t total = 0;
 
@@ -214,6 +215,22 @@ static void checkCallbacks(TasksBakery *bakery) {
         };
     };
     CHECK([[bakery brand:brand error:&error] isEqualToString:@"#a#b"]);
+    TasksTransform shout = ^NSString *_Nullable(NSString *text, NSError **failure) {
+        (void)failure;
+        return [text stringByAppendingString:@"!"];
+    };
+    CHECK([[bakery load:[[TasksTray alloc] initWithName:@"objc" transform:shout spare:nil] error:&error] isEqualToString:@"a!"] && [[bakery reload:@"z" error:&error] isEqualToString:@"z!"]);
+    TasksTray *tray = [bakery tray:@"#" error:&error];
+    CHECK(tray != nil && [tray.transform(@"x", &error) isEqualToString:@"#x"] && [tray.spare(@"y", &error) isEqualToString:@"y?"]);
+    TasksTransform one = ^NSString *_Nullable(NSString *text, NSError **failure) {
+        (void)failure;
+        return [@"1" stringByAppendingString:text];
+    };
+    CHECK([[bakery tally:@[ one, shout ] error:&error] isEqualToString:@"1xx!"]);
+    NSArray<TasksTransform> *transforms = [bakery transforms:@[ @"a", @"b" ] error:&error];
+    CHECK(transforms.count == 2 && [transforms[0](@"x", &error) isEqualToString:@"ax"] && [transforms[1](@"x", &error) isEqualToString:@"bx"]);
+    TasksTransformSpoilResult *attempted = [bakery attempt:@"t" error:&error];
+    CHECK(attempted.isSuccess && [attempted.value(@"x", &error) isEqualToString:@"tx"] && ![bakery attempt:@"" error:&error].isSuccess);
     TasksStep times = [bakery multiplier:4 error:&error];
     int32_t multiplied = 0;
     CHECK(times != nil && times(5, &multiplied, &error) && multiplied == 20);

@@ -9,6 +9,7 @@
 #include <polyglue/status.hpp>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "cpp-ruler.hpp"
 
@@ -32,6 +33,46 @@ class CppEasel final : public Easel {
     std::string brand(Brand brand) override {
         const auto caption = brand("#");
         return caption("a") + caption("b");
+    }
+
+    std::string hang(Mount mount) override {
+        const auto hung = mount.caption("a") + (mount.spare ? (*mount.spare)("b") : "");
+        storedMount = std::move(mount);
+        return hung;
+    }
+
+    std::string rehang(std::string title) override { return storedMount ? storedMount->caption(title) : ""; }
+
+    Mount mount(std::string prefix) override {
+        return Mount{"cpp", [prefix](std::string title) { return prefix + title; }, [](std::string title) { return title + "?"; }};
+    }
+
+    std::string tally(std::vector<Caption> captions) override {
+        std::string tallied;
+
+        for (const auto& caption : captions) {
+            tallied += caption("x");
+        }
+
+        return tallied;
+    }
+
+    std::vector<Caption> captions(std::vector<std::string> prefixes) override {
+        std::vector<Caption> captions;
+
+        for (const auto& prefix : prefixes) {
+            captions.push_back([prefix](std::string title) { return prefix + title; });
+        }
+
+        return captions;
+    }
+
+    polyglue::Result<Caption, SeatError> attempt(std::string prefix) override {
+        if (prefix.empty()) {
+            return polyglue::Result<Caption, SeatError>::failure(SeatError::Full);
+        }
+
+        return polyglue::Result<Caption, SeatError>::success([prefix](std::string title) { return prefix + title; });
     }
 
     int32_t maybe(int32_t count, std::optional<Progress> progress) override {
@@ -105,6 +146,7 @@ class CppEasel final : public Easel {
    private:
     Progress kept;
     Progress escaped;
+    std::optional<Mount> storedMount;
 };
 
 }  // namespace atelier

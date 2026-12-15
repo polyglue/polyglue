@@ -64,6 +64,50 @@
     return transform(@"x", error);
 }
 
+static TasksTransform prefixed(NSString *prefix) {
+    return ^NSString *_Nullable(NSString *text, NSError **failure) {
+        (void)failure;
+        return [prefix stringByAppendingString:text];
+    };
+}
+
+// Returns a tray of Objective-C transforms that C++ owns after this call.
+- (nullable TasksTray *)tray:(NSString *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    TasksTransform spare = ^NSString *_Nullable(NSString *text, NSError **failure) {
+        (void)failure;
+        return [text stringByAppendingString:@"?"];
+    };
+    return [[TasksTray alloc] initWithName:@"objc" transform:prefixed(arg1) spare:spare];
+}
+
+// Keeps the tray, so its C++ transform works after this call.
+- (nullable NSString *)load:(TasksTray *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    self.loaded = arg1;
+    return arg1.transform(@"w", error);
+}
+
+- (nullable NSString *)reload:(NSString *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    TasksTray *tray = self.loaded;
+    return tray == nil ? @"" : tray.transform(arg1, error);
+}
+
+- (nullable NSArray<TasksTransform> *)transforms:(NSArray<NSString *> *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    NSMutableArray<TasksTransform> *transforms = [NSMutableArray array];
+
+    for (NSString *prefix in arg1) {
+        [transforms addObject:prefixed(prefix)];
+    }
+
+    return transforms;
+}
+
+- (nullable TasksTransformSpoilResult *)attempt:(NSString *)arg1 error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    return arg1.length > 0 ? [TasksTransformSpoilResult successWithValue:prefixed(arg1)] : [TasksTransformSpoilResult failureWithError:TasksSpoilBurnt];
+}
+
 // Returns a step block that C++ owns after this call.
 - (nullable TasksStep)stepper:(int32_t)arg1 error:(NSError *_Nullable *_Nullable)error {
     (void)error;

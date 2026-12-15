@@ -736,6 +736,60 @@ accepted = easel.survey(4, lambda count, progress: sum(1 for done in range(1, co
 branded = easel.brand(lambda prefix: lambda title: prefix + title)
 ```
 
+### 🧺 Callbacks in Values
+
+A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+
+📄 **IDL · Describe a Mount That Holds Caption Callbacks**
+
+```idl
+callback Caption(title: string): string;
+
+record Mount {
+    name: string;
+    caption: Caption;
+    spare: optional<Caption>;
+}
+
+interface Printer {
+    mount(prefix: string): Mount;
+    hang(mount: Mount): string;
+    rehang(title: string): string;
+    captions(prefixes: list<string>): list<Caption>;
+    attempt(prefix: string): Result<Caption, SeatError>;
+}
+```
+
+🐍 **Python · Return and Keep Caption Functions Inside Values**
+
+```python
+def mount(self, prefix: str) -> Mount:
+    return Mount("python", lambda title: prefix + title, lambda title: title + "?")
+
+
+def hang(self, mount: Mount) -> str:
+    PythonPrinter.hung = mount
+    return mount.caption("w")
+
+
+def captions(self, prefixes: list[str]) -> list[Caption]:
+    return [self.titler(prefix) for prefix in prefixes]
+
+
+def attempt(self, prefix: str) -> Success[Caption] | Failure[SeatError]:
+    return Success(self.titler(prefix)) if prefix else Failure(SeatError.CLOSED)
+```
+
+🐍 **Python · Pass a Mount and Call the Callbacks a Value Holds**
+
+```python
+easel.hang(Mount("python", lambda title: title + "!", None))
+mount = easel.mount("#")
+captioned = mount.caption("x")
+captions = easel.captions(["a", "b"])
+attempted = easel.attempt("t")
+```
+
 ### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `STALE_HANDLE`. A one-shot callback crosses only synchronous operations.
@@ -858,7 +912,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Weak references.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
-- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters.
+- Variant cases and map values that hold callbacks.
 
 ## Next steps
 

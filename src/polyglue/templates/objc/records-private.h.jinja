@@ -24,8 +24,65 @@
 {% if profile.scalar_lists(plan) %}
 #include <polyglue/objc-scalar-lists-private.h>
 {% endif %}
+{% if plan.interfaces | selectattr("callback") | list %}
+#include <polyglue/objc-callback-private.h>
+{% endif %}
 
 NS_ASSUME_NONNULL_BEGIN
+
+{% for callback in plan.interfaces | selectattr("callback") %}
+namespace polyglue {
+
+template <>
+struct ObjcCallback<{{ callback.c_name }}_table> {
+    static PolyGlueObjcProvider *_Nullable lend({{ profile.prefix }}{{ callback.cpp_name }} _Nullable value, NSError *_Nullable *_Nullable error);
+    static {{ profile.prefix }}{{ callback.cpp_name }} _Nullable wrap(::polyglue::abi::Token lease, bool retained);
+    static {{ profile.prefix }}{{ callback.cpp_name }} _Nullable adopt(::polyglue::abi::Token owner);
+
+   private:
+    static {{ profile.prefix }}{{ callback.cpp_name }} _Nullable block(::polyglue::abi::Token lease, PolyGlueObjcProvider *_Nullable storedOwner);
+};
+
+}  // namespace polyglue
+
+{% endfor %}
+{% for optional in plan.optionals if optional.optional_payload.callback %}
+{% set payload = optional.optional_payload %}
+namespace polyglue {
+
+// An optional block crosses as an operation parameter or inside a value, and the position decides whether its reader retains it.
+template <>
+struct ObjcConversion<{{ optional.c_name | cpp_abi }}> {
+{% if optional.owned_name %}
+    static {{ profile.parameter_type(optional) }} toObjc(const {{ optional.owned_name }}& value, bool retained) {
+        return toObjc({{ optional.c_name }}{value.present, value.value}, retained);
+    }
+
+{% endif %}
+    static {{ profile.parameter_type(optional) }} toObjc({{ optional.c_name }} value, bool retained) {
+        if (value.present == 0) {
+            return nil;
+        }
+
+        if (value.present != 1) {
+            throw RuntimeError(Status::InvalidDescriptor);
+        }
+
+        return ObjcCallback<{{ payload.interface }}_table>::wrap(value.value, retained);
+    }
+
+    static {{ optional.c_name | cpp_abi }} fromObjc({{ profile.parameter_type(optional) }} value, ObjcValues& capture) {
+        if (value == nil) {
+            return {{ optional.c_name }}_none();
+        }
+
+        return {{ optional.c_name }}_some(capture.lend(ObjcCallback<{{ payload.interface }}_table>::lend(value, nullptr)));
+    }
+};
+
+}  // namespace polyglue
+
+{% endfor %}
 
 namespace polyglue {
 {% for interface in plan.interfaces if not interface.pure_static and not interface.callback %}
@@ -262,7 +319,8 @@ inline {{ element.c_name | cpp_abi }} ObjcConversion<{{ list.c_name | cpp_abi }}
     return {{ from_objc(element, "payload") }};
 {% elif element.interface %}
     capture.requireObject(value, [NSObject class]);
-{% if element.cpp_name in profile.call_only %}
+{% if element.callback %}
+{% elif element.cpp_name in profile.call_only %}
     capture.requireObject(value, [{{ profile.name(element) }} class]);
 {% else %}
 
@@ -271,7 +329,7 @@ inline {{ element.c_name | cpp_abi }} ObjcConversion<{{ list.c_name | cpp_abi }}
     }
 {% endif %}
 
-    {{ profile.type(element) }}object = value;
+    {{ profile.property(element, "object") }} = value;
     return {{ from_objc(element, "object") }};
 {% else %}
 {% if element.record %}
@@ -317,7 +375,7 @@ inline {{ list.c_name | cpp_abi }} ObjcConversion<{{ list.c_name | cpp_abi }}>::
 {% if type.boolean %}capture.captureBoolean({{ value }}){% elif type.nominal %}capture.captureNominal<{{ type.c_name | cpp_abi }}>({{ value }}, polyglue_private_valid_{{ type.c_name }}){% elif type.float_width or type.c_name in ("int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t") %}capture.captureNumber<{{ type.c_name | cpp_abi }}>({{ value }}){% else %}{{ from_objc(type, value) }}{% endif %}
 {%- endmacro %}
 {% macro require(type, value) -%}
-{% if type.record %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.temporal or type.uuid or type.data_ref or profile.is_array(type) %}capture.requireObject({{ value }}, [{{ profile.type(type) | replace(" *", "") }} class]);{% elif type.interface and type.cpp_name in profile.call_only %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.interface %}capture.requireObject({{ value }}, [NSObject class]);
+{% if type.record %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.temporal or type.uuid or type.data_ref or profile.is_array(type) %}capture.requireObject({{ value }}, [{{ profile.type(type) | replace(" *", "") }} class]);{% elif type.interface and type.cpp_name in profile.call_only %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.callback %}capture.requireObject({{ value }}, [NSObject class]);{% elif type.interface %}capture.requireObject({{ value }}, [NSObject class]);
 
     if (![{{ value }} conformsToProtocol:@protocol({{ profile.name(type) }})]) {
         throw RuntimeError(capture.invalid());

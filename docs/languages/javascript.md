@@ -1060,6 +1060,55 @@ const accepted = postOffice.survey(4, (count, progress) => Array.from({ length: 
 const branded = postOffice.brand((prefix) => (text) => prefix + text);
 ```
 
+#### 🧺 Callbacks in Values
+
+A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+
+📄 **IDL · Describe an Envelope That Holds Label Callbacks**
+
+```idl
+callback Label(value: string): string;
+
+record Envelope {
+    name: string;
+    label: Label;
+    spare: optional<Label>;
+}
+
+interface Sealer {
+    envelope(prefix: string): Envelope;
+    seal(envelope: Envelope): string;
+    reseal(text: string): string;
+    labels(prefixes: list<string>): list<Label>;
+    attempt(prefix: string): Result<Label, Refusal>;
+}
+```
+
+🟨 **JavaScript · Return and Keep Label Functions Inside Values**
+
+```js
+const sealer = {
+    envelope: (prefix) => new api.Envelope("js", (text) => prefix + text, { spare: (text) => `${text}?` }),
+    seal: (kept) => {
+        sealed = kept;
+        return kept.label("w");
+    },
+    reseal: (text) => (sealed === null ? "" : sealed.label(text)),
+    labels: (prefixes) => prefixes.map((prefix) => (text) => prefix + text),
+    attempt: (prefix) => (prefix.length > 0 ? { ok: true, value: (text) => prefix + text } : { ok: false, error: api.Refusal.Closed }),
+};
+```
+
+🟨 **JavaScript · Pass an Envelope and Call the Callbacks a Value Holds**
+
+```js
+postOffice.seal(new api.Envelope("js", (text) => `${text}!`));
+const envelope = postOffice.envelope("#");
+const named = envelope.label("x");
+const labels = postOffice.labels(["a", "b"]);
+const attempted = postOffice.attempt("t");
+```
+
 #### 🔁 Callbacks in Async Operations
 
 An async operation takes callbacks too. The operation keeps a plain callback until its promise settles, so C++ may call your function after the call that started the operation returned, and your async implementation may call a C++ callback between awaits. A call after the operation settles fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).
@@ -1470,7 +1519,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
 - Variants whose payload is a callback.
-- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters. No target generates them yet.
+- Variant cases and map values that hold callbacks.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

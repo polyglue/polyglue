@@ -26,6 +26,18 @@ record Parcel {
     size: int32;
 }
 
+/// An envelope holds the label callbacks it names texts with.
+record Envelope {
+    name: string;
+    label: Label;
+    spare: optional<Label>;
+}
+
+/// Why a label was not given.
+enum Refusal {
+    Closed = 1,
+}
+
 /// A proof is a shared photo with its caption.
 record Proof {
     photo: DataRef;
@@ -117,6 +129,34 @@ interface PostOffice +cpp {
     brand(brand: Brand): string;
     /// Has a JavaScript tracer call a C++ survey lambda and a C++ brand lambda.
     surveyedWith(tracer: Tracer): string;
+    /// Keeps the envelope and names a text with each of its labels.
+    seal(envelope: Envelope): string;
+    /// Names a text with the label of the kept envelope after the call that passed it.
+    reseal(text: string): string;
+    /// Returns an envelope whose labels add the prefix.
+    envelope(prefix: string): Envelope;
+    /// Names one text with each label of the list.
+    stack(labels: list<Label>): string;
+    /// Returns one label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a label for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Label, Refusal>;
+    /// Reads JavaScript labels inside an envelope, a list and a result, and hands a JavaScript sealer an envelope it keeps.
+    sealedWith(sealer: Sealer): string;
+}
+
+/// A sealer is implemented in JavaScript and exchanges labels inside values with C++.
+interface Sealer +js {
+    /// Returns an envelope whose JavaScript labels add the prefix.
+    envelope(prefix: string): Envelope;
+    /// Keeps the envelope and names a text with its C++ label.
+    seal(envelope: Envelope): string;
+    /// Names a text with the label of the kept envelope after the call that passed it.
+    reseal(text: string): string;
+    /// Returns one JavaScript label for each prefix.
+    labels(prefixes: list<string>): list<Label>;
+    /// Returns a JavaScript label for a prefix that is not empty and refuses otherwise.
+    attempt(prefix: string): Result<Label, Refusal>;
 }
 
 /// A tracer is implemented in JavaScript and calls the C++ progress callback of its async operation between awaits.

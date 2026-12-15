@@ -550,8 +550,8 @@ class CsharpProfile:
 
         # A caller takes over a reference a native call returned, and a C# implementation retains one lent for its call.
         if native_type.interface:
-            # A callback lent for one call is used for that call only. A retained callback keeps its own reference.
-            if native_type.callback and native_type.lifetime != "retained" and retain:
+            # A callback lent for one call is used for that call only. A retained callback, or one inside a value, keeps its own reference.
+            if native_type.callback and native_type.lifetime not in ("retained", "stored") and retain:
                 return f"{native_type.cpp_name}Binding.Borrow({words}, {offset})"
 
             if dynamic:

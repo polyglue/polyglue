@@ -86,6 +86,28 @@ final class DartTorch implements Torch {
 
 final class DartRinger implements Ringer {
   Bell? kept;
+  // The peal the last hang call kept, whose C++ bell works after that call.
+  Peal? hung;
+
+  // Returns a peal of Dart bells that C++ owns after this call.
+  @override
+  Peal peal(int limit) => Peal('dart', (ring) => ring < limit, spare: (ring) => ring == 1);
+
+  // Keeps the peal, so its C++ bell works after this call.
+  @override
+  bool hang(Peal peal) {
+    hung = peal;
+    return peal.bell(1);
+  }
+
+  @override
+  bool rehang(int ring) => hung?.bell(ring) ?? false;
+
+  @override
+  List<Bell> bells(int count) => [for (var limit = 1; limit <= count; limit++) (ring) => ring < limit];
+
+  @override
+  Result<Bell, Tone> attempt(int limit) => limit > 0 ? Result.success((ring) => ring < limit) : Result.failure(Tone.Loud);
 
   @override
   void keep(Bell bell) => kept = bell;
@@ -275,6 +297,15 @@ Future<void> verifyJournal() async {
   check(journal.fetchWith((label) => kept!) == 'oak', 'C++ reads the shelf a Dart function returns');
   check(journal.fetchedBy(ringer) == 'oak', 'A Dart implementation reads the shelf a C++ lambda returns');
   check(journal.chimedBy(ringer) == 'ring,quiet', 'C++ rings the bell a Dart implementation returns after the call');
+  check(journal.pealedBy(ringer) == 'peal,hang,bells,attempt', 'C++ and a Dart implementation exchange bells inside records, lists and results');
+  check(journal.hang(Peal('dart', (ring) => ring < 3)) == 1 && journal.rehang(2) && !journal.rehang(3), 'C++ keeps a Dart bell inside a peal after the call');
+  final peal = journal.peal(2);
+  check(peal.bell(1) && !peal.bell(2) && peal.spare?.call(1) == true, 'Dart rings the C++ bells inside a returned peal');
+  check(journal.toll([(ring) => true, (ring) => false, (ring) => true]) == 2, 'C++ rings a list of Dart bells');
+  final bells = journal.bells(2);
+  check(bells.length == 2 && !bells[0](1) && bells[1](1), 'Dart rings a returned list of C++ bells');
+  final attempted = journal.attempt(2);
+  check(attempted.isSuccess && attempted.value(1) && !journal.attempt(0).isSuccess, 'Dart rings a C++ bell inside a result');
   check(journal.roundedBy(ringer) == '2,true,false', 'A Dart implementation calls C++ callbacks that take and return Dart functions');
   check(journal.round(3, (rings, bell) => [for (var ring = 1; ring <= rings; ring++) ring].where(bell).length) == 2, 'A Dart function receives a C++ bell and rings it');
   check(

@@ -105,6 +105,11 @@ class DartWebProfile:
         payloads = [payload for payload in (field.type.optional_payload or field.type for field in record.fields) if not DartWebProfile.children(payload)]
         return any(payload.float_width or self.profile.validate(payload, "value") != "value" for payload in payloads)
 
+    # A web record that holds a callback converts it to a JavaScript function, which reports the PolyGlueError the Dart function throws.
+    @staticmethod
+    def holds_callbacks(record: NativeRecord) -> bool:
+        return any(item.callback for field in record.fields for item in NativePlan.nested(field.type))
+
     # A variant imports the scalar helpers only when a case constructor checks a range.
     def validates(self, types: Iterable[NativeType]) -> bool:
         return any(not DartWebProfile.children(payload) and self.profile.validate(payload, "value") != "value" for payload in (native_type.optional_payload or native_type for native_type in types))

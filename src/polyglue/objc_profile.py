@@ -427,7 +427,13 @@ class ObjcProfile:
     @staticmethod
     def copies_field(native_type: NativeType) -> bool:
         payload = native_type.optional_payload or native_type
-        return payload.identity[0] in {"list", "set", "map"} or payload.value_kind in {"POLYGLUE_VALUE_BYTES", "POLYGLUE_VALUE_UTF8"}
+        return payload.identity[0] in {"list", "set", "map"} or payload.value_kind in {"POLYGLUE_VALUE_BYTES", "POLYGLUE_VALUE_UTF8"} or payload.callback
+
+    # Declares a property. An object type is a pointer that ends with its star, and a block or a scalar is separated from the name.
+    def property(self, native_type: NativeType, name: str) -> str:
+        payload = native_type.optional_payload or native_type
+        separator = "" if self.is_object(native_type) and not payload.callback else " "
+        return f"{self.type(native_type)}{separator}{name}"
 
     @staticmethod
     def is_scalar_list(native_type: NativeType) -> bool:

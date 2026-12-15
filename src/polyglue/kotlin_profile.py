@@ -459,6 +459,10 @@ class KotlinProfile:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
             return f"{self.qualified(native_type, f'polyglueRead{native_type.cpp_name}')}({words}, {offset}{payload}{handles})"
 
+        # A closure inside a value follows the exchange like an interface reference.
+        if native_type.callback and native_type.lifetime == "stored":
+            return f"{self.binding(native_type)}.read({words}, {offset}, {exchange})"
+
         # A Kotlin caller adopts the owner token of a returned callback. An implementation keeps a retained one until the collector frees it, and any other is a lease for the call.
         if native_type.callback:
             return f"{self.binding(native_type)}.{CALLBACK_READS.get(native_type.lifetime, 'lease')}({words}, {offset})"
@@ -594,6 +598,10 @@ class KotlinProfile:
         # A Kotlin implementation transfers an owner token for the closure it returns.
         if native_type.callback and native_type.lifetime == "returned":
             return f"{self.binding(native_type)}.transfer({value}).copyInto({words}, {offset})"
+
+        # A closure inside a value follows the exchange like an interface reference.
+        if native_type.callback and native_type.lifetime == "stored":
+            return f"{self.binding(native_type)}.write({value}, {exchange}).copyInto({words}, {offset})"
 
         # A Kotlin caller lends a closure for the call, and native code retains it when its parameter keeps it.
         if native_type.callback:

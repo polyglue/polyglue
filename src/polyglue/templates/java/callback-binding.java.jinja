@@ -84,6 +84,16 @@ public final class {{ profile.binding(interface) }} {
         return new Proxy(polyglue.support.PolyGlueProvider.retain(words, offset));
     }
 
+    // A callback inside a value follows the exchange: a caller adopts the owner token of a result, and an implementation retains one lent for the call.
+    public static {{ interface.cpp_name }} read(long[] words, int offset, polyglue.support.PolyGlueExchange exchange) {
+        return exchange.isImplementation() ? retain(words, offset) : adopt(words, offset);
+    }
+
+    // A callback inside a value follows the exchange: a caller lends it for the call, and an implementation transfers an owner token for its result.
+    public static long[] write({{ interface.cpp_name }} value, polyglue.support.PolyGlueExchange exchange) {
+        return exchange.isImplementation() ? transfer(value) : lend(value, exchange);
+    }
+
     private static final class Proxy implements {{ interface.cpp_name }}, polyglue.support.PolyGlueReference {
         private final polyglue.support.PolyGlueProvider storedOwner;
 
