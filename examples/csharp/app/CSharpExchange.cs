@@ -77,6 +77,13 @@ public sealed class CSharpExchange : Exchange
         }
     }
 
+    // Answers with the teller of the booth and a counter teller.
+    public async Task<IReadOnlyList<Teller>> StaffAsync(Booth booth, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        return [booth.Teller, new CounterTeller()];
+    }
+
     public async Task<long> ConvertAsync(long cents, CancellationToken cancellationToken)
     {
         await Task.Yield();

@@ -1608,9 +1608,6 @@ def test_async_values_hold_the_interface_references_inside_them_in_c_and_cpp(tmp
     assert "    polyglue_private_drop_demo_list_agent(&arguments->arg1, &remaining1);" in header
     assert "polyglue_private_hold_demo_optional_agent(data, &held);" in header and "payload = {data, demo_crew_gather_held_destroy};" in header
 
-    with pytest.raises(SemanticError, match="Async operations of the csharp target pass interface references only as a direct parameter or result"):
-        Compiler.from_file(project(tmp_path / "csharp", source)).validate("csharp")
-
 
 def test_async_streams_move_sources_and_retain_reference_items(tmp_path):
     source = "interface Broker { name(): int32; } interface Ticker { async quotes(): Stream<int32>; snapshots(): Stream<DataRef>; brokers(): Stream<Broker>; }"

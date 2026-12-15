@@ -178,6 +178,7 @@ public static class Program
         var own = new CSharpExchange();
         Expect.True(await Task.Run(() => Ledger.ConvertWith(own, 5)) == 10, "C++ awaits an async C# implementation passed as a reference");
         Expect.True(await Ledger.Forward(own).ConvertAsync(4) == 8, "A C# implementation returned by C++ still answers its async operations");
+        Expect.True(await Task.Run(() => Ledger.StaffWith(own, new CounterTeller())) == "Olá, Ana,Olá, Ana", "C++ awaits a C# async operation that takes a booth and returns tellers");
         var scanned = await exchange.ScanAsync(PolyGlueData.Copy([1, 2, 3]));
         Expect.True(scanned.ToArray().SequenceEqual((byte[])[3]), "An async C# implementation receives and returns shared bytes");
         scanned.Dispose();
@@ -387,6 +388,8 @@ public static class Program
         }
 
         Expect.True(replayed.SequenceEqual([0, 1, 2]), "An async operation returns a stream");
+        var booth = await ticker.SeatAsync([new Booth(new CounterTeller(), 1), new Booth(new CounterTeller(), 2)]);
+        Expect.True(booth is not null && booth.Window == 2 && booth.Teller.Greet("Bia") == "Olá, Bia" && await ticker.SeatAsync([]) is null, "Tellers cross inside the list and optional of an async operation");
         var halted = await Expect.ThrowsAsync<PolyGlueException>(async () =>
         {
             await foreach (var item in ticker.Halted())

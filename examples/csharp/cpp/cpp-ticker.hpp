@@ -6,6 +6,7 @@
 #include <ledger.hpp>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <polyglue/data-ref.hpp>
 #include <string>
 #include <thread>
@@ -104,6 +105,10 @@ class CppTicker final : public Ticker::Provider {
         auto [producer, source] = Halted::create();
         (void)producer.end(polyglue::Status::ProviderFailed);
         return std::move(source);
+    }
+
+    void seat(std::vector<Booth> booths, polyglue::Completion<std::optional<Booth>> completion) override {
+        (void)completion.complete(booths.empty() ? std::optional<Booth>() : std::optional<Booth>(booths.back()));
     }
 
     void replay(std::int32_t count, polyglue::Completion<Halted> completion) override {

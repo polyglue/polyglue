@@ -156,6 +156,18 @@ std::shared_ptr<app::ledger::Exchange> app::ledger::Ledger::forward(std::shared_
     return exchange;
 }
 
+// Hands a C# exchange a booth of the teller, awaits the tellers it staffs and greets through each one.
+std::string app::ledger::Ledger::staffWith(std::shared_ptr<Exchange> exchange, std::shared_ptr<Teller> teller) {
+    const auto tellers = exchange->staff(Booth{std::move(teller), 3}).get();
+    std::string greetings;
+
+    for (const auto& staffed : tellers) {
+        greetings += (greetings.empty() ? "" : ",") + staffed->greet("Ana");
+    }
+
+    return greetings;
+}
+
 app::ledger::AmountPage app::ledger::Ledger::statement(int32_t count) {
     AmountPage page{{}, count * 10};
 

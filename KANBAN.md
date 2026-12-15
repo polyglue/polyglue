@@ -6070,6 +6070,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: C# async operations pass interfaces inside lists, records and optionals in both directions, checked by `Ticker.seat` and a C# `Exchange.staff` that C++ awaits in `examples/csharp`.
 - **Progress:** 2026-12-14: C# awaits async static operations of C++ interfaces as static methods that return a `Task`, checked by `Bank.AuditAsync` in `examples/csharp`.
 - **Progress:** 2026-12-14: Variant cases can hold an optional or a list of interface references, in both directions. The C# ledger rotates a shift and a relief.
 - **Progress:** 2026-12-14: C# passes variant cases that hold an interface reference or a record that holds one, in both directions. The C# ledger rotates a staffed counter and a booth through C++.

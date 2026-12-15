@@ -412,6 +412,43 @@ var quote = await ServiceRegistry.Get<Exchange>().QuoteAsync("BRL");
 
 The task can finish on any thread. A task that throws `PolyGlueException` fails the call with its status, a cancelled task fails it with `Cancelled`, and any other exception fails it with `ProviderFailed`. [CSharpExchange.cs](../../examples/csharp/app/CSharpExchange.cs) is the class the example checks.
 
+### 🔗 Interfaces Inside Async Values
+
+An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. [Program.cs](../../examples/csharp/app/Program.cs) checks both directions.
+
+📄 **IDL · Describe a Ticker and an Exchange That Pass Tellers**
+
+```idl
+record Booth {
+    teller: Teller;
+    window: int32;
+}
+
+interface Ticker +cpp {
+    async seat(booths: list<Booth>): optional<Booth>;
+}
+
+interface Exchange +csharp {
+    async staff(booth: Booth): list<Teller>;
+}
+```
+
+🟪 **C# · Seat Two Tellers**
+
+```csharp
+var booth = await ticker.SeatAsync([new Booth(ana, 1), new Booth(bia, 2)]);
+```
+
+🟪 **C# · Staff a Booth With a Task**
+
+```csharp
+public async Task<IReadOnlyList<Teller>> StaffAsync(Booth booth, CancellationToken cancellationToken)
+{
+    await Task.Yield();
+    return [booth.Teller];
+}
+```
+
 ## Callbacks
 
 A `callback` is a C# delegate. You pass a lambda or a method, and C++ calls it within its lifetime.
@@ -774,7 +811,6 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- Interface references inside the values of async operations. An async operation takes and returns an interface reference only directly.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
