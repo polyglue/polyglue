@@ -194,6 +194,8 @@ def test_csharp_rejects_what_it_cannot_generate_yet(tmp_path, source, message):
         ("record Item { item: string; }", "{}", "C# member Item.Item collides"),
         ("variant Shape { deconstruct: int32; Empty; }", "{}", "C# member Shape.Deconstruct collides"),
         ("interface Job +cpp { dispose(): void; }", "{}", "C# method Job.Dispose collides"),
+        ("interface Finder +cpp { find(name: string): int32; find(name: optional<string>): int32; find(id: int32): int32; find(id: optional<int32>): int32; }", "{}", "C# overloads of Finder.Find have the same parameter types"),
+        ("interface Finder { find(names: list<string>): int32; } interface Seeker : Finder { find(names: list<optional<string>>): int32; }", "{}", "C# overloads of Seeker.Find have the same parameter types"),
     ],
 )
 def test_csharp_rejects_colliding_names(tmp_path, source, settings, message):

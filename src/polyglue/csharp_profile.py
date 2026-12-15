@@ -203,8 +203,22 @@ class CsharpProfile:
     def validate(self, plan: NativePlan) -> None:
         for interface in plan.interfaces:
             self.check_inheritance(interface)
+            self.check_overloads(interface, (*interface.operations, *(operation for ancestor in interface.ancestors for operation in ancestor.operations)))
+            self.check_overloads(interface, interface.statics)
 
         self.check_names(plan)
+
+    # The CLR ignores nullable annotations on reference types, so overloads whose parameters differ only by them are one C# method, such as string and optional<string>.
+    def check_overloads(self, interface: NativeInterface, operations: tuple[NativeOperation, ...]) -> None:
+        signatures: set[tuple[str, tuple[str, ...]]] = set()
+
+        for operation in operations:
+            signature = (operation.cpp_name, tuple(self.type(argument.type, erased=True) for argument in operation.arguments))
+
+            if signature in signatures:
+                raise SemanticError("CSHARP_NAME_COLLISION", f"C# overloads of {interface.cpp_name}.{operation.cpp_name} have the same parameter types", self.span)
+
+            signatures.add(signature)
 
     # A C# interface can only extend C# interfaces, so C# implements a derived interface only when it can implement every interface it inherits.
     def check_inheritance(self, interface: NativeInterface) -> None:
@@ -286,29 +300,31 @@ class CsharpProfile:
         files["csharp/PolyGlueServices.cs"] = render("services.cs.jinja")
         return files
 
-    def type(self, native_type: NativeType) -> str:
+    # The erased form drops the nullable annotation of a reference type, as the CLR signature of a method does.
+    def type(self, native_type: NativeType, erased: bool = False) -> str:
         if native_type.optional_payload is not None:
-            return f"{self.type(native_type.optional_payload)}?"
+            payload = self.type(native_type.optional_payload, erased)
+            return payload if erased and not CsharpProfile.value_type(native_type.optional_payload) else f"{payload}?"
 
         if native_type.array_element is not None:
-            return f"{self.type(native_type.array_element)}[]"
+            return f"{self.type(native_type.array_element, erased)}[]"
 
         if native_type.result_arguments:
-            success, failure = (self.type(branch) if branch.c_name != "void" else "global::PolyGlue.PolyGlueUnit" for branch in native_type.result_arguments)
+            success, failure = (self.type(branch, erased) if branch.c_name != "void" else "global::PolyGlue.PolyGlueUnit" for branch in native_type.result_arguments)
             return f"global::PolyGlue.PolyGlueResult<{success}, {failure}>"
 
         if native_type.list_element is not None or native_type.record_element is not None:
-            return f"global::System.Collections.Generic.IReadOnlyList<{self.type(native_type.list_element or native_type.record_element)}>"
+            return f"global::System.Collections.Generic.IReadOnlyList<{self.type(native_type.list_element or native_type.record_element, erased)}>"
 
         if native_type.map_value is not None:
             assert native_type.set_key is not None
-            return f"global::System.Collections.Generic.IReadOnlyDictionary<{self.type(native_type.set_key)}, {self.type(native_type.map_value)}>"
+            return f"global::System.Collections.Generic.IReadOnlyDictionary<{self.type(native_type.set_key, erased)}, {self.type(native_type.map_value, erased)}>"
 
         if native_type.set_key is not None:
-            return f"global::System.Collections.Generic.IReadOnlySet<{self.type(native_type.set_key)}>"
+            return f"global::System.Collections.Generic.IReadOnlySet<{self.type(native_type.set_key, erased)}>"
 
         if native_type.stream_element is not None:
-            return f"global::PolyGlue.PolyGlueStream<{self.type(native_type.stream_element)}>"
+            return f"global::PolyGlue.PolyGlueStream<{self.type(native_type.stream_element, erased)}>"
 
         # A view borrows the bytes of a PolyGlueData the caller owns for the call, and a DataRef owns shared native bytes.
         if native_type.buffer:
@@ -339,6 +355,11 @@ class CsharpProfile:
             return "void"
 
         return native_type.cpp_name
+
+    # A C# struct or enum, whose optional form is a distinct Nullable type. Every other type is a class, an interface or a delegate.
+    @staticmethod
+    def value_type(native_type: NativeType) -> bool:
+        return native_type.boolean or bool(native_type.float_width) or native_type.c_name in INTEGERS or bool(native_type.nominal) or bool(native_type.temporal) or native_type.uuid or native_type.cancellation
 
     # The declared CancellationToken parameter of an operation. On an async operation it also cancels the operation, so the operation takes no second token.
     @staticmethod
