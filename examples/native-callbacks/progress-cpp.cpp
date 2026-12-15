@@ -55,7 +55,10 @@ class Downloader final : public transfers::Downloader::Provider {
 
     void keep(transfers::Progress progress) override { kept = std::move(progress); }
     bool fire(int64_t done) override { return kept(done, done); }
-    void forget() override { kept = nullptr; }
+    void forget() override {
+        kept = nullptr;
+        storedTask.reset();
+    }
 
     int64_t maybe(int64_t size, std::optional<transfers::Progress> progress) override {
         if (!progress) {
@@ -136,6 +139,14 @@ class Downloader final : public transfers::Downloader::Provider {
         (void)completion.complete();
     }
 
+    void queue(transfers::Task task, polyglue::Completion<int64_t> completion) override {
+        const int64_t first = task.progress(1, 2) ? 1 : 0;
+        storedTask = std::move(task);
+        (void)completion.complete(first);
+    }
+
+    void lineup(int64_t count, polyglue::Completion<std::vector<transfers::Progress>> completion) override { (void)completion.complete(paces(count)); }
+
     bool audit(int64_t total, transfers::Inspect inspect) override { return inspect(std::make_shared<Receipt>(total)); }
 
     int64_t settle(int64_t total, transfers::Issue issue) override { return issue(total)->total(); }
@@ -153,7 +164,59 @@ class Downloader final : public transfers::Downloader::Provider {
         return label("a") + label("b");
     }
 
+    int64_t start(transfers::Task task) override {
+        const auto first = task.progress(1, 2) ? 1 : 0;
+        const auto later = task.later && (*task.later)(1, 2) ? 1 : 0;
+        storedTask = std::move(task);
+        return first + later;
+    }
+
+    bool resume(int64_t done) override { return storedTask && storedTask->progress(done, done + 1); }
+
+    transfers::Task plan(int64_t step) override {
+        // clang-format off
+        return transfers::Task{"planned", [step](int64_t done, int64_t total) { return done + step <= total; }, [](int64_t done, int64_t) { return done == 1; }};
+        // clang-format on
+    }
+
+    int64_t tally(std::vector<transfers::Progress> progress) override {
+        int64_t accepted = 0;
+
+        for (const auto& item : progress) {
+            accepted += item(1, 1) ? 1 : 0;
+        }
+
+        return accepted;
+    }
+
+    std::vector<transfers::Progress> paces(int64_t count) override {
+        std::vector<transfers::Progress> paces;
+
+        for (int64_t step = 1; step <= count; ++step) {
+            paces.push_back([step](int64_t done, int64_t total) { return done + step <= total; });
+        }
+
+        return paces;
+    }
+
+    std::optional<transfers::Progress> spare(int64_t step) override {
+        if (step <= 0) {
+            return std::nullopt;
+        }
+
+        return pacer(step);
+    }
+
+    polyglue::Result<transfers::Progress, transfers::PaceError> attempt(int64_t step) override {
+        if (step <= 0) {
+            return polyglue::Result<transfers::Progress, transfers::PaceError>::failure(transfers::PaceError::Stalled);
+        }
+
+        return polyglue::Result<transfers::Progress, transfers::PaceError>::success(pacer(step));
+    }
+
    private:
+    std::optional<transfers::Task> storedTask;
     transfers::Progress kept;
     transfers::Progress escaped;
     std::vector<std::thread> workers;
@@ -239,6 +302,29 @@ class CallbackChecks {
         } catch (const polyglue::RuntimeError& error) {
             CHECK(error.status() == polyglue::Status::StaleHandle);
         }
+
+        // A record keeps its callbacks, so an implementation may call them after the call that passed it.
+        const auto releasedBefore = releasedStates.load();
+        auto started = std::make_shared<State>();
+        CHECK(downloader->start(transfers::Task{"fetch", [started](int64_t done, int64_t total) { return ++started->calls > 0 && done < total; }, std::nullopt}) == 1);
+        started.reset();
+        CHECK(downloader->resume(1) && releasedStates == releasedBefore);
+        const auto planned = downloader->plan(2);
+        CHECK(planned.name == "planned" && planned.progress(1, 3) && !planned.progress(2, 3) && planned.later && (*planned.later)(1, 1));
+
+        // An async operation keeps the callbacks its values hold until it completes, and its result holds callbacks the caller owns.
+        CHECK(downloader->queue(transfers::Task{"queued", [](int64_t done, int64_t total) { return done < total; }, std::nullopt}).get() == 1 && downloader->resume(3));
+        const auto lineup = downloader->lineup(2).get();
+        CHECK(lineup.size() == 2 && lineup[0](1, 2) && !lineup[1](1, 2));
+
+        // Lists, optionals and results hold callbacks their reader owns.
+        CHECK(downloader->tally({[](int64_t, int64_t) { return true; }, [](int64_t, int64_t) { return false; }, [](int64_t, int64_t) { return true; }}) == 2);
+        const auto paces = downloader->paces(2);
+        CHECK(paces.size() == 2 && paces[0](1, 2) && !paces[1](1, 2));
+        const auto spare = downloader->spare(1);
+        CHECK(spare && (*spare)(1, 2) && !downloader->spare(0));
+        const auto attempted = downloader->attempt(1);
+        CHECK(attempted.isSuccess() && attempted.value()(1, 2) && !downloader->attempt(0).isSuccess());
 
         // A callback returns a callback that its caller owns.
         CHECK(downloader->brand([](std::string prefix) { return [prefix](std::string value) { return prefix + value; }; }) == "#a#b");

@@ -81,6 +81,37 @@ class NativePlan:
     def operations(self) -> tuple[NativeOperation, ...]:
         return tuple(operation for interface in self.interfaces for operation in (*interface.operations, *interface.statics))
 
+    # The callbacks a record holds, with every callback their signatures name, in declaration order. C++ declares them before the records, so a record field can name them.
+    @property
+    def stored_callbacks(self) -> tuple[NativeInterface, ...]:
+        callbacks = {interface.c_name: interface for interface in self.interfaces if interface.callback}
+        pending = [item.interface for record in self.records for field in record.fields for item in NativePlan.nested(field.type) if item.callback and item.interface in callbacks]
+        stored: set[str] = set()
+
+        while pending:
+            name = pending.pop()
+
+            if name in stored:
+                continue
+
+            stored.add(name)
+            invoke = callbacks[name].operations[0]
+            pending.extend(item.interface for native_type in (invoke.result, *(argument.type for argument in invoke.arguments)) for item in NativePlan.nested(native_type) if item.callback)
+
+        return tuple(interface for interface in self.interfaces if interface.c_name in stored)
+
+    # The records a stored callback names by value, which C++ declares before the callbacks.
+    @property
+    def stored_callback_records(self) -> tuple[NativeRecord, ...]:
+        names = {item.c_name for callback in self.stored_callbacks for native_type in (callback.operations[0].result, *(argument.type for argument in callback.operations[0].arguments)) for item in NativePlan.nested(native_type) if item.record}
+        return tuple(record for record in self.records if record.type.c_name in names)
+
+    # A type and every type it holds: optional payloads, elements, keys, map values and result branches.
+    @staticmethod
+    def nested(native_type: NativeType) -> tuple[NativeType, ...]:
+        inner = (native_type.optional_payload, native_type.record_element, native_type.list_element, native_type.array_element, native_type.set_key, native_type.map_value, *native_type.result_arguments)
+        return (native_type, *(item for child in inner if child is not None for item in NativePlan.nested(child)))
+
     @property
     def has_async(self) -> bool:
         return any(interface.has_async for interface in self.interfaces) or any(operation.async_prefix for operation in self.operations)

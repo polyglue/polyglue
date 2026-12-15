@@ -97,6 +97,11 @@ int transfers_check_c_caller_run(void) {
     failures += transfers_downloader_maybe(downloader, 2, transfers_optional_progress_some(progress), &maybe, NULL) != POLYGLUE_OK || maybe != 2;
     int64_t surveyed = 0;
     failures += transfers_downloader_survey(downloader, 4, survey, &surveyed, NULL) != POLYGLUE_OK || surveyed != 3;
+    const transfers_task task = {{(const uint8_t*)"fetch", 5}, progress, transfers_optional_progress_none()};
+    int64_t started = 0;
+    failures += transfers_downloader_start(downloader, task, &started, NULL) != POLYGLUE_OK || started != 1;
+    // The downloader keeps the task and its C progress callback, so it forgets them before the C attachment closes.
+    failures += transfers_downloader_forget(downloader, NULL) != POLYGLUE_OK;
     polyglue_token pacer = {0};
     uint8_t goesOn = 0;
     uint8_t stops = 1;

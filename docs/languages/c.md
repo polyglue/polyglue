@@ -1277,6 +1277,34 @@ int64_t surveyed = 0;
 transfers_downloader_survey(downloader, 4, survey, &surveyed, NULL);
 ```
 
+Records, lists, optional values and `Result` values can hold callbacks, also in async operations. Whoever reads the value owns its callbacks, so it may keep them and call them later. A C record holds the callback token, and native code retains it when it keeps the value.
+
+📄 **IDL · Describe a Task That Holds Its Progress Callback**
+
+```idl
+record Task {
+    name: string;
+    progress: Progress;
+    later: optional<Progress>;
+}
+
+interface Downloader {
+    start(task: Task): int64;
+    forget(): void;
+}
+```
+
+🇨 **C · Pass a Task That Holds the C Progress Callback**
+
+```c
+const transfers_task task = {{(const uint8_t*)"fetch", 5}, progress, transfers_optional_progress_none()};
+int64_t started = 0;
+transfers_downloader_start(downloader, task, &started, NULL);
+transfers_downloader_forget(downloader, NULL);
+```
+
+The downloader keeps the task, so it holds the C progress callback until it forgets the task. Close the C attachment only after that.
+
 ### Streams
 
 An operation can return `Stream<T>`, a sequence of items that arrive over time. The provider creates the stream, returns the source and keeps the producer.
@@ -1506,8 +1534,7 @@ These IDL features are not generated for C. The generator stops with a diagnosti
 
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations fails with `NATIVE_UNSUPPORTED`.
 - `private` records, enums, flags, variants, interfaces and callbacks fail with `NATIVE_UNSUPPORTED`. A `private const` is accepted, for example as a field default, but C gets no constant for it.
-- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters fail with `NATIVE_UNSUPPORTED`.
-- Variant cases that hold callbacks fail with `NATIVE_UNSUPPORTED`. A case can hold a `DataRef`, and interfaces directly or inside a record, an optional, a list, a map, a nested list or a `Result`.
+- Variant cases and map values that hold callbacks fail with `NATIVE_UNSUPPORTED`. A case can hold a `DataRef`, and interfaces directly or inside a record, an optional, a list, a map, a nested list or a `Result`.
 
 Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, an async operation does not take a callback. The diagnostic names the file, the line and the reason.
 

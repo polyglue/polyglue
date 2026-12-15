@@ -8,6 +8,18 @@ callback Survey(size: int64, progress: Progress): int64;
 /// Returns a label that adds a prefix, which the caller owns.
 callback Brand(prefix: string): Label;
 
+/// A download task that holds its progress callbacks.
+record Task {
+    name: string;
+    progress: Progress;
+    later: optional<Progress>;
+}
+
+/// Why a downloader cannot pace a step.
+enum PaceError {
+    Stalled = 1,
+}
+
 /// A receipt that callbacks receive and return.
 interface Receipt {
     total(): int64;
@@ -46,4 +58,22 @@ interface Downloader {
     survey(size: int64, survey: Survey): int64;
     /// Asks the brand callback for a label and names two texts with it.
     brand(brand: Brand): string;
+    /// Keeps the task and asks its progress callbacks about the first step.
+    start(task: Task): int64;
+    /// Asks the progress callback of the kept task about a step after the call that passed it.
+    resume(done: int64): bool;
+    /// Returns a task whose callbacks go on while a step fits the total.
+    plan(step: int64): Task;
+    /// Counts the progress callbacks that accept the first step.
+    tally(progress: list<Progress>): int64;
+    /// Returns one progress callback for each step size from one to the count.
+    paces(count: int64): list<Progress>;
+    /// Returns a progress callback for a positive step and none otherwise.
+    spare(step: int64): optional<Progress>;
+    /// Returns a progress callback for a positive step and fails otherwise.
+    attempt(step: int64): Result<Progress, PaceError>;
+    /// Keeps the task until the async call completes and answers what its progress callback says about the first step.
+    async queue(task: Task): int64;
+    /// Completes with one progress callback for each step size from one to the count.
+    async lineup(count: int64): list<Progress>;
 }

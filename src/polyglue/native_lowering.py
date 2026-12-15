@@ -47,6 +47,8 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
+# The targets that keep callbacks inside records, lists, optional values and results, where whoever reads the value retains them.
+STORED_CALLBACK_TARGETS = {"c", "cpp"}
 # The targets whose async operations take callbacks, which the start retains until execution ends like the references it passes.
 ASYNC_CALLBACK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # These targets accept an overload only with an explicit target name on it.
@@ -227,7 +229,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             if declaration.body.asynchronous:
                 raise unsupported("Async callbacks are not implemented", declaration.span)
 
-            types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_{c_name}", captures_providers=True, callback=True)
+            # A callback is stored unless a parameter or a result gives it another lifetime, so one inside a record, list, optional or result is retained by whoever reads the value.
+            types[identity] = NativeType(identity, "polyglue_token", cpp_name, owned_name="polyglue_token", interface=f"{prefix}_{c_name}", captures_providers=True, callback=True, lifetime="stored")
 
         # Every target references an interface, and C and C++ reach one with async operations through an async proxy.
         if isinstance(declaration.body, InterfaceBody):
@@ -881,6 +884,11 @@ def lower_interface(
         if method.asynchronous and any(argument.type.optional_payload is not None and argument.type.optional_payload.callback for argument in arguments):
             raise unsupported("An optional callback crosses only synchronous operations", method.metadata.span)
 
+        stored = any(stores_callback(native_type) for native_type in (result, *(argument.type for argument in arguments)))
+
+        if stored and target not in STORED_CALLBACK_TARGETS:
+            raise unsupported("Callbacks inside records, lists, optional values and results are generated for C and C++", method.metadata.span)
+
         # Symbols keep the snake_case C name, and the function table member uses camelCase like every other member.
         c_member = c_method if explicit_name(method.metadata, "c") else camel_from_snake(c_method)
         selector = annotation_value(method.metadata, ("objc", "selector")) if target == "objc" else None
@@ -974,6 +982,11 @@ def signature_part(native_type: NativeType, prefix: str) -> str:
     return "_".join(native_type.identity).lower()
 
 
+# A stored callback sits inside a value, where a parameter or a result does not give it its own lifetime.
+def stores_callback(native_type: NativeType) -> bool:
+    return any(item.callback and item.lifetime == "stored" for item in NativePlan.nested(native_type))
+
+
 # Callbacks are std::function aliases, so two callbacks with the same signature are one C++ type and never distinguish overloads. Fixed-width integers are spelled with and without std.
 def cpp_key(native_type: NativeType) -> tuple[object, ...]:
     if native_type.callback:
@@ -1007,20 +1020,20 @@ def lower_fields(fields: Iterable[tuple[str, TypeExpression, SyntaxMetadata]], s
             reserve(cpp_name, cpp_names, node.span)
 
         native_type = lower_return_type(node, scope, types, prefix, results) if results is not None and node.name == ("Result",) else lower_type(node, scope, types, prefix, parameter=parameters)
-        optional_callback = native_type.optional_payload is not None and native_type.optional_payload.callback
-
-        if native_type.callback and not parameters:
-            raise unsupported("Callbacks are only implemented as operation parameters", node.span)
+        optional_callback = parameters and native_type.optional_payload is not None and native_type.optional_payload.callback
 
         if native_type.cancellation and not parameters:
             raise unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)
 
-        # An optional callback keeps the lifetime of its parameter on its payload, which native code leases when it is present.
+        if not parameters and stores_callback(native_type) and naming.target not in STORED_CALLBACK_TARGETS:
+            raise unsupported("Callbacks inside records are generated for C and C++", node.span)
+
+        # A callback parameter takes its declared lifetime, and an optional one keeps it on its payload, which native code leases when it is present. A callback field stays stored.
         if optional_callback:
             check_metadata(metadata, naming.target, frozenset({("ownership",)}))
             lifetime = callback_lifetime(metadata)
             native_type = replace(native_type, optional_payload=replace(native_type.optional_payload, lifetime=lifetime), lifetime=lifetime)
-        elif native_type.callback:
+        elif native_type.callback and parameters:
             check_metadata(metadata, naming.target, frozenset({("ownership",)}))
             native_type = replace(native_type, lifetime=callback_lifetime(metadata))
         else:
@@ -1110,9 +1123,6 @@ def lower_result(node: TypeExpression, scope: SourceScope, types: dict[tuple[str
     success_type = lower_type(success, scope, types, prefix, result=True)
     error_type = lower_type(error, scope, types, prefix)
 
-    if success_type.callback or error_type.callback:
-        raise unsupported("Result values with callbacks are not implemented", node.span)
-
     arguments = (success_type, error_type)
     success_name = payload_name(success_type, prefix)
     error_name = payload_name(error_type, prefix)
@@ -1142,9 +1152,6 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
 
             if payload.cancellation:
                 raise unsupported("CancellationToken is only implemented as a direct operation parameter", node.span)
-
-            if payload.callback and not parameter:
-                raise unsupported("Optional callbacks are only implemented as operation parameters", node.span)
 
             c_name = f"{prefix}_optional_{payload_name(payload, prefix)}"
             return NativeType(("optional", c_name), c_name, "", owned_name=owned_name(c_name), optional_payload=payload, captures_list=payload.captures_list, captures_providers=payload.captures_providers, captures_buffers=payload.captures_buffers)
@@ -1271,12 +1278,8 @@ def owner_element(argument: TypeExpression, scope: SourceScope, types: dict[tupl
     if argument.builtin:
         return BUFFER_TYPES[argument.name] if argument.name == ("DataRef",) else None
 
-    element = lower_type(argument, scope, types, prefix) if argument.arguments else types.get(scope.resolve(argument.name, argument.span))
-
-    if element is not None and (element.record or (element.interface and not element.callback)):
-        return element
-
-    return None
+    # Every other element is a record, an interface reference or a callback, because enums and flags pack as numbers before this.
+    return lower_type(argument, scope, types, prefix) if argument.arguments else types[scope.resolve(argument.name, argument.span)]
 
 
 def instance_name(node: TypeExpression, scope: SourceScope, types: Mapping[tuple[str, ...], NativeType]) -> str:

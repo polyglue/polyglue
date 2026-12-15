@@ -193,11 +193,8 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("record Empty {}", "NATIVE_UNSUPPORTED"),
         ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
         ("@other record Value { id: int32; }", "ANNOTATION_UNKNOWN"),
-        ("callback Done(): void; record Job { done: optional<Done>; } interface Service { load(job: Job): void; }", "NATIVE_UNSUPPORTED"),
-        ("callback Done(): void; enum Failure { Missing = 1 } interface Service { load(): Result<Done, Failure>; }", "NATIVE_UNSUPPORTED"),
-        ("callback Done(): void; interface Service { load(items: list<Done>): void; }", "NATIVE_UNSUPPORTED"),
+        ("interface Service { load(tokens: list<CancellationToken>): void; }", "NATIVE_UNSUPPORTED"),
         ("async callback Done(): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
-        ("callback Done(): void; record Holder { done: Done; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; interface Service { async make(): Done; }", "NATIVE_UNSUPPORTED"),
         ("callback Ping(pong: Pong): void; callback Pong(ping: Ping): void; interface Service { run(ping: Ping): void; }", "NATIVE_UNSUPPORTED"),
         ('callback Done(): void; interface Service { run(@ownership("borrowed") done: Done): void; }', "ANNOTATION_ARGUMENTS"),
@@ -1603,6 +1600,24 @@ def test_async_operations_take_callbacks_except_on_dart(tmp_path):
 
     with pytest.raises(SemanticError, match="A one-shot callback crosses only synchronous operations"):
         Compiler.from_file(project(tmp_path / "once", 'callback Done(): void; interface Broker { async run(@ownership("one-shot") done: Done): void; }')).validate("cpp")
+
+
+def test_values_hold_callbacks_that_their_reader_retains_in_c_and_cpp(tmp_path):
+    source = "callback Step(index: int32): int32; record Job { step: Step; later: optional<Step>; } interface Maker { run(job: Job): int32; steps(count: int32): list<Step>; }"
+    output = tmp_path / "generated"
+    Compiler.from_file(project(tmp_path, source)).generate("cpp", output)
+    header = next(output.glob("*.hpp")).read_text(encoding="utf-8")
+
+    # A record names the callback it holds, so the alias comes first, and a value read from native code retains its callbacks.
+    assert header.index("using Step = ::std::function<int32_t(int32_t)>;") < header.index("struct Job {")
+    assert "Bridge<demo_step_table>::fromOwner(value.step, true)" in header
+    assert "Bridge<demo_step_table>::fromOwner(value.items[index], true)" in header
+
+    with pytest.raises(SemanticError, match="Callbacks inside records are generated for C and C"):
+        Compiler.from_file(project(tmp_path / "field", "callback Step(): void; record Job { step: Step; }")).validate("kotlin")
+
+    with pytest.raises(SemanticError, match="Callbacks inside records, lists, optional values and results are generated for C and C"):
+        Compiler.from_file(project(tmp_path / "list", "callback Step(): void; interface Maker { steps(): list<Step>; }")).validate("kotlin")
 
 
 def test_optional_callbacks_cross_only_synchronous_operations(tmp_path):

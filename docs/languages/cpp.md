@@ -887,6 +887,66 @@ const auto accepted = downloader->survey(4, [](int64_t size, transfers::Progress
 const auto branded = downloader->brand([](std::string prefix) { return [prefix](std::string value) { return prefix + value; }; });
 ```
 
+Records, lists, optional values and `Result` values can hold callbacks, also in async operations. Whoever reads the value owns its callbacks, so it may keep them and call them later. A value never compares callbacks, so a record that holds one has no `==`.
+
+📄 **IDL · Describe a Task That Holds Its Progress Callbacks**
+
+```idl
+callback Progress(done: int64, total: int64): bool;
+
+record Task {
+    name: string;
+    progress: Progress;
+    later: optional<Progress>;
+}
+
+enum PaceError {
+    Stalled = 1,
+}
+
+interface Downloader {
+    start(task: Task): int64;
+    plan(step: int64): Task;
+    tally(progress: list<Progress>): int64;
+    paces(count: int64): list<Progress>;
+    spare(step: int64): optional<Progress>;
+    attempt(step: int64): Result<Progress, PaceError>;
+    async lineup(count: int64): list<Progress>;
+}
+```
+
+🟦 **C++ · Keep a Task and Return Callbacks in Values**
+
+```cpp
+int64_t start(transfers::Task task) override {
+    const auto first = task.progress(1, 2) ? 1 : 0;
+    const auto later = task.later && (*task.later)(1, 2) ? 1 : 0;
+    storedTask = std::move(task);
+    return first + later;
+}
+
+std::vector<transfers::Progress> paces(int64_t count) override {
+    std::vector<transfers::Progress> paces;
+
+    for (int64_t step = 1; step <= count; ++step) {
+        paces.push_back([step](int64_t done, int64_t total) { return done + step <= total; });
+    }
+
+    return paces;
+}
+```
+
+🟦 **C++ · Pass a Task and Call the Callbacks a Value Holds**
+
+```cpp
+downloader->start(transfers::Task{"fetch", [](int64_t done, int64_t total) { return done < total; }, std::nullopt});
+const auto planned = downloader->plan(2);
+const auto goesOn = planned.progress(1, 3);
+const auto paces = downloader->paces(2);
+const auto attempted = downloader->attempt(1);
+const auto lineup = downloader->lineup(2).get();
+```
+
 ### Streams
 
 📄 **IDL · Describe a Sensor That Streams Readings**
@@ -1008,8 +1068,7 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
-- Variant cases that hold callbacks
-- Callbacks as record fields, list elements or `Result` values, and optional callbacks outside synchronous operation parameters
+- Variant cases and map values that hold callbacks
 
 ## Next steps
 
