@@ -848,3 +848,4 @@ The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, 
 - Variant cases that hold callbacks.
 - `WeakRef`.
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
+- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant.

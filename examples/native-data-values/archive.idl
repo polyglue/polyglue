@@ -24,6 +24,11 @@ interface Archive {
     shelve(shelf: Shelf): Shelf;
 }
 
+/// A press streams pages, so each stream item holds the DataRef values of its page.
+interface Press {
+    pages(): Stream<Page>;
+}
+
 interface Loader {
     async fetch(size: int32): DataRef;
     async measure(data: DataRef, extra: DataRef): uint64;

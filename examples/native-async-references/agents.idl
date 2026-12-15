@@ -24,6 +24,11 @@ variant Lead {
     Pick: Result<Agent, Gap>;
 }
 
+/// A scout streams teams, so each stream item holds the agent of its team.
+interface Scout {
+    teams(): Stream<Team>;
+}
+
 /// Async values that hold agents keep them until the operation ends.
 interface Crew {
     async gather(agents: list<Agent>): list<Agent>;

@@ -1125,8 +1125,9 @@ def test_streams_lower_to_typed_helpers_for_supported_elements(tmp_path):
 @pytest.mark.parametrize(
     ("source", "target", "message"),
     [
-        ("interface Sensor { readings(): Stream<optional<DataRef>>; }", "cpp", "Stream elements with nested references, callbacks, views or streams are not implemented"),
-        ("interface Peer { id(): int32; } record Holder { peer: Peer; } interface Sensor { readings(): Stream<Holder>; }", "cpp", "Stream elements with nested references, callbacks, views or streams are not implemented"),
+        ("callback Tick(value: int32): void; interface Sensor { readings(): Stream<Tick>; }", "cpp", "Stream elements with callbacks or tokens are not implemented"),
+        ("interface Sensor { readings(): Stream<optional<DataRef>>; }", "kotlin", "Stream elements hold interface references and DataRef values only directly"),
+        ("interface Peer { id(): int32; } record Holder { peer: Peer; } interface Sensor { readings(): Stream<Holder>; }", "kotlin", "Stream elements hold interface references and DataRef values only directly"),
     ],
 )
 def test_streams_reject_unsupported_elements_positions_and_targets(tmp_path, source, target, message):

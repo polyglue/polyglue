@@ -1279,7 +1279,7 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 
 - Variants whose payload is a callback.
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
-- A stream item that holds a `DataRef` inside a record. No target generates it yet.
+- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
 

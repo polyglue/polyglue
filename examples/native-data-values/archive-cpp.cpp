@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -83,6 +84,36 @@ class Archive final : public archive::Archive {
     polyglue::DataRef cover;
 };
 
+// A worker sends pages as demand arrives and releases its own DataRef values after each send, so each item must hold its own owners.
+class Press final : public archive::Press {
+   public:
+    using Pages = decltype(std::declval<archive::Press&>().pages());
+
+    ~Press() override {
+        for (auto& worker : workers) {
+            worker.join();
+        }
+    }
+
+    Pages pages() override {
+        auto [producer, source] = Pages::create(2);
+        // clang-format off
+        workers.emplace_back([producer = std::move(producer)]() mutable {
+            const std::vector<std::uint8_t> bytes{5, 6, 7};
+            auto photo = polyglue::DataRef::copy(bytes);
+            CHECK(producer.send(archive::Page{photo, {photo.slice(1, 2)}}) == polyglue::Status::Ok);
+            photo = polyglue::DataRef();
+            CHECK(producer.send(archive::Page{std::nullopt, {}}) == polyglue::Status::Ok);
+            CHECK(producer.end() == polyglue::Status::Ok);
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+   private:
+    std::vector<std::thread> workers;
+};
+
 class Loader final : public archive::Loader::Provider {
    public:
     void fetch(int32_t size, polyglue::Completion<polyglue::DataRef> completion) override {
@@ -120,6 +151,7 @@ class Loader final : public archive::Loader::Provider {
 using archive::check::Archive;
 using archive::check::DataInspection;
 using archive::check::Loader;
+using archive::check::Press;
 
 // Optional, Result and list owners share the stored bytes, so no position copies a buffer.
 int main() {
@@ -198,7 +230,19 @@ int main() {
         CHECK(!client->stack({}).get());
     }
 
+    polyglue::ServiceRegistry::set<archive::Press>(std::make_shared<Press>());
+
+    {
+        auto pages = polyglue::ServiceRegistry::get<archive::Press>()->pages().subscribe();
+        pages.request(2);
+        const auto first = pages.next();
+        CHECK(first && first->cover && first->cover->bytes() == (std::vector<std::uint8_t>{5, 6, 7}) && first->chunks.size() == 1 && first->chunks[0].bytes() == (std::vector<std::uint8_t>{6, 7}));
+        const auto second = pages.next();
+        CHECK(second && !second->cover && second->chunks.empty() && !pages.next());
+    }
+
     stored = polyglue::DataRef();
+    polyglue::ServiceRegistry::clear<archive::Press>();
     polyglue::ServiceRegistry::clear<archive::Loader>();
     polyglue::ServiceRegistry::clear<archive::Archive>();
     std::puts("C++ data values passed");

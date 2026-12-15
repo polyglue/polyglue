@@ -1016,6 +1016,7 @@ These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
 - `WeakRef` and `private` declarations
 - Variant cases that hold callbacks
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback
+- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant
 
 ## Next steps
 

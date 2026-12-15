@@ -1622,6 +1622,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 - Retained and one-shot callbacks received by a Dart implementation.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
+- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant.
 
 ## Next steps
 

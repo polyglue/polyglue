@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -29,6 +30,35 @@ class Agent final : public agents::Agent {
 
    private:
     std::string storedName;
+};
+
+// A worker sends teams as demand arrives and drops its own agents after each send, so each item must hold the agent of its team.
+class Scout final : public agents::Scout {
+   public:
+    using Teams = decltype(std::declval<agents::Scout&>().teams());
+
+    ~Scout() override {
+        for (auto& worker : workers) {
+            worker.join();
+        }
+    }
+
+    Teams teams() override {
+        auto [producer, source] = Teams::create(2);
+        // clang-format off
+        workers.emplace_back([producer = std::move(producer)]() mutable {
+            for (const auto* name : {"Ada", "Bo"}) {
+                CHECK(producer.send(agents::Team{std::make_shared<Agent>(name), std::string(name) + " team"}) == polyglue::Status::Ok);
+            }
+
+            CHECK(producer.end() == polyglue::Status::Ok);
+        });
+        // clang-format on
+        return std::move(source);
+    }
+
+   private:
+    std::vector<std::thread> workers;
 };
 
 // The broker returns its own agents and keeps an introduced agent until it completes later.
@@ -151,6 +181,7 @@ class CrewCheck final {
 using agents::check::Agent;
 using agents::check::Broker;
 using agents::check::CrewCheck;
+using agents::check::Scout;
 
 
 // References cross async calls in both directions, are retained until execution ends and keep their identity.
@@ -179,6 +210,17 @@ int main() {
 
     broker->hired.reset();
     polyglue::ServiceRegistry::clear<agents::Broker>();
+    polyglue::ServiceRegistry::set<agents::Scout>(std::make_shared<Scout>());
+
+    {
+        auto teams = polyglue::ServiceRegistry::get<agents::Scout>()->teams().subscribe();
+        teams.request(2);
+        const auto first = teams.next();
+        const auto second = teams.next();
+        CHECK(first && first->lead->name() == "Ada" && first->name == "Ada team" && second && second->lead->name() == "Bo" && !teams.next());
+    }
+
+    polyglue::ServiceRegistry::clear<agents::Scout>();
     CrewCheck::run();
     std::puts("C++ async references passed");
 }

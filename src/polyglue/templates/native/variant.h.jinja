@@ -118,7 +118,7 @@ static inline int polyglue_private_valid_{{ variant.type.c_name }}({{ variant.ty
     }
 }
 {% endif %}
-{% if variant.type.captures_tokens and plan.has_async %}
+{% if variant.type.captures_tokens and plan.holds_values %}
 {% set holds %}
 {% for case in variant.fields if case.type.captures_tokens %}
     if (value->tag == {{ (variant.type.c_name ~ "_" ~ case.c_name) | upper }}) {

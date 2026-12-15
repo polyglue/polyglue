@@ -977,6 +977,7 @@ These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 - Variant cases that hold callbacks
 - Async callbacks, callbacks with interface references and callbacks outside operation parameters
 - `WeakRef` and `private` declarations
+- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant
 
 ## Next steps
 

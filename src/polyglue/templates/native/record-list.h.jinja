@@ -91,7 +91,7 @@ static inline polyglue_status polyglue_private_copy_{{ list.owned_name }}(polygl
 
     return POLYGLUE_OK;
 }
-{% if list.captures_tokens and plan.has_async %}
+{% if list.captures_tokens and plan.holds_values %}
 {% set holds %}
     for (uint64_t index = 0; index < value->count; ++index) {
         {{ element.c_name }} *item = ({{ element.c_name }} *)&value->items[index];

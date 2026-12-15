@@ -1411,6 +1411,7 @@ The `objc` target rejects these IDL features today.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.
 - Callbacks as record fields, results or optional payloads.
+- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant.
 
 ## Next steps
 

@@ -1225,6 +1225,33 @@ polyglue_stream_clear(&source);
 
 `_offer` returns `POLYGLUE_NOT_READY` when the consumer has not asked for more items or the queue is full, and the producer then keeps the item. `_take` returns `POLYGLUE_NOT_READY` when nothing has arrived yet. Register a wakeup with `polyglue_stream_watch` instead of polling. Async operations can return streams too, as [examples/native-async-streams/ticker-c.c](../../examples/native-async-streams/ticker-c.c) shows.
 
+An item can also hold interfaces and `DataRef` values inside a record, an optional, a list, a map, a `Result` or a variant. `_offer` retains every owner the item names, so you can release your own right after it. The item keeps them until the consumer clears its event or the stream drops it.
+
+📄 **IDL · Describe a Press That Streams Pages**
+
+```idl
+record Page {
+    cover: optional<DataRef>;
+    chunks: list<DataRef>;
+}
+
+interface Press {
+    pages(): Stream<Page>;
+}
+```
+
+⚙️ **C · Offer a Page and Release Your Own Owner**
+
+```c
+polyglue_token cover = POLYGLUE_TOKEN_INIT;
+polyglue_data_retain(photo, &cover);
+const archive_page page = {{1, cover}, {&cover, 1}};
+archive_stream_page_offer(producer, page);
+polyglue_data_clear(&cover);
+```
+
+This comes from [archive-c.c](../../examples/native-data-values/archive-c.c).
+
 ### Buffers
 
 `DataView` and `MutableDataView` lend your memory to the provider for one sync call, without a copy. `DataRef` is a shared buffer that many owners can hold.

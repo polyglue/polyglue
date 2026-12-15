@@ -674,6 +674,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
+- A stream item that holds an interface or a `DataRef` inside a record, an optional, a list, a map, a `Result` or a variant.
 
 ## Next steps
 

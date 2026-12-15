@@ -85,6 +85,11 @@ class NativePlan:
     def has_async(self) -> bool:
         return any(interface.has_async for interface in self.interfaces) or any(operation.async_prefix for operation in self.operations)
 
+    # Async operations and stream items retain in place the references and DataRef owners their captured values name.
+    @property
+    def holds_values(self) -> bool:
+        return self.has_async or bool(self.streams)
+
     @property
     def uses_buffers(self) -> bool:
         types = [field.type for record in self.records for field in record.fields]

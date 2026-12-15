@@ -193,6 +193,27 @@ int main(void) {
     CHECK(polyglue_async_operation_release(operation3) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(loader) == POLYGLUE_OK);
 
+    /* A stream item retains the DataRef owners inside its page, so the producer releases its own before the consumer reads them. */
+    polyglue_token producer = POLYGLUE_TOKEN_INIT;
+    polyglue_token pages = POLYGLUE_TOKEN_INIT;
+    polyglue_token subscription = POLYGLUE_TOKEN_INIT;
+    CHECK(polyglue_stream_create(context, 2, &producer, &pages) == POLYGLUE_OK);
+    CHECK(polyglue_stream_subscribe(pages, &subscription) == POLYGLUE_OK && polyglue_stream_request(subscription, 2) == POLYGLUE_OK);
+    CHECK(polyglue_data_retain(stored, &scratch) == POLYGLUE_OK);
+    const archive_page printed = {{1, scratch}, {&scratch, 1}};
+    CHECK(archive_stream_page_offer(producer, printed) == POLYGLUE_OK);
+    polyglue_data_clear(&scratch);
+    CHECK(polyglue_stream_end(producer, POLYGLUE_OK) == POLYGLUE_OK && polyglue_stream_release(producer) == POLYGLUE_OK);
+    archive_stream_page_event pageEvent = {0, POLYGLUE_OK, {{0, POLYGLUE_TOKEN_INIT}, {NULL, 0}}, {NULL, NULL}};
+    uint64_t pageSize = 0;
+    CHECK(archive_stream_page_take(subscription, &pageEvent) == POLYGLUE_OK && pageEvent.kind == POLYGLUE_STREAM_ITEM && pageEvent.value.cover.present == 1 && pageEvent.value.chunks.count == 1);
+    CHECK(polyglue_data_size(pageEvent.value.cover.value, &pageSize) == POLYGLUE_OK && pageSize == 4 && polyglue_data_size(pageEvent.value.chunks.items[0], &pageSize) == POLYGLUE_OK && pageSize == 4);
+    archive_stream_page_event_clear(&pageEvent);
+    CHECK(archive_stream_page_take(subscription, &pageEvent) == POLYGLUE_OK && pageEvent.kind == POLYGLUE_STREAM_END && pageEvent.status == POLYGLUE_OK);
+    archive_stream_page_event_clear(&pageEvent);
+    polyglue_stream_clear(&subscription);
+    polyglue_stream_clear(&pages);
+
     polyglue_data_copy_count(&after, NULL);
     CHECK(after == before);
     polyglue_data_clear(&stored);

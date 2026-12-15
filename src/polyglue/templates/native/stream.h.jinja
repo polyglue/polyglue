@@ -1,6 +1,7 @@
 {% set element = stream.stream_element %}
 {% set owned = element.owned_name %}
 {% set holder = element.buffer == "reference" or element.interface %}
+{% set nested = element.captures_tokens and not holder %}
 typedef struct {{ stream.stream }}_event {
     uint32_t kind;
     polyglue_status status;
@@ -13,6 +14,9 @@ typedef struct {{ stream.stream }}_event {
 static inline void POLYGLUE_CALL {{ stream.stream }}_destroy(void *data) {
 {% if holder %}
     {{ release(element) }}((polyglue_token *)data);
+{% elif nested %}
+    uint64_t remaining = UINT64_MAX;
+    polyglue_private_drop_{{ element.c_name }}(({{ element.c_name }} *)data, &remaining);
 {% endif %}
     free(data);
 }
@@ -86,6 +90,19 @@ static inline polyglue_status {{ stream.stream }}_offer(polyglue_token producer,
     }
 
     *data = value;
+{% endif %}
+{% if nested %}
+
+    /* Each item retains the references and DataRef owners its snapshot names, which the stream releases when the item is dropped and the consumer when it clears the event. */
+    uint64_t held = 0;
+    const polyglue_status holdStatus = polyglue_private_hold_{{ element.c_name }}(data, &held);
+
+    if (holdStatus != POLYGLUE_OK) {
+        polyglue_private_drop_{{ element.c_name }}(data, &held);
+        free(data);
+        return holdStatus;
+    }
+
 {% endif %}
     polyglue_async_payload item = {data, {{ stream.stream }}_destroy};
     const polyglue_status status = polyglue_stream_offer(producer, &item);

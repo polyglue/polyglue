@@ -5768,6 +5768,7 @@ The owner reviewed `docs/idl-feature-guide.md` on 2026-12-01. The separate "Impl
 - **Progress:** 2026-12-15: C async operations pass interface references inside lists, records, optionals, maps, results and variants: the start retains every reference in place until execution ends, and a completed value holds its own until it is taken, checked by `Crew` in `examples/native-async-references` under the sanitizers.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: C calls async static operations of `+cpp` interfaces without a context or provider, with `_take`, `_observing` and `_start_completion`, checked by `examples/native-async-statics` in the C++ workflow.
+- **Progress:** 2026-12-15: C stream items hold interface references and `DataRef` values inside records, optionals, lists, maps, results and variants, each item retaining every owner until its event is cleared, checked by `archive_stream_page_offer` in `examples/native-data-values/archive-c.c`.
 
 #### Description
 
@@ -5795,6 +5796,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Progress:** 2026-12-15: C++ async operations pass interface references inside lists, records, optionals, maps, results and variants: the start retains every reference in place until execution ends, and a completed value holds its own until it is taken, checked by `Crew` in `examples/native-async-references` under the sanitizers.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
 - **Progress:** 2026-12-14: C++ generates async static operations: the application defines the form that takes a `Completion`, and every caller uses the form that returns a `polyglue::Future`, checked by `examples/native-async-statics` under sanitizers in the C++ workflow.
+- **Progress:** 2026-12-15: C++ stream items hold interface references and `DataRef` values inside records, optionals, lists, maps, results and variants, each item retaining every owner until its event is cleared, checked by `Press.pages` in `examples/native-data-values` and `Scout.teams` in `examples/native-async-references` under ASan and UBSan.
 
 #### Description
 

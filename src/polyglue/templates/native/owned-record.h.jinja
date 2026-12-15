@@ -59,7 +59,7 @@ static inline polyglue_status polyglue_private_copy_{{ record.type.owned_name }}
 {% endfor %}
     return POLYGLUE_OK;
 }
-{% if record.type.captures_tokens and plan.has_async %}
+{% if record.type.captures_tokens and plan.holds_values %}
 {% set holds %}
 {% for field in record.fields if field.type.captures_tokens %}
 {{ hold(field.type, "&value->" ~ field.c_name) | trim | indent(4, first=true) }}

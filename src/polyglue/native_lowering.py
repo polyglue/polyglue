@@ -47,6 +47,8 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
+# The targets whose stream items hold interface references and DataRef values inside records, optionals, lists, maps, results and variants.
+NESTED_STREAM_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
@@ -863,6 +865,10 @@ def lower_interface(
             raise unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)
 
         values = (result, *(argument.type for argument in arguments))
+        nested = (item.stream_element for item in values if item.stream_element is not None and item.stream_element.captures_tokens and not item.stream_element.interface and not item.stream_element.data_ref)
+
+        if target not in NESTED_STREAM_TARGETS and any(nested):
+            raise unsupported("Stream elements hold interface references and DataRef values only directly", method.metadata.span)
 
         # An async start retains the references its values hold until execution ends, and a completed value holds its own until it is taken. Callbacks are not retained yet.
         if method.asynchronous and any(item.callback for item in values):
@@ -1104,15 +1110,12 @@ def lower_result(node: TypeExpression, scope: SourceScope, types: dict[tuple[str
     return NativeType(identity, c_name, "", owned_name=owned_name(c_name), result_arguments=arguments, captures_list=captures_list, captures_providers=captures_providers, captures_buffers=captures_buffers)
 
 
-# A stream item is a snapshot of its element, so elements with text, bytes, lists and records cross, while references and buffers that a snapshot cannot own do not.
+# A stream item is a snapshot of its element that retains the references and DataRef owners it names. Analysis keeps views and streams out of elements, and a snapshot cannot own a callback or a token.
 def lower_stream(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, ...], NativeType], prefix: str) -> NativeType:
     element = lower_type(node.arguments[0], scope, types, prefix)
 
-    owner = element.buffer == "reference" or (element.interface and not element.callback)
-
-    # A direct DataRef or interface reference is retained per item, while references nested in an element are not.
-    if not owner and (element.captures_providers or element.captures_buffers or element.buffer or element.stream or element.cancellation):
-        raise unsupported("Stream elements with nested references, callbacks, views or streams are not implemented", node.arguments[0].span)
+    if element.callback or element.cancellation:
+        raise unsupported("Stream elements with callbacks or tokens are not implemented", node.arguments[0].span)
 
     stream = f"{prefix}_stream_{payload_name(element, prefix)}"
     return NativeType(("Stream", *element.identity), "polyglue_token", "", owned_name="polyglue_token", stream=stream, stream_element=element)

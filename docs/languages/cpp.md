@@ -754,6 +754,43 @@ Readings readings(int32_t count) override {
 }
 ```
 
+An item can also hold interfaces and `DataRef` values inside a record, an optional, a list, a map, a `Result` or a variant. Each item keeps them alive until the reader takes it, so the producer may drop its own right after `send`.
+
+📄 **IDL · Describe a Press That Streams Pages**
+
+```idl
+record Page {
+    cover: optional<DataRef>;
+    chunks: list<DataRef>;
+}
+
+interface Press {
+    pages(): Stream<Page>;
+}
+```
+
+🟦 **C++ · Send Pages That Share a Photo**
+
+```cpp
+workers.emplace_back([producer = std::move(producer)]() mutable {
+    auto photo = polyglue::DataRef::copy(bytes);
+    producer.send(archive::Page{photo, {photo.slice(1, 2)}});
+    producer.end();
+});
+```
+
+🟦 **C++ · Read the Pages**
+
+```cpp
+auto pages = press->pages().subscribe();
+
+while (auto page = pages.next()) {
+    std::printf("%zu chunks\n", page->chunks.size());
+}
+```
+
+This comes from [archive-cpp.cpp](../../examples/native-data-values/archive-cpp.cpp), and [agents-cpp.cpp](../../examples/native-async-references/agents-cpp.cpp) streams teams that hold agents the same way.
+
 Without a worker thread, as in WebAssembly, `send` cannot wait. Offer each value with `producer.offer(value)`, which returns `Status::NotReady` while the reader has not asked for more, and call `producer.watch(ready)` so `ready` runs once when the reader asks again or cancels. [stream-pump.hpp](../../examples/dart/web/cpp/stream-pump.hpp) produces the streams of the Dart Web journal this way.
 
 ### Buffers
