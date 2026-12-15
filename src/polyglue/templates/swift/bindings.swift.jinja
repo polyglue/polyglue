@@ -331,7 +331,9 @@ package func polyglueOffer_{{ stream.stream }}(_ producer: polyglue_token, _ val
 {{ notes.doc(interface.c_name) }}{{ notes.available(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}/// Implemented in {{ interface.implementations | join(", ") }}. It only has static operations, so it has no instances.
 public enum {{ interface.cpp_name }} {
 {% for op in interface.statics %}
-{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}{% if op.async_contract %}{% set proxy = false %}{% include "swift/async-consumer.swift.jinja" %}{% else %}{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}{% endif %}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}{% if op.async_contract %}{% set proxy = false %}{% include "swift/async-consumer.swift.jinja" %}{% else %}
+{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
+{% endif %}
 {% if not loop.last %}
 
 {% endif %}
@@ -352,7 +354,9 @@ open class {{ interface.cpp_name }}: {% if subclass %}{{ parent.cpp_name }}, @un
 {% endif %}
 {% for op in interface.statics %}
 
-{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}{% if op.async_contract %}{% set proxy = false %}{% include "swift/async-consumer.swift.jinja" %}{% else %}{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}{% endif %}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}{% if op.async_contract %}{% set proxy = false %}{% include "swift/async-consumer.swift.jinja" %}{% else %}
+{{ call_method(op, false, "public static func " ~ (op.cpp_name | swift_id)) }}
+{% endif %}
 {% endfor %}
 {% for op in interface.operations %}
 
