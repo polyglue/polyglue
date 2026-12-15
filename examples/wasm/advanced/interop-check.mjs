@@ -250,6 +250,12 @@ function verifyBuffers(api) {
     check(darkroom.kept().toBytes().join(",") === "253,252", "C++ keeps a slice, which outlives the released photo and returns as a reference to the same storage");
     const blank = darkroom.blank(3);
     check(blank.size === 3 && blank.toBytes().every((byte) => byte === 0), "C++ returns new zero-filled storage");
+
+    // Growing linear memory detaches every earlier JavaScript view of it, so each read and lend reaches the bytes through the memory that is current at that moment.
+    const survivor = api.PolyGlueData.copyOf(new Uint8Array([7, 8, 9]));
+    const large = api.PolyGlueData.allocate(64 * 1024 * 1024);
+    check(large.size === 64 * 1024 * 1024 && survivor.toBytes().join(",") === "7,8,9" && darkroom.checksum(survivor) === 24, "A buffer stays readable and lendable after linear memory grows");
+    large.release();
     let rejected = false;
 
     try {
