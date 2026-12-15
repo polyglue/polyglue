@@ -4458,8 +4458,8 @@ Synchronous callbacks are generated for C and C++ as operation parameters only. 
 
 - [ ] Returned and stored callbacks are owning, release exactly once and keep their affinity.
 - [ ] An async callback completes through the async contract and retains its arguments until execution ends.
-- [ ] Swift, Objective-C, Kotlin, Dart and WASM consumers pass and invoke callbacks with the declared lifetimes.
-- [ ] A synchronous Dart callback never uses `NativeCallable.listener`.
+- [x] Swift, Objective-C, Kotlin, Dart and WASM consumers pass and invoke callbacks with the declared lifetimes.
+- [x] A synchronous Dart callback never uses `NativeCallable.listener`.
 
 #### Attachments
 

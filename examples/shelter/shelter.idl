@@ -231,6 +231,8 @@ interface Clinic +cpp {
     examine(name: string, inspect: Inspect): bool;
     /// Asks the fetch callback for a dog and names it formally.
     fetchWith(fetch: Fetch): string;
+    /// Calls a one-shot lap callback once, then again to prove the second call fails.
+    lapOnce(@ownership("one-shot") lap: Lap): bool;
 }
 
 /// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.

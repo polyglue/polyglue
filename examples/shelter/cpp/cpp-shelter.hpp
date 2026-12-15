@@ -8,6 +8,8 @@
 #include <memory>
 #include <optional>
 #include <polyglue/data-ref.hpp>
+#include <polyglue/runtime-error.hpp>
+#include <polyglue/status.hpp>
 #include <span>
 #include <string>
 #include <thread>
@@ -695,6 +697,18 @@ class CppClinic final : public Clinic::Provider {
 
             (void)completion.complete(walked);
         });
+    }
+
+    // A one-shot lap admits one call, so the second call reports InvalidState.
+    bool lapOnce(Lap lap) override {
+        const auto first = lap(1);
+
+        try {
+            (void)lap(2);
+            return false;
+        } catch (const polyglue::RuntimeError& error) {
+            return first && error.status() == polyglue::Status::InvalidState;
+        }
     }
 
     bool examine(std::string name, Inspect inspect) override {

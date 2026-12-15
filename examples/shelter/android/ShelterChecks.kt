@@ -378,6 +378,8 @@ internal object ShelterChecks {
         val last = clinic.leash(listOf(Collar(KotlinPup(), "red"), Collar(KotlinPup(), "blue")))
         check(last?.tag == "blue" && last.dog.name() == "pup") { "Dogs cross inside the list and optional of an async operation" }
         check(clinic.leash(emptyList()) == null)
+        val onceLaps = mutableListOf<Int>()
+        check(clinic.lapOnce { lap -> onceLaps.add(lap) } && onceLaps == listOf(1)) { "A one-shot Kotlin callback runs once" }
         var examined: Dog? = null
         check(clinic.examine("rex") { dog -> examined = dog; dog.bark(1) == "woof" }) { "A Kotlin callback receives a C++ dog" }
         check(examined?.name(true) == "Sir rex") { "A Kotlin callback keeps the C++ dog it received after the call" }
