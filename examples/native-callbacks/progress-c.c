@@ -69,6 +69,9 @@ int transfers_check_c_caller_run(void) {
     failures += transfers_downloader_elsewhere(downloader, progress, &status, NULL) != POLYGLUE_OK || status != POLYGLUE_WRONG_EXECUTOR || cProgressCalls != 3;
     uint8_t audited = 0;
     failures += transfers_downloader_audit(downloader, 4, inspect, &audited, NULL) != POLYGLUE_OK || audited != 1;
+    int64_t maybe = 0;
+    failures += transfers_downloader_maybe(downloader, 2, transfers_optional_progress_none(), &maybe, NULL) != POLYGLUE_OK || maybe != -1;
+    failures += transfers_downloader_maybe(downloader, 2, transfers_optional_progress_some(progress), &maybe, NULL) != POLYGLUE_OK || maybe != 2;
     polyglue_token pacer = {0};
     uint8_t goesOn = 0;
     uint8_t stops = 1;

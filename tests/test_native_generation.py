@@ -193,7 +193,7 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
         ("record Empty {}", "NATIVE_UNSUPPORTED"),
         ("record Value { data: bytes = []; }", "NATIVE_UNSUPPORTED"),
         ("@other record Value { id: int32; }", "ANNOTATION_UNKNOWN"),
-        ("callback Done(): void; interface Service { load(done: optional<Done>): void; }", "NATIVE_UNSUPPORTED"),
+        ("callback Done(): void; record Job { done: optional<Done>; } interface Service { load(job: Job): void; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; enum Failure { Missing = 1 } interface Service { load(): Result<Done, Failure>; }", "NATIVE_UNSUPPORTED"),
         ("callback Done(): void; interface Service { load(items: list<Done>): void; }", "NATIVE_UNSUPPORTED"),
         ("async callback Done(): void; interface Service { run(done: Done): void; }", "NATIVE_UNSUPPORTED"),
@@ -1603,6 +1603,14 @@ def test_async_operations_take_callbacks_except_on_dart(tmp_path):
 
     with pytest.raises(SemanticError, match="A one-shot callback crosses only synchronous operations"):
         Compiler.from_file(project(tmp_path / "once", 'callback Done(): void; interface Broker { async run(@ownership("one-shot") done: Done): void; }')).validate("cpp")
+
+
+def test_optional_callbacks_are_synchronous_parameters_on_c_and_cpp(tmp_path):
+    with pytest.raises(SemanticError, match="Optional callbacks are generated for C and C"):
+        Compiler.from_file(project(tmp_path / "managed", "callback Done(): void; interface Service { load(done: optional<Done>): void; }")).validate("kotlin")
+
+    with pytest.raises(SemanticError, match="An optional callback crosses only synchronous operations"):
+        Compiler.from_file(project(tmp_path / "async", "callback Done(): void; interface Service { async load(done: optional<Done>): void; }")).validate("cpp")
 
 
 def test_async_values_hold_the_interface_references_inside_them_in_c_and_cpp(tmp_path):

@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <polyglue/service-registry.hpp>
 #include <string>
 #include <thread>
@@ -55,6 +56,23 @@ class Downloader final : public transfers::Downloader::Provider {
     void keep(transfers::Progress progress) override { kept = std::move(progress); }
     bool fire(int64_t done) override { return kept(done, done); }
     void forget() override { kept = nullptr; }
+
+    int64_t maybe(int64_t size, std::optional<transfers::Progress> progress) override {
+        if (!progress) {
+            return -1;
+        }
+
+        escaped = *progress;
+        int64_t done = 0;
+
+        while (done < size && (*progress)(done + 1, size)) {
+            ++done;
+        }
+
+        return done;
+    }
+
+    void follow(std::optional<transfers::Progress> progress) override { kept = progress ? std::move(*progress) : nullptr; }
 
     std::string once(transfers::Label label, std::string text) override {
         auto first = label(text);
@@ -147,6 +165,17 @@ class CallbackChecks {
         CHECK(releasedStates == 1);
 
         CHECK(downloader->once([](std::string value) { return value + "!"; }, "go") == "go!");
+
+        // An optional callback may be absent, a present scoped one ends with the call, and a retained one stays until the implementation drops it.
+        CHECK(downloader->maybe(3, std::nullopt) == -1);
+        CHECK(downloader->maybe(3, [](int64_t done, int64_t) { return done < 2; }) == 1);
+        CHECK(downloader->late() == static_cast<int32_t>(polyglue::Status::StaleHandle));
+        auto followed = std::make_shared<State>();
+        downloader->follow([followed](int64_t done, int64_t) { return done == 9; });
+        followed.reset();
+        CHECK(downloader->fire(9));
+        downloader->follow(std::nullopt);
+        CHECK(releasedStates == 2);
 
         downloader->escape([](int64_t, int64_t) { return true; });
         CHECK(downloader->late() == static_cast<int32_t>(polyglue::Status::StaleHandle));

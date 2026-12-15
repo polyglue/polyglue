@@ -1,4 +1,14 @@
 {% set owned_arguments = operation.arguments | selectattr("type.owned_name") | rejectattr("type.interface") | rejectattr("type.weak_target") | rejectattr("type.buffer") | list %}
+{# The callback arguments native code leases for the call: direct and optional callbacks that are not retained. #}
+{% set leased = namespace(positions=[]) %}
+{% for arg in operation.arguments %}
+{% if (arg.type.callback or (arg.type.optional_payload and arg.type.optional_payload.callback)) and arg.type.lifetime != "retained" %}
+{% set leased.positions = leased.positions + [loop.index] %}
+{% endif %}
+{% endfor %}
+{% macro revoke(arg, index) %}{% if arg.type.callback %}(void)polyglue_provider_revoke(callback{{ index }});{% else %}if (arg{{ index }}.present) {
+            (void)polyglue_provider_revoke(callback{{ index }}.value);
+        }{% endif %}{% endmacro %}
 {% set owned_result = operation.result.owned_name %}
 {% set result_type = owned_result or operation.result.c_name %}
 {% if owned_result %}
@@ -46,15 +56,22 @@ static inline polyglue_status polyglue_private_{{ operation.function }}_call(pol
 
 {% endif %}
 {% for arg in operation.arguments %}
-{% if arg.type.callback and arg.type.lifetime != "retained" %}
+{% if loop.index in leased.positions %}
 {% set position = loop.index %}
+{% set kind = "POLYGLUE_LEASE_ONE_SHOT" if arg.type.lifetime == "one-shot" else "POLYGLUE_LEASE_SCOPED" %}
+{% if arg.type.callback %}
     polyglue_token callback{{ position }} = {{ plan.guard }}_ZERO;
-    status = polyglue_provider_lease(arg{{ position }}, {{ "POLYGLUE_LEASE_ONE_SHOT" if arg.type.lifetime == "one-shot" else "POLYGLUE_LEASE_SCOPED" }}, &callback{{ position }});
+    status = polyglue_provider_lease(arg{{ position }}, {{ kind }}, &callback{{ position }});
+{% else %}
+    // An absent optional callback crosses as it is, and a present one is leased like a direct callback.
+    {{ arg.type.c_name }} callback{{ position }} = arg{{ position }};
+    status = arg{{ position }}.present ? polyglue_provider_lease(arg{{ position }}.value, {{ kind }}, &callback{{ position }}.value) : POLYGLUE_OK;
+{% endif %}
 
     if (status != POLYGLUE_OK) {
 {% for previous in operation.arguments %}
-{% if loop.index < position and previous.type.callback and previous.type.lifetime != "retained" %}
-        (void)polyglue_provider_revoke(callback{{ loop.index }});
+{% if loop.index < position and loop.index in leased.positions %}
+        {{ revoke(previous, loop.index) }}
 {% endif %}
 {% endfor %}
 {% if owned_arguments %}
@@ -80,13 +97,13 @@ static inline polyglue_status polyglue_private_{{ operation.function }}_call(pol
         const {{ interface.c_name }}_table *table = (const {{ interface.c_name }}_table *)call.table;
 
         if (table->{{ operation.c_name }}) {
-            status = table->{{ operation.c_name }}(call.cookie{% for arg in operation.arguments %}, {{ "callback" if arg.type.callback and arg.type.lifetime != "retained" else "arg" }}{{ loop.index }}{% endfor %}{% if owned_result %}, polyglue_private_{{ operation.function }}_submit, &resultCapture{% elif result_type != "void" %}, &value{% endif %}, details);
+            status = table->{{ operation.c_name }}(call.cookie{% for arg in operation.arguments %}, {{ "callback" if loop.index in leased.positions else "arg" }}{{ loop.index }}{% endfor %}{% if owned_result %}, polyglue_private_{{ operation.function }}_submit, &resultCapture{% elif result_type != "void" %}, &value{% endif %}, details);
         }
     }
 
 {% for arg in operation.arguments %}
-{% if arg.type.callback and arg.type.lifetime != "retained" %}
-    const polyglue_status revoked{{ loop.index }} = polyglue_provider_revoke(callback{{ loop.index }});
+{% if loop.index in leased.positions %}
+    const polyglue_status revoked{{ loop.index }} = {{ "polyglue_provider_revoke(callback" ~ loop.index ~ ")" if arg.type.callback else "arg" ~ loop.index ~ ".present ? polyglue_provider_revoke(callback" ~ loop.index ~ ".value) : POLYGLUE_OK" }};
 
     if (status == POLYGLUE_OK) {
         status = revoked{{ loop.index }};

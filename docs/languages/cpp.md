@@ -807,6 +807,42 @@ const auto pace = downloader->pacer(2);
 const auto goesOn = pace(1, 3);
 ```
 
+A synchronous operation can take an optional callback as `std::optional`. A present callback has the lifetime of its parameter, so a scoped one ends with the call and a retained one stays until the implementation drops it.
+
+📄 **IDL · Describe a Download With an Optional Progress Callback**
+
+```idl
+interface Downloader {
+    maybe(size: int64, progress: optional<Progress>): int64;
+    follow(@ownership("retained") progress: optional<Progress>): void;
+}
+```
+
+🟦 **C++ · Report Progress Only When There Is a Callback**
+
+```cpp
+int64_t maybe(int64_t size, std::optional<transfers::Progress> progress) override {
+    if (!progress) {
+        return -1;
+    }
+
+    int64_t done = 0;
+
+    while (done < size && (*progress)(done + 1, size)) {
+        ++done;
+    }
+
+    return done;
+}
+```
+
+🟦 **C++ · Download With and Without Progress**
+
+```cpp
+const auto quiet = downloader->maybe(3, std::nullopt);
+const auto reported = downloader->maybe(3, [](int64_t done, int64_t) { return done < 2; });
+```
+
 ### Streams
 
 📄 **IDL · Describe a Sensor That Streams Readings**
@@ -929,7 +965,7 @@ The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` change
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations
 - `private` records, enums and interfaces
 - Variant cases that hold callbacks
-- Callbacks as record fields, list elements, optional payloads or `Result` values, and callbacks whose signature takes a callback
+- Callbacks as record fields, list elements or `Result` values, optional callbacks outside synchronous operation parameters, and callbacks whose signature takes a callback
 
 ## Next steps
 

@@ -32,4 +32,8 @@ interface Downloader {
     settle(total: int64, issue: Issue): int64;
     /// Returns a progress callback that goes on while a step fits the total, which the caller owns and may call later.
     pacer(step: int64): Progress;
+    /// Reports each step to the progress callback when there is one, and keeps it to prove a scoped one ends with the call.
+    maybe(size: int64, progress: optional<Progress>): int64;
+    /// Keeps the progress callback when there is one, or forgets the kept one.
+    follow(@ownership("retained") progress: optional<Progress>): void;
 }
