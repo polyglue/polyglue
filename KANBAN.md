@@ -5895,6 +5895,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Finding for `WeakRef` on the word-based targets (Kotlin, Java, Python, C# and Dart): the shared word codecs retain and release tokens only for types marked `captures_providers` or `captures_buffers`, and marking a weak ticket `captures_providers` would make C retain it as a provider and add unused `ProviderScope` plumbing to C++. A weak ticket needs its own capture flag that the shared codecs retain with `polyglue_weak_retain` and release with `polyglue_weak_release`, plus a JNI support class with weaken, upgrade, retain and release natives.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Spot.Board` and `Spot.Tiers` in `examples/shelter`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
 - **Progress:** 2026-12-15: Kotlin async operations pass interfaces inside lists, records and optionals in both directions, checked by `Clinic.leash` and a Kotlin `Groomer.tag` that C++ awaits in `examples/shelter` on the JVM.
 - **Progress:** 2026-12-15: An operation that overloads an inherited one generates: the base keeps its C name, C++ brings the hidden base overloads back into scope, and languages without overloads name the new operation. The inheritance sample of every target calls one in both directions.
