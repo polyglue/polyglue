@@ -866,6 +866,44 @@ CalcHttpClient *client = [CalcHttpClient sharedWithError:&error];
 
 An Objective-C class that implements an async operation receives the same completion block and calls it once, from any thread. An error from `PolyGlueObjcErrorDomain` keeps its code, `PolyGlueStatusCancelled` included, and any other error becomes `PolyGlueStatusProviderFailed`. If the implementation releases the block without calling it, the caller gets `PolyGlueStatusProviderFailed`. The full example is [tasks-check.m](../../examples/apple/objc/tasks/tasks-check.m), with the Swift side in [ImportedTasksCheck.swift](../../examples/apple/objc/tasks/ImportedTasksCheck.swift).
 
+### Interfaces Inside Async Values
+
+An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. [timeline-check.m](../../examples/apple/objc/timeline/timeline-check.m) checks both directions.
+
+📄 **IDL · Describe a Timeline and a Retoucher That Pass Hosts**
+
+```idl
+record Pass {
+    host: Host;
+    seat: int32;
+}
+
+interface Timeline +cpp {
+    async seat(passes: list<Pass>): optional<Pass>;
+}
+
+interface Retoucher +objc {
+    async greet(hosts: list<Host>): optional<Host>;
+}
+```
+
+🅾️ **Objective-C · Seat Two Hosts**
+
+```objc
+NSArray<TimelinePass *> *passes = @[[[TimelinePass alloc] initWithHost:ana seat:1], [[TimelinePass alloc] initWithHost:rui seat:2]];
+[timeline seat:passes completion:^(TimelinePass *_Nullable pass, NSError *_Nullable seatError) {
+    // pass is the last pass, or nil when seatError is set.
+}];
+```
+
+🅾️ **Objective-C · Greet the Last Host**
+
+```objc
+- (void)greet:(NSArray<TimelineHost *> *)hosts completion:(void (^)(TimelineHost *_Nullable result, NSError *_Nullable error))completion {
+    completion(hosts.lastObject, nil);
+}
+```
+
 ### Callbacks
 
 A callback is a block type named after the callback. Like a generated method, the block returns `NO`, or `nil` for an object result, and sets the error when it fails, and a scalar result is written through a pointer.
@@ -1335,7 +1373,7 @@ NSString *tinted = [timeline tint:^PolyGlueObjcData *_Nullable(NSMutableData *ph
 The `objc` target rejects these IDL features today.
 
 - Variant payloads with callbacks or buffers, and interfaces inside a `Result`, a map or a nested list.
-- Async operations whose arguments or results are callbacks or values that hold interfaces.
+- Async operations whose arguments or results are callbacks.
 - A callback whose signature has interfaces or callbacks.
 - `WeakRef`.
 - Private declarations, except a private constant used as a field default.

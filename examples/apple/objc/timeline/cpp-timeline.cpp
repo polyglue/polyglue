@@ -303,6 +303,18 @@ void CppTimeline::develop(::polyglue::DataRef photo, ::polyglue::Completion<::po
     (void)completion.complete(photo.slice(1, photo.size() - 1));
 }
 
+// Completes with the last pass Objective-C passed, so hosts cross inside async values.
+void CppTimeline::seat(std::vector<Pass> passes, ::polyglue::Completion<std::optional<Pass>> completion) {
+    (void)completion.complete(passes.empty() ? std::optional<Pass>() : std::optional<Pass>(passes.back()));
+}
+
+// Hands an Objective-C retoucher a list of C++ hosts, awaits the host it picks and names it.
+std::string CppTimeline::greetWith(std::shared_ptr<Retoucher> retoucher) {
+    const std::vector<std::shared_ptr<Host>> hosts{std::make_shared<CppHost>("Ivo"), std::make_shared<CppHost>("Noa")};
+    const auto greeted = retoucher->greet(hosts).get();
+    return greeted ? (*greeted)->name() : "nobody";
+}
+
 // Lends an Objective-C block a photo to tint and a shared negative, and reads the print it returns, so buffers reach a block and come back.
 std::string CppTimeline::tint(Tint tint) {
     std::vector<std::uint8_t> photo{1, 2, 3};

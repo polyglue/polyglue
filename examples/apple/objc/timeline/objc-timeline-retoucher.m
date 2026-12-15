@@ -132,6 +132,15 @@
     return chosen == nil ? nil : [TimelineDatarefStringResult successWithValue:chosen];
 }
 
+// Answers on a global queue with the last host C++ passed.
+- (void)greet:(NSArray<TimelineHost *> *)hosts completion:(void (^)(TimelineHost *_Nullable result, NSError *_Nullable error))completion {
+    // clang-format off
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        completion(hosts.lastObject, nil);
+    });
+    // clang-format on
+}
+
 // Keeps the shared photo C++ passed and answers on a global queue with a new photo one brighter.
 - (void)develop:(PolyGlueObjcData *)photo completion:(void (^)(PolyGlueObjcData *_Nullable result, NSError *_Nullable error))completion {
     storedDeveloped = photo;

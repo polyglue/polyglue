@@ -221,6 +221,19 @@ static void checkVerdicts(TimelineTimeline *timeline) {
     }];
     CHECK(dispatch_semaphore_wait(developedDone, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0 && [developedBytes isEqualToData:[NSData dataWithBytes:developedFilm length:sizeof(developedFilm)]]);
 
+    // Hosts cross inside the list and optional of an async operation in both directions.
+    dispatch_semaphore_t seatedDone = dispatch_semaphore_create(0);
+    __block NSString *seatedName = nil;
+    __block int32_t seatedNumber = 0;
+    NSArray<TimelinePass *> *passes = @[[[TimelinePass alloc] initWithHost:[timeline invite:@"Ana" error:&error] seat:1], [[TimelinePass alloc] initWithHost:[timeline invite:@"Rui" error:&error] seat:2]];
+    [timeline seat:passes completion:^(TimelinePass *_Nullable result, NSError *_Nullable seatError) {
+        seatedName = seatError == nil ? [result.host nameWithError:nil] : nil;
+        seatedNumber = result.seat;
+        dispatch_semaphore_signal(seatedDone);
+    }];
+    CHECK(dispatch_semaphore_wait(seatedDone, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0 && [seatedName isEqualToString:@"Rui"] && seatedNumber == 2);
+    CHECK([[timeline greetWith:retoucher error:&error] isEqualToString:@"Noa"]);
+
     // A static async C++ operation completes on a global queue, and a refused one fails with its status and message.
     dispatch_semaphore_t scheduledDone = dispatch_semaphore_create(0);
     __block NSString *scheduled = nil;
