@@ -153,6 +153,8 @@ Future<void> verifyJournal() async {
   journal.follow(counts.add);
   journal.add(entry);
   check(counts.length == 1 && counts.single == BigInt.two, 'C++ keeps a Dart function and calls it after the call returned');
+  check(offeredTones.length == 2 && offeredTones.last == Tone.Loud && sections.join(',') == 'inbox,archive', 'Dart Web reads list constants');
+  check(pageSizes.first == BigInt.parse('-9223372036854775808') && pageSizes.last == BigInt.parse('9223372036854775807') && signature.join(',') == '80,0,255', 'Dart Web reads exact int64 arrays and bytes constants');
   final place = journal.visit(Place('lisbon', Region.South));
   check(place.name == 'LISBON' && place.region == Region.South, 'A record of the atlas module crosses through the journal module');
   check(journal.compass().heading(place) == 180 && Compass.create().heading(Place('oslo', Region.North)) == 0, 'An interface of the atlas module reaches Dart from both modules');

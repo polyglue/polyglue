@@ -11,28 +11,19 @@ from polyglue.native_plan import NativePlan
 from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.output_files import add_output_file
-from polyglue.semantic_error import SemanticError
-from polyglue.source_span import SourceSpan
 
 
 class DartWebProfile:
     """Generates the Dart Web implementation, which reaches the same WASM core through the generated JavaScript bundle with the public API of the native package."""
 
-    def __init__(self, profile: DartProfile, plan: NativePlan, span: SourceSpan) -> None:
+    def __init__(self, profile: DartProfile, plan: NativePlan) -> None:
         # Dart and JavaScript have no generic records, so both name each concrete instance after its C name, such as BoxInt32 for Box<int32>.
         plan = InstanceNaming.plan(plan)
         self.profile = profile
-        self.span = span
         self.records = self.profile.records | {record.type.c_name: record for record in plan.records}
         self.interfaces = self.profile.interfaces | {interface.c_name: interface for interface in plan.interfaces}
         # A record or interface of another module crosses through the bridge of its own module, whose JavaScript module exports its class.
         self.modules = {native_type.interface or native_type.c_name: ".".join(item.module) for item in plan.imports for native_type in item.types}
-        self.check(plan)
-
-    def check(self, plan: NativePlan) -> None:
-        for constant in plan.constants:
-            if not self.scalar(constant.type):
-                self.reject("constants that are not scalars or text")
 
     # The element of a list, which crosses as a JavaScript array, or of a scalar array, which crosses as a typed array.
     @staticmethod
@@ -55,13 +46,6 @@ class DartWebProfile:
     def leaves(native_type: NativeType) -> list[NativeType]:
         payload = native_type.optional_payload or native_type
         return [payload, *(leaf for child in DartWebProfile.children(payload) for leaf in DartWebProfile.leaves(child))]
-
-    def reject(self, name: str) -> None:
-        raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web does not support {name} yet", self.span)
-
-    @staticmethod
-    def scalar(native_type: NativeType) -> bool:
-        return native_type.boolean or bool(native_type.float_width) or native_type.c_name in TYPES or native_type.value_kind == "POLYGLUE_VALUE_UTF8" or bool(native_type.nominal)
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         plan = InstanceNaming.plan(plan)

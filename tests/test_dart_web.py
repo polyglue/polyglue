@@ -9,9 +9,6 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
 # Declarations Dart Web does not carry yet, with the name its diagnostic uses.
-REJECTED = [("const Sizes: list<int32> = [1, 2];\n", "constants that are not scalars or text")]
-
-
 def project(path: Path, source: str, settings: str = "{package: demo_web, web: true}", extra: str = "") -> Path:
     path.mkdir()
     (path / "demo.idl").write_text(source, encoding="utf-8")
@@ -266,12 +263,6 @@ def test_web_results_cross_as_ok_objects(tmp_path):
     assert "switch (ticket) { final outcome1 when outcome1.isSuccess => bridge.options({'ok': true.toJS, 'value': outcome1.value.toJS}), final outcome1 => bridge.options({'ok': false.toJS, 'error': outcome1.error.toJS}) }" in desk
     assert "final outcome1 when (bridge.field(outcome1, 'ok') as JSBoolean).toDart => VoidResult<PolyGlueDate>.success(), final outcome1 => VoidResult<PolyGlueDate>.failure(" in desk
     assert "export 'package:polyglue_support/result.dart';" in barrel
-
-
-@pytest.mark.parametrize(("source", "message"), REJECTED)
-def test_dart_web_rejects_what_it_does_not_carry_yet(tmp_path, source, message):
-    with pytest.raises(SemanticError, match=f"Dart Web does not support {message} yet"):
-        Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
 
 
 def test_web_values_of_another_module_cross_through_that_module_bridge(tmp_path):

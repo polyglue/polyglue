@@ -476,7 +476,7 @@ class Compiler:
 
         # The Dart Web implementation is generated beside the native one, and the package entry picks one of them through conditional exports.
         if isinstance(profile, DartProfile) and profile.web:
-            files.update(DartWebProfile(profile, plan, self.config_span()).render(environment, plan))
+            files.update(DartWebProfile(profile, plan).render(environment, plan))
 
         components = INTEGRATION_COMPONENTS.get(target)
 
