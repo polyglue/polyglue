@@ -81,8 +81,9 @@ def test_dart_implementations_retain_only_retained_callbacks(tmp_path):
 
 # A call-only interface with async operations still crosses as a reference, so its reader and writer take the per-call exchange and its adapter imports it.
 def test_dart_call_only_async_adapters_import_the_exchange(tmp_path):
-    Compiler.from_file(EXAMPLES / "wasm/tasks/module.yaml").generate("dart", tmp_path / "dart")
-    adapter = (tmp_path / "dart/dart/lib/src/tasks_courier_adapter.dart").read_text(encoding="utf-8")
+    source = "record Parcel { name: string; } interface Courier +js +cpp { async deliver(parcel: Parcel): string; } interface PostOffice +cpp { dispatch(courier: Courier, parcel: Parcel): void; }"
+    Compiler.from_file(project(tmp_path / "input", source)).generate("dart", tmp_path / "dart")
+    adapter = (tmp_path / "dart/dart/lib/src/demo_courier_adapter.dart").read_text(encoding="utf-8")
 
     assert "import 'package:polyglue_support/polyglue_exchange.dart';" in adapter
     assert "void polyglueWriteCourier(PolyGlueExchange exchange, Courier value, Pointer<Uint64> words, int offset) {" in adapter

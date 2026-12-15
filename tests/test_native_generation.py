@@ -1582,11 +1582,17 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
 
 
 # An async start retains a callback argument until execution ends on C and C++, which have no one-shot lease for it.
-def test_async_operations_take_callbacks_except_on_dart_and_wasm(tmp_path):
+def test_async_operations_take_callbacks_except_on_dart(tmp_path):
     source = "callback Done(): void; interface Broker { async run(done: Done): void; }"
     output = tmp_path / "out"
-    Compiler.from_file(project(tmp_path / "callback", source)).generate("swift", output)
+    compiler = Compiler.from_file(project(tmp_path / "callback", source))
+    compiler.generate("swift", output)
     swift = (output / "demo.swift").read_text(encoding="utf-8")
+    compiler.generate("wasm", tmp_path / "wasm")
+    script = (tmp_path / "wasm" / "demo.mjs").read_text(encoding="utf-8")
+
+    # A JavaScript implementation holds the callback until its promise settles, so the dispatch releases it with what the exchange holds.
+    assert "const polyglueArgument1 = polyglueHoldDone(polyglueExchange, input, 0);" in script and "}, polyglueExchange.lent);" in script
 
     # The operation outlives the call that starts it, so the Swift closure escapes and the callback is lent until the operation completes.
     assert "done polyglueArg1: @escaping @Sendable () throws -> Swift.Void) async throws" in swift

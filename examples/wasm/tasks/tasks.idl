@@ -74,6 +74,17 @@ interface PostOffice +cpp {
     /// Hands a JavaScript lab proofs that hold shared photos, and keeps the pending result until mounted() reads it.
     mountWith(lab: Lab): void;
     mounted(): string;
+    /// Keeps the progress function until settle() calls it for each step and completes the tally, so the function works until the tally completes.
+    async tally(steps: int32, progress: Progress): int32;
+    settle(): int32;
+    /// Hands a JavaScript tracer a C++ progress callback, and keeps the pending result until traced() reads it.
+    traceWith(tracer: Tracer): void;
+    traced(): string;
+}
+
+/// A tracer is implemented in JavaScript and calls the C++ progress callback of its async operation between awaits.
+interface Tracer +js {
+    async trace(steps: int32, progress: Progress): int32;
 }
 
 /// A clock that JavaScript implements. The IDL names its class, so the generated code creates it the first time C++ calls its service.

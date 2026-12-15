@@ -935,6 +935,45 @@ The ownership of the parameter decides how long a function from C++ works in you
 - `@ownership("retained")` keeps it until the garbage collector frees the function, or until you call its `release()` to free it at once.
 - `@ownership("one-shot")` works only during the call, for one call. A second call fails with `PolyGlueStatus.InvalidState`.
 
+#### 🔁 Callbacks in Async Operations
+
+An async operation takes callbacks too. The operation keeps a plain callback until its promise settles, so C++ may call your function after the call that started the operation returned, and your async implementation may call a C++ callback between awaits. A call after the operation settles fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).
+
+📄 **IDL · Describe a Tally That Reports Progress Later**
+
+```idl
+interface PostOffice +cpp {
+    async tally(steps: int32, progress: Progress): int32;
+}
+
+interface Tracer +js {
+    async trace(steps: int32, progress: Progress): int32;
+}
+```
+
+🟨 **TypeScript · Tally While Checking the Progress**
+
+```ts
+const tallied = await postOffice.tally(4, (done) => done < 3);
+```
+
+🟨 **TypeScript · Report Each Step Between Awaits**
+
+```ts
+const tracer = {
+    async trace(steps: number, progress: Progress): Promise<number> {
+        let done = 0;
+
+        while (done < steps && progress(done + 1, steps)) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            done++;
+        }
+
+        return done;
+    },
+};
+```
+
 ### Inheritance
 
 A derived interface extends its base in TypeScript, and a proxy of a derived interface also has every inherited operation. A reference of a base interface casts down with the derived interface's `cast`, which returns `null` when the implementation does not advertise that interface. The result is a view of the same reference, so releasing either releases both, and the garbage collector releases it once neither is used. A JavaScript object casts when it implements every operation, and a JavaScript object passed or stored as a base binds as the most derived interface it has every operation of, so C++ casts it down too.
@@ -1309,7 +1348,6 @@ The `wasm` target does not generate these features yet. If your IDL uses one of 
 - Callbacks as fields, results or optionals, and callbacks whose signature takes an interface or a callback. No target generates them yet.
 - `WeakRef`.
 - Private records and other private types. A private constant can still be used as a field default.
-- Callbacks as arguments of async operations.
 
 ## Next steps
 

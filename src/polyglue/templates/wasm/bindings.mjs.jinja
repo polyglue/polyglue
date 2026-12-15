@@ -254,13 +254,13 @@ function polyglueDispatch{{ interface.cpp_name }}(bridge, provider) {
 {% if operation.async_contract %}
 {% set width = profile.layout.field_width(operation.arguments) %}
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-            const polyglueArgument{{ loop.index }} = {{ profile.receive(arg.type, "input", offset, "inputValues") }};
+            const polyglueArgument{{ loop.index }} = {{ profile.receive(arg.type, "input", offset, "inputValues", true) }};
 {% endfor %}
             bridge.serve(input.subarray({{ width }}, {{ width + 8 }}), "_polyglue_wasm_finish_{{ operation.function }}", {{ profile.layout.width(operation.result) }}, {{ "true" if profile.layout.byte_slots(operation.result) else "false" }}, () => provider.{{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArgument{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}), (value, output, outputValues) => {
 {% if operation.result.c_name != "void" %}
                 {{ profile.encode(operation.result, "value", "output", 0, "outputValues", "PolyGlueStatus.InvalidDescriptor") }}
 {% endif %}
-            }{% if profile.observes(operation) %}, polyglueExchange.lent{% endif %});
+            }{% if profile.holds(operation) %}, polyglueExchange.lent{% endif %});
             return new globalThis.BigUint64Array();
 {% else %}
 {% set body %}
@@ -325,6 +325,12 @@ function polyglueReceive{{ interface.cpp_name }}(exchange, words, offset, retain
     }
     const token = exchange.bridge.retain(owner);
     return exchange.bridge.keep(polyglueCallable{{ interface.cpp_name }}(exchange.bridge, token), token);
+}
+// An async JavaScript implementation holds a plain {{ interface.cpp_name }} callback until its promise settles, and a later call fails as stale.
+function polyglueHold{{ interface.cpp_name }}(exchange, words, offset) {
+    const token = exchange.bridge.retain(words.subarray(offset, offset + 4));
+    exchange.lent.push(token);
+    return polyglueCallable{{ interface.cpp_name }}(exchange.bridge, token);
 }
 {% elif not interface.pure_static %}
 {% if implementable %}

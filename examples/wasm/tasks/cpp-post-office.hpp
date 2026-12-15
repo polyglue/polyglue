@@ -10,6 +10,7 @@
 #include <span>
 #include <string>
 #include <tasks.hpp>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -86,6 +87,51 @@ class CppPostOffice final : public PostOffice::Provider {
         const std::vector<std::uint8_t> dusk{8, 9};
         storedMount.emplace(lab->mount({Proof{polyglue::DataRef::copy(dawn), "dawn"}, Proof{polyglue::DataRef::copy(dusk), "dusk"}}));
         storedMounter = std::move(lab);
+    }
+
+    void tally(int32_t steps, Progress progress, polyglue::Completion<int32_t> completion) override {
+        storedTally.emplace(steps, std::move(progress), std::move(completion));
+    }
+
+    // Calls the kept progress function for each step, after the call that started the tally returned, and completes the tally with the steps done.
+    int32_t settle() override {
+        if (!storedTally) {
+            throw polyglue::RuntimeError(polyglue::Status::NotReady);
+        }
+
+        auto [steps, progress, completion] = std::move(*storedTally);
+        storedTally.reset();
+        int32_t done = 0;
+
+        while (done < steps && progress(done + 1, steps)) {
+            ++done;
+        }
+
+        (void)completion.complete(done);
+        return done;
+    }
+
+    void traceWith(std::shared_ptr<Tracer> tracer) override {
+        storedSteps.clear();
+        // clang-format off
+        storedTrace.emplace(tracer->trace(3, [this](int32_t done, int32_t) {
+            storedSteps += std::to_string(done);
+            return done < 2;
+        }));
+        // clang-format on
+        storedTracer = std::move(tracer);
+    }
+
+    // The steps the tracer did and the steps it reported to the C++ callback.
+    std::string traced() override {
+        if (!storedTrace || !storedTrace->await_ready()) {
+            throw polyglue::RuntimeError(polyglue::Status::NotReady);
+        }
+
+        auto trace = std::move(*storedTrace);
+        storedTrace.reset();
+        storedTracer.reset();
+        return std::to_string(trace.get()) + ":" + storedSteps;
     }
 
     // The caption and bytes of the proof the lab mounted.
@@ -242,6 +288,10 @@ class CppPostOffice final : public PostOffice::Provider {
     std::shared_ptr<Lab> storedHost;
     std::optional<polyglue::Future<std::optional<Proof>>> storedMount;
     std::shared_ptr<Lab> storedMounter;
+    std::optional<std::tuple<int32_t, Progress, polyglue::Completion<int32_t>>> storedTally;
+    std::optional<polyglue::Future<int32_t>> storedTrace;
+    std::shared_ptr<Tracer> storedTracer;
+    std::string storedSteps;
     std::shared_ptr<Courier> storedCourier;
     Progress storedProgress;
     static inline std::atomic<int32_t> storedOpened{0};

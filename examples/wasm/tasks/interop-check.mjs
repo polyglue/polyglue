@@ -165,6 +165,32 @@ async function verifyProofs(api, postOffice) {
     postOffice.mountWith(lab);
     await turn();
     await turn();
+
+    const steps = [];
+    const tally = postOffice.tally(4, (done) => {
+        steps.push(done);
+        return done < 3;
+    });
+    check(postOffice.settle() === 2 && (await tally) === 2 && steps.join(",") === "1,2,3", "C++ calls a JavaScript function after the call that started its async operation returned");
+
+    let late = null;
+    postOffice.traceWith({
+        async trace(count, progress) {
+            late = progress;
+            let done = 0;
+
+            while (done < count && progress(done + 1, count)) {
+                await turn();
+                done++;
+            }
+
+            return done;
+        },
+    });
+    await turn();
+    await turn();
+    check(postOffice.traced() === "1:12", "A JavaScript implementation calls the C++ callback of its async operation between awaits");
+    throws((error) => error instanceof api.PolyGlueError && error.status === api.PolyGlueStatus.StaleHandle, () => late(9, 9), "The C++ callback of an async operation is stale once the operation settles");
     check(postOffice.mounted() === "dusk mounted:89" && kept.length === 2 && kept[1].toBytes().join(",") === "8,9", "An async JavaScript implementation receives DataRef values inside records and lists and returns one inside an optional record");
 
     // A PolyGlueData is writable only while it is the sole owner of its bytes, so the write proves the glue released the owner the lab transferred inside its result.

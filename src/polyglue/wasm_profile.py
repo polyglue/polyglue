@@ -363,6 +363,11 @@ class WasmProfile:
     def observes(operation: NativeOperation) -> bool:
         return any(argument.type.cancellation for argument in operation.arguments)
 
+    # An async JavaScript implementation also holds its plain callbacks until its promise settles, so the dispatch releases them with the cancellation observers.
+    @staticmethod
+    def holds(operation: NativeOperation) -> bool:
+        return any(argument.type.cancellation or (argument.type.callback and argument.type.lifetime != "retained") for argument in operation.arguments)
+
     @staticmethod
     def validate(native_type: NativeType, value: str) -> str:
         if native_type.optional_payload is not None:
@@ -435,9 +440,13 @@ class WasmProfile:
         return f"requireInteger({value}, {width}, {signed})"
 
     # A JavaScript implementation borrows a view for its call, and its exchange retains a DataRef its caller lent, so it may keep the DataRef.
-    def receive(self, native_type: NativeType, words: str, offset: str | int, references: str) -> str:
+    def receive(self, native_type: NativeType, words: str, offset: str | int, references: str, asynchronous: bool = False) -> str:
         if native_type.buffer and not native_type.data_ref:
             return f"borrowData(bridge, {words}, {offset})"
+
+        # An async implementation holds a plain callback until its promise settles, because it may call it after its dispatch returns.
+        if asynchronous and native_type.callback and native_type.lifetime != "retained":
+            return f"polyglueHold{native_type.cpp_name}(polyglueExchange, {words}, {offset})"
 
         return self.decode(native_type, words, offset, references)
 
