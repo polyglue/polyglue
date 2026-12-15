@@ -710,7 +710,41 @@ interface Downloader {
 downloader->run(100, [](int64_t done, int64_t total) { return done < total; });
 ```
 
-A plain callback parameter is valid only during the call. `@ownership("retained")` lets the implementation keep it, and `@ownership("one-shot")` lets it call it once later.
+A plain callback parameter is valid only during the call. `@ownership("retained")` lets the implementation keep it, and `@ownership("one-shot")` lets it call it once during the call.
+
+An async operation takes callbacks too. It keeps a plain callback until it completes, so the implementation may call it from any thread meanwhile, and a call after completion fails with `polyglue::Status::StaleHandle`. A retained callback works as long as the implementation keeps it. A one-shot callback crosses only synchronous operations.
+
+📄 **IDL · Describe a Count That Reports Progress Later**
+
+```idl
+interface Downloader {
+    async count(size: int64, progress: Progress): int64;
+}
+```
+
+🟦 **C++ · Report Progress From a Worker Thread**
+
+```cpp
+void count(int64_t size, transfers::Progress progress, polyglue::Completion<int64_t> completion) override {
+    workers.emplace_back([size, progress = std::move(progress), completion = std::move(completion)]() mutable {
+        int64_t done = 0;
+
+        while (done < size && progress(done + 1, size)) {
+            ++done;
+        }
+
+        (void)completion.complete(done);
+    });
+}
+```
+
+🟦 **C++ · Count While Checking the Progress**
+
+```cpp
+const auto done = downloader->count(4, [](int64_t done, int64_t total) { return done < total; }).get();
+```
+
+This comes from [progress-cpp.cpp](../../examples/native-callbacks/progress-cpp.cpp).
 
 ### Streams
 

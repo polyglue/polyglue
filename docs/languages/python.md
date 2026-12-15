@@ -701,6 +701,7 @@ These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 - Private records, enums, flags, variants, interfaces and callbacks. A private constant still works as a field default.
 - Variant cases that hold callbacks.
 - Callbacks as record fields, results or optional payloads, and callbacks whose signature takes an interface or a callback.
+- Callbacks as arguments of async operations.
 
 ## Next steps
 

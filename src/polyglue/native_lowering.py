@@ -47,6 +47,8 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
+# The targets whose async operations take callbacks, which the start retains until execution ends like the references it passes.
+ASYNC_CALLBACK_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
@@ -862,11 +864,12 @@ def lower_interface(
         if tokens > 1:
             raise unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)
 
-        values = (result, *(argument.type for argument in arguments))
-
-        # An async start retains the references its values hold until execution ends, and a completed value holds its own until it is taken. Callbacks are not retained yet.
-        if method.asynchronous and any(item.callback for item in values):
+        # An async start retains the references its values hold until execution ends, and a completed value holds its own until it is taken. A callback argument is retained the same way, so a scoped one works until execution ends and a retained one as long as the implementation keeps it.
+        if method.asynchronous and (result.callback or (target not in ASYNC_CALLBACK_TARGETS and any(argument.type.callback for argument in arguments))):
             raise unsupported("Async operations pass interface references without callbacks", method.metadata.span)
+
+        if method.asynchronous and any(argument.type.lifetime == "one-shot" for argument in arguments if argument.type.callback):
+            raise unsupported("A one-shot callback crosses only synchronous operations", method.metadata.span)
 
         # Symbols keep the snake_case C name, and the function table member uses camelCase like every other member.
         c_member = c_method if explicit_name(method.metadata, "c") else camel_from_snake(c_method)

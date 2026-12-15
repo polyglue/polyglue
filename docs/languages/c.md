@@ -1161,6 +1161,8 @@ static polyglue_status POLYGLUE_CALL download(void *cookie, polyglue_token progr
 
 By default the callback is valid only during the call, and a later invocation fails with `POLYGLUE_STALE_HANDLE`. Mark the parameter `@ownership("retained")` to let the provider keep it, or `@ownership("one-shot")` to allow exactly one invocation.
 
+An async operation takes callbacks too. Its `_start` retains each callback argument with `polyglue_provider_retain` and releases it when the execution ends, so the provider may invoke it from any thread until it completes. A retained callback stays valid as long as the provider holds its own reference. A one-shot callback crosses only synchronous operations, and generation fails for one in an async operation.
+
 ### Streams
 
 An operation can return `Stream<T>`, a sequence of items that arrive over time. The provider creates the stream, returns the source and keeps the producer.

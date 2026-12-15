@@ -1,3 +1,4 @@
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -6,6 +7,7 @@
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include "progress-c.h"
 #include "transfers.hpp"
@@ -20,15 +22,25 @@
 
 namespace transfers::check {
 
-int releasedStates = 0;
+std::atomic<int> releasedStates = 0;
 
 struct State {
     int calls = 0;
     ~State() { ++releasedStates; }
 };
 
-class Downloader final : public transfers::Downloader {
+class Downloader final : public transfers::Downloader::Provider {
    public:
+    Downloader() = default;
+    Downloader(const Downloader&) = delete;
+    Downloader& operator=(const Downloader&) = delete;
+
+    ~Downloader() override {
+        for (auto& worker : workers) {
+            worker.join();
+        }
+    }
+
     int64_t run(int64_t size, transfers::Progress progress) override {
         int64_t done = 0;
 
@@ -79,9 +91,29 @@ class Downloader final : public transfers::Downloader {
         return status;
     }
 
+    // Reports each step from a worker thread and keeps a copy of the callback, which goes stale once the count completes.
+    void count(int64_t size, transfers::Progress progress, polyglue::Completion<int64_t> completion) override {
+        escaped = progress;
+        workers.emplace_back([size, progress = std::move(progress), completion = std::move(completion)]() mutable {
+            int64_t done = 0;
+
+            while (done < size && progress(done + 1, size)) {
+                ++done;
+            }
+
+            (void)completion.complete(done);
+        });
+    }
+
+    void hold(transfers::Progress progress, polyglue::Completion<void> completion) override {
+        kept = std::move(progress);
+        (void)completion.complete();
+    }
+
    private:
     transfers::Progress kept;
     transfers::Progress escaped;
+    std::vector<std::thread> workers;
 };
 
 class CallbackChecks {
@@ -102,6 +134,19 @@ class CallbackChecks {
 
         downloader->escape([](int64_t, int64_t) { return true; });
         CHECK(downloader->late() == static_cast<int32_t>(polyglue::Status::StaleHandle));
+
+        // An async operation keeps a scoped callback until it completes, and a worker thread calls it meanwhile.
+        CHECK(downloader->count(4, [state = std::make_shared<State>()](int64_t done, int64_t) { return ++state->calls < 3 && done < 4; }).get() == 2);
+        CHECK(downloader->late() == static_cast<int32_t>(polyglue::Status::StaleHandle));
+
+        // A retained callback of an async operation works after the operation completed, until the implementation drops it.
+        auto kept = std::make_shared<State>();
+        const std::weak_ptr<State> watched = kept;
+        downloader->hold([kept](int64_t done, int64_t) { return ++kept->calls == 1 && done == 9; }).get();
+        kept.reset();
+        CHECK(downloader->fire(9) && !watched.expired());
+        downloader->forget();
+        CHECK(watched.expired());
 
         try {
             (void)downloader->run(1, nullptr);

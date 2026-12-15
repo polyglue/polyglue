@@ -1580,8 +1580,17 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
     assert "demo_broker_hire_result_destroy" in header and "status = polyglue_provider_retain(result, &retained);" in header
     assert "const ::polyglue::detail::ContextReference scope(ticket);" in cpp and "::polyglue::detail::ProviderScope providers(storedContext.token());" in cpp
 
+
+# An async start retains a callback argument until execution ends on C and C++, which have no one-shot lease for it.
+def test_async_operations_take_callbacks_only_on_c_and_cpp(tmp_path):
+    source = "callback Done(): void; interface Broker { async run(done: Done): void; }"
+    Compiler.from_file(project(tmp_path / "callback", source)).validate("cpp")
+
     with pytest.raises(SemanticError, match="Async operations pass interface references without callbacks"):
-        Compiler.from_file(project(tmp_path / "callback", "callback Done(): void; interface Broker { async run(done: Done): void; }")).validate("cpp")
+        Compiler.from_file(project(tmp_path / "managed", source)).validate("kotlin")
+
+    with pytest.raises(SemanticError, match="A one-shot callback crosses only synchronous operations"):
+        Compiler.from_file(project(tmp_path / "once", 'callback Done(): void; interface Broker { async run(@ownership("one-shot") done: Done): void; }')).validate("cpp")
 
 
 def test_async_values_hold_the_interface_references_inside_them_in_c_and_cpp(tmp_path):

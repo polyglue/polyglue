@@ -11,4 +11,8 @@ interface Downloader {
     escape(progress: Progress): void;
     late(): int32;
     elsewhere(progress: Progress): int32;
+    /// Counts to a size on a worker thread and reports each step, so the progress callback works until the count completes.
+    async count(size: int64, progress: Progress): int64;
+    /// Keeps a progress callback past the async call that passed it.
+    async hold(@ownership("retained") progress: Progress): void;
 }
