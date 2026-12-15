@@ -180,6 +180,29 @@ std::map<std::string, app::callbacks::Label> CppDownloader::boards(std::vector<s
     return boards;
 }
 
+// The receipt crosses to the caller as a provider that only the caller owns, so the caller can hold it weakly.
+std::shared_ptr<app::callbacks::Receipt> CppDownloader::issue(int64_t total) {
+    return std::make_shared<CppReceipt>(total);
+}
+
+void CppDownloader::remember(polyglue::WeakRef<app::callbacks::Receipt> receipt) {
+    storedReceipt = std::move(receipt);
+}
+
+int64_t CppDownloader::recall() {
+    const auto receipt = storedReceipt.lock();
+    return receipt ? receipt->total() : -1;
+}
+
+polyglue::WeakRef<app::callbacks::Receipt> CppDownloader::remembered() {
+    return storedReceipt;
+}
+
+app::callbacks::Watch CppDownloader::watch(app::callbacks::Watch watch) {
+    watch.name += "!";
+    return watch;
+}
+
 }  // namespace app::callbacks::example
 
 std::shared_ptr<app::callbacks::Downloader> app::callbacks::Downloader::create() {

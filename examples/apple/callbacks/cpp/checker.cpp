@@ -2,6 +2,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 
 #include "callbacks.hpp"
@@ -141,4 +142,12 @@ class UploaderChecks {
 
 std::string app::callbacks::Checker::verify(std::shared_ptr<app::callbacks::Uploader> uploader) {
     return app::callbacks::example::UploaderChecks::run(uploader);
+}
+
+int64_t app::callbacks::Checker::weigh(std::shared_ptr<app::callbacks::Uploader> uploader, polyglue::WeakRef<app::callbacks::Receipt> receipt) {
+    return uploader->weigh(std::move(receipt));
+}
+
+app::callbacks::Watch app::callbacks::Checker::rewatch(std::shared_ptr<app::callbacks::Uploader> uploader, app::callbacks::Watch watch) {
+    return uploader->rewatch(std::move(watch));
 }

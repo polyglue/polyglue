@@ -1025,6 +1025,63 @@ let settled = try timeline.settle(done: .success)
 
 These snippets come from [examples/apple/timeline](../../examples/apple/timeline), where C++ reviews the verdict and a Swift attendee receives one from C++.
 
+### Weak References
+
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `nil` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field or an optional value of a synchronous operation. This code comes from [examples/apple/callbacks](../../examples/apple/callbacks).
+
+📄 **IDL · Remember a Receipt Weakly**
+
+```idl
+record Watch {
+    name: string;
+    target: WeakRef<Receipt>;
+    backup: optional<WeakRef<Receipt>>;
+}
+
+interface Downloader +cpp {
+    static create(): Downloader;
+    issue(total: int64): Receipt;
+    remember(receipt: WeakRef<Receipt>): void;
+    recall(): int64;
+}
+
+interface Uploader +swift {
+    weigh(receipt: WeakRef<Receipt>): int64;
+}
+```
+
+🟦 **C++ · Lock the Remembered Receipt**
+
+```cpp
+void CppDownloader::remember(polyglue::WeakRef<app::callbacks::Receipt> receipt) {
+    storedReceipt = std::move(receipt);
+}
+
+int64_t CppDownloader::recall() {
+    const auto receipt = storedReceipt.lock();
+    return receipt ? receipt->total() : -1;
+}
+```
+
+🍎 **Swift · Hand C++ a Weak Receipt**
+
+```swift
+let receipt = try downloader.issue(total: 7)
+let weak = try PolyGlueWeakRef(receipt)
+try downloader.remember(receipt: weak)
+let total = try downloader.recall()
+```
+
+🍎 **Swift · Lock a Weak Receipt in an Implementation**
+
+```swift
+func weigh(receipt: PolyGlueWeakRef<Receipt>) throws -> Int64 {
+    try receipt.lock()?.total() ?? -1
+}
+```
+
+You can weaken a reference that another language implements, such as the receipt C++ returned. Lists, sets, maps, results and streams of weak references, async operations and weak references to an interface of another module are not available yet.
+
 ### Inheritance
 
 A derived interface Swift implements is a protocol that refines its base protocol. A derived interface implemented only in C++ is a class: it subclasses its base class, or conforms to its base protocol. This code comes from [examples/apple/inheritance](../../examples/apple/inheritance).
@@ -1347,12 +1404,6 @@ let tinted = try timeline.tint { photo, shade in
     return try PolyGlueData.copy(Foundation.Data([4, 2]))
 }
 ```
-
-## Not available yet
-
-These IDL features stop Swift generation with `NATIVE_UNSUPPORTED`:
-
-- `WeakRef`
 
 ## Next steps
 

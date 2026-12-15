@@ -35,6 +35,13 @@ interface Receipt +cpp {
     total(): int64;
 }
 
+/// Holds receipts weakly, so a watch never keeps a receipt alive.
+record Watch {
+    name: string;
+    target: WeakRef<Receipt>;
+    backup: optional<WeakRef<Receipt>>;
+}
+
 /// Inspects a receipt that the other language hands over.
 callback Inspect(receipt: Receipt): bool;
 
@@ -85,6 +92,16 @@ interface Downloader +cpp {
     board(labels: map<string, Label>): string;
     /// Returns one label by prefix for each prefix.
     boards(prefixes: list<string>): map<string, Label>;
+    /// Issues a C++ receipt that only the caller keeps alive.
+    issue(total: int64): Receipt;
+    /// Remembers a receipt without keeping it alive.
+    remember(receipt: WeakRef<Receipt>): void;
+    /// The total of the remembered receipt, or -1 after its last owner has gone.
+    recall(): int64;
+    /// The receipt it remembers, still weak.
+    remembered(): WeakRef<Receipt>;
+    /// Marks the watch name and returns the watch with the same weak references.
+    watch(watch: Watch): Watch;
 }
 
 /// Counts on a C++ worker thread and reports each step to a Swift closure until the count completes.
@@ -105,6 +122,10 @@ interface Counter +cpp {
 
 /// Implemented in Swift and called from C++ with C++ lambdas.
 interface Uploader +swift {
+    /// The total of a receipt held weakly, or -1 after its last owner has gone.
+    weigh(receipt: WeakRef<Receipt>): int64;
+    /// Returns the watch it receives, with the same weak references.
+    rewatch(watch: Watch): Watch;
     send(size: int64, progress: Progress): int64;
     keep(@ownership("retained") progress: Progress): void;
     fire(done: int64): bool;
@@ -152,4 +173,8 @@ interface Uploader +swift {
 /// Drives a Swift uploader from C++.
 private interface Checker +cpp {
     static verify(uploader: Uploader): string;
+    /// Passes a weak receipt from Swift through C++ to the Swift uploader.
+    static weigh(uploader: Uploader, receipt: WeakRef<Receipt>): int64;
+    /// Passes a watch from Swift through C++ to the Swift uploader and back.
+    static rewatch(uploader: Uploader, watch: Watch): Watch;
 }

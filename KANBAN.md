@@ -5825,6 +5825,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-15: Swift passes `WeakRef<T>` as `PolyGlueWeakRef<T>` as a parameter, result, record field and optional value of synchronous operations in both directions, checked by `Downloader.remember`, `Downloader.watch` and `Uploader.weigh` in `examples/apple/callbacks`. The Swift guide has no "Not available yet" section left.
 - **Progress:** 2026-12-15: Swift async operations pass `DataRef` values inside records, lists and optionals in both directions, checked by `Retoucher.mount` and `Planner.album` in `examples/apple/timeline`.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists and cross both ways, checked by `Entry.Board` and `Entry.Tiers` in `examples/apple/timeline`, and a `Pick: Result<…, string>` case crosses with its reference or failure in both directions, and a `DataRef` case crosses with its shared bytes.
 - **Progress:** 2026-12-15: Swift async operations pass interfaces inside lists, records, optionals and variants in both directions, checked by `Planner.seat` and a Swift `Attendee.greet` that C++ awaits in `examples/apple/timeline`.
@@ -5842,7 +5843,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 #### Acceptance criteria
 
-- [ ] The "Not available yet" section of the Swift guide is empty and removed.
+- [x] The "Not available yet" section of the Swift guide is empty and removed.
 - [ ] Every feature is proven by the Swift workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the Swift implementation and usage of every feature.
 

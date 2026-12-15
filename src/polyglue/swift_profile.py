@@ -93,6 +93,7 @@ SUPPORT_TYPES = {
     "PolyGlueTextKey",
     "PolyGlueTimestamp",
     "PolyGlueVoidResult",
+    "PolyGlueWeakRef",
     "ServiceRegistry",
 }
 RESERVED_TYPES = SUPPORT_TYPES | {"Any", "Foundation", "PolyGlue", "Self", "Swift"}
@@ -117,6 +118,12 @@ def validate_swift(plan: NativePlan, span: SourceSpan) -> None:
     for record in plan.records:
         if not record.type.holds_capability and any(field.cpp_name[:1].lower() + field.cpp_name[1:] == "hashValue" for field in record.fields):
             raise SemanticError("SWIFT_NAME_COLLISION", f"Swift records reserve the member name hashValue: {record.type.cpp_name}", span)
+
+    # The functions that weaken and open a WeakRef are generated with the interface it names, so that interface must be declared here.
+    foreign = sorted(swift_weak_targets(plan) - {interface.c_name for interface in plan.interfaces})
+
+    if foreign:
+        raise SemanticError("NATIVE_UNSUPPORTED", f"Swift WeakRef to an interface of another module is not implemented: {foreign[0]}", span)
 
     # A Swift protocol can refine another protocol but not a class, so an interface Swift implements cannot inherit one Swift only calls.
     for interface in plan.interfaces:
@@ -191,6 +198,10 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
 
     if native_type.buffer == "reference":
         return "PolyGlueData"
+
+    # A weak reference names an implementation without keeping it alive, and lock() opens it as the interface while it lives.
+    if native_type.weak_target is not None:
+        return f"PolyGlueWeakRef<{swift_type(native_type.weak_target, call_only, callbacks, external)}>"
 
     # A token only observes cancellation, so it crosses as the wrapper that cannot cancel (section 13.3).
     if native_type.cancellation:
@@ -350,6 +361,13 @@ def swift_member_names(plan: NativePlan) -> dict[tuple[str, int], str]:
 
 def swift_variant_cases(plan: NativePlan) -> dict[tuple[str, str], str]:
     return {(record.type.c_name, case.c_name): case.cpp_name for record in plan.records if record.type.variant for case in record.fields}
+
+
+# The interfaces that a WeakRef of this module names, which each get the functions that weaken, adopt and open them.
+def swift_weak_targets(plan: NativePlan) -> set[str]:
+    types = [operation.result for interface in plan.interfaces for operation in interface.operations] + [argument.type for interface in plan.interfaces for operation in interface.operations for argument in operation.arguments]
+    types += [field.type for record in plan.records for field in record.fields] + list(plan.optionals)
+    return {target.interface for target in ((native_type.optional_payload or native_type).weak_target for native_type in types) if target is not None}
 
 
 # The interfaces that inherit an interface, deepest first, so a received reference becomes the most derived type its provider advertises.

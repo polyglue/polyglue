@@ -1,13 +1,13 @@
 {% set temporal_fields = {"date": "epochDays", "timestamp": "microseconds", "duration": "nanoseconds"} %}
 {% macro c_type(type) -%}
-{% if type.buffer == "view" %}polyglue_bytes_view{% elif type.buffer == "mutable" %}polyglue_mutable_bytes_view{% elif type.interface or type.cancellation or type.data_ref %}polyglue_token{% elif type.temporal %}Swift.Int64{% elif type.uuid %}polyglue_uuid{% elif type.record or type.nominal or type.value_kind or type.optional_payload or type.record_element or type.set_key or type.result_arguments %}{{ type.c_name }}{% elif type.boolean %}Swift.UInt8{% else %}{{ type | swift_type }}{% endif %}
+{% if type.buffer == "view" %}polyglue_bytes_view{% elif type.buffer == "mutable" %}polyglue_mutable_bytes_view{% elif type.interface or type.cancellation or type.data_ref or type.weak_target %}polyglue_token{% elif type.temporal %}Swift.Int64{% elif type.uuid %}polyglue_uuid{% elif type.record or type.nominal or type.value_kind or type.optional_payload or type.record_element or type.set_key or type.result_arguments %}{{ type.c_name }}{% elif type.boolean %}Swift.UInt8{% else %}{{ type | swift_type }}{% endif %}
 {%- endmacro %}
 {% macro to_c(type, value, index=0, nested=false) -%}
-{% if type.data_ref %}{{ value }}.borrow(){% elif type.scoped_view %}polyglueView{{ index }}{% elif type.cancellation %}{{ value }}.borrow(){% elif type.interface and not nested %}polyglueLent{{ index }}.borrow(){% elif type.owned_name %}polyglueView{{ index }}{% elif type.temporal %}{{ value }}.{{ temporal_fields[type.temporal] }}{% elif type.uuid %}polyglue_uuid(bytes: {{ value }}.uuid){% elif type.record %}polyglueToNative({{ value }}){% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
+{% if type.data_ref or type.weak_target %}{{ value }}.borrow(){% elif type.scoped_view %}polyglueView{{ index }}{% elif type.cancellation %}{{ value }}.borrow(){% elif type.interface and not nested %}polyglueLent{{ index }}.borrow(){% elif type.owned_name %}polyglueView{{ index }}{% elif type.temporal %}{{ value }}.{{ temporal_fields[type.temporal] }}{% elif type.uuid %}polyglue_uuid(bytes: {{ value }}.uuid){% elif type.record %}polyglueToNative({{ value }}){% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro from_c(type, value, retained=false) -%}
-{% if type.c_name in throwing_types or type.value_kind or (type.interface and (retained or type.interface in descendants) and not type.callback) or type.lifetime in ("retained", "stored") or (type.optional_payload and type.optional_payload.lifetime == "stored") or type.cancellation or (type.data_ref and retained) or type.scoped_view %}try {% endif -%}
-{% if type.optional_payload and type.optional_payload.callback and (type.lifetime == "retained" or type.optional_payload.lifetime == "stored") %}polyglueRetained({{ value }}){% elif type.scoped_view %}PolyGlueSupport.Values.buffer({{ value }}){% elif type.data_ref %}PolyGlueData({{ "retaining" if retained else "taking" }}: {{ value }}){% elif type.cancellation %}PolyGlueCancellationToken(retaining: {{ value }}){% elif type.stream %}PolyGlueStream(source: {{ value }}, take: polyglueTake_{{ type.stream }}){% elif type.callback %}polyglue_swift_{{ "retained" if type.lifetime == "stored" else "scoped" if type.lifetime not in ("retained", "returned") else type.lifetime }}_{{ type.interface }}({{ value }}){% elif type.interface in descendants %}polyglueAdopt_{{ type.interface }}(PolyGlueSupport.Provider({{ "retaining" if retained else "taking" }}: {{ value }})){% elif type.interface %}{{ (type | swift_type) if type.cpp_name in call_only else "polyglue_swift_" ~ type.interface ~ "_Proxy" }}(provider: PolyGlueSupport.Provider({{ "retaining" if retained else "taking" }}: {{ value }})){% elif type.temporal %}{{ type | swift_type }}({{ temporal_fields[type.temporal] }}: {{ value }}){% elif type.uuid %}Foundation.UUID(uuid: {{ value }}.bytes){% elif type.array_element or type.list_element or type.record_element or type.set_key %}polyglueFromNative_{{ type.c_name }}({{ value }}){% elif type.value_kind %}PolyGlueSupport.Values.{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record or type.nominal or type.result_arguments or type.optional_payload %}polyglueFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
+{% if type.c_name in throwing_types or type.value_kind or (type.interface and (retained or type.interface in descendants) and not type.callback) or type.lifetime in ("retained", "stored") or (type.optional_payload and type.optional_payload.lifetime == "stored") or type.cancellation or (type.data_ref and retained) or (type.weak_target and retained) or type.scoped_view %}try {% endif -%}
+{% if type.optional_payload and type.optional_payload.callback and (type.lifetime == "retained" or type.optional_payload.lifetime == "stored") %}polyglueRetained({{ value }}){% elif type.scoped_view %}PolyGlueSupport.Values.buffer({{ value }}){% elif type.weak_target %}polyglueWeak_{{ type.weak_target.interface }}({{ "retaining" if retained else "taking" }}: {{ value }}){% elif type.data_ref %}PolyGlueData({{ "retaining" if retained else "taking" }}: {{ value }}){% elif type.cancellation %}PolyGlueCancellationToken(retaining: {{ value }}){% elif type.stream %}PolyGlueStream(source: {{ value }}, take: polyglueTake_{{ type.stream }}){% elif type.callback %}polyglue_swift_{{ "retained" if type.lifetime == "stored" else "scoped" if type.lifetime not in ("retained", "returned") else type.lifetime }}_{{ type.interface }}({{ value }}){% elif type.interface in descendants %}polyglueAdopt_{{ type.interface }}(PolyGlueSupport.Provider({{ "retaining" if retained else "taking" }}: {{ value }})){% elif type.interface %}{{ (type | swift_type) if type.cpp_name in call_only else "polyglue_swift_" ~ type.interface ~ "_Proxy" }}(provider: PolyGlueSupport.Provider({{ "retaining" if retained else "taking" }}: {{ value }})){% elif type.temporal %}{{ type | swift_type }}({{ temporal_fields[type.temporal] }}: {{ value }}){% elif type.uuid %}Foundation.UUID(uuid: {{ value }}.bytes){% elif type.array_element or type.list_element or type.record_element or type.set_key %}polyglueFromNative_{{ type.c_name }}({{ value }}){% elif type.value_kind %}PolyGlueSupport.Values.{{ "text" if type.value_kind == "POLYGLUE_VALUE_UTF8" else "bytes" }}({{ value }}){% elif type.record or type.nominal or type.result_arguments or type.optional_payload %}polyglueFromNative({{ value }}){% elif type.boolean %}({{ value }} != 0){% else %}{{ value }}{% endif %}
 {%- endmacro %}
 {% macro with_view(type, value) -%}
 {{ "polyglue_swift_withLent_" ~ type.interface if type.callback else "polyglueWithLent" if type.interface else "PolyGlueSupport.Values.withMutableView" if type.buffer == "mutable" else "polyglueWithNative" if type.record or type.result_arguments or type.optional_payload or type.array_element or type.list_element or type.record_element or type.set_key else "PolyGlueSupport.Values.withView" }}({{ "&" if type.buffer == "mutable" }}{{ value }})
@@ -15,7 +15,7 @@
 {% macro with_views(fields, prefix, indentation, members=false, throwing_body=false) -%}
 {% set scope = namespace(depth=0) %}
 {% for field in fields %}
-{% if (field.type.owned_name and not field.type.data_ref and (members or not field.type.interface)) or field.type.scoped_view %}
+{% if (field.type.owned_name and not field.type.data_ref and not field.type.weak_target and (members or not field.type.interface)) or field.type.scoped_view %}
 {% set value = prefix ~ (field.cpp_name | swift_id if members else loop.index) %}
 {% set rest = fields[loop.index0:] if members else fields[loop.index0:] | rejectattr("type.interface") | list %}
 {% if scope.depth %}{{ " " * (indentation + scope.depth * 4) }}{% endif %}{% if throwing_body or rest | selectattr("type.captures_list") | list or rest | selectattr("type.captures_providers") | list %}try {% endif %}{{ with_view(field.type, value) }} { polyglueView{{ loop.index }} in
@@ -44,7 +44,7 @@
         defer { withExtendedLifetime(polyglueLent{{ loop.index }}) {} }
 {% endif %}
 {% endfor %}
-{% if op.result.interface or op.result.stream or op.result.data_ref %}
+{% if op.result.interface or op.result.stream or op.result.data_ref or op.result.weak_target %}
         var result = polyglue_token()
 {% elif op.result.owned_name %}
         var result = {{ op.result.owned_name }}()
@@ -61,7 +61,7 @@
 {% endif %}
 {% set parts.items = parts.items + ["&polyglueDetails"] %}
         var polyglueDetails: Swift.OpaquePointer? = nil
-{% if op.arguments | selectattr("type.owned_name") | rejectattr("type.interface") | rejectattr("type.data_ref") | list or op.arguments | selectattr("type.scoped_view") | list %}
+{% if op.arguments | selectattr("type.owned_name") | rejectattr("type.interface") | rejectattr("type.data_ref") | rejectattr("type.weak_target") | list or op.arguments | selectattr("type.scoped_view") | list %}
         let status = {% call with_views(op.arguments, "polyglueArg", 8) %}{{ op.function }}({{ parts.items | join(", ") }}){% endcall +%}
         try PolyGlueSupport.Provider.check(status, details: polyglueDetails)
 {% else %}
@@ -109,6 +109,25 @@ package func polyglueAdopt_{{ interface.c_name }}(_ provider: PolyGlueSupport.Pr
 
 {% endfor %}
     return {{ "try " ~ owner ~ ".polyglueAdopt_" ~ interface.c_name ~ "(provider)" if owner else construct(interface) }}
+}
+{% endmacro %}
+{% macro weak(interface) %}
+{% set target = "any " ~ interface.cpp_name ~ " & Swift.Sendable" if interface.implementable_in("swift") else interface.cpp_name %}
+
+// Native code lends a weak ticket for the call, so a WeakRef that keeps it retains it, and adopts one it returns. An empty ticket names no implementation.
+package func polyglueWeak_{{ interface.c_name }}(retaining token: polyglue_token) throws -> PolyGlueWeakRef<{{ target }}> {
+    try PolyGlueWeakRef(handle: polyglue_provider_is_empty(token) != 0 ? nil : PolyGlueSupport.WeakHandle(retaining: token), open: polyglueAdopt_{{ interface.c_name }})
+}
+
+package func polyglueWeak_{{ interface.c_name }}(taking token: polyglue_token) -> PolyGlueWeakRef<{{ target }}> {
+    PolyGlueWeakRef(handle: polyglue_provider_is_empty(token) != 0 ? nil : PolyGlueSupport.WeakHandle(taking: token), open: polyglueAdopt_{{ interface.c_name }})
+}
+
+extension PolyGlueWeakRef where Target == {{ target }} {
+    /// Weakens a reference that another language implements, such as one a call returned. A Swift implementation has no native owner, so weakening it throws `invalidArgument`.
+    public init(_ strong: {{ target }}) throws {
+        try self.init(weakening: strong, open: polyglueAdopt_{{ interface.c_name }})
+    }
 }
 {% endmacro %}
 {% macro cast(interface) %}
@@ -176,8 +195,8 @@ package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op
         }
 
         return status
-{% elif op.result.data_ref %}
-        // The caller retains the shared bytes it keeps during submit, so the Swift reference is lent.
+{% elif op.result.data_ref or op.result.weak_target %}
+        // The caller retains the shared bytes or weak ticket it keeps during submit, so the Swift reference is lent.
         return submit(resultCookie, value.borrow())
 {% elif op.result.owned_name %}
         return {% if op.result.captures_list or op.result.captures_providers %}try {% endif %}{{ with_view(op.result, "value") }} { native in
@@ -222,6 +241,7 @@ public typealias PolyGlueTimestamp = PolyGlue.PolyGlueTimestamp
 public typealias PolyGlueDuration = PolyGlue.PolyGlueDuration
 public typealias PolyGlueResult<Success: Swift.Sendable, Failure: Swift.Sendable> = PolyGlue.PolyGlueResult<Success, Failure>
 public typealias PolyGlueVoidResult<Failure: Swift.Sendable> = PolyGlue.PolyGlueVoidResult<Failure>
+public typealias PolyGlueWeakRef<Target> = PolyGlue.PolyGlueWeakRef<Target>
 {% for owner, base in foreign_bases %}
 {{ adopt(base, owner) }}
 {%- endfor %}
@@ -382,6 +402,9 @@ open class {{ interface.cpp_name }}: {% if subclass %}{{ parent.cpp_name }}, @un
 {% endfor %}
 }
 {{ adopt(interface) }}
+{% if interface.c_name in weak_targets %}
+{{ weak(interface) }}
+{% endif %}
 {% if interface.ancestors %}
 {{ cast(interface) }}
 {%- endif %}
@@ -488,6 +511,9 @@ package final class polyglue_swift_{{ interface.c_name }}_Proxy: {{ interface.cp
 {% endfor %}
 }
 {{ adopt(interface) }}
+{% if interface.c_name in weak_targets %}
+{{ weak(interface) }}
+{% endif %}
 {% if interface.ancestors %}
 {{ cast(interface) }}
 {%- endif %}

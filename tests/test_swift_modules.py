@@ -57,3 +57,12 @@ def test_renaming_the_dependency_swift_module_updates_the_import(tmp_path):
 def test_a_swift_module_name_must_be_an_identifier(tmp_path):
     with pytest.raises(SemanticError, match="targets.swift.module"):
         Compiler.from_file(modules(tmp_path, '{module: "App Domain"}')).generate("swift", tmp_path / "out")
+
+
+# The functions that weaken and open a WeakRef come with the interface it names, so a WeakRef to an interface of a dependency would call functions no module generates.
+def test_a_swift_weak_reference_to_an_imported_interface_is_rejected(tmp_path):
+    config = modules(tmp_path)
+    (config.parent / "repository.idl").write_text("import domain.Clock; interface Users +cpp { watch(clock: WeakRef<Clock>): void; }", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="Swift WeakRef to an interface of another module is not implemented: domain_clock"):
+        Compiler.from_file(config).validate("swift")

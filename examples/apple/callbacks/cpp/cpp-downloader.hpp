@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -38,12 +39,18 @@ class CppDownloader final : public app::callbacks::Downloader {
     app::callbacks::Tag tagOf(std::string prefix) override;
     std::string board(std::map<std::string, app::callbacks::Label> labels) override;
     std::map<std::string, app::callbacks::Label> boards(std::vector<std::string> prefixes) override;
+    std::shared_ptr<app::callbacks::Receipt> issue(int64_t total) override;
+    void remember(polyglue::WeakRef<app::callbacks::Receipt> receipt) override;
+    int64_t recall() override;
+    polyglue::WeakRef<app::callbacks::Receipt> remembered() override;
+    app::callbacks::Watch watch(app::callbacks::Watch watch) override;
 
    private:
     app::callbacks::Progress kept;
     app::callbacks::Progress escaped;
     std::optional<app::callbacks::Parcel> storedParcel;
     std::optional<app::callbacks::Tag> storedTag;
+    polyglue::WeakRef<app::callbacks::Receipt> storedReceipt;
 };
 
 }  // namespace app::callbacks::example

@@ -47,6 +47,8 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
+# The targets that pass a WeakRef through synchronous operations, directly, inside an optional and as a record field.
+WEAK_TARGETS = {"c", "cpp", "swift"}
 # The targets whose async operations take and return callbacks, directly, as optional values and inside values. The start retains them until execution ends like the references it passes.
 ASYNC_CALLBACK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # These targets accept an overload only with an explicit target name on it.
@@ -333,8 +335,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
                 results[field.type.c_name] = field.type
                 embed_result(layouts, arrays, lists, field.type)
 
-            if weak_position(field.type, record_spans[identity]) and target not in REFERENCE_TARGETS:
-                raise unsupported("WeakRef currently crosses synchronous operations on the C or C++ target", entries[identity][0].span)
+            if weak_position(field.type, record_spans[identity]) and target not in WEAK_TARGETS:
+                raise unsupported("WeakRef currently crosses synchronous operations on the C, C++ or Swift target", entries[identity][0].span)
 
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)
@@ -861,8 +863,8 @@ def lower_interface(
 
         weak = [weak_position(item, method.metadata.span) for item in (result, *(argument.type for argument in arguments))]
 
-        if any(weak) and (target not in REFERENCE_TARGETS or method.asynchronous):
-            raise unsupported("WeakRef currently crosses synchronous operations on the C or C++ target", method.metadata.span)
+        if any(weak) and (target not in WEAK_TARGETS or method.asynchronous):
+            raise unsupported("WeakRef currently crosses synchronous operations on the C, C++ or Swift target", method.metadata.span)
 
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
 

@@ -3,6 +3,15 @@ import Synchronization
 
 // Keeps a retained C++ callback after the call that delivered it.
 final class SwiftUploader: Uploader, Sendable {
+    // Locks the weak receipt for this call only, so Swift never keeps it alive.
+    func weigh(receipt: PolyGlueWeakRef<Receipt>) throws -> Int64 {
+        try receipt.lock()?.total() ?? -1
+    }
+
+    func rewatch(watch: Watch) throws -> Watch {
+        watch
+    }
+
     private let kept = Mutex<(@Sendable (Int64, Int64) throws -> Bool)?>(nil)
     // The parcel the last wrap call kept, whose C++ label works after that call.
     private let wrapped = Mutex<Parcel?>(nil)
@@ -172,6 +181,26 @@ final class SwiftUploader: Uploader, Sendable {
 
 @main
 struct CallbacksCheck {
+    // Issues a receipt and hands C++ weak references to it. The receipt lives only in this function, so every weak reference is empty after it returns.
+    static func lend(_ downloader: Downloader, _ uploader: SwiftUploader) throws -> (PolyGlueWeakRef<Receipt>, [Watch], PolyGlueWeakRef<Receipt>) {
+        let receipt = try downloader.issue(total: 7)
+        let weak = try PolyGlueWeakRef(receipt)
+        try downloader.remember(receipt: weak)
+        let watch = try downloader.watch(watch: Watch(name: "door", target: weak, backup: weak))
+        let rewatched = try Checker.rewatch(uploader: uploader, watch: Watch(name: "gate", target: weak, backup: nil))
+        expect(try downloader.recall() == 7 && weak.lock()?.total() == 7, "C++ locks a weak reference Swift passed while the receipt lives")
+        expect(try watch.name == "door!" && watch.target.lock()?.total() == 7 && watch.backup?.lock()?.total() == 7, "A record carries weak references to C++ and back")
+        expect(try Checker.weigh(uploader: uploader, receipt: weak) == 7 && rewatched.name == "gate" && rewatched.target.lock()?.total() == 7 && rewatched.backup == nil, "A Swift implementation receives and returns weak references C++ passes")
+        return (weak, [watch, rewatched], try downloader.remembered())
+    }
+
+    static func weakReferences(_ downloader: Downloader) throws {
+        let uploader = SwiftUploader()
+        let (weak, watches, remembered) = try lend(downloader, uploader)
+        expect(try downloader.recall() == -1 && Checker.weigh(uploader: uploader, receipt: weak) == -1, "C++ and Swift never keep a receipt alive through a weak reference")
+        expect(try weak.lock() == nil && remembered.lock() == nil && watches.allSatisfy { try $0.target.lock() == nil && $0.backup?.lock() == nil }, "Swift weak references never keep a receipt alive")
+    }
+
     static func expect(_ condition: Bool, _ message: String) {
         if !condition {
             fatalError(message)
@@ -267,6 +296,8 @@ struct CallbacksCheck {
         expect(absent == -1 && present == 1, "An async C++ operation calls an optional Swift closure from a worker thread")
         let stacked = try await counter.stack(parcel: Parcel(name: "swift", label: { $0 + "!" }, spare: nil))
         expect(try stacked == "a!" && counter.restack(text: "z") == "z!", "C++ keeps a Swift closure inside a parcel an async operation passed")
+
+        try weakReferences(downloader)
 
         let report = try Checker.verify(uploader: SwiftUploader())
         expect(report == "ok", "C++ drives a Swift uploader with lambdas: \(report)")

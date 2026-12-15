@@ -12,7 +12,7 @@ package func polyglueWithNative<Output>(_ value: {{ swift_optional }}, _ body: (
     return try withExtendedLifetime(polyglueLent) {
         try body({{ optional.c_name }}_some(polyglueLent.borrow()))
     }
-{% elif payload.owned_name and not payload.data_ref %}
+{% elif payload.owned_name and not payload.data_ref and not payload.weak_target %}
     return try {{ with_view(payload, "payload") }} { polyglueView1 in
         try body({{ optional.c_name }}_some({{ to_c(payload, "payload", 1, nested=true) }}))
     }
