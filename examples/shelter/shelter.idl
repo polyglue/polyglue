@@ -135,6 +135,8 @@ interface Retoucher +kotlin {
     gather(photos: list<DataRef>, extra: optional<DataRef>): list<DataRef>;
     choose(photo: DataRef): Result<DataRef, string>;
     shelve(album: map<string, DataRef>): map<string, DataRef>;
+    /// Notices a resident without keeping it alive and answers with the same weak reference.
+    notice(resident: WeakRef<Resident>): WeakRef<Resident>;
 }
 
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
@@ -219,6 +221,12 @@ interface Shelter +cpp {
     photos(count: int32): Stream<DataRef>;
     names(walker: Walker): string;
     sizes(walker: Walker): int64;
+    /// Keeps a weak reference to a resident, which never keeps the resident alive.
+    remember(resident: WeakRef<Resident>): void;
+    /// Returns the weak reference it keeps.
+    recall(): WeakRef<Resident>;
+    /// Hands a weak resident to a Kotlin retoucher and names the resident it answers with, or answers gone.
+    recognize(retoucher: Retoucher, resident: WeakRef<Resident>): string;
 }
 
 interface Watch {

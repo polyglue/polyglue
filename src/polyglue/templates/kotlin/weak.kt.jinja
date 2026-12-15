@@ -1,0 +1,6 @@
+@file:JvmName("{{ interface.cpp_name }}WeakRef")
+
+package {{ profile.package_declaration }}
+
+/** A weak reference to this {{ interface.cpp_name }}, which never keeps it alive. Only a reference that crosses as a native provider can be weakened, so a Kotlin implementation fails with an invalid argument error. */
+public fun {{ interface.cpp_name }}.toWeakRef(): polyglue.support.PolyGlueWeakRef<{{ interface.cpp_name }}> = polyglue.support.PolyGlueWeakRef.weaken(this) { owner -> {{ profile.binding(interface) }}.adopt(owner, 0) }

@@ -1,9 +1,11 @@
 package polyglue.example
 
 import polyglue.example.shelter.Proof
+import polyglue.example.shelter.Resident
 import polyglue.example.shelter.Retoucher
 import polyglue.support.PolyGlueData
 import polyglue.support.PolyGlueResult
+import polyglue.support.PolyGlueWeakRef
 
 // A Kotlin retoucher. It reads and brightens the photos C++ lends it, keeps the shared photos it pins or frames and prints new shared photos.
 internal class KotlinRetoucher : Retoucher {
@@ -20,6 +22,10 @@ internal class KotlinRetoucher : Retoucher {
 
     // The shared photos C++ passed to gather and choose, which the retoucher keeps after the calls.
     val kept = mutableListOf<PolyGlueData>()
+
+    // The weak resident C++ passed to notice, which the retoucher keeps after the call without keeping the resident alive.
+    var noticed: PolyGlueWeakRef<Resident>? = null
+        private set
 
     override fun measure(photo: PolyGlueData): UInt {
         measured = photo
@@ -58,5 +64,10 @@ internal class KotlinRetoucher : Retoucher {
     override fun choose(photo: PolyGlueData): PolyGlueResult<PolyGlueData, String> {
         kept.add(photo)
         return PolyGlueResult.Success(PolyGlueData.copyOf(photo.toByteArray().map { (it * 2).toByte() }.toByteArray()))
+    }
+
+    override fun notice(resident: PolyGlueWeakRef<Resident>): PolyGlueWeakRef<Resident> {
+        noticed = resident
+        return resident
     }
 }

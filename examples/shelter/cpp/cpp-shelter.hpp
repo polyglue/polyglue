@@ -10,6 +10,7 @@
 #include <polyglue/data-ref.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
+#include <polyglue/weak-ref.hpp>
 #include <span>
 #include <string>
 #include <thread>
@@ -570,6 +571,20 @@ class CppShelter final : public Shelter {
         return first.value_or(0) + second.value_or(0);
     }
 
+    void remember(polyglue::WeakRef<Resident> resident) override {
+        storedRemembered = std::move(resident);
+    }
+
+    polyglue::WeakRef<Resident> recall() override {
+        return storedRemembered;
+    }
+
+    // The Kotlin retoucher receives the weak resident and answers with one, which C++ locks.
+    std::string recognize(std::shared_ptr<Retoucher> retoucher, polyglue::WeakRef<Resident> resident) override {
+        const auto noticed = retoucher->notice(std::move(resident)).lock();
+        return noticed ? noticed->name() : "gone";
+    }
+
    private:
     // The caption of a proof followed by the bytes of its photo.
     static std::string describe(const Proof& proof) {
@@ -590,6 +605,7 @@ class CppShelter final : public Shelter {
     }
 
     std::vector<std::thread> workers;
+    polyglue::WeakRef<Resident> storedRemembered;
     static inline std::atomic<std::int32_t> storedAlive{0};
     static inline std::atomic<std::int32_t> storedWalking{0};
 };

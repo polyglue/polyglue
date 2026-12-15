@@ -23,6 +23,7 @@ import polyglue.example.shelter.Pack
 import polyglue.example.shelter.PageString
 import polyglue.example.shelter.Proof
 import polyglue.example.shelter.Refusal
+import polyglue.example.shelter.Resident
 import polyglue.example.shelter.Setup
 import polyglue.example.shelter.Shelter
 import polyglue.example.shelter.Spot
@@ -35,12 +36,14 @@ import polyglue.example.shelter.Watch
 import polyglue.example.shelter.clear
 import polyglue.example.shelter.contains
 import polyglue.example.shelter.get
+import polyglue.example.shelter.toWeakRef
 import polyglue.support.CancellationSource
 import polyglue.support.CancellationToken
 import polyglue.support.PolyGlueData
 import polyglue.support.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
+import polyglue.support.PolyGlueWeakRef
 import polyglue.support.ServiceRegistry
 
 // A Kotlin dog that C++ calls through the base interfaces it inherits.
@@ -173,6 +176,34 @@ internal object ShelterChecks {
         verifyVerdicts(shelter)
         verifyPacks(shelter)
         verifyStreams(shelter)
+        verifyWeakReferences(shelter)
+    }
+
+    // A weak reference never keeps its resident alive. C++ keeps one, a Kotlin implementation receives and returns one, and every copy locks to null once the last owner is released.
+    private fun verifyWeakReferences(shelter: Shelter) {
+        val resident = shelter.admit("rex", false)
+        val weak = resident.toWeakRef()
+        check(!weak.isEmpty && lockedName(weak) == "rex") { "Kotlin weakens a resident that C++ implements" }
+        shelter.remember(weak)
+        check(lockedName(shelter.recall()) == "rex") { "C++ keeps a weak reference Kotlin passed and returns a copy" }
+        val retoucher = KotlinRetoucher()
+        check(shelter.recognize(retoucher, weak) == "rex") { "A Kotlin implementation receives and returns a weak reference" }
+
+        resident.release()
+        check(lockedName(weak) == null && lockedName(shelter.recall()) == null) { "Every weak copy locks to null once the last owner is released" }
+        check(retoucher.noticed?.let { lockedName(it) } == null && shelter.recognize(retoucher, weak) == "gone") { "A weak reference a Kotlin implementation kept locks to null too" }
+        check(status { KotlinResident("ace").toWeakRef() } == PolyGlueStatus.InvalidArgument) { "A Kotlin implementation has no native owner to weaken" }
+    }
+
+    // Locks a weak resident, reads its name and releases the strong reference at once, so the check never keeps the resident alive.
+    private fun lockedName(weak: PolyGlueWeakRef<Resident>): String? {
+        val locked = weak.lock() ?: return null
+
+        try {
+            return locked.name()
+        } finally {
+            locked.release()
+        }
     }
 
     // The collector releases the shelter the earlier checks dropped, and release() releases one at once for an object that holds something heavy.

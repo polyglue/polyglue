@@ -37,7 +37,7 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
         return status;
     }
 
-{% if operation.result.owned_name and not operation.result.interface and not operation.result.stream and not operation.result.data_ref %}
+{% if operation.result.owned_name and not operation.result.interface and not operation.result.stream and not operation.result.data_ref and not operation.result.weak_target %}
 {% set release = "polyglue_value_clear" if operation.result.value_kind else operation.result.owned_name ~ "_clear" %}
     const std::unique_ptr<{{ operation.result.owned_name | cpp_abi }}, decltype(&{{ release }})> owned(&nativeResult, {{ release }});
 {% endif %}
@@ -77,6 +77,14 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
     // Kotlin adopts the returned DataRef, so it is released here only when the words cannot reach Kotlin.
     if (!polyglue::jni::Values::write(env, result, output)) {
         polyglue_data_release(nativeResult);
+        return ::polyglue::Status::InvalidArgument;
+    }
+
+    return ::polyglue::Status::Ok;
+{% elif operation.result.weak_target %}
+    // Kotlin adopts the returned weak ticket, so it is released here only when the words cannot reach Kotlin.
+    if (!polyglue::jni::Values::write(env, result, output)) {
+        polyglue_weak_release(nativeResult);
         return ::polyglue::Status::InvalidArgument;
     }
 
@@ -142,6 +150,17 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg i
         // The JVM implementation transferred an owner of its shared bytes, and the caller retains what it keeps during submit.
         const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
         const auto released = static_cast<::polyglue::Status>(polyglue_data_release(value));
+        return submitted != ::polyglue::Status::Ok ? submitted : released;
+{% elif operation.result.weak_target %}
+
+        // The JVM implementation transferred a weak ticket, and the caller retains what it keeps during submit. An empty ticket names nothing to release.
+        const auto submitted = static_cast<::polyglue::Status>(submit(resultCookie, value));
+
+        if (polyglue_provider_is_empty(value)) {
+            return submitted;
+        }
+
+        const auto released = static_cast<::polyglue::Status>(polyglue_weak_release(value));
         return submitted != ::polyglue::Status::Ok ? submitted : released;
 {% elif operation.result.captures_providers or operation.result.captures_buffers %}
 

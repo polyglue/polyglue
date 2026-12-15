@@ -1148,6 +1148,57 @@ val prints = clinic.prints(2).toList()
 
 Your types can reuse the names of PolyGlue support types, such as `ServiceRegistry` or `PolyGlueProvider`, because generated code names those by their full package. Only `PolyGlueRuntimeError` and, when the module has constants, the constants class such as `ShopConstants` are taken in your package. When a type of yours already has the name of an internal helper, such as `StoreBinding`, the helper takes another name.
 
+### Weak References
+
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter or a result of a synchronous operation, in both directions. This code comes from [examples/shelter](../../examples/shelter).
+
+📄 **IDL · Remember a Resident Weakly**
+
+```idl
+interface Shelter +cpp {
+    static create(): Shelter;
+    admit(name: string, dog: bool): Resident;
+    remember(resident: WeakRef<Resident>): void;
+    recall(): WeakRef<Resident>;
+}
+
+interface Retoucher +kotlin {
+    notice(resident: WeakRef<Resident>): WeakRef<Resident>;
+}
+```
+
+🟦 **C++ · Keep a Weak Resident**
+
+```cpp
+void remember(polyglue::WeakRef<Resident> resident) override {
+    storedRemembered = std::move(resident);
+}
+
+polyglue::WeakRef<Resident> recall() override {
+    return storedRemembered;
+}
+```
+
+🤖 **Kotlin · Hand C++ a Weak Resident**
+
+```kotlin
+val resident = shelter.admit("rex", false)
+val weak = resident.toWeakRef()
+shelter.remember(weak)
+val name = shelter.recall().lock()?.name()
+```
+
+🤖 **Kotlin · Receive and Return a Weak Resident in an Implementation**
+
+```kotlin
+override fun notice(resident: PolyGlueWeakRef<Resident>): PolyGlueWeakRef<Resident> {
+    noticed = resident
+    return resident
+}
+```
+
+`toWeakRef()` weakens a reference that another language implements, such as the resident C++ returned. Weakening a Kotlin implementation fails with `PolyGlueStatus.InvalidArgument`, because it has no native owner to weaken. The object `lock()` returns is a strong reference, so the implementation stays alive until the collector frees it or you call its `release()`. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
+
 ## Buffers
 
 A `DataRef` is a `polyglue.support.PolyGlueData`, which owns shared native bytes. A `DataView` or `MutableDataView` parameter also takes a `PolyGlueData`. The JNI glue lends its storage to native code under a scoped lease for the call, so native code reads or writes the bytes in place and nothing is copied. A `ByteArray` lives on the movable JVM heap, so it enters only through `PolyGlueData.copyOf(bytes)` and leaves only through `toByteArray()`, and the runtime counts each copy.
@@ -1267,7 +1318,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- `WeakRef`
+- `WeakRef` as a record field, an optional value, inside a collection, a result or a stream, and in async operations
 
 ## Next steps
 

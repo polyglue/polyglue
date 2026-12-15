@@ -112,6 +112,7 @@ class KotlinProfile:
         composites = self.merge(plan, self.imports)
         files = {f"{module_file_stem(plan.module)}-kotlin.cpp": jni_template.render(plan=composites, profile=self).encode("utf-8")}
         members = plan.enum_member_names
+        weak_targets = {target.interface for operation in plan.operations for native_type in (operation.result, *(argument.type for argument in operation.arguments)) if (target := native_type.weak_target) is not None}
 
         for definition in plan.enums:
             template = environment.get_template("kotlin/flags.kt.jinja" if definition.flags else "kotlin/enum.kt.jinja")
@@ -163,6 +164,10 @@ class KotlinProfile:
             # A pure static interface has no service slot, so it gets no registry functions.
             if not interface.pure_static:
                 files[f"{directory}/{interface.cpp_name}Registry.kt"] = registry_template.render(interface=interface, profile=self).encode("utf-8")
+
+            # An interface that a WeakRef of this module names gets the extension that weakens it.
+            if interface.c_name in weak_targets:
+                files[f"{directory}/{interface.cpp_name}WeakRef.kt"] = environment.get_template("kotlin/weak.kt.jinja").render(interface=interface, profile=self).encode("utf-8")
 
         return files
 
@@ -292,7 +297,7 @@ class KotlinProfile:
     # A caller passes only the words of a cancellation token or DataRef, so its exchange holds each argument that owns one, or a record holding one, until the call returns and the collector cannot release it during the call.
     @staticmethod
     def held(operation: NativeOperation) -> list[NativeField]:
-        return [argument for argument in operation.arguments if argument.type.cancellation or argument.type.buffer or argument.type.captures_buffers]
+        return [argument for argument in operation.arguments if argument.type.cancellation or argument.type.buffer or argument.type.captures_buffers or argument.type.weak_target is not None]
 
     # The stream types a JVM implementation returns, which each get an offer function that hands one item to the native stream.
     def produced_streams(self, plan: NativePlan) -> set[str]:
@@ -416,6 +421,10 @@ class KotlinProfile:
         if native_type.buffer:
             return "polyglue.support.PolyGlueData"
 
+        # A weak reference names an implementation without keeping it alive, and lock() opens it as its interface while it lives.
+        if native_type.weak_target is not None:
+            return f"polyglue.support.PolyGlueWeakRef<{self.type(native_type.weak_target)}>"
+
         if native_type.stream_element is not None:
             return f"kotlinx.coroutines.flow.Flow<{self.type(native_type.stream_element)}>"
 
@@ -483,6 +492,10 @@ class KotlinProfile:
         if native_type.data_ref:
             return f"polyglue.support.PolyGlueData.adopt({words}, {offset})"
 
+        # A Kotlin caller adopts the weak ticket a call returned, and locking it opens the owner as its interface.
+        if native_type.weak_target is not None:
+            return f"polyglue.support.PolyGlueWeakRef.adopt({words}, {offset}, {self.weak_opener(native_type)})"
+
         if native_type.temporal:
             return f"polyglue.support.decode{TEMPORAL_TYPES[native_type.temporal][1]}({words}[{offset}])"
 
@@ -535,11 +548,19 @@ class KotlinProfile:
         if native_type.buffer:
             return f"polyglue.support.PolyGlueData.borrowed({words}, {offset})"
 
+        if native_type.weak_target is not None:
+            return f"polyglue.support.PolyGlueWeakRef.retained({words}, {offset}, {self.weak_opener(native_type)})"
+
         return self.decode(native_type, words, offset, references, exchange)
+
+    # Locking a weak reference adopts the new owner token as the interface it names.
+    def weak_opener(self, native_type: NativeType) -> str:
+        assert native_type.weak_target is not None
+        return f"{{ owner -> {self.binding(native_type.weak_target)}.adopt(owner, 0) }}"
 
     # A DataRef a JVM implementation returns hands its native caller a new reference, which the glue releases after the caller retains what it keeps.
     def hand_back(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
-        if native_type.data_ref:
+        if native_type.data_ref or native_type.weak_target is not None:
             return self.transfer_data(value, words, offset)
 
         return self.encode(native_type, value, words, offset, references, failure, exchange)
@@ -612,7 +633,7 @@ class KotlinProfile:
             return f"{self.binding(native_type)}.write({value}, {exchange}).copyInto({words}, {offset})"
 
         # A Kotlin caller lends its token for the call, and the runtime retains it when the operation keeps observing. A DataRef or view is lent the same way, and native code retains a DataRef it keeps. The call's exchange holds the owner of these words until the call returns.
-        if native_type.cancellation or native_type.buffer:
+        if native_type.cancellation or native_type.buffer or native_type.weak_target is not None:
             return f"{value}.borrow().copyInto({words}, {offset})"
 
         if native_type.temporal:

@@ -195,6 +195,7 @@ Every template can also use these helpers:
 | `kotlin/results.kt.jinja` | `kotlin` | One file per module | `plan`, `profile` |
 | `kotlin/streams.kt.jinja` | `kotlin` | One file per module that returns streams | `plan`, `profile` |
 | `kotlin/variant.kt.jinja` | `kotlin` | One file per variant | `members`, `profile`, `record` |
+| `kotlin/weak.kt.jinja` | `kotlin` | One file per interface that a `WeakRef` names | `interface`, `profile` |
 | `native-async-provider.cpp.jinja` | `python`, `csharp` | Partial | The including template's variables |
 | `native-word-operations.cpp.jinja` | `dart`, `wasm`, `python`, `csharp` | Partial | The including template's variables |
 | `native/async-completion.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |

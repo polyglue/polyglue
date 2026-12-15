@@ -74,7 +74,7 @@ if (!{{ references }}->has({{ offset }})) {
 {% elif type.uuid %}
 {% set word = "polyglue::jni::Values::decode<std::uint64_t>" if jni else "static_cast<std::uint64_t>" %}
 {{ value }} = polyglue::detail::UuidAbi::fromWords({{ word }}({{ words }}[{{ offset }}]), {{ word }}({{ words }}[{{ offset }} + 1]));
-{% elif type.interface or type.cancellation or type.stream or type.buffer %}
+{% elif type.interface or type.cancellation or type.stream or type.buffer or type.weak_target %}
 {% set word = "polyglue::jni::Values::decode<std::uint64_t>" if jni else "static_cast<std::uint64_t>" %}
 {{ value }} = ::polyglue::abi::Token{ { {{ word }}({{ words }}[{{ offset }}]), {{ word }}({{ words }}[{{ offset }} + 1]) }, {{ word }}({{ words }}[{{ offset }} + 2]), {{ word }}({{ words }}[{{ offset }} + 3]) };
 {% else %}
@@ -132,13 +132,13 @@ if (static_cast<std::uint64_t>({{ words }}[{{ offset }}]) > {{ "1" if type.boole
         return encoded;
     }
 }
-{% elif type.interface or type.cancellation or type.stream or type.buffer %}
+{% elif type.interface or type.cancellation or type.stream or type.buffer or type.weak_target %}
 {% set word = "polyglue::jni::Values::encode" if jni else "static_cast<std::uint64_t>" %}
 {% if retain %}
 {
     // A reference nested in an owned value is retained for the managed side, because clearing the owned value releases the original.
     ::polyglue::abi::Token retained{};
-    const auto kept = static_cast<::polyglue::Status>({{ "polyglue_data_retain" if type.data_ref else "polyglue_provider_retain" }}({{ value }}, &retained));
+    const auto kept = static_cast<::polyglue::Status>({{ "polyglue_data_retain" if type.data_ref else "polyglue_weak_retain" if type.weak_target else "polyglue_provider_retain" }}({{ value }}, &retained));
 
     if (kept != ::polyglue::Status::Ok) {
         return kept;

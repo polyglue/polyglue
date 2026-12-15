@@ -46,8 +46,8 @@ class WordLayout:
         if native_type.record:
             return self.records[native_type.c_name]
 
-        # An interface reference crosses as the four words of its owner token, a cancellation token as the four words of the token a call borrows, a stream as the four words of its source ticket and a buffer as the four words of the DataRef owner whose storage a view borrows.
-        if native_type.interface or native_type.cancellation or native_type.stream or native_type.buffer:
+        # An interface reference crosses as the four words of its owner token, a weak reference as the four words of its weak ticket, a cancellation token as the four words of the token a call borrows, a stream as the four words of its source ticket and a buffer as the four words of the DataRef owner whose storage a view borrows.
+        if native_type.interface or native_type.cancellation or native_type.stream or native_type.buffer or native_type.weak_target is not None:
             return 4
 
         # A uuid crosses as two words, bytes 0 to 7 and then bytes 8 to 15, each most significant byte first.
