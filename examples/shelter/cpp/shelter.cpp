@@ -182,6 +182,17 @@ std::string app::shelter::Setup::walked() {
     return std::string(routed ? "route" : "no route") + "," + (followed && groomer->refollow(3) && !groomer->refollow(2) ? "follow" : "no follow") + "," + (listed ? "limits" : "no limits") + "," + (tried ? "attempt" : "no attempt");
 }
 
+// C++ awaits Kotlin lap functions, alone and in a list, and lends the Kotlin groomer a one-shot and an optional C++ lap callback until each operation completes.
+std::string app::shelter::Setup::awaited() {
+    const auto groomer = polyglue::ServiceRegistry::get<Groomer>();
+    const auto pace = groomer->pacing(2).get();
+    const auto lineup = groomer->lineup(2).get();
+    const auto once = groomer->lapLater([](int32_t lap) { return lap == 1; }).get();
+    const auto listened = std::to_string(groomer->listenLater(4, std::nullopt).get()) + "," + std::to_string(groomer->listenLater(4, [](int32_t lap) { return lap % 2 == 0; }).get());
+    const auto lined = lineup.size() == 2 && !lineup[0](1) && lineup[1](1);
+    return std::string(pace(1) && !pace(2) ? "pacing" : "no pacing") + "," + (lined ? "lineup" : "no lineup") + "," + (once ? "once" : "not once") + "," + listened;
+}
+
 // C++ keeps the lap callback the Kotlin groomer returns and calls it after the call returned, also through a copy.
 std::string app::shelter::Setup::paced() {
     const auto pace = polyglue::ServiceRegistry::get<Groomer>()->pacer(2);

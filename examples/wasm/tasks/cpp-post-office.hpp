@@ -195,6 +195,53 @@ class CppPostOffice final : public PostOffice::Provider {
 
     std::string reseal(std::string text) override { return storedEnvelope ? storedEnvelope->label(text) : ""; }
 
+    void pacing(int32_t step, polyglue::Completion<Progress> completion) override { (void)completion.complete(pacer(step)); }
+
+    // The one-shot label admits one call, so the second call reports InvalidState.
+    void name(Label label, std::string text, polyglue::Completion<std::string> completion) override {
+        auto first = label(text);
+
+        try {
+            (void)label(text);
+            (void)completion.complete(std::string("invoked twice"));
+        } catch (const polyglue::RuntimeError& error) {
+            (void)completion.complete(error.status() == polyglue::Status::InvalidState ? std::move(first) : std::string("unexpected status"));
+        }
+    }
+
+    void probe(int32_t count, std::optional<Progress> progress, polyglue::Completion<int32_t> completion) override { (void)completion.complete(maybe(count, std::move(progress))); }
+
+    void post(Envelope envelope, polyglue::Completion<std::string> completion) override {
+        auto posted = envelope.label("a");
+        storedEnvelope = std::move(envelope);
+        (void)completion.complete(std::move(posted));
+    }
+
+    // The waiter's async operations run between awaits on the JavaScript side, so C++ keeps their pending results instead of blocking.
+    void awaitWith(std::shared_ptr<Waiter> waiter) override {
+        storedPacing.emplace(waiter->pacing(2));
+        storedLineup.emplace(waiter->lineup({"a", "b"}));
+        storedNamed.emplace(waiter->nameLater([](std::string text) { return "<" + text + ">"; }, "file"));
+        storedAbsent.emplace(waiter->probe(4, std::nullopt));
+        storedPresent.emplace(waiter->probe(4, [](int32_t done, int32_t) { return done % 2 == 1; }));
+        storedWaiter = std::move(waiter);
+    }
+
+    // C++ owns the JavaScript functions the waiter completed with, and the one-shot and optional C++ callbacks it lent worked until each operation completed.
+    std::string awaited() override {
+        if (!storedPacing || !storedLineup || !storedNamed || !storedAbsent || !storedPresent || !storedPresent->await_ready()) {
+            throw polyglue::RuntimeError(polyglue::Status::NotReady);
+        }
+
+        const auto pace = std::exchange(storedPacing, std::nullopt)->get();
+        const auto lineup = std::exchange(storedLineup, std::nullopt)->get();
+        const auto named = std::exchange(storedNamed, std::nullopt)->get();
+        const auto probed = std::to_string(std::exchange(storedAbsent, std::nullopt)->get()) + "," + std::to_string(std::exchange(storedPresent, std::nullopt)->get());
+        storedWaiter.reset();
+        const auto lined = lineup.size() == 2 && lineup[0]("x") == "ax" && lineup[1]("x") == "bx";
+        return std::string(pace(1, 3) && !pace(2, 3) ? "pacing" : "no pacing") + "," + (lined ? "lineup" : "no lineup") + "," + named + "," + probed;
+    }
+
     Envelope envelope(std::string prefix) override {
         return Envelope{"cpp", [prefix](std::string text) { return prefix + text; }, [](std::string text) { return text + "?"; }};
     }
@@ -412,6 +459,12 @@ class CppPostOffice final : public PostOffice::Provider {
     std::optional<std::tuple<int32_t, Progress, polyglue::Completion<int32_t>>> storedTally;
     std::optional<polyglue::Future<int32_t>> storedTrace;
     std::shared_ptr<Tracer> storedTracer;
+    std::optional<polyglue::Future<Progress>> storedPacing;
+    std::optional<polyglue::Future<std::vector<Label>>> storedLineup;
+    std::optional<polyglue::Future<std::string>> storedNamed;
+    std::optional<polyglue::Future<int32_t>> storedAbsent;
+    std::optional<polyglue::Future<int32_t>> storedPresent;
+    std::shared_ptr<Waiter> storedWaiter;
     std::string storedSteps;
     std::shared_ptr<Courier> storedCourier;
     Progress storedProgress;

@@ -83,6 +83,40 @@ final class SwiftUploader: Uploader, Sendable {
         return done
     }
 
+    // Completes with a Swift progress closure that C++ owns.
+    func pacing(step: Int64) async throws -> @Sendable (Int64, Int64) throws -> Bool {
+        await Task.yield()
+        return { done, total in done + step <= total }
+    }
+
+    // The one-shot C++ label works once until this operation completes, so the second call fails with invalidState.
+    func nameLater(label: @escaping @Sendable (String) throws -> String, text: String) async throws -> String {
+        await Task.yield()
+        let first = try label(text)
+
+        do {
+            _ = try label(text)
+            return "invoked twice"
+        } catch let error as PolyGlueRuntimeError {
+            return error.status == .invalidState ? first : "unexpected status"
+        }
+    }
+
+    func probe(steps: Int64, progress: (@Sendable (Int64, Int64) throws -> Bool)?) async throws -> Int64 {
+        await Task.yield()
+
+        guard let progress else {
+            return -1
+        }
+
+        return try Int64((1...steps).filter { try progress($0, steps) }.count)
+    }
+
+    func lineup(prefixes: [String]) async throws -> [@Sendable (String) throws -> String] {
+        await Task.yield()
+        return try labels(prefixes: prefixes)
+    }
+
     // Returns a label closure that C++ owns after this call.
     func tagger(prefix: String) throws -> (String) throws -> String {
         { value in prefix + value }
@@ -192,6 +226,17 @@ struct CallbacksCheck {
             return done < 3
         }
         expect(counted == 2 && steps.withLock { $0 } == [1, 2, 3], "C++ calls a Swift closure from a worker thread until an async count completes")
+
+        let counter = try Counter.create()
+        let pacing = try await counter.pacing(step: 2)
+        let paced = try pacing(1, 3) && !pacing(2, 3)
+        expect(paced, "Swift owns the progress callback an async C++ operation completes with")
+        expect(try await counter.name(label: { "<\($0)>" }, text: "note") == "<note>", "C++ calls a one-shot Swift closure once from a worker thread")
+        let absent = try await counter.probe(steps: 3, progress: nil)
+        let present = try await counter.probe(steps: 3) { done, _ in done != 2 }
+        expect(absent == -1 && present == 1, "An async C++ operation calls an optional Swift closure from a worker thread")
+        let stacked = try await counter.stack(parcel: Parcel(name: "swift", label: { $0 + "!" }, spare: nil))
+        expect(try stacked == "a!" && counter.restack(text: "z") == "z!", "C++ keeps a Swift closure inside a parcel an async operation passed")
 
         let report = try Checker.verify(uploader: SwiftUploader())
         expect(report == "ok", "C++ drives a Swift uploader with lambdas: \(report)")

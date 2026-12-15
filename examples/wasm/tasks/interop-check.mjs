@@ -195,6 +195,32 @@ async function verifyProofs(api, postOffice) {
     await turn();
     await turn();
     check(postOffice.traced() === "1:12", "A JavaScript implementation calls the C++ callback of its async operation between awaits");
+    const pacing = await postOffice.pacing(2);
+    check(pacing(1, 3) && !pacing(2, 3), "JavaScript owns the progress callback an async C++ operation completes with");
+    check((await postOffice.name((text) => `<${text}>`, "note")) === "<note>", "C++ calls a one-shot JavaScript function once in an async operation");
+    check((await postOffice.probe(3, null)) === -1 && (await postOffice.probe(3, (done) => done !== 2)) === 2, "An async C++ operation calls an optional JavaScript function");
+    check((await postOffice.post(new api.Envelope("js", (text) => `${text}!`))) === "a!" && postOffice.reseal("z") === "z!", "C++ keeps a JavaScript label inside an envelope an async operation passed");
+    postOffice.awaitWith({
+        async pacing(step) {
+            await turn();
+            return (done, total) => done + step <= total;
+        },
+        async nameLater(label, text) {
+            await turn();
+            return label(text);
+        },
+        async probe(count, progress) {
+            await turn();
+            return progress === null ? -1 : Array.from({ length: count }, (_, index) => index + 1).filter((done) => progress(done, count)).length;
+        },
+        async lineup(prefixes) {
+            await turn();
+            return prefixes.map((prefix) => (text) => prefix + text);
+        },
+    });
+    await turn();
+    await turn();
+    check(postOffice.awaited() === "pacing,lineup,<file>,-1,2", "C++ owns the JavaScript functions async JavaScript operations complete with and lends them plain and optional C++ callbacks");
     let inspected = null;
     check(postOffice.inspect((stamp) => {
         inspected = stamp;

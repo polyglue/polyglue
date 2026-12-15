@@ -156,11 +156,11 @@ def swift_module_name(manifest: SourceManifest) -> str:
     return manifest.swift_module or "".join(NAME_WORDS.resolve(part, "PascalCase") for part in manifest.name)
 
 
-def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(), callbacks: dict[str, NativeOperation] | None = None, external: dict[tuple[str, ...], str] | None = None, escaping: bool = False) -> str:
-    # An optional closure always escapes, so a retained one is only marked Sendable.
+def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(), callbacks: dict[str, NativeOperation] | None = None, external: dict[tuple[str, ...], str] | None = None, escaping: bool = False, sendable: bool = False) -> str:
+    # An optional closure always escapes, so one that outlives the call is only marked Sendable: a retained one, one inside a value and one an async operation holds.
     if native_type.optional_payload is not None and native_type.optional_payload.callback:
         closure = swift_closure((callbacks or {})[native_type.optional_payload.interface], call_only, external, callbacks)
-        return f"(@Sendable {closure})?" if "retained" in (native_type.lifetime, native_type.optional_payload.lifetime) or native_type.optional_payload.lifetime == "stored" else f"({closure})?"
+        return f"(@Sendable {closure})?" if "retained" in (native_type.lifetime, native_type.optional_payload.lifetime) or native_type.optional_payload.lifetime == "stored" or escaping else f"({closure})?"
 
     if native_type.optional_payload is not None:
         payload = swift_type(native_type.optional_payload, call_only, callbacks, external)
@@ -169,8 +169,8 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
     # A callback is a closure. A retained one and one passed to an async operation outlive the call that receives them, so only they are escaping and must be Sendable (section 13).
     if native_type.callback:
         closure = swift_closure((callbacks or {})[native_type.interface], call_only, external, callbacks)
-        # A closure inside a value is stored with it, so it is Sendable like the value that holds it.
-        if native_type.lifetime == "stored":
+        # A closure inside a value is stored with it, so it is Sendable like the value that holds it, and so is the result of an async operation, which crosses the task that completes it.
+        if native_type.lifetime == "stored" or sendable:
             return f"@Sendable {closure}"
 
         return f"@escaping @Sendable {closure}" if escaping or native_type.lifetime == "retained" else closure

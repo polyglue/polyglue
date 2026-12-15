@@ -89,6 +89,7 @@ internal object ShelterChecks {
         check(Setup.listened() == "-1,2") { "A Kotlin implementation takes an absent and a present optional C++ callback" }
         check(Setup.walked() == "route,follow,limits,attempt") { "C++ and a Kotlin implementation exchange lap callbacks inside records, lists and results" }
         check(Setup.coursed() == "2,true,false") { "A Kotlin implementation calls C++ callbacks that take and return Kotlin functions" }
+        check(Setup.awaited() == "pacing,lineup,once,-1,2") { "C++ owns the Kotlin lap functions async Kotlin operations complete with and lends them one-shot and optional C++ callbacks" }
         check(Setup.strolled() == "1:12") { "A Kotlin implementation calls the C++ callback of an async operation from its coroutine" }
         // A PolyGlueData is writable only while it is the sole owner of its bytes, so the writes prove the stream released every owner it held for its items.
         KotlinGroomer.streamedPhotos.forEach { it.write(byteArrayOf(1, 2)) }
@@ -405,6 +406,12 @@ internal object ShelterChecks {
         check(clinic.fetchWith { name -> KotlinDog(name) } == "Sir rex") { "C++ names the Kotlin dog a Kotlin callback returns" }
         val laps = mutableListOf<Int>()
         check(clinic.walk(4) { lap -> laps.add(lap) && lap < 3 } == 2 && laps == listOf(1, 2, 3)) { "C++ calls a Kotlin callback from a worker thread until an async walk completes" }
+        val pacing = clinic.pacing(2)
+        check(pacing(1) && !pacing(2)) { "Kotlin owns the lap callback an async C++ operation completes with" }
+        val laterLaps = mutableListOf<Int>()
+        check(clinic.lapLater { lap -> laterLaps.add(lap) } && laterLaps == listOf(1)) { "C++ calls a one-shot Kotlin callback once from a worker thread" }
+        check(clinic.listen(3, null) == -1 && clinic.listen(3) { lap -> lap != 2 } == 2) { "An async C++ operation calls an optional Kotlin callback from a worker thread" }
+        check(clinic.queue(Walk("queued", { lap -> lap < 3 }, null)) && clinic.rewalk(2) && !clinic.rewalk(3)) { "C++ keeps a Kotlin lap function inside a record an async operation passed" }
         val prints = clinic.prints(2).toList()
         check(prints.map { it.caption } == listOf("print 0", "print 1") && prints.map { it.photo.toByteArray().toList() } == listOf(listOf<Byte>(0, 9), listOf<Byte>(1, 9))) { "Kotlin reads DataRef values inside the stream items of a C++ stream" }
         val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"))

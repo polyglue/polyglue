@@ -738,7 +738,7 @@ branded = easel.brand(lambda prefix: lambda title: prefix + title)
 
 ### 🧺 Callbacks in Values
 
-A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+A record, a list, an optional value or a `Result` can hold callbacks, also in async operations. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
 
 📄 **IDL · Describe a Mount That Holds Caption Callbacks**
 
@@ -792,7 +792,7 @@ attempted = easel.attempt("t")
 
 ### 🔁 Callbacks in Async Operations
 
-An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `STALE_HANDLE`. A one-shot callback crosses only synchronous operations.
+An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `STALE_HANDLE`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns.
 
 📄 **IDL · Describe a Sketch That Reports Progress Later**
 
@@ -825,6 +825,29 @@ async def track(self, legs: int, progress: Progress) -> int:
         done += 1
 
     return done
+```
+
+📄 **IDL · Describe a Pace That Arrives Later**
+
+```idl
+interface Gallery +cpp {
+    async pacing(step: int32): Progress;
+}
+```
+
+🐍 **Python · Keep the Progress Callback**
+
+```python
+pacing = await gallery.pacing(2)
+Check.require(pacing(1, 3) and not pacing(2, 3), "The pace stops at the total")
+```
+
+🐍 **Python · Complete With a Progress Callback**
+
+```python
+async def pacing(self, step: int) -> Progress:
+    await asyncio.sleep(0)
+    return lambda done, total: done + step <= total
 ```
 
 ### Inherit an Interface with Async Operations

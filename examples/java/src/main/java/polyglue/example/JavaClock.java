@@ -9,12 +9,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import polyglue.example.ledger.Clock;
+import polyglue.example.ledger.Label;
 import polyglue.example.ledger.Notifier;
 import polyglue.example.ledger.Progress;
 import polyglue.example.ledger.Seat;
 import polyglue.example.ledger.Snapshot;
 import polyglue.support.CancellationToken;
 import polyglue.support.PolyGlueData;
+import polyglue.support.PolyGlueRuntimeError;
+import polyglue.support.PolyGlueStatus;
 
 // The IDL names this clock with @java.implementation, so the first C++ call through the empty Clock slot creates it. It answers later on another thread, so C++ waits for a Java future that another thread completes.
 public final class JavaClock implements Clock {
@@ -74,6 +77,37 @@ public final class JavaClock implements Clock {
         PolyGlueData fresh = last == null ? null : PolyGlueData.copyOf(last.photo().toByteArray());
         FRESH.set(fresh);
         return CompletableFuture.supplyAsync(() -> last == null ? null : new Snapshot(last.label() + " mounted", fresh));
+    }
+
+    // Completes with a Java progress callback that C++ owns.
+    @Override
+    public CompletableFuture<Progress> pacing(int step) {
+        return CompletableFuture.supplyAsync(() -> (done, total) -> done + step <= total);
+    }
+
+    // The one-shot C++ label works once until this operation completes, so the second call reports InvalidState.
+    @Override
+    public CompletableFuture<String> name(Label label, String text) {
+        return CompletableFuture.supplyAsync(() -> {
+            String first = label.invoke(text);
+
+            try {
+                label.invoke(text);
+                return "invoked twice";
+            } catch (PolyGlueRuntimeError failure) {
+                return failure.status() == PolyGlueStatus.InvalidState ? first : "unexpected status";
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<Integer> probe(int steps, Progress progress) {
+        return CompletableFuture.supplyAsync(() -> progress == null ? -1 : (int) java.util.stream.IntStream.rangeClosed(1, steps).filter(done -> progress.invoke(done, steps)).count());
+    }
+
+    @Override
+    public CompletableFuture<List<Label>> lineup(List<String> prefixes) {
+        return CompletableFuture.supplyAsync(() -> prefixes.stream().<Label>map(prefix -> text -> prefix + text).toList());
     }
 
     // Reports each step to the C++ callback from another thread. The callback stays valid until this operation completes.

@@ -570,6 +570,11 @@ class AtelierChecks:
             return done < 3
 
         Check.require(await gallery.sketch(4, stroke) == 2 and strokes == [1, 2, 3], "C++ calls a Python callback from a worker thread until an async sketch completes")
+        pacing = await gallery.pacing(2)
+        Check.require(pacing(1, 3) and not pacing(2, 3), "Python owns the progress callback an async C++ operation completes with")
+        Check.require(await gallery.frame(lambda title: f"<{title}>", "dusk") == "<dusk>", "C++ calls a one-shot Python caption once from a worker thread")
+        Check.require(await gallery.probe(3, None) == -1 and await gallery.probe(3, lambda done, total: done != 2) == 1, "An async C++ operation calls an optional Python callback from a worker thread")
+        Check.require(await gallery.stack(Mount(name="python", caption=lambda title: title + "!", spare=None)) == "a!" and gallery.restack("z") == "z!", "C++ keeps a Python caption inside a mount an async operation passed")
         album = await gallery.album(Proof(photo=PolyGlueData.copy(bytes([4, 5, 6])), caption="noon"))
         Check.require(len(album) == 2 and album[1].caption == "noon copy" and [proof.photo.to_bytes() for proof in album] == [bytes([4, 5, 6]), bytes([5, 6])], "An async C++ operation takes and returns DataRef values inside records and lists")
         shelf = await gallery.rack([Shelf(label="a", tool=PythonPencil(), spare=None), Shelf(label="b", tool=await gallery.lend("Dusk"), spare=PythonPencil())])
@@ -625,6 +630,7 @@ class AtelierChecks:
         ServiceRegistry.set(Courier, PythonCourier())
         Check.require(await asyncio.to_thread(Studio.send, "box") == "box delivered,pencil,ruler,pencil", "C++ awaits Python coroutines, including one that hands over a Python implementation and one that takes a shelf and returns tools")
         Check.require(await asyncio.to_thread(Studio.tracked) == "1:12", "A Python implementation calls the C++ callback of an async operation from its coroutine")
+        Check.require(await asyncio.to_thread(Studio.awaited) == "pacing,lineup,<dawn>,-1,2", "C++ owns the Python callbacks async Python operations complete with and lends them one-shot and optional C++ callbacks")
         Check.require(await asyncio.to_thread(Studio.mounted) == "dusk mounted:89" and [photo.to_bytes() for photo in PythonCourier.mounted] == [bytes([7]), bytes([8, 9])], "An async Python implementation receives DataRef values inside records and lists and returns one inside an optional record")
         # A PolyGlueData is writable only while it is the sole owner of its bytes, so the write proves the glue released the owner the courier transferred inside its result.
         fresh_print = PythonCourier.fresh_print

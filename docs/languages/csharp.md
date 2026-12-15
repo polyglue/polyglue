@@ -623,7 +623,7 @@ var branded = scheduler.Brand(prefix => title => prefix + title);
 
 ### 🧺 Callbacks in Values
 
-A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+A record, a list, an optional value or a `Result` can hold callbacks, also in async operations. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
 
 📄 **IDL · Describe an Envelope That Holds Caption Callbacks**
 
@@ -682,7 +682,7 @@ var attempted = scheduler.Attempt("t");
 
 ### 🔁 Callbacks in Async Operations
 
-An async operation takes delegates too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/csharp](../../examples/csharp).
+An async operation takes delegates too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns. This code comes from [examples/csharp](../../examples/csharp).
 
 📄 **IDL · Describe a Settlement That Reports Progress Later**
 
@@ -716,6 +716,31 @@ public async Task<int> TrackAsync(int legs, Progress progress, CancellationToken
     }
 
     return done;
+}
+```
+
+📄 **IDL · Describe a Pace That Arrives Later**
+
+```idl
+interface Ticker +cpp {
+    async pacing(step: int32): Progress;
+}
+```
+
+🟪 **C# · Keep the Progress Callback**
+
+```csharp
+var pacing = await ticker.PacingAsync(2);
+Expect.True(pacing(1, 3) && !pacing(2, 3), "The pace stops at the total");
+```
+
+🟪 **C# · Complete With a Progress Callback**
+
+```csharp
+public async Task<Progress> PacingAsync(int step, CancellationToken cancellationToken)
+{
+    await Task.Yield();
+    return (done, total) => done + step <= total;
 }
 ```
 

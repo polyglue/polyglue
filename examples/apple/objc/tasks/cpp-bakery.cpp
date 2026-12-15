@@ -182,6 +182,55 @@ int32_t CppBakery::kneaded() {
     return polyglue::ServiceRegistry::get<objc_tasks::Batcher>()->knead(3, [](int32_t index) { return index * 10; }).get();
 }
 
+void CppBakery::pacing(int32_t factor, polyglue::Completion<objc_tasks::Step> completion) {
+    (void)completion.complete(multiplier(factor));
+}
+
+// The transform works once until the operation completes, so a second call from the worker reports InvalidState.
+void CppBakery::name(objc_tasks::Transform transform, std::string text, polyglue::Completion<std::string> completion) {
+    storedWorkers.emplace_back([transform = std::move(transform), text = std::move(text), completion = std::move(completion)]() mutable {
+        auto first = transform(text);
+
+        try {
+            (void)transform(text);
+            (void)completion.complete(std::string("invoked twice"));
+        } catch (const polyglue::RuntimeError& error) {
+            (void)completion.complete(error.status() == polyglue::Status::InvalidState ? std::move(first) : std::string("unexpected status"));
+        }
+    });
+}
+
+void CppBakery::probe(int32_t count, std::optional<objc_tasks::Step> step, polyglue::Completion<int32_t> completion) {
+    if (!step) {
+        (void)completion.complete(int32_t{-1});
+        return;
+    }
+
+    proof(count, std::move(*step), std::move(completion));
+}
+
+void CppBakery::stack(objc_tasks::Tray tray, polyglue::Completion<std::string> completion) {
+    auto loaded = tray.transform("a");
+    std::lock_guard lock(storedLock);
+    storedTray = std::move(tray);
+    (void)completion.complete(std::move(loaded));
+}
+
+std::string CppBakery::restack(std::string text) {
+    return reload(std::move(text));
+}
+
+// Owns the Objective-C blocks async batcher operations complete with, and lends the batcher a one-shot transform and an optional step until each operation completes.
+std::string CppBakery::awaited() {
+    const auto batcher = polyglue::ServiceRegistry::get<objc_tasks::Batcher>();
+    const auto pace = batcher->pacing(3).get();
+    const auto lineup = batcher->lineup({"a", "b"}).get();
+    const auto later = batcher->nameLater([](std::string text) { return "<" + text + ">"; }, "bun").get();
+    const auto probed = std::to_string(batcher->probe(3, std::nullopt).get()) + "," + std::to_string(batcher->probe(3, [](int32_t index) { return index * 2; }).get());
+    const auto lined = lineup.size() == 2 && lineup[0]("x") == "ax" && lineup[1]("x") == "bx";
+    return std::string(pace(2) == 6 ? "pacing" : "no pacing") + "," + (lined ? "lineup" : "no lineup") + "," + later + "," + probed;
+}
+
 std::string CppBakery::inspect(objc_tasks::Inspect inspect) {
     return inspect(std::make_shared<fixture::CppReceipt>("rye"));
 }

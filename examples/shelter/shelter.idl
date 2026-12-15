@@ -268,6 +268,14 @@ interface Clinic +cpp {
     spare(limit: int32): optional<Lap>;
     /// Returns a lap callback for a positive limit and refuses otherwise.
     attempt(limit: int32): Result<Lap, Refusal>;
+    /// Completes with a lap callback that goes on until the limit, which the caller owns.
+    async pacing(limit: int32): Lap;
+    /// Calls a one-shot lap callback once from a worker thread, then again to prove the second call fails.
+    async lapLater(@ownership("one-shot") lap: Lap): bool;
+    /// Counts the laps an optional lap callback accepts from a worker thread, or answers -1 without one.
+    async listen(laps: int32, lap: optional<Lap>): int32;
+    /// Keeps the walk until the walk completes and answers what its lap callback says about the first lap.
+    async queue(walk: Walk): bool;
 }
 
 /// Kotlin implements the groomer. The first call through its empty service slot creates the class named here, so C++ reaches it without any setup.
@@ -300,6 +308,14 @@ interface Groomer +kotlin {
     limits(count: int32): list<Lap>;
     /// Returns a Kotlin lap function for a positive limit and refuses otherwise.
     attempt(limit: int32): Result<Lap, Refusal>;
+    /// Completes with a Kotlin lap function that C++ owns.
+    async pacing(limit: int32): Lap;
+    /// Calls a one-shot C++ lap callback once from a coroutine, then again to prove the second call fails.
+    async lapLater(@ownership("one-shot") lap: Lap): bool;
+    /// Counts the laps an optional C++ lap callback accepts, or answers -1 without one.
+    async listenLater(laps: int32, lap: optional<Lap>): int32;
+    /// Completes with one Kotlin lap function for each limit from one to the count.
+    async lineup(count: int32): list<Lap>;
 }
 
 /// The kennel names a Kotlin class whose constructor fails, so its first call reports the failure with the constructor's message.
@@ -323,4 +339,5 @@ interface Setup +cpp {
     static listened(): string;
     static coursed(): string;
     static walked(): string;
+    static awaited(): string;
 }

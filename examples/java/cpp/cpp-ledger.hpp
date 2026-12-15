@@ -248,8 +248,52 @@ class CppBank final : public Bank::Provider {
         });
     }
 
+    void pacing(std::int32_t step, polyglue::Completion<Progress> completion) override {
+        (void)completion.complete(Progress([step](std::int32_t done, std::int32_t total) { return done + step <= total; }));
+    }
+
+    // The label works once until the operation completes, so a second call from the worker reports InvalidState.
+    void name(Label label, std::string text, polyglue::Completion<std::string> completion) override {
+        workers.emplace_back([label = std::move(label), text = std::move(text), completion = std::move(completion)]() mutable {
+            auto first = label(text);
+
+            try {
+                (void)label(text);
+                (void)completion.complete(std::string("invoked twice"));
+            } catch (const polyglue::RuntimeError& error) {
+                (void)completion.complete(error.status() == polyglue::Status::InvalidState ? std::move(first) : std::string("unexpected status"));
+            }
+        });
+    }
+
+    void probe(std::int32_t steps, std::optional<Progress> progress, polyglue::Completion<std::int32_t> completion) override {
+        if (!progress) {
+            (void)completion.complete(std::int32_t{-1});
+            return;
+        }
+
+        workers.emplace_back([steps, progress = std::move(*progress), completion = std::move(completion)]() mutable {
+            std::int32_t done = 0;
+
+            while (done < steps && progress(done + 1, steps)) {
+                ++done;
+            }
+
+            (void)completion.complete(done);
+        });
+    }
+
+    void stack(Parcel parcel, polyglue::Completion<std::string> completion) override {
+        auto named = parcel.label("a");
+        storedParcel = std::move(parcel);
+        (void)completion.complete(std::move(named));
+    }
+
+    std::string restack(std::string text) override { return storedParcel ? storedParcel->label(text) : ""; }
+
    private:
     static inline std::atomic<std::int32_t> storedOpened{0};
+    std::optional<Parcel> storedParcel;
     std::vector<std::thread> workers;
 };
 

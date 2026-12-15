@@ -143,6 +143,29 @@ interface PostOffice +cpp {
     attempt(prefix: string): Result<Label, Refusal>;
     /// Reads JavaScript labels inside an envelope, a list and a result, and hands a JavaScript sealer an envelope it keeps.
     sealedWith(sealer: Sealer): string;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
+    async pacing(step: int32): Progress;
+    /// Names the text with a one-shot label, then again to prove the second call fails.
+    async name(@ownership("one-shot") label: Label, text: string): string;
+    /// Counts the steps an optional progress callback accepts, or answers -1 without one.
+    async probe(count: int32, progress: optional<Progress>): int32;
+    /// Keeps the envelope that reseal() reads and names a text with its label.
+    async post(envelope: Envelope): string;
+    /// Starts the async operations of a JavaScript waiter with C++ callbacks, and keeps their pending results until awaited() reads them.
+    awaitWith(waiter: Waiter): void;
+    awaited(): string;
+}
+
+/// A waiter is implemented in JavaScript and exchanges callbacks with C++ through async operations.
+interface Waiter +js {
+    /// Completes with a JavaScript progress function that C++ owns.
+    async pacing(step: int32): Progress;
+    /// Names the text with a C++ label between awaits.
+    async nameLater(label: Label, text: string): string;
+    /// Counts the steps an optional C++ progress callback accepts, or answers -1 without one.
+    async probe(count: int32, progress: optional<Progress>): int32;
+    /// Completes with one JavaScript label for each prefix.
+    async lineup(prefixes: list<string>): list<Label>;
 }
 
 /// A sealer is implemented in JavaScript and exchanges labels inside values with C++.

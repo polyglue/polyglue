@@ -2658,7 +2658,7 @@ Add `@ownership("retained")` above a callback parameter when C++ may keep the ca
 
 An `async` operation takes callbacks too, in every language except Dart. It keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread or after an await. Each language guide shows it under Callbacks in Async Operations.
 
-A record, a list, an optional value or a `Result` can hold callbacks too, in synchronous operations on every language and also in async operations in C and C++. Whoever reads the value owns its callbacks and may keep them. Each language guide shows it under Callbacks in Values.
+A record, a list, an optional value or a `Result` can hold callbacks too, also in async operations in every language except Dart. Whoever reads the value owns its callbacks and may keep them. Each language guide shows it under Callbacks in Values.
 
 ## 🧬 Inheritance
 

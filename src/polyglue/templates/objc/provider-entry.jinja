@@ -190,7 +190,7 @@
 
 {% if result.interface %}
                         NSError *lendError = nil;
-                        PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::ObjcInterface<{{ result.interface }}_table>::lend(result, &lendError);
+                        PolyGlueObjcProvider *lent __attribute__((objc_precise_lifetime)) = polyglue::{{ "ObjcCallback" if result.callback else "ObjcInterface" }}<{{ result.interface }}_table>::lend(result, &lendError);
                         ::polyglue::abi::Token owner{};
                         const auto read = lent == nil ? polyglue::ObjcBridge::asyncFailure(lendError) : [lent readOwner:&owner];
                         (void)(read == ::polyglue::Status::Ok ? {{ operation.async_prefix }}_complete(run.completion, owner) : {{ operation.async_prefix }}_fail(run.completion, read));

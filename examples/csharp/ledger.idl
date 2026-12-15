@@ -110,6 +110,16 @@ interface Ticker +cpp {
     async album(attachment: Attachment): list<Attachment>;
     /// Settles a payment on a worker thread and reports each step, so the progress callback works until the settlement completes.
     async settle(steps: int32, progress: Progress): int32;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
+    async pacing(step: int32): Progress;
+    /// Titles a letter with a one-shot caption from a worker thread, then again to prove the second call fails.
+    async title(@ownership("one-shot") caption: Caption, letter: string): string;
+    /// Counts the steps an optional progress callback accepts from a worker thread, or answers -1 without one.
+    async probe(steps: int32, progress: optional<Progress>): int32;
+    /// Keeps the envelope until the call completes and titles a letter with its caption.
+    async stack(envelope: Envelope): string;
+    /// Titles a letter with the caption of the envelope the last stack kept.
+    restack(letter: string): string;
 }
 
 /// A scanned receipt with its shared image.
@@ -262,6 +272,14 @@ interface Exchange +csharp {
     async mount(attachments: list<Attachment>): optional<Attachment>;
     async clippings(count: int32): Stream<Attachment>;
     async track(legs: int32, progress: Progress): int32;
+    /// Completes with a C# progress callback that C++ owns.
+    async pacing(step: int32): Progress;
+    /// Titles a letter with a one-shot C++ caption, then again to prove the second call fails.
+    async title(@ownership("one-shot") caption: Caption, letter: string): string;
+    /// Counts the legs an optional C++ progress callback accepts, or answers -1 without one.
+    async probe(legs: int32, progress: optional<Progress>): int32;
+    /// Completes with one C# caption for each prefix.
+    async lineup(prefixes: list<string>): list<Caption>;
     stampWith(carve: Carve): string;
     /// Returns a caption callback that C++ owns and calls after this operation returned.
     titler(prefix: string): Caption;
@@ -403,6 +421,7 @@ interface Ledger +cpp {
     static mountWith(exchange: Exchange): string;
     static clipWith(exchange: Exchange): string;
     static trackWith(exchange: Exchange): string;
+    static awaitedWith(exchange: Exchange): string;
     static stampedWith(exchange: Exchange): string;
     static titledWith(exchange: Exchange): string;
     static recaptionedWith(exchange: Exchange): string;

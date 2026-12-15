@@ -47,7 +47,7 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-# The targets whose async operations take callbacks, which the start retains until execution ends like the references it passes.
+# The targets whose async operations take and return callbacks, directly, as optional values and inside values. The start retains them until execution ends like the references it passes.
 ASYNC_CALLBACK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
@@ -872,24 +872,17 @@ def lower_interface(
         if tokens > 1:
             raise unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)
 
-        # An async start retains the references its values hold until execution ends, and a completed value holds its own until it is taken. A callback argument is retained the same way, so a scoped one works until execution ends and a retained one as long as the implementation keeps it.
-        if method.asynchronous and target not in ASYNC_CALLBACK_TARGETS and any(argument.type.callback for argument in arguments):
+        # An async start retains the references its values hold until execution ends, and a completed value holds its own until it is taken. A callback is retained the same way, so a scoped one works until execution ends and a retained one as long as its holder keeps it.
+        held = any(item.callback for native_type in (result, *(argument.type for argument in arguments)) for item in NativePlan.nested(native_type))
+
+        if method.asynchronous and held and target not in ASYNC_CALLBACK_TARGETS:
             raise unsupported("Async operations pass interface references without callbacks", method.metadata.span)
 
-        if method.asynchronous and target not in REFERENCE_TARGETS and result.callback:
-            raise unsupported("An async operation returns a callback on the C or C++ target", method.metadata.span)
+        # JavaScript settles an async operation after its dispatch returns, when the one-shot lease the start passes has already ended, and a lease cannot be retained.
+        js_implements = not method.static and (not body.implementations or any(marker.language == "js" for marker in body.implementations))
 
-        if method.asynchronous and target not in REFERENCE_TARGETS and any(argument.type.lifetime == "one-shot" for argument in arguments if argument.type.callback):
-            raise unsupported("A one-shot callback crosses async operations on the C or C++ target", method.metadata.span)
-
-        if method.asynchronous and target not in REFERENCE_TARGETS and any(argument.type.optional_payload is not None and argument.type.optional_payload.callback for argument in arguments):
-            raise unsupported("An optional callback crosses async operations on the C or C++ target", method.metadata.span)
-
-        # Every target reads callbacks inside the values of a synchronous operation, and C and C++ also keep them through async execution.
-        stored = any(item.callback and item.lifetime == "stored" for native_type in (result, *(argument.type for argument in arguments)) for item in NativePlan.nested(native_type))
-
-        if method.asynchronous and stored and target not in REFERENCE_TARGETS:
-            raise unsupported("Callbacks inside values cross async operations on the C or C++ target", method.metadata.span)
+        if method.asynchronous and target == "wasm" and js_implements and any(argument.type.lifetime == "one-shot" for argument in arguments if argument.type.callback):
+            raise unsupported("A one-shot callback crosses only async operations that C or C++ implements on the JavaScript target", method.metadata.span)
 
         # Symbols keep the snake_case C name, and the function table member uses camelCase like every other member.
         c_member = c_method if explicit_name(method.metadata, "c") else camel_from_snake(c_method)

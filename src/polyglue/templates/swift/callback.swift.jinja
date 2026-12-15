@@ -81,7 +81,7 @@ package func polyglue_swift_retained_{{ interface.c_name }}(_ owner: polyglue_to
 }
 
 // Lends a closure that a value holds until the body returns, and native code retains it when it keeps the value.
-package func polyglue_swift_withLent_{{ interface.c_name }}<Output>(_ value: @escaping @Sendable {{ closure }}, _ body: (polyglue_token) throws -> Output) throws -> Output {
+package func polyglue_swift_withLent_{{ interface.c_name }}<Output>(_ value: @escaping {{ closure }}, _ body: (polyglue_token) throws -> Output) throws -> Output {
     let lent = try polyglue_swift_lend_{{ interface.c_name }}(polyglue_swift_{{ interface.c_name }}_Closure(value))
     return try withExtendedLifetime(lent) { try body(lent.borrow()) }
 }

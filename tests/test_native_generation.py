@@ -1633,21 +1633,21 @@ def test_a_value_hands_its_callbacks_to_its_reader_on_every_target(tmp_path, tar
     assert all(snippet in generated for snippet in expected)
 
 
-@pytest.mark.parametrize(
-    ("operation", "message"),
-    [
-        ("async make(): Step;", "An async operation returns a callback"),
-        ('async name(@ownership("one-shot") step: Step): void;', "A one-shot callback crosses async operations"),
-        ("async load(step: optional<Step>): void;", "An optional callback crosses async operations"),
-        ("async steps(): list<Step>;", "Callbacks inside values cross async operations"),
-    ],
-)
-def test_async_operations_hold_every_callback_position_in_c_and_cpp(tmp_path, operation, message):
-    compiler = Compiler.from_file(project(tmp_path, f"callback Step(): void; interface Maker +cpp +kotlin {{ {operation} }}"))
-    compiler.validate("cpp")
+@pytest.mark.parametrize("operation", ["async make(): Step;", 'async name(@ownership("one-shot") step: Step): void;', "async load(step: optional<Step>): void;", "async steps(): list<Step>;"])
+def test_async_operations_hold_every_callback_position_except_on_dart(tmp_path, operation):
+    compiler = Compiler.from_file(project(tmp_path, f"callback Step(): void; interface Maker +cpp {{ {operation} }}"))
 
-    with pytest.raises(SemanticError, match=message):
-        compiler.validate("kotlin")
+    for target in ("cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"):
+        compiler.validate(target)
+
+    with pytest.raises(SemanticError, match="Async operations pass interface references without callbacks"):
+        compiler.validate("dart")
+
+
+# JavaScript settles after its dispatch returns, when the one-shot lease the start passed has ended, so only a C or C++ implementation takes a one-shot callback in an async operation.
+def test_a_javascript_implementation_takes_no_one_shot_callback_in_an_async_operation(tmp_path):
+    with pytest.raises(SemanticError, match="A one-shot callback crosses only async operations that C or C"):
+        Compiler.from_file(project(tmp_path, 'callback Step(): void; interface Maker +js { async name(@ownership("one-shot") step: Step): void; }')).validate("wasm")
 
 
 def test_an_async_start_leases_a_one_shot_callback_until_execution_ends(tmp_path):

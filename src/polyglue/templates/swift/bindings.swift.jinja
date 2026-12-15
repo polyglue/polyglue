@@ -425,7 +425,7 @@ extension ServiceRegistry {
 {# A derived protocol refines Sendable, so a conditional cast to it keeps the Sendable implementation a binding needs. #}
 {{ notes.doc(interface.c_name) }}{{ notes.available(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}public protocol {{ interface.cpp_name }}: {{ interface.ancestors[0].cpp_name if interface.ancestors else "Swift.AnyObject" }}{% if interface.has_async or interface.ancestors %}, Swift.Sendable{% endif %}{% if interface.ancestors %}, PolyGlueInherited{% endif %} {
 {% for op in interface.operations %}
-{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }}: {{ arg.type | swift_type(op.async_contract is not none) }}{% if not loop.last %}, {% endif %}{% endfor %}) {% if op.async_contract %}async {% endif %}throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif +%}
+{{ notes.doc(interface.c_name ~ "." ~ op.c_name, "    ") }}{{ notes.available(interface.c_name ~ "." ~ op.c_name, "    ") }}    func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }}: {{ arg.type | swift_type(op.async_contract is not none) }}{% if not loop.last %}, {% endif %}{% endfor %}) {% if op.async_contract %}async {% endif %}throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type(sendable=op.async_contract is not none) }}{% endif +%}
 {% endfor %}
 }
 

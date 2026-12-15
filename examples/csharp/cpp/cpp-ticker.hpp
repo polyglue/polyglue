@@ -144,6 +144,47 @@ class CppTicker final : public Ticker::Provider {
         // clang-format on
     }
 
+    void pacing(std::int32_t step, polyglue::Completion<Progress> completion) override {
+        (void)completion.complete(Progress([step](std::int32_t done, std::int32_t total) { return done + step <= total; }));
+    }
+
+    // The caption works once until the operation completes, so a second call from the worker reports InvalidState.
+    void title(Caption caption, std::string letter, polyglue::Completion<std::string> completion) override {
+        // clang-format off
+        start([caption = std::move(caption), letter = std::move(letter), completion = std::move(completion)]() mutable {
+            auto first = caption(letter);
+
+            try {
+                (void)caption(letter);
+                (void)completion.complete(std::string("invoked twice"));
+            } catch (const polyglue::RuntimeError& error) {
+                (void)completion.complete(error.status() == polyglue::Status::InvalidState ? std::move(first) : std::string("unexpected status"));
+            }
+        });
+        // clang-format on
+    }
+
+    void probe(std::int32_t steps, std::optional<Progress> progress, polyglue::Completion<std::int32_t> completion) override {
+        if (!progress) {
+            (void)completion.complete(std::int32_t{-1});
+            return;
+        }
+
+        settle(steps, std::move(*progress), std::move(completion));
+    }
+
+    void stack(Envelope envelope, polyglue::Completion<std::string> completion) override {
+        auto titled = envelope.caption("a");
+        const std::scoped_lock lock(storedMutex);
+        storedEnvelope = std::move(envelope);
+        (void)completion.complete(std::move(titled));
+    }
+
+    std::string restack(std::string letter) override {
+        const std::scoped_lock lock(storedMutex);
+        return storedEnvelope ? storedEnvelope->caption(letter) : "";
+    }
+
     void replay(std::int32_t count, polyglue::Completion<Halted> completion) override {
         auto [producer, source] = Halted::create(2);
         // clang-format off
@@ -166,6 +207,7 @@ class CppTicker final : public Ticker::Provider {
     }
 
     std::mutex storedMutex;
+    std::optional<Envelope> storedEnvelope;
     std::vector<std::thread> storedWorkers;
     static inline std::atomic<std::int32_t> storedRunning{0};
 };

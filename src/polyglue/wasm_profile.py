@@ -447,9 +447,14 @@ class WasmProfile:
         if native_type.buffer and not native_type.data_ref:
             return f"borrowData(bridge, {words}, {offset})"
 
-        # An async implementation holds a plain callback until its promise settles, because it may call it after its dispatch returns.
+        # An async implementation holds a plain callback, directly or as an optional value, until its promise settles, because it may call it after its dispatch returns.
         if asynchronous and native_type.callback and native_type.lifetime != "retained":
             return f"polyglueHold{native_type.cpp_name}(polyglueExchange, {words}, {offset})"
+
+        payload = native_type.optional_payload
+
+        if asynchronous and payload is not None and payload.callback and payload.lifetime != "retained":
+            return f"decodeOptional({words}[{offset}], () => polyglueHold{payload.cpp_name}(polyglueExchange, {words}, {offset} + 1))"
 
         return self.decode(native_type, words, offset, references)
 

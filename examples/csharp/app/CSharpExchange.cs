@@ -167,6 +167,42 @@ public sealed class CSharpExchange : Exchange
         return carve("late").Mark();
     }
 
+    // Completes with a C# progress callback that C++ owns.
+    public async Task<Progress> PacingAsync(int step, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        return (done, total) => done + step <= total;
+    }
+
+    // The one-shot C++ caption works once until this operation completes, so the second call reports InvalidState.
+    public async Task<string> TitleAsync(Caption caption, string letter, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        var first = caption(letter);
+
+        try
+        {
+            caption(letter);
+            return "invoked twice";
+        }
+        catch (PolyGlueException failure)
+        {
+            return failure.Status == PolyGlueStatus.InvalidState ? first : "unexpected status";
+        }
+    }
+
+    public async Task<int> ProbeAsync(int legs, Progress? progress, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        return progress is null ? -1 : Enumerable.Range(1, legs).Count(done => progress(done, legs));
+    }
+
+    public async Task<IReadOnlyList<Caption>> LineupAsync(IReadOnlyList<string> prefixes, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        return Captions(prefixes);
+    }
+
     // Reports each leg to the C++ callback on another thread. The callback stays valid until this operation completes.
     public async Task<int> TrackAsync(int legs, Progress progress, CancellationToken cancellationToken)
     {

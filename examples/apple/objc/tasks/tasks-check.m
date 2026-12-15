@@ -364,6 +364,73 @@ int main(void) {
         CHECK([bakery batchedWithResult:&batched error:&error] && batched == 600);
         int32_t kneaded = 0;
         CHECK([bakery kneadedWithResult:&kneaded error:&error] && kneaded == 60);
+        CHECK([[bakery awaitedWithError:&error] isEqualToString:@"pacing,lineup,<bun>,-1,12"]);
+        __block TasksStep paced = nil;
+        await(^(dispatch_semaphore_t done) {
+          [bakery pacing:2
+              completion:^(TasksStep result, NSError *failure) {
+                CHECK(failure == nil);
+                paced = result;
+                dispatch_semaphore_signal(done);
+              }];
+        });
+        int32_t doubled = 0;
+        CHECK(paced != nil && paced(4, &doubled, &error) && doubled == 8);
+        __block NSString *named = nil;
+        await(^(dispatch_semaphore_t done) {
+          [bakery name:^NSString *_Nullable(NSString *text, NSError **failure) {
+            (void)failure;
+            return [NSString stringWithFormat:@"<%@>", text];
+          }
+              text:@"loaf"
+              completion:^(NSString *result, NSError *failure) {
+                CHECK(failure == nil);
+                named = result;
+                dispatch_semaphore_signal(done);
+              }];
+        });
+        CHECK([named isEqualToString:@"<loaf>"]);
+        __block int32_t absent = 0;
+        __block int32_t present = 0;
+        await(^(dispatch_semaphore_t done) {
+          [bakery probe:3
+                   step:nil
+             completion:^(int32_t result, NSError *failure) {
+               CHECK(failure == nil);
+               absent = result;
+               dispatch_semaphore_signal(done);
+             }];
+        });
+        await(^(dispatch_semaphore_t done) {
+          [bakery probe:3
+                   step:^BOOL(int32_t index, int32_t *result, NSError **failure) {
+                     (void)failure;
+                     *result = index;
+                     return YES;
+                   }
+             completion:^(int32_t result, NSError *failure) {
+               CHECK(failure == nil);
+               present = result;
+               dispatch_semaphore_signal(done);
+             }];
+        });
+        CHECK(absent == -1 && present == 6);
+        __block NSString *stacked = nil;
+        TasksTray *tray = [[TasksTray alloc] initWithName:@"objc"
+                                                transform:^NSString *_Nullable(NSString *text, NSError **failure) {
+                                                  (void)failure;
+                                                  return [text stringByAppendingString:@"!"];
+                                                }
+                                                    spare:nil];
+        await(^(dispatch_semaphore_t done) {
+          [bakery stack:tray
+              completion:^(NSString *result, NSError *failure) {
+                CHECK(failure == nil);
+                stacked = result;
+                dispatch_semaphore_signal(done);
+              }];
+        });
+        CHECK([stacked isEqualToString:@"a!"] && [[bakery restack:@"z" error:&error] isEqualToString:@"z!"]);
         __block int32_t proofed = 0;
         __block NSError *proofFailure = nil;
         await(^(dispatch_semaphore_t done) {

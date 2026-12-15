@@ -105,6 +105,16 @@ interface Bank +cpp {
     async album(snapshot: Snapshot): list<Snapshot>;
     /// Counts the steps of a payment on a worker thread and reports each one, so the progress callback works until the count completes.
     async count(steps: int32, progress: Progress): int32;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
+    async pacing(step: int32): Progress;
+    /// Names the text with a one-shot label from a worker thread, then again to prove the second call fails.
+    async name(@ownership("one-shot") label: Label, text: string): string;
+    /// Counts the steps an optional progress callback accepts from a worker thread, or answers -1 without one.
+    async probe(steps: int32, progress: optional<Progress>): int32;
+    /// Keeps the parcel until the call completes and names a text with its label.
+    async stack(parcel: Parcel): string;
+    /// Names a text with the label of the parcel the last stack kept.
+    restack(text: string): string;
 }
 
 /// Java implements the clock. The first call through its empty service slot creates the class named here, so C++ reaches it there without any setup.
@@ -118,6 +128,14 @@ interface Clock +java {
     async assign(seat: Seat): list<Notifier>;
     async mount(snapshots: list<Snapshot>): optional<Snapshot>;
     async pace(steps: int32, progress: Progress): int32;
+    /// Completes with a Java progress callback that C++ owns.
+    async pacing(step: int32): Progress;
+    /// Names the text with a one-shot C++ label, then again to prove the second call fails.
+    async name(@ownership("one-shot") label: Label, text: string): string;
+    /// Counts the steps an optional C++ progress callback accepts, or answers -1 without one.
+    async probe(steps: int32, progress: optional<Progress>): int32;
+    /// Completes with one Java label for each prefix.
+    async lineup(prefixes: list<string>): list<Label>;
 }
 
 /// The vault names a Java class whose constructor fails, so its first call reports the failure with the constructor's message.
@@ -164,6 +182,7 @@ interface Checks +cpp {
     static ticked(): int64;
     static developed(): string;
     static paced(): string;
+    static awaited(): string;
     static verifyAssign(): int32;
     static mounted(): string;
     static verifyNotifier(notifier: Notifier): int32;

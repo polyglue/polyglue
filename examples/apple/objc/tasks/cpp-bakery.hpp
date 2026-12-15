@@ -53,6 +53,12 @@ class CppBakery final : public objc_tasks::Bakery::Provider {
     int64_t batched() override;
     void proof(int32_t count, objc_tasks::Step step, polyglue::Completion<int32_t> completion) override;
     int32_t kneaded() override;
+    void pacing(int32_t factor, polyglue::Completion<objc_tasks::Step> completion) override;
+    void name(objc_tasks::Transform transform, std::string text, polyglue::Completion<std::string> completion) override;
+    void probe(int32_t count, std::optional<objc_tasks::Step> step, polyglue::Completion<int32_t> completion) override;
+    void stack(objc_tasks::Tray tray, polyglue::Completion<std::string> completion) override;
+    std::string restack(std::string text) override;
+    std::string awaited() override;
     std::string inspect(objc_tasks::Inspect inspect) override;
     std::string issued(objc_tasks::Issue issue) override;
     std::string labelWith(std::shared_ptr<objc_tasks::Taster> taster) override;

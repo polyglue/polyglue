@@ -731,7 +731,7 @@ let branded = try downloader.brand { prefix in { value in prefix + value } }
 
 #### 🧺 Callbacks in Values
 
-A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+A record, a list, an optional value or a `Result` can hold callbacks, also in async operations. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
 
 📄 **IDL · Describe a Parcel That Holds Label Callbacks**
 
@@ -786,7 +786,7 @@ let attempted = try downloader.attempt(prefix: "t")
 
 #### 🔁 Callbacks in Async Operations
 
-An async operation takes callbacks too, as `@escaping @Sendable` closures, because the operation runs after the call that starts it returns. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `.staleHandle`. A one-shot callback crosses only synchronous operations.
+An async operation takes callbacks too, as `@escaping @Sendable` closures, because the operation runs after the call that starts it returns. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `.staleHandle`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns.
 
 📄 **IDL · Describe a Count That Reports Progress Later**
 
@@ -819,6 +819,30 @@ func push(steps: Int64, progress: @escaping @Sendable (Int64, Int64) throws -> B
     }
 
     return done
+}
+```
+
+📄 **IDL · Describe a Pace That Arrives Later**
+
+```idl
+interface Counter +cpp {
+    async pacing(step: int64): Progress;
+}
+```
+
+🍎 **Swift · Keep the Progress Closure**
+
+```swift
+let pacing = try await counter.pacing(step: 2)
+let paced = try pacing(1, 3) && !pacing(2, 3)
+```
+
+🍎 **Swift · Complete With a Progress Closure**
+
+```swift
+func pacing(step: Int64) async throws -> @Sendable (Int64, Int64) throws -> Bool {
+    await Task.yield()
+    return { done, total in done + step <= total }
 }
 ```
 

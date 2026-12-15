@@ -1062,7 +1062,7 @@ const branded = postOffice.brand((prefix) => (text) => prefix + text);
 
 #### 🧺 Callbacks in Values
 
-A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+A record, a list, an optional value or a `Result` can hold callbacks, also in async operations. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
 
 📄 **IDL · Describe an Envelope That Holds Label Callbacks**
 
@@ -1111,7 +1111,7 @@ const attempted = postOffice.attempt("t");
 
 #### 🔁 Callbacks in Async Operations
 
-An async operation takes callbacks too. The operation keeps a plain callback until its promise settles, so C++ may call your function after the call that started the operation returned, and your async implementation may call a C++ callback between awaits. A call after the operation settles fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).
+An async operation takes callbacks too. The operation keeps a plain callback until its promise settles, so C++ may call your function after the call that started the operation returned, and your async implementation may call a C++ callback between awaits. A call after the operation settles fails with `PolyGlueStatus.StaleHandle`. An async operation also takes optional callbacks and completes with a callback that the caller owns. A one-shot callback works once until a C++ operation completes, and a JavaScript implementation of an async operation takes no one-shot callback, because the lease ends when its dispatch returns. This code comes from [examples/wasm/tasks](../../examples/wasm/tasks).
 
 📄 **IDL · Describe a Tally That Reports Progress Later**
 
@@ -1144,6 +1144,32 @@ const tracer = {
         }
 
         return done;
+    },
+};
+```
+
+📄 **IDL · Describe a Pace That Arrives Later**
+
+```idl
+interface PostOffice +cpp {
+    async pacing(step: int32): Progress;
+}
+```
+
+🟨 **TypeScript · Keep the Progress Function**
+
+```ts
+const pacing = await postOffice.pacing(2);
+const paced = pacing(1, 3) && !pacing(2, 3);
+```
+
+🟨 **TypeScript · Complete With a Progress Function**
+
+```ts
+const waiter = {
+    async pacing(step: number) {
+        await turn();
+        return (done: number, total: number) => done + step <= total;
     },
 };
 ```

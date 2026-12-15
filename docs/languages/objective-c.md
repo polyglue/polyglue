@@ -1124,7 +1124,7 @@ NSString *branded = [bakery brand:brand error:&error];
 
 #### 🧺 Callbacks in Values
 
-A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+A record, a list, an optional value or a `Result` can hold callbacks, also in async operations. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
 
 📄 **IDL · Describe a Tray That Holds Transform Callbacks**
 
@@ -1178,7 +1178,7 @@ TasksTransformSpoilResult *attempted = [bakery attempt:@"t" error:&error];
 
 #### 🔁 Callbacks in Async Operations
 
-An async operation takes blocks too. The operation keeps a plain block until the implementation finishes the operation, so the implementation may call it from another queue meanwhile, and a call after that fails with `PolyGlueStatusStaleHandle`. A one-shot callback crosses only synchronous operations.
+An async operation takes blocks too. The operation keeps a plain block until the implementation finishes the operation, so the implementation may call it from another queue meanwhile, and a call after that fails with `PolyGlueStatusStaleHandle`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns.
 
 📄 **IDL · Describe a Proof That Reports Each Step**
 
@@ -1227,6 +1227,40 @@ interface Batcher +objc {
       }
 
       completion(total, nil);
+    });
+}
+```
+
+📄 **IDL · Describe a Pace That Arrives Later**
+
+```idl
+interface Batcher +objc {
+    async pacing(factor: int32): Step;
+}
+```
+
+🅾️ **Objective-C · Keep the Step Block**
+
+```objc
+[bakery pacing:2
+    completion:^(TasksStep result, NSError *failure) {
+      paced = result;
+      dispatch_semaphore_signal(done);
+    }];
+```
+
+🅾️ **Objective-C · Complete With a Step Block**
+
+```objc
+- (void)pacing:(int32_t)arg1 completion:(void (^)(TasksStep _Nullable, NSError *_Nullable))completion {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+      completion(
+          ^BOOL(int32_t index, int32_t *result, NSError **failure) {
+            (void)failure;
+            *result = index * arg1;
+            return YES;
+          },
+          nil);
     });
 }
 ```

@@ -189,6 +189,7 @@ public static class Program
         Expect.True(await Task.Run(() => Ledger.StaffWith(own, new CounterTeller())) == "Olá, Ana,Olá, Ana", "C++ awaits a C# async operation that takes a booth and returns tellers");
         Expect.True(Ledger.StampedWith(own) == "late!", "A C# implementation reads the stamp a C++ function returns");
         Expect.True(Ledger.TitledWith(own) == "No. 1,No. 2", "C++ calls the caption a C# implementation returns after the call");
+        Expect.True(await Task.Run(() => Ledger.AwaitedWith(own)) == "pacing,lineup,<memo>,-1,2", "C++ owns the C# callbacks async C# operations complete with and lends them one-shot and optional C++ callbacks");
         Expect.True(Ledger.SealedWith(own) == "cxy?axbxtxw!z!-", "C++ and a C# implementation exchange captions inside records, lists and results");
         Expect.True(Ledger.SurveyedWith(own) == "2,<x", "A C# implementation calls C++ callbacks that take and return C# delegates");
         Expect.True(Ledger.RecaptionedWith(own) == "a,[b]", "A C# implementation takes an absent and a present optional C++ caption");
@@ -442,6 +443,11 @@ public static class Program
         Expect.True(replayed.SequenceEqual([0, 1, 2]), "An async operation returns a stream");
         var steps = new System.Collections.Concurrent.ConcurrentQueue<int>();
         Expect.True(await ticker.SettleAsync(4, (done, total) => { steps.Enqueue(done); return done < 3; }) == 2 && steps.SequenceEqual([1, 2, 3]), "C++ calls a C# callback from a worker thread until an async settlement completes");
+        var pacing = await ticker.PacingAsync(2);
+        Expect.True(pacing(1, 3) && !pacing(2, 3), "C# owns the progress callback an async C++ operation completes with");
+        Expect.True(await ticker.TitleAsync(letter => $"<{letter}>", "note") == "<note>", "C++ calls a one-shot C# caption once from a worker thread");
+        Expect.True(await ticker.ProbeAsync(3, null) == -1 && await ticker.ProbeAsync(3, (done, total) => done != 2) == 1, "An async C++ operation calls an optional C# callback from a worker thread");
+        Expect.True(await ticker.StackAsync(new Envelope("csharp", letter => letter + "!", null)) == "a!" && ticker.Restack("z") == "z!", "C++ keeps a C# caption inside an envelope an async operation passed");
         var mounted = await ticker.AlbumAsync(new Attachment("noon", PolyGlueData.Copy([4, 5, 6])));
         Expect.True(mounted.Count == 2 && mounted[1].Title == "noon copy" && mounted[0].Image.ToArray().SequenceEqual((byte[])[4, 5, 6]) && mounted[1].Image.ToArray().SequenceEqual((byte[])[5, 6]), "An async C++ operation takes and returns DataRef values inside records and lists");
         var booth = await ticker.SeatAsync([new Booth(new CounterTeller(), 1), new Booth(new CounterTeller(), 2)]);

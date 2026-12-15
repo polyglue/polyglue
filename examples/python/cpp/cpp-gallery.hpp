@@ -43,6 +43,49 @@ class CppGallery final : public Gallery::Provider {
         });
     }
 
+    void pacing(std::int32_t step, polyglue::Completion<Progress> completion) override {
+        (void)completion.complete(Progress([step](std::int32_t done, std::int32_t total) { return done + step <= total; }));
+    }
+
+    // The caption works once until the operation completes, so a second call from the worker reports InvalidState.
+    void frame(Caption caption, std::string title, polyglue::Completion<std::string> completion) override {
+        workers.emplace_back([caption = std::move(caption), title = std::move(title), completion = std::move(completion)]() mutable {
+            auto first = caption(title);
+
+            try {
+                (void)caption(title);
+                (void)completion.complete(std::string("invoked twice"));
+            } catch (const polyglue::RuntimeError& error) {
+                (void)completion.complete(error.status() == polyglue::Status::InvalidState ? std::move(first) : std::string("unexpected status"));
+            }
+        });
+    }
+
+    void probe(std::int32_t strokes, std::optional<Progress> progress, polyglue::Completion<std::int32_t> completion) override {
+        if (!progress) {
+            (void)completion.complete(std::int32_t{-1});
+            return;
+        }
+
+        workers.emplace_back([strokes, progress = std::move(*progress), completion = std::move(completion)]() mutable {
+            std::int32_t done = 0;
+
+            while (done < strokes && progress(done + 1, strokes)) {
+                ++done;
+            }
+
+            (void)completion.complete(done);
+        });
+    }
+
+    void stack(Mount mount, polyglue::Completion<std::string> completion) override {
+        auto framed = mount.caption("a");
+        storedMount = std::move(mount);
+        (void)completion.complete(std::move(framed));
+    }
+
+    std::string restack(std::string title) override { return storedMount ? storedMount->caption(title) : ""; }
+
     void price(std::string title, polyglue::Completion<std::int64_t> completion) override {
         (void)completion.complete(static_cast<std::int64_t>(title.size()) * 100);
     }
@@ -116,6 +159,7 @@ class CppGallery final : public Gallery::Provider {
     std::mutex storedMutex;
     std::optional<polyglue::CancellationToken> storedToken;
     std::optional<polyglue::Completion<std::string>> storedHeld;
+    std::optional<Mount> storedMount;
     std::vector<std::thread> workers;
 };
 

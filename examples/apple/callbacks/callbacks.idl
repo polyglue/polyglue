@@ -73,6 +73,16 @@ interface Downloader +cpp {
 interface Counter +cpp {
     static create(): Counter;
     async count(steps: int64, progress: Progress): int64;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
+    async pacing(step: int64): Progress;
+    /// Names the text with a one-shot label from a worker thread, then again to prove the second call fails.
+    async name(@ownership("one-shot") label: Label, text: string): string;
+    /// Counts the steps an optional progress callback accepts from a worker thread, or answers -1 without one.
+    async probe(steps: int64, progress: optional<Progress>): int64;
+    /// Keeps the parcel until the call completes and names a text with its label.
+    async stack(parcel: Parcel): string;
+    /// Names a text with the label of the parcel the last stack kept.
+    restack(text: string): string;
 }
 
 /// Implemented in Swift and called from C++ with C++ lambdas.
@@ -82,6 +92,14 @@ interface Uploader +swift {
     fire(done: int64): bool;
     name(@ownership("one-shot") label: Label, text: string): string;
     async push(steps: int64, progress: Progress): int64;
+    /// Completes with a Swift progress closure that C++ owns.
+    async pacing(step: int64): Progress;
+    /// Names the text with a one-shot C++ label, then again to prove the second call fails.
+    async nameLater(@ownership("one-shot") label: Label, text: string): string;
+    /// Counts the steps an optional C++ progress callback accepts, or answers -1 without one.
+    async probe(steps: int64, progress: optional<Progress>): int64;
+    /// Completes with one Swift label for each prefix.
+    async lineup(prefixes: list<string>): list<Label>;
     settle(total: int64, issue: Issue): int64;
     /// Returns a label callback that C++ owns and calls after this operation returned.
     tagger(prefix: string): Label;

@@ -628,7 +628,7 @@ String branded = packer.brand(prefix -> text -> prefix + text);
 
 ### 🧺 Callbacks in Values
 
-A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+A record, a list, an optional value or a `Result` can hold callbacks, also in async operations. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
 
 📄 **IDL · Describe a Parcel That Holds Label Callbacks**
 
@@ -687,7 +687,7 @@ PolyGlueResult<Label, Decline> attempted = packer.attempt("t");
 
 ### 🔁 Callbacks in Async Operations
 
-An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations.
+An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns.
 
 📄 **IDL · Describe a Count That Reports Progress Later**
 
@@ -723,6 +723,30 @@ public CompletableFuture<Integer> pace(int steps, Progress progress) {
 
         return done;
     });
+}
+```
+
+📄 **IDL · Describe a Pace That Arrives Later**
+
+```idl
+interface Bank +cpp {
+    async pacing(step: int32): Progress;
+}
+```
+
+☕ **Java · Keep the Progress Callback**
+
+```java
+Progress pacing = bank.pacing(2).get(5, TimeUnit.SECONDS);
+check(pacing.invoke(1, 3) && !pacing.invoke(2, 3), "The pace stops at the total");
+```
+
+☕ **Java · Complete With a Progress Callback**
+
+```java
+@Override
+public CompletableFuture<Progress> pacing(int step) {
+    return CompletableFuture.supplyAsync(() -> (done, total) -> done + step <= total);
 }
 ```
 

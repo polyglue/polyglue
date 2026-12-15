@@ -87,6 +87,14 @@ interface Oven +objc {
 interface Batcher +objc {
     async batches(count: int32): Stream<int64>;
     async knead(count: int32, step: Step): int32;
+    /// Completes with an Objective-C step block that C++ owns.
+    async pacing(factor: int32): Step;
+    /// Applies a one-shot C++ transform to the text, then again to prove the second call fails.
+    async nameLater(@ownership("one-shot") transform: Transform, text: string): string;
+    /// Sums an optional C++ step over a count, or answers -1 without one.
+    async probe(count: int32, step: optional<Step>): int32;
+    /// Completes with one Objective-C transform for each prefix.
+    async lineup(prefixes: list<string>): list<Transform>;
 }
 
 /// C++ implements the bakery that Objective-C calls with completion blocks, callback blocks and streams. Objective-C reaches the one shared bakery object with shared().
@@ -123,6 +131,18 @@ interface Bakery +cpp {
     /// Proofs on a worker thread and adds what the step block answers for each index, so the block works until the proof completes.
     async proof(count: int32, step: Step): int32;
     kneaded(): int32;
+    /// Completes with a step callback that multiplies by a factor, which the caller owns.
+    async pacing(factor: int32): Step;
+    /// Applies a one-shot transform to the text from a worker thread, then again to prove the second call fails.
+    async name(@ownership("one-shot") transform: Transform, text: string): string;
+    /// Sums an optional step callback over a count from a worker thread, or answers -1 without one.
+    async probe(count: int32, step: optional<Step>): int32;
+    /// Keeps the tray until the call completes and applies its transform to a text.
+    async stack(tray: Tray): string;
+    /// Applies the transform of the tray the last stack kept.
+    restack(text: string): string;
+    /// Awaits Objective-C step blocks and transforms from the batcher, and lends it a one-shot transform and an optional step.
+    awaited(): string;
     /// Hands a C++ receipt to the inspect block.
     inspect(inspect: Inspect): string;
     /// Asks the issue block for a receipt and reads its label.

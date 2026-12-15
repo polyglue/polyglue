@@ -1203,7 +1203,7 @@ final rang = journal.tower((limit) => (ring) => ring < limit);
 
 #### 🧺 Callbacks in Values
 
-A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation, because Dart async operations take no callbacks yet. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
 
 📄 **IDL · Describe a Peal That Holds Bell Callbacks**
 

@@ -1,5 +1,5 @@
 {% set receiver = op not in interface.statics %}
-    {{ "public static " if not receiver else "package " if proxy else "public " }}func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type(true) }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+    {{ "public static " if not receiver else "package " if proxy else "public " }}func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type(true) }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type(sendable=True) }}{% endif %} {
 {% set start = (op.async_prefix ~ "_observing(context, owner, cancellation.token") if receiver else (op.function ~ "_observing(cancellation.token") %}
 {% if receiver %}
         let owner = provider.borrow()
@@ -33,11 +33,11 @@
                 let status = {{ op.async_prefix }}_take(operation, &details)
                 try PolyGlueSupport.AsyncNotification.check(status, details: details)
 {% else %}
-                var output: {{ op.result | swift_type }}?
+                var output: {{ "(" ~ op.result | swift_type(sendable=True) ~ ")" if op.result.callback else op.result | swift_type }}?
                 var details: Swift.OpaquePointer?
                 let status = Swift.withUnsafeMutablePointer(to: &output) { output in
                     polyglue_private_{{ op.async_prefix }}_deliver(operation, { cookie, _, value in
-                        PolyGlueSupport.AsyncNotification.materialize(cookie) { {{ from_c(op.result, "value", retained=op.result.interface or op.result.data_ref) }} }
+                        PolyGlueSupport.AsyncNotification.materialize(cookie) { {% if op.result.callback %}try polyglue_swift_retained_{{ op.result.interface }}(value){% else %}{{ from_c(op.result, "value", retained=op.result.interface or op.result.data_ref) }}{% endif %} }
                     }, output, &details)
                 }
                 try PolyGlueSupport.AsyncNotification.check(status, details: details)

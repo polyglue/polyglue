@@ -442,7 +442,7 @@ class Compiler:
             environment.globals.update(call_only=call_only, descendants=swift_descendants(plan), swift_inherited=swift_inherited)
             callbacks = swift_callbacks(plan)
             environment.globals["swift_closure"] = lambda invoke: swift_closure(invoke, call_only, external, callbacks)
-            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_label=swift_label, swift_argument=swift_argument, swift_type=lambda native_type, escaping=False: swift_type(native_type, call_only, callbacks, external, escaping))
+            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_label=swift_label, swift_argument=swift_argument, swift_type=lambda native_type, escaping=False, sendable=False: swift_type(native_type, call_only, callbacks, external, escaping, sendable))
             throwing_types = swift_throwing_types(plan).union(*(swift_throwing_types(dependency.plan) for dependency in dependencies))
             error_enums = {result.result_arguments[1].c_name for result in plan.results}
             arena_values = swift_arena_values(plan)

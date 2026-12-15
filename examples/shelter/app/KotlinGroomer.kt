@@ -24,6 +24,8 @@ import polyglue.example.shelter.Walk
 import polyglue.support.CancellationToken
 import polyglue.support.PolyGlueData
 import polyglue.support.PolyGlueResult
+import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 // The IDL names this groomer with @kotlin.implementation, so the first C++ call through the empty Groomer slot creates it. It is its own coroutine scope, so its async operations run on the default dispatcher.
 internal class KotlinGroomer : Groomer, CoroutineScope {
@@ -71,6 +73,35 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
 
     // Returns a lap callback that C++ owns after this call.
     override fun pacer(limit: Int): Lap = { lap -> lap < limit }
+
+    // Completes with a Kotlin lap function that C++ owns.
+    override suspend fun pacing(limit: Int): Lap {
+        delay(1)
+        return pacer(limit)
+    }
+
+    // The one-shot C++ lap works once until this operation completes, so the second call reports InvalidState.
+    override suspend fun lapLater(lap: Lap): Boolean {
+        delay(1)
+        val first = lap(1)
+
+        return try {
+            lap(2)
+            false
+        } catch (failure: PolyGlueRuntimeError) {
+            first && failure.status == PolyGlueStatus.InvalidState
+        }
+    }
+
+    override suspend fun listenLater(laps: Int, lap: Lap?): Int {
+        delay(1)
+        return listen(laps, lap)
+    }
+
+    override suspend fun lineup(count: Int): List<Lap> {
+        delay(1)
+        return limits(count)
+    }
 
     // Reports each lap to the C++ callback, which stays valid until this operation completes.
     override suspend fun stroll(laps: Int, lap: Lap): Int {

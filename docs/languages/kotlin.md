@@ -825,7 +825,7 @@ val answers = clinic.coach { limit -> { lap -> lap < limit } }
 
 #### 🧺 Callbacks in Values
 
-A record, a list, an optional value or a `Result` can hold callbacks when it crosses a synchronous operation. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
+A record, a list, an optional value or a `Result` can hold callbacks, also in async operations. Whoever reads such a value owns its callbacks, so it may keep them and call them later. A record that holds a callback compares its callbacks by identity.
 
 📄 **IDL · Describe a Walk That Holds Lap Callbacks**
 
@@ -876,7 +876,7 @@ val attempted = clinic.attempt(2)
 
 #### 🔁 Callbacks in Async Operations
 
-An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback crosses only synchronous operations. This code comes from [examples/shelter](../../examples/shelter).
+An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread meanwhile, and a call after that fails with `PolyGlueStatus.StaleHandle`. A one-shot callback works once until the operation completes. An async operation also takes optional callbacks and completes with a callback that the caller owns. This code comes from [examples/shelter](../../examples/shelter).
 
 📄 **IDL · Describe a Walk That Reports Each Lap**
 
@@ -910,6 +910,30 @@ override suspend fun stroll(laps: Int, lap: Lap): Int {
     }
 
     return walked
+}
+```
+
+📄 **IDL · Describe a Pace That Arrives Later**
+
+```idl
+interface Clinic +cpp {
+    async pacing(limit: int32): Lap;
+}
+```
+
+🤖 **Kotlin · Keep the Lap Function**
+
+```kotlin
+val pacing = clinic.pacing(2)
+check(pacing(1) && !pacing(2))
+```
+
+🤖 **Kotlin · Complete With a Lap Function**
+
+```kotlin
+override suspend fun pacing(limit: Int): Lap {
+    delay(1)
+    return pacer(limit)
 }
 ```
 

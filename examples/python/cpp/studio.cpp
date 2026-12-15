@@ -481,6 +481,17 @@ std::string atelier::Studio::tracked() {
     return std::to_string(done) + ":" + legs;
 }
 
+// C++ awaits Python progress callbacks and captions, alone and in a list, and lends the Python courier a one-shot caption and an optional progress callback until each operation completes.
+std::string atelier::Studio::awaited() {
+    const auto courier = polyglue::ServiceRegistry::get<Courier>();
+    const auto pace = courier->pacing(2).get();
+    const auto lineup = courier->lineup({"a", "b"}).get();
+    const auto framed = courier->frame([](std::string title) { return "<" + title + ">"; }, "dawn").get();
+    const auto probed = std::to_string(courier->probe(4, std::nullopt).get()) + "," + std::to_string(courier->probe(4, [](std::int32_t done, std::int32_t) { return done % 2 == 1; }).get());
+    const auto lined = lineup.size() == 2 && lineup[0]("x") == "ax" && lineup[1]("x") == "bx";
+    return std::string(pace(1, 3) && !pace(2, 3) ? "pacing" : "no pacing") + "," + (lined ? "lineup" : "no lineup") + "," + framed + "," + probed;
+}
+
 // Hands the Python courier proofs that hold shared photos and names the caption and bytes of the proof it mounts, so DataRef values cross inside async values both ways.
 std::string atelier::Studio::mounted() {
     const std::vector<std::uint8_t> dawn{7};

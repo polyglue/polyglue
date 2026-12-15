@@ -89,6 +89,14 @@ interface Courier +python {
     async mount(proofs: list<Proof>): optional<Proof>;
     /// Reports each leg of a delivery to a progress callback that works until the delivery completes.
     async track(legs: int32, progress: Progress): int32;
+    /// Completes with a Python progress callback that C++ owns.
+    async pacing(step: int32): Progress;
+    /// Frames the title with a one-shot C++ caption, then again to prove the second call fails.
+    async frame(@ownership("one-shot") caption: Caption, title: string): string;
+    /// Counts the legs an optional C++ progress callback accepts, or answers -1 without one.
+    async probe(legs: int32, progress: optional<Progress>): int32;
+    /// Completes with one Python caption for each prefix.
+    async lineup(prefixes: list<string>): list<Caption>;
 }
 
 /// A potter implemented in Python, whose async generators C++ reads as streams while they run on the event loop the potter was set on.
@@ -419,6 +427,16 @@ interface Gallery +cpp {
     async album(proof: Proof): list<Proof>;
     /// Sketches on a worker thread and reports each stroke, so the progress callback works until the sketch completes.
     async sketch(strokes: int32, progress: Progress): int32;
+    /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
+    async pacing(step: int32): Progress;
+    /// Frames the title with a one-shot caption from a worker thread, then again to prove the second call fails.
+    async frame(@ownership("one-shot") caption: Caption, title: string): string;
+    /// Counts the strokes an optional progress callback accepts from a worker thread, or answers -1 without one.
+    async probe(strokes: int32, progress: optional<Progress>): int32;
+    /// Keeps the mount until the call completes and frames a title with its caption.
+    async stack(mount: Mount): string;
+    /// Frames a title with the caption of the mount the last stack kept.
+    restack(title: string): string;
 }
 
 /// A rail of hooks that also hangs a frame, inheriting the framing module's hanger.
@@ -469,6 +487,7 @@ interface Studio +cpp {
     static surveyed(): string;
     static captioned(): string;
     static tracked(): string;
+    static awaited(): string;
     static throwPots(): string;
     static dropPot(): int32;
     static sample(): int64;

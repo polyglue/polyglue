@@ -251,6 +251,16 @@ std::string app::ledger::Ledger::trackWith(std::shared_ptr<Exchange> exchange) {
     return std::to_string(done) + ":" + legs;
 }
 
+// C++ awaits C# progress callbacks and captions, alone and in a list, and lends a C# exchange a one-shot caption and an optional progress callback until each operation completes.
+std::string app::ledger::Ledger::awaitedWith(std::shared_ptr<Exchange> exchange) {
+    const auto pace = exchange->pacing(2).get();
+    const auto lineup = exchange->lineup({"a", "b"}).get();
+    const auto titled = exchange->title([](std::string letter) { return "<" + letter + ">"; }, "memo").get();
+    const auto probed = std::to_string(exchange->probe(4, std::nullopt).get()) + "," + std::to_string(exchange->probe(4, [](std::int32_t done, std::int32_t) { return done % 2 == 1; }).get());
+    const auto lined = lineup.size() == 2 && lineup[0]("x") == "ax" && lineup[1]("x") == "bx";
+    return std::string(pace(1, 3) && !pace(2, 3) ? "pacing" : "no pacing") + "," + (lined ? "lineup" : "no lineup") + "," + titled + "," + probed;
+}
+
 // Reads the attachments a C# exchange streams and names their titles and bytes, so DataRef values cross inside stream items from C#.
 std::string app::ledger::Ledger::clipWith(std::shared_ptr<Exchange> exchange) {
     auto clippings = exchange->clippings(2).get().subscribe();

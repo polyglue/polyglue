@@ -110,6 +110,17 @@ class UploaderChecks {
             return "async progress stopped at " + std::to_string(pushed);
         }
 
+        // C++ owns the Swift closures async Swift operations complete with and lends them a one-shot and an optional C++ callback until each operation completes.
+        const auto pace = uploader->pacing(2).get();
+        const auto lineup = uploader->lineup({"a", "b"}).get();
+        const auto later = uploader->nameLater([](std::string value) { return "<" + value + ">"; }, "file").get();
+        const auto probed = std::to_string(uploader->probe(4, std::nullopt).get()) + "," + std::to_string(uploader->probe(4, [](int64_t done, int64_t) { return done % 2 == 1; }).get());
+        const auto awaited = std::string(pace(1, 3) && !pace(2, 3) ? "pacing" : "no pacing") + "," + (lineup.size() == 2 && lineup[0]("x") == "ax" && lineup[1]("x") == "bx" ? "lineup" : "no lineup") + "," + later + "," + probed;
+
+        if (awaited != "pacing,lineup,<file>,-1,2") {
+            return "async callbacks gave " + awaited;
+        }
+
         return "ok";
     }
 };

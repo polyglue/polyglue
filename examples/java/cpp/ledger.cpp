@@ -242,6 +242,17 @@ std::string app::ledger::Checks::paced() {
     return std::to_string(done) + ":" + steps;
 }
 
+// C++ awaits Java progress callbacks and labels, alone and in a list, and lends the Java clock a one-shot label and an optional progress callback until each operation completes.
+std::string app::ledger::Checks::awaited() {
+    const auto clock = polyglue::ServiceRegistry::get<Clock>();
+    const auto pace = clock->pacing(2).get();
+    const auto lineup = clock->lineup({"a", "b"}).get();
+    const auto named = clock->name([](std::string value) { return "<" + value + ">"; }, "file").get();
+    const auto probed = std::to_string(clock->probe(4, std::nullopt).get()) + "," + std::to_string(clock->probe(4, [](std::int32_t done, std::int32_t) { return done % 2 == 1; }).get());
+    const auto lined = lineup.size() == 2 && lineup[0]("x") == "ax" && lineup[1]("x") == "bx";
+    return std::string(pace(1, 3) && !pace(2, 3) ? "pacing" : "no pacing") + "," + (lined ? "lineup" : "no lineup") + "," + named + "," + probed;
+}
+
 // Hands the Java clock a shared photo to develop, awaits the shared photo it returns and reads it.
 std::string app::ledger::Checks::developed() {
     const std::vector<std::uint8_t> photo{5, 6};

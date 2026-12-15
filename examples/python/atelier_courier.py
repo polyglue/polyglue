@@ -1,7 +1,7 @@
 import asyncio
 from typing import ClassVar
 
-from atelier.api import Courier, Progress, Proof, Shelf, Tool
+from atelier.api import Caption, Courier, Progress, Proof, Shelf, Tool
 from atelier_pencil import PythonPencil
 from polyglue_support.cancellation_token import CancellationToken
 from polyglue_support.data import PolyGlueData
@@ -38,6 +38,30 @@ class PythonCourier(Courier):
     async def stock(self, shelf: Shelf) -> list[Tool]:
         await asyncio.sleep(0)
         return [shelf.tool, PythonPencil()]
+
+    # Completes with a Python progress callback that C++ owns.
+    async def pacing(self, step: int) -> Progress:
+        await asyncio.sleep(0)
+        return lambda done, total: done + step <= total
+
+    # The one-shot C++ caption works once until this coroutine completes, so the second call reports INVALID_STATE.
+    async def frame(self, caption: Caption, title: str) -> str:
+        await asyncio.sleep(0)
+        first = caption(title)
+
+        try:
+            caption(title)
+            return "invoked twice"
+        except PolyGlueError as error:
+            return first if error.status is PolyGlueStatus.INVALID_STATE else "unexpected status"
+
+    async def probe(self, legs: int, progress: Progress | None) -> int:
+        await asyncio.sleep(0)
+        return -1 if progress is None else sum(1 for done in range(1, legs + 1) if progress(done, legs))
+
+    async def lineup(self, prefixes: list[str]) -> list[Caption]:
+        await asyncio.sleep(0)
+        return [lambda title, prefix=prefix: prefix + title for prefix in prefixes]
 
     # Keeps the shared photos of the proofs C++ passed after the coroutine ends, and answers with the last proof mounted.
     # Reports each leg to the C++ callback, which stays valid until this coroutine completes.

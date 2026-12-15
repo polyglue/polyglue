@@ -37,4 +37,58 @@
     });
 }
 
+// Completes with an Objective-C step block that C++ owns.
+- (void)pacing:(int32_t)arg1 completion:(void (^)(TasksStep _Nullable, NSError *_Nullable))completion {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+      completion(
+          ^BOOL(int32_t index, int32_t *result, NSError **failure) {
+            (void)failure;
+            *result = index * arg1;
+            return YES;
+          },
+          nil);
+    });
+}
+
+// The one-shot C++ transform works once until this operation completes, so the second call fails with InvalidState.
+- (void)nameLater:(TasksTransform)arg1 text:(NSString *)arg2 completion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+      NSError *error = nil;
+      NSString *first = arg1(arg2, &error);
+
+      if (first == nil) {
+          completion(nil, error);
+          return;
+      }
+
+      NSError *second = nil;
+      NSString *again = arg1(arg2, &second);
+      completion(again == nil && second.code == PolyGlueStatusInvalidState ? first : @"unexpected status", nil);
+    });
+}
+
+- (void)probe:(int32_t)arg1 step:(TasksStep _Nullable)arg2 completion:(void (^)(int32_t, NSError *_Nullable))completion {
+    if (arg2 == nil) {
+        completion(-1, nil);
+        return;
+    }
+
+    [self knead:arg1 step:arg2 completion:completion];
+}
+
+- (void)lineup:(NSArray<NSString *> *)arg1 completion:(void (^)(NSArray<TasksTransform> *_Nullable, NSError *_Nullable))completion {
+    NSMutableArray<TasksTransform> *transforms = [NSMutableArray array];
+
+    for (NSString *prefix in arg1) {
+        [transforms addObject:^NSString *_Nullable(NSString *text, NSError **failure) {
+          (void)failure;
+          return [prefix stringByAppendingString:text];
+        }];
+    }
+
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+      completion(transforms, nil);
+    });
+}
+
 @end

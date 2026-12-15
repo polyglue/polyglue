@@ -813,6 +813,32 @@ class CppClinic final : public Clinic::Provider {
         (void)completion.complete(std::move(source));
     }
 
+    void pacing(int32_t limit, polyglue::Completion<Lap> completion) override { (void)completion.complete(pacer(limit)); }
+
+    // The lap works once until the operation completes, so a second call from the worker reports InvalidState.
+    void lapLater(Lap lap, polyglue::Completion<bool> completion) override {
+        workers.emplace_back([lap = std::move(lap), completion = std::move(completion)]() mutable {
+            const auto first = lap(1);
+
+            try {
+                (void)lap(2);
+                (void)completion.complete(false);
+            } catch (const polyglue::RuntimeError& error) {
+                (void)completion.complete(first && error.status() == polyglue::Status::InvalidState);
+            }
+        });
+    }
+
+    void listen(int32_t laps, std::optional<Lap> lap, polyglue::Completion<int32_t> completion) override {
+        workers.emplace_back([this, laps, lap = std::move(lap), completion = std::move(completion)]() mutable { (void)completion.complete(maybe(laps, std::move(lap))); });
+    }
+
+    void queue(Walk walk, polyglue::Completion<bool> completion) override {
+        const auto first = walk.lap(1);
+        storedWalk = std::move(walk);
+        (void)completion.complete(first);
+    }
+
    private:
     std::optional<Walk> storedWalk;
     std::vector<std::thread> workers;
