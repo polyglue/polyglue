@@ -19,8 +19,8 @@
 #include "cpp-rail.hpp"
 #include "cpp-ruler.hpp"
 #include "cpp-store.hpp"
-#include "cpp-tea-kettle.hpp"
 #include "cpp-studio.hpp"
+#include "cpp-tea-kettle.hpp"
 
 std::shared_ptr<atelier::Studio> atelier::Studio::create(std::string prefix) {
     return std::make_shared<CppStudio>(std::move(prefix));
