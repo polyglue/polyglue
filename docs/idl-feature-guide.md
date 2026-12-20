@@ -2801,6 +2801,21 @@ class CppListing final : public shop::Listing {
 };
 ```
 
+⚙️ **C · Read the First Page**
+
+```c
+polyglue_token listing = POLYGLUE_TOKEN_INIT;
+shop_page_product_owned page = {0};
+shop_listing_create(&listing, NULL);
+
+if (shop_listing_first_page(listing, &page, NULL) == POLYGLUE_OK) {
+    printf("%d products\n", page.total);
+    shop_page_product_owned_clear(&page);
+}
+
+polyglue_provider_release(listing);
+```
+
 🟦 **C++ · Read the First Page**
 
 ```cpp
@@ -2849,7 +2864,7 @@ const page = Listing.create().firstPage();
 page: ProductPage = Listing.create().first_page()
 ```
 
-C reads the page as a generated `shop_page_product` struct. Python generates the dataclass `PageProduct`, and `ProductPage` is the same class.
+C reads the page as a generated `shop_page_product_owned` struct and clears it when done. Python generates the dataclass `PageProduct`, and `ProductPage` is the same class.
 
 🟪 **C# · Read the First Page**
 
@@ -2881,6 +2896,26 @@ class CppSearch final : public shop::Search {
    public:
     int32_t count(std::string query, polyglue::CancellationToken token) override { return token.requested() ? 0 : static_cast<int32_t>(query.size()); }
 };
+```
+
+⚙️ **C · Search With a Token**
+
+```c
+polyglue_token context = POLYGLUE_TOKEN_INIT;
+polyglue_token source = POLYGLUE_TOKEN_INIT;
+polyglue_token token = POLYGLUE_TOKEN_INIT;
+polyglue_token search = POLYGLUE_TOKEN_INIT;
+int32_t matches = 0;
+polyglue_runtime_context(&context);
+polyglue_cancel_source_create(context, &source);
+polyglue_cancel_source_token(source, &token);
+
+shop_search_create(&search, NULL);
+shop_search_count(search, (polyglue_bytes_view){(const uint8_t *)"coffee", 6}, token, &matches, NULL);
+
+polyglue_provider_release(search);
+polyglue_cancel_token_release(token);
+polyglue_cancel_source_release(source);
 ```
 
 🟦 **C++ · Search With a Token**
@@ -2940,7 +2975,7 @@ source = CancellationSource()
 matches = Search.create().count("coffee", source.token())
 ```
 
-C passes a token from `polyglue_cancel_source_token` to `shop_search_count`. Python imports `CancellationSource` from `polyglue_support.cancellation_source`, and a Python implementation reads `token.is_cancelled`.
+Python imports `CancellationSource` from `polyglue_support.cancellation_source`, and a Python implementation reads `token.is_cancelled`.
 
 🟪 **C# · Search With a Token**
 
@@ -3435,6 +3470,7 @@ interface Aisle +cpp {
     static create(): Aisle;
 
     /// Returns the label at an index.
+    @c.name("label_at")
     @swift.name("label(at:)")
     @kotlin.name("labelAt")
     @java.name("labelAt")
@@ -3455,6 +3491,27 @@ class CppAisle final : public shop::Aisle {
    public:
     std::string label(int32_t index) override { return "Aisle " + std::to_string(index); }
 };
+```
+
+⚙️ **C · Read a Label**
+
+```c
+static polyglue_status POLYGLUE_CALL print_label(void *cookie, polyglue_bytes_view view) {
+    (void)cookie;
+    printf("%.*s\n", (int)view.size, (const char *)view.data);
+    return POLYGLUE_OK;
+}
+
+polyglue_token aisle = POLYGLUE_TOKEN_INIT;
+polyglue_token label = POLYGLUE_TOKEN_INIT;
+shop_aisle_create(&aisle, NULL);
+
+if (shop_aisle_label_at(aisle, 3, &label, NULL) == POLYGLUE_OK) {
+    polyglue_value_read(label, POLYGLUE_VALUE_UTF8, print_label, NULL);
+}
+
+polyglue_value_clear(&label);
+polyglue_provider_release(aisle);
 ```
 
 🍎 **Swift · Read a Label**
