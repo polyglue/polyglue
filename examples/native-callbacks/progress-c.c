@@ -76,7 +76,7 @@ int transfers_check_c_caller_open(void) {
     ownerThread = 1;
     int failures = 0;
     failures += polyglue_runtime_context(&context) != POLYGLUE_OK;
-    failures += polyglue_context_attach(context, &caller, &callerAttachment) != POLYGLUE_OK;
+    failures += polyglue_context_attach(context, &caller, POLYGLUE_ENTRY_OWNER_THREAD, &callerAttachment) != POLYGLUE_OK;
     failures += polyglue_service_get(transfers_downloader_service_key(), &downloader) != POLYGLUE_OK;
     failures += transfers_progress_bind(callerAttachment, &table, NULL, transfers_check_destroy, &progress) != POLYGLUE_OK;
     failures += transfers_inspect_bind(callerAttachment, &inspectTable, NULL, transfers_check_destroy, &inspect) != POLYGLUE_OK;

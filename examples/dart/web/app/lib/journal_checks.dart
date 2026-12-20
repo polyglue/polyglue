@@ -350,6 +350,7 @@ Future<void> verifyJournal() async {
   check(journal.shine(DartTorch()) == 34, 'C++ calls a Dart torch through its own and its inherited operation');
   final beacon = journal.beacon();
   check(beacon is SignalBeacon && beacon.color() == 'red' && await beacon.shine(5) == 10 && await beacon.blink() == 'on', 'A C++ signal beacon reaches Dart as itself and runs the async operation it inherits');
+  check(beacon is SignalBeacon && await beacon.flash(5, (ring) => ring < 3) == 2, 'An async C++ operation takes a Dart callback and uses its answers');
   check(journal.trimWith(DartLantern()) == 'trimmed 2', 'A Dart implementation reads the token C++ passes');
   final ringer = DartRinger();
   check(journal.ringWith(ringer) == 30, 'A Dart implementation rings a one-shot callback once and a retained callback after the call that passed it returned');

@@ -8,7 +8,7 @@ typedef _JobFinishDart = void Function(Pointer<Void>, int);
 /// Starts an async operation on a Dart implementation. It reads the call words before its first await and writes the result words when it completes.
 typedef DartStart = Future<void> Function(int, Pointer<Uint64>, DartByteValues, Pointer<Uint64>, DartByteValues);
 
-// What native code hands the isolate for one queued async operation.
+// What native code hands the isolate for one queued call: an async operation, or a call from another thread whose caller waits for the result.
 final class _JobView extends Struct {
   external Pointer<Void> job;
 
@@ -25,9 +25,14 @@ final class _JobView extends Struct {
   external Pointer<Uint64> output;
 
   external Pointer<PolyGlueByteValues> outputValues;
+
+  external Pointer<Pointer<Void>> details;
+
+  @Uint32()
+  external int waiting;
 }
 
-// Native code may start an async operation on a Dart implementation from any thread. It queues the operation and wakes the isolate, which runs every queued operation here on its event loop.
+// Native code may call a Dart implementation from any thread. It queues the call and wakes the isolate, which runs every queued call here on its event loop.
 extension DartAsyncJobs on DartBridge {
   void _runJobs() {
     if (_closed) {
@@ -39,6 +44,12 @@ extension DartAsyncJobs on DartBridge {
     try {
       while (_nextJob(_attachment, view) == 0) {
         final job = view.ref;
+
+        if (job.waiting != 0) {
+          _finishJob(job.job, _dispatch(job.key, job.operation, job.input, job.inputValues, job.output, job.outputValues, job.details));
+          continue;
+        }
+
         _startJob(job.job, job.key, job.operation, job.input, job.inputValues, job.output, job.outputValues);
       }
     } finally {

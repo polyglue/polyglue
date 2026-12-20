@@ -66,8 +66,8 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_context_counts_read(polyglue_t
     return AbiBoundary::callRuntime(&Runtime::countContext, control, *counts);
 }
 
-extern "C" polyglue_status POLYGLUE_CALL polyglue_context_attach(polyglue_token scope, const polyglue_executor* owner, polyglue_token* attachment) {
-    if (!AbiBoundary::aligned(attachment)) {
+extern "C" polyglue_status POLYGLUE_CALL polyglue_context_attach(polyglue_token scope, const polyglue_executor* owner, polyglue_entry entry, polyglue_token* attachment) {
+    if (!AbiBoundary::aligned(attachment) || (entry != polyglue::abi::entryOwnerThread && entry != polyglue::abi::entryAnyThread)) {
         return polyglue::Status::InvalidArgument;
     }
 
@@ -78,7 +78,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_context_attach(polyglue_token 
         return valid;
     }
 
-    return AbiBoundary::callRuntime(&Runtime::attach, scope, *owner, *attachment);
+    return AbiBoundary::callRuntime(&Runtime::attach, scope, *owner, entry == polyglue::abi::entryAnyThread, *attachment);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_attachment_bind_executor(polyglue_token attachment, polyglue_bytes_view name, const polyglue_executor* executor) {

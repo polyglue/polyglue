@@ -632,7 +632,7 @@ final class DartLogger implements Logger {
 ServiceRegistry.set<Logger>(DartLogger());
 ```
 
-Dart runs its implementations only on its own isolate. Another language reaches a Dart logger only while Dart is calling into native code through PolyGlue. When C++ must call the logger from its own threads, implement it in Swift, Kotlin, Java or C++ instead.
+Dart runs its implementations on its own isolate. When C++ calls the Dart logger from one of its own threads, that thread waits while the isolate runs the logger and then receives its answer.
 
 Every interface has a runtime export with the same name. It names the interface's slot.
 
@@ -1067,7 +1067,7 @@ targets:
     implementations: lib/notifier.dart
 ```
 
-The library sits in the `lib` folder of your app package, and the generated package depends on your app package. The class needs a constructor without arguments. When an isolate first uses the module, it offers the class, and PolyGlue builds it on that isolate at the first call that reaches it. Like any Dart implementation, it runs only while that isolate is calling into native code. If C++ calls before any isolate used the module, the call fails with `NotReady` and says so. When the isolate calls `await PolyGlue.close()`, the service it created is cleared, and the next call creates the class again on an isolate that still uses the module. The [Dart guide](languages/dart.md#-named-implementations) has the details.
+The library sits in the `lib` folder of your app package, and the generated package depends on your app package. The class needs a constructor without arguments. When an isolate first uses the module, it offers the class, and PolyGlue builds it on that isolate at the first call that reaches it. Like any Dart implementation, it runs on that isolate, and a call from another thread waits for it. If C++ calls before any isolate used the module, the call fails with `NotReady` and says so. When the isolate calls `await PolyGlue.close()`, the service it created is cleared, and the next call creates the class again on an isolate that still uses the module. The [Dart guide](languages/dart.md#-named-implementations) has the details.
 
 🟨 **JavaScript · Implement the Notifier** (with `+js` and `@javascript.implementation("WebNotifier")`)
 

@@ -113,6 +113,40 @@ int keptBy(PolyGlueWeakRef<Darkroom> weak) {
 }
 
 // A weak reference never keeps its darkroom alive. C++ keeps one, a Dart implementation receives and returns one, directly and inside a record and an optional, and every copy locks to null once the last owner is released.
+// A C++ worker thread calls a Dart callback and a Dart implementation, and waits while the isolate answers on its event loop.
+Future<void> verifyWorkerCalls() async {
+  final darkroom = Darkroom.create();
+  final frames = <int>[];
+  final total = await darkroom.weighRoll(4, (frame) {
+    frames.add(frame);
+    return frame * 10;
+  });
+  check(total == 100 && frames.length == 4 && frames.last == 4, 'A C++ worker thread calls a Dart callback and uses each answer');
+
+  try {
+    await darkroom.weighRoll(2, (frame) => throw const PolyGlueError(PolyGlueStatus.invalidArgument));
+    check(false, 'A failed Dart callback fails the async operation');
+  } on PolyGlueError catch (error) {
+    check(error.status == PolyGlueStatus.invalidArgument, 'A Dart callback failure reaches the C++ worker thread with its status');
+  }
+
+  final measured = await darkroom.measureAside(DartRetoucher(), 3);
+  check(measured == 21, 'A C++ worker thread calls a Dart implementation and receives its answer');
+  final triple = await darkroom.scaleBy(3);
+  check(triple(5) == 15, 'An async C++ operation returns a callback the Dart caller owns');
+  check(await darkroom.weighMaybe(3, (frame) => frame) == 6 && await darkroom.weighMaybe(3, null) == -1, 'An async C++ operation takes an optional Dart callback');
+  darkroom.orderWeigh(4);
+  var weighed = -1;
+
+  for (var tries = 0; tries < 1000 && weighed < 0; ++tries) {
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    weighed = darkroom.weighed();
+  }
+
+  check(weighed == 30, 'An async Dart implementation keeps a C++ callback past its first await');
+  darkroom.release();
+}
+
 void verifyWeakReferences(DartRetoucher retoucher) {
   final room = Darkroom.create();
   final keeper = Darkroom.create();
@@ -166,6 +200,18 @@ final class DartLab implements Lab {
     final fresh = PolyGlueData.copyOf(proofs.last.photo.toBytes());
     freshPrint = fresh;
     return Proof(fresh, '${proofs.last.caption} mounted');
+  }
+
+  @override
+  Future<int> weigh(int frames, Weigh weigh) async {
+    await Future<void>.delayed(Duration.zero);
+    var total = 0;
+
+    for (var frame = 1; frame <= frames; ++frame) {
+      total += weigh(frame);
+    }
+
+    return total;
   }
 }
 
@@ -291,6 +337,7 @@ Future<void> main() async {
     check(freshPrint != null && same(freshPrint.toBytes(), [1, 2]), 'The glue keeps no owner of a DataRef an async Dart implementation returns inside a record');
 
     verifyWeakReferences(DartRetoucher());
+    await verifyWorkerCalls();
     print('Dart buffers passed');
   } finally {
     await PolyGlue.close();

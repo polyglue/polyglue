@@ -782,7 +782,7 @@ ServiceRegistry.set(CartListener.class, new JavaCartListener());
 ServiceRegistry.set<CartListener>(DartCartListener());
 ```
 
-Dart runs its implementations only on its own isolate. C++ reaches a Dart listener only while Dart is calling into native code.
+Dart runs its implementations on its own isolate. When C++ calls a Dart listener from another thread, that thread waits while the isolate runs it.
 
 🟨 **TypeScript · Set the Listener**
 
@@ -2657,9 +2657,9 @@ var sent = PhotoUploader.Create().Upload(5, (done, total) => done < 3);
 
 Add `@ownership("retained")` above a callback parameter when C++ may keep the callback after the call returns.
 
-An `async` operation takes callbacks too, in every language except Dart. It keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread or after an await. Each language guide shows it under Callbacks in Async Operations.
+An `async` operation takes callbacks too, in every language. It keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread or after an await. Each language guide shows it under Callbacks in Async Operations.
 
-A record, a list, an optional value or a `Result` can hold callbacks too, also in async operations in every language except Dart. Whoever reads the value owns its callbacks and may keep them. A variant case and a map value hold callbacks too. Each language guide shows it under Callbacks in Values.
+A record, a list, an optional value or a `Result` can hold callbacks too, also in async operations in every language. Whoever reads the value owns its callbacks and may keep them. A variant case and a map value hold callbacks too. Each language guide shows it under Callbacks in Values.
 
 ## 🧬 Inheritance
 

@@ -47,9 +47,6 @@ from polyglue.type_expression import TypeExpression
 from polyglue.variant_body import VariantBody
 
 REFERENCE_TARGETS = {"c", "cpp"}
-# The targets that pass a WeakRef through synchronous operations, directly, inside an optional and as a record field.
-# The targets whose async operations take and return callbacks, directly, as optional values and inside values. The start retains them until execution ends like the references it passes.
-ASYNC_CALLBACK_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose generated code creates an implementation named in the IDL.
@@ -880,12 +877,6 @@ def lower_interface(
 
         if tokens > 1:
             raise unsupported("An operation can declare at most one CancellationToken parameter", method.metadata.span)
-
-        # An async start retains the references its values hold until execution ends, and a completed value holds its own until it is taken. A callback is retained the same way, so a scoped one works until execution ends and a retained one as long as its holder keeps it.
-        held = any(holds_callbacks(native_type) for native_type in (result, *(argument.type for argument in arguments)))
-
-        if method.asynchronous and held and target not in ASYNC_CALLBACK_TARGETS:
-            raise unsupported("Async operations pass interface references without callbacks", method.metadata.span)
 
         # JavaScript settles an async operation after its dispatch returns, when the one-shot lease the start passes has already ended, and a lease cannot be retained.
         js_implements = not method.static and (not body.implementations or any(marker.language == "js" for marker in body.implementations))

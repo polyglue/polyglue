@@ -78,7 +78,7 @@ extern "C" POLYGLUE_DART_EXPORT dart::Attachment* POLYGLUE_CALL polyglue_dart_at
     polyglue::abi::Token context{};
     polyglue::abi::Token scope{};
 
-    if (polyglue_runtime_context(&context) != polyglue::Status::Ok || polyglue_context_attach(context, &executor, &scope) != polyglue::Status::Ok) {
+    if (polyglue_runtime_context(&context) != polyglue::Status::Ok || polyglue_context_attach(context, &executor, polyglue::abi::entryAnyThread, &scope) != polyglue::Status::Ok) {
         delete attachment;
         return nullptr;
     }
@@ -471,17 +471,26 @@ struct JobView {
     Job* job;
     std::uint32_t key;
     std::uint32_t operation;
-    std::uint64_t* input;
-    detail::ByteValues* inputValues;
+    const std::uint64_t* input;
+    const detail::ByteValues* inputValues;
     std::uint64_t* output;
     detail::ByteValues* outputValues;
+    abi::ErrorDetails** details;
+    std::uint32_t waiting;
 };
 
 class Jobs {
    public:
-    // Completes the operation with the result the Dart implementation wrote, or fails it, then ends the implementation's execution.
+    // Completes the operation with the result the Dart implementation wrote, or fails it, then ends the implementation's execution. A waiting job belongs to its caller, which resumes once it is signalled.
     static void finish(Job* job, Status status) noexcept {
         auto* attachment = job->attachment();
+
+        if (auto* waiter = job->waiter()) {
+            attachment->discardPending();
+            waiter->signal(status);
+            return;
+        }
+
         const auto execution = job->execution();
         const auto completion = job->completion();
         (void)job->finish(status);
@@ -514,7 +523,7 @@ class IsolateEnd {
 
 }  // namespace polyglue::dart
 
-// Takes the next queued async operation for this isolate. A caller that already cancelled it fails here, before Dart starts the work.
+// Takes the next queued call for this isolate. An async operation its caller already cancelled fails here, before Dart starts the work.
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_job_next(dart::Attachment* attachment, dart::JobView* view) {
     if (attachment == nullptr || view == nullptr) {
         return polyglue::Status::InvalidArgument;
@@ -525,12 +534,14 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_job_
     }
 
     while (auto* job = attachment->takeJob()) {
-        if (dart::Jobs::cancelled(job)) {
+        const auto waiting = job->waiter() != nullptr;
+
+        if (!waiting && dart::Jobs::cancelled(job)) {
             dart::Jobs::finish(job, polyglue::Status::Cancelled);
             continue;
         }
 
-        *view = dart::JobView{job, job->key(), job->operation(), job->input(), job->inputValues(), job->output(), job->outputValues()};
+        *view = dart::JobView{job, job->key(), job->operation(), job->inputView(), job->inputValuesView(), job->output(), job->outputValues(), job->details(), waiting ? 1U : 0U};
         return polyglue::Status::Ok;
     }
 

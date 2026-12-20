@@ -55,7 +55,7 @@ class AttachmentLifecycleTest {
         abi::ProviderCall call{};
         abi::ProviderCall rejected{};
         CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
-        CHECK(polyglue_context_attach(context, &ownerExecutor, &attachment) == Status::Ok && attachment.context == context.context);
+        CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &attachment) == Status::Ok && attachment.context == context.context);
         CHECK(polyglue_attachment_await_closed(attachment, 0) == Status::InvalidState);
         CHECK(bind(attachment, &owner) == Status::Ok);
         CHECK(polyglue_context_reference(attachment, &late) == Status::Ok && late.context == context.context);
@@ -94,13 +94,13 @@ class AttachmentLifecycleTest {
         abi::Token late{};
         CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
         CHECK(polyglue_context_reference(context, &reference) == Status::Ok);
-        CHECK(polyglue_context_attach(context, &ownerExecutor, &first) == Status::Ok);
-        CHECK(polyglue_context_attach(reference, &ownerExecutor, &second) == Status::Ok);
+        CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &first) == Status::Ok);
+        CHECK(polyglue_context_attach(reference, &ownerExecutor, abi::entryOwnerThread, &second) == Status::Ok);
         CHECK(polyglue_context_await_closed(context, 0) == Status::InvalidState);
         CHECK(bind(second, &owner) == Status::Ok);
 
         CHECK(polyglue_context_close(context) == Status::DrainPending);
-        CHECK(polyglue_context_attach(reference, &ownerExecutor, &late) == Status::ClosedContext && empty(late));
+        CHECK(polyglue_context_attach(reference, &ownerExecutor, abi::entryOwnerThread, &late) == Status::ClosedContext && empty(late));
         CHECK(bind(first, &late) == Status::ClosedAttachment);
         CHECK(polyglue_attachment_close(first) == Status::Ok);
         CHECK(polyglue_attachment_release(first) == Status::Ok);
@@ -111,7 +111,7 @@ class AttachmentLifecycleTest {
         CHECK(polyglue_context_reference_release(reference) == Status::Ok);
         CHECK(polyglue_context_await_closed(context, 0) == Status::Ok);
         CHECK(polyglue_context_release(context) == Status::Ok);
-        CHECK(polyglue_context_attach(context, &ownerExecutor, &late) == Status::StaleHandle);
+        CHECK(polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &late) == Status::StaleHandle);
         CHECK(polyglue_attachment_close(context) == Status::WrongHandleKind);
     }
 
@@ -123,7 +123,7 @@ class AttachmentLifecycleTest {
             abi::Token attachment{};
             CHECK(polyglue_context_open(nullptr, &context) == Status::Ok);
             allocationsBeforeFailure = failure;
-            attached = polyglue_context_attach(context, &ownerExecutor, &attachment);
+            attached = polyglue_context_attach(context, &ownerExecutor, abi::entryOwnerThread, &attachment);
             allocationsBeforeFailure = -1;
 
             if (attached == Status::Ok) {

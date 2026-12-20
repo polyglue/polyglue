@@ -25,15 +25,17 @@ class Provider {
         attachment->notifyAndRemovePending(key);
     }
 
-    // A failure that never reaches Dart names this operation, and a Dart failure publishes its own details through the dispatcher.
+    // A failure that never reaches Dart names this operation, and a Dart failure publishes its own details through the dispatcher. A call from another thread waits until the isolate has run it on its event loop.
     Status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, abi::ErrorDetails** details, std::string_view operationName) const noexcept {
-        if (!Entry::admits(storedAttachment)) {
-            polyglue_error_details_publish(details, Status::InvalidState, abi::BytesView{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()}, polyglue_error_text("entry"), polyglue_error_text("A Dart implementation runs only during a native call its isolate started"));
+        const auto onIsolate = storedAttachment->onOwnerThread();
+
+        if (onIsolate && !Entry::admits(storedAttachment)) {
+            polyglue_error_details_publish(details, Status::InvalidState, abi::BytesView{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()}, polyglue_error_text("entry"), polyglue_error_text("A call on the isolate thread reaches Dart only while Dart is calling native code"));
             return Status::InvalidState;
         }
 
         abi::ErrorDetails* reported = nullptr;
-        const auto status = storedAttachment->invoke(storedKey, operation, input.data(), inputValues, output.data(), outputValues, &reported);
+        const auto status = onIsolate ? storedAttachment->invoke(storedKey, operation, input.data(), inputValues, output.data(), outputValues, &reported) : queue(operation, input, output, inputValues, outputValues, &reported);
         const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(reported, polyglue_error_details_destroy);
 
         if (status != Status::Ok && owned) {
@@ -88,6 +90,19 @@ class Provider {
     }
 
    private:
+    Status queue(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, abi::ErrorDetails** reported) const noexcept {
+        Waiter waiter;
+        auto job = Job::waiting(operation, input.data(), inputValues, output.data(), outputValues, reported, waiter);
+        job.bind(storedAttachment, storedKey);
+
+        if (!storedAttachment->enqueue(&job)) {
+            polyglue_error_details_publish(reported, Status::ClosedContext, abi::BytesView{}, polyglue_error_text("entry"), polyglue_error_text("The isolate that runs this Dart implementation has ended"));
+            return Status::ClosedContext;
+        }
+
+        return waiter.wait();
+    }
+
     Attachment* storedAttachment;
     std::uint32_t storedKey;
 };

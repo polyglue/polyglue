@@ -163,6 +163,8 @@ interface Beacon +cpp {
 /// A beacon that also blinks later and has a color, which Dart reaches through a Beacon reference with is and as.
 interface SignalBeacon : Beacon +cpp {
     async blink(): string;
+    /// Rings a bell up to a number of times, until the bell answers false, and answers how often it rang true.
+    async flash(rings: int32, bell: Bell): int32;
     color(): string;
 }
 

@@ -3,12 +3,15 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <polyglue/data-ref.hpp>
+#include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
 #include <polyglue/weak-ref.hpp>
 #include <span>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -163,11 +166,93 @@ class CppDarkroom final : public Darkroom::Provider {
         return retoucher->redirect(std::move(picked), std::move(sighting));
     }
 
+    // Weighs each frame on a worker thread, which waits while the Dart isolate answers, and fails with the status of a failed weigh.
+    void weighRoll(int32_t frames, Weigh weigh, polyglue::Completion<int32_t> completion) override {
+        // clang-format off
+        startWorker([frames, weigh = std::move(weigh), completion = std::move(completion)] {
+            int32_t total = 0;
+
+            try {
+                for (int32_t frame = 1; frame <= frames; ++frame) {
+                    total += weigh(frame);
+                }
+            } catch (const polyglue::RuntimeError& error) {
+                (void)completion.fail(error.status());
+                return;
+            }
+
+            (void)completion.complete(total);
+        });
+        // clang-format on
+    }
+
+    // Lends a photo to a Dart retoucher from a worker thread and completes with its measure.
+    void measureAside(std::shared_ptr<Retoucher> retoucher, int32_t size, polyglue::Completion<uint32_t> completion) override {
+        // clang-format off
+        startWorker([retoucher = std::move(retoucher), size, completion = std::move(completion)] {
+            const std::vector<std::uint8_t> photo(static_cast<std::size_t>(size), 7);
+
+            try {
+                (void)completion.complete(retoucher->measure(photo));
+            } catch (const polyglue::RuntimeError& error) {
+                (void)completion.fail(error.status());
+            }
+        });
+        // clang-format on
+    }
+
+    void scaleBy(int32_t factor, polyglue::Completion<Weigh> completion) override {
+        // clang-format off
+        (void)completion.complete(Weigh([factor](int32_t frame) { return frame * factor; }));
+        // clang-format on
+    }
+
+    void weighMaybe(int32_t frames, std::optional<Weigh> weigh, polyglue::Completion<int32_t> completion) override {
+        if (!weigh) {
+            (void)completion.complete(-1);
+            return;
+        }
+
+        int32_t total = 0;
+
+        for (int32_t frame = 1; frame <= frames; ++frame) {
+            total += (*weigh)(frame);
+        }
+
+        (void)completion.complete(total);
+    }
+
+    // Hands the Dart lab a C++ callback that answers three per frame. The isolate runs the lab after this call returns, so the darkroom keeps the pending weight until weighed() reads it.
+    void orderWeigh(int32_t frames) override {
+        // clang-format off
+        storedWeight.emplace(polyglue::ServiceRegistry::get<Lab>()->weigh(frames, [](int32_t frame) { return frame * 3; }));
+        // clang-format on
+    }
+
+    int32_t weighed() override {
+        if (!storedWeight || !storedWeight->await_ready()) {
+            return -1;
+        }
+
+        auto weight = std::move(*storedWeight);
+        storedWeight.reset();
+        return weight.get();
+    }
+
    private:
+    template <typename Work>
+    void startWorker(Work work) {
+        const std::lock_guard lock(storedWorkersMutex);
+        storedWorkers.emplace_back(std::move(work));
+    }
+
     polyglue::DataRef storedKept;
     std::optional<polyglue::Future<polyglue::DataRef>> storedDevelopment;
     std::optional<polyglue::Future<std::optional<Proof>>> storedMount;
+    std::optional<polyglue::Future<int32_t>> storedWeight;
     polyglue::WeakRef<Darkroom> storedRemembered;
+    std::mutex storedWorkersMutex;
+    std::vector<std::jthread> storedWorkers;
 };
 
 }  // namespace darkroom

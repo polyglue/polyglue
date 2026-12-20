@@ -19,6 +19,16 @@ class CppSignalBeacon final : public SignalBeacon::Provider {
         (void)completion.complete(std::string("on"));
     }
 
+    void flash(int32_t rings, Bell bell, polyglue::Completion<int32_t> completion) override {
+        int32_t rang = 0;
+
+        while (rang < rings && bell(rang + 1)) {
+            ++rang;
+        }
+
+        (void)completion.complete(rang);
+    }
+
     std::string color() override {
         return "red";
     }

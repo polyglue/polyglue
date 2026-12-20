@@ -7,12 +7,13 @@
 #include <memory>
 #include <new>
 #include <polyglue/byte-values.hpp>
+#include <polyglue/dart-waiter.hpp>
 
 namespace polyglue::dart {
 
 class Attachment;
 
-// One async operation that native code started on a Dart implementation. It holds the arguments in call words until the isolate runs the implementation, then the result words until the operation completes.
+// One call that native code queued for a Dart implementation. An async job owns its call words until the operation completes. A waiting job borrows the words of a caller on another thread, which waits until the isolate has run the call.
 class Job {
    public:
     using Finish = abi::Status(POLYGLUE_CALL*)(Job& job, Status status) noexcept;
@@ -47,6 +48,21 @@ class Job {
             }
         }
 
+        job->inputWords = job->storedInput.get();
+        job->inputSlots = job->storedInputValues.get();
+        job->outputWords = job->storedOutput.get();
+        job->outputSlots = job->storedOutputValues.get();
+        return job;
+    }
+
+    static Job waiting(std::uint32_t operation, const std::uint64_t* input, const detail::ByteValues* inputValues, std::uint64_t* output, detail::ByteValues* outputValues, abi::ErrorDetails** details, Waiter& waiter) noexcept {
+        Job job(operation, abi::Token{}, abi::Token{}, nullptr);
+        job.inputWords = input;
+        job.inputSlots = inputValues;
+        job.outputWords = output;
+        job.outputSlots = outputValues;
+        job.storedDetails = details;
+        job.storedWaiter = &waiter;
         return job;
     }
 
@@ -88,12 +104,28 @@ class Job {
         return storedInputValues.get();
     }
 
+    const std::uint64_t* inputView() const noexcept {
+        return inputWords;
+    }
+
+    const detail::ByteValues* inputValuesView() const noexcept {
+        return inputSlots;
+    }
+
     std::uint64_t* output() noexcept {
-        return storedOutput.get();
+        return outputWords;
     }
 
     detail::ByteValues* outputValues() noexcept {
-        return storedOutputValues.get();
+        return outputSlots;
+    }
+
+    abi::ErrorDetails** details() const noexcept {
+        return storedDetails;
+    }
+
+    Waiter* waiter() const noexcept {
+        return storedWaiter;
     }
 
     Status finish(Status status) noexcept {
@@ -121,6 +153,12 @@ class Job {
     std::unique_ptr<detail::ByteValues> storedInputValues;
     std::unique_ptr<std::uint64_t[]> storedOutput;
     std::unique_ptr<detail::ByteValues> storedOutputValues;
+    const std::uint64_t* inputWords = nullptr;
+    const detail::ByteValues* inputSlots = nullptr;
+    std::uint64_t* outputWords = nullptr;
+    detail::ByteValues* outputSlots = nullptr;
+    abi::ErrorDetails** storedDetails = nullptr;
+    Waiter* storedWaiter = nullptr;
     Job* storedNext = nullptr;
 };
 

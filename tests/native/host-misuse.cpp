@@ -163,7 +163,7 @@ class HostMisuseTest {
         const auto context = open();
         const abi::Executor executor{{abi::abiVersion, sizeof(abi::Executor)}, nullptr, current, submit, keep};
         abi::Token attachment{};
-        CHECK_STATUS(polyglue_context_attach(context, &executor, &attachment), Status::Ok);
+        CHECK_STATUS(polyglue_context_attach(context, &executor, abi::entryOwnerThread, &attachment), Status::Ok);
         CHECK_STATUS(polyglue_attachment_close(attachment), Status::Ok);
 
         const abi::ProviderDescriptor descriptor{{abi::abiVersion, sizeof(abi::ProviderDescriptor)}, contract, &table, nullptr, keep, 0, nullptr};

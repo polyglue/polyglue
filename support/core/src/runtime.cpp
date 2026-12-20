@@ -178,7 +178,7 @@ Status Runtime::releaseReference(detail::Token reference) {
     return Status::Ok;
 }
 
-Status Runtime::attach(detail::Token scope, const abi::Executor& owner, detail::Token& attachment) {
+Status Runtime::attach(detail::Token scope, const abi::Executor& owner, bool anyThread, detail::Token& attachment) {
     const std::lock_guard lock(storedMutex);
     std::shared_ptr<Context> context;
     const auto status = findAdmission(scope, context);
@@ -199,7 +199,7 @@ Status Runtime::attach(detail::Token scope, const abi::Executor& owner, detail::
 
     // Allocation and insertion finish before the counter, the executor ownership and the output change, so a failure publishes nothing.
     auto binding = std::make_shared<ExecutorBinding>(owner);
-    attachments.emplace(token.ticket, std::make_shared<Attachment>(context, binding));
+    attachments.emplace(token.ticket, std::make_shared<Attachment>(context, binding, anyThread));
 
     if (!context->reserve(ContextCounter::attachments)) {
         attachments.erase(token.ticket);
@@ -583,10 +583,10 @@ Status Runtime::enter(detail::Token owner, abi::ContractId contract, std::uint32
             }
         }
 
-        // The affinity test is foreign code, so it runs before the runtime lock is taken again.
+        // The affinity test is foreign code, so it runs before the runtime lock is taken again. Providers of an any-thread attachment reach their owner thread themselves.
         const auto* member = candidate->attachment();
 
-        if (member != nullptr && !member->owner->isCurrent()) {
+        if (member != nullptr && !member->anyThread && !member->owner->isCurrent()) {
             return Status::WrongExecutor;
         }
 

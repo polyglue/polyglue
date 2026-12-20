@@ -1588,9 +1588,6 @@ def test_async_operations_take_callbacks_except_on_dart(tmp_path):
     assert "done polyglueArg1: @escaping @Sendable () throws -> Swift.Void) async throws" in swift
     assert "let polyglueLent1 = try polyglue_swift_lend_demo_done(polyglue_swift_demo_done_Closure(polyglueArg1))" in swift
 
-    with pytest.raises(SemanticError, match="Async operations pass interface references without callbacks"):
-        Compiler.from_file(project(tmp_path / "managed", source)).validate("dart")
-
 
 def test_values_hold_callbacks_that_their_reader_retains_in_c_and_cpp(tmp_path):
     source = "callback Step(index: int32): int32; record Job { step: Step; later: optional<Step>; } interface Maker { run(job: Job): int32; steps(count: int32): list<Step>; }"
@@ -1628,14 +1625,11 @@ def test_a_value_hands_its_callbacks_to_its_reader_on_every_target(tmp_path, tar
 
 
 @pytest.mark.parametrize("operation", ["async make(): Step;", 'async name(@ownership("one-shot") step: Step): void;', "async load(step: optional<Step>): void;", "async steps(): list<Step>;", "async pack(crate: optional<Crate>): void;"])
-def test_async_operations_hold_every_callback_position_except_on_dart(tmp_path, operation):
+def test_async_operations_hold_every_callback_position_on_every_target(tmp_path, operation):
     compiler = Compiler.from_file(project(tmp_path, f"callback Step(): void; record Box {{ step: Step; }} record Crate {{ boxes: list<Box>; }} interface Maker +cpp {{ {operation} }}"))
 
-    for target in ("cpp", "csharp", "java", "kotlin", "objc", "python", "swift", "wasm"):
+    for target in ("cpp", "csharp", "dart", "java", "kotlin", "objc", "python", "swift", "wasm"):
         compiler.validate(target)
-
-    with pytest.raises(SemanticError, match="Async operations pass interface references without callbacks"):
-        compiler.validate("dart")
 
 
 # JavaScript settles after its dispatch returns, when the one-shot lease the start passed has ended, so only a C or C++ implementation takes a one-shot callback in an async operation.

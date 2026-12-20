@@ -234,7 +234,7 @@ static void test_host_detach(void) {
     watcher outside = {0};
     watcher inside = {0};
     int32_t name = 0;
-    CHECK(polyglue_context_attach(context, &executor, &attachment) == POLYGLUE_OK);
+    CHECK(polyglue_context_attach(context, &executor, POLYGLUE_ENTRY_OWNER_THREAD, &attachment) == POLYGLUE_OK);
 
     set(hostedKey, attachment, &hosted);
     set(nativeKey, context, &native);

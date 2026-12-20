@@ -58,7 +58,7 @@ class Runtime {
     Status releaseData(detail::Token owner);
     Status revokeData(detail::Token owner);
     Status admitData(detail::Token scope, std::shared_ptr<Context>& context);
-    Status attach(detail::Token scope, const abi::Executor& owner, detail::Token& attachment);
+    Status attach(detail::Token scope, const abi::Executor& owner, bool anyThread, detail::Token& attachment);
     Status bindExecutor(detail::Token attachment, const std::string& name, const abi::Executor& executor);
     Status resolveExecutor(detail::Token attachment, const std::string& name, std::shared_ptr<ExecutorBinding>& executor);
     Status closeAttachment(detail::Token attachment);

@@ -1,6 +1,9 @@
 /// Tints a photo in place, given a shared negative, and returns a shared print.
 callback Tint(photo: MutableDataView, negative: DataRef): DataRef;
 
+/// Answers how much one frame of a roll weighs.
+callback Weigh(frame: int32): int32;
+
 /// A proof is a shared photo with its caption.
 record Proof {
     photo: DataRef;
@@ -36,6 +39,8 @@ interface Retoucher +dart {
 interface Lab +dart {
     async develop(photo: DataRef): DataRef;
     async mount(proofs: list<Proof>): optional<Proof>;
+    /// Weighs every frame with a C++ callback after it yields, so the callback stays valid until the operation ends.
+    async weigh(frames: int32, weigh: Weigh): int32;
 }
 
 /// C++ edits photos in place. Dart lends the bytes of a PolyGlueData for each call, so they are never copied.
@@ -71,4 +76,16 @@ interface Darkroom +cpp {
     resight(sighting: Sighting): Sighting;
     /// Hands a sighting to a Dart retoucher and returns what it answers, so a Dart implementation receives and returns weak references inside values.
     relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
+    /// Weighs every frame of a roll with a Dart callback on a worker thread and answers with the total, or fails with the callback's failure.
+    async weighRoll(frames: int32, weigh: Weigh): int32;
+    /// Measures a photo with a Dart retoucher from a worker thread, so a Dart implementation answers a call from another thread.
+    async measureAside(retoucher: Retoucher, size: int32): uint32;
+    /// Returns a C++ callback that multiplies each frame by a factor.
+    async scaleBy(factor: int32): Weigh;
+    /// Weighs every frame with the callback when there is one, or answers -1.
+    async weighMaybe(frames: int32, weigh: optional<Weigh>): int32;
+    /// Asks the Dart lab to weigh frames with a C++ callback.
+    orderWeigh(frames: int32): void;
+    /// The weight the Dart lab answered, or -1 while it is still working.
+    weighed(): int32;
 }

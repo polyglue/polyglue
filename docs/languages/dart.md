@@ -260,8 +260,9 @@ If the Dart implementation throws, C++ receives a `polyglue::RuntimeError`. A th
 PolyGlue respects Dart isolates. These rules come from [interop_check.dart](../../examples/dart/interop_check.dart).
 
 - Each isolate attaches to the app binary on its own first call. The services it sets belong to its own attachment.
-- A Dart provider runs only on its own isolate thread, during an FFI call that the isolate started. The native code marks that call with `polyglue::dart::Entry`. A call from any other native thread fails with `PolyGlueStatus.invalidState` and never enters Dart.
-- Synchronous calls into Dart run inline. PolyGlue never uses `NativeCallable.listener` for them.
+- A Dart provider runs only on its own isolate thread. A call during an FFI call that the isolate started runs inline.
+- A call from another native thread waits while the isolate runs it on its event loop, then receives the result or the failure, like a call in any other language. A call that arrives after the isolate ended fails with `PolyGlueStatus.closedContext`.
+- Never hold the isolate inside a synchronous native call that waits for the same worker thread, because that worker waits for the isolate.
 - Async results come back on the isolate that made the call.
 - A worker isolate can use PolyGlue too. Use the services and call `await PolyGlue.close()` inside that isolate, for example inside `Isolate.run`.
 
@@ -290,7 +291,7 @@ final subscription = ServiceRegistry.observe<Store>().listen((_) {
 });
 ```
 
-Other languages call a Dart implementation only while Dart is calling into native code through PolyGlue, because Dart runs it on its isolate. A call from another thread fails without entering Dart. Before the isolate ends, cancel your subscriptions and call `await PolyGlue.close()`. It clears the slots Dart set, closes Dart's observations and detaches the isolate. The full example is [interop_check.dart](../../examples/dart/interop_check.dart). [Call code across languages](../cross-layer-calls.md#-service-slots) implements and uses a media player.
+Other languages call a Dart implementation from any thread. A call from another thread waits while the isolate runs the implementation on its event loop. Before the isolate ends, cancel your subscriptions and call `await PolyGlue.close()`. It clears the slots Dart set, closes Dart's observations and detaches the isolate. The full example is [interop_check.dart](../../examples/dart/interop_check.dart). [Call code across languages](../cross-layer-calls.md#-service-slots) implements and uses a media player.
 
 ## ✏️ Named Implementations
 
@@ -338,7 +339,7 @@ auto created = polyglue::ServiceRegistry::get<app::studio::Palette>()->created()
 
 The path is relative to the module YAML and names a library in the `lib` folder of your app package. The generated package depends on your app package, and your app depends on the generated package, which Dart allows. The class needs a constructor without arguments.
 
-When an isolate first uses the module, it offers the class. The first native call through the empty slot picks the first isolate that offered it, and PolyGlue builds the class on that isolate at the first call that reaches it. As with every Dart implementation, native code calls it only while that isolate is calling into native code.
+When an isolate first uses the module, it offers the class. The first native call through the empty slot picks the first isolate that offered it, and PolyGlue builds the class on that isolate at the first call that reaches it. As with every Dart implementation, a call from another thread waits while that isolate runs it.
 
 - ⏳ **Before any isolate uses the module**, a call fails with `NotReady` and a message that names the class and the module.
 - 💥 **A constructor that throws** fails the call with `ProviderFailed` and its message, and the class is not created again on that isolate.
@@ -967,7 +968,7 @@ ServiceRegistry.set<Warehouse>(DartWarehouse());
 - Another language may start an async operation from any thread. Native code queues it, and the isolate runs the Dart method on its event loop, so the isolate must keep running its event loop until the operation completes.
 - A caller that cancels before the isolate starts the method gets `PolyGlueStatus.cancelled`, and the Dart method never runs. Once the method runs, it finishes, because a Dart `Future` cannot be stopped from outside.
 - A `PolyGlueError` the method throws reaches the caller with its status. Any other error becomes `PolyGlueStatus.providerFailed`.
-- The synchronous methods of the same interface follow the usual rule: other languages call them only while the isolate is calling into native code.
+- The synchronous methods of the same interface follow the usual rule: a call from another thread waits while the isolate runs the method.
 
 This comes from [courier_check.dart](../../examples/courier/dart/courier_check.dart).
 
@@ -1062,7 +1063,7 @@ final packed = packer.pack(5, (done, total) => done < 3);
 packer.keep((done, total) => done == total);
 ```
 
-- Dart passes a function with any lifetime: `scoped`, `retained` or `one-shot`. Native code calls it only while the isolate is calling into native code, because a Dart function runs only on its own isolate.
+- Dart passes a function with any lifetime: `scoped`, `retained` or `one-shot`. Native code may call it from any thread, and a call from another thread waits while the isolate runs the function.
 - A scoped function that native code keeps past its call is stale, and calling it fails with `PolyGlueStatus.staleHandle`. A one-shot function fails with `PolyGlueStatus.invalidState` on its second call.
 - A Dart implementation receives a callback from another language as a Dart function. A scoped or one-shot function works only during the call, and a one-shot one fails with `PolyGlueStatus.invalidState` on its second call. A retained function keeps working after the call. Keep it as long as you need it, and the collector releases the native callback once nothing refers to the function.
 
@@ -1287,6 +1288,70 @@ final carillonOf = journal.carillonOf(2);
 final rings = carillonOf is CarillonRung && carillonOf.value(1);
 final towers = journal.towers(2);
 final towerRings = towers[2]?.call(1) == true;
+```
+
+#### 🔁 Callbacks in Async Operations
+
+An async operation takes callbacks too. The operation keeps a plain callback until the implementation finishes it, so C++ may call it from a worker thread meanwhile. That thread waits while the isolate runs your function and then receives its answer, and an exception your function throws reaches C++ as a failure. An async operation also takes optional callbacks and completes with a callback that the caller owns. This code comes from [examples/dart/buffers](../../examples/dart/buffers).
+
+📄 **IDL · Describe a Roll That Weighs Each Frame**
+
+```idl
+callback Weigh(frame: int32): int32;
+
+interface Darkroom +cpp {
+    async weighRoll(frames: int32, weigh: Weigh): int32;
+    async scaleBy(factor: int32): Weigh;
+}
+
+interface Lab +dart {
+    async weigh(frames: int32, weigh: Weigh): int32;
+}
+```
+
+🎯 **Dart · Weigh a Roll From a C++ Worker Thread**
+
+```dart
+final total = await darkroom.weighRoll(4, (frame) => frame * 10);
+final triple = await darkroom.scaleBy(3);
+final fifteen = triple(5);
+```
+
+🎯 **Dart · Weigh Each Frame After an Await**
+
+```dart
+@override
+Future<int> weigh(int frames, Weigh weigh) async {
+  await Future<void>.delayed(Duration.zero);
+  var total = 0;
+
+  for (var frame = 1; frame <= frames; ++frame) {
+    total += weigh(frame);
+  }
+
+  return total;
+}
+```
+
+🟦 **C++ · Call the Dart Callback From a Worker Thread**
+
+```cpp
+void weighRoll(int32_t frames, Weigh weigh, polyglue::Completion<int32_t> completion) override {
+    startWorker([frames, weigh = std::move(weigh), completion = std::move(completion)] {
+        int32_t total = 0;
+
+        try {
+            for (int32_t frame = 1; frame <= frames; ++frame) {
+                total += weigh(frame);
+            }
+        } catch (const polyglue::RuntimeError& error) {
+            (void)completion.fail(error.status());
+            return;
+        }
+
+        (void)completion.complete(total);
+    });
+}
 ```
 
 ### 🌊 Streams
@@ -1972,7 +2037,6 @@ These features are not generated for Dart yet. Using them with the `dart` target
 
 - `WeakRef` inside a collection, a result or a stream, and in async operations.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
-- Callbacks as arguments of async operations.
 
 ## 🚀 Next Steps
 
