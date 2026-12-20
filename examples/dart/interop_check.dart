@@ -81,7 +81,8 @@ void verifyNativeProbe(Probe proxy, BigInt signedMin, BigInt signedMax, BigInt u
 Future<void> main() async {
   await PolyGlue.load();
   final library = PolyGlue.library;
-  final foreignCall = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_foreign_call');
+  final foreignStart = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_foreign_start');
+  final foreignFinish = library.lookupFunction<_ServiceNative, _ServiceCall>('polyglue_fixture_service_foreign_finish');
   final mismatch = library.lookupFunction<Uint32 Function(Uint64, Uint64, Uint64, Uint64), int Function(int, int, int, int)>('polyglue_dart_check_contract_arithmetic');
   check(mismatch(0, 0, 0, 0) == 6, 'A mismatched artifact contract must fail');
 
@@ -109,7 +110,9 @@ Future<void> main() async {
   check(provider.resets == 1, 'Dart reaches its own service through the slot');
   ArithmeticFixture.verify();
   check(provider.resets == 2, 'The C++ call must reach the Dart service');
-  check(foreignCall() != 0 && provider.resets == 2, 'A foreign thread must never enter the Dart service');
+  check(foreignStart() == 0, 'A foreign thread starts calling the Dart service');
+  await waitFor(() => provider.resets == 3, 'A foreign thread reaches the Dart service through the isolate');
+  check(foreignFinish() == 0, 'A foreign thread receives the answer of the Dart service');
 
   ServiceRegistry.notify<Probe>();
   await waitFor(() => signals == 4, 'Notify must signal observers');

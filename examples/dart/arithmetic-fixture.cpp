@@ -8,24 +8,43 @@
 
 namespace arithmetic::dart {
 
-// Calls the current probe service from a thread the isolate did not start.
+// Calls the current probe service from a thread the isolate did not start. That thread waits while the isolate runs the call, so the isolate stays free until finish joins the thread.
 class ForeignCall {
    public:
-    static polyglue::Status run() {
-        auto status = polyglue::Status::InternalError;
+    static polyglue::Status start() {
+        if (worker.joinable()) {
+            return polyglue::Status::InvalidState;
+        }
+
+        status = polyglue::Status::InternalError;
         // clang-format off
-        std::thread worker([&status] {
+        worker = std::thread([] {
             status = polyglue::StatusGuard::run([] { polyglue::ServiceRegistry::get<arithmetic::Probe>()->reset(); });
         });
         // clang-format on
+        return polyglue::Status::Ok;
+    }
+
+    static polyglue::Status finish() {
+        if (!worker.joinable()) {
+            return polyglue::Status::InvalidState;
+        }
+
         worker.join();
         return status;
     }
+
+   private:
+    inline static std::thread worker;
+    inline static polyglue::Status status = polyglue::Status::InternalError;
 };
 
 }  // namespace arithmetic::dart
 
-// A thread the isolate did not start can never enter a Dart implementation synchronously.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_service_foreign_call() {
-    return polyglue::StatusGuard::run(arithmetic::dart::ForeignCall::run);
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_service_foreign_start() {
+    return polyglue::StatusGuard::run(arithmetic::dart::ForeignCall::start);
+}
+
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_service_foreign_finish() {
+    return polyglue::StatusGuard::run(arithmetic::dart::ForeignCall::finish);
 }
