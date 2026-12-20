@@ -1720,6 +1720,24 @@ std::shared_ptr<shop::DeliveryEstimator> shop::Tracker::hold(std::shared_ptr<Del
 }
 ```
 
+⚙️ **C · Pass the Estimator**
+
+```c
+static const shop_delivery_estimator_table estimatorTable = {{POLYGLUE_ABI_VERSION, sizeof(shop_delivery_estimator_table)}, estimate};
+polyglue_token context = POLYGLUE_TOKEN_INIT;
+polyglue_token estimator = POLYGLUE_TOKEN_INIT;
+polyglue_token tracked = POLYGLUE_TOKEN_INIT;
+polyglue_runtime_context(&context);
+shop_delivery_estimator_bind(context, &estimatorTable, NULL, NULL, &estimator);
+
+shop_tracker_track(estimator, &tracked, NULL);
+
+polyglue_value_clear(&tracked);
+polyglue_provider_release(estimator);
+```
+
+C binds the `estimate` function it implements above into a provider and passes the handle. The C estimator completes at once, so `track` can wait for it.
+
 🍎 **Swift · Pass the Estimator**
 
 ```swift
