@@ -121,8 +121,6 @@ targets:
 polyglue generate --config module.yaml
 ```
 
-> 🐍 **Python** cannot generate a module that has an `async` operation yet, so the Python snippets on this page come from the same IDL without `HttpClient`.
-
 ## 🏭 Direct calls: `create` and `shared`
 
 ### 🛠️ Implement it once, in C++
@@ -464,7 +462,22 @@ console.log(response.status, response.body);
 
 🐍 **Python · Fetch a Page**
 
-Not available yet: Python cannot generate a module with `async` operations.
+```python
+import asyncio
+
+from network.api import HttpClient
+
+
+async def main() -> None:
+    client = HttpClient.shared()
+    response = await client.fetch("https://example.com")
+    print(response.status, response.body)
+
+
+asyncio.run(main())
+```
+
+`fetch` is a coroutine, so Python awaits it inside a running event loop.
 
 Only genuinely async operations get the `Async` suffix. Each one takes an optional `CancellationToken`.
 

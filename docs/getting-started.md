@@ -680,7 +680,21 @@ console.log(`${details.name} costs ${details.priceCents} cents`);
 
 🐍 **Python · Fetch a Product**
 
-Not available yet: Python cannot generate a module with `async` operations.
+```python
+import asyncio
+
+from catalog.api import ProductCatalog
+
+
+async def main() -> None:
+    details = await ProductCatalog.shared().fetch("apple")
+    print(f"{details.name} costs {details.price_cents} cents")
+
+
+asyncio.run(main())
+```
+
+An async operation is a coroutine, so Python awaits it inside a running event loop.
 
 Only async operations get the `Async` suffix. Each one takes an optional `CancellationToken`.
 
