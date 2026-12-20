@@ -339,7 +339,7 @@ auto created = polyglue::ServiceRegistry::get<app::studio::Palette>()->created()
 
 The path is relative to the module YAML and names a library in the `lib` folder of your app package. The generated package depends on your app package, and your app depends on the generated package, which Dart allows. The class needs a constructor without arguments.
 
-When an isolate first uses the module, it offers the class. The first native call through the empty slot picks the first isolate that offered it, and PolyGlue builds the class on that isolate at the first call that reaches it. As with every Dart implementation, a call from another thread waits while that isolate runs it.
+When an isolate first uses the module, it offers the class. The first native call through the empty slot picks the first isolate that offered it, and PolyGlue builds the class on that isolate at the first call that reaches it. As with every Dart implementation, a call from another thread waits while that isolate runs it. When C++ returns the created class to Dart, Dart gets the same object.
 
 - ⏳ **Before any isolate uses the module**, a call fails with `NotReady` and a message that names the class and the module.
 - 💥 **A constructor that throws** fails the call with `ProviderFailed` and its message, and the class is not created again on that isolate.

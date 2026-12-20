@@ -220,7 +220,8 @@ final class DartBridge {
 
     try {
       PolyGlueError.check(owner._borrow((_, token) => own(_attachment, token, key)));
-      return _roots[key.value]?.target;
+      final target = _roots[key.value]?.target;
+      return target is _ImplementationCreation ? target.created : target;
     } finally {
       _free(key.cast());
     }
@@ -421,11 +422,11 @@ final class DartBridge {
   }
 
   // Attaches a lazily created implementation through the offer function of its slot, which native code sets the first time it calls the empty slot.
-  void _attachOffer(String symbol, DartDispatch dispatch, DartStart? start) {
+  void _attachOffer(String symbol, _ImplementationCreation creation, DartDispatch dispatch, DartStart? start) {
     _ensureOpen();
     final set = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Uint32), int Function(Pointer<DartAttachment>, int)>(symbol);
     final key = _allocateKey();
-    _roots[key] = _CallbackRoot(dispatch, start);
+    _roots[key] = _CallbackRoot(dispatch, start, creation);
     final status = set(_attachment, key);
 
     if (status != 0) {
@@ -440,7 +441,7 @@ final class DartBridge {
     DartDispatch? invoke;
     DartStart? begin;
     final lazyStart = start == null ? null : (int operation, Pointer<Uint64> input, DartByteValues inputValues, Pointer<Uint64> output, DartByteValues outputValues) => (begin ??= start(creation.instance))(operation, input, inputValues, output, outputValues);
-    _attachOffer(symbol, (operation, input, inputValues, output, outputValues) => (invoke ??= dispatch(creation.instance))(operation, input, inputValues, output, outputValues), lazyStart);
+    _attachOffer(symbol, creation, (operation, input, inputValues, output, outputValues) => (invoke ??= dispatch(creation.instance))(operation, input, inputValues, output, outputValues), lazyStart);
   }
 
   ProviderOwner getService(String symbol) {

@@ -11,6 +11,9 @@ final class _ImplementationCreation<T extends Object> {
   String? _failure;
   bool _creating = false;
 
+  /// The instance once it was created, or null before.
+  T? get created => _created;
+
   T get instance {
     final created = _created;
 

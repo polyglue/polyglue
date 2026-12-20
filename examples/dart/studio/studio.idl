@@ -99,6 +99,8 @@ interface Frame +dart {
 interface Studio +cpp {
     static create(): Studio;
     static paletteCreated(): int32;
+    /// The palette C++ reaches through its service, which returns to Dart as the Dart object the isolate created.
+    static palette(): Palette;
     static frameFailure(): string;
     /// Counts the C++ studios that are still alive.
     static live(): int32;

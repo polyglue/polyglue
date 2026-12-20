@@ -16,6 +16,10 @@ int32_t app::studio::Studio::paletteCreated() {
     return polyglue::ServiceRegistry::get<Palette>()->created();
 }
 
+std::shared_ptr<app::studio::Palette> app::studio::Studio::palette() {
+    return polyglue::ServiceRegistry::get<Palette>();
+}
+
 std::string app::studio::Studio::frameFailure() {
     try {
         return polyglue::ServiceRegistry::get<Frame>()->hang();
