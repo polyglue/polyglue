@@ -1,8 +1,8 @@
-# PolyGlue for C
+# ⚙️ PolyGlue for C
 
 PolyGlue reads your IDL files and writes one C11 header, `calculator.h`, plus a small runtime library in a `support` folder. The header gives you plain C structs for your records, a table of function pointers for each interface, and one call function for each operation. You implement an interface by filling a table with your own functions. You call an interface by passing a handle to the generated call function. Any other language that PolyGlue supports can implement or call the same interface in the same process.
 
-## Generate and build
+## 🛠️ Generate and Build
 
 Put your IDL file next to a `module.yaml` that declares the `c` target.
 
@@ -82,9 +82,9 @@ cmake --build build/app
 
 The runtime builds as a static library by default. Pass `-DPOLYGLUE_SHARED=ON` to build it as a shared library.
 
-The bundle also has a `polyglue-integration.cmake`. Instead of adding the support folder yourself, include that file and call `polyglue_attach_generated(app)`. The [C++ guide](cpp.md#use-the-integration-file) shows it.
+The bundle also has a `polyglue-integration.cmake`. Instead of adding the support folder yourself, include that file and call `polyglue_attach_generated(app)`. The [C++ guide](cpp.md#-use-the-integration-file) shows it.
 
-## Contexts and providers
+## 💾 Contexts and Providers
 
 Everything in PolyGlue happens inside a context. A context owns the providers and handles that you create in it. You open it once, use it, and close it at the end.
 
@@ -92,7 +92,7 @@ A provider is your implementation of an interface. You write one C function per 
 
 A `polyglue_token` is a small value that stands for an object PolyGlue owns, such as a context or a provider. C cannot hold a C++ object, so it holds the token and passes it to every call. Start each token empty with `POLYGLUE_TOKEN_INIT`, let a call fill it in, and release it when you are done, because C has no collector to do it for you.
 
-Every function returns a `polyglue_status`, because C has no exceptions. `POLYGLUE_OK` means success. Any other value names what failed, and `polyglue_status_name` turns it into a readable name. Generated calls also take a last `polyglue_error_details**` output that receives the reason for a failure, as [Error details](#error-details) explains.
+Every function returns a `polyglue_status`, because C has no exceptions. `POLYGLUE_OK` means success. Any other value names what failed, and `polyglue_status_name` turns it into a readable name. Generated calls also take a last `polyglue_error_details**` output that receives the reason for a failure, as [Error details](#-error-details) explains.
 
 `polyglue_context_open` takes the context options first. Pass `NULL` for a context without limits. To bound how many objects of a kind the context may hold at once, fill `polyglue_context_options` and set the limits you need. A limit counts only when `isSet` is 1, and a set limit must be at least 1. An unset limit leaves that kind unbounded. Creating one more object than a limit allows fails with `POLYGLUE_RESOURCE_EXHAUSTED` and creates nothing, and releasing an object frees its place again.
 
@@ -196,7 +196,7 @@ The same pattern applies to every interface.
 
 The handle can point to a provider written in any language, not only C. A failed call leaves your output zeroed. A provider returns `POLYGLUE_PROVIDER_FAILED` to report a failure, and the caller receives that status. Release every provider before you close the context, then release the context.
 
-## Share services with service slots
+## 🗂️ Share Services with Service Slots
 
 You can pass provider handles around directly. When one part of a program provides a service and another part needs to find it, use the service slots from `polyglue/service.h`.
 
@@ -266,7 +266,7 @@ polyglue_service_observation_close(observation);
 
 Closing never waits for a `notify` that is running, so `notify` may close its own observation. The full example is [examples/native-registry/registry-c.c](../../examples/native-registry/registry-c.c), and [tests/native/service-slots.c](../../tests/native/service-slots.c) covers every case. [Call code across languages](../cross-layer-calls.md#-service-slots) implements a media player in C with a pthread mutex.
 
-## Types
+## 🔢 Types
 
 The table uses the default prefix, the module name. `<name>` is the IDL name in snake case.
 
@@ -298,11 +298,11 @@ Some generated names contain a number, such as `result_6_string_load_error`. Cop
 
 Two rules apply to every type. First, zero-initialize every output before a call. A call refuses an output that still holds a value and returns `POLYGLUE_INVALID_ARGUMENT`. Second, every owned result has a cleanup function, such as `polyglue_value_clear` or a generated `_clear` function. The cleanup releases what the value owns and zeroes it, so you can reuse the variable.
 
-## Features
+## ✨ Features
 
 The examples below use a module named `demo`, unless they say otherwise. The variables `context` and `store` are an open context and a bound provider of the interface in the IDL.
 
-### Records and field defaults
+### 📦 Records and Field Defaults
 
 A record becomes a C struct with the same fields in the same order, named in camelCase like every PolyGlue variable and field.
 
@@ -334,7 +334,7 @@ demo_settings_owned_clear(&output);
 
 C has no default values, so you always set every field yourself. A record that only holds scalars, like `Answer` in the calculator, has no owned form and no cleanup.
 
-### Text and bytes
+### 🔤 Text and Bytes
 
 `string` is UTF-8 text and `bytes` is binary data. Both may contain zero bytes, because the length is explicit.
 
@@ -381,7 +381,7 @@ polyglue_value_clear(&reply);
 
 Your input view only needs to stay valid until the call returns. Invalid UTF-8 is rejected with `POLYGLUE_INVALID_ARGUMENT`, and a single value is limited to 64 MiB. Use `POLYGLUE_VALUE_BYTES` to read a `bytes` result.
 
-### Enums
+### 🏷️ Enums
 
 An enum becomes an `int32_t` type with one constant per member.
 
@@ -404,7 +404,7 @@ polyglue_status status = demo_store_availability(store, DEMO_AVAILABILITY_IDLE, 
 
 An unknown value fails with `POLYGLUE_INVALID_ARGUMENT` when you pass it, and with `POLYGLUE_INVALID_DESCRIPTOR` when a provider returns it.
 
-### Flags
+### 🚩 Flags
 
 Flags become a `uint32_t` type with one constant per member. Combine them with `|`.
 
@@ -428,7 +428,7 @@ polyglue_status status = demo_store_sharing(store, wanted, &granted);
 
 Zero is the empty set. A bit that the IDL does not declare is rejected like an unknown enum value.
 
-### Optionals
+### ❔ Optionals
 
 `optional<T>` becomes a struct with `present` and `value`. The generated `_some` and `_none` functions build one.
 
@@ -455,7 +455,7 @@ demo_optional_int32_owned_clear(&found);
 
 A provider returns absence with `submit(result_cookie, demo_optional_int32_none())`. See [examples/native-optional/optional-c.c](../../examples/native-optional/optional-c.c) for optional records and fields.
 
-### Arrays
+### 📋 Arrays
 
 `array<T>` is a sequence of numbers or booleans. You pass a pointer and a count.
 
@@ -494,7 +494,7 @@ polyglue_value_clear(&output);
 
 Each element type has its own kind constant, from `POLYGLUE_SCALAR_BOOL` to `POLYGLUE_SCALAR_F64`, defined in `polyglue/array.h`.
 
-### Lists
+### 📋 Lists
 
 `list<T>` holds scalars, enums, flags, text, bytes, records, optionals or other lists. Lists of text and bytes are read with `polyglue_list_read`.
 
@@ -589,7 +589,7 @@ garden_branch_owned_clear(&copy);
 
 A record must reach itself through a list. Holding itself through an optional or a map value is rejected.
 
-### Sets and maps
+### 🗺️ Sets and Maps
 
 A set is an array of keys. A map is an array of entries with `key` and `value`. Keys can be `bool`, integers, `string` or enums.
 
@@ -619,7 +619,7 @@ demo_map_6_string_int32_owned_clear(&output);
 
 A duplicate key fails with `POLYGLUE_INVALID_ARGUMENT`, and PolyGlue never keeps the last one silently. Do not rely on the order of the entries. In the owned result, each text key is a `polyglue_token`.
 
-### Variants
+### 🔀 Variants
 
 A variant holds exactly one of its cases. C uses a `tag` and a `payload` union, with one constant per case.
 
@@ -662,7 +662,7 @@ if (demo_store_echo(store, circle, &echoed) == POLYGLUE_OK) {
 
 An unknown tag fails with `POLYGLUE_INVALID_ARGUMENT`. When a case holds text, bytes or lists, PolyGlue also generates an owned form with a `_clear` function.
 
-### Date and time
+### 📅 Date and Time
 
 `date`, `timestamp` and `duration` are 64-bit integers with a fixed meaning. No conversion uses the local time zone.
 
@@ -686,7 +686,7 @@ polyglue_status status = demo_store_echo(store, day, at, wait, &later);
 
 Here `day` is 2024-01-01, `at` is midnight UTC on that day, and `wait` is 1.5 seconds. A date outside the years 0001 to 9999 fails with `POLYGLUE_INVALID_ARGUMENT`.
 
-### Constants
+### 📌 Constants
 
 A public `const` becomes a C constant named `<MODULE>_<NAME>`. This example uses the `quotas` module from [examples/native-constants](../../examples/native-constants/limits-c.c).
 
@@ -729,9 +729,9 @@ if (SETTINGS_RETRIES.present) {
 }
 ```
 
-### Interfaces
+### 🔌 Interfaces
 
-An interface is a table of operations. The [Contexts and providers](#contexts-and-providers) section shows a full sync interface. These rules decide the signature of each table entry.
+An interface is a table of operations. The [Contexts and providers](#-contexts-and-providers) section shows a full sync interface. These rules decide the signature of each table entry.
 
 | Result | Provider function receives | Caller passes |
 | --- | --- | --- |
@@ -741,7 +741,7 @@ An interface is a table of operations. The [Contexts and providers](#contexts-an
 
 A provider calls `submit` at most once, on the same thread, before it returns. A second `submit` fails with `POLYGLUE_INVALID_DESCRIPTOR`.
 
-### Async operations and cancellation
+### ⏳ Async Operations and Cancellation
 
 An `async` operation starts work and finishes it later. The caller gets an operation handle, and the provider gets a completion handle and an execution handle. The async snippets in this section are based on [examples/native-async/completion-c.c](../../examples/native-async/completion-c.c).
 
@@ -841,7 +841,7 @@ polyglue_cancel_source_release(source);
 
 A call that starts with an already cancelled token returns `POLYGLUE_CANCELLED` without entering the provider. Sync operations can take a token too, and the provider checks it with `polyglue_cancel_token_requested`. `polyglue_context_close` returns `POLYGLUE_DRAIN_PENDING` while async work is still running.
 
-### Interfaces Inside Async Values
+### ⏳ Interfaces Inside Async Values
 
 An async operation also takes and returns interfaces and `DataRef` values inside a list, a record, an optional, a map, a `Result` or a variant. The start retains every reference and `DataRef` owner the value names, so you can release yours right after it returns. The provider can use them until its execution ends. The completed value holds its own references until you take it, and your copy is yours to clear. This code is based on [examples/native-async-references/agents-c.c](../../examples/native-async-references/agents-c.c).
 
@@ -873,7 +873,7 @@ if (demo_crew_gather_take(operation, &gathered, NULL) == POLYGLUE_OK) {
 polyglue_async_operation_release(operation);
 ```
 
-### Static async operations
+### ⏳ Static Async Operations
 
 An interface marked `+cpp` can declare a `static async` operation. C calls it without a context or a provider, because the static operations run on one provider in the process runtime. This snippet comes from [examples/native-async-statics](../../examples/native-async-statics).
 
@@ -904,7 +904,7 @@ const polyglue_bytes_view city = {(const uint8_t *)"Porto", 5};
 weather_weather_forecast_start_completion(city, 2, forecasted, NULL);
 ```
 
-### Results
+### 🧾 Results
 
 `Result<T, E>` returns either a success value or a business error. C uses `tag` 0 for success and `tag` 1 for failure.
 
@@ -953,7 +953,7 @@ demo_result_6_string_load_error_owned_clear(&outcome);
 
 Check the call status first. A business error is a successful call with `tag` 1, while a failed call returns a status other than `POLYGLUE_OK`. Results also work in async operations, as [examples/native-result/result-c.c](../../examples/native-result/result-c.c) shows. An operation can take a `Result` as a parameter too, built with the same `_success` and `_failure` helpers, as [examples/native-result-parameters/outcomes-c.c](../../examples/native-result-parameters/outcomes-c.c) shows. A record field, an optional and a list can hold a `Result` as well: you lend them with the same helpers, and a returned value owns its results until you call its `_owned_clear` function.
 
-### Interface references
+### 🔌 Interface References
 
 An operation can take or return another interface. C passes it as a provider handle.
 
@@ -985,7 +985,7 @@ polyglue_provider_clear(&item);
 
 A returned handle belongs to you, so release it with `polyglue_provider_clear`. A handle you receive as a parameter is only borrowed for the call, so call `polyglue_provider_retain` to keep it longer. References also work in optionals, lists, `Result` and record fields. See [examples/native-reference-values/registry-c.c](../../examples/native-reference-values/registry-c.c).
 
-### Inheritance
+### 🧬 Inheritance
 
 `interface Dog : Animal` puts the parent table inside the child table as `base`. One provider then answers calls for both interfaces.
 
@@ -1021,7 +1021,7 @@ polyglue_value_clear(&text);
 
 `dog_name` and `bark` are your provider functions. Call an inherited operation with the call function of the interface that declares it. Calling `bark` on a provider that is only an `Animal` fails with `POLYGLUE_INCOMPATIBLE_CONTRACT`. See [examples/native-inheritance/zoo-c.c](../../examples/native-inheritance/zoo-c.c).
 
-### Overloads
+### 🔁 Overloads
 
 Operations can share a name when their parameter types differ. C adds the parameter types to each name.
 
@@ -1069,7 +1069,7 @@ zoo_dog_name_bool(dog, 1, &formal, NULL);
 
 See [examples/native-inheritance/zoo-c.c](../../examples/native-inheritance/zoo-c.c).
 
-### Generics
+### 🧪 Generics
 
 Each concrete use of a generic record becomes its own struct. `specialize` adds a shorter typedef for the same struct.
 
@@ -1105,7 +1105,7 @@ demo_page_int32_owned_clear(&page);
 
 `demo_number_page` is a typedef of `demo_page_int32`. See [examples/native-generics/pages-c.c](../../examples/native-generics/pages-c.c).
 
-### Callbacks
+### 📞 Callbacks
 
 A `callback` is a single function that a caller passes to an operation. In C, you bind a one-entry table, like a small provider.
 
@@ -1337,7 +1337,7 @@ transfers_downloader_board(downloader, board, &boarded, NULL);
 transfers_downloader_forget(downloader, NULL);
 ```
 
-### Streams
+### 🌊 Streams
 
 An operation can return `Stream<T>`, a sequence of items that arrive over time. The provider creates the stream, returns the source and keeps the producer.
 
@@ -1428,7 +1428,7 @@ polyglue_data_clear(&cover);
 
 This comes from [archive-c.c](../../examples/native-data-values/archive-c.c).
 
-### Buffers
+### 🧱 Buffers
 
 `DataView` and `MutableDataView` lend your memory to the provider for one sync call, without a copy. `DataRef` is a shared buffer that many owners can hold.
 
@@ -1483,7 +1483,7 @@ polyglue_data_clear(&stored);
 
 Here the provider returns `stored` with `submit(result_cookie, stored)`. Passing a `DataRef` never copies the bytes. Read or change the contents with `polyglue_data_read` and `polyglue_data_write`, which give your function a view for the duration of the call. Each owner releases its own handle with `polyglue_data_clear`. `polyglue/data.h` also has `polyglue_data_allocate`, `polyglue_data_adopt` and `polyglue_data_slice`. See [examples/native-data-values/archive-c.c](../../examples/native-data-values/archive-c.c).
 
-### Names
+### ✏️ Names
 
 `@c.name("...")` replaces the derived part of a C name. The prefix and the kind part such as `_value_` stay. This example uses the `names` module from [examples/native-names](../../examples/native-names/accounts-c.c).
 
@@ -1518,7 +1518,7 @@ names_account_owned_clear(&account);
 
 The constant becomes `NAMES_LIMIT`. Every PolyGlue target uses the C header, so `@c.name` changes the C symbol for all of them. The C target ignores `@cpp.name` and other language annotations.
 
-## Error details
+## 🚨 Error Details
 
 Every generated operation takes a last `polyglue_error_details **details` output. Pass `NULL` when you only need the status. When the call fails, it fills the output with the failing operation, the phase and a safe UTF-8 message of at most 4096 bytes, and you release it with `polyglue_error_details_destroy`. A successful call leaves it empty.
 
@@ -1543,7 +1543,7 @@ polyglue_error_details_publish(details, POLYGLUE_PROVIDER_FAILED, polyglue_error
 return POLYGLUE_PROVIDER_FAILED;
 ```
 
-## Weak references
+## 🪶 Weak References
 
 A `WeakRef<T>` parameter, result or record field is a `polyglue_token` weak ticket. It never keeps the implementation alive.
 
@@ -1560,7 +1560,7 @@ polyglue_weak_upgrade(weak, &owner, &present);
 
 `polyglue_weak_upgrade` sets `present` to 1 and returns a new owner while some owner still holds the implementation, and sets it to 0 after the last owner has gone. Release the owner with `polyglue_provider_release`, copy a weak ticket with `polyglue_weak_retain` and release it with `polyglue_weak_release`. A token of another kind fails with `POLYGLUE_WRONG_HANDLE_KIND` and a token from another process with `POLYGLUE_INVALID_ORIGIN`, never as absence.
 
-## Not available yet
+## 🚧 Not Available Yet
 
 These IDL features are not generated for C. The generator stops with a diagnostic and writes nothing.
 
@@ -1569,7 +1569,7 @@ These IDL features are not generated for C. The generator stops with a diagnosti
 
 Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, a variant case does not hold a callback. The diagnostic names the file, the line and the reason.
 
-## Next steps
+## 🚀 Next Steps
 
 - [IDL feature guide](../idl-feature-guide.md) explains every IDL construct.
 - [Cross-layer calls](../cross-layer-calls.md) shows how C code calls code in other languages and how other languages call C.

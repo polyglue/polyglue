@@ -1,8 +1,8 @@
-# C#
+# 🟪 PolyGlue for C#
 
 PolyGlue generates C# for .NET 11. Your C# code calls C++ objects directly, passes C# objects to C++, and shares services with every other language. The code below comes from [examples/csharp](../../examples/csharp), which CI builds and runs on Linux and Windows.
 
-## What you get
+## ✨ What You Get
 
 `polyglue generate --target csharp` writes:
 
@@ -13,7 +13,7 @@ PolyGlue generates C# for .NET 11. Your C# code calls C++ objects directly, pass
 
 C# does not load C++ code by itself. You build one native library, the app binary, that contains your C++ code, the C++ static operations file from the `cpp` target and `ledger-csharp.cpp`. The generated C# loads it by name on the first call.
 
-## Configure
+## ⚙️ Configure
 
 📄 **YAML · Declare the Ledger Module**
 
@@ -29,11 +29,11 @@ targets:
 ```
 
 - `targets.csharp.namespace` sets the C# namespace. The default is the module name in PascalCase.
-- `module.binary`, or `project.binary` in a project file, sets the name of the app binary. The default is the module name in snake_case with `_native` added, here `ledger_native`. See [The App Binary](../configuration.md#the-app-binary).
+- `module.binary`, or `project.binary` in a project file, sets the name of the app binary. The default is the module name in snake_case with `_native` added, here `ledger_native`. See [The App Binary](../configuration.md#-the-app-binary).
 
 A type cannot have the same name as a part of its namespace, because C# code that imports the namespace could not reach it. The generator reports `CSHARP_NAME_COLLISION` and you set another namespace.
 
-## Build
+## 🛠️ Build
 
 The example app has three modules: `ledger`, `rates`, which `ledger` imports, and the shared `camera` sample. Generate both targets of each module, then build the native library with CMake:
 
@@ -71,7 +71,7 @@ Add the generated sources to your project and copy the native library next to th
 
 The [example project](../../examples/csharp/app/LedgerChecks.csproj) does both.
 
-## Types
+## 🔢 Types
 
 | IDL | C# |
 | --- | --- |
@@ -106,7 +106,7 @@ A record keeps its own copy of every array and collection you pass it, so changi
 
 Every value is checked when it crosses. An enum value the IDL does not declare, a flags bit it does not declare and text with an unpaired surrogate fail with `PolyGlueStatus.InvalidArgument` before they reach native code.
 
-### Overloads
+### 🔁 Overloads
 
 Operations with the same name become C# overloads, also when a derived interface overloads an operation it inherits. C# ignores the `?` of a class type in a method signature, so two overloads whose parameters differ only that way, such as `string` and `optional<string>`, fail generation with `CSHARP_NAME_COLLISION`. `int32` and `optional<int32>` stay distinct.
 
@@ -140,7 +140,7 @@ var name = savings.Name();
 var formal = savings.Name(true);
 ```
 
-## Call C++
+## 🔌 Call C++
 
 An interface implemented only in C++ (`+cpp`) is a sealed class. You get one from a static factory or from another call:
 
@@ -172,7 +172,7 @@ std::shared_ptr<app::ledger::Ledger> app::ledger::Ledger::create(std::string hol
 }
 ```
 
-## References Inside Values
+## 🔌 References Inside Values
 
 A record field, an optional, a `Result`, a variant case or an element of a list, a set or a map can hold an interface reference. Each one works like a direct argument: C# lends its own objects for the call, and a reference C# receives keeps its object alive until the collector frees it.
 
@@ -184,7 +184,7 @@ var earned = branch.Vault.Earn(5);
 var owed = branch.Loan is Loan loan ? loan.Owed() : 0;
 ```
 
-## Release a reference
+## ♻️ Release a Reference
 
 A reference to a C++ object keeps that object alive. You do not need to free it. When your code no longer uses the reference, the garbage collector finalizes it and PolyGlue releases the C++ object.
 
@@ -222,7 +222,7 @@ using (var ledger = Ledger.Create("Ana"))
 }
 ```
 
-## Implement in C#
+## 🧩 Implement in C#
 
 An interface that names C# (`+csharp`), or names no language, is a C# interface you implement:
 
@@ -258,7 +258,7 @@ ledger.Watch(new RecordingAccountant(), "rent");
 
 C++ may call it from any thread. An exception you throw reaches the caller as `PolyGlueStatus.ProviderFailed`, and a `PolyGlueException` keeps its status.
 
-## Services
+## 🗂️ Services
 
 Every interface also has one process-wide service slot, shared with every language. Use it when you want one instance for the whole app:
 
@@ -292,7 +292,7 @@ using var observation = ServiceRegistry.Observe<Clock>(() => Console.WriteLine("
 
 A listener that throws during a change does not stop the observation. Its exception is rethrown on the thread pool, where .NET treats it as unhandled.
 
-## Create a service on first use
+## 🗂️ Create a Service on First Use
 
 Name your C# class in the IDL, and PolyGlue creates it the first time any language calls the service. You never call `Set` for it.
 
@@ -321,7 +321,7 @@ public sealed class CSharpTeller : Teller
 
 The class needs a public constructor without arguments, and the compiler checks that it implements the interface. C# lets native code create it after its first PolyGlue call, which most apps make at startup. If C++ calls the service before that, the call fails with `NotReady` and a message that says so. A constructor that throws fails the call with `ProviderFailed` and the exception's message, and the class is not created again.
 
-## Async operations
+## ⏳ Async Operations
 
 An async operation of an interface implemented in another language returns a `Task`, and its name ends with `Async`. Only genuinely async operations get the suffix:
 
@@ -449,7 +449,7 @@ public async Task<IReadOnlyList<Teller>> StaffAsync(Booth booth, CancellationTok
 }
 ```
 
-## Callbacks
+## 📞 Callbacks
 
 A `callback` is a C# delegate. You pass a lambda or a method, and C++ calls it within its lifetime.
 
@@ -782,7 +782,7 @@ public async Task<Progress> PacingAsync(int step, CancellationToken cancellation
 }
 ```
 
-## Read Streams
+## 🌊 Read Streams
 
 A `Stream<T>` result is a `PolyGlueStream<T>` from the `PolyGlue` namespace. It is an `IAsyncEnumerable<T>`, so you read it with `await foreach`. It asks C++ for one item at a time, so the producer never runs ahead of your loop. Items can be any type, including interface references and `DataRef` buffers, which you may keep after the loop.
 
@@ -913,7 +913,7 @@ await foreach (var print in ticker.Prints())
 
 An async operation returns a `Task<IAsyncEnumerable<T>>`. When the reader stops early, PolyGlue disposes your iterator, so its `finally` blocks run. An iterator that throws `PolyGlueException` ends the stream with that status, and any other exception ends it with `ProviderFailed`.
 
-## Share Buffers
+## 🧱 Share Buffers
 
 `DataView`, `MutableDataView` and `DataRef` map to `PolyGlueData` from the `PolyGlue` namespace. It owns one reference to shared native bytes. A call lends the buffer, and C++ reads or writes the bytes in place without a copy. A returned `DataRef` is a new `PolyGlueData` that shares the same bytes.
 
@@ -1038,7 +1038,7 @@ var tinted = Scanner.Tint((receipt, stamp) =>
 });
 ```
 
-## Weak References
+## 🪶 Weak References
 
 `WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `Lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/csharp](../../examples/csharp).
 
@@ -1111,7 +1111,7 @@ using var weak = Scanner.Weaken(scanner);
 keeper.Remember(weak);
 ```
 
-## Import Another Module
+## 📥 Import Another Module
 
 A module can use the records, enums and interfaces of another module of the app. Every module keeps its own namespace, and all of them compile into one native library and one .NET assembly with one copy of the `support/csharp/runtime` folder.
 
@@ -1147,7 +1147,7 @@ var basis = Ledger.Ask(new CSharpRateSource(), "USD/BRL");
 
 The generated files of `ledger` import the `rates` namespace for you. Your own files add `using Forex;`, the namespace the [rates module](../../examples/csharp/rates/module.yaml) sets. Two modules cannot share a namespace, and a module cannot declare a type with the name of a type it imports. The generator reports `CSHARP_NAME_COLLISION` for both.
 
-### Inherit an Interface of Another Module
+### 🧬 Inherit an Interface of Another Module
 
 📄 **IDL · Describe a Spot Source That Inherits the Rates Source**
 
@@ -1189,7 +1189,7 @@ if (ServiceRegistry.Get<RateSource>() is SpotSource spotSource)
 
 Every module registers its derived interfaces when the assembly loads, under each base they inherit, even a base of another module. So a reference the rates module returns or stores is already the ledger's `SpotSource` when its provider offers it, and a C# `SpotSource` passed or stored as a `RateSource` keeps its spread. [Program.cs](../../examples/csharp/app/Program.cs) checks a C++ and a C# `SpotSource` and a C++ `LiveFeed` that inherits the rates `Feed`.
 
-### Inherit an Interface with Async Operations
+### 🧬 Inherit an Interface with Async Operations
 
 An interface that inherits an async operation is async too, and its base may be async or synchronous.
 
@@ -1238,15 +1238,15 @@ long paid = await ServiceRegistry.Get<Wallet>().PayAsync(100);
 
 The slot binds the object as a smart wallet, so the payment it inherits reaches it and C++ casts it down with `SmartWallet::cast`. A C++ smart wallet returned as a wallet is the `SmartWallet` class in C#. [Program.cs](../../examples/csharp/app/Program.cs) also checks a `Trust` that inherits the synchronous `Account`.
 
-## Errors
+## 🚨 Errors
 
 A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, such as `PolyGlueStatus.InvalidArgument`, and its message includes the details native code reported.
 
-## Constants
+## 📌 Constants
 
 Constants are members of a generated class named after the module, such as `ShopConstants` for the module `shop`, with their exact values, including the `long.MinValue` extreme and the bits of every float. A list constant is an `IReadOnlyList<T>`, an optional one is nullable, and an array or bytes constant is a `ReadOnlySpan<T>`, so no code can change it.
 
-## Not available yet
+## 🚧 Not Available Yet
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 

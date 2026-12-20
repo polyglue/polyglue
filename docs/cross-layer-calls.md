@@ -1021,7 +1021,7 @@ final class AppleNotifier: Notifier, Sendable {
 }
 ```
 
-The Swift class needs an `init()` without arguments and is `Sendable`. A real app uses the UserNotifications framework in both methods. Add the generated `implementations/<module>-implementations.swift` to your app target: it creates the class, and without it the app does not link. The [Swift guide](languages/swift.md#create-a-service-on-first-use) explains the build.
+The Swift class needs an `init()` without arguments and is `Sendable`. A real app uses the UserNotifications framework in both methods. Add the generated `implementations/<module>-implementations.swift` to your app target: it creates the class, and without it the app does not link. The [Swift guide](languages/swift.md#-create-a-service-on-first-use) explains the build.
 
 🅾️ **Objective-C · Implement the Notifier** (with `+objc` and `@objc.implementation("ShopNotifierImpl")`)
 
@@ -1043,7 +1043,7 @@ The Swift class needs an `init()` without arguments and is `Sendable`. A real ap
 @end
 ```
 
-PolyGlue finds the Objective-C class by name and creates it with `[[ShopNotifierImpl alloc] init]`. A missing class fails with `MissingService`, a class that does not conform with `IncompatibleContract`, and both messages name the class. The [Objective-C guide](languages/objective-c.md#create-a-service-on-first-use) explains the linker flag.
+PolyGlue finds the Objective-C class by name and creates it with `[[ShopNotifierImpl alloc] init]`. A missing class fails with `MissingService`, a class that does not conform with `IncompatibleContract`, and both messages name the class. The [Objective-C guide](languages/objective-c.md#-create-a-service-on-first-use) explains the linker flag.
 
 🎯 **Dart · Implement the Notifier** (with `+dart` and `@dart.implementation("DartNotifier")`)
 
@@ -1067,7 +1067,7 @@ targets:
     implementations: lib/notifier.dart
 ```
 
-The library sits in the `lib` folder of your app package, and the generated package depends on your app package. The class needs a constructor without arguments. When an isolate first uses the module, it offers the class, and PolyGlue builds it on that isolate at the first call that reaches it. Like any Dart implementation, it runs only while that isolate is calling into native code. If C++ calls before any isolate used the module, the call fails with `NotReady` and says so. When the isolate calls `await PolyGlue.close()`, the service it created is cleared, and the next call creates the class again on an isolate that still uses the module. The [Dart guide](languages/dart.md#named-implementations) has the details.
+The library sits in the `lib` folder of your app package, and the generated package depends on your app package. The class needs a constructor without arguments. When an isolate first uses the module, it offers the class, and PolyGlue builds it on that isolate at the first call that reaches it. Like any Dart implementation, it runs only while that isolate is calling into native code. If C++ calls before any isolate used the module, the call fails with `NotReady` and says so. When the isolate calls `await PolyGlue.close()`, the service it created is cleared, and the next call creates the class again on an isolate that still uses the module. The [Dart guide](languages/dart.md#-named-implementations) has the details.
 
 🟨 **JavaScript · Implement the Notifier** (with `+js` and `@javascript.implementation("WebNotifier")`)
 
@@ -1091,7 +1091,7 @@ targets:
     implementations: ./notifier.mjs
 ```
 
-A real web app creates a `Notification` in `show` and calls `Notification.requestPermission()` in `requestPermission`. The generated JavaScript imports the module as it is written, so a relative path starts from the generated file. The class needs a constructor without arguments. If C++ calls before the app imported the generated module, the call fails with `NotReady` and says so. A module that does not export the class fails with `MissingService` and names it. The [JavaScript guide](languages/javascript.md#named-implementations) has the details.
+A real web app creates a `Notification` in `show` and calls `Notification.requestPermission()` in `requestPermission`. The generated JavaScript imports the module as it is written, so a relative path starts from the generated file. The class needs a constructor without arguments. If C++ calls before the app imported the generated module, the call fails with `NotReady` and says so. A module that does not export the class fails with `MissingService` and names it. The [JavaScript guide](languages/javascript.md#-named-implementations) has the details.
 
 🐍 **Python · Implement the Notifier** (with `+python` and `@python.implementation("shop_app.notices.PythonNotifier")`)
 

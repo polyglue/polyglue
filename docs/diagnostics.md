@@ -1,4 +1,4 @@
-# Diagnostics
+# 🩺 Diagnostics
 
 Every problem PolyGlue reports has a stable code. The command line prints `file:line:column: CODE: message`. With `--json`, it prints one JSON object with these keys: `code`, `severity`, `message`, `guidance`, `module`, `target`, `span` and `related`. `module` and `target` are `null` when the problem is not tied to one generation job.
 

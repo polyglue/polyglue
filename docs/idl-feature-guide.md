@@ -1165,7 +1165,7 @@ final class AppleNotifier: Notifier, Sendable {
 }
 ```
 
-The class has an `init()` without arguments and is `Sendable`, because C++ may call it from any thread. Generation also writes `implementations/shop-implementations.swift`. Add that file to your app target: it creates your class, so the compiler checks that the class exists and conforms. If you forget it, the app does not link and the linker names the missing piece. The [Swift guide](languages/swift.md#create-a-service-on-first-use) explains the build.
+The class has an `init()` without arguments and is `Sendable`, because C++ may call it from any thread. Generation also writes `implementations/shop-implementations.swift`. Add that file to your app target: it creates your class, so the compiler checks that the class exists and conforms. If you forget it, the app does not link and the linker names the missing piece. The [Swift guide](languages/swift.md#-create-a-service-on-first-use) explains the build.
 
 #### 🅾️ Objective-C
 
@@ -1233,7 +1233,7 @@ final class DartNotifier implements Notifier {
 }
 ```
 
-The file sits in the `lib` folder of your app package. A Flutter app would call a notification plugin in `show`. Dart code runs on its isolate, so the class is created there the first time native code calls it after your app first used the module. If C++ calls before any Dart code used the module, the call fails with `NotReady` and says so. The [Dart guide](languages/dart.md#named-implementations) has the details.
+The file sits in the `lib` folder of your app package. A Flutter app would call a notification plugin in `show`. Dart code runs on its isolate, so the class is created there the first time native code calls it after your app first used the module. If C++ calls before any Dart code used the module, the call fails with `NotReady` and says so. The [Dart guide](languages/dart.md#-named-implementations) has the details.
 
 #### 🟨 JavaScript and TypeScript
 
@@ -1267,7 +1267,7 @@ export class WebNotifier {
 }
 ```
 
-A real web app checks `Notification.permission` in `allowed` and creates a `Notification` in `show`. The class is created the first time native code calls it after your app imported the generated module and called `await PolyGlue.load()`. A call before that fails with `NotReady`, and a module that does not export the class fails with `MissingService` and names it. The [JavaScript guide](languages/javascript.md#named-implementations) has the details.
+A real web app checks `Notification.permission` in `allowed` and creates a `Notification` in `show`. The class is created the first time native code calls it after your app imported the generated module and called `await PolyGlue.load()`. A call before that fails with `NotReady`, and a module that does not export the class fails with `MissingService` and names it. The [JavaScript guide](languages/javascript.md#-named-implementations) has the details.
 
 #### 🐍 Python
 
@@ -1774,7 +1774,7 @@ var tracked = Tracker.Track(new CSharpDeliveryEstimator());
 var held = await Tracker.Hold(new CSharpDeliveryEstimator()).EstimateAsync();
 ```
 
-Dart runs its implementation on the isolate, so C++ must not block it there. The [Dart guide](languages/dart.md#pass-a-dart-implementation-to-c) passes a Dart feeder to an async C++ operation instead.
+Dart runs its implementation on the isolate, so C++ must not block it there. The [Dart guide](languages/dart.md#-pass-a-dart-implementation-to-c) passes a Dart feeder to an async C++ operation instead.
 
 ## 🚨 Errors
 

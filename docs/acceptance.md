@@ -1,10 +1,10 @@
-# Cross-language acceptance
+# 🔄 Cross-Language Acceptance
 
 Every language calls an implementation written in another language, and every language implements an interface that another language calls. This page lists each direction with the example that proves it and the command that runs it.
 
 CI runs every row on each push. To repeat a row on your machine, run the commands of the listed workflow step from the repository root, on a host with the same toolchain. Each step generates fresh bindings, builds the native code and runs the check, so a clean checkout is enough.
 
-## Directions
+## 🔄 Directions
 
 | Caller | Implementation | Example | Workflow and step |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ CI runs every row on each push. To repeat a row on your machine, run the command
 | C, HTTP client with a local fixture server | C++ over nonblocking sockets | [examples/http](../examples/http) | `cxx.yml`, HTTP client |
 | C, camera frames | C++ grayscale | [examples/camera](../examples/camera) | `cxx.yml`, Camera grayscale fixtures |
 
-## Switching the implementation never changes the caller
+## 🧩 Switching the Implementation Never Changes the Caller
 
 A caller holds a reference to an interface, not to the language behind it. These checks change the implementation while the caller keeps the same code and the same reference:
 

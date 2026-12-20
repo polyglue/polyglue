@@ -1,10 +1,10 @@
-# PolyGlue for Java
+# ☕ PolyGlue for Java
 
 PolyGlue generates Java classes, interfaces and enums for your IDL, plus a JNI bridge to the shared C layer. A Java app can call services written in C++ and can provide services that C++ calls. Java and Kotlin share the same JNI bridge and native support. This page shows how to build the generated code, call and implement interfaces and use service slots from Java.
 
 The code on this page comes from [examples/java](../../examples/java), which CI builds and runs on a desktop JVM on Linux and Windows.
 
-## Generate and build
+## 🛠️ Generate and Build
 
 Generate Java for the app and C++ for the native core.
 
@@ -47,7 +47,7 @@ sourceSets {
 }
 ```
 
-Build the JNI bridge into one shared library with your C++ code. This is the app binary, and its name comes from the YAML: `ledger_native` for the `ledger` module by default, or the name you set in `project.binary` or `module.binary`. See [The App Binary](../configuration.md#the-app-binary).
+Build the JNI bridge into one shared library with your C++ code. This is the app binary, and its name comes from the YAML: `ledger_native` for the `ledger` module by default, or the name you set in `project.binary` or `module.binary`. See [The App Binary](../configuration.md#-the-app-binary).
 
 🛠️ **CMake · Build the Native Ledger Module**
 
@@ -63,7 +63,7 @@ Put the folder of the library on `java.library.path`, such as `-Djava.library.pa
 
 The JNI support defines `JNI_OnLoad`. If your library defines its own, set the CMake variable `POLYGLUE_JNI_ON_LOAD` to `OFF` before you include `jni-target.cmake`, and return `polyglue_jni_on_load(vm)` from yours.
 
-## Types
+## 🔢 Types
 
 | IDL | Java |
 | --- | --- |
@@ -94,7 +94,7 @@ The JNI support defines `JNI_OnLoad`. If your library defines its own, set the C
 
 A value outside its range, such as `uint8` 256, an instant finer than a microsecond or a string with an unpaired surrogate, fails with `PolyGlueRuntimeError` before it crosses.
 
-### Overloads
+### 🔁 Overloads
 
 Operations with the same name become Java overloads, also when a derived interface overloads an operation it inherits. Two overloads whose parameters become the same JVM types fail generation, for example `list<int32>` and `list<string>`, or `string` and `optional<string>`.
 
@@ -126,7 +126,7 @@ final class Helper implements Volunteer {
 }
 ```
 
-## Constants and Defaults
+## 📌 Constants and Defaults
 
 The constants of a module are `public static final` fields of one class named after the module, such as `ShopConstants.MAX_CART_ITEMS`. Arrays and `bytes` can be changed in Java, so an array or `bytes` constant is a method, such as `ShopConstants.limits()`, that returns a new copy on every call.
 
@@ -147,7 +147,7 @@ record Basket {
 Basket basket = new Basket("Ana");
 ```
 
-## Call C++
+## 🔌 Call C++
 
 An interface that only C++ implements, marked `+cpp`, is an abstract class in Java. Java cannot subclass it, and its static operations are static methods.
 
@@ -161,7 +161,7 @@ Member found = ledger.find("Ana");
 
 Use the object like any other Java object. When nothing refers to it anymore, the garbage collector finds it and PolyGlue releases the C++ object behind it.
 
-## Release a C++ object now
+## ♻️ Release a C++ Object Now
 
 The garbage collector runs when it decides to, so it can free an object a little later. When an object holds something heavy, such as a camera, a file or a network connection, and you want it freed right now, call `release()`:
 
@@ -175,7 +175,7 @@ ledger.release();
 
 After `release()`, a call through that object fails with `PolyGlueStatus.StaleHandle`. Calling `release()` again does nothing. Your own Java implementation can override `release()` to free its own resources.
 
-## Implement an interface in Java
+## 🧩 Implement an Interface in Java
 
 An interface marked `+java` is a Java interface. Pass your implementation as an argument, and C++ calls it during the call or keeps it.
 
@@ -192,7 +192,7 @@ private static final class JavaNotifier implements Notifier {
 int answer = ledger.announce(new JavaNotifier(), "hi");
 ```
 
-### Send a Stream
+### 🌊 Send a Stream
 
 A Java implementation returns any `Flow.Publisher<T>` for a `Stream<T>`. PolyGlue subscribes once and requests one item at a time, only after C++ took the previous one. When C++ cancels, PolyGlue cancels the subscription. A publisher that calls `onError` with a `PolyGlueRuntimeError` ends the stream with its status, and any other error ends it with `ProviderFailed`. An `async` operation that returns a stream returns a `CompletableFuture` of the publisher. This code comes from [examples/java](../../examples/java), where `CountingPublisher` publishes items as they are requested.
 
@@ -237,7 +237,7 @@ kennel.snapshots(2).subscribe(snapshots);
 List<Snapshot> received = snapshots.await().items();
 ```
 
-### Receive Buffers
+### 🧱 Receive Buffers
 
 A Java implementation receives buffers as `PolyGlueData`. A `DataView` or `MutableDataView` lives only for the call: read it with `toByteArray()` or change it with `write(bytes)` there, because any use after the call returns throws `PolyGlueStatus.StaleHandle`. A `DataRef` it receives is its own reference, so it can keep it. A `PolyGlueData` it returns goes to C++ without a copy. A `DataRef` inside a record, an optional, a list, a map value or a `Result` follows the same rules in both directions, so the implementation may keep the one it receives. A Java lambda passed as a callback receives buffers the same way.
 
@@ -350,7 +350,7 @@ public CompletableFuture<Snapshot> mount(List<Snapshot> snapshots) {
 List<Snapshot> album = bank.album(new Snapshot("noon", PolyGlueData.copyOf(new byte[] {4, 5, 6}))).get(5, TimeUnit.SECONDS);
 ```
 
-## Service slots
+## 🗂️ Service Slots
 
 Every interface has one service slot that every language shares. Reach it through the interface class.
 
@@ -378,7 +378,7 @@ observation.close();
 
 `observe` runs the listener once at once and again after every `set`, `clear` and `notify` of the slot, on the thread that made the change. It keeps observing until you call `close()`. A listener that throws reaches the uncaught exception handler of that thread.
 
-## Create a service on first use
+## 🗂️ Create a Service on First Use
 
 Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nothing in Java has to run first, so C++ can call it at startup.
 
@@ -410,7 +410,7 @@ public final class SystemClock implements Clock {
 
 The class is public and has a public constructor without arguments. The creation happens once, on the calling thread. A `set` before the first call wins, `get` and `contains` never create, and after `clear` the class is not created again. [examples/java](../../examples/java) names its clock this way, and C++ calls it before any Java code touches it. [Create an implementation on first use](../cross-layer-calls.md#-create-an-implementation-on-first-use) has the full rules.
 
-## Async operations
+## ⏳ Async Operations
 
 An async operation returns `java.util.concurrent.CompletableFuture`. A failure completes the future exceptionally with `PolyGlueRuntimeError`, and cancelling the future cancels the native operation.
 
@@ -794,7 +794,7 @@ public CompletableFuture<Progress> pacing(int step) {
 }
 ```
 
-## Lists of Interfaces
+## 📋 Lists of Interfaces
 
 An operation can take or return a `list<T>` of interface references, or of records that hold them, and a `map<K, V>` whose values hold them, in both directions, as a whole value or inside a record, an optional or a result. Java receives a read-only `List<T>` or `Map<K, V>`, and every reference in it is released like any other. A Java implementation can return a reference it received, even several times, and keeps using it afterwards.
 
@@ -834,7 +834,7 @@ Clerk clerk = desk -> new Desk(List.of(new JavaNotifier(), desk.notifiers().get(
 
 These snippets come from the [Java example](../../examples/java), where C++ calls each Java notifier, creates the branches and hands a Java roster its own ledgers.
 
-### Interfaces Inside Async Values
+### ⏳ Interfaces Inside Async Values
 
 An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them.
 
@@ -870,7 +870,7 @@ public CompletableFuture<List<Notifier>> assign(Seat seat) {
 }
 ```
 
-## Results Inside Values
+## 🧾 Results Inside Values
 
 A result can be a parameter, a record field, a list element, an optional payload or part of an async operation's values, as well as a return value. A `Result<void, E>` succeeds with `PolyGlueResult.success(null)`.
 
@@ -900,7 +900,7 @@ String closed = statistics.close(PolyGlueResult.success(null));
 
 These snippets come from the [Java example](../../examples/java), where C++ reviews the verdict and a Java cashier receives one from C++.
 
-## Modules That Import Other Modules
+## 📥 Modules That Import Other Modules
 
 📄 **IDL · Describe a Kitchen That Uses the Pantry Module**
 
@@ -920,7 +920,7 @@ int weight = Kitchen.create().weigh(item -> item.grams() * 2, new Item("sugar", 
 
 The generated Java of the importing module uses `Item` and `Scale` from the package of the `pantry` module, so both modules share one Java type. Generate each module on its own, compile both Java folders into the same app and both `-java.cpp` files into the app binary. Set `targets.java.include_prefix` in the imported module, so the native code of the importing module can include its header from `include/<prefix>`. The binding classes of a module are public only so an importing module can reach them, and they are not part of the API. [examples/java](../../examples/java) imports [examples/java/pantry](../../examples/java/pantry).
 
-### Inherit an Interface of Another Module
+### 🧬 Inherit an Interface of Another Module
 
 📄 **IDL · Describe a Tare Scale That Inherits the Pantry Scale**
 
@@ -957,7 +957,7 @@ TareScale tareScale = TareScale.cast(ServiceRegistry.get(Scale.class));
 
 A derived interface extends its base from the other package and `polyglue.support.PolyGlueInherited`. Its `polyglueProvide` default, which generated code calls, binds a Java object as the derived interface, so the object keeps its derived view even when the pantry module passes or stores it. A call-only class has a protected constructor, so a call-only class of another package can extend it, and passing a Java object for it still fails with `InvalidArgument`. [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) checks a C++ and a Java `TareScale` and a C++ `OvenTimer` that inherits the pantry `Timer`.
 
-#### Inherit an Interface with Async Operations
+#### 🧬 Inherit an Interface with Async Operations
 
 An interface that inherits an async operation is async too, and its base may be async or synchronous.
 
@@ -1006,7 +1006,7 @@ String receipt = InstantPayout.cast(payout).receipt().get();
 
 C++ casts a Java instant payout passed as a payout down to an instant payout. [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) also checks a C++ instant payout and a `Donor` that inherits the synchronous `Visitor`.
 
-## Weak References
+## 🪶 Weak References
 
 `WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/java](../../examples/java).
 
@@ -1100,11 +1100,11 @@ public Sighting redirect(PolyGlueWeakRef<Darkroom> room, Sighting sighting) {
 }
 ```
 
-## Errors
+## 🚨 Errors
 
 A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `details()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
 
-## Not available yet
+## 🚧 Not Available Yet
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 

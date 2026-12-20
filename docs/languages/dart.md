@@ -1,12 +1,12 @@
-# PolyGlue for Dart
+# 🎯 PolyGlue for Dart
 
 PolyGlue lets Dart code and native code call each other inside one process. You describe your types and interfaces once in IDL. PolyGlue writes a Dart package that uses `dart:ffi`, plus a small C++ adapter that you compile into your native library. Dart can then call a C++ provider, and C++ can call a provider written in Dart. This page covers Dart Native, which means the Dart VM, AOT executables and Flutter apps.
 
-## Generate and build
+## 🛠️ Generate and Build
 
 This page uses the `messages` example, which CI builds and runs on Linux, macOS and Windows. Its IDL is in [examples/native-values/messages.idl](../../examples/native-values/messages.idl) and its module manifest is [examples/native-values/module.yaml](../../examples/native-values/module.yaml).
 
-### 1. Generate the code
+### 🛠️ 1. Generate the Code
 
 Generate the Dart bundle. If your provider is written in C++, also generate the C++ bundle.
 
@@ -38,7 +38,7 @@ targets:
     package: messages_bindings
 ```
 
-### 2. Build the native library
+### 🛠️ 2. Build the Native Library
 
 Add the runtime and the Dart support to your CMake project. Then build one shared library that holds your provider code and `messages-dart.cpp`. This is the pattern from [examples/dart/CMakeLists.txt](../../examples/dart/CMakeLists.txt).
 
@@ -68,7 +68,7 @@ cmake --build build/messages/native --config Release --parallel
 
 The result is the app binary: `messages_native.framework` on macOS, `libmessages_native.so` on Linux and `messages_native.dll` on Windows.
 
-### 3. Add the package and load the library
+### 🛠️ 3. Add the Package and Load the Library
 
 Add the generated package to your app as a path dependency. It brings the `polyglue_support` package with it.
 
@@ -110,7 +110,7 @@ When an isolate is done, `await PolyGlue.close()` clears the services it set, wa
 
 The full commands that CI runs, including `dart pub get` and an AOT build with `dart compile exe`, are in the Values step of [.github/workflows/dart.yml](../../.github/workflows/dart.yml).
 
-## Implement and call an interface
+## 🧩 Implement and Call an Interface
 
 The `messages` example has one interface. Here is the IDL.
 
@@ -135,7 +135,7 @@ interface Store {
 }
 ```
 
-### Dart calls a C++ implementation
+### 🧩 Dart Calls a C++ Implementation
 
 An interface marked `+cpp` is implemented in C++, and Dart calls its static operations on the type itself. This comes from [examples/greetings](../../examples/greetings).
 
@@ -193,7 +193,7 @@ final greeter = Greeter.create('Hello');
 print(greeter.greet('Ana').text);
 ```
 
-### C++ calls a Dart implementation
+### 🧩 C++ Calls a Dart Implementation
 
 Implement the generated Dart interface. This comes from [checking_store.dart](../../examples/dart/values/checking_store.dart).
 
@@ -255,7 +255,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_fixture_v
 
 If the Dart implementation throws, C++ receives a `polyglue::RuntimeError`. A thrown `PolyGlueError` keeps its status. Any other exception becomes `PolyGlueStatus.providerFailed`. The exception's `toString()` becomes the safe message the caller receives. A failed call throws `PolyGlueError` whose `details` hold the failing operation, the phase and the safe message the other side published.
 
-### Isolates
+### 🧵 Isolates
 
 PolyGlue respects Dart isolates. These rules come from [interop_check.dart](../../examples/dart/interop_check.dart).
 
@@ -265,7 +265,7 @@ PolyGlue respects Dart isolates. These rules come from [interop_check.dart](../.
 - Async results come back on the isolate that made the call.
 - A worker isolate can use PolyGlue too. Use the services and call `await PolyGlue.close()` inside that isolate, for example inside `Isolate.run`.
 
-## Set and use services
+## 🗂️ Set and Use Services
 
 Every interface has one service slot for the whole app. Each module has a `ServiceRegistry` with static methods that reach its slots. Set your implementation so other layers can use it, and get services that other layers set.
 
@@ -292,7 +292,7 @@ final subscription = ServiceRegistry.observe<Store>().listen((_) {
 
 Other languages call a Dart implementation only while Dart is calling into native code through PolyGlue, because Dart runs it on its isolate. A call from another thread fails without entering Dart. Before the isolate ends, cancel your subscriptions and call `await PolyGlue.close()`. It clears the slots Dart set, closes Dart's observations and detaches the isolate. The full example is [interop_check.dart](../../examples/dart/interop_check.dart). [Call code across languages](../cross-layer-calls.md#-service-slots) implements and uses a media player.
 
-## Named Implementations
+## ✏️ Named Implementations
 
 Name your Dart class in the IDL, and PolyGlue creates it the first time native code calls the service. You never call `set` for it.
 
@@ -346,7 +346,7 @@ When an isolate first uses the module, it offers the class. The first native cal
 
 On Dart Web, the module offers the class on its first use after `PolyGlue.load()`, through the same WebAssembly instance as JavaScript, so an interface cannot name both a Dart and a JavaScript class there. [studio_check.dart](../../examples/dart/studio/studio_check.dart) checks the creation on a worker isolate, the second creation after the worker closes and a failing constructor.
 
-## Flutter
+## 🛠️ Flutter
 
 Two Flutter apps run in CI on macOS, on an iOS simulator and on an Android emulator, and the login app also runs on Linux and Windows. Each one generates the bindings, builds the native library with CMake and bundles it with a Flutter build hook in `hook/build.dart`. A third app runs in Chromium on Flutter Web.
 
@@ -358,7 +358,7 @@ The plugin's native library is the app binary, so the build names it after the `
 
 Run an example from the repository root with `sh examples/flutter/login/check.sh`. Each README lists the Flutter version and the iOS and Android options.
 
-## Dart Web
+## 🌐 Dart Web
 
 Set `targets.dart.web: true` and the package also gets a Web implementation. It reaches the same WASM core as JavaScript through the generated JavaScript bundle, so Dart Web, JavaScript and C++ share one instance and one set of service slots. The package entry picks the native or the Web files through conditional exports, so a library that uses only the generated API compiles for both. `int64` and `uint64` stay `BigInt` and never pass through a JavaScript `Number`. Lists, sets and maps keep the Dart Native types, such as `List<Entry>`, `Int32List` and `Map<String, BigInt>`, and cross as JavaScript arrays, typed arrays, `Set` and `Map` values. Dates, timestamps, durations and uuid values keep `PolyGlueDate`, `PolyGlueTimestamp`, `PolyGlueDuration` and `PolyGlueUuid`, business results keep `Result` and `VoidResult`, variants keep their sealed case classes, and generic instances and `specialize` aliases keep their names, such as `BoxInt32`. A `PolyGlueData` wraps the JavaScript one, so buffers never copy their bytes. A `CancellationToken` crosses as an `AbortSignal`, so a call with a token that is already cancelled fails with `PolyGlueStatus.cancelled` before the implementation runs, as in JavaScript. A Dart function crosses as a JavaScript function, a Dart implementation calls the callbacks it receives as Dart functions, and a stream a call returns is a Dart `Stream` that cancels the native stream when you cancel its subscription. A stream a Dart implementation returns crosses as a JavaScript async iterable that takes one item at a time, so the Dart stream pauses with its reader. Interface inheritance works as on native platforms: a reference C++ returns as a base becomes the most derived interface its implementation advertises, so `is` and `as` reach it. A Dart object passed as a base interface reaches native code as that base, as a JavaScript object does. A module can import the types of another module: generate them from one project file, so the shared support lists every Dart Web module, and serve each module's JavaScript file next to the binary. Set `targets.wasm.module` of an imported module to `./<module>.mjs` so the JavaScript files find each other in that folder.
 
@@ -384,7 +384,7 @@ final journal = Journal.create('Ana');
 
 The JavaScript names must match the Dart names, which the default naming does. A Dart implementation that throws a `PolyGlueError` keeps its status, and any other exception reaches the caller as `providerFailed`. [examples/dart/web](../../examples/dart/web) runs one library of checks compiled with `dart compile js` in Chromium. It covers records with 64-bit extremes, enums, flags, a static factory, a Dart listener that C++ calls, an async result and a service set from JavaScript and read from Dart, then set from Dart and read from JavaScript.
 
-## Types
+## 🔢 Types
 
 | IDL | Dart |
 | --- | --- |
@@ -420,7 +420,7 @@ The JavaScript names must match the Dart names, which the default naming does. A
 
 A value outside the range of its IDL type throws a `RangeError`. A finite `double` too large for `float32` also throws a `RangeError`. Other values are rounded to the nearest `float32`.
 
-### Integer profile
+### 📐 Integer Profile
 
 By default, `int64` and `uint64` are `BigInt`, so the API is the same on every platform, the web included. A package that only runs on native platforms can map `int64` to `int` instead:
 
@@ -446,9 +446,9 @@ print(pedometer.serial());
 
 This comes from [pedometer_check.dart](../../examples/dart/pedometer/pedometer_check.dart), which CI runs with the JIT and as a compiled executable.
 
-## Features
+## ✨ Features
 
-### Records and field defaults
+### 📦 Records and Field Defaults
 
 A record becomes an immutable Dart class. Fields without a default are positional arguments, and fields with a default or an `optional` type are named arguments.
 
@@ -472,7 +472,7 @@ final custom = Profile('Ana', retries: 5, limit: FieldValue(BigInt.from(500)), n
 
 Dart needs constant parameter defaults, so a field whose default is a `BigInt`, an array or a list takes a `FieldValue`. The record field itself still has the plain type, here `BigInt`.
 
-### Text and bytes
+### 🔤 Text and Bytes
 
 `string` becomes `String` and `bytes` becomes `Uint8List`.
 
@@ -494,7 +494,7 @@ final data = store.copy(Uint8List.fromList([0, 255]));
 
 Bytes are copied in both directions, so changing your list later does not change the call. A `String` with an unpaired surrogate fails with `PolyGlueError` status `PolyGlueStatus.invalidArgument`.
 
-### Enums
+### 🏷️ Enums
 
 An IDL enum becomes a Dart `enum` that keeps the declared values.
 
@@ -517,7 +517,7 @@ final parsed = Availability.fromRawValue(0);
 
 `fromRawValue` throws `PolyGlueError` status `PolyGlueStatus.invalidArgument` for an unknown value.
 
-### Flags
+### 🚩 Flags
 
 A flags type becomes an immutable class that you combine with bit operators.
 
@@ -540,7 +540,7 @@ final empty = Sharing.fromBits(0);
 
 `fromBits` throws `PolyGlueError` status `PolyGlueStatus.invalidArgument` for bits that the IDL does not declare.
 
-### Optionals
+### ❔ Optionals
 
 `optional<T>` becomes a nullable Dart type.
 
@@ -561,7 +561,7 @@ final found = store.find('key');
 
 `null` and an empty value stay different. An empty string is not `null`.
 
-### Arrays
+### 📋 Arrays
 
 An `array` of numbers becomes a typed-data list. Arrays of `bool` and 64-bit integers use `List<bool>` and `List<BigInt>`.
 
@@ -581,7 +581,7 @@ final result = store.sum(Int32List.fromList([1, 2, 3]));
 
 Calls copy arrays across FFI. Arrays inside records are independent snapshots that you cannot modify.
 
-### Lists
+### 📋 Lists
 
 A `list` becomes a Dart `List`. Lists of scalars, `string` and `bytes` are available.
 
@@ -646,7 +646,7 @@ final tags = studio.reverse([Tag('one', 1), Tag('two', 2)]);
 
 A `list<optional<Tag>>` keeps its absent elements as `null`. A list of interface references, a list of records that hold them and a map whose values hold them cross the same way, in both directions. Dart passes the implementations it owns and receives references only to interfaces it calls, and an implementation can return a reference it received, even several times, and keep using it.
 
-### Variants
+### 🔀 Variants
 
 A variant becomes a `sealed class`. Each case is a `final class` named after the variant and the case, with its payload in `value`, so a `switch` over the cases is exhaustive.
 
@@ -672,7 +672,7 @@ final text = switch (shape) {
 };
 ```
 
-### Sets and maps
+### 🗺️ Sets and Maps
 
 `set<K>` becomes a read-only `Set<K>` and `map<K, V>` a read-only `Map<K, V>`. Keys are booleans, integers, strings and enums, so Dart equality never merges or splits two keys. A set or map that native code sends with a repeated key fails with `PolyGlueStatus.invalidDescriptor`.
 
@@ -693,7 +693,7 @@ final words = pantry.invert({'a': 1, 'b': 2, 'c': 1});
 print(words[1]); // {a, c}
 ```
 
-### Dates and times
+### 📅 Dates and Times
 
 `date`, `timestamp` and `duration` become small exact classes, because Dart's `DateTime` and `Duration` cannot hold every value.
 
@@ -708,7 +708,7 @@ final next = studio.nextDay(PolyGlueDate(1999, 12, 31));
 final later = studio.later(PolyGlueTimestamp.fromDateTime(DateTime.utc(2026, 12, 1)), PolyGlueDuration.fromDuration(const Duration(days: 1)));
 ```
 
-### Constants
+### 📌 Constants
 
 A public constant becomes a top-level declaration in camelCase, exported from the package. A value Dart can evaluate at compile time is `const`. A `BigInt`, `bytes`, an array or a list of `BigInt` is `final` over an unmodifiable value, so nobody can change it. An optional constant has a nullable type, such as `int?`. This comes from [constants_check.dart](../../examples/dart/constants/constants_check.dart).
 
@@ -736,7 +736,7 @@ final Uint8List magic = Uint8List.fromList([80, 71, 0, 255]).asUnmodifiableView(
 
 Every value is exact: 64-bit integers keep their full range as `BigInt`, and floats keep their bits, including `-0.0`. A constant named like a Dart keyword, such as `Late`, fails at generation time.
 
-### Generic records
+### 🧪 Generic Records
 
 Dart has no generic records, so each concrete use of a generic record becomes its own class, named from the record and its arguments. `Box<int32>` becomes `BoxInt32`. A `specialize` name becomes a `typedef`.
 
@@ -754,7 +754,7 @@ final box = BoxInt32(7, 1);
 final TextBox label = BoxString('shelf', 2);
 ```
 
-### Several modules
+### 📥 Several Modules
 
 A module can use the records, enums, flags and interfaces of another module. Give the imported module an include prefix for its C header.
 
@@ -783,7 +783,7 @@ final loan = desk.lend(Loan(shelf.Book('Dune', 412), shelf.Genre.Novel, shelf.Ma
 
 The complete example is [examples/dart/linked](../../examples/dart/linked).
 
-### Interfaces
+### 🔌 Interfaces
 
 An interface that Dart may implement becomes an `abstract interface class`. Implement it in Dart and set it with `ServiceRegistry.set`, or get the current implementation with `ServiceRegistry.get`.
 
@@ -809,7 +809,7 @@ ServiceRegistry.get<Store>().reset();
 
 Call `await PolyGlue.close()` when the isolate is done.
 
-### Factories and listeners
+### 📞 Factories and Listeners
 
 Markers after the interface name say which languages implement it. A `+cpp` interface is implemented in C++, and Dart only calls it. Its static operations are the normal way to get one, with no service slot. This comes from [greetings_check.dart](../../examples/greetings/dart/greetings_check.dart).
 
@@ -836,7 +836,7 @@ greeter.announce(DartGreetingListener(), 'Bia');
 ```
 
 - A static operation is a static method on the type. It calls native code through the app binary, which PolyGlue opens on the first call.
-- An interface that Dart does not implement is an `abstract final class`, so only the generated proxy extends it. You do not need to release it. See [Release a native object now](#release-a-native-object-now).
+- An interface that Dart does not implement is an `abstract final class`, so only the generated proxy extends it. You do not need to release it. See [Release a native object now](#-release-a-native-object-now).
 - Pass a Dart implementation of a `+dart` interface as an ordinary argument. It stays bound for that call, and C++ can call it back during the call.
 - A Dart implementation can take and return interfaces. It receives a C++ object as its own reference, which the collector frees when the implementation drops it. Returning an object hands that reference to the caller, so do not use or release it afterwards. Dart receives only interfaces it calls, never one it may implement.
 - `ServiceRegistry.set` exists only for an interface that Dart may implement: one that names `+dart` or has no markers.
@@ -844,7 +844,7 @@ greeter.announce(DartGreetingListener(), 'Bia');
 - An async operation takes and returns interfaces directly. The implementations Dart passes stay bound until the `Future` completes. This comes from [mailbox_check.dart](../../examples/mailbox/dart/mailbox_check.dart).
 - An interface with only static operations, such as `interface Checks +cpp { static verify(): int32; }`, is a class with static methods and no instances or service slot: `Checks.verify()`.
 
-### Release a native object now
+### ♻️ Release a Native Object Now
 
 A reference to an object that another language implements, such as the `Greeter` above, holds that object alive. You do not need to free it. When Dart no longer uses the reference, the garbage collector finds it and frees the native object for you. This happens in native code during collection, so no Dart code runs on another thread.
 
@@ -885,7 +885,7 @@ studio.release();
 
 `release()` exists only on interfaces that Dart calls and cannot implement. A Dart implementation is an ordinary Dart object, so Dart frees it like any other.
 
-### Async operations
+### ⏳ Async Operations
 
 An `async` operation returns a `Future`.
 
@@ -971,7 +971,7 @@ ServiceRegistry.set<Warehouse>(DartWarehouse());
 
 This comes from [courier_check.dart](../../examples/courier/dart/courier_check.dart).
 
-### Pass a Dart Implementation to C++
+### 🧩 Pass a Dart Implementation to C++
 
 Dart can pass its own implementation of an interface with async operations to C++ as an argument. Dart runs it on the isolate, so C++ must not block the isolate while it waits. Declare the C++ operation `async`, start the Dart operation during the call and wait for it on another thread. Dart does not receive a reference to an interface it implements, so C++ cannot return it.
 
@@ -1007,7 +1007,7 @@ final fed = await pump.feedWith(DartFeeder(), 5);
 
 [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart) checks it.
 
-### Interfaces Inside Async Values
+### ⏳ Interfaces Inside Async Values
 
 An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart) checks both directions.
 
@@ -1038,7 +1038,7 @@ final class DartFeeder implements Feeder {
 }
 ```
 
-### Callbacks
+### 📞 Callbacks
 
 A `callback` becomes a Dart function type.
 
@@ -1289,7 +1289,7 @@ final towers = journal.towers(2);
 final towerRings = towers[2]?.call(1) == true;
 ```
 
-### Streams
+### 🌊 Streams
 
 An operation that returns `Stream<T>` becomes a Dart `Stream<T>`. Here a C++ kennel streams the walks of its dogs.
 
@@ -1420,7 +1420,7 @@ final class DartPacer implements Pacer {
 
 A Dart implementation runs on its isolate, so native code must not block the isolate while it reads the stream. In [examples/dart/streams](../../examples/dart/streams), a C++ trainer takes the stream during an async call and reads it on a worker thread, while Dart awaits the result.
 
-### Inheritance
+### 🧬 Inheritance
 
 A derived interface extends its base in Dart, so a derived object works wherever its base is expected. A reference Dart receives already has the most derived type its object offers, so `is` and `as` cast it down.
 
@@ -1492,7 +1492,7 @@ std::string greet(std::shared_ptr<Visitor> visitor) override {
 
 This comes from [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart).
 
-#### Inherit an Interface of Another Module
+#### 🧬 Inherit an Interface of Another Module
 
 📄 **IDL · Describe a Critic That Inherits the Shelf Reader**
 
@@ -1539,7 +1539,7 @@ int32_t starsOf(std::shared_ptr<::app::shelf::Reader> reader) override {
 
 This comes from [linked_check.dart](../../examples/dart/linked/app/bin/linked_check.dart) on Dart Native and [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) on Dart Native and Dart Web.
 
-#### Inherit an Interface with Async Operations
+#### 🧬 Inherit an Interface with Async Operations
 
 An interface that inherits an async operation is async too, and its base may be async or synchronous. Dart Native and Dart Web generate it.
 
@@ -1591,7 +1591,7 @@ int32_t nightShift() override {
 
 Dart passes references only to the async interfaces it calls, so a C++ `NightPump` returned as a `Pump` arrives as a `NightPump` and runs the pumping it inherits. [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart) also checks an `Aviary` that inherits the synchronous `Visitor`. [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) checks a C++ `SignalBeacon` and a Dart `CampHearth` on Dart Native, Dart Web and Flutter Web.
 
-### Buffers
+### 🧱 Buffers
 
 `DataView`, `MutableDataView` and `DataRef` parameters take a `PolyGlueData` from the package. It owns one reference to shared native bytes, so a call lends them without copying.
 
@@ -1741,7 +1741,7 @@ Future<Proof?> mount(List<Proof> proofs) async {
 final proofs = await darkroom.album(Proof(PolyGlueData.copyOf(Uint8List.fromList([4, 5, 6])), 'noon'));
 ```
 
-### Cancellation Tokens
+### 🛑 Cancellation Tokens
 
 A `CancellationToken` parameter takes a `CancellationToken` from the package. A `CancellationSource` owns the right to cancel: create a token with `token()` and cancel once with `cancel()`.
 
@@ -1803,7 +1803,7 @@ source.cancel();
 
 This comes from [cancellation_check.dart](../../examples/dart/cancellation/cancellation_check.dart).
 
-### Results
+### 🧾 Results
 
 `Result<T, E>` becomes `Result<T, E>`, and `Result<void, E>` becomes `VoidResult<E>`. Check `isSuccess` before you read `value` or `error`. This comes from the [login example](../../examples/login/login.idl).
 
@@ -1858,7 +1858,7 @@ print(scores.length);
 
 This comes from [referee_check.dart](../../examples/dart/referee/referee_check.dart), which CI runs with a Dart scorer that C++ calls the same way.
 
-### Overloads
+### 🔁 Overloads
 
 Dart has no overloads, so every overload of an operation needs its own `@dart.name`. Generation fails when one is missing or when two operations get the same Dart name. When a derived interface overloads an operation it inherits, the new operation needs its own `@dart.name`, and the inherited one keeps its name.
 
@@ -1880,7 +1880,7 @@ final label = pantry.findById(42);
 final length = pantry.findByName('four');
 ```
 
-### Weak References
+### 🪶 Weak References
 
 `WeakRef<T>` names an implementation without keeping it alive. It becomes a `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions, on native platforms and on the Web. Dart locks a weak reference only to an interface it calls, so the interface a `WeakRef` names cannot be implemented in Dart. This code comes from [examples/dart/buffers](../../examples/dart/buffers), and [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) runs the same checks natively and on the Web.
 
@@ -1944,7 +1944,7 @@ Sighting redirect(PolyGlueWeakRef<Darkroom> darkroom, Sighting sighting) => Sigh
 
 Each interface that a `WeakRef` names gets a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Any other object fails with `PolyGlueStatus.invalidArgument`. The object `lock()` returns is a strong reference, so the implementation stays alive until you call its `release()` or the collector frees it. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
 
-### Names
+### ✏️ Names
 
 `@c.name` changes the name used in the shared C symbols of every target. The Dart names stay the IDL names.
 
@@ -1966,7 +1966,7 @@ ServiceRegistry.get<Store>().reset();
 
 In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@cpp.name` changes only the C++ names.
 
-## Not available yet
+## 🚧 Not Available Yet
 
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
@@ -1974,7 +1974,7 @@ These features are not generated for Dart yet. Using them with the `dart` target
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 - Callbacks as arguments of async operations.
 
-## Next steps
+## 🚀 Next Steps
 
 - [IDL feature guide](../idl-feature-guide.md) explains every IDL construct.
 - [Cross-layer calls](../cross-layer-calls.md) shows how layers in different languages share services.

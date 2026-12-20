@@ -290,7 +290,7 @@ Every module of your app compiles into one native library, the app binary. It ho
 | Python | The `shop_native` extension module |
 | Web | `shop_native.wasm` and its loader `shop_native.mjs` |
 
-Kotlin, Java, Dart, Python and C# open the app binary on the first call. You write no loading code. When the file is missing, that call fails with `MissingBinary`, and the message names the file. See [The App Binary](configuration.md#the-app-binary).
+Kotlin, Java, Dart, Python and C# open the app binary on the first call. You write no loading code. When the file is missing, that call fails with `MissingBinary`, and the message names the file. See [The App Binary](configuration.md#-the-app-binary).
 
 This CMake file builds the app binary for Kotlin, Java, Dart and C#. Pass the language with `-DPOLYGLUE_TARGET`, such as `-DPOLYGLUE_TARGET=java`.
 

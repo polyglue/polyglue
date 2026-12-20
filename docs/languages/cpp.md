@@ -1,8 +1,8 @@
-# PolyGlue for C++
+# 🟦 PolyGlue for C++
 
 C++ is the most complete PolyGlue target. Every IDL feature that PolyGlue generates today is available in C++20, and C++ is usually where the shared core of an app lives. This page shows how to build the generated code, implement and call interfaces, share services through service slots and use each IDL feature.
 
-## Generate and build
+## 🛠️ Generate and Build
 
 Declare the target in `module.yaml` and generate.
 
@@ -43,7 +43,7 @@ set_target_properties(app-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED 
 
 Each app links the runtime once, even when it uses several modules.
 
-### Use the integration file
+### 🛠️ Use the Integration File
 
 Every C and C++ bundle also has a `polyglue-integration.cmake`. Include it and attach the module to your target. It adds the generated sources, the include folders and only the support parts the module needs, so you never list support files yourself. This comes from [examples/native-integration/CMakeLists.txt](../../examples/native-integration/CMakeLists.txt), which CI builds from a bundle moved to another folder.
 
@@ -57,13 +57,13 @@ polyglue_attach_generated(integration-check)
 
 The function is also named after the module, here `polyglue_attach_tally`. When a project uses several modules, include each integration file and call each module's own function. Attaching a module twice changes nothing. Two bundles whose support differs cannot join one build, and CMake stops with an error.
 
-## The runtime
+## 📅 The Runtime
 
 PolyGlue starts its runtime by itself the first time you use it, and it lives until the app ends. You never open or close it. Services, cancellation sources, streams and `DataRef` storage all belong to it.
 
 The C++ API uses C++ types only, such as `polyglue::Status`, `std::span` and `std::string`. The C names stay in the C ABI.
 
-## Implement an interface
+## 🧩 Implement an Interface
 
 Every IDL interface becomes an abstract class. Derive from it.
 
@@ -88,7 +88,7 @@ class MemoryStore final : public app::demo::Store {
 
 Throw `polyglue::RuntimeError` with a status to report a failure. The caller in any language receives that status. Any other exception becomes `polyglue::Status::ProviderFailed`, and its `what()` becomes the safe message the caller receives with the name of the failing operation. A failed call on a proxy throws `polyglue::RuntimeError` whose `details()` hold the operation, phase and message the other side published, and whose `what()` returns that message.
 
-## Static factories
+## 🔌 Static Factories
 
 Mark an interface `+cpp` and declare a `static` operation, and C++ declares it in the generated class for you to define:
 
@@ -102,7 +102,7 @@ std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::st
 
 Compile the generated `demo.cpp` with your code. It connects the static operations to every other language, which calls `Greeter.create(...)` directly. An interface whose markers do not include `+cpp` is call-only in C++: only the generated proxy can derive from its class. This code comes from [examples/greetings](../../examples/greetings).
 
-## Set and use services
+## 🗂️ Set and Use Services
 
 Every interface has one service slot for the whole app. Set your implementation so other layers can use it, and get services that other layers set.
 
@@ -141,7 +141,7 @@ auto observation = polyglue::ServiceRegistry::observe<app::demo::Store>([store] 
 
 [Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements and uses a media player in C++ and in every other language.
 
-## Types
+## 🔢 Types
 
 | IDL | C++ |
 | --- | --- |
@@ -170,11 +170,11 @@ auto observation = polyglue::ServiceRegistry::observe<app::demo::Store>([store] 
 | `DataRef` | `polyglue::DataRef` |
 | `CancellationToken` | `polyglue::CancellationToken` |
 
-## Features
+## ✨ Features
 
 Each feature is explained with the same IDL in the [IDL feature guide](../idl-feature-guide.md). This section shows the C++ side.
 
-### Records and default values
+### 📦 Records and Default Values
 
 📄 **IDL · Describe Settings With a Default Retry Count**
 
@@ -204,7 +204,7 @@ app::demo::Settings second(true);
 bool same = first == second;
 ```
 
-### Enums and flags
+### 🏷️ Enums and Flags
 
 📄 **IDL · Describe an Availability and Sharing Rights**
 
@@ -223,7 +223,7 @@ auto checked = app::demo::Sharing::fromBits(3);
 
 `fromBits` throws `polyglue::RuntimeError` with `polyglue::Status::InvalidArgument` for unknown bits.
 
-### Optional values, arrays, lists, sets and maps
+### ❔ Optional Values, Arrays, Lists, Sets and Maps
 
 📄 **IDL · Describe a Catalog That Finds and Counts Tags**
 
@@ -259,7 +259,7 @@ const garden::Branch root{"r", {{"m", {{"a", {}}, {"b", {}}}}}};
 const garden::Branch copy = garden->graft(root);
 ```
 
-### Variants
+### 🔀 Variants
 
 📄 **IDL · Describe a Shape That Can Be a Circle or Empty**
 
@@ -295,7 +295,7 @@ variant Lead {
 agents::Lead lead{agents::Lead::Board{{{"desk", std::make_shared<Agent>("Jo")}}}};
 ```
 
-### Date and time
+### 📅 Date and Time
 
 📄 **IDL · Describe a Calendar That Finds the Next Day**
 
@@ -312,7 +312,7 @@ using namespace std::chrono;
 polyglue::Timestamp when = calendar->next(year{2026} / November / 30);
 ```
 
-### Constants
+### 📌 Constants
 
 📄 **IDL · Describe a Size Limit**
 
@@ -342,7 +342,7 @@ static_assert(*settings::RETRIES == 3);
 const std::vector<std::uint8_t>& signature = settings::SIGNATURE;
 ```
 
-### Async operations
+### ⏳ Async Operations
 
 📄 **IDL · Describe a Photo Loader That Loads Later**
 
@@ -377,7 +377,7 @@ class DiskPhotoLoader final : public app::demo::PhotoLoader::Provider {
 
 `completion.fail(status)` reports a failure. PolyGlue never starts a thread for you: run blocking work on your own executor.
 
-### Interfaces Inside Async Values
+### ⏳ Interfaces Inside Async Values
 
 An async operation also takes and returns interfaces and `DataRef` values inside a list, a record, an optional, a map, a `Result` or a variant. The operation keeps every one of them alive until it ends, and the completed value keeps them until you take it, so neither side has to hold them. The `Loader.keep` operation in [examples/native-data-values](../../examples/native-data-values) passes a page of `DataRef` values this way. This code is based on [examples/native-async-references](../../examples/native-async-references).
 
@@ -419,7 +419,7 @@ class NightCrew final : public app::demo::Crew::Provider {
 };
 ```
 
-### Static async operations
+### ⏳ Static Async Operations
 
 A `static async` operation of a `+cpp` interface has two declarations. You define the one that takes a `Completion`, and every language, C++ included, calls the one that returns a `polyglue::Future`. This code is based on [examples/native-async-statics](../../examples/native-async-statics).
 
@@ -452,7 +452,7 @@ std::string forecast = weather::Weather::forecast("Lisbon", 3).get();
 
 Compile the generated `weather.cpp` with your code, as for any static operation.
 
-### Cancellation
+### 🛑 Cancellation
 
 📄 **IDL · Describe a Download You Can Cancel**
 
@@ -472,7 +472,7 @@ source.cancel();
 
 The implementation checks `cancel.requested()` while it works.
 
-### Results
+### 🧾 Results
 
 📄 **IDL · Describe a Sign-In That Can Fail**
 
@@ -498,7 +498,7 @@ An implementation returns `polyglue::Result<std::string, LoginError>::success("A
 
 A `Result` can also be a parameter, such as `score(points: Result<int32, Fault>): int32`. The C++ method takes a `polyglue::Result<std::int32_t, Fault>`. A record field can hold a `Result` too, such as `points: Result<int32, Fault>`, and the C++ field is the same `polyglue::Result` type. An operation also takes and returns `optional<Result<T, E>>` as `std::optional<polyglue::Result<T, E>>` and `list<Result<T, E>>` as `std::vector<polyglue::Result<T, E>>`, in synchronous and async operations alike.
 
-### Interfaces as values
+### 🔌 Interfaces as Values
 
 📄 **IDL · Describe a Store That Returns an Item**
 
@@ -533,7 +533,7 @@ int32_t delivered = dispatcher->assign(courier)->deliver(3).get();
 
 `CppCourier` derives from `Courier::Provider`. The same implementation comes back as a proxy over it, so it is never registered twice.
 
-### Weak references
+### 🪶 Weak References
 
 `WeakRef<T>` names an implementation without keeping it alive. It becomes `polyglue::WeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or no value after the last owner has gone.
 
@@ -556,7 +556,7 @@ if (auto alive = weak.lock()) {
 
 You can weaken a reference that crosses as an implementation, such as one from another language or one made with `wrap`. A C++ object of an interface without async operations stays a plain C++ object, so weakening it fails with `InvalidArgument`. A weak reference crosses as a parameter, a result, a record field or an optional value of a synchronous operation. Lists, sets, maps, results and streams of weak references are not available yet.
 
-### Inheritance
+### 🧬 Inheritance
 
 📄 **IDL · Describe a Dog That Is Also an Animal**
 
@@ -581,7 +581,7 @@ polyglue::ServiceRegistry::set<app::domain::Clock>(std::make_shared<CppStopwatch
 auto stopwatch = repository::Stopwatch::cast(polyglue::ServiceRegistry::get<app::domain::Clock>());
 ```
 
-#### Inherit an Interface with Async Operations
+#### 🧬 Inherit an Interface with Async Operations
 
 An interface that inherits an async operation is async too. Its `Provider` extends the `Provider` of an async base, or the class of a synchronous base, so one provider answers every inherited operation.
 
@@ -628,7 +628,7 @@ auto again = app::crew::Foreman::cast(worker);
 
 A provider stored in the slot of a base binds as its most derived interface, so `Foreman::cast(polyglue::ServiceRegistry::get<app::crew::Worker>())` finds a stored `CppForeman`. [crew-cpp.cpp](../../examples/native-async-interfaces/crew-cpp.cpp) checks a foreman and a night shift whose base is synchronous.
 
-### Overloads
+### 🔁 Overloads
 
 📄 **IDL · Describe a Log That Writes Numbers or Words**
 
@@ -677,7 +677,7 @@ const std::string name = dog->name();
 const std::string formal = dog->name(true);
 ```
 
-### Generic records
+### 🧪 Generic Records
 
 📄 **IDL · Describe a Page of Numbers**
 
@@ -692,7 +692,7 @@ specialize Page<int32> as NumberPage;
 app::demo::NumberPage page{{1, 2, 3}};
 ```
 
-### Callbacks
+### 📞 Callbacks
 
 📄 **IDL · Describe a Download That Reports Progress**
 
@@ -1015,7 +1015,7 @@ const auto boards = downloader->boards(2);
 const auto firstGoesOn = boards.at(1)(2, 3);
 ```
 
-### Streams
+### 🌊 Streams
 
 📄 **IDL · Describe a Sensor That Streams Readings**
 
@@ -1096,7 +1096,7 @@ This comes from [archive-cpp.cpp](../../examples/native-data-values/archive-cpp.
 
 Without a worker thread, as in WebAssembly, `send` cannot wait. Offer each value with `producer.offer(value)`, which returns `Status::NotReady` while the reader has not asked for more, and call `producer.watch(ready)` so `ready` runs once when the reader asks again or cancels. [stream-pump.hpp](../../examples/dart/web/cpp/stream-pump.hpp) produces the streams of the Dart Web journal this way.
 
-### Buffers
+### 🧱 Buffers
 
 📄 **IDL · Describe an Image That Reads and Changes Pixels**
 
@@ -1119,7 +1119,7 @@ image->keep(polyglue::DataRef::copy(pixels));
 
 A view is valid only during the call. A `DataRef` is shared and can be kept.
 
-### Custom names
+### ✏️ Custom Names
 
 📄 **IDL · Describe a Store With Custom C++ Names**
 
@@ -1130,13 +1130,13 @@ interface Store {
 }
 ```
 
-The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` changes the case of every name, see [Configuration](../configuration.md#naming).
+The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` changes the case of every name, see [Configuration](../configuration.md#-naming).
 
-## Not available yet
+## 🚧 Not Available Yet
 
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations, including inside a record or variant that crosses a stream or an async operation
 
-## Next steps
+## 🚀 Next Steps
 
 - [Getting started](../getting-started.md)
 - [IDL feature guide](../idl-feature-guide.md)

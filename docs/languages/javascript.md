@@ -1,8 +1,8 @@
-# PolyGlue for JavaScript and TypeScript
+# 🟨 PolyGlue for JavaScript and TypeScript
 
 PolyGlue lets JavaScript and C++ call each other in the same web page or Node process. You describe your types and interfaces once in IDL. PolyGlue writes a JavaScript module with TypeScript declarations and a small C++ adapter. You compile your C++ code and the adapter to WebAssembly with Emscripten. JavaScript then calls C++ objects as if they were JavaScript objects, and C++ calls JavaScript objects as if they were C++ objects. Every call is synchronous and every value is checked at the boundary.
 
-## Generate and build
+## 🛠️ Generate and Build
 
 This page uses one small module called `messages`. It starts with four files.
 
@@ -102,7 +102,7 @@ cmake --build build --parallel
 
 The build writes the app binary, `messages_native.wasm`, and its Emscripten loader, `messages_native.mjs`, next to the generated module in `generated/wasm`.
 
-## Load the module
+## 🌐 Load the Module
 
 Every module of an app compiles into one app binary. Call `await PolyGlue.load()` once when the app starts, before any other PolyGlue call. It imports the Emscripten loader next to the binary, starts the WebAssembly module and checks the bridge version. Each module checks on its first call that the binary was compiled from the same IDL, and a mismatch throws a `PolyGlueError`.
 
@@ -143,11 +143,11 @@ await PolyGlue.load();
 const reply: string = ServiceRegistry.get(Store).text("hello");
 ```
 
-## Implement and call an interface
+## 🧩 Implement and Call an Interface
 
 An object that implements an interface is a provider. Setting it as a service lets every layer call it. Getting a service gives you an object whose calls reach the provider in whichever language it lives.
 
-### JavaScript calls C++
+### 🔌 JavaScript Calls C++
 
 An interface marked `+cpp` is implemented in C++, and JavaScript calls its static operations on the exported type. This comes from [examples/greetings](../../examples/greetings).
 
@@ -205,7 +205,7 @@ const greeter = Greeter.create("Hello");
 console.log(greeter.greet("Ana").text);
 ```
 
-### C++ calls JavaScript
+### 🔌 C++ Calls JavaScript
 
 Implement the interface as a plain JavaScript object and set it as the service.
 
@@ -243,11 +243,11 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status use_javascript_store() {
 console.log(wasm._use_javascript_store() === 0);
 ```
 
-### Release native references
+### ♻️ Release Native References
 
 An object that a PolyGlue call gives you, such as a C++ object from a factory or the object `ServiceRegistry.get` returns, holds a reference to native code. You do not need to free it. When your code no longer uses the object, the garbage collector collects it and PolyGlue releases the native reference.
 
-Call `release()` only when the object holds something heavy, such as a camera, an open file or a network connection, and you want it freed now instead of whenever the garbage collector runs. This uses the C++ `Greeter` from [Static factories and interface values](#static-factories-and-interface-values).
+Call `release()` only when the object holds something heavy, such as a camera, an open file or a network connection, and you want it freed now instead of whenever the garbage collector runs. This uses the C++ `Greeter` from [Static factories and interface values](#-static-factories-and-interface-values).
 
 🟨 **JavaScript · Release a Greeter Right Away**
 
@@ -261,7 +261,7 @@ After `release()`, a call through that object throws `PolyGlueError` whose `stat
 
 The full code that CI runs in Node and Chromium is in [examples/wasm/values](../../examples/wasm/values) and [examples/native-values](../../examples/native-values).
 
-## Set and use services
+## 🗂️ Set and Use Services
 
 Every interface has one service slot for the whole app. Each interface also has a runtime export with the same name, such as `Store`. It is the token for the service. `ServiceRegistry` reaches the slots, and every module of the app shares them.
 
@@ -292,7 +292,7 @@ observation.close();
 
 In TypeScript, `set`, `get` and `observe` are typed by the token. The full example is [interop-check.mjs](../../examples/wasm/interop-check.mjs). [Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements a media player with the browser audio element that C++ controls.
 
-## Named Implementations
+## ✏️ Named Implementations
 
 Name your JavaScript class in the IDL, and PolyGlue creates it the first time native code calls the service. You never call `set` for it.
 
@@ -333,7 +333,7 @@ The generated JavaScript imports the module as you wrote it, so a relative path 
 
 The app imports the generated module and awaits `PolyGlue.load()` before native code calls the service. A call before the import fails with `NotReady` and says so. A module that does not export the class fails with `MissingService` and names the class. A constructor that throws fails the call with `ProviderFailed` and its message, and the class is not created again. [interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs) checks all of this.
 
-## Types
+## 🔢 Types
 
 | IDL type | TypeScript type |
 | --- | --- |
@@ -368,9 +368,9 @@ Integers are exact. A 64-bit value must be a `bigint`, and a smaller integer mus
 
 Type names use PascalCase and fields, methods and parameters use camelCase. For example, `record user_profile { display_name: string; }` becomes `UserProfile` with the field `displayName`.
 
-## Features
+## ✨ Features
 
-### Records and field defaults
+### 📦 Records and Field Defaults
 
 A record becomes an immutable JavaScript class.
 
@@ -403,7 +403,7 @@ const same = new Settings("main").equals(new Settings("main", { retries: 3 }));
 const key = new Settings("main").hashCode();
 ```
 
-### Text and bytes
+### 🔤 Text and Bytes
 
 `string` is a JavaScript string and `bytes` is a `Uint8Array`.
 
@@ -425,7 +425,7 @@ const bytes: Uint8Array = store.binary(new Uint8Array([1, 2, 3]));
 
 Every call copies the values, and every returned `Uint8Array` is new. A string with an unpaired surrogate is rejected with the status `PolyGlueStatus.InvalidArgument`.
 
-### Enums
+### 🏷️ Enums
 
 An enum becomes a frozen object with one constant per case and a TypeScript type of the same name.
 
@@ -448,7 +448,7 @@ const parsed: Availability = Availability.fromRawValue(1);
 
 Use `fromRawValue` to turn a plain number into a `Availability`. An unknown value throws a `RangeError`.
 
-### Flags
+### 🚩 Flags
 
 A flags type becomes a checked number mask with one constant per flag.
 
@@ -473,7 +473,7 @@ const canWrite = (granted & Sharing.Write) !== 0;
 
 Build masks with `combine` or `fromBits`. A bit that the IDL does not declare throws a `RangeError`.
 
-### Optionals
+### ❔ Optionals
 
 `optional<T>` becomes `T | null`.
 
@@ -494,7 +494,7 @@ const miss: number | null = store.find(null);
 
 Pass `null` explicitly for a missing value. Leaving the argument out or passing `undefined` is an error.
 
-### Arrays
+### 📋 Arrays
 
 `array<T>` becomes the typed array for its element type.
 
@@ -514,7 +514,7 @@ const result: Int32Array = store.sum(new Int32Array([1, 2, 3]));
 
 The typed array must match the element type exactly, so `Uint32Array` is rejected where `Int32Array` is expected. Values are copied in both directions, and detached or shared buffers are rejected.
 
-### Lists
+### 📋 Lists
 
 A list of scalars, strings or bytes becomes a plain JavaScript array.
 
@@ -598,7 +598,7 @@ const walker: Walker = { gather: (pack) => new Pack([local, ...pack.dogs], { ok:
 
 A list of records that hold interface references, and a map whose values hold them, cross the same way.
 
-### Sets and maps
+### 🗺️ Sets and Maps
 
 A `set<K>` is a JavaScript `Set` and a `map<K, V>` is a JavaScript `Map`. Keys are `bool`, integers, `string` or enums, so JavaScript compares them exactly: 64-bit keys are `bigint`, and strings are not normalized, so `"é"` and `"e\u0301"` are two keys. Pass a real `Set` or `Map`, because an array or a plain object throws a `TypeError`.
 
@@ -620,7 +620,7 @@ const byTitle: ReadonlyMap<string, Book> = bookshelf.index([first]);
 
 Every call returns a new `Set` or `Map`. A key that comes back twice from the other language fails with `PolyGlueStatus.InvalidDescriptor`, because there is no last-wins rule.
 
-### Results
+### 🧾 Results
 
 A `Result<T, E>` return value is a frozen object tagged by `ok`. TypeScript sees a discriminated union, so you reach `value` or `error` after checking `ok`. A `Result<void, E>` success has no `value`.
 
@@ -672,7 +672,7 @@ const scores = referee.tally([{ ok: true, value: 1 }, { ok: false, error: Denial
 
 These snippets come from [examples/wasm/checks](../../examples/wasm/checks), where C++ and JavaScript each implement the referee and check the other in Node and Chromium.
 
-### Variants
+### 🔀 Variants
 
 A variant value is a frozen object tagged by its case name, with the payload in `value`. A case without a payload has no `value`. TypeScript sees a discriminated union, so you reach the payload after checking `tag`. Build a value with the generated constructors, which check the payload, or pass any object with a known `tag` and a valid `value`.
 
@@ -696,7 +696,7 @@ Compare two variant values by content with `Shape.equals(left, right)`, and hash
 
 An unknown tag or a wrong payload throws a `TypeError`. A tag from C++ that the IDL does not declare fails with `PolyGlueStatus.InvalidDescriptor`. A case can hold an interface reference, an optional or a list of them, or a record that holds them, in both directions.
 
-### Dates, timestamps and durations
+### 📅 Dates, Timestamps and Durations
 
 A `date` is a `PolyGlueDate`: a calendar date between 0001-01-01 and 9999-12-31 with no time and no time zone, so it never moves to another day. Create one with `new PolyGlueDate(year, month, day)` or `PolyGlueDate.fromEpochDays(days)`. An invalid day, such as February 29 in 1900, throws a `RangeError`.
 
@@ -712,7 +712,7 @@ const next = planner.next(event);
 console.log(next.day.toString(), PolyGlueTimestamp.toDate(next.at));
 ```
 
-### Constants
+### 📌 Constants
 
 A public constant becomes a frozen export named in SCREAMING_SNAKE_CASE. A 64-bit constant is a `bigint` with its exact value, a float keeps its exact value and sign, including `-0`, a list or array constant is a frozen array, a `bytes` constant is a frozen array of numbers, and an `optional` constant is `null` when the IDL sets it to `null`.
 
@@ -734,7 +734,7 @@ const first: string | undefined = NAMES[0];
 
 These snippets come from [examples/wasm/checks](../../examples/wasm/checks), which the WASM workflow builds and runs in Node and Chromium.
 
-### Interfaces
+### 🔌 Interfaces
 
 An interface becomes a TypeScript interface plus a runtime export with the same name that `services` uses as its token.
 
@@ -757,7 +757,7 @@ store.reset();
 
 Provider methods must return synchronously. If a JavaScript provider throws or returns a `Promise`, the caller gets the status `PolyGlueStatus.ProviderFailed`. A method declared `void` may return any other value, such as an arrow function that returns `push`, and PolyGlue ignores it.
 
-### Static factories and interface values
+### 🔌 Static Factories and Interface Values
 
 Mark an interface with the languages that implement it. A `+cpp` interface with a `static` factory is implemented in C++, and JavaScript calls it directly through the export of the same name. A listener marked `+js` can be implemented in JavaScript and passed to C++ as an argument.
 
@@ -795,7 +795,7 @@ const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.
 
 The full example is [greetings/interop-check.mjs](../../examples/wasm/greetings/interop-check.mjs).
 
-### Async operations
+### ⏳ Async Operations
 
 An `async` operation returns a `Promise`. A C++ implementation can finish it right away or later, and the browser and Node never block while it is pending.
 
@@ -867,7 +867,7 @@ The post office checks in [tasks/interop-check.mjs](../../examples/wasm/tasks/in
 
 The full example is [tasks/interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs).
 
-### Interfaces Inside Async Values
+### ⏳ Interfaces Inside Async Values
 
 An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. [interop-check.mjs](../../examples/wasm/tasks/interop-check.mjs) checks both directions.
 
@@ -903,7 +903,7 @@ const lab: Lab = {
 };
 ```
 
-### Callbacks
+### 📞 Callbacks
 
 A callback is a JavaScript function. Pass a function where an operation takes a callback, and receive a function where C++ passes one to your implementation.
 
@@ -1208,7 +1208,7 @@ const waiter = {
 };
 ```
 
-### Inheritance
+### 🧬 Inheritance
 
 A derived interface extends its base in TypeScript, and a proxy of a derived interface also has every inherited operation. A reference of a base interface casts down with the derived interface's `cast`, which returns `null` when the implementation does not advertise that interface. The result is a view of the same reference, so releasing either releases both, and the garbage collector releases it once neither is used. A JavaScript object casts when it implements every operation, and a JavaScript object passed or stored as a base binds as the most derived interface it has every operation of, so C++ casts it down too.
 
@@ -1221,7 +1221,7 @@ dog?.bark(2);
 keeper.describe({ name: () => "Bo", legs: () => 3, bark: () => "yip" });
 ```
 
-### Generic records
+### 🧪 Generic Records
 
 JavaScript has no generic records, so each concrete instance becomes a class named after it, such as `PageTag` for `Page<Tag>` and `PageInt64` for `Page<int64>`. A `specialize` alias, such as `specialize Page<Tag> as TagPage;`, exports the same class under its own name.
 
@@ -1232,7 +1232,7 @@ const page = keeper.tags(3);
 page instanceof TagPage && page instanceof PageTag; // true
 ```
 
-### Cancellation
+### 🛑 Cancellation
 
 A `CancellationToken` parameter takes an `AbortSignal`. Aborting it requests cancellation and grants no other authority. A call with a signal that is already aborted fails with `PolyGlueStatus.Cancelled` before the implementation runs, whether the operation is synchronous or async. Aborting while the promise is pending cancels the operation. A JavaScript implementation receives an `AbortSignal` that aborts when its caller cancels, and it is observed until the call or its promise settles.
 
@@ -1269,7 +1269,7 @@ const call: PolyGlueAsyncCall<number> = Timer.shared().startLinger(5);
 const size: number = await call.promise;
 ```
 
-### Streams
+### 🌊 Streams
 
 A `Stream<T>` result is an `AsyncIterable<T>`. Iterating it subscribes once, keeps a window of demand and delivers items in order. Leaving the loop early cancels the subscription, a failed stream throws its status and a second iteration throws `PolyGlueStatus.InvalidState`. A stream that is never iterated releases its source when it is garbage collected. A JavaScript implementation returns any `AsyncIterable`, such as an async generator, and PolyGlue asks it for items only after a subscriber asks for them. An item that cannot be encoded ends the stream as `ProviderFailed`.
 
@@ -1309,7 +1309,7 @@ for await (const proof of keeper.relayProofs(feed)) {
 }
 ```
 
-### Buffers
+### 🧱 Buffers
 
 `DataView`, `MutableDataView` and `DataRef` parameters take a `PolyGlueData`. It holds one reference to shared bytes in the app binary's memory, so a call lends them to C++ without copying. A `DataRef` result is a new `PolyGlueData` that shares the same bytes.
 
@@ -1454,7 +1454,7 @@ const proofs = await postOffice.album(new Proof(PolyGlueData.copyOf(new Uint8Arr
 
 This comes from [the tasks check](../../examples/wasm/tasks/interop-check.mjs).
 
-### Weak References
+### 🪶 Weak References
 
 `WeakRef<T>` names an implementation without keeping it alive. It becomes a `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/wasm/advanced](../../examples/wasm/advanced).
 
@@ -1521,7 +1521,7 @@ const locked: Darkroom | null = new Sighting("door", weak).target.lock();
 
 Each interface that a `WeakRef` names gets a `weaken()` function, which weakens a reference that another language implements, such as the darkroom C++ created. A JavaScript object has no native owner, so weakening one throws a `PolyGlueError` with `InvalidArgument`. The object `lock()` returns is a strong reference, so the implementation stays alive until you call its `release()` or the garbage collector frees it. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
 
-### Modules
+### 📥 Modules
 
 A module can use the types of another module. Both modules share one WebAssembly instance: build their two `<module>-wasm.cpp` files, here `domain-wasm.cpp` and `accounts-wasm.cpp`, into one Emscripten module, with the support folder of one bundle.
 
@@ -1548,7 +1548,7 @@ ServiceRegistry.set(Clock, { now: () => 1n });
 
 The full example is [modules/modules-check.mjs](../../examples/wasm/modules/modules-check.mjs).
 
-#### Inherit an Interface of Another Module
+#### 🧬 Inherit an Interface of Another Module
 
 📄 **IDL · Describe an Audit Clock That Inherits the Domain Clock**
 
@@ -1570,7 +1570,7 @@ const drift = AuditClock.cast(ServiceRegistry.get(Clock))?.drift();
 
 The accounts module declares `AuditClock` under the domain `Clock` when the app imports it. So a JavaScript object with `now` and `drift` binds as an audit clock even when the domain module passes or stores it, and C++ and `AuditClock.cast` find its drift. A proxy that the accounts module returns also casts through the domain module, because every module shares one map from proxies to their native references.
 
-#### Inherit an Interface with Async Operations
+#### 🧬 Inherit an Interface with Async Operations
 
 An interface that inherits an async operation is async too, and its base may be async or synchronous.
 
@@ -1599,7 +1599,7 @@ const flash = await StormLantern.cast(lantern)?.flash();
 
 A JavaScript object with every operation of `StormLantern` binds as a storm lantern, so C++ casts it down when it arrives as a lantern. [interop-check.mjs](../../examples/wasm/advanced/interop-check.mjs) also checks a C++ storm lantern and an `Aviary` that inherits the synchronous `Resident`, in Node.js and Chromium.
 
-### Names
+### ✏️ Names
 
 `@c.name` renames the C symbols of a declaration. JavaScript names do not change.
 
@@ -1641,13 +1641,13 @@ const length: number = bookshelf.findByTitle("Emma");
 
 Your types may use the names of JavaScript globals, such as `Object`, `Map` or `Error`, because the generated code reaches the globals through `globalThis`. Only the names the module exports itself are taken: `PolyGlue`, `ServiceRegistry`, `ServiceType`, `ImplementableServiceType`, `ServiceObservation`, `PolyGlueError`, `PolyGlueStatus`, `PolyGlueDate` and `PolyGlueTimestamp`.
 
-## Not available yet
+## 🚧 Not Available Yet
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
 - `WeakRef` inside a collection, a result or a stream, and in async operations.
 
-## Next steps
+## 🚀 Next Steps
 
 - [IDL feature guide](../idl-feature-guide.md): every IDL construct with examples.
 - [Cross-layer calls](../cross-layer-calls.md): share services between C++ and platform languages.

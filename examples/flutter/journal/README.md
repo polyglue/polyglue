@@ -19,4 +19,4 @@ examples/wasm/node_modules/.bin/playwright install --only-shell chromium
 sh examples/flutter/journal/check.sh
 ```
 
-The script generates the bindings, builds the app binary with Emscripten and builds the app with `flutter build web --no-web-resources-cdn`. It copies the binary, its loader and the JavaScript module of each module next to the page, as an app deploys them. Then Chromium opens the page and waits for the line the app prints after its checks. [Journal IDL](../../dart/web/journal.idl) · [Journal checks](../../dart/web/app/lib/journal_checks.dart) · [Dart Web](../../../docs/languages/dart.md#dart-web)
+The script generates the bindings, builds the app binary with Emscripten and builds the app with `flutter build web --no-web-resources-cdn`. It copies the binary, its loader and the JavaScript module of each module next to the page, as an app deploys them. Then Chromium opens the page and waits for the line the app prints after its checks. [Journal IDL](../../dart/web/journal.idl) · [Journal checks](../../dart/web/app/lib/journal_checks.dart) · [Dart Web](../../../docs/languages/dart.md#-dart-web)

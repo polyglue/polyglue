@@ -1,10 +1,10 @@
-# Python
+# 🐍 PolyGlue for Python
 
 PolyGlue generates a Python package and one CPython extension module. Python code calls interfaces implemented in C++, and C++ calls interfaces implemented in Python, inside one process. The generated bindings need CPython 3.12 or newer and no third-party package.
 
 The code on this page comes from [examples/python](../../examples/python), which CI builds and runs on Linux and Windows.
 
-## Generate and build
+## 🛠️ Generate and Build
 
 Add a `python` target to `module.yaml`. `package` is the name you import, and it defaults to the module name in snake_case.
 
@@ -40,7 +40,7 @@ The Python bundle contains:
 | `support/python/polyglue-binary.cpp` | The init function of the app binary, the extension module `atelier_native` |
 | `polyglue-integration.cmake` | Attaches the glue, the init function and the support they need to a CMake target |
 
-Build the app binary with CMake. It is one CPython extension module that holds the glue of every module of your app, your C++ implementation and the static factories, so all of them share one PolyGlue core. Its name comes from the YAML: `atelier_native` for the `atelier` module by default, or the name you set in `project.binary` or `module.binary`. See [The App Binary](../configuration.md#the-app-binary). `Python3_add_library` gives the module the file name CPython expects. Build it outside the generated bundle, so generating again never finds files it does not own.
+Build the app binary with CMake. It is one CPython extension module that holds the glue of every module of your app, your C++ implementation and the static factories, so all of them share one PolyGlue core. Its name comes from the YAML: `atelier_native` for the `atelier` module by default, or the name you set in `project.binary` or `module.binary`. See [The App Binary](../configuration.md#-the-app-binary). `Python3_add_library` gives the module the file name CPython expects. Build it outside the generated bundle, so generating again never finds files it does not own.
 
 🛠️ **CMake · Build the Python Extension Module**
 
@@ -58,7 +58,7 @@ To add a second module, generate it from a project file with `--module`, include
 
 Put the bundle's `python` folder and the folder of the extension module on the import path, for example with `PYTHONPATH=build/python/python:build/extension/modules`. The first call imports the app binary. When it is missing, that call and every later one raise `PolyGlueError` with `MISSING_BINARY`, and the message names it. When the binary does not link this module, or links it from another generation, the call raises `PolyGlueError` with `INCOMPATIBLE_CONTRACT`. Run Python with `-B` or `PYTHONDONTWRITEBYTECODE=1` while it imports from the generated bundle, because a `__pycache__` folder inside the bundle is a file PolyGlue does not own, and the next generation stops with `OUTPUT_UNOWNED`. An installed copy of the package has no such limit.
 
-## Call C++ from Python
+## 🔌 Call C++ from Python
 
 An interface implemented only in C++, such as `interface Studio +cpp`, becomes a class you call. Its static operations are static methods, so a C++ factory is an ordinary call:
 
@@ -71,7 +71,7 @@ studio = Studio.create("Hello")
 print(studio.greet("Ana"))
 ```
 
-## Release a reference
+## ♻️ Release a Reference
 
 A reference to a C++ object keeps that object alive. You do not need to free it. When your code no longer uses the reference, Python collects it and PolyGlue releases the C++ object.
 
@@ -109,7 +109,7 @@ finally:
     studio.release()
 ```
 
-## Implement an interface in Python
+## 🧩 Implement an Interface in Python
 
 An interface Python may implement, such as `interface Guest +cpp +python`, becomes an abstract base class. Subclass it and pass your object to C++ as an ordinary argument:
 
@@ -131,7 +131,7 @@ C++ calls `heard` on the thread it runs on. PolyGlue takes the interpreter lock 
 
 An interface without markers can be implemented in any language, so it is both a base class you subclass and a type C++ objects come back as.
 
-## Errors
+## 🚨 Errors
 
 A failed call raises `PolyGlueError`. Its `status` is a `PolyGlueStatus`, such as `PolyGlueStatus.MISSING_SERVICE`, and its `message` carries the details the failing side published, when there are any.
 
@@ -148,7 +148,7 @@ raise PolyGlueError(PolyGlueStatus.NOT_READY)
 
 A wrong argument type raises `TypeError` before the call reaches native code. A value out of range raises `PolyGlueError` with `INVALID_ARGUMENT`, and a `float32` that would lose precision raises it with `PRECISION_LOSS`.
 
-## Services
+## 🗂️ Services
 
 Service slots hold one implementation per interface, shared by every language in the process. `ServiceRegistry` takes the interface class:
 
@@ -165,7 +165,7 @@ store.put("tea", 2)
 
 `get` returns a reference that reaches whatever the slot holds at each call. A call made while the slot is empty raises `PolyGlueError` with `MISSING_SERVICE`. `set` exists only for interfaces Python may implement, `clear` empties the slot and `contains` tells you whether it holds an implementation.
 
-## Create a service on first use
+## 🗂️ Create a Service on First Use
 
 Name your Python class in the IDL with its module path, and PolyGlue creates it the first time any language calls the service. You never call `set` for it.
 
@@ -191,7 +191,7 @@ class PythonPrinter(Printer):
 
 PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is a `Printer`, holding the interpreter lock on the calling thread. The module must be importable from `sys.path`. An import error or an exception in the constructor fails the call with `PROVIDER_FAILED` and the exception's text, and the class is not created again. Interfaces with async operations cannot name a Python class yet.
 
-## Types
+## 🔢 Types
 
 | IDL | Python |
 | --- | --- |
@@ -221,7 +221,7 @@ PolyGlue imports `atelier_app`, creates `PythonPrinter()` and checks that it is 
 
 Names follow PEP 8: methods, fields and parameters are snake_case, and enum members are `SCREAMING_SNAKE_CASE`. `targets.python.naming` changes them, and `@python.name` renames one declaration. A name that is a Python keyword fails with `PYTHON_NAME_COLLISION`.
 
-### Overloads
+### 🔁 Overloads
 
 Python has no overloads, so every overload of an operation needs its own `@python.name`. Generation fails when one is missing. When a derived interface overloads an operation it inherits, the new operation needs its own `@python.name`, and the inherited one keeps its name.
 
@@ -245,7 +245,7 @@ by_id = pantry.find_by_id(7)
 by_name = pantry.find_by_name("rice")
 ```
 
-## Constants and Defaults
+## 📌 Constants and Defaults
 
 A `const` becomes a `typing.Final` value of the package, such as `MAX_CANVASES` and `WELCOME`, with its exact value. A list or array constant is a `tuple`, so it cannot change. A record field with a default keeps it as the dataclass default. A dataclass cannot put a field without a default after one with a default, so a record with defaults takes its fields by keyword.
 
@@ -257,7 +257,7 @@ from atelier.api import MAX_CANVASES, Order, Studio
 summary = Studio.summarize(Order(canvas="sea", count=MAX_CANVASES))
 ```
 
-## References Inside Values
+## 🔌 References Inside Values
 
 A record, a variant case, an optional or a `Result` can hold interface references. A caller lends the references it passes for the call, and keeps the ones it receives until the collector frees them. A Python implementation can read the references it receives during the call, and it hands over the ones it returns.
 
@@ -318,7 +318,7 @@ class ToolCupboard(Cupboard):
         return Cabinet(tools=cabinet.tools, spare=cabinet.tools, picked=Success(tuple(reversed(cabinet.tools))))
 ```
 
-## Read Streams
+## 🌊 Read Streams
 
 An operation that returns `Stream<T>` returns a `polyglue_support.stream.PolyGlueStream[T]`, an async iterator. It asks C++ for one item at a time, so the producer never runs ahead of Python. A stream that ends with a failure raises `PolyGlueError` with its status.
 
@@ -340,7 +340,7 @@ async with kiln.fire(1000) as pieces:
     first = await anext(pieces)
 ```
 
-## Send Streams
+## 🌊 Send Streams
 
 A Python implementation returns any async iterable for a `Stream<T>`, usually an async generator. Set the implementation inside a running event loop. The generator runs on that loop, and PolyGlue asks it for the next item only when the reader wants one. When the reader cancels, the generator is closed, so its `finally` blocks run. A generator that raises `PolyGlueError` ends the stream with its status, and any other exception ends it with `PROVIDER_FAILED`. An `async` operation that returns a stream is a coroutine that returns the async iterable. This code comes from [examples/python](../../examples/python).
 
@@ -440,7 +440,7 @@ class PythonPotter(Potter):
 prints = [proof async for proof in kiln.prints(2)]
 ```
 
-## Share Buffers
+## 🧱 Share Buffers
 
 `DataView`, `MutableDataView` and `DataRef` map to `polyglue_support.data.PolyGlueData`, which owns one reference to shared native bytes. A call lends the buffer, and C++ reads or writes the bytes in place without a copy. A returned `DataRef` is a new `PolyGlueData` that shares the same bytes.
 
@@ -562,7 +562,7 @@ class PythonCourier(Courier):
 album = await gallery.album(Proof(photo=PolyGlueData.copy(bytes([4, 5, 6])), caption="noon"))
 ```
 
-## Import Another Module
+## 📥 Import Another Module
 
 A module can import the declarations of another module it depends on. Each module keeps its own Python package, and the importing package uses the dependency's classes, so a `framing.api.Mat` passes straight to an atelier operation. The dependency sets `targets.cpp.include_prefix`, because the glue of the importing module includes its C header.
 
@@ -585,7 +585,7 @@ from framing.api import Mat, Tone
 wider = Studio.widen(Mat(width=3, tone=Tone.IVORY))
 ```
 
-## Await Async Operations
+## ⏳ Await Async Operations
 
 An `async` operation of a C++ interface becomes an `async def` method. Await it in a coroutine on a running event loop. The thread that finishes the C++ work hands the result to that loop, so no thread is blocked while C++ works.
 
@@ -620,7 +620,7 @@ async def main() -> None:
     print(await Kiln.bake("vase", 3))
 ```
 
-## Implement Async Operations
+## ⏳ Implement Async Operations
 
 A Python class implements an `async` operation with an `async def` method. Set it in its service slot inside a running event loop. Its coroutines run on that loop, whichever thread starts them. A `PolyGlueError` keeps its status, and any other exception reaches the caller as `PROVIDER_FAILED`.
 
@@ -927,7 +927,7 @@ async def pacing(self, step: int) -> Progress:
     return lambda done, total: done + step <= total
 ```
 
-### Inherit an Interface with Async Operations
+### 🧬 Inherit an Interface with Async Operations
 
 An interface that inherits an async operation is async too, and its base may be async or synchronous.
 
@@ -968,7 +968,7 @@ async def main() -> None:
 
 The slot binds the object as a tea kettle, so the boiling it inherits reaches it and C++ casts it down with `TeaKettle::cast`. A C++ tea kettle returned as a kettle is a `TeaKettle` in Python. [check.py](../../examples/python/check.py) also checks a `Palette` that inherits the synchronous `Tool`.
 
-### Interfaces Inside Async Values
+### ⏳ Interfaces Inside Async Values
 
 An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. [check.py](../../examples/python/check.py) checks both directions.
 
@@ -1004,7 +1004,7 @@ class PythonCourier(Courier):
         return [shelf.tool]
 ```
 
-## Weak References
+## 🪶 Weak References
 
 `WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef[T]`, and `lock()` returns the implementation while some owner still holds it, or `None` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/python](../../examples/python).
 
@@ -1093,13 +1093,13 @@ def redirect(self, room: PolyGlueWeakRef[Darkroom], sighting: Sighting) -> Sight
     return Sighting(f"{sighting.name} redirected", room, sighting.target)
 ```
 
-## Not available yet
+## 🚧 Not Available Yet
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
 - Weak references inside collections, results or streams, and in async operations.
 
-## Next steps
+## 🚀 Next Steps
 
 - [IDL feature guide](../idl-feature-guide.md) lists every IDL feature.
 - [Call code across languages](../cross-layer-calls.md) explains service slots in depth.

@@ -5483,7 +5483,7 @@ Work paused at the owner's request. Waves 1 to 8 ran as parallel background agen
 - **Type:** docs
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** `docs/idl-feature-guide.md` and `docs/cross-layer-calls.md` are rewritten with a language legend, a support table, every language's implementation and usage per feature, labeled code blocks, emoji headings, annotations one per line, `create` and thread-safe `shared`, and async through an `HttpClient.fetch` scenario. C, C++, Swift, Objective-C, Kotlin, Java, Python and TypeScript snippets were compiled or run against generated code, and Dart and C# were reviewed against it. The other pages under `docs/` and the language guides still need the same treatment.
+- **Progress:** `docs/idl-feature-guide.md` and `docs/cross-layer-calls.md` are rewritten with a language legend, a support table, every language's implementation and usage per feature, labeled code blocks, emoji headings, annotations one per line, `create` and thread-safe `shared`, and async through an `HttpClient.fetch` scenario. C, C++, Swift, Objective-C, Kotlin, Java, Python and TypeScript snippets were compiled or run against generated code, and Dart and C# were reviewed against it. 2026-12-20: Every heading under `docs/` now starts with an emoji and uses Title Case, each language guide is titled PolyGlue for its language, and every link to a renamed anchor was updated. The language guides and the other pages still need every-language examples where a feature spans languages.
 
 #### Description
 

@@ -1,8 +1,8 @@
-# Custom templates
+# 🎨 Custom Templates
 
 PolyGlue writes every generated file from a built-in Jinja2 template. You can replace any of them for one target of one module. The rest keep using the built-in templates.
 
-## Configure overrides
+## ⚙️ Configure Overrides
 
 Add a `templates` block to the target in `module.yaml`:
 
@@ -34,7 +34,7 @@ Includes and imports inside a template use the same lookup. So you can replace a
 
 Paths are relative to `module.yaml` and must stay inside its folder. Neither a `..` component nor a symlink can point elsewhere.
 
-## Declare the render model
+## 🎨 Declare the Render Model
 
 Every custom template starts with the version of the render model it was written for:
 
@@ -60,7 +60,7 @@ The render model is the set of variables, filters and macros a template family r
 
 A family's version changes when its variables, filters or macros change. A custom template without the line, or with another version, stops generation with `TEMPLATE_CONTRACT`. Update the template for the new model, then change its version line.
 
-## Wrap a built-in template
+## 🎨 Wrap a Built-In Template
 
 The `builtin/` prefix names the built-in template directly. Use it to add text around a template instead of copying it:
 
@@ -88,7 +88,7 @@ The same works for partials: an override of a partial can `include`, `import` fr
 | Dart | `dart/barrel.dart.jinja` | `dart/stamps_check.dart` |
 | JS/TS | `wasm/bindings.mjs.jinja` and `wasm/bindings.d.mts.jinja` | `wasm/stamps-check.mjs` and `wasm/types-check.mts` |
 
-## Errors and the manifest
+## 🚨 Errors and the Manifest
 
 PolyGlue checks the settings before it writes anything. Each of these stops the command with the key path:
 
@@ -103,7 +103,7 @@ A template that cannot be found, does not parse, uses an undefined variable or i
 
 Templates are trusted input, like your build scripts. A custom template can produce code that does not compile, so build and test the output as you would any generated code.
 
-## Documentation and deprecation in templates
+## 🎨 Documentation and Deprecation in Templates
 
 Every template can call two helpers. `notes` renders for the target being generated, and `c_notes` renders for the C header.
 
@@ -113,7 +113,7 @@ Every template can call two helpers. `notes` renders for the target being genera
 
 A key is a C name: the C name of a record, enum, interface, callback or constant, or that name, a dot and the C name of a field, enum member or operation.
 
-## Template catalog
+## 🎨 Template Catalog
 
 The template ID is the template's path inside PolyGlue's `templates` folder. A partial is a template that other templates include or import. It renders with the variables of the template that includes it.
 
@@ -294,7 +294,7 @@ Every template can also use these helpers:
 | `wasm/enums.d.mts.jinja` | `wasm` | Partial | The including template's variables |
 | `wasm/enums.mjs.jinja` | `wasm` | Partial | The including template's variables |
 
-## Next steps
+## 🚀 Next Steps
 
 - [Configuration](configuration.md)
 - [Getting started](getting-started.md)

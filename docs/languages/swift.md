@@ -1,8 +1,8 @@
-# PolyGlue for Swift
+# 🍎 PolyGlue for Swift
 
 PolyGlue generates Swift protocols, structs and enums for your IDL, plus the bridge to the shared C layer. A Swift app on iOS or macOS can call services written in C++ and can provide services that C++ calls. This page shows how to build the generated code, call and implement interfaces, use service slots and use each IDL feature in Swift.
 
-## Generate and build
+## 🛠️ Generate and Build
 
 Generate Swift for the app and C++ for the core that links the PolyGlue runtime.
 
@@ -32,9 +32,9 @@ targets:
     module: Demo
 ```
 
-### Swift package
+### 🛠️ Swift Package
 
-Add the generated folder to your package as a local dependency and import the module. The package compiles the generated Swift, the PolyGlue support and the PolyGlue runtime, so your app links only its own C++ implementation, built with CMake as the [C++ guide](cpp.md#generate-and-build) shows. [examples/greetings/swift/Package.swift](../../examples/greetings/swift/Package.swift) is a complete consumer.
+Add the generated folder to your package as a local dependency and import the module. The package compiles the generated Swift, the PolyGlue support and the PolyGlue runtime, so your app links only its own C++ implementation, built with CMake as the [C++ guide](cpp.md#-generate-and-build) shows. [examples/greetings/swift/Package.swift](../../examples/greetings/swift/Package.swift) is a complete consumer.
 
 🍎 **Swift · Describe the Swift Package**
 
@@ -66,7 +66,7 @@ import Demo
 
 Your app imports only the generated module. It names `ServiceRegistry`, `PolyGlueRuntimeError` and the other public support types through it. Generated packages need macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2 or Mac Catalyst 18. Build your C++ core with a matching deployment target. Do not run `swift build` inside the generated folder, because the files it writes there would stop the next generation.
 
-### Without SwiftPM
+### 🛠️ Without SwiftPM
 
 With `swiftc`, compile the Swift support module once and the generated Swift into its own module. Both use the same `-package-name`, so the generated code reaches the support helpers while your code sees only the public API. Link the C++ core and the PolyGlue runtime library that CMake builds.
 
@@ -82,7 +82,7 @@ swiftc $common -parse-as-library -module-name Demo -emit-module -emit-module-pat
 
 [examples/apple/swift-module.sh](../../examples/apple/swift-module.sh) runs these two steps and reads the module name from the bundle. When the IDL names Swift implementations, it also compiles their C declarations into `<Module>-implementations.o`, which the app links next to the libraries. The full working builds are in [.github/workflows/swift.yml](../../.github/workflows/swift.yml).
 
-### Several modules
+### 📥 Several Modules
 
 A module that imports another module's declarations imports its Swift module and names its types through it, such as `AppDomain.User`. Compile the imported module first, then the importing one with the imported module's `native-abi` on the import path. A module that imports another one gets no `Package.swift` yet, because the two modules must share one `PolyGlue` support module, so build them with `swiftc`. This comes from [examples/apple/modules](../../examples/apple/modules).
 
@@ -104,7 +104,7 @@ let user = try users.find(id: 7)
 _ = try users.save(account: Account(owner: user, role: .admin))
 ```
 
-## Create and call C++ objects
+## 🔌 Create and Call C++ Objects
 
 An interface marked `+cpp` is implemented in C++. Swift sees a final class: it can call it but not implement it. A `static` factory is a static method on that class, so you create the object on the type itself, with no registration. Swift releases the object when the last reference goes away.
 
@@ -130,7 +130,7 @@ _ = try feed.subscribe(subscription: Subscription(topic: "news", reader: SwiftRe
 try feed.latest()?.read(topic: "direct")
 ```
 
-## Get a service
+## 🗂️ Get a Service
 
 Every interface has one service slot for the whole app. The C++ core sets its services when it starts. After that, Swift gets them by protocol.
 
@@ -143,7 +143,7 @@ let total = try store.count()
 
 `store` is a normal Swift object. Each call goes to the implementation that is in the slot at that moment, in C++ or any other language. You can call `get` before any layer sets the service. A call made while the slot is empty throws `PolyGlueRuntimeError` with the status `.missingService`. Swift releases the service when the last reference to it goes away.
 
-## Provide a service
+## 🗂️ Provide a Service
 
 Implement the generated protocol and set it. The implementation must be `Sendable`, because other languages can call it from their threads.
 
@@ -169,7 +169,7 @@ The last set wins. When another layer sets a `Store` later, every caller reaches
 
 A type with async operations that must run on the main thread can be `@MainActor`. Its async operations then run on the main actor. A synchronous service is called on the caller's thread, so it guards its own state with a lock instead.
 
-## Create a service on first use
+## 🗂️ Create a Service on First Use
 
 Name your Swift class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. C++ can call it before any Swift code runs, and nobody sets it.
 
@@ -204,7 +204,7 @@ The class needs an `init()` without arguments, conforms to the interface and is 
 
 The generated `Package.swift` adds a C target, `<Module>Implementations`, that declares the named classes while the app loads. SwiftPM and Xcode link it for you. Without SwiftPM, compile `implementations/<module>-implementations.c` and link its object file directly, not from a static library, because the linker drops unused objects from libraries. [examples/apple/swift-module.sh](../../examples/apple/swift-module.sh) shows the command. [Create an implementation on first use](../cross-layer-calls.md#-create-an-implementation-on-first-use) has the rules.
 
-## Observe a service
+## 🗂️ Observe a Service
 
 Read a service's data through its methods. The implementation owns that data and protects it with its own lock, such as a `Mutex`. After the data changes, tell the observers.
 
@@ -228,7 +228,7 @@ for await _ in try ServiceRegistry.observe(Store.self) {
 
 [Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements a media player with `AVAudioPlayer` and a `Mutex` that C++ controls.
 
-## Errors
+## 🚨 Errors
 
 Every generated operation `throws`. A failure in the other language arrives as `PolyGlueRuntimeError`, and its `status` tells you what happened. Its `details` hold the failing operation, the phase and the safe message the other side published, such as `greetings.Greeter.greet` and `A greeting needs a name`, and `description` returns that message. When a Swift implementation throws, the caller receives the operation it implements and `String(describing:)` of the error as the message.
 
@@ -244,7 +244,7 @@ do {
 
 Its `status` is a `PolyGlueStatus`, such as `.missingService` or `.invalidArgument`. Throw `PolyGlueRuntimeError(.invalidState)` from your implementation to report a specific status. Any other error becomes `.providerFailed`.
 
-## Types
+## 🔢 Types
 
 | IDL | Swift |
 | --- | --- |
@@ -270,11 +270,11 @@ Its `status` is a `PolyGlueStatus`, such as `.missingService` or `.invalidArgume
 | interface | `protocol` |
 | `Result<T, E>` | `Swift.Result<T, E>` when `E` is an enum, otherwise `PolyGlueResult<T, E>` |
 
-## Features
+## ✨ Features
 
 The [IDL feature guide](../idl-feature-guide.md) explains each feature with the same IDL.
 
-### Records and default values
+### 📦 Records and Default Values
 
 📄 **IDL · Describe Settings With a Default Retry Count**
 
@@ -303,7 +303,7 @@ let unique: Set<Settings> = [Settings(verbose: true), Settings(verbose: true)]
 let same = Settings(verbose: true) == Settings(retries: 3, verbose: true)
 ```
 
-### Text and bytes
+### 🔤 Text and Bytes
 
 📄 **IDL · Describe Files That Can Be Read**
 
@@ -321,7 +321,7 @@ let data: Data = try files.read(path: "notes.txt")
 
 Text crosses as UTF-8 and keeps every character, including embedded NUL. Each call copies the data.
 
-### Enums
+### 🏷️ Enums
 
 📄 **IDL · Describe Whether Someone Is Busy or Idle**
 
@@ -338,7 +338,7 @@ let raw = availability.rawValue
 
 Cases are camelCase, so `Busy` becomes `.busy`. An unknown value from the other side fails the call instead of creating an invalid enum.
 
-### Flags
+### 🚩 Flags
 
 📄 **IDL · Describe Read and Write Sharing Rights**
 
@@ -355,7 +355,7 @@ let canWrite = sharing.contains(.write)
 
 Members are camelCase, like enum cases.
 
-### Variants
+### 🔀 Variants
 
 📄 **IDL · Describe a Reply That Finds a Person or Explains Why Not**
 
@@ -382,7 +382,7 @@ case .nothing:
 
 A variant is an `enum` whose cases carry their payload. A tag the other side does not know fails the call with `.invalidDescriptor`.
 
-### Dates, timestamps and durations
+### 📅 Dates, Timestamps and Durations
 
 📄 **IDL · Describe an Event With a Day, a Moment and a Length**
 
@@ -404,7 +404,7 @@ let length: Duration = event.length.duration
 
 Each type is a small exact wrapper. `PolyGlueDate` is a calendar day from year 1 to 9999 without time zone, so a date never moves to another day. `PolyGlueTimestamp` keeps UTC microseconds and `PolyGlueDuration` keeps nanoseconds. A conversion that would lose precision fails with `.precisionLoss`, and an invalid or out-of-range value fails with `.conversionFailed`.
 
-### Optional values
+### ❔ Optional Values
 
 📄 **IDL · Describe a Catalog That May Find a Number**
 
@@ -421,7 +421,7 @@ let missing = try catalog.find(key: nil)
 let found = try catalog.find(key: "apple")
 ```
 
-### Arrays and lists
+### 📋 Arrays and Lists
 
 📄 **IDL · Describe Stats That Sum Numbers and Find Names**
 
@@ -476,7 +476,7 @@ let heard = try canvas.notify(viewers: [SwiftViewer(), SwiftViewer()], shape: sh
 
 An enum element that the IDL does not declare, or a flags element with an unknown bit, fails the call. Swift reports `.invalidArgument` when it sends such an element and `.invalidDescriptor` when it receives one. When one element of a list cannot be converted, the whole call fails and nothing of the list is kept.
 
-### Sets and maps
+### 🗺️ Sets and Maps
 
 A set becomes a Swift `Set` and a map a Swift dictionary. They work as arguments and results, inside records, lists and optionals, and as values of other maps.
 
@@ -515,7 +515,7 @@ precondition(accents.count == 2)
 
 A set or map with two equal keys fails the call with `.invalidArgument`, and nothing is merged.
 
-### Overloads
+### 🔁 Overloads
 
 Operations with the same name are allowed when their argument labels or types differ, also when a derived interface overloads an operation it inherits. Swift calls the right one from the labels and types.
 
@@ -537,7 +537,7 @@ let length = try pantry.find(name: "four")
 
 The labels are the IDL parameter names, and two overloads always differ in their parameter types, so Swift can always tell them apart.
 
-### Constants
+### 📌 Constants
 
 Public constants become `let` values in camelCase. Their values are exact, including the int64 limits, the bits of every float and `-0.0`.
 
@@ -559,7 +559,7 @@ precondition(primes == [2, 3, 5, 7] && defaultAvailability == .active)
 
 A list constant is a Swift value, so changing a copy never changes the constant. A `bytes` constant is `Data`, and an `optional` constant is `nil` when the IDL sets it to `null`.
 
-### Callbacks
+### 📞 Callbacks
 
 A callback is a Swift closure. A scoped callback, the default, and a one-shot callback are plain closures: they can only be called during the call, and Swift does not let you keep them. A callback marked `@ownership("retained")` is `@escaping @Sendable`, so its receiver may keep it and call it later. This code comes from [examples/apple/callbacks](../../examples/apple/callbacks).
 
@@ -884,7 +884,7 @@ func pacing(step: Int64) async throws -> @Sendable (Int64, Int64) throws -> Bool
 }
 ```
 
-### Async operations
+### ⏳ Async Operations
 
 📄 **IDL · Describe a Photo Loader That Loads Later**
 
@@ -930,7 +930,7 @@ interface Planner +cpp {
 let reminder = try await Planner.remind(note: "standup", minutes: 5)
 ```
 
-### Interfaces Inside Async Values
+### ⏳ Interfaces Inside Async Values
 
 An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. This code is based on [examples/apple/timeline](../../examples/apple/timeline).
 
@@ -967,7 +967,7 @@ final class SwiftAttendee: Attendee, Sendable {
 }
 ```
 
-### Results
+### 🧾 Results
 
 📄 **IDL · Describe a Sign-In That Can Fail**
 
@@ -1025,7 +1025,7 @@ let settled = try timeline.settle(done: .success)
 
 These snippets come from [examples/apple/timeline](../../examples/apple/timeline), where C++ reviews the verdict and a Swift attendee receives one from C++.
 
-### Weak References
+### 🪶 Weak References
 
 `WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `nil` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field or an optional value of a synchronous operation. This code comes from [examples/apple/callbacks](../../examples/apple/callbacks).
 
@@ -1082,7 +1082,7 @@ func weigh(receipt: PolyGlueWeakRef<Receipt>) throws -> Int64 {
 
 You can weaken a reference that another language implements, such as the receipt C++ returned. A weak reference can also name an interface of a module you import, because the module that declares an interface generates its weak functions. Lists, sets, maps, results and streams of weak references and async operations are not available yet.
 
-### Inheritance
+### 🧬 Inheritance
 
 A derived interface Swift implements is a protocol that refines its base protocol. A derived interface implemented only in C++ is a class: it subclasses its base class, or conforms to its base protocol. This code comes from [examples/apple/inheritance](../../examples/apple/inheritance).
 
@@ -1117,7 +1117,7 @@ print(try stopwatch?.elapsed() ?? -1)
 
 A class Swift only calls is `open`, so a module that imports it can derive from it. Its initializer is not public, so only generated code makes one.
 
-#### Inherit an Interface with Async Operations
+#### 🧬 Inherit an Interface with Async Operations
 
 An interface that inherits an async operation is async too, and its base may be async or synchronous.
 
@@ -1163,7 +1163,7 @@ let lamp = try await ServiceRegistry.cast(feeder, to: (any NightFeeder).self)?.l
 
 The service reference reaches whatever the slot holds, so `ServiceRegistry.cast(_:to:)` asks the stored implementation. C++ casts a Swift night feeder passed as a feeder down to a night feeder. [InheritanceCheck.swift](../../examples/apple/inheritance/swift/InheritanceCheck.swift) also checks a C++ night feeder and an `Aviary` that inherits the synchronous `Resident`.
 
-### Generic records
+### 🧪 Generic Records
 
 Each concrete generic record is its own struct named after its types, such as `PageTag` for `Page<Tag>` and `PagePageInt32` for `Page<Page<int32>>`. A `specialize` declaration adds a `typealias`, such as `public typealias TagPage = PageTag`. This code comes from [examples/apple/generics](../../examples/apple/generics).
 
@@ -1174,7 +1174,7 @@ let tags: TagPage = try catalog.tags(page: 4)
 print(tags.items.map(\.label))
 ```
 
-### Cancellation
+### 🛑 Cancellation
 
 A `CancellationToken` parameter is a `PolyGlueCancellationToken`. It only observes cancellation: read `isCancellationRequested`. A `PolyGlueCancellationSource` owns the right to cancel its token, and releasing a source does not cancel it. A call with a token that is already cancelled fails with `.cancelled` before the implementation runs. This code comes from [examples/apple/cancellation](../../examples/apple/cancellation).
 
@@ -1188,7 +1188,7 @@ source.cancel()
 
 An async method is cancelled with its task, so it needs no token for that. `PolyGlueCancellationSource.withTaskCancellation { token in ... }` gives a token that the current task's cancellation cancels, for methods that declare one.
 
-### Streams
+### 🌊 Streams
 
 A `Stream<T>` result is a `PolyGlueStream<T>`, an `AsyncSequence` you read once with `for try await`. Swift asks for one item at a time, so the producer never runs ahead. Leaving the loop early or cancelling the reading task cancels the stream, and a stream that fails throws its status. This code comes from [examples/apple/streams](../../examples/apple/streams).
 
@@ -1267,11 +1267,11 @@ for try await shot in try sensor.shots(count: 2) {
 }
 ```
 
-### Custom names
+### ✏️ Custom Names
 
 `@c.name` changes the shared C symbol and has no visible effect in Swift. `@swift.name` renames a Swift declaration, and on a method it can set the argument labels too, such as `@swift.name("index(of:in:)")`. `@swift.label("to")` sets the label of one parameter, and `_` removes it. A name with the wrong number of labels fails with `SWIFT_NAME`.
 
-### Apple availability
+### 🍏 Apple Availability
 
 `@platform.apple` sets the minimum Apple system versions of a type or an operation:
 
@@ -1288,7 +1288,7 @@ interface Camera +swift {
 
 The generated Swift carries `@available(iOS 99.0, macOS 99.0, *)`. A declaration is never more widely available than what it uses: a record needs the types of its fields, an interface needs its base, and an operation needs its interface and the types of its arguments and result. A platform it omits takes the needed version, and a lower version fails. When another language calls a Swift implementation of an operation that needs a newer system than the one running, the call fails with `.unavailablePlatform` before your Swift code runs. [examples/apple/availability](../../examples/apple/availability) proves this with a C++ caller.
 
-## Buffers
+## 🧱 Buffers
 
 Swift passes its own `Data` to a `DataView` parameter without copying it. Native code reads the bytes in place for the call. A `MutableDataView` parameter is `inout Data`, and native code writes into it in place. A `DataRef` is a `PolyGlueData`, which owns shared native bytes. Passing it or keeping it never copies the bytes.
 
@@ -1405,7 +1405,7 @@ let tinted = try timeline.tint { photo, shade in
 }
 ```
 
-## Next steps
+## 🚀 Next Steps
 
 - [Getting started](../getting-started.md)
 - [Call code across languages](../cross-layer-calls.md)

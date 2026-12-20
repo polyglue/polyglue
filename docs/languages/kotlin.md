@@ -1,8 +1,8 @@
-# PolyGlue for Kotlin
+# 🤖 PolyGlue for Kotlin
 
 PolyGlue generates Kotlin interfaces, data classes and enums for your IDL, plus a JNI bridge to the shared C layer. An Android app can call services written in C++ and can provide services that C++ calls. This page shows how to build the generated code, call and implement interfaces, use service slots and use each IDL feature in Kotlin.
 
-## Generate and build
+## 🛠️ Generate and Build
 
 Generate Kotlin for the app and C++ for the native core.
 
@@ -50,7 +50,7 @@ dependencies {
 }
 ```
 
-Build one shared library with your C++ code, the JNI bridge and the PolyGlue runtime. This is the app binary, and its name comes from the YAML: `demo_native` for the `demo` module by default, or the name you set in `project.binary` or `module.binary`. See [The App Binary](../configuration.md#the-app-binary).
+Build one shared library with your C++ code, the JNI bridge and the PolyGlue runtime. This is the app binary, and its name comes from the YAML: `demo_native` for the `demo` module by default, or the name you set in `project.binary` or `module.binary`. See [The App Binary](../configuration.md#-the-app-binary).
 
 🛠️ **CMake · Build the Native Code**
 
@@ -78,7 +78,7 @@ The complete working project is [examples/android](../../examples/android). It r
 
 The same sources run on a desktop JVM. Outside Android, `jni-target.cmake` finds the JDK's JNI headers with CMake's `FindJNI`, and you put the folder of the library on `java.library.path`, such as `-Djava.library.path=build/lib`. The same snippet works in a Kotlin JVM Gradle module. [examples/jvm](../../examples/jvm) builds the JNI library with CMake and runs the Kotlin checks with Gradle on Linux and Windows in CI, with `-Xcheck:jni`.
 
-## Create and call C++ objects
+## 🔌 Create and Call C++ Objects
 
 An interface marked `+cpp` is implemented in C++. Kotlin sees an interface it can call but not implement: passing a Kotlin object for it fails with `InvalidArgument`. A `static` factory is a function on the interface's companion object, so you create the object on the type itself, with no registration. Use it like any other Kotlin object. The garbage collector frees the C++ object when nothing refers to it anymore.
 
@@ -102,7 +102,7 @@ feed.subscribe(Subscription("news", KotlinReader()), KotlinReader())
 feed.latest()?.read("direct")
 ```
 
-## Release a C++ object now
+## ♻️ Release a C++ Object Now
 
 You do not have to release anything. When your Kotlin code no longer refers to an object, the garbage collector finds it and PolyGlue releases the C++ object behind it.
 
@@ -118,7 +118,7 @@ shelter.release()
 
 After `release()`, a call through that object fails with `PolyGlueStatus.StaleHandle`. Calling `release()` again does nothing. Your own Kotlin implementation can override `release()` to free its own resources, as [examples/player](../../examples/player) does with Android's `MediaPlayer`.
 
-## Get a service
+## 🗂️ Get a Service
 
 Every interface has one service slot for the whole app. The C++ core sets its services when it starts. After that, Kotlin gets them by interface class.
 
@@ -135,7 +135,7 @@ val total = store.count()
 
 The service functions `set`, `get`, `clear`, `contains`, `notify` and `observe` are generated as extension functions in your package, so import them from there. Each call goes to the implementation that is in the slot at that moment. You can call `get` before any layer sets the service. A call made while the slot is empty throws `PolyGlueRuntimeError` with the status `PolyGlueStatus.MissingService`.
 
-## Provide a service
+## 🗂️ Provide a Service
 
 Implement the generated interface and set it.
 
@@ -168,7 +168,7 @@ val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 ServiceRegistry.set(PhotoLoader::class, DiskPhotoLoader(), scope)
 ```
 
-## Create a service on first use
+## 🗂️ Create a Service on First Use
 
 Name the class in the IDL, and PolyGlue creates it the first time any language calls through the empty slot. Nothing in Kotlin has to run first, so C++ can call it at startup.
 
@@ -193,7 +193,7 @@ class DiskPhotoLoader : PhotoLoader, CoroutineScope {
 
 The class needs a constructor without arguments. An interface with async operations needs a class that is also a `CoroutineScope`, and its async operations run there. The creation happens once, on the calling thread. A `set` before the first call wins, `get` and `contains` never create, and after `clear` the class is not created again. On Android, keep the class in the app's own code, because the generated binding creates it. [Create an implementation on first use](../cross-layer-calls.md#-create-an-implementation-on-first-use) has the full rules.
 
-## Observe a service
+## 🗂️ Observe a Service
 
 Read a service's data through its methods. The implementation owns that data and protects it with its own lock. After the data changes, tell the observers.
 
@@ -219,7 +219,7 @@ scope.launch {
 
 [Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements a media player with Android's `MediaPlayer` and `synchronized` that C++ controls.
 
-## Errors
+## 🚨 Errors
 
 A failure in the other language arrives as `PolyGlueRuntimeError`. Its `status` is a `PolyGlueStatus`, such as `PolyGlueStatus.MissingService`, and tells you what happened. Its `details` hold the failing operation, the phase and the safe message the other side published, and the exception message is that safe message. When a Kotlin implementation throws, the caller receives the operation it implements and the exception's message. Any exception other than `PolyGlueRuntimeError` becomes `PolyGlueStatus.ProviderFailed`.
 
@@ -235,7 +235,7 @@ try {
 
 Throw `PolyGlueRuntimeError(PolyGlueStatus.InvalidState)` from your implementation to report a specific status. Any other exception becomes `PolyGlueStatus.ProviderFailed`.
 
-## Types
+## 🔢 Types
 
 | IDL | Kotlin |
 | --- | --- |
@@ -264,11 +264,11 @@ Throw `PolyGlueRuntimeError(PolyGlueStatus.InvalidState)` from your implementati
 | `CancellationToken` | `polyglue.support.CancellationToken` |
 | generic record instance | a class named after it, such as `PageVisit`, plus a `typealias` for each `specialize` name |
 
-## Features
+## ✨ Features
 
 The [IDL feature guide](../idl-feature-guide.md) explains each feature with the same IDL.
 
-### Records and default values
+### 📦 Records and Default Values
 
 📄 **IDL · Describe Settings With a Default Retry Count**
 
@@ -286,7 +286,7 @@ val settings = Settings(verbose = true)
 val custom = settings.copy(retries = 5)
 ```
 
-### Text and bytes
+### 🔤 Text and Bytes
 
 📄 **IDL · Describe Files That Can Be Read**
 
@@ -304,7 +304,7 @@ val data: ByteArray = files.read("notes.txt")
 
 Text crosses as strict UTF-8. A string with an unpaired surrogate is rejected with `PolyGlueStatus.InvalidArgument`.
 
-### Enums
+### 🏷️ Enums
 
 📄 **IDL · Describe Whether Someone Is Busy or Idle**
 
@@ -319,7 +319,7 @@ val availability = Availability.Busy
 val decoded = Availability.fromRawValue(1)
 ```
 
-### Flags
+### 🚩 Flags
 
 📄 **IDL · Describe Read and Write Sharing Rights**
 
@@ -334,7 +334,7 @@ val sharing = Sharing.Read or Sharing.Write
 val checked = Sharing.fromBits(3u)
 ```
 
-### Optional values
+### ❔ Optional Values
 
 📄 **IDL · Describe a Catalog That May Find a Number**
 
@@ -351,7 +351,7 @@ val missing = catalog.find(null)
 val found = catalog.find("apple")
 ```
 
-### Arrays and lists
+### 📋 Arrays and Lists
 
 📄 **IDL · Describe Stats That Sum Numbers and Find Names**
 
@@ -417,7 +417,7 @@ val regrouped = shelter.regroup(Pack(dogs, null, PolyGlueResult.Failure(Refusal.
 override fun gather(pack: Pack): Pack = Pack(listOf<Dog>(KotlinPup()) + pack.dogs, pack.dogs, PolyGlueResult.Success(pack.dogs.reversed()))
 ```
 
-### Sets and maps
+### 🗺️ Sets and Maps
 
 📄 **IDL · Describe an Inventory of Tags and Groups**
 
@@ -439,7 +439,7 @@ val groups = inventory.groups(mapOf("north" to setOf(1uL, 2uL)))
 
 Keys can be `bool`, integers, `string` and enums. Strings compare by their exact Unicode characters, so `"\u00e9"` and `"e\u0301"` are two keys. Every set and map you receive is read-only. When native code sends the same key twice, the call fails with `PolyGlueStatus.InvalidDescriptor` instead of keeping one of them. Map values can be any type Kotlin passes, including other sets and maps and interfaces.
 
-### Overloads
+### 🔁 Overloads
 
 📄 **IDL · Describe Two Ways to Find in the Inventory**
 
@@ -452,7 +452,7 @@ interface Inventory +cpp {
 
 Overloads become Kotlin overloads with the same name, also when a derived interface overloads an operation it inherits. Two overloads whose parameters become the same JVM types fail generation with `KOTLIN_NAME_COLLISION`, for example `list<int32>` and `list<string>`, which both become `java.util.List`, or `string` and `optional<string>`.
 
-### Constants
+### 📌 Constants
 
 📄 **IDL · Describe a Retry Limit and Names**
 
@@ -471,7 +471,7 @@ val limit = MAX_RETRIES
 
 Constants are top-level `val`s named in `SCREAMING_SNAKE_CASE`. Java code reads them from the class named after the module, such as `ShopConstants` for the module `shop`. A list constant is read-only, and an array or `bytes` constant returns a new copy each time you read it. An `optional` constant is nullable and `null` when the IDL sets it to `null`.
 
-### Async operations
+### ⏳ Async Operations
 
 📄 **IDL · Describe a Photo Loader That Loads Later**
 
@@ -533,7 +533,7 @@ val response = HttpClient.shared().fetch("https://example.com")
 
 [ShelterChecks.kt](../../examples/shelter/android/ShelterChecks.kt) checks `create()` and `shared()` on the C++ clinic.
 
-### Interfaces Inside Async Values
+### ⏳ Interfaces Inside Async Values
 
 An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. This code is based on [examples/shelter](../../examples/shelter).
 
@@ -568,7 +568,7 @@ class KotlinGroomer : Groomer {
 }
 ```
 
-### Results
+### 🧾 Results
 
 📄 **IDL · Describe a Sign-In That Can Fail**
 
@@ -619,7 +619,7 @@ val settled = shelter.settle(PolyGlueResult.Success(Unit))
 
 These snippets come from the [shelter example](../../examples/shelter), where C++ reviews the verdict and a Kotlin walker receives one from C++.
 
-### Variants
+### 🔀 Variants
 
 📄 **IDL · Describe a Time Slot That Is Free or Busy**
 
@@ -645,7 +645,7 @@ when (val slot = planner.echo(Slot.Busy("lunch"))) {
 
 A variant is a `sealed class`. A case without a payload is a `data object`, and a case with a payload holds it in `value`. A case can hold an interface, such as a Kotlin implementation that C++ calls back. A tag that the IDL does not declare fails with `PolyGlueStatus.InvalidDescriptor`.
 
-### Dates, instants and durations
+### 📅 Dates, Instants and Durations
 
 📄 **IDL · Describe a Calendar of Days and Times**
 
@@ -667,7 +667,7 @@ A `date` is a `LocalDate` from year 1 to 9999, a `timestamp` is an `Instant` in 
 
 These types use `java.time`, which Android has from API 26. `targets.kotlin.min_sdk` says the lowest API level your app runs on, and generation fails with `KOTLIN_SDK_FLOOR` when it is lower than 26 and the module uses these types.
 
-### Callbacks
+### 📞 Callbacks
 
 📄 **IDL · Describe a Meter That Reports Progress**
 
@@ -970,7 +970,7 @@ override suspend fun pacing(limit: Int): Lap {
 }
 ```
 
-### Modules that import other modules
+### 📥 Modules That Import Other Modules
 
 📄 **IDL · Describe a Kitchen That Uses the Pantry Module**
 
@@ -984,7 +984,7 @@ interface Kitchen +cpp {
 
 The generated Kotlin of `kitchen` uses `Item` and `Scale` from the package of the `pantry` module, so both modules share one Kotlin type. Generate each module on its own and compile both into the same Gradle module. Set `targets.kotlin.include_prefix` in the imported module, so the native code of the importing module can include its header from `include/<prefix>`. A runnable example is in [examples/linked-modules](../../examples/linked-modules).
 
-### Inheritance
+### 🧬 Inheritance
 
 A derived IDL interface is a Kotlin interface that extends its base, so a `Dog` is also an `Animal` and a `Resident`. Kotlin calls every inherited operation on a C++ object, and C++ calls them on a Kotlin object.
 
@@ -1006,7 +1006,7 @@ ServiceRegistry.set(Scale::class, KotlinTareScale())
 val tare = TareScale.cast(ServiceRegistry.get(Scale::class))?.tare()
 ```
 
-#### Inherit an Interface with Async Operations
+#### 🧬 Inherit an Interface with Async Operations
 
 An interface that inherits an async operation is async too, and its base may be async or synchronous.
 
@@ -1046,11 +1046,11 @@ val lamp = NightFeeder.cast(feeder)?.lamp()
 
 The stored night feeder runs its async operations in the scope the service set gives. A night feeder stored in the slot of a synchronous base, or passed as an argument, runs them on `Dispatchers.Default`. [FeederChecks.kt](../../examples/shelter/app/FeederChecks.kt) also checks a C++ night feeder and an `Aviary` that inherits the synchronous `Resident`.
 
-### Generic records
+### 🧪 Generic Records
 
 Each concrete instance of a generic record is its own Kotlin class, named after it like the C name, such as `PageVisit` for `Page<Visit>` and `PageString` for `Page<string>`. A `specialize Page<Visit> as VisitPage;` adds `typealias VisitPage = PageVisit`. An importing module uses the instances its dependency owns, and it can create its own instances of the dependency's generic record, such as `TallyPortion` for `Tally<Portion>`.
 
-### Cancellation tokens
+### 🛑 Cancellation Tokens
 
 A `CancellationToken` parameter takes a `polyglue.support.CancellationToken`. A `CancellationSource` owns the right to cancel: create a token with `token()` and cancel once with `cancel()`.
 
@@ -1081,7 +1081,7 @@ override suspend fun rest(token: CancellationToken): Boolean {
 }
 ```
 
-### Streams
+### 🌊 Streams
 
 A synchronous operation that returns `Stream<T>` returns a `Flow<T>`. Collect it once: each item is requested only after the previous one reached the collector, a collector that stops early, such as with `take(2)`, cancels the producer, and an end with a failure throws its status. A flow you never collect releases its stream when the garbage collector frees it, and the producer then stops.
 
@@ -1142,13 +1142,13 @@ override suspend fun proofs(count: Int): Flow<Proof> = flow {
 val prints = clinic.prints(2).toList()
 ```
 
-### Custom names
+### ✏️ Custom Names
 
 `@c.name` changes the shared C symbol and has no visible effect in Kotlin. `targets.kotlin.package` chooses the package.
 
 Your types can reuse the names of PolyGlue support types, such as `ServiceRegistry` or `PolyGlueProvider`, because generated code names those by their full package. Only `PolyGlueRuntimeError` and, when the module has constants, the constants class such as `ShopConstants` are taken in your package. When a type of yours already has the name of an internal helper, such as `StoreBinding`, the helper takes another name.
 
-### Weak References
+### 🪶 Weak References
 
 `WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/shelter](../../examples/shelter).
 
@@ -1235,7 +1235,7 @@ override fun pickSighted(sighting: Sighting): PolyGlueWeakRef<Resident> = sighti
 override fun redirect(resident: PolyGlueWeakRef<Resident>, sighting: Sighting): Sighting = Sighting("${sighting.name} redirected", resident, sighting.target)
 ```
 
-## Buffers
+## 🧱 Buffers
 
 A `DataRef` is a `polyglue.support.PolyGlueData`, which owns shared native bytes. A `DataView` or `MutableDataView` parameter also takes a `PolyGlueData`. The JNI glue lends its storage to native code under a scoped lease for the call, so native code reads or writes the bytes in place and nothing is copied. A `ByteArray` lives on the movable JVM heap, so it enters only through `PolyGlueData.copyOf(bytes)` and leaves only through `toByteArray()`, and the runtime counts each copy.
 
@@ -1350,13 +1350,13 @@ override suspend fun mount(proofs: List<Proof>): Proof? {
 val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"))
 ```
 
-## Not available yet
+## 🚧 Not Available Yet
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
 - `WeakRef` inside a collection, a result or a stream, and in async operations
 
-## Next steps
+## 🚀 Next Steps
 
 - [Getting started](../getting-started.md)
 - [Call code across languages](../cross-layer-calls.md)

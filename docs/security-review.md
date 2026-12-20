@@ -1,10 +1,10 @@
-# Security review of untrusted inputs
+# 🔒 Security Review of Untrusted Inputs
 
 This page lists every input PolyGlue treats as untrusted, what protects it and the negative test that proves the protection. It covers the generator and the runtime boundary between languages. The generator reads no archives: its inputs are IDL files, YAML files, custom templates, existing output bundles and the support files it ships.
 
 PolyGlue trusts three things on purpose: the developer's templates, the toolchains that build the generated code, and native code linked into the process. The handle checks at the language boundary catch mistakes and stale handles. They are not a sandbox against hostile native code.
 
-## IDL files
+## 🔒 IDL Files
 
 | Risk | Protection | Negative test |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ PolyGlue trusts three things on purpose: the developer's templates, the toolchai
 
 IDL never runs code. Names become identifiers only after validation, and no name or path reaches a shell.
 
-## YAML files
+## 🔒 YAML Files
 
 | Risk | Protection | Negative test |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ IDL never runs code. Names become identifiers only after validation, and no name
 | An include prefix leaves the header folder | Only plain relative names are accepted | `test_include_prefix_rejects_unsafe_paths` |
 | A template path leaves the module folder through `..` or a symlink | Template paths must resolve inside the module folder, and a directory template must stay inside its directory | `test_invalid_template_settings_fail_before_any_output`, `test_a_directory_template_cannot_escape_through_a_symlink`, `test_a_traversing_include_is_not_found` |
 
-## Generated output
+## 🛠️ Generated Output
 
 The generator writes a complete bundle in a staging folder beside the output and then renames it into place. It never writes through an existing path, so a symlink or hard link inside an old bundle cannot redirect a write.
 
@@ -51,7 +51,7 @@ The generator writes a complete bundle in a staging folder beside the output and
 | Two generators run at once | A non-blocking lock, so the second one fails without changes | `test_concurrent_generation_does_not_mutate_while_locked` |
 | An interrupted publication | The previous bundle is kept and recovered on the next run | `test_recovers_complete_previous_bundle_after_failed_publication` |
 
-### Manifest tampering
+### 🚨 Manifest Tampering
 
 | Risk | Protection | Negative test |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ The generator writes a complete bundle in a staging folder beside the output and
 
 The manifest is the ownership record of its folder. Anyone who can edit it can already edit the files it lists, so a forged entry for an existing file lets the next generation replace that file. This is by design and needs write access to the output folder.
 
-## ABI mismatch at the language boundary
+## 🚨 ABI Mismatch at the Language Boundary
 
 Every language reaches the shared C core, so the core's checks protect every host. Each call that enters an implementation passes the contract fingerprint and the size of the method table the caller expects.
 
@@ -84,6 +84,6 @@ Every language reaches the shared C core, so the core's checks protect every hos
 
 C++, Swift, Objective-C and Kotlin compile against the C header shipped in the same bundle, so their ABI version is fixed at build time, and the contract and table checks above apply to every call they make.
 
-## Open item
+## 🚧 Open Item
 
 The Dart bridge rejects a native library from another ABI version or token size with `PolyGlueStatus.incompatibleAbi` in `support/dart/runtime/dart_bridge.dart`. No negative test loads such a library yet, because that needs a deliberately mismatched native build in the Dart workflow.
