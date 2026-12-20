@@ -28,6 +28,18 @@ struct ModulesCheck {
         }
     }
 
+    // A WeakRef to the domain agenda crosses the repository module and locks only while Swift still holds the agenda.
+    static func verifyWeakAgenda(_ users: Users) throws {
+        try remember(users)
+        expect(try users.recall().lock() == nil, "A remembered agenda does not keep the planner alive")
+    }
+
+    static func remember(_ users: Users) throws {
+        let agenda = try users.planner()
+        try users.remember(agenda: PolyGlueWeakRef(agenda))
+        expect(try users.recall().lock()?.today() == 3, "A WeakRef to a domain agenda locks while Swift holds it")
+    }
+
     static func main() throws {
         let users = try Users.create(clock: SwiftClock())
         let user = try users.find(id: 7)
@@ -60,6 +72,7 @@ struct ModulesCheck {
         try ServiceRegistry.clear(Clock.self)
         let agenda = try users.planner()
         expect(try agenda.today() == 3 && ServiceRegistry.cast(agenda, to: Planner.self)?.week() == 12, "A C++ planner returned as a domain agenda casts to its call-only class")
+        try verifyWeakAgenda(users)
         print("Swift modules passed")
     }
 }

@@ -1080,7 +1080,7 @@ func weigh(receipt: PolyGlueWeakRef<Receipt>) throws -> Int64 {
 }
 ```
 
-You can weaken a reference that another language implements, such as the receipt C++ returned. Lists, sets, maps, results and streams of weak references, async operations and weak references to an interface of another module are not available yet.
+You can weaken a reference that another language implements, such as the receipt C++ returned. A weak reference can also name an interface of a module you import, because the module that declares an interface generates its weak functions. Lists, sets, maps, results and streams of weak references and async operations are not available yet.
 
 ### Inheritance
 

@@ -66,6 +66,14 @@ std::shared_ptr<app::domain::Agenda> CppUsers::planner() {
     return std::make_shared<CppPlanner>();
 }
 
+void CppUsers::remember(polyglue::WeakRef<app::domain::Agenda> agenda) {
+    storedAgenda = std::move(agenda);
+}
+
+polyglue::WeakRef<app::domain::Agenda> CppUsers::recall() {
+    return storedAgenda;
+}
+
 app::domain::Tally<std::optional<app::repository::Account>> CppUsers::latest(app::domain::Tally<std::vector<app::repository::Account>> history) {
     if (history.value.empty()) {
         return {std::nullopt, history.visits};

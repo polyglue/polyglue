@@ -59,10 +59,12 @@ def test_a_swift_module_name_must_be_an_identifier(tmp_path):
         Compiler.from_file(modules(tmp_path, '{module: "App Domain"}')).generate("swift", tmp_path / "out")
 
 
-# The functions that weaken and open a WeakRef come with the interface it names, so a WeakRef to an interface of a dependency would call functions no module generates.
-def test_a_swift_weak_reference_to_an_imported_interface_is_rejected(tmp_path):
+# The module that declares an interface generates its weaken and open functions, so a WeakRef to an imported interface calls them and generates none of its own.
+def test_a_swift_weak_reference_to_an_imported_interface_uses_the_declaring_module(tmp_path):
     config = modules(tmp_path)
-    (config.parent / "repository.idl").write_text("import domain.Clock; interface Users +cpp { watch(clock: WeakRef<Clock>): void; }", encoding="utf-8")
+    (config.parent / "repository.idl").write_text("import domain.Clock; interface Users +cpp { watch(clock: WeakRef<Clock>): void; watched(): WeakRef<Clock>; }", encoding="utf-8")
+    Compiler.from_file(config).generate("swift", tmp_path / "out")
+    source = (tmp_path / "out/repository.swift").read_text(encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="Swift WeakRef to an interface of another module is not implemented: domain_clock"):
-        Compiler.from_file(config).validate("swift")
+    assert "return polyglueWeak_domain_clock(taking: result)" in source
+    assert "package func polyglueWeak_domain_clock" not in source

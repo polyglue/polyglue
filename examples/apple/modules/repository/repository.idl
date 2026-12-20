@@ -41,4 +41,8 @@ interface Users +cpp {
     rewind(clock: Clock): Clock;
     /// Returns a C++ planner as a domain agenda.
     planner(): Agenda;
+    /// Remembers a domain agenda without keeping it alive.
+    remember(agenda: WeakRef<Agenda>): void;
+    /// Returns the agenda it remembers.
+    recall(): WeakRef<Agenda>;
 }

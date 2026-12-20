@@ -30,9 +30,12 @@ class CppUsers final : public app::repository::Users {
     int64_t elapsed(std::shared_ptr<app::domain::Clock> clock) override;
     std::shared_ptr<app::domain::Clock> rewind(std::shared_ptr<app::domain::Clock> clock) override;
     std::shared_ptr<app::domain::Agenda> planner() override;
+    void remember(polyglue::WeakRef<app::domain::Agenda> agenda) override;
+    polyglue::WeakRef<app::domain::Agenda> recall() override;
 
    private:
     std::shared_ptr<app::domain::Clock> storedClock;
+    polyglue::WeakRef<app::domain::Agenda> storedAgenda;
 };
 
 }  // namespace app::repository::example
