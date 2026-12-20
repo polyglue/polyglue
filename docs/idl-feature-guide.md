@@ -3023,7 +3023,42 @@ class CppOrderFeed final : public shop::OrderFeed {
 };
 ```
 
-Kotlin, Java, Swift, Objective-C, Dart, C#, JS/TS and Python can implement a stream too. Each returns its own lazy sequence, and PolyGlue reads it only as the reader asks for items. When the reader stops early, the sequence stops too.
+C, Kotlin, Java, Swift, Objective-C, Dart, C#, JS/TS and Python can implement a stream too. Each returns its own lazy sequence, and PolyGlue reads it only as the reader asks for items. When the reader stops early, the sequence stops too.
+
+⚙️ **C · Implement the Order Feed**
+
+```c
+static polyglue_token feedProducer = POLYGLUE_TOKEN_INIT;
+static int32_t feedRemaining = 0;
+
+static polyglue_status POLYGLUE_CALL updates(void *cookie, int32_t count, shop_order_feed_updates_submit submit, void *resultCookie, polyglue_error_details **details) {
+    const polyglue_token *context = cookie;
+    polyglue_token source = POLYGLUE_TOKEN_INIT;
+    (void)details;
+    const polyglue_status status = polyglue_stream_create(*context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &feedProducer, &source);
+
+    if (status != POLYGLUE_OK) {
+        return status;
+    }
+
+    feedRemaining = count;
+    return submit(resultCookie, source);
+}
+
+static void send_next_update(void) {
+    if (feedRemaining == 0) {
+        polyglue_stream_end(feedProducer, POLYGLUE_OK);
+        polyglue_stream_release(feedProducer);
+        return;
+    }
+
+    if (shop_stream_int32_offer(feedProducer, feedRemaining) == POLYGLUE_OK) {
+        feedRemaining -= 1;
+    }
+}
+```
+
+C keeps the producer and offers each update once the reader asks for more. `shop_stream_int32_offer` returns `POLYGLUE_NOT_READY` while the reader has not asked, and the producer keeps the item.
 
 🤖 **Kotlin · Implement the Order Feed**
 
@@ -3127,7 +3162,6 @@ final class DartOrderFeed implements OrderFeed {
 }
 ```
 
-C reads streams but cannot implement them yet.
 
 🟦 **C++ · Read the Order Updates**
 

@@ -1354,9 +1354,10 @@ interface Store {
 ```c
 static polyglue_token producer = POLYGLUE_TOKEN_INIT;
 
-static polyglue_status POLYGLUE_CALL watch(void *cookie, demo_store_watch_submit submit, void *resultCookie) {
+static polyglue_status POLYGLUE_CALL watch(void *cookie, demo_store_watch_submit submit, void *resultCookie, polyglue_error_details **details) {
     const polyglue_token *context = cookie;
     polyglue_token source = POLYGLUE_TOKEN_INIT;
+    (void)details;
     const polyglue_status status = polyglue_stream_create(*context, POLYGLUE_STREAM_DEFAULT_CAPACITY, &producer, &source);
 
     if (status != POLYGLUE_OK) {
