@@ -1697,7 +1697,7 @@ The token is cancelled when the caller cancels the call.
 
 ### 🤝 Pass Your Own Implementation
 
-You can also hand your implementation straight to C++ as an argument, without a service slot. C++ awaits its async operations, and when C++ returns the reference, your language calls it again. Dart passes its implementation but does not receive it back.
+You can also hand your implementation straight to C++ as an argument, without a service slot. C++ awaits its async operations, and when C++ returns the reference, your language gets its own implementation back.
 
 📄 **IDL · Describe a Tracker That Takes an Estimator**
 
@@ -1748,6 +1748,13 @@ String tracked = Tracker.track(new JavaDeliveryEstimator());
 String held = Tracker.hold(new JavaDeliveryEstimator()).estimate().get();
 ```
 
+🎯 **Dart · Pass the Estimator**
+
+```dart
+final held = Tracker.hold(DartDeliveryEstimator());
+final arrives = await held.estimate();
+```
+
 🟨 **TypeScript · Pass the Estimator**
 
 ```ts
@@ -1774,7 +1781,7 @@ var tracked = Tracker.Track(new CSharpDeliveryEstimator());
 var held = await Tracker.Hold(new CSharpDeliveryEstimator()).EstimateAsync();
 ```
 
-Dart runs its implementation on the isolate, so C++ must not block it there. The [Dart guide](languages/dart.md#-pass-a-dart-implementation-to-c) passes a Dart feeder to an async C++ operation instead.
+Dart runs its implementation on the isolate, so C++ must not block it there: `track` waits for the estimate on the isolate's own thread, so Dart calls only `hold`, which returns the same Dart object. The [Dart guide](languages/dart.md#-pass-a-dart-implementation-to-c) passes a Dart feeder to an async C++ operation instead.
 
 ## 🚨 Errors
 
