@@ -127,8 +127,9 @@ This complete program implements the calculator above in C and calls it from C. 
 
 #include "calculator.h"
 
-static polyglue_status POLYGLUE_CALL sum(void *cookie, calculator_operands input, calculator_answer *result) {
+static polyglue_status POLYGLUE_CALL sum(void *cookie, calculator_operands input, calculator_answer *result, polyglue_error_details **details) {
     (void)cookie;
+    (void)details;
 
     if (input.leftValue < 0) {
         return POLYGLUE_PROVIDER_FAILED;
@@ -141,8 +142,9 @@ static polyglue_status POLYGLUE_CALL sum(void *cookie, calculator_operands input
     return POLYGLUE_OK;
 }
 
-static polyglue_status POLYGLUE_CALL reset(void *cookie) {
+static polyglue_status POLYGLUE_CALL reset(void *cookie, polyglue_error_details **details) {
     (void)cookie;
+    (void)details;
     return POLYGLUE_OK;
 }
 
@@ -169,7 +171,7 @@ int main(void) {
 
     const calculator_operands input = {40, 2};
     calculator_answer answer = {0};
-    const polyglue_status status = calculator_calculator_sum(calculator, input, &answer);
+    const polyglue_status status = calculator_calculator_sum(calculator, input, &answer, NULL);
 
     if (status == POLYGLUE_OK) {
         printf("%lld\n", (long long)answer.value);
@@ -229,7 +231,7 @@ calculator_answer answer = {0};
 const calculator_operands input = {40, 2};
 
 polyglue_service_get(key, &calculator);
-calculator_calculator_sum(calculator, input, &answer);
+calculator_calculator_sum(calculator, input, &answer, NULL);
 polyglue_provider_release(calculator);
 ```
 
@@ -325,7 +327,7 @@ interface Store {
 const demo_settings input = {3, {(const uint8_t *)"main", 4}};
 demo_settings_owned output = {0};
 
-if (demo_store_echo(store, input, &output) == POLYGLUE_OK) {
+if (demo_store_echo(store, input, &output, NULL) == POLYGLUE_OK) {
     printf("retries: %d\n", output.retries);
 }
 
@@ -352,8 +354,9 @@ A provider returns text through the `submit` function it receives. `submit` copi
 ⚙️ **C · Implement Echo by Returning the Same Text**
 
 ```c
-static polyglue_status POLYGLUE_CALL echo(void *cookie, polyglue_bytes_view text, demo_store_echo_submit submit, void *resultCookie) {
+static polyglue_status POLYGLUE_CALL echo(void *cookie, polyglue_bytes_view text, demo_store_echo_submit submit, void *resultCookie, polyglue_error_details **details) {
     (void)cookie;
+    (void)details;
     return submit(resultCookie, text);
 }
 ```
@@ -372,7 +375,7 @@ static polyglue_status POLYGLUE_CALL print_text(void *cookie, polyglue_bytes_vie
 const polyglue_bytes_view hello = {(const uint8_t *)"hello", 5};
 polyglue_token reply = POLYGLUE_TOKEN_INIT;
 
-if (demo_store_echo(store, hello, &reply) == POLYGLUE_OK) {
+if (demo_store_echo(store, hello, &reply, NULL) == POLYGLUE_OK) {
     polyglue_value_read(reply, POLYGLUE_VALUE_UTF8, print_text, NULL);
 }
 
@@ -399,7 +402,7 @@ interface Store {
 
 ```c
 demo_availability next = DEMO_AVAILABILITY_IDLE;
-polyglue_status status = demo_store_availability(store, DEMO_AVAILABILITY_IDLE, &next);
+polyglue_status status = demo_store_availability(store, DEMO_AVAILABILITY_IDLE, &next, NULL);
 ```
 
 An unknown value fails with `POLYGLUE_INVALID_ARGUMENT` when you pass it, and with `POLYGLUE_INVALID_DESCRIPTOR` when a provider returns it.
@@ -423,7 +426,7 @@ interface Store {
 ```c
 const demo_sharing wanted = DEMO_SHARING_READ | DEMO_SHARING_WRITE;
 demo_sharing granted = 0;
-polyglue_status status = demo_store_sharing(store, wanted, &granted);
+polyglue_status status = demo_store_sharing(store, wanted, &granted, NULL);
 ```
 
 Zero is the empty set. A bit that the IDL does not declare is rejected like an unknown enum value.
@@ -485,7 +488,7 @@ const int32_t numbers[] = {1, 2, 3};
 const demo_array_int32 input = {numbers, 3};
 polyglue_token output = POLYGLUE_TOKEN_INIT;
 
-if (demo_store_sum(store, input, &output) == POLYGLUE_OK) {
+if (demo_store_sum(store, input, &output, NULL) == POLYGLUE_OK) {
     polyglue_array_read(output, POLYGLUE_SCALAR_I32, print_numbers, NULL);
 }
 
@@ -525,7 +528,7 @@ const polyglue_bytes_view names[] = {{(const uint8_t *)"ana", 3}, {(const uint8_
 const demo_list_string input = {names, 2};
 polyglue_token output = POLYGLUE_TOKEN_INIT;
 
-if (demo_store_echo(store, input, &output) == POLYGLUE_OK) {
+if (demo_store_echo(store, input, &output, NULL) == POLYGLUE_OK) {
     polyglue_list_read(output, POLYGLUE_LIST_UTF8, print_names, NULL);
 }
 
@@ -551,7 +554,7 @@ const demo_item items[] = {{1}, {2}};
 const demo_list_item input = {items, 2};
 demo_list_item_owned output = {0};
 
-if (demo_store_echo(store, input, &output) == POLYGLUE_OK) {
+if (demo_store_echo(store, input, &output, NULL) == POLYGLUE_OK) {
     for (uint64_t index = 0; index < output.count; ++index) {
         printf("%d\n", output.items[index].id);
     }
@@ -608,7 +611,7 @@ const polyglue_bytes_view words[] = {{(const uint8_t *)"red", 3}, {(const uint8_
 const demo_set_string input = {words, 2};
 demo_map_6_string_int32_owned output = {0};
 
-if (demo_store_tags(store, input, &output) == POLYGLUE_OK) {
+if (demo_store_tags(store, input, &output, NULL) == POLYGLUE_OK) {
     for (uint64_t index = 0; index < output.count; ++index) {
         printf("value %d\n", output.items[index].value);
     }
@@ -645,7 +648,7 @@ circle.tag = DEMO_SHAPE_CIRCLE;
 circle.payload.circle = 2.5;
 demo_shape echoed = {0};
 
-if (demo_store_echo(store, circle, &echoed) == POLYGLUE_OK) {
+if (demo_store_echo(store, circle, &echoed, NULL) == POLYGLUE_OK) {
     switch (echoed.tag) {
         case DEMO_SHAPE_CIRCLE:
             printf("circle %f\n", echoed.payload.circle);
@@ -681,7 +684,7 @@ const polyglue_date day = 19723;
 const polyglue_timestamp at = INT64_C(1704067200000000);
 const polyglue_duration wait = INT64_C(1500000000);
 polyglue_timestamp later = 0;
-polyglue_status status = demo_store_echo(store, day, at, wait, &later);
+polyglue_status status = demo_store_echo(store, day, at, wait, &later, NULL);
 ```
 
 Here `day` is 2024-01-01, `at` is midnight UTC on that day, and `wait` is 1.5 seconds. A date outside the years 0001 to 9999 fails with `POLYGLUE_INVALID_ARGUMENT`.
@@ -923,8 +926,9 @@ The provider builds the result with the generated `_success` or `_failure` funct
 ⚙️ **C · Return a Missing Error for an Unknown Id**
 
 ```c
-static polyglue_status POLYGLUE_CALL load(void *cookie, int32_t id, demo_store_load_submit submit, void *resultCookie) {
+static polyglue_status POLYGLUE_CALL load(void *cookie, int32_t id, demo_store_load_submit submit, void *resultCookie, polyglue_error_details **details) {
     (void)cookie;
+    (void)details;
 
     if (id != 1) {
         return submit(resultCookie, demo_result_6_string_load_error_failure(DEMO_LOAD_ERROR_MISSING));
@@ -940,7 +944,7 @@ static polyglue_status POLYGLUE_CALL load(void *cookie, int32_t id, demo_store_l
 ```c
 demo_result_6_string_load_error_owned outcome = {0};
 
-if (demo_store_load(store, 2, &outcome) == POLYGLUE_OK) {
+if (demo_store_load(store, 2, &outcome, NULL) == POLYGLUE_OK) {
     if (outcome.tag == 0) {
         /* outcome.payload.success is an owned text ticket. */
     } else if (outcome.payload.failure == DEMO_LOAD_ERROR_MISSING) {
@@ -975,8 +979,8 @@ interface Store {
 polyglue_token item = POLYGLUE_TOKEN_INIT;
 polyglue_token text = POLYGLUE_TOKEN_INIT;
 
-if (demo_store_find(store, 1, &item) == POLYGLUE_OK) {
-    demo_item_name(item, &text);
+if (demo_store_find(store, 1, &item, NULL) == POLYGLUE_OK) {
+    demo_item_name(item, &text, NULL);
     polyglue_value_clear(&text);
 }
 
@@ -1013,9 +1017,9 @@ polyglue_token dog = POLYGLUE_TOKEN_INIT;
 polyglue_token text = POLYGLUE_TOKEN_INIT;
 demo_dog_bind(context, &table, NULL, destroy, &dog);
 
-demo_animal_name(dog, &text);
+demo_animal_name(dog, &text, NULL);
 polyglue_value_clear(&text);
-demo_dog_bark(dog, &text);
+demo_dog_bark(dog, &text, NULL);
 polyglue_value_clear(&text);
 ```
 
@@ -1038,8 +1042,8 @@ interface Store {
 
 ```c
 const polyglue_bytes_view text = {(const uint8_t *)"seven", 5};
-demo_store_put_int32(store, 7);
-demo_store_put_string(store, text);
+demo_store_put_int32(store, 7, NULL);
+demo_store_put_string(store, text, NULL);
 ```
 
 The table has the matching members `putInt32` and `putString`. An overload without parameters ends in `_void`. See [examples/native-overloads/directory-c.c](../../examples/native-overloads/directory-c.c).
@@ -1091,15 +1095,16 @@ interface Store {
 ⚙️ **C · Return a Page of Numbers**
 
 ```c
-static polyglue_status POLYGLUE_CALL first(void *cookie, demo_store_first_submit submit, void *resultCookie) {
+static polyglue_status POLYGLUE_CALL first(void *cookie, demo_store_first_submit submit, void *resultCookie, polyglue_error_details **details) {
     static const int32_t numbers[] = {1, 2, 3};
     (void)cookie;
+    (void)details;
     const demo_number_page page = {{numbers, 3}, demo_optional_string_none()};
     return submit(resultCookie, page);
 }
 
 demo_page_int32_owned page = {0};
-demo_store_first(store, &page);
+demo_store_first(store, &page, NULL);
 demo_page_int32_owned_clear(&page);
 ```
 
@@ -1124,8 +1129,9 @@ The caller binds the callback, passes its handle and releases it after the call.
 ⚙️ **C · Print the Progress of a Download**
 
 ```c
-static polyglue_status POLYGLUE_CALL on_progress(void *cookie, int32_t done) {
+static polyglue_status POLYGLUE_CALL on_progress(void *cookie, int32_t done, polyglue_error_details **details) {
     (void)cookie;
+    (void)details;
     printf("%d%%\n", done);
     return POLYGLUE_OK;
 }
@@ -1134,7 +1140,7 @@ static const demo_progress_table table = {{POLYGLUE_ABI_VERSION, sizeof(demo_pro
 polyglue_token progress = POLYGLUE_TOKEN_INIT;
 
 if (demo_progress_bind(context, &table, NULL, destroy, &progress) == POLYGLUE_OK) {
-    demo_store_download(store, progress);
+    demo_store_download(store, progress, NULL);
     polyglue_provider_release(progress);
 }
 ```
@@ -1144,11 +1150,12 @@ The provider invokes the callback through the generated call function.
 ⚙️ **C · Report Progress While Downloading**
 
 ```c
-static polyglue_status POLYGLUE_CALL download(void *cookie, polyglue_token progress) {
+static polyglue_status POLYGLUE_CALL download(void *cookie, polyglue_token progress, polyglue_error_details **details) {
     (void)cookie;
+    (void)details;
 
     for (int32_t done = 0; done <= 100; done += 50) {
-        const polyglue_status status = demo_progress_invoke(progress, done);
+        const polyglue_status status = demo_progress_invoke(progress, done, NULL);
 
         if (status != POLYGLUE_OK) {
             return status;
@@ -1375,7 +1382,7 @@ The consumer subscribes and asks for a number of items. The producer offers item
 ```c
 polyglue_token source = POLYGLUE_TOKEN_INIT;
 polyglue_token subscription = POLYGLUE_TOKEN_INIT;
-demo_store_watch(store, &source);
+demo_store_watch(store, &source, NULL);
 polyglue_stream_subscribe(source, &subscription);
 polyglue_stream_request(subscription, 2);
 
@@ -1449,8 +1456,8 @@ uint8_t buffer[4] = {1, 2, 3, 4};
 uint32_t sum = 0;
 const polyglue_bytes_view input = {buffer, sizeof(buffer)};
 const polyglue_mutable_bytes_view output = {buffer, sizeof(buffer)};
-demo_store_checksum(store, input, &sum);
-demo_store_fill(store, output);
+demo_store_checksum(store, input, &sum, NULL);
+demo_store_fill(store, output, NULL);
 ```
 
 The provider must not keep a view after it returns. Views are allowed only as parameters of sync operations.
@@ -1474,7 +1481,7 @@ polyglue_data_copy(context, view, &stored);
 polyglue_token data = POLYGLUE_TOKEN_INIT;
 uint64_t size = 0;
 
-if (demo_store_load(store, &data) == POLYGLUE_OK) {
+if (demo_store_load(store, &data, NULL) == POLYGLUE_OK) {
     polyglue_data_size(data, &size);
 }
 
