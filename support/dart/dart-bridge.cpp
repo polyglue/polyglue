@@ -210,9 +210,8 @@ class Watch {
             return Status::InvalidArgument;
         }
 
-        if (!attachment->onOwnerThread()) {
-            return Status::InvalidState;
-        }
+        // Only the isolate calls this function, from whichever thread of the pool runs it now.
+        attachment->follow();
 
         auto* pending = new (std::nothrow) AsyncNotification{attachment, key};
 
@@ -529,9 +528,8 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_job_
         return polyglue::Status::InvalidArgument;
     }
 
-    if (!attachment->onOwnerThread()) {
-        return polyglue::Status::InvalidState;
-    }
+    // Only the isolate takes its jobs, from whichever thread of the pool runs it now.
+    attachment->follow();
 
     while (auto* job = attachment->takeJob()) {
         const auto waiting = job->waiter() != nullptr;

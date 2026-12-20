@@ -28,8 +28,13 @@ class Attachment {
    public:
     Attachment(Invoke invoke, Notify notify) noexcept : storedInvoke(invoke), storedNotify(notify), storedOwner(std::this_thread::get_id()) {}
 
+    // The Dart VM may resume an isolate on another thread of its pool, so the owner thread follows the isolate whenever Dart calls native code.
     bool onOwnerThread() const noexcept {
-        return std::this_thread::get_id() == storedOwner;
+        return std::this_thread::get_id() == storedOwner.load(std::memory_order_acquire);
+    }
+
+    void follow() const noexcept {
+        storedOwner.store(std::this_thread::get_id(), std::memory_order_release);
     }
 
     void addPending() noexcept {
@@ -159,7 +164,7 @@ class Attachment {
 
     Invoke storedInvoke;
     Notify storedNotify;
-    std::thread::id storedOwner;
+    mutable std::atomic<std::thread::id> storedOwner;
     abi::Token storedScope{};
     std::atomic<std::uint32_t> pending{0};
     std::atomic<std::uint32_t> storedPosting{0};

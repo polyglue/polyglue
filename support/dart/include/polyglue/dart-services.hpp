@@ -39,9 +39,8 @@ class Services {
             return Status::InvalidArgument;
         }
 
-        if (!attachment->onOwnerThread()) {
-            return Status::InvalidState;
-        }
+        // Only the isolate calls this function, from whichever thread of the pool runs it now.
+        attachment->follow();
 
         auto* signal = new (std::nothrow) ServiceSignal(attachment, key);
 

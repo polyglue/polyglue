@@ -8,6 +8,10 @@ namespace polyglue::dart {
 class Entry {
    public:
     explicit Entry(const Attachment* attachment) noexcept : previous(active) {
+        if (attachment != nullptr) {
+            attachment->follow();
+        }
+
         active = attachment;
     }
 
@@ -18,8 +22,9 @@ class Entry {
         active = previous;
     }
 
+    // Only the thread running the isolate is inside a native call the isolate started, whichever thread of the pool that is.
     static bool admits(const Attachment* attachment) noexcept {
-        return active == attachment && attachment->onOwnerThread();
+        return attachment != nullptr && active == attachment;
     }
 
    private:

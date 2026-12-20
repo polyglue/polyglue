@@ -28,9 +28,9 @@ class Provider {
 
     // A failure that never reaches Dart names this operation, and a Dart failure publishes its own details through the dispatcher. A call from another thread waits until the isolate has run it on its event loop.
     Status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, abi::ErrorDetails** details, std::string_view operationName) const noexcept {
-        const auto onIsolate = storedAttachment->onOwnerThread();
+        const auto onIsolate = Entry::admits(storedAttachment);
 
-        if (onIsolate && !Entry::admits(storedAttachment)) {
+        if (!onIsolate && storedAttachment->onOwnerThread()) {
             polyglue_error_details_publish(details, Status::InvalidState, abi::BytesView{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()}, polyglue_error_text("entry"), polyglue_error_text("A call on the isolate thread reaches Dart only while Dart is calling native code"));
             return Status::InvalidState;
         }
