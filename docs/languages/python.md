@@ -165,6 +165,18 @@ store.put("tea", 2)
 
 `get` returns a reference that reaches whatever the slot holds at each call. A call made while the slot is empty raises `PolyGlueError` with `MISSING_SERVICE`. `set` exists only for interfaces Python may implement, `clear` empties the slot and `contains` tells you whether it holds an implementation.
 
+`observe` calls a function after every `set`, `clear` and notify of the slot, on a thread the runtime chooses. Signals carry no value and may be merged. An exception in the function is reported the way Python reports any failing callback.
+
+🐍 **Python · Observe the Store Service**
+
+```python
+observation = ServiceRegistry.observe(Store, lambda: print("Store changed"))
+ServiceRegistry.set(Store, PythonStore())
+observation.release()
+```
+
+The collector closes the observation when nothing refers to it. `release()` closes it at once, which is useful when the function must stop before the object is collected. `examples/python/check.py` checks it.
+
 ## 🗂️ Create a Service on First Use
 
 Name your Python class in the IDL with its module path, and PolyGlue creates it the first time any language calls the service. You never call `set` for it.

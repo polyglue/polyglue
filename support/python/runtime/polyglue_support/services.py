@@ -1,3 +1,6 @@
+from collections.abc import Callable
+
+from polyglue_support.service_observation import ServiceObservation
 from polyglue_support.service_slot import ServiceSlot
 
 
@@ -27,3 +30,8 @@ class ServiceRegistry:
     @staticmethod
     def contains(interface: type) -> bool:
         return ServiceRegistry.slot(interface).contains()
+
+    # Calls the function after every set, clear and notify of the slot, on a thread the runtime chooses, until the observation is closed. Signals carry no value and may be coalesced.
+    @staticmethod
+    def observe(interface: type, callback: Callable[[], None]) -> ServiceObservation:
+        return ServiceRegistry.slot(interface).observe(callback)

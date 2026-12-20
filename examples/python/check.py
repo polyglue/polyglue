@@ -5,6 +5,7 @@ import gc
 import math
 import struct
 import sys
+import time
 import types
 import uuid
 import weakref
@@ -213,6 +214,8 @@ class AtelierChecks:
     def services() -> None:
         ServiceRegistry.clear(Store)
         Check.require(not ServiceRegistry.contains(Store), "The store slot starts empty")
+        signals: list[None] = []
+        observation = ServiceRegistry.observe(Store, lambda: signals.append(None))
 
         # A slot reference reaches whatever the slot holds at each call, so a call made while it is empty reports a missing service.
         early = ServiceRegistry.get(Store)
@@ -225,6 +228,13 @@ class AtelierChecks:
         store.put("tea", 3)
         Check.require(store.find("tea") == 5 and store.find("coffee") is None, "Python calls the C++ store in the slot")
         Check.require(Studio.total("tea") == 5, "C++ reads its own store from the slot")
+        deadline = time.monotonic() + 10
+
+        while not signals and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+        Check.require(len(signals) >= 1, "Setting the slot signals its Python observer")
+        observation.release()
 
         python_store = PythonStore()
         ServiceRegistry.set(Store, python_store)

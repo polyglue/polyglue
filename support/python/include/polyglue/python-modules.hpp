@@ -7,6 +7,7 @@
 #include <polyglue/python-data.hpp>
 #include <polyglue/python-interpreter.hpp>
 #include <polyglue/python-job.hpp>
+#include <polyglue/python-observers.hpp>
 #include <polyglue/python-ref.hpp>
 #include <polyglue/python-streams.hpp>
 #include <polyglue/python-weak.hpp>
@@ -54,6 +55,7 @@ class Modules {
         {"cancel_token_release", Cancellation::tokenRelease, METH_O, nullptr},
         {"cancel_link", Cancellation::link, METH_VARARGS, nullptr},
         {"cancel_observer_release", Cancellation::observerRelease, METH_O, nullptr},
+        {"service_observation_close", Observers::close, METH_O, nullptr},
         {"data_allocate", Data::allocate, METH_O, nullptr},
         {"data_copy", Data::copy, METH_O, nullptr},
         {"data_size", Data::size, METH_O, nullptr},

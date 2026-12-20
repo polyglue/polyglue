@@ -269,6 +269,10 @@ class Module {
         return PyLong_FromUnsignedLong(polyglue_service_clear({{ interface.c_name }}_service_key()));
     }
 
+    static PyObject* {{ ("service_observe_" ~ interface.c_name) | camel }}(PyObject*, PyObject* callback) noexcept {
+        return polyglue::python::Observers::observe({{ interface.c_name }}_service_key(), callback);
+    }
+
     static PyObject* {{ ("service_contains_" ~ interface.c_name) | camel }}(PyObject*, PyObject*) noexcept {
         std::uint8_t present = 0;
         const auto status = polyglue_service_contains({{ interface.c_name }}_service_key(), &present);
@@ -466,6 +470,7 @@ class Module {
         {"{{ "service_get_" ~ interface.c_name }}", Module::{{ ("service_get_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
         {"{{ "service_clear_" ~ interface.c_name }}", Module::{{ ("service_clear_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
         {"{{ "service_contains_" ~ interface.c_name }}", Module::{{ ("service_contains_" ~ interface.c_name) | camel }}, METH_NOARGS, nullptr},
+        {"{{ "service_observe_" ~ interface.c_name }}", Module::{{ ("service_observe_" ~ interface.c_name) | camel }}, METH_O, nullptr},
 {% endif %}
 {% for operation in (interface.operations | list) + (interface.statics | list) %}
 {% set entry = "start_" if operation.async_contract else "invoke_" %}

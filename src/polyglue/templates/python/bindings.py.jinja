@@ -573,6 +573,6 @@ def polyglue_service_contains_{{ interface.c_name }}() -> bool:
     return present
 
 
-{{ interface.cpp_name }}.polyglue_service = polyglue_native_slot.NativeSlot(polyglue_service_get_{{ interface.c_name }}, polyglue_service_set_{{ interface.c_name }}, polyglue_service_clear_{{ interface.c_name }}, polyglue_service_contains_{{ interface.c_name }})
+{{ interface.cpp_name }}.polyglue_service = polyglue_native_slot.NativeSlot(polyglue_service_get_{{ interface.c_name }}, polyglue_service_set_{{ interface.c_name }}, polyglue_service_clear_{{ interface.c_name }}, polyglue_service_contains_{{ interface.c_name }}, lambda callback: polyglue_native().{{ "service_observe_" ~ interface.c_name }}(callback))
 {% endif %}
 {% endfor %}

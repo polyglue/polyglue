@@ -844,9 +844,20 @@ const observation = ServiceRegistry.observe(Logger, () => {
 });
 ```
 
-🐍 **Python**
+🐍 **Python · Observe the Logger**
 
-Not available yet: Python has no `observe`.
+```python
+observation = ServiceRegistry.observe(Logger, lambda: print("Logger changed"))
+```
+
+The function runs on a thread the runtime chooses, after every change. The collector closes the observation, and `observation.release()` closes it at once. Use a `with` block to close it when the block ends:
+
+🐍 **Python · Observe the Logger in a Block**
+
+```python
+with ServiceRegistry.observe(Logger, lambda: print("Logger changed")):
+    ServiceRegistry.set(Logger, PythonLogger())
+```
 
 🟪 **C# · Observe the Logger**
 
