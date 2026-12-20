@@ -1565,9 +1565,8 @@ polyglue_weak_upgrade(weak, &owner, &present);
 These IDL features are not generated for C. The generator stops with a diagnostic and writes nothing.
 
 - `WeakRef<T>` in lists, sets, maps, results, streams and async operations fails with `NATIVE_UNSUPPORTED`, and so does a record or variant that holds one in a stream or an async operation.
-- A variant case can hold a `DataRef`, callbacks directly or inside an optional or a list, and interfaces directly or inside a record, an optional, a list, a map, a nested list or a `Result`.
 
-Some combinations of available features are also rejected with `NATIVE_UNSUPPORTED`. For example, a variant case does not hold a callback. The diagnostic names the file, the line and the reason.
+Any other combination that cannot cross is also rejected with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
 ## 🚀 Next Steps
 
