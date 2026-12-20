@@ -117,6 +117,17 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_bind
     return polyglue::dart::Provider::bind(attachment, &scope, key, owner, WordBridge::{{ interface.c_name }}_dart_table, {{ interface.c_name }}_bind);
 }
 
+{% if not interface.callback %}
+// Reports the key of this isolate's Dart implementation a received reference names, or 0 for any other implementation, so Dart returns its own object.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_own_{{ interface.c_name }}(const polyglue::dart::Attachment* attachment, const polyglue_token* owner, std::uint32_t* key) {
+    if (owner == nullptr) {
+        return ::polyglue::Status::InvalidArgument;
+    }
+
+    return polyglue::dart::Provider::ownKey(attachment, *owner, {{ interface.c_name }}_contract(), sizeof({{ interface.c_name }}_table), key);
+}
+
+{% endif %}
 {% endif %}
 {% if interface.ancestors and (not interface.implementable_in("dart") or profile.inherits_foreign(interface)) %}
 // Reports whether a received reference of a base interface also advertises {{ interface.cpp_name }}, so Dart makes it the most derived proxy or casts it down.

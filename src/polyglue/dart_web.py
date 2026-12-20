@@ -128,7 +128,7 @@ class DartWebProfile:
         return sorted({*self.support_imports(types), *weak})
 
     def weakens(self, interface: NativeInterface, weak_targets: set[str]) -> bool:
-        return any(member.c_name in weak_targets for member in self.profile.adapter_members(interface))
+        return any(member.c_name in weak_targets and self.profile.call_only(member) for member in self.profile.adapter_members(interface))
 
     @staticmethod
     def services(plan: NativePlan) -> list[NativeInterface]:

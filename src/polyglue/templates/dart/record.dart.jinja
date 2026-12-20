@@ -129,12 +129,10 @@ JSObject polyglueWebWrite{{ record.type.cpp_name }}(WebBridge bridge, {{ record.
     return {{ record.type.cpp_name }}({% for field in positional %}{{ web.from_js(field.type, "bridge.field(value, '" ~ field.cpp_name ~ "')") }}{% if not loop.last or named %}, {% endif %}{% endfor %}{% for field in named %}{{ field.cpp_name }}: {% if profile.wraps_default(field) %}_polyglueFields.FieldValue({% endif %}{{ web.from_js(field.type, "bridge.field(value, '" ~ field.cpp_name ~ "')") }}{% if profile.wraps_default(field) %}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
 }
 {% else %}
-{% if profile.readable(record.type) %}
 {{ record.type.cpp_name }} read{{ record.type.cpp_name }}(Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values{% endif %}{% if profile.handles(record.type) %}, PolyGlueExchange exchange{% endif %}) {
     return {{ record.type.cpp_name }}({% for field, offset in profile.layout.fields(record.fields) if not field.omittable %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values", "exchange") }}{% if not loop.last or named_fields %}, {% endif %}{% endfor %}{% for field, offset in profile.layout.fields(record.fields) if field.omittable %}{{ field.cpp_name }}: {% if profile.wraps_default(field) %}_polyglueFields.FieldValue({% endif %}{{ profile.decode(field.type, "words", "offset + " ~ offset, "values", "exchange") }}{% if profile.wraps_default(field) %}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %});
 }
 
-{% endif %}
 void write{{ record.type.cpp_name }}({{ record.type.cpp_name }} value, Pointer<Uint64> words, int offset{% if record.type.owned_name %}, DartByteValues values, PolyGlueStatus invalid{% endif %}{% if profile.handles(record.type) %}, PolyGlueExchange exchange{% endif %}) {
 {% for field, offset in profile.layout.fields(record.fields) %}
     {{ profile.encode(field.type, "value." ~ (("_" ~ field.cpp_name) if (field.type.optional_payload or field.type).value_kind == "POLYGLUE_VALUE_BYTES" else field.cpp_name), "words", "offset + " ~ offset, "values", "invalid", "exchange") }}

@@ -29,7 +29,7 @@ def test_dart_async_providers_queue_native_operations_for_the_isolate_event_loop
     assert "case 2:\n                await provider.rest();\n                return;" in start
     assert "case 3:" not in start
     assert "polyglueStoreWarehouse(implementation as Warehouse);" in library
-    assert "return bridge.bindProvider('polyglue_dart_bind_courier_warehouse', dispatchWarehouse(value), startWarehouse(value));" in adapter
+    assert "return bridge.bindProvider('polyglue_dart_bind_courier_warehouse', value, dispatchWarehouse(value), startWarehouse(value));" in adapter
     assert "auto job = polyglue::dart::Job::create(0, completion, execution, 1, true, 2, true, finishCourierWarehouseFetch);" in bridge
     assert "return static_cast<const polyglue::dart::Provider*>(cookie)->enqueue(std::move(job));" in bridge
     assert "return courier_warehouse_fetch_fail(job.completion(), polyglue::dart::Job::terminal(status));" in bridge
@@ -60,7 +60,7 @@ def test_dart_callbacks_are_functions_lent_to_native_code_and_closed_after_a_dar
 
     assert "typedef Progress = bool Function(int done, int total);" in declaration
     assert "final value = provider(decodeInt(input[0], 32, true), decodeInt(input[1], 32, true));" in callback
-    assert "final owner = exchange.bridge.bindProvider('polyglue_dart_bind_courier_progress', dispatchProgress(exchange.bridge, value));\n    exchange.lent.add(owner);" in callback
+    assert "final owner = exchange.bridge.bindProvider('polyglue_dart_bind_courier_progress', value, dispatchProgress(exchange.bridge, value));\n    exchange.lent.add(owner);" in callback
     assert "final owner = bridge.borrowOwner(words + offset);\n    exchange.lent.add(owner);\n    return _polyglueCallProgress(bridge, owner);" in callback
     assert "final value = polyglueExchange.closeAfter(() => provider.sort(decodeInt(input[0], 32, true), polyglueReadProgress(polyglueExchange, input, 1, false)));" in sorter
     assert "    @override\n    int sort(int _arg1, Progress _arg2) {" in sorter

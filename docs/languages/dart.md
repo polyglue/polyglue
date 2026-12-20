@@ -645,7 +645,7 @@ final studio = Studio.create();
 final tags = studio.reverse([Tag('one', 1), Tag('two', 2)]);
 ```
 
-A `list<optional<Tag>>` keeps its absent elements as `null`. A list of interface references, a list of records that hold them and a map whose values hold them cross the same way, in both directions. Dart passes the implementations it owns and receives references only to interfaces it calls, and an implementation can return a reference it received, even several times, and keep using it.
+A `list<optional<Tag>>` keeps its absent elements as `null`. A list of interface references, a list of records that hold them and a map whose values hold them cross the same way, in both directions. Dart passes the implementations it owns and receives references to any interface, and an implementation can return a reference it received, even several times, and keep using it.
 
 ### 🔀 Variants
 
@@ -839,7 +839,7 @@ greeter.announce(DartGreetingListener(), 'Bia');
 - A static operation is a static method on the type. It calls native code through the app binary, which PolyGlue opens on the first call.
 - An interface that Dart does not implement is an `abstract final class`, so only the generated proxy extends it. You do not need to release it. See [Release a native object now](#-release-a-native-object-now).
 - Pass a Dart implementation of a `+dart` interface as an ordinary argument. It stays bound for that call, and C++ can call it back during the call.
-- A Dart implementation can take and return interfaces. It receives a C++ object as its own reference, which the collector frees when the implementation drops it. Returning an object hands that reference to the caller, so do not use or release it afterwards. Dart receives only interfaces it calls, never one it may implement.
+- A Dart implementation can take and return interfaces. It receives a C++ object as its own reference, which the collector frees when the implementation drops it. Returning an object hands that reference to the caller, so do not use or release it afterwards. Dart also receives interfaces it may implement. On Dart Native, a reference to one of the isolate's own implementations returns that same Dart object, and on Dart Web it returns a reference that calls it.
 - `ServiceRegistry.set` exists only for an interface that Dart may implement: one that names `+dart` or has no markers.
 - An interface can also sit inside a record or an optional. Dart keeps the implementations in a record it passes bound until the call returns, and a record a call returns holds references that the collector frees. Dart reads only records whose interfaces are ones it calls.
 - An async operation takes and returns interfaces directly. The implementations Dart passes stay bound until the `Future` completes. This comes from [mailbox_check.dart](../../examples/mailbox/dart/mailbox_check.dart).
@@ -974,7 +974,7 @@ This comes from [courier_check.dart](../../examples/courier/dart/courier_check.d
 
 ### 🧩 Pass a Dart Implementation to C++
 
-Dart can pass its own implementation of an interface with async operations to C++ as an argument. Dart runs it on the isolate, so C++ must not block the isolate while it waits. Declare the C++ operation `async`, start the Dart operation during the call and wait for it on another thread. Dart does not receive a reference to an interface it implements, so C++ cannot return it.
+Dart can pass its own implementation of an interface with async operations to C++ as an argument. Dart runs it on the isolate, so C++ must not block the isolate while it waits. Declare the C++ operation `async`, start the Dart operation during the call and wait for it on another thread. C++ can also return it, and Dart gets its own object back.
 
 📄 **IDL · Describe a Pump That Feeds Through a Feeder**
 
@@ -1654,7 +1654,7 @@ int32_t nightShift() override {
 }
 ```
 
-Dart passes references only to the async interfaces it calls, so a C++ `NightPump` returned as a `Pump` arrives as a `NightPump` and runs the pumping it inherits. [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart) also checks an `Aviary` that inherits the synchronous `Visitor`. [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) checks a C++ `SignalBeacon` and a Dart `CampHearth` on Dart Native, Dart Web and Flutter Web.
+A C++ `NightPump` returned as a `Pump` arrives as a `NightPump` and runs the pumping it inherits. [inheritance_check.dart](../../examples/dart/inheritance/inheritance_check.dart) also checks an `Aviary` that inherits the synchronous `Visitor`. [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) checks a C++ `SignalBeacon` and a Dart `CampHearth` on Dart Native, Dart Web and Flutter Web.
 
 ### 🧱 Buffers
 
@@ -1947,7 +1947,7 @@ final length = pantry.findByName('four');
 
 ### 🪶 Weak References
 
-`WeakRef<T>` names an implementation without keeping it alive. It becomes a `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions, on native platforms and on the Web. Dart locks a weak reference only to an interface it calls, so the interface a `WeakRef` names cannot be implemented in Dart. This code comes from [examples/dart/buffers](../../examples/dart/buffers), and [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) runs the same checks natively and on the Web.
+`WeakRef<T>` names an implementation without keeping it alive. It becomes a `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions, on native platforms and on the Web. A weak reference to a Dart implementation locks to the same Dart object, as `verifyOwnImplementations` in [buffers_check.dart](../../examples/dart/buffers/buffers_check.dart) checks. This code comes from [examples/dart/buffers](../../examples/dart/buffers), and [journal_checks.dart](../../examples/dart/web/app/lib/journal_checks.dart) runs the same checks natively and on the Web.
 
 📄 **IDL · Remember a Darkroom Weakly**
 

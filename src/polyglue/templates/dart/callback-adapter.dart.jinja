@@ -65,16 +65,16 @@ DartDispatch dispatch{{ interface.cpp_name }}(DartBridge bridge, {{ interface.cp
     };
 }
 
-/// Lends a Dart function to native code for one call. Native code that keeps it retains its own reference, and calls it only while this isolate is calling into native code.
+/// Lends a Dart function to native code for one call. Native code that keeps it retains its own reference, and a call from another thread waits while this isolate runs it.
 void polyglueWrite{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {
-    final owner = exchange.bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(exchange.bridge, value));
+    final owner = exchange.bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', value, dispatch{{ interface.cpp_name }}(exchange.bridge, value));
     exchange.lent.add(owner);
     exchange.bridge.lendOwner(owner, words + offset);
 }
 
 /// Hands native code an owner for a function a Dart implementation returns, which native code releases after delivering the result.
 void polyglueTransfer{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ interface.cpp_name }} value, Pointer<Uint64> words, int offset) {
-    final owner = exchange.bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(exchange.bridge, value));
+    final owner = exchange.bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', value, dispatch{{ interface.cpp_name }}(exchange.bridge, value));
     exchange.bridge.transferOwner(owner, words + offset);
 }
 

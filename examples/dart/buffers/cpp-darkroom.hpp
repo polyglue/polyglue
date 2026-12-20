@@ -239,6 +239,26 @@ class CppDarkroom final : public Darkroom::Provider {
         return weight.get();
     }
 
+    void hire(std::shared_ptr<Retoucher> retoucher) override {
+        storedRetoucher = std::move(retoucher);
+    }
+
+    std::shared_ptr<Retoucher> hired() override {
+        return storedRetoucher;
+    }
+
+    std::vector<std::shared_ptr<Retoucher>> hiredCrew() override {
+        return {storedRetoucher, storedRetoucher};
+    }
+
+    polyglue::WeakRef<Retoucher> hiredWeakly() override {
+        return polyglue::WeakRef<Retoucher>(storedRetoucher);
+    }
+
+    void hiredLater(polyglue::Completion<std::shared_ptr<Retoucher>> completion) override {
+        (void)completion.complete(storedRetoucher);
+    }
+
    private:
     template <typename Work>
     void startWorker(Work work) {
@@ -251,6 +271,7 @@ class CppDarkroom final : public Darkroom::Provider {
     std::optional<polyglue::Future<std::optional<Proof>>> storedMount;
     std::optional<polyglue::Future<int32_t>> storedWeight;
     polyglue::WeakRef<Darkroom> storedRemembered;
+    std::shared_ptr<Retoucher> storedRetoucher;
     std::mutex storedWorkersMutex;
     std::vector<std::jthread> storedWorkers;
 };

@@ -19,5 +19,5 @@ import '{{ web.source(name) if web_mode else profile.source(name) }}';
 import '{{ web.source(other.c_name) if web_mode else profile.source(other.c_name) }}';
 {% endfor %}
 
-/// A Dart function that native code calls while this isolate is calling into native code.
+/// A Dart function that native code calls on this isolate, and a call from another thread waits while the isolate runs it.
 {{ notes.doc(interface.c_name) }}{{ notes.deprecated(interface.c_name) }}typedef {{ interface.cpp_name }} = {{ profile.type(operation.result) }} Function({% for arg in operation.arguments %}{{ profile.type(arg.type) }} {{ arg.cpp_name }}{% if not loop.last %}, {% endif %}{% endfor %});

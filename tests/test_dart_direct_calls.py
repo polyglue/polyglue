@@ -4,7 +4,6 @@ import pytest
 from generated_files import body
 
 from polyglue.compiler import Compiler
-from polyglue.semantic_error import SemanticError
 
 GREETINGS = """
 record Greeting { text: string; count: int32; }
@@ -59,8 +58,7 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
     assert "abstract interface class Listener {" in listener
     assert "static int shared() => polyglueStaticListenerShared();" in listener
     assert "import 'greetings_listener_adapter.dart';" in listener
-    assert "owner = polyglueBindListener(exchange.bridge, value);" in listener_adapter and "return bridge.bindProvider('polyglue_dart_bind_greetings_listener', dispatchListener(value));" in listener_adapter
-    assert "polyglueReadListener" not in listener_adapter
+    assert "owner = polyglueBindListener(exchange.bridge, value);" in listener_adapter and "return bridge.bindProvider('polyglue_dart_bind_greetings_listener', value, dispatchListener(value));" in listener_adapter
     assert "if (T == Listener) {" in bindings and "if (T == Greeter) {\n            polyglueModuleBridge.setService" not in bindings
     assert "import 'greetings_greeter.dart';" not in bindings
     assert "polyglue_dart_invoke_greetings_greeter_create(polyglue::dart::Attachment* attachment, const std::uint64_t* arguments" in glue
@@ -86,14 +84,3 @@ def test_a_static_only_dart_adapter_imports_the_bridge_for_static_async_calls(tm
     adapter = (tmp_path / "dart/dart/lib/src/greetings_fixture_adapter.dart").read_text(encoding="utf-8")
 
     assert ("import 'package:polyglue_support/dart_bridge.dart';" in adapter) is imported
-
-
-@pytest.mark.parametrize(
-    ("source", "message"), [("interface Listener +cpp +dart { heard(): int32; } interface Desk +cpp { listener(): Listener; }", "Dart can implement Listener"), ("interface Listener +cpp +dart { heard(): int32; } interface Relay +dart { forward(listener: Listener): void; }", "Dart can implement Listener")]
-)
-def test_dart_rejects_unsupported_direct_calls_before_writing(tmp_path, source, message):
-    with pytest.raises(SemanticError, match=message) as raised:
-        compiler(tmp_path, source).generate("dart", tmp_path / "out")
-
-    assert raised.value.code == "NATIVE_UNSUPPORTED"
-    assert not (tmp_path / "out").exists()

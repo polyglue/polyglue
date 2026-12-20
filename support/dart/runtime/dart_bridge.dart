@@ -212,12 +212,26 @@ final class DartBridge {
     return true;
   }
 
+  /// Returns the Dart implementation a received reference names when it is one this isolate bound, or null for any other implementation.
+  Object? implementationOf(ProviderOwner owner, String symbol) {
+    _checkOwner(owner);
+    final own = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint32>), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Pointer<Uint32>)>(symbol);
+    final key = _allocateBytes(sizeOf<Uint32>()).cast<Uint32>();
+
+    try {
+      PolyGlueError.check(owner._borrow((_, token) => own(_attachment, token, key)));
+      return _roots[key.value]?.target;
+    } finally {
+      _free(key.cast());
+    }
+  }
+
   /// Binds a Dart implementation that native code receives as an argument or a service slot stores, with the start of its async operations when it has any. The caller releases the returned owner.
-  ProviderOwner bindProvider(String symbol, DartDispatch dispatch, [DartStart? start]) {
+  ProviderOwner bindProvider(String symbol, Object target, DartDispatch dispatch, [DartStart? start]) {
     _ensureOpen();
     final bind = _library.lookupFunction<_BindNative, _BindDart>(symbol);
     final key = _allocateKey();
-    _roots[key] = _CallbackRoot(dispatch, start);
+    _roots[key] = _CallbackRoot(dispatch, start, target);
 
     try {
       return _own(_newToken((output) => bind(_attachment, key, output)));

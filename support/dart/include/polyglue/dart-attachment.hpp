@@ -10,6 +10,7 @@
 #include <mutex>
 #include <polyglue/dart-job.hpp>
 #include <thread>
+#include <unordered_map>
 
 #if defined(_WIN32)
 #define POLYGLUE_DART_EXPORT __declspec(dllexport)
@@ -120,6 +121,23 @@ class Attachment {
         return true;
     }
 
+    void addProvider(const void* provider, std::uint32_t key) {
+        const std::lock_guard lock(storedProvidersMutex);
+        storedProviders.emplace(provider, key);
+    }
+
+    void removeProvider(const void* provider) noexcept {
+        const std::lock_guard lock(storedProvidersMutex);
+        storedProviders.erase(provider);
+    }
+
+    // The key of the Dart implementation a provider cookie belongs to, or 0 when the cookie is not one of this isolate's providers.
+    std::uint32_t keyOf(const void* cookie) const noexcept {
+        const std::lock_guard lock(storedProvidersMutex);
+        const auto found = storedProviders.find(cookie);
+        return found == storedProviders.end() ? 0 : found->second;
+    }
+
     Job* takeJob() noexcept {
         const std::lock_guard lock(storedJobsMutex);
         auto* job = storedFirstJob;
@@ -149,6 +167,8 @@ class Attachment {
     std::mutex storedJobsMutex;
     Job* storedFirstJob = nullptr;
     Job* storedLastJob = nullptr;
+    mutable std::mutex storedProvidersMutex;
+    std::unordered_map<const void*, std::uint32_t> storedProviders;
 };
 
 }  // namespace polyglue::dart

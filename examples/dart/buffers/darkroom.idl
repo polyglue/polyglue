@@ -88,4 +88,10 @@ interface Darkroom +cpp {
     orderWeigh(frames: int32): void;
     /// The weight the Dart lab answered, or -1 while it is still working.
     weighed(): int32;
+    /// Keeps a Dart retoucher, which every call below hands back.
+    hire(retoucher: Retoucher): void;
+    hired(): Retoucher;
+    hiredCrew(): list<Retoucher>;
+    hiredWeakly(): WeakRef<Retoucher>;
+    async hiredLater(): Retoucher;
 }

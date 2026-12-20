@@ -21,6 +21,7 @@ class Provider {
         auto* provider = static_cast<Provider*>(cookie);
         auto* attachment = provider->storedAttachment;
         const auto key = provider->storedKey;
+        attachment->removeProvider(provider);
         delete provider;
         attachment->notifyAndRemovePending(key);
     }
@@ -65,16 +66,47 @@ class Provider {
             return Status::ResourceExhausted;
         }
 
+        try {
+            attachment->addProvider(provider, key);
+        } catch (const std::bad_alloc&) {
+            delete provider;
+            return Status::ResourceExhausted;
+        }
+
         attachment->addPending();
         const auto status = static_cast<Status>(bindNative(*control, &table, provider, Provider::destroy, output));
 
         if (status != Status::Ok) {
+            attachment->removeProvider(provider);
             delete provider;
             attachment->discardPending();
             return status;
         }
 
         return Status::Ok;
+    }
+
+    // Answers the key of the Dart implementation a received reference names when it is one of this isolate's own, or 0 for any other implementation.
+    static Status ownKey(const Attachment* attachment, abi::Token owner, abi::ContractId contract, std::uint32_t tableSize, std::uint32_t* key) noexcept {
+        if (attachment == nullptr || key == nullptr) {
+            return Status::InvalidArgument;
+        }
+
+        abi::ProviderCall call{};
+        const auto entered = static_cast<Status>(polyglue_provider_enter(owner, contract, tableSize, &call, nullptr));
+
+        // Every Dart provider admits any thread, so a provider that refuses this thread belongs to another attachment.
+        if (entered == Status::WrongExecutor) {
+            *key = 0;
+            return Status::Ok;
+        }
+
+        if (entered != Status::Ok) {
+            return entered;
+        }
+
+        *key = attachment->keyOf(call.cookie);
+        return static_cast<Status>(polyglue_provider_leave(call.pin));
     }
 
     // Hands an async operation to the isolate. Native code may start it on any thread, so the Dart implementation runs later on the isolate's event loop.

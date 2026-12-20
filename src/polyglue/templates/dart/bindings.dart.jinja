@@ -33,7 +33,7 @@ DartBridge _polyglueOffer(DartBridge bridge) {
 
 /// Every interface has one service slot in the process runtime. Any layer can set it, the last implementation set wins and every caller reaches it.
 abstract final class ServiceRegistry {
-    /// Sets the implementation every layer reaches, replacing the previous one. Other languages call its synchronous methods only while this isolate is calling into native code. They may start its async methods from any thread, and the isolate runs them on its event loop.
+    /// Sets the implementation every layer reaches, replacing the previous one. Other languages call it from any thread: a synchronous call from another thread waits while this isolate runs it, and the isolate runs async methods on its event loop.
     static void set<T extends Object>(T implementation) {
 {% for interface in plan.interfaces if not profile.call_only(interface) and not interface.callback %}
         if (T == {{ interface.cpp_name }}) {

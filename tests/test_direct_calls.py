@@ -139,13 +139,7 @@ def test_swift_types_wrap_optional_implementable_interfaces():
     assert swift_type(optional, frozenset({"Listener"})) == "Listener?"
 
 
-@pytest.mark.parametrize(
-    ("target", "source", "message"),
-    [
-        ("objc", "interface Greeter +cpp +objc { static create(): Greeter; greet(): string; }", "Objective-C calls static operations only"),
-        ("dart", "interface Listener +cpp +dart { heard(): void; } record Badge { owner: Listener; } interface Desk +cpp { badge(): Badge; }", "Dart receives references only to interfaces it calls"),
-    ],
-)
+@pytest.mark.parametrize(("target", "source", "message"), [("objc", "interface Greeter +cpp +objc { static create(): Greeter; greet(): string; }", "Objective-C calls static operations only")])
 def test_unsupported_direct_calls_fail_before_writing(tmp_path, target, source, message):
     with pytest.raises(SemanticError, match=message) as raised:
         compiler(tmp_path, source).generate(target, tmp_path / "out")
@@ -331,7 +325,7 @@ interface Hub +cpp {
             ("Subscription readSubscription(Pointer<Uint64> words, int offset, DartByteValues values, PolyGlueExchange exchange) {", "polyglueReadWatch(exchange, words, offset + 1)", "polyglueWriteWatch(exchange, value.watch, words, offset + 1);", "import 'package:polyglue_support/polyglue_exchange.dart';"),
             (),
         ),
-        ("dart", "dart/lib/src/greetings_delivery.dart", ("void writeDelivery(Delivery value, Pointer<Uint64> words, int offset, DartByteValues values, PolyGlueStatus invalid, PolyGlueExchange exchange) {", "import 'greetings_listener.dart';"), ("readDelivery",)),
+        ("dart", "dart/lib/src/greetings_delivery.dart", ("void writeDelivery(Delivery value, Pointer<Uint64> words, int offset, DartByteValues values, PolyGlueStatus invalid, PolyGlueExchange exchange) {", "import 'greetings_listener.dart';", "Delivery readDelivery(Pointer<Uint64> words, int offset"), ()),
         (
             "dart",
             "dart/lib/src/greetings_hub_adapter.dart",

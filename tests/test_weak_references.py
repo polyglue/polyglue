@@ -161,7 +161,6 @@ def test_dart_weak_references_cross_through_the_exchange_on_native_and_web(tmp_p
     [
         ("interface Listener { hear(): int32; } record Watch { targets: map<string, WeakRef<Listener>>; }", "cpp: {}", "Collections, results and streams of WeakRef are not implemented"),
         ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "cpp: {}", "WeakRef crosses synchronous operations, record fields and optional values, not async operations yet"),
-        ("interface Listener +dart { hear(): int32; } interface Hub +cpp { keep(listener: WeakRef<Listener>): void; }", "dart: {}", "Dart locks a WeakRef only to an interface it calls, and Dart can implement Listener"),
         ("enum Fault { Missing = 1 } interface Listener { hear(): int32; } interface Hub { find(): Result<WeakRef<Listener>, Fault>; }", "cpp: {}", "Collections, results and streams of WeakRef are not implemented"),
         ("interface Listener { hear(): int32; } interface Hub { keep(listeners: map<string, WeakRef<Listener>>): void; }", "cpp: {}", "Collections, results and streams of WeakRef are not implemented"),
         ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub { async keep(watches: list<Watch>): void; }", "cpp: {}", "WeakRef inside a record or variant cannot cross an async operation or a stream yet"),

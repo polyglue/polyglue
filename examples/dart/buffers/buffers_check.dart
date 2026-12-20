@@ -114,6 +114,18 @@ int keptBy(PolyGlueWeakRef<Darkroom> weak) {
 
 // A weak reference never keeps its darkroom alive. C++ keeps one, a Dart implementation receives and returns one, directly and inside a record and an optional, and every copy locks to null once the last owner is released.
 // A C++ worker thread calls a Dart callback and a Dart implementation, and waits while the isolate answers on its event loop.
+// A Dart retoucher that C++ keeps comes back as the same Dart object, directly, in a list, through a weak reference and from an async operation.
+Future<void> verifyOwnImplementations() async {
+  final darkroom = Darkroom.create();
+  final retoucher = DartRetoucher();
+  darkroom.hire(retoucher);
+  check(identical(darkroom.hired(), retoucher), 'A Dart implementation returns as the same object');
+  check(darkroom.hiredCrew().every((member) => identical(member, retoucher)), 'A list returns the same Dart implementation');
+  check(identical(darkroom.hiredWeakly().lock(), retoucher), 'A weak reference locks to the same Dart implementation');
+  check(identical(await darkroom.hiredLater(), retoucher), 'An async operation returns the same Dart implementation');
+  darkroom.release();
+}
+
 Future<void> verifyWorkerCalls() async {
   final darkroom = Darkroom.create();
   final frames = <int>[];
@@ -338,6 +350,7 @@ Future<void> main() async {
 
     verifyWeakReferences(DartRetoucher());
     await verifyWorkerCalls();
+    await verifyOwnImplementations();
     print('Dart buffers passed');
   } finally {
     await PolyGlue.close();

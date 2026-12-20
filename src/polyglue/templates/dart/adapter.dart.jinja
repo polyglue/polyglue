@@ -271,11 +271,11 @@ ProviderOwner polyglueBind{{ interface.cpp_name }}(DartBridge bridge, {{ interfa
 {% for derived in profile.bound(interface) %}
 
     if (value is {{ derived.cpp_name }}) {
-        return bridge.bindProvider('polyglue_dart_bind_{{ derived.c_name }}', dispatch{{ derived.cpp_name }}(value){% if derived.has_async %}, start{{ derived.cpp_name }}(value){% endif %});
+        return bridge.bindProvider('polyglue_dart_bind_{{ derived.c_name }}', value, dispatch{{ derived.cpp_name }}(value){% if derived.has_async %}, start{{ derived.cpp_name }}(value){% endif %});
     }
 {% endfor %}
 
-    return bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value){% if interface.has_async %}, start{{ interface.cpp_name }}(value){% endif %});
+    return bridge.bindProvider('polyglue_dart_bind_{{ interface.c_name }}', value, dispatch{{ interface.cpp_name }}(value){% if interface.has_async %}, start{{ interface.cpp_name }}(value){% endif %});
 {% endif %}
 }
 
@@ -301,7 +301,7 @@ void polyglueStore{{ interface.cpp_name }}({{ interface.cpp_name }} value) {
 
 /// The default of {{ interface.cpp_name }}.polyglueProvide, which binds the implementation as {{ interface.cpp_name }}.
 void polyglueProvide{{ interface.cpp_name }}({{ interface.cpp_name }} value, PolyGlueBinding binding) {
-    binding.provide((binding.bridge as DartBridge).bindProvider('polyglue_dart_bind_{{ interface.c_name }}', dispatch{{ interface.cpp_name }}(value){% if interface.has_async %}, start{{ interface.cpp_name }}(value){% endif %}));
+    binding.provide((binding.bridge as DartBridge).bindProvider('polyglue_dart_bind_{{ interface.c_name }}', value, dispatch{{ interface.cpp_name }}(value){% if interface.has_async %}, start{{ interface.cpp_name }}(value){% endif %}));
 }
 {% endif %}
 {% if inherits_foreign %}
@@ -352,6 +352,20 @@ PolyGlueWeakRef<{{ interface.cpp_name }}> polyglueWeaken{{ interface.cpp_name }}
 
 {% endif %}
 {% endfor %}
+
+    return {{ proxy }}(bridge, owner);
+}
+{% elif not interface.pure_static and not interface.callback %}
+
+/// Reads a reference of {{ interface.cpp_name }} from call words. A reference to one of this isolate's own implementations returns that object, and any other becomes a proxy: a caller takes over the reference a native call returned, and a Dart implementation retains the reference lent for its call.
+{{ interface.cpp_name }} polyglueRead{{ interface.cpp_name }}(PolyGlueExchange exchange, Pointer<Uint64> words, int offset) {
+    final bridge = exchange.bridge;
+    final owner = exchange.implementation ? bridge.retainOwner(words + offset) : bridge.adoptOwner(words + offset);
+
+    if (bridge.implementationOf(owner, 'polyglue_dart_own_{{ interface.c_name }}') case final {{ interface.cpp_name }} own) {
+        owner.release();
+        return own;
+    }
 
     return {{ proxy }}(bridge, owner);
 }

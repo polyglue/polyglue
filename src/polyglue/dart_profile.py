@@ -200,9 +200,6 @@ class DartProfile:
         self.records = imported_records | {record.type.c_name: record for record in plan.records}
 
         for interface in plan.interfaces:
-            if not interface.statics_of:
-                self.validate_references(interface, span)
-
             self.validate_inheritance(interface, span)
 
         constants = [DartProfile.constant_name(constant) for constant in plan.constants]
@@ -218,43 +215,6 @@ class DartProfile:
 
         if interface.implementable_in("dart") and any(self.call_only(ancestor) for ancestor in interface.ancestors):
             raise SemanticError("NATIVE_UNSUPPORTED", f"Dart can implement {interface.cpp_name} only when it can also implement every interface it inherits", span)
-
-    # Dart receives a reference only to an interface it calls, because a received reference needs the explicit close that only call-only types declare. It may pass and return references to any interface. A weak reference also locks to one, so its target is always an interface Dart calls.
-    def validate_references(self, interface: NativeInterface, span: SourceSpan) -> None:
-        provided = interface.operations if interface.implementable_in("dart") else ()
-        weak = {item.weak_target.interface for operation in (*interface.operations, *interface.statics) for native_type in (operation.result, *(argument.type for argument in operation.arguments)) for item in DartProfile.nested_types(native_type) if item.weak_target is not None}
-
-        for name in sorted(weak):
-            if self.interfaces[name].implementable_in("dart"):
-                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart locks a WeakRef only to an interface it calls, and Dart can implement {self.interfaces[name].cpp_name}. Leave +dart out of its markers", span)
-
-        for operation in (*interface.operations, *interface.statics):
-            received = [operation.result, *([argument.type for argument in operation.arguments if not argument.type.callback] if operation in provided else [])]
-
-            for name in sorted({name for item in received for name in self.referenced_names(item)}):
-                referenced = self.interfaces[name]
-
-                if referenced.implementable_in("dart"):
-                    raise SemanticError("NATIVE_UNSUPPORTED", f"Dart receives references only to interfaces it calls, and Dart can implement {referenced.cpp_name}. Leave +dart out of its markers", span)
-
-    # The interfaces a value references, directly or through optionals, results, lists, map values and record fields. A callback is a Dart function, not a reference.
-    def referenced_names(self, native_type: NativeType) -> set[str]:
-        if native_type.callback:
-            return set()
-
-        if native_type.interface:
-            return {native_type.interface}
-
-        # Locking a weak reference receives a reference to the interface it names.
-        if native_type.weak_target is not None:
-            return {native_type.weak_target.interface}
-
-        nested = [item for item in (native_type.optional_payload, native_type.record_element, native_type.map_value, *native_type.result_arguments) if item is not None]
-
-        if native_type.record and (native_type.captures_providers or native_type.captures_weak):
-            nested += [field.type for field in self.records[native_type.c_name].fields]
-
-        return {name for item in nested for name in self.referenced_names(item)}
 
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         plan = InstanceNaming.plan(plan)
@@ -380,7 +340,7 @@ class DartProfile:
         assert element is not None
         slots = ", ".join(str(slot) for slot in self.layout.element_slots(element))
         write = self.encode(element, "polyglueItem", "polyglueWords", 0, "polyglueValues", invalid, exchange)
-        read = self.packed_decode(element, 0, exchange)
+        read = self.decode(element, "polyglueWords", 0, "polyglueValues", exchange)
         return f"RecordListCodec<{self.type(element)}>({self.layout.width(element)}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {read})"
 
     # The packed codec of a set or a map: a set element is its key, and a map entry is its key followed by its value.
@@ -399,16 +359,9 @@ class DartProfile:
         offset = self.layout.width(key)
         write = " ".join((self.encode(key, "polyglueItem.key", "polyglueWords", 0, "polyglueValues", invalid, exchange), self.encode(value, "polyglueItem.value", "polyglueWords", offset, "polyglueValues", invalid, exchange)))
         read_key = self.decode(key, "polyglueWords", 0, "polyglueValues", exchange)
-        read_value = self.packed_decode(value, offset, exchange)
+        read_value = self.decode(value, "polyglueWords", offset, "polyglueValues", exchange)
         entry = f"MapEntry<{self.type(key)}, {self.type(value)}>"
         return f"RecordListCodec<{entry}>({width}, const [{slots}], (polyglueItem, polyglueWords, polyglueValues) {{ {write} }}, (polyglueWords, polyglueValues) => {entry}({read_key}, {read_value}))"
-
-    # Dart only sends the references of the interfaces it can implement and never reads them, so a packed element that holds one has no reader, and reading it fails.
-    def packed_decode(self, native_type: NativeType, offset: int, exchange: str) -> str:
-        if not self.readable(native_type):
-            return "throw const PolyGlueError(PolyGlueStatus.invalidDescriptor)"
-
-        return self.decode(native_type, "polyglueWords", offset, "polyglueValues", exchange)
 
     # Dart names constants in camelCase (section 7.2).
     @staticmethod
@@ -523,10 +476,10 @@ class DartProfile:
     def adapter_parts(self, interface: NativeInterface) -> list[NativeInterface]:
         return [other for other in self.local if other.c_name != interface.c_name and self.adapter_root(other).c_name == interface.c_name]
 
-    # The support files of an adapter library: those its values need, and the weak reference when a member is a weak target, whose weaken function the adapter declares.
+    # The support files of an adapter library: those its values need, and the weak reference when a call-only member is a weak target, whose weaken function the adapter declares.
     def adapter_support(self, interface: NativeInterface, weak_targets: set[str]) -> list[str]:
         names = set(DartProfile.support_imports(DartProfile.operation_types(self.adapter_library(interface))))
-        weak = {"polyglue_weak_ref"} if any(member.c_name in weak_targets for member in self.adapter_members(interface)) else set()
+        weak = {"polyglue_weak_ref"} if any(member.c_name in weak_targets and self.call_only(member) for member in self.adapter_members(interface)) else set()
         return sorted(names | weak)
 
     def adapter_members(self, interface: NativeInterface) -> list[NativeInterface]:
@@ -638,10 +591,6 @@ class DartProfile:
     def value_result_imports(types: Iterable[NativeType]) -> list[str]:
         results = [item for native_type in types for item in DartProfile.nested_types(native_type) if item.result_arguments]
         return sorted({"void_result" if item.result_arguments[0].c_name == "void" else "result" for item in results})
-
-    # Dart reads a value only when every reference in it is to an interface Dart calls, so it never reads a reference it cannot close.
-    def readable(self, native_type: NativeType) -> bool:
-        return all(self.call_only(self.interfaces[name]) for name in self.referenced_names(native_type))
 
     # The interfaces a record holds directly or in its optionals, lists and maps, whose adapters convert them.
     def record_references(self, record: NativeRecord) -> list[NativeInterface]:

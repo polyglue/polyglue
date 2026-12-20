@@ -3,7 +3,6 @@ from pathlib import Path
 import pytest
 
 from polyglue.compiler import Compiler
-from polyglue.semantic_error import SemanticError
 
 SOURCE = "interface Worker { async run(n: int32): int32; } record Crew { lead: Worker; } interface Boss { pick(): Worker; pass(worker: Worker): Worker; crew(worker: Worker): Crew; }"
 
@@ -27,9 +26,15 @@ def test_cpp_references_interfaces_with_async_operations_through_an_async_proxy(
     assert "polyglue_token lead;" in header
 
 
-def test_dart_receives_no_references_to_async_interfaces_it_implements(tmp_path):
-    with pytest.raises(SemanticError, match="Dart receives references only to interfaces it calls, and Dart can implement Worker"):
-        Compiler.from_file(module(tmp_path / "crew", "dart: {}")).validate("dart")
+def test_dart_receives_its_own_implementations_back_as_the_same_object(tmp_path):
+    Compiler.from_file(module(tmp_path / "crew", "dart: {}")).generate("dart", tmp_path / "out")
+
+    adapter = (tmp_path / "out/dart/lib/src/crew_worker_adapter.dart").read_text(encoding="utf-8")
+    bindings = (tmp_path / "out/crew-dart.cpp").read_text(encoding="utf-8")
+
+    assert "if (bridge.implementationOf(owner, 'polyglue_dart_own_crew_worker') case final Worker own) {" in adapter
+    assert "return _WorkerProxy(bridge, owner);" in adapter
+    assert "polyglue_dart_own_crew_worker(const polyglue::dart::Attachment* attachment, const polyglue_token* owner, std::uint32_t* key)" in bindings
 
 
 CLIENT = "interface Client +cpp { static create(): Client; async fetch(): int32; }\n"
