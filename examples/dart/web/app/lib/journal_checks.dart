@@ -270,7 +270,9 @@ Future<void> verifyJournal() async {
 
   final reader = DartReader();
   check(journal.tell(reader, 'told') == 1, 'C++ calls the Dart reader it receives');
-  final told = reader.entries.single;
+  journal.keep(reader);
+  check(journal.tell(journal.kept(), 'kept') == 1 && reader.entries.length == 2, 'A Dart reader C++ keeps returns to Dart and still reaches the Dart object');
+  final told = reader.entries.first;
   check(told.title == 'told' && told.count == BigInt.parse('-9223372036854775808') && told.total == BigInt.parse('18446744073709551615'), 'The reader receives exact 64-bit values');
   check(told.ratio == 0 && told.ratio.isNegative && told.note == null && told.marks == (Marks.Starred | Marks.Shared), 'Negative zero, a missing optional and combined flags cross');
 

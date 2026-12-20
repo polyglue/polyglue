@@ -320,6 +320,14 @@ class CppJournal final : public Journal {
         return storedEntries.back();
     }
 
+    void keep(std::shared_ptr<Reader> reader) override {
+        storedReader = std::move(reader);
+    }
+
+    std::shared_ptr<Reader> kept() override {
+        return storedReader;
+    }
+
     int32_t tell(std::shared_ptr<Reader> reader, std::string title) override {
         const std::vector<std::uint8_t> data{0, 127, 255};
         reader->heard(Entry{std::move(title), std::numeric_limits<int64_t>::min(), std::numeric_limits<uint64_t>::max(), -0.0, data, std::nullopt, Tone::Loud, Marks::Starred | Marks::Shared});
@@ -460,6 +468,7 @@ class CppJournal final : public Journal {
     std::optional<Carillon> storedCarillon;
     std::string storedOwner;
     std::vector<Entry> storedEntries;
+    std::shared_ptr<Reader> storedReader;
     Grew storedListener;
     std::optional<polyglue::DataRef> storedCover;
     polyglue::WeakRef<Journal> storedRemembered;

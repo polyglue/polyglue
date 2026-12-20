@@ -225,6 +225,9 @@ interface Journal +cpp {
     add(entry: Entry): int32;
     last(): optional<Entry>;
     tell(reader: Reader, title: string): int32;
+    /// Keeps a reader and hands it back, so a reader implemented in Dart returns to Dart.
+    keep(reader: Reader): void;
+    kept(): Reader;
     stamp(): int64;
     /// Returns a batch of entries in reverse order.
     batch(entries: list<Entry>): list<Entry>;

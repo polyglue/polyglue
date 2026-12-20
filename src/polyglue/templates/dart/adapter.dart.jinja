@@ -71,6 +71,9 @@ import '{{ source }}';
 import '{{ derived.c_name }}.dart';
 import '{{ derived.c_name }}_adapter.dart';
 {% endfor %}
+{% for source in profile.adapter_sources(profile.adopted(interface)) if source not in profile.adapter_sources(referenced) %}
+import '{{ source }}';
+{% endfor %}
 {% endif %}
 {% if library.statics or inherits_foreign or (not call_only and not interface.pure_static) %}
 import 'service_registry.dart';
@@ -366,6 +369,16 @@ PolyGlueWeakRef<{{ interface.cpp_name }}> polyglueWeaken{{ interface.cpp_name }}
         owner.release();
         return own;
     }
+{% for derived in profile.adopted(interface) %}
+{% if loop.first %}
+
+    // Any other reference becomes the most derived interface its provider advertises, so is and as reach it.
+{% endif %}
+
+    if (bridge.supports(owner, 'polyglue_dart_supports_{{ derived.c_name }}')) {
+        return make{{ derived.cpp_name }}Proxy(bridge, owner);
+    }
+{% endfor %}
 
     return {{ proxy }}(bridge, owner);
 }

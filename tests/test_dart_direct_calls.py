@@ -84,3 +84,16 @@ def test_a_static_only_dart_adapter_imports_the_bridge_for_static_async_calls(tm
     adapter = (tmp_path / "dart/dart/lib/src/greetings_fixture_adapter.dart").read_text(encoding="utf-8")
 
     assert ("import 'package:polyglue_support/dart_bridge.dart';" in adapter) is imported
+
+
+# A reference to an interface Dart may implement returns Dart's own object, and any other reference becomes the most derived proxy its provider advertises.
+def test_dart_reads_references_to_interfaces_it_implements_as_its_own_object_or_the_most_derived_proxy(tmp_path):
+    source = "interface Listener +cpp +dart { hear(): int32; } interface LoudListener : Listener +cpp { shout(): int32; } interface Desk +cpp { kept(): Listener; }"
+    compiler(tmp_path, source).generate("dart", tmp_path / "out")
+    adapter = (tmp_path / "out/dart/lib/src/greetings_listener_adapter.dart").read_text(encoding="utf-8")
+
+    own = adapter.index("case final Listener own) {")
+    derived = adapter.index("if (bridge.supports(owner, 'polyglue_dart_supports_greetings_loud_listener')) {\n        return makeLoudListenerProxy(bridge, owner);")
+
+    assert own < derived < adapter.index("return _ListenerProxy(bridge, owner);")
+    assert "import 'greetings_loud_listener_adapter.dart';" in adapter
