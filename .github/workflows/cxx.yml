@@ -168,6 +168,16 @@ jobs:
           cmake --build build/overload-consumer --parallel
           ctest --test-dir build/overload-consumer --output-on-failure --output-junit junit.xml
 
+      - name: Signature inventory
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+          uv run --locked polyglue generate --config conformance/signatures/module.yaml --target cpp --output build/generated-signatures
+          uv run --locked python tools/signatures.py c build/generated-signatures/atlas.h --include build/generated-signatures/support/c/include
+          uv run --locked python tools/signatures.py cpp build/generated-signatures/atlas.hpp --include build/generated-signatures --include build/generated-signatures/support/c/include --include build/generated-signatures/support/cpp/include
+          cmake -S conformance/signatures -B build/signatures-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-signatures" -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags"
+          cmake --build build/signatures-consumer --parallel
+          ctest --test-dir build/signatures-consumer --output-on-failure --output-junit junit.xml
+
       - name: Names
         run: |
           flags="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"

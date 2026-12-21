@@ -2,35 +2,35 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (25 tasks) | DOING (10 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (1 task) | DONE (189 tasks, 30 days) |
+| TODO (27 tasks) | DOING (10 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (2 tasks) | DONE (189 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 | **[KB-485 · Record Android emulator and iOS simulator smoke tests](#kb-485)**<br>🟡 medium · `test` · 4/10 |
-| **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 |
-| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 |
-| **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 |
-| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 |
-| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-413 · Keep Swift and Objective-C as separate frameworks with the same default module name](#kb-413)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 |
-| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-392 · Generate private declarations as module-local](#kb-392)**<br>🟢 low · `feature` · 3/10 |
-| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-405 · Implement `targets.dart.integer_profile`](#kb-405)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 |
-| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | **[KB-556 · Return owned error details from async calls](#kb-556)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-553 · Generate every IDL feature for C#](#kb-553)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 |
-| **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-535 · Support Python 3.12 and newer for the generator and the generated Python bindings](#kb-535)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-534 · Remove C ABI names from all C++ code, generated glue and C++ snippets](#kb-534)**<br>🔴 critical · `refactor` · 7/10 |
-| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | **[KB-532 · Resume the work after the pause on 2026-12-01](#kb-532)**<br>🔴 critical · `chore` · 2/10 |
-| — | — | — | — | — | **[KB-530 · Reject a Dart native library built for another ABI in a negative test](#kb-530)**<br>🟡 medium · `test` · 2/10 |
-| — | — | — | — | — | **[KB-529 · Call interfaces directly in the Djinni style, with service slots as an optional feature](#kb-529)**<br>🔴 critical · `feature` · 9/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 | **[KB-485 · Record Android emulator and iOS simulator smoke tests](#kb-485)**<br>🟡 medium · `test` · 4/10 |
+| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 | — | — | **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 | **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 |
+| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 |
+| **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 |
+| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 |
+| **[KB-560 · Use the IDL parameter names in C and Swift signatures](#kb-560)**<br>🟠 high · `fix` · 5/10 | — | — | — | — | **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-561 · Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE](#kb-561)**<br>🟠 high · `fix` · 5/10 | — | — | — | — | **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-413 · Keep Swift and Objective-C as separate frameworks with the same default module name](#kb-413)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-392 · Generate private declarations as module-local](#kb-392)**<br>🟢 low · `feature` · 3/10 |
+| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-405 · Implement `targets.dart.integer_profile`](#kb-405)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 |
+| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-556 · Return owned error details from async calls](#kb-556)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-553 · Generate every IDL feature for C#](#kb-553)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 |
+| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-535 · Support Python 3.12 and newer for the generator and the generated Python bindings](#kb-535)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 | — | — | — | — | **[KB-534 · Remove C ABI names from all C++ code, generated glue and C++ snippets](#kb-534)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-532 · Resume the work after the pause on 2026-12-01](#kb-532)**<br>🔴 critical · `chore` · 2/10 |
+| **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-530 · Reject a Dart native library built for another ABI in a negative test](#kb-530)**<br>🟡 medium · `test` · 2/10 |
+| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | **[KB-529 · Call interfaces directly in the Djinni style, with service slots as an optional feature](#kb-529)**<br>🔴 critical · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 |
 | — | — | — | — | — | **[KB-527 · Prove JNI global references return to baseline after service clear and observation close](#kb-527)**<br>🟡 medium · `test` · 4/10 |
 | — | — | — | — | — | **[KB-512 · Pass references to interfaces with async operations in C and C++](#kb-512)**<br>🟠 high · `feature` · 6/10 |
@@ -3985,10 +3985,11 @@ Section 12 requires partial-failure and baseline evidence.
 ### KB-475
 
 - **Title:** Check generated public APIs against an independent signature inventory
-- **Status:** todo
+- **Status:** testing
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 6
+- **Progress:** `conformance/signatures/signatures.json` is written by hand from sections 5.3 and 7 for the `atlas` fixture, and `tools/signatures.py` compares it with the C and C++ Clang AST, the Swift symbol graph, `javap` output and the JavaScript runtime exports. A strict TypeScript check and calls from C, Swift, Java and JavaScript to a C++ provider catch swapped arguments. The comparison found three differences from the specification, recorded in the inventory with [KB-560](#kb-560), [KB-561](#kb-561) and [KB-562](#kb-562). Objective-C, Kotlin, Dart, Python and C# are not compared yet. Hosted CI is pending.
 
 #### Description
 
@@ -3999,6 +4000,10 @@ Section 17 requires an inventory derived from section 7, not from generator outp
 - [ ] The inventory is checked in.
 - [ ] Generated surfaces are compared through Swift interfaces, JVM descriptors, C symbols and JS exports.
 - [ ] Representative calls catch swapped parameters.
+
+#### Verification
+
+- Local runs on macOS: the C, C++, Swift, JVM and JavaScript comparisons pass, a swapped Java parameter and a resolved deviation each fail the comparison, a wrong TypeScript expectation fails to compile, and the C check under ASan and UBSan, Swift, Java with CheckJNI and JavaScript in Node and Chromium pass their argument order calls.
 
 #### Attachments
 
@@ -6253,8 +6258,6 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 - None
 
-<!-- KANBAN:CARDS:END -->
-
 ### KB-554
 
 - **Title:** Fix the Swift cross-module KeyError for imported records
@@ -6374,6 +6377,74 @@ Split from [KB-445](#kb-445) on 2026-12-08, once the bootstrap table and the bor
 
 - None
 
+### KB-560
+
+- **Title:** Use the IDL parameter names in C and Swift signatures
+- **Status:** todo
+- **Type:** fix
+- **Priority:** high
+- **Complexity:** 5
+
+#### Description
+
+The public C functions and function table members name their parameters `arg1`, `arg2` and so on, and Swift methods and record initializers use `polyglueArg1` and `polyglueField1` as local names, so Xcode Quick Help and generated interfaces show a generator name. Sections 7.2, 7.8 and 7.10 ask for the IDL parameter names. Generated locals that could collide with a user's parameter name move to private names instead. Found by the signature inventory of [KB-475](#kb-475).
+
+#### Acceptance criteria
+
+- [ ] C headers and Swift declarations show the IDL parameter names, including record initializers.
+- [ ] A parameter named like a generated local, such as `status`, `result` or `operation`, still compiles in both languages.
+- [ ] The C and Swift deviations of `conformance/signatures/signatures.json` are removed and the comparisons pass.
+
+#### Attachments
+
+- None
+
+### KB-561
+
+- **Title:** Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE
+- **Status:** todo
+- **Type:** fix
+- **Priority:** high
+- **Complexity:** 5
+
+#### Description
+
+Section 7.2 gives SCREAMING_SNAKE_CASE for Java and Kotlin enum cases, as Python already does, but both targets reuse the C++ PascalCase name, such as `Terrain.Water`. Rename the constants, keep raw values unchanged and update the examples and the Java and Kotlin guides. Found by the signature inventory of [KB-475](#kb-475).
+
+#### Acceptance criteria
+
+- [ ] Java and Kotlin enum constants use SCREAMING_SNAKE_CASE, and an explicit `@java.name` or `@kotlin.name` still wins.
+- [ ] Every Java, Kotlin and Android example and guide uses the new names and passes.
+- [ ] The JVM deviations of `conformance/signatures/signatures.json` are removed and the comparison passes.
+
+#### Attachments
+
+- None
+
+### KB-562
+
+- **Title:** Export JS interfaces as real classes without internal helpers
+- **Status:** todo
+- **Type:** fix
+- **Priority:** medium
+- **Complexity:** 6
+
+#### Description
+
+Section 7.10 asks for a real same-name ESM class with runtime static members for each interface and keeps technical symbols in private scopes. The generated JavaScript module exports each interface as a frozen token object and also exports the internal `polyglue*` read, write and contract helpers that other modules of the same WebAssembly instance import. Move those helpers out of the public exports and generate classes, keeping cross-module imports working. Found by the signature inventory of [KB-475](#kb-475).
+
+#### Acceptance criteria
+
+- [ ] The public module exports only the declarations and the support API, and modules sharing one instance still import each other's declarations.
+- [ ] Each interface is a real class with its static operations, and its instances answer `instanceof`.
+- [ ] The JavaScript deviations of `conformance/signatures/signatures.json` are removed and the comparison passes in Node and Chromium.
+
+#### Attachments
+
+- None
+
+<!-- KANBAN:CARDS:END -->
+
 ## Working agreements
 
 ### Scope and flow
@@ -6394,7 +6465,7 @@ Split from [KB-445](#kb-445) on 2026-12-08, once the bootstrap table and the bor
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-560. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-563. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

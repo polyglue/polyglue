@@ -257,6 +257,18 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/http/blocking/swift/BlockingCheck.swift "$work/modules/libBlocking.a" "$work/modules/libPolyGlue.a" "$work/blocking-native/libblocking-core.a" "$work/blocking-native/support/libpolyglue-runtime.a" -lc++ -o "$work/blocking"
           uv run --locked python examples/http/run-check.py "$work/blocking" | grep -F "Swift blocking worker passed"
 
+      - name: Signature inventory
+        run: |
+          work="$PWD/build/swift-signatures"
+          mkdir -p "$work/modules" "$work/symbols"
+          uv run --locked polyglue generate --target swift --config conformance/signatures/module.yaml --output "$work/swift"
+          uv run --locked polyglue generate --target cpp --config conformance/signatures/module.yaml --output "$work/cpp"
+          cmake -S conformance/signatures -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel --target atlas-core
+          sh examples/apple/swift-module.sh "$work/swift" "$work/modules" -emit-symbol-graph -emit-symbol-graph-dir "$work/symbols" -symbol-graph-minimum-access-level public
+          uv run --locked python tools/signatures.py swift "$work/symbols/Atlas.symbols.json"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/swift/native-abi" -I "$work/modules" -Xcc "-I$work/swift/support/c/include" conformance/signatures/swift/SignaturesCheck.swift "$work/modules/libAtlas.a" "$work/modules/libPolyGlue.a" "$work/native/libatlas-core.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/signatures"
+          "$work/signatures" | grep -Fq "Swift signatures passed"
       - name: Variants and time
         run: |
           work="$PWD/build/apple"

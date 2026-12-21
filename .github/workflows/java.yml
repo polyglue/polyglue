@@ -76,6 +76,19 @@ jobs:
           printf '%s\n' "$result" | grep -Fq 'Java camera passed'
           printf '%s\n' "$result" | grep -Fq 'Java listeners and subscriptions passed'
           printf '%s\n' "$result" | grep -Eq 'Missing app binary reported: PolyGlue could not load the app binary (libledger_native\.(so|dylib)|ledger_native\.dll)'
+      - name: Signature inventory with CheckJNI
+        run: |
+          root=$(pwd -W 2>/dev/null || pwd)
+          work="$root/build/signatures-java"
+          mkdir -p "$work"
+          uv run --locked polyglue generate --target java --config conformance/signatures/module.yaml --output "$work/java"
+          uv run --locked polyglue generate --target cpp --config conformance/signatures/module.yaml --output "$work/cpp"
+          cmake -S conformance/signatures/java -B "$work/native" -DPOLYGLUE_JAVA_BUNDLE="$work/java" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          find "$work/java/java" "$work/java/support/jvm" "$work/java/support/java" conformance/signatures/java -name '*.java' > "$work/sources.txt"
+          javac -Werror -Xlint:all -d "$work/classes" "@$work/sources.txt"
+          uv run --locked python tools/signatures.py jvm "$work/classes"
+          java -Xcheck:jni -Djava.library.path="$work/native/lib" -cp "$work/classes" polyglue.example.SignaturesCheck | grep -F "Java signatures passed"
       - name: Execute the Java HTTP transport with CheckJNI
         run: |
           root=$(pwd -W 2>/dev/null || pwd)

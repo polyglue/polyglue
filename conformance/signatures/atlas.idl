@@ -1,0 +1,24 @@
+enum Terrain {
+    Land = 0,
+    Water = 1,
+}
+
+record Place {
+    name: string;
+    row: int32;
+    column: int32;
+    terrain: Terrain;
+}
+
+callback Visit(place: Place): bool;
+
+/// Places are kept in C++ and found from every language. Two parameters of one type in each call catch a swapped order.
+interface Survey +cpp {
+    static create(name: string): Survey;
+    locate(row: int32, column: int32): int32;
+    name(prefix: string, suffix: string): string;
+    add(place: Place, note: optional<string>): int64;
+    places(terrain: Terrain, limit: int32): list<Place>;
+    visit(visitor: Visit, limit: int32): int32;
+    async distance(from: Place, to: Place): float64;
+}
