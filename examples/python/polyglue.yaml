@@ -1,4 +1,4 @@
-# The atelier app: five modules that compile into one app binary, the atelier_native extension module.
+# The atelier app: six modules that compile into one app binary, the atelier_native extension module.
 project:
   name: atelier
 modules:
@@ -7,3 +7,4 @@ modules:
   - ../camera/module.yaml
   - ../http/blocking/module.yaml
   - ../http/transport/module.yaml
+  - ../subscriptions/module.yaml

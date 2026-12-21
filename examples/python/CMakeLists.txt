@@ -16,9 +16,11 @@ set(POLYGLUE_BLOCKING_PYTHON_BUNDLE "" CACHE PATH "Generated Python bundle of bl
 set(POLYGLUE_BLOCKING_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of blocking")
 set(POLYGLUE_TRANSPORT_PYTHON_BUNDLE "" CACHE PATH "Generated Python bundle of transport")
 set(POLYGLUE_TRANSPORT_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of transport")
+set(POLYGLUE_SUBSCRIPTIONS_PYTHON_BUNDLE "" CACHE PATH "Generated Python bundle of subscriptions")
+set(POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of subscriptions")
 
-if(NOT POLYGLUE_PYTHON_BUNDLE OR NOT POLYGLUE_CPP_BUNDLE OR NOT POLYGLUE_FRAMING_PYTHON_BUNDLE OR NOT POLYGLUE_FRAMING_CPP_BUNDLE OR NOT POLYGLUE_CAMERA_PYTHON_BUNDLE OR NOT POLYGLUE_CAMERA_CPP_BUNDLE OR NOT POLYGLUE_BLOCKING_PYTHON_BUNDLE OR NOT POLYGLUE_BLOCKING_CPP_BUNDLE OR NOT POLYGLUE_TRANSPORT_PYTHON_BUNDLE OR NOT POLYGLUE_TRANSPORT_CPP_BUNDLE)
-    message(FATAL_ERROR "Set POLYGLUE_PYTHON_BUNDLE, POLYGLUE_CPP_BUNDLE, POLYGLUE_FRAMING_PYTHON_BUNDLE, POLYGLUE_FRAMING_CPP_BUNDLE, POLYGLUE_CAMERA_PYTHON_BUNDLE, POLYGLUE_CAMERA_CPP_BUNDLE, POLYGLUE_BLOCKING_PYTHON_BUNDLE, POLYGLUE_BLOCKING_CPP_BUNDLE, POLYGLUE_TRANSPORT_PYTHON_BUNDLE and POLYGLUE_TRANSPORT_CPP_BUNDLE to the generated bundles")
+if(NOT POLYGLUE_PYTHON_BUNDLE OR NOT POLYGLUE_CPP_BUNDLE OR NOT POLYGLUE_FRAMING_PYTHON_BUNDLE OR NOT POLYGLUE_FRAMING_CPP_BUNDLE OR NOT POLYGLUE_CAMERA_PYTHON_BUNDLE OR NOT POLYGLUE_CAMERA_CPP_BUNDLE OR NOT POLYGLUE_BLOCKING_PYTHON_BUNDLE OR NOT POLYGLUE_BLOCKING_CPP_BUNDLE OR NOT POLYGLUE_TRANSPORT_PYTHON_BUNDLE OR NOT POLYGLUE_TRANSPORT_CPP_BUNDLE OR NOT POLYGLUE_SUBSCRIPTIONS_PYTHON_BUNDLE OR NOT POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE)
+    message(FATAL_ERROR "Set POLYGLUE_PYTHON_BUNDLE, POLYGLUE_CPP_BUNDLE, POLYGLUE_FRAMING_PYTHON_BUNDLE, POLYGLUE_FRAMING_CPP_BUNDLE, POLYGLUE_CAMERA_PYTHON_BUNDLE, POLYGLUE_CAMERA_CPP_BUNDLE, POLYGLUE_BLOCKING_PYTHON_BUNDLE, POLYGLUE_BLOCKING_CPP_BUNDLE, POLYGLUE_TRANSPORT_PYTHON_BUNDLE, POLYGLUE_TRANSPORT_CPP_BUNDLE, POLYGLUE_SUBSCRIPTIONS_PYTHON_BUNDLE and POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE to the generated bundles")
 endif()
 
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
@@ -27,15 +29,17 @@ include("${POLYGLUE_FRAMING_PYTHON_BUNDLE}/polyglue-integration.cmake")
 include("${POLYGLUE_CAMERA_PYTHON_BUNDLE}/polyglue-integration.cmake")
 include("${POLYGLUE_BLOCKING_PYTHON_BUNDLE}/polyglue-integration.cmake")
 include("${POLYGLUE_TRANSPORT_PYTHON_BUNDLE}/polyglue-integration.cmake")
+include("${POLYGLUE_SUBSCRIPTIONS_PYTHON_BUNDLE}/polyglue-integration.cmake")
 
 # The app binary is the one extension module of the app, named in polyglue.yaml. It holds the glue and the C++ implementation of every module, so all of them share one embedded core. It is built outside the generated bundles, so generating again never meets files it does not own.
-Python3_add_library(atelier_native MODULE WITH_SOABI cpp/studio.cpp framing/cpp/frame.cpp "${POLYGLUE_CPP_BUNDLE}/atelier.cpp" "${POLYGLUE_FRAMING_CPP_BUNDLE}/include/framing/framing.cpp" ../camera/cpp/image-processor.cpp "${POLYGLUE_CAMERA_CPP_BUNDLE}/camera.cpp" ../http/blocking/cpp/blocking-http-client.cpp "${POLYGLUE_BLOCKING_CPP_BUNDLE}/blocking.cpp" ../http/transport/cpp/transport-fixture.cpp "${POLYGLUE_TRANSPORT_CPP_BUNDLE}/transport.cpp")
+Python3_add_library(atelier_native MODULE WITH_SOABI cpp/studio.cpp framing/cpp/frame.cpp "${POLYGLUE_CPP_BUNDLE}/atelier.cpp" "${POLYGLUE_FRAMING_CPP_BUNDLE}/include/framing/framing.cpp" ../camera/cpp/image-processor.cpp "${POLYGLUE_CAMERA_CPP_BUNDLE}/camera.cpp" ../http/blocking/cpp/blocking-http-client.cpp "${POLYGLUE_BLOCKING_CPP_BUNDLE}/blocking.cpp" ../http/transport/cpp/transport-fixture.cpp "${POLYGLUE_TRANSPORT_CPP_BUNDLE}/transport.cpp" ../subscriptions/cpp/news-feed.cpp ../subscriptions/cpp/battery-monitor.cpp "${POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE}/subscriptions.cpp")
 polyglue_attach_atelier(atelier_native)
 polyglue_attach_framing(atelier_native)
 polyglue_attach_camera(atelier_native)
 polyglue_attach_blocking(atelier_native)
 polyglue_attach_transport(atelier_native)
-target_include_directories(atelier_native PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_FRAMING_CPP_BUNDLE}/include" "${POLYGLUE_CAMERA_CPP_BUNDLE}" ../camera/cpp "${POLYGLUE_BLOCKING_CPP_BUNDLE}" ../http/blocking/cpp "${POLYGLUE_TRANSPORT_CPP_BUNDLE}" ../http/transport/cpp)
+polyglue_attach_subscriptions(atelier_native)
+target_include_directories(atelier_native PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLYGLUE_FRAMING_CPP_BUNDLE}/include" "${POLYGLUE_CAMERA_CPP_BUNDLE}" ../camera/cpp "${POLYGLUE_BLOCKING_CPP_BUNDLE}" ../http/blocking/cpp "${POLYGLUE_TRANSPORT_CPP_BUNDLE}" ../http/transport/cpp "${POLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE}" ../subscriptions/cpp)
 
 if(WIN32)
     target_link_libraries(atelier_native PRIVATE ws2_32)

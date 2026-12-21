@@ -36,6 +36,7 @@ public static class Program
         await VerifyWeakReferencesAsync();
         await VerifyStreams();
         CameraChecks.Verify();
+        SubscriptionsChecks.Verify();
         Console.WriteLine("C# ledger checks passed");
         return 0;
     }

@@ -109,6 +109,7 @@ from polyglue_support.success import Success
 from polyglue_support.timestamp import PolyGlueTimestamp
 from polyglue_support.weak_ref import PolyGlueWeakRef
 from polyglue_support.words import Words
+from subscriptions_checks import SubscriptionsChecks
 
 
 class Check:
@@ -1054,6 +1055,7 @@ class AtelierChecks:
         AtelierChecks.asynchronous()
         AtelierChecks.buffers()
         CameraChecks.run()
+        SubscriptionsChecks.run()
         print(f"Python bindings passed on CPython {sys.version_info.major}.{sys.version_info.minor}")
 
 

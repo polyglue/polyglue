@@ -10,4 +10,8 @@ targets:
   kotlin:
     package: polyglue.example.subscriptions
   dart: {}
+  python:
+    package: subscriptions
+  csharp:
+    namespace: Subscriptions
   wasm: {}
