@@ -11,7 +11,7 @@ import polyglue.example.shelter.Shelter
 import polyglue.example.shelter.clear
 import polyglue.example.shelter.get
 import polyglue.example.shelter.set
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 // Interfaces with async operations inherit: a derived reference runs the async operations it inherits, and a derived implementation keeps its view when it crosses or is stored as a base.
 internal object FeederChecks {

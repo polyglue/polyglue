@@ -19,7 +19,7 @@ import polyglue.example.household.set
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueBinary
 import polyglue.support.PolyGlueStatus
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 public class CalculatorInstrumentation : Instrumentation() {
     override fun onCreate(arguments: Bundle?) {

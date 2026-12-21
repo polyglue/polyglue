@@ -8,7 +8,7 @@ import messages.get
 import messages.set
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 internal object ValueChecks {
     fun verify() {

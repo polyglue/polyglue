@@ -1,4 +1,4 @@
-package polyglue.support
+package polyglue.support.kotlin
 
 public sealed class PolyGlueResult<out Value, out Error> {
     public class Success<out Value>(value: Value) : PolyGlueResult<Value, Nothing>() {

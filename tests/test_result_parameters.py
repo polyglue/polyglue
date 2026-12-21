@@ -89,7 +89,7 @@ def test_kotlin_and_java_pass_results_inside_records_and_lists(tmp_path):
     glue = (tmp_path / "kotlin/outcomes-kotlin.cpp").read_text(encoding="utf-8")
     codecs = (tmp_path / "java/java/outcomes/PolyGlueCodecs.java").read_text(encoding="utf-8")
 
-    assert "internal fun polyglueRead_outcomes_result_5_int32_fault(words: kotlin.LongArray, offset: kotlin.Int): polyglue.support.PolyGlueResult<kotlin.Int, Fault> {" in results
+    assert "internal fun polyglueRead_outcomes_result_5_int32_fault(words: kotlin.LongArray, offset: kotlin.Int): polyglue.support.kotlin.PolyGlueResult<kotlin.Int, Fault> {" in results
     assert glue.index("class WordBridge {") < glue.index("static ::polyglue::Status readOutcomesResult6StringFault([[maybe_unused]] const std::uint64_t* words")
     assert "PolyGlueCodecs.writeOutcomesResult5Int32Fault(value.points(), words, offset + 0);" in codecs
     assert "static polyglue.support.PolyGlueResult<java.lang.Integer, Fault> readOutcomesResult5Int32Fault(long[] words, int offset) {" in codecs

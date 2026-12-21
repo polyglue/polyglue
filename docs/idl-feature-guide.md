@@ -762,7 +762,7 @@ The service functions are generated as extension functions in your module's pack
 ```kotlin
 import com.example.shop.CartListener
 import com.example.shop.set
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 ServiceRegistry.set(CartListener::class, KotlinCartListener())
 ```
@@ -845,7 +845,7 @@ ShopCart *cart = [ShopCartService getWithError:&error];
 ```kotlin
 import com.example.shop.Cart
 import com.example.shop.get
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 val cart = ServiceRegistry.get(Cart::class)
 ```
@@ -1368,7 +1368,7 @@ try ServiceRegistry.get(Notifier.self).show(title: "Order shipped", message: "Yo
 ```kotlin
 import com.example.shop.Notifier
 import com.example.shop.get
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 ServiceRegistry.get(Notifier::class).show("Order shipped", "Your coffee is on its way.")
 ```

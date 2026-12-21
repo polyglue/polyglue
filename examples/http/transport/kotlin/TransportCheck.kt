@@ -5,7 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 import sample.transport.HttpTransport
 import sample.transport.TransportFixture
 import sample.transport.clear

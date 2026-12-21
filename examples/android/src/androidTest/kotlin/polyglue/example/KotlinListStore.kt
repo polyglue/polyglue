@@ -2,7 +2,7 @@ package polyglue.example
 
 import arrays.ListStore
 import arrays.Series
-import polyglue.support.PolyGlueResult
+import polyglue.support.kotlin.PolyGlueResult
 
 internal class KotlinListStore : ListStore {
     override fun echo(input: Series): Series = input

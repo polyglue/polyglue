@@ -1,4 +1,7 @@
-package polyglue.support
+package polyglue.support.kotlin
+
+import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 internal fun decodeBoolean(word: Long): Boolean = when (word) {
     0L -> false

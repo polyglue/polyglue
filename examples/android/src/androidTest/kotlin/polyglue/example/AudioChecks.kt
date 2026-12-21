@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import playback.AudioPlayer
 import playback.clear
 import playback.set
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 internal object AudioChecks {
     fun verify(instrumentation: Instrumentation) = runBlocking {

@@ -29,7 +29,7 @@ def test_kotlin_lends_declared_tokens_and_leases_them_to_implementations(tmp_pat
 
     assert "suspend fun `treat`(`name`: kotlin.String, `cancellation`: polyglue.support.CancellationToken): kotlin.String" in (directory / "Clinic.kt").read_text(encoding="utf-8")
     assert "`cancellation`.borrow().copyInto(polyglueInput, 1)" in clinic
-    assert clinic.count("polyglueExchange.held.add(`cancellation`)") == 3
+    assert clinic.count("polyglueExchange.held().add(`cancellation`)") == 3
     assert "provider.`stopped`(polyglue.support.CancellationToken.lease(input, 0))" in watch
 
 
@@ -38,12 +38,14 @@ def test_kotlin_async_calls_observe_both_the_declared_token_and_the_coroutine(tm
     output = tmp_path / "out"
     module(tmp_path, source).generate("kotlin", output)
     clinic = (output / "kotlin/app/zoo/ClinicBinding.kt").read_text(encoding="utf-8")
-    consumer = (output / "support/kotlin-async/AsyncConsumer.kt").read_text(encoding="utf-8")
+    consumer = (output / "support/jvm/polyglue/support/AsyncConsumer.java").read_text(encoding="utf-8")
+    coroutine = (output / "support/kotlin/SuspendConsumer.kt").read_text(encoding="utf-8")
 
-    assert "polyglue.support.AsyncConsumer.await(context, `cancellation`, {" in clinic
-    assert "polyglue.support.AsyncConsumer.await(context, null, {" in clinic
+    assert "polyglue.support.kotlin.SuspendConsumer.await(context, `cancellation`, {" in clinic
+    assert "polyglue.support.kotlin.SuspendConsumer.await(context, null, {" in clinic
     assert "nativeLink(declared.borrow(), source, observer)" in consumer
     assert "CancellationException" not in consumer
+    assert "continuation.invokeOnCancellation { call.cancel() }" in coroutine
 
 
 def test_kotlin_collects_streams_as_flows(tmp_path):
@@ -56,7 +58,7 @@ def test_kotlin_collects_streams_as_flows(tmp_path):
 
     assert "fun `walks`(`count`: kotlin.Int): kotlinx.coroutines.flow.Flow<Visit>" in (directory / "Shelter.kt").read_text(encoding="utf-8")
     assert "return PolyGlueStreams.flow0(polyglueResult.copyOfRange(0, 0 + 4))" in (directory / "ShelterBinding.kt").read_text(encoding="utf-8")
-    assert "internal fun flow0(source: kotlin.LongArray): kotlinx.coroutines.flow.Flow<Visit> = polyglue.support.StreamFlow.flow(source) { subscription ->" in streams
+    assert "internal fun flow0(source: kotlin.LongArray): kotlinx.coroutines.flow.Flow<Visit> = polyglue.support.kotlin.StreamFlow.flow(source) { subscription ->" in streams
     assert "if (status == 0 && event[0] == 1) polyglueReadVisit(words, 0, bytes) else null" in streams
     assert "Java_app_zoo_PolyGlueStreams_nativeTake1" in glue and "zoo_stream_int32_event_clear" in glue
     assert "polyglue_stream_release(nativeResult);" in glue
@@ -85,6 +87,6 @@ def test_kotlin_implementations_produce_streams_from_flows(tmp_path):
     streams = (directory / "_polyglue-streams.kt").read_text(encoding="utf-8")
     glue = (output / "zoo-kotlin.cpp").read_text(encoding="utf-8")
 
-    assert "polyglue.support.StreamProducer.produce(value, PolyGlueStreams::offer0).copyInto(output, 0)" in (directory / "WalkerBinding.kt").read_text(encoding="utf-8")
+    assert "polyglue.support.kotlin.StreamProducer.produce(value, PolyGlueStreams::offer0).copyInto(output, 0)" in (directory / "WalkerBinding.kt").read_text(encoding="utf-8")
     assert "internal fun offer0(producer: kotlin.LongArray, item: Visit): kotlin.Int {" in streams and "return nativeOffer0(producer, words, bytes)" in streams
     assert "Java_app_zoo_PolyGlueStreams_nativeOffer0" in glue and "return polyglue::jni::Values::statusWord(zoo_stream_visit_offer(token, value));" in glue

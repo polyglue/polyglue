@@ -43,7 +43,7 @@ def test_kotlin_emits_overloads_that_stay_distinct_after_jvm_erasure(tmp_path):
     assert "fun `find`(`id`: kotlin.Int?): kotlin.String" in interface
     assert "fun `find`(`name`: kotlin.String): kotlin.String" in interface
     assert "public fun `make`(`name`: kotlin.String): Service = ServiceBinding.`make`(`name`)" in interface
-    assert "nativeInvoke(owner.borrow(), 3, polyglueInput" in binding
+    assert "nativeInvoke(storedOwner.borrow(), 3, polyglueInput" in binding
 
 
 @pytest.mark.parametrize(
@@ -72,7 +72,7 @@ def test_kotlin_support_names_and_helper_names_stay_free_for_module_types(tmp_pa
     assert "kotlin/demo/StoreBinding.kt" in paths and "kotlin/demo/StorePolyGlueBinding.kt" in paths
     assert "internal object StorePolyGlueBinding3 {" in binding
     assert "import " not in binding and "import polyglue.support" not in registry
-    assert "public fun polyglue.support.ServiceRegistry.get(type: kotlin.reflect.KClass<Store>): Store = StorePolyGlueBinding3.get()" in registry
+    assert "public fun polyglue.support.kotlin.ServiceRegistry.get(type: kotlin.reflect.KClass<Store>): Store = StorePolyGlueBinding3.get()" in registry
     assert "Java_demo_StorePolyGlueBinding3_nativeInvoke" in shim
 
 

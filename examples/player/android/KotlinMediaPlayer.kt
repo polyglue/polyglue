@@ -10,7 +10,7 @@ import polyglue.example.player.PlayerStatus
 import polyglue.example.player.notify
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 /** Plays audio with Android's MediaPlayer. Other languages call it from their own threads, so every method holds the player's lock, and a main-thread ticker announces progress while it plays. */
 internal class KotlinMediaPlayer : MediaPlayer {

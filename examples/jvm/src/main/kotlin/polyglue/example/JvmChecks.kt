@@ -1,6 +1,6 @@
 package polyglue.example
 
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 // Runs the shared Kotlin checks on a desktop JVM, where the C++ fixtures compile into one app binary that the support loads on the first call.
 fun main() {

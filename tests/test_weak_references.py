@@ -60,7 +60,7 @@ def test_kotlin_weak_references_borrow_retain_adopt_and_transfer_weak_tickets(tm
     weak = (tmp_path / "out/kotlin/app/hub/ListenerWeakRef.kt").read_text(encoding="utf-8")
     glue = (tmp_path / "out/hub-kotlin.cpp").read_text(encoding="utf-8")
 
-    assert "polyglueExchange.held.add(`listener`)" in binding and "`listener`.borrow().copyInto(polyglueInput, 0)" in binding
+    assert "polyglueExchange.held().add(`listener`)" in binding and "`listener`.borrow().copyInto(polyglueInput, 0)" in binding
     assert "polyglue.support.PolyGlueWeakRef.adopt(polyglueResult, 0, { owner -> ListenerBinding.adopt(owner, 0) })" in binding
     assert "polyglue.support.PolyGlueWeakRef.retained(" in binding and ".transfer().copyInto(" in binding
     assert "public fun Listener.toWeakRef(): polyglue.support.PolyGlueWeakRef<Listener>" in weak

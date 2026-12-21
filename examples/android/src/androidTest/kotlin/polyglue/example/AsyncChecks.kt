@@ -13,7 +13,7 @@ import async_example.Sensor
 import async_example.get
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 internal object AsyncChecks {
     fun verify() = runBlocking {

@@ -1,8 +1,10 @@
-package polyglue.support
+package polyglue.support.kotlin
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.CharacterCodingException
+import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 internal const val MaxValueBytes = 64 * 1024 * 1024
 

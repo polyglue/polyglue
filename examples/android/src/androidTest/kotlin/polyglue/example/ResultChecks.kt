@@ -9,10 +9,10 @@ import auth.LoginService
 import auth.clear
 import auth.get
 import auth.set
-import polyglue.support.PolyGlueResult
+import polyglue.support.kotlin.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 internal object ResultChecks {
     fun verify() = runBlocking {

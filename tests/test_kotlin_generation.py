@@ -33,7 +33,8 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
 
     manifest = json.loads((result / "polyglue-manifest.json").read_text(encoding="utf-8"))
     assert "support/jni/owner.cpp" in manifest["files"]
-    assert "support/kotlin/PolyGlueProvider.kt" in manifest["files"]
+    assert "support/jvm/polyglue/support/PolyGlueProvider.java" in manifest["files"]
+    assert "support/kotlin/ServiceRegistry.kt" in manifest["files"]
     assert not (result / "support/swift").exists()
     assert not (native / "support/jni").exists()
 
@@ -155,7 +156,7 @@ def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path)
     assert "val `payload`: kotlin.ByteArray" in model
     assert "private val polyglueBytes1 = `payload`.copyOf()" in model
     assert "get() = polyglueBytes1.copyOf()" in model
-    assert "polyglue.support.encodeText(`label`, 1)" in binding
+    assert "polyglue.support.kotlin.encodeText(`label`, 1)" in binding
     assert "references.write(offset + 0, ::polyglue::abi::valueBytes, value.payload)" in shim
     assert "references.write(offset + 1, ::polyglue::abi::valueUtf8, value.label)" in shim
 
@@ -179,19 +180,18 @@ def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_p
     assert "suspend fun `play`(`url`: kotlin.String): kotlin.Unit" in interface
     assert "fun `pause`(): kotlin.Unit" in interface
     assert "scope: kotlinx.coroutines.CoroutineScope" in binding
-    assert "AsyncProvider.dispatch" in binding
-    assert "AsyncConsumer.await" in binding
+    assert "CoroutineProvider.dispatch" in binding
+    assert "SuspendConsumer.await" in binding
     assert "internal object PlayerBinding" in binding
     assert "fun connect" not in binding and "private fun bind(" in binding
-    assert (kotlin / "support/kotlin-async/AsyncProvider.kt").is_file()
-    assert not (native / "support/kotlin-async").exists()
-    assert not (kotlin / "kotlin/polyglue/support/AsyncProvider.kt").exists()
+    assert (kotlin / "support/kotlin/CoroutineProvider.kt").is_file()
+    assert not (native / "support/kotlin").exists()
     assert "demo_player_echo_complete" in bridge
     assert "polyglue_async_execution_end(execution)" in bridge
     assert "_echo_observing(" in bridge
     assert "_echo_deliver(" in bridge
     assert "PlayerBinding_nativeInvoke" in bridge
-    assert (kotlin / "support/kotlin-async/AsyncConsumer.kt").is_file()
+    assert (kotlin / "support/kotlin/SuspendConsumer.kt").is_file()
 
 
 def test_kotlin_business_results_export_typed_branches_in_both_directions(tmp_path):
@@ -238,7 +238,7 @@ def test_kotlin_optionals_preserve_presence_in_records_calls_and_results(tmp_pat
     assert "get() = polyglueBytes1?.copyOf()" in record
     optional = (directory / "_polyglue-optionals.kt").read_text(encoding="utf-8")
     assert "0L -> null" in optional
-    assert "1L -> polyglue.support.decodeBytes(bytes?.get(offset + 1))" in optional
+    assert "1L -> polyglue.support.kotlin.decodeBytes(bytes?.get(offset + 1))" in optional
     assert "else -> throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)" in optional
     results = (directory / "_polyglue-results.kt").read_text(encoding="utf-8")
     assert "polyglueWrite_demo_optional_int32(value.value, words, offset + 1)" in results

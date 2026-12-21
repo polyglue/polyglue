@@ -10,7 +10,7 @@ final class PolyGlueStreams {
 {% set width = profile.layout.width(element) %}
 
     static java.util.concurrent.Flow.Publisher<{{ profile.boxed(element) }}> publisher{{ loop.index0 }}(long[] source) {
-        return polyglue.support.StreamFlow.publisher(source, subscription -> {
+        return polyglue.support.StreamPublisher.publisher(source, subscription -> {
             int[] event = new int[2];
             long[] words = new long[{{ width }}];
             byte[][] bytes = {% if profile.layout.byte_slots(element) %}new byte[{{ width }}][]{% else %}null{% endif %};

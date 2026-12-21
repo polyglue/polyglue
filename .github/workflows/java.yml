@@ -82,7 +82,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/http/transport/module.yaml --output "$work/cpp"
           cmake -S examples/http/transport -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_JAVA_BUNDLE="$work/java" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          find "$work/java/java" "$work/java/support/java" examples/http/transport/java -name '*.java' > "$work/sources.txt"
+          find "$work/java/java" "$work/java/support/jvm" "$work/java/support/java" examples/http/transport/java -name '*.java' > "$work/sources.txt"
           javac -Werror -Xlint:all -d "$work/classes" "@$work/sources.txt"
           uv run --locked python examples/http/run-check.py java -Xcheck:jni -Djava.library.path="$work/native/lib" -cp "$work/classes" polyglue.example.TransportCheck | grep -F "Java HTTP transport passed"
       - name: Execute the Java blocking worker with CheckJNI
@@ -94,7 +94,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/http/blocking/module.yaml --output "$work/cpp"
           cmake -S examples/http/blocking -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_JAVA_BUNDLE="$work/java" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          find "$work/java/java" "$work/java/support/java" examples/http/blocking/java -name '*.java' > "$work/sources.txt"
+          find "$work/java/java" "$work/java/support/jvm" "$work/java/support/java" examples/http/blocking/java -name '*.java' > "$work/sources.txt"
           javac -Werror -Xlint:all -d "$work/classes" "@$work/sources.txt"
           uv run --locked python examples/http/run-check.py java -Xcheck:jni -Djava.library.path="$work/native/lib" -cp "$work/classes" polyglue.example.BlockingCheck | grep -F "Java blocking worker passed"
       - name: Record evidence

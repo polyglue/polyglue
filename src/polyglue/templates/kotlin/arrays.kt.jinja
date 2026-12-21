@@ -6,7 +6,7 @@
 {% set nominal = array.array_element %}
 {% set flags = nominal.nominal == "flags" %}
 internal fun polyglueWrite_{{ array.c_name }}(value: {{ profile.type(array) }}, failure: kotlin.Int): kotlin.ByteArray {
-    val buffer = polyglue.support.allocateScalarArray(value.size, 4)
+    val buffer = polyglue.support.kotlin.allocateScalarArray(value.size, 4)
 
     for (item in value) {
         if (buffer.remaining() < 4) throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.of(failure))
@@ -19,7 +19,7 @@ internal fun polyglueWrite_{{ array.c_name }}(value: {{ profile.type(array) }}, 
 
 // An element outside the declared members or bits fails with a typed error instead of becoming an unknown value.
 internal fun polyglueRead_{{ array.c_name }}(value: kotlin.ByteArray?): {{ profile.type(array) }} {
-    val buffer = polyglue.support.decodeScalarArray(value, 4)
+    val buffer = polyglue.support.kotlin.decodeScalarArray(value, 4)
     return java.util.Collections.unmodifiableList(kotlin.collections.List(buffer.remaining() / 4) {
         {{ profile.type(nominal) }}.{{ "fromBits(buffer.getInt().toUInt())" if flags else "fromRawValue(buffer.getInt())" }}
     })
@@ -34,7 +34,7 @@ internal fun polyglueRead_{{ array.c_name }}(value: kotlin.ByteArray?): {{ profi
 {% if array.identity[0] == "list" %}
 {% set method = "" if width == 1 else signed %}
 internal fun polyglueWrite_{{ array.c_name }}(value: {{ profile.type(array) }}, failure: kotlin.Int): kotlin.ByteArray {
-    val buffer = polyglue.support.allocateScalarArray(value.size, {{ width }})
+    val buffer = polyglue.support.kotlin.allocateScalarArray(value.size, {{ width }})
 
     for (item in value) {
         if (buffer.remaining() < {{ width }}) throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.of(failure))
@@ -46,14 +46,14 @@ internal fun polyglueWrite_{{ array.c_name }}(value: {{ profile.type(array) }}, 
 }
 
 internal fun polyglueRead_{{ array.c_name }}(value: kotlin.ByteArray?): {{ profile.type(array) }} {
-    val buffer = polyglue.support.decodeScalarArray(value, {{ width }})
+    val buffer = polyglue.support.kotlin.decodeScalarArray(value, {{ width }})
     return java.util.Collections.unmodifiableList(kotlin.collections.List(buffer.remaining() / {{ width }}) {
-        {%+ if element == "Boolean" %}polyglue.support.decodeBoolean(buffer.get().toLong()){% else %}buffer.get{{ method }}(){% if element != signed %}.to{{ element }}(){% endif %}{% endif +%}
+        {%+ if element == "Boolean" %}polyglue.support.kotlin.decodeBoolean(buffer.get().toLong()){% else %}buffer.get{{ method }}(){% if element != signed %}.to{{ element }}(){% endif %}{% endif +%}
     })
 }
 {% else %}
 internal fun polyglueWrite_{{ array.c_name }}(value: {{ profile.type(array) }}): kotlin.ByteArray {
-    val buffer = polyglue.support.allocateScalarArray(value.size, {{ width }})
+    val buffer = polyglue.support.kotlin.allocateScalarArray(value.size, {{ width }})
 {% if element == "Boolean" %}
     for (item in value) {
         buffer.put(if (item) 1 else 0)
@@ -65,7 +65,7 @@ internal fun polyglueWrite_{{ array.c_name }}(value: {{ profile.type(array) }}):
 }
 
 internal fun polyglueRead_{{ array.c_name }}(value: kotlin.ByteArray?): {{ profile.type(array) }} {
-    val buffer = polyglue.support.decodeScalarArray(value, {{ width }})
+    val buffer = polyglue.support.kotlin.decodeScalarArray(value, {{ width }})
 {% if element == "Boolean" %}
     return kotlin.BooleanArray(buffer.remaining()) {
         when (buffer.get().toInt()) {

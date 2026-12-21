@@ -25,12 +25,13 @@ The Kotlin folder contains:
 
 - `kotlin/`: the generated Kotlin sources, in the package you chose.
 - `demo-kotlin.cpp`: the JNI bridge. Compile it into your native library.
-- `support/kotlin/` and `support/kotlin-async/`: PolyGlue Kotlin helpers such as `ServiceRegistry` and `PolyGlueRuntimeError`.
+- `support/jvm/`: The PolyGlue JVM runtime in Java, such as `PolyGlueRuntimeError` and `PolyGlueData`, shared with the Java target. It builds with the Java 11 that Android uses by default.
+- `support/kotlin/`: The PolyGlue Kotlin layer, such as `ServiceRegistry`, coroutines and flows, in the package `polyglue.support.kotlin`.
 - `support/jni/`: the JNI support library.
 - `support/CMakeLists.txt`: the PolyGlue runtime.
 - `polyglue-integration.gradle`: a Gradle snippet that adds the Kotlin sources.
 
-Apply `polyglue-integration.gradle` from your Gradle module, after the `android` block, and add the `kotlinx-coroutines-core` dependency. Service observation uses Kotlin flows, so every module needs coroutines. The snippet adds the module's Kotlin sources to the main source set, and the PolyGlue Kotlin support once per build, so you can apply the snippets of several modules. Snippets from different PolyGlue versions stop the build with an error.
+Apply `polyglue-integration.gradle` from your Gradle module, after the `android` block, and add the `kotlinx-coroutines-core` dependency. Service observation uses Kotlin flows, so every module needs coroutines. The snippet adds the module's Kotlin sources to the main source set, and the PolyGlue JVM runtime and Kotlin layer once per build, so you can apply the snippets of several modules. Snippets from different PolyGlue versions stop the build with an error.
 
 🤖 **Kotlin · Point Gradle at the Native Build**
 
@@ -127,7 +128,7 @@ Every interface has one service slot for the whole app. The C++ core sets its se
 ```kotlin
 import com.example.demo.Store
 import com.example.demo.get
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 val store = ServiceRegistry.get(Store::class)
 val total = store.count()

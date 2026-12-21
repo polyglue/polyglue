@@ -377,7 +377,7 @@ class KotlinProfile:
 
         if native_type.result_arguments:
             arguments = ", ".join(self.type(branch) for branch in native_type.result_arguments)
-            return f"polyglue.support.PolyGlueResult<{arguments}>"
+            return f"polyglue.support.kotlin.PolyGlueResult<{arguments}>"
 
         if native_type.c_name == "void":
             return "kotlin.Unit"
@@ -444,7 +444,7 @@ class KotlinProfile:
             return f"polyglueRead_{native_type.c_name}({words}, {offset}{payload}{handles})"
 
         if native_type.boolean:
-            return f"polyglue.support.decodeBoolean({words}[{offset}])"
+            return f"polyglue.support.kotlin.decodeBoolean({words}[{offset}])"
 
         if native_type.float_width:
             word = f"{words}[{offset}]"
@@ -458,11 +458,11 @@ class KotlinProfile:
 
         if native_type.list_element is not None:
             reader = "decodeTextList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "decodeByteList"
-            return f"polyglue.support.{reader}({references}?.get({offset}))"
+            return f"polyglue.support.kotlin.{reader}({references}?.get({offset}))"
 
         if native_type.value_kind:
             decoder = "decodeText" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "decodeBytes"
-            return f"polyglue.support.{decoder}({references}?.get({offset}))"
+            return f"polyglue.support.kotlin.{decoder}({references}?.get({offset}))"
 
         if native_type.record:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
@@ -497,7 +497,7 @@ class KotlinProfile:
             return f"polyglue.support.PolyGlueWeakRef.adopt({words}, {offset}, {self.weak_opener(native_type)})"
 
         if native_type.temporal:
-            return f"polyglue.support.decode{TEMPORAL_TYPES[native_type.temporal][1]}({words}[{offset}])"
+            return f"polyglue.support.kotlin.decode{TEMPORAL_TYPES[native_type.temporal][1]}({words}[{offset}])"
 
         # The two words are bytes 0 to 7 and 8 to 15 in network order, which are exactly the most and least significant bits of java.util.UUID.
         if native_type.uuid:
@@ -604,10 +604,10 @@ class KotlinProfile:
 
         if native_type.list_element is not None:
             writer = "encodeTextList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "encodeByteList"
-            return f"{references}[{offset}] = polyglue.support.{writer}({value}, {failure})"
+            return f"{references}[{offset}] = polyglue.support.kotlin.{writer}({value}, {failure})"
 
         if native_type.value_kind:
-            encoded = f"polyglue.support.encodeText({value}, {failure})" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else value
+            encoded = f"polyglue.support.kotlin.encodeText({value}, {failure})" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else value
             return f"{references}[{offset}] = {encoded}"
 
         if native_type.record:
@@ -620,7 +620,7 @@ class KotlinProfile:
 
         # A Kotlin implementation's flow is pumped into a new native stream, whose source ticket native code takes over.
         if native_type.stream_element is not None:
-            return f"polyglue.support.StreamProducer.produce({value}, PolyGlueStreams::offer{self.stream_index(native_type)}).copyInto({words}, {offset})"
+            return f"polyglue.support.kotlin.StreamProducer.produce({value}, PolyGlueStreams::offer{self.stream_index(native_type)}).copyInto({words}, {offset})"
 
         # A Kotlin implementation transfers an owner token for the closure it returns.
         if native_type.callback and native_type.lifetime == "returned":
@@ -643,7 +643,7 @@ class KotlinProfile:
             return f"{value}.borrow().copyInto({words}, {offset})"
 
         if native_type.temporal:
-            return f"{words}[{offset}] = polyglue.support.encode{TEMPORAL_TYPES[native_type.temporal][1]}({value})"
+            return f"{words}[{offset}] = polyglue.support.kotlin.encode{TEMPORAL_TYPES[native_type.temporal][1]}({value})"
 
         if native_type.uuid:
             return f"{value}.let {{ polyglueUuid -> {words}[{offset}] = polyglueUuid.mostSignificantBits; {words}[{offset} + 1] = polyglueUuid.leastSignificantBits }}"

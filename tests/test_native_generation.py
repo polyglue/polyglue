@@ -506,7 +506,7 @@ def test_kotlin_lists_use_collection_types_and_jni_byte_transport(tmp_path):
     assert "`exact`: kotlin.collections.List<kotlin.ULong> = kotlin.collections.listOf(18446744073709551615uL" in model
     assert "`floats`?.let { java.util.Collections.unmodifiableList(java.util.ArrayList(it)) }" in model
     assert "kotlin.collections.listOf(" in model
-    assert "?.let { polyglue.support.copyListValues(it) }" in model
+    assert "?.let { polyglue.support.kotlin.copyListValues(it) }" in model
     api = (package / "ListStore.kt").read_text(encoding="utf-8")
     assert "`readings`: kotlin.collections.List<kotlin.Double>" in api
     assert "`input`: kotlin.collections.List<kotlin.String>" in api

@@ -32,7 +32,7 @@ internal fun polyglueRead_{{ keyed.c_name }}(value: kotlin.ByteArray?{% if handl
     val reader = polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }})
     val items = java.util.LinkedHashMap<{{ profile.type(key) }}, {{ profile.type(value) }}>()
 
-    repeat(reader.count) {
+    repeat(reader.count()) {
 {% if profile.uses_words(parts) %}
         val words = reader.words()
 {% else %}
@@ -72,7 +72,7 @@ internal fun polyglueRead_{{ keyed.c_name }}(value: kotlin.ByteArray?): {{ profi
     val reader = polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }})
     val items = java.util.LinkedHashSet<{{ profile.type(key) }}>()
 
-    repeat(reader.count) {
+    repeat(reader.count()) {
 {% if profile.uses_words(parts) %}
         val words = reader.words()
 {% else %}

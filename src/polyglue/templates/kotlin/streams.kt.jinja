@@ -7,7 +7,7 @@ internal object PolyGlueStreams {
 {% set element = stream.stream_element %}
 {% set width = profile.layout.width(element) %}
 {% set slots = profile.layout.byte_slots(element) %}
-    internal fun flow{{ loop.index0 }}(source: kotlin.LongArray): kotlinx.coroutines.flow.Flow<{{ profile.type(element) }}> = polyglue.support.StreamFlow.flow(source) { subscription ->
+    internal fun flow{{ loop.index0 }}(source: kotlin.LongArray): kotlinx.coroutines.flow.Flow<{{ profile.type(element) }}> = polyglue.support.kotlin.StreamFlow.flow(source) { subscription ->
         val event = kotlin.IntArray(2)
         val words = kotlin.LongArray({{ width }})
         val bytes = {% if slots %}kotlin.arrayOfNulls<kotlin.ByteArray>({{ width }}){% else %}null{% endif +%}

@@ -3,7 +3,7 @@ package polyglue.example
 import preferences.Preferences
 import preferences.Search
 import preferences.Selection
-import polyglue.support.PolyGlueResult
+import polyglue.support.kotlin.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 

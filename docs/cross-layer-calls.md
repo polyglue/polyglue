@@ -605,7 +605,7 @@ The service functions are generated as extension functions in your package. Impo
 ```kotlin
 import com.example.network.Logger
 import com.example.network.set
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 class KotlinLogger : Logger {
     override fun log(message: String) {

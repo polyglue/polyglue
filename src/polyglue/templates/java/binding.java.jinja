@@ -10,7 +10,7 @@ polyglueExchange.held().add({{ arg.cpp_name }});
 {{ profile.encode(arg.type, arg.cpp_name, "polyglueInput", offset, "polyglueInputBytes", "1") }}
 {% endfor %}
 {% set declared = operation.arguments | selectattr("type.cancellation") | list %}
-return polyglue.support.AsyncConsumer.start({{ context }}, {{ declared[0].cpp_name if declared else "null" }}, (polyglueResult, polyglueResultBytes) -> {{ "null" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }}, (polyglueToken, polyglueConsumer) -> {{ start }});
+return polyglue.support.FutureConsumer.start({{ context }}, {{ declared[0].cpp_name if declared else "null" }}, (polyglueResult, polyglueResultBytes) -> {{ "null" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueResult", 0, "polyglueResultBytes") }}, (polyglueToken, polyglueConsumer) -> {{ start }});
 {% endset %}
 {% if operation.result.captures_providers or operation.arguments | selectattr("type.captures_providers") | list or profile.held(operation) %}
 // The runtime retains lent references when the operation starts, so the exchange releases them once the start returns.
@@ -71,7 +71,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
     public void set({{ interface.cpp_name }} implementation) {
 {% if implementable %}
         // The slot keeps what a call would lend: the provider of a proxy, or the implementation bound as the most derived interface it implements.
-        polyglue.support.ServiceRegistry.setProvider(context -> implementation instanceof polyglue.support.PolyGlueReference reference ? polyglue.support.PolyGlueProvider.retain(reference.owner().borrow(), 0) : provide(implementation, context), owner -> nativeSet(owner));
+        polyglue.support.ServiceRegistry.setProvider(context -> implementation instanceof polyglue.support.PolyGlueReference reference ? polyglue.support.PolyGlueProvider.retain(reference.polyglueOwner().borrow(), 0) : provide(implementation, context), owner -> nativeSet(owner));
 {% else %}
         throw new polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.UnsupportedCapability);
 {% endif %}
@@ -153,7 +153,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
 
                         final long[] polyglueWords = new long[{{ profile.layout.width(operation.result) }}];
                         final byte[][] polyglueBytes = {% if profile.layout.byte_slots(operation.result) %}new byte[{{ profile.layout.width(operation.result) }}][]{% else %}null{% endif %};
-                        return polyglue.support.AsyncProvider.dispatch(polyglueExecution, () -> polyglueProvider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }}), polyglueValue -> {
+                        return polyglue.support.FutureProvider.dispatch(polyglueExecution, () -> polyglueProvider.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }}), polyglueValue -> {
 {% if operation.result.c_name != "void" %}
                             {{ profile.hand_back(operation.result, "polyglueValue", "polyglueWords", 0, "polyglueBytes", "2", "polyglueProvided") }}
 {% endif %}
@@ -203,7 +203,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
         polyglue.support.Values.require(value);
 
         if (value instanceof polyglue.support.PolyGlueReference) {
-            polyglue.support.PolyGlueProvider owner = ((polyglue.support.PolyGlueReference) value).owner();
+            polyglue.support.PolyGlueProvider owner = ((polyglue.support.PolyGlueReference) value).polyglueOwner();
 
             if (exchange.isImplementation()) {
                 return polyglue.support.PolyGlueProvider.retain(owner.borrow(), 0).transfer();
@@ -251,7 +251,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
             return null;
         }
 
-        long[] borrowed = reference.owner().borrow();
+        long[] borrowed = reference.polyglueOwner().borrow();
         int status = nativeSupports(borrowed);
 
         if (status == polyglue.support.PolyGlueStatus.IncompatibleContract.getCode()) {
@@ -279,7 +279,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
         }
 
         @Override
-        public polyglue.support.PolyGlueProvider owner() {
+        public polyglue.support.PolyGlueProvider polyglueOwner() {
             return storedOwner;
         }
 {% for operation in profile.operations(interface) %}

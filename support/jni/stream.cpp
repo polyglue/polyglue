@@ -6,7 +6,7 @@
 #include <polyglue/jni-values.hpp>
 
 // Kotlin subscribes to a stream source it hands over, and the source ticket is released whether or not the subscription succeeds. A source that is never subscribed is released through nativeRelease when the collector frees its flow.
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeSubscribe(JNIEnv* env, jclass, jlongArray source, jlongArray output) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSubscription_nativeSubscribe(JNIEnv* env, jclass, jlongArray source, jlongArray output) {
     polyglue::abi::Token ticket{};
 
     if (!polyglue::jni::Values::readToken(env, source, ticket)) {
@@ -30,7 +30,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeSubscri
     return polyglue::jni::Values::statusWord(polyglue::Status::Ok);
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeRequest(JNIEnv* env, jclass, jlongArray subscription, jlong count) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSubscription_nativeRequest(JNIEnv* env, jclass, jlongArray subscription, jlong count) {
     polyglue::abi::Token token{};
 
     if (!polyglue::jni::Values::readToken(env, subscription, token) || count < 0) {
@@ -40,7 +40,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeRequest
     return polyglue::jni::Values::statusWord(polyglue_stream_request(token, static_cast<std::uint64_t>(count)));
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeWatch(JNIEnv* env, jclass, jlongArray subscription, jobject signal) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSubscription_nativeWatch(JNIEnv* env, jclass, jlongArray subscription, jobject signal) {
     polyglue::abi::Token token{};
 
     if (!polyglue::jni::Values::readToken(env, subscription, token)) {
@@ -50,7 +50,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeWatch(J
     return polyglue::jni::Values::statusWord(polyglue::jni::StreamSignal::watch(env, token, signal, polyglue_stream_watch));
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeCancel(JNIEnv* env, jclass, jlongArray subscription) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSubscription_nativeCancel(JNIEnv* env, jclass, jlongArray subscription) {
     polyglue::abi::Token token{};
 
     if (!polyglue::jni::Values::readToken(env, subscription, token)) {
@@ -60,7 +60,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeCancel(
     return polyglue::jni::Values::statusWord(polyglue_stream_cancel(token));
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeRelease(JNIEnv* env, jclass, jlongArray ticket) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSubscription_nativeRelease(JNIEnv* env, jclass, jlongArray ticket) {
     polyglue::abi::Token token{};
 
     if (!polyglue::jni::Values::readToken(env, ticket, token)) {
@@ -71,7 +71,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamFlow_nativeRelease
 }
 
 // Creates a stream for a Kotlin or Java producer in the process runtime and writes its producer and source tickets.
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamProducer_nativeCreate(JNIEnv* env, jclass, jlongArray producer, jlongArray source) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSink_nativeCreate(JNIEnv* env, jclass, jlongArray producer, jlongArray source) {
     polyglue::abi::Token context{};
     const auto opened = polyglue_runtime_context(&context);
 
@@ -97,7 +97,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamProducer_nativeCre
     return polyglue::jni::Values::statusWord(polyglue::Status::Ok);
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamProducer_nativeWatch(JNIEnv* env, jclass, jlongArray producer, jobject signal) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSink_nativeWatch(JNIEnv* env, jclass, jlongArray producer, jobject signal) {
     polyglue::abi::Token token{};
 
     if (!polyglue::jni::Values::readToken(env, producer, token)) {
@@ -107,7 +107,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamProducer_nativeWat
     return polyglue::jni::Values::statusWord(polyglue::jni::StreamSignal::watch(env, token, signal, polyglue_stream_producer_watch));
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamProducer_nativeEnd(JNIEnv* env, jclass, jlongArray producer, jint status) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSink_nativeEnd(JNIEnv* env, jclass, jlongArray producer, jint status) {
     polyglue::abi::Token token{};
 
     if (!polyglue::jni::Values::readToken(env, producer, token)) {
@@ -117,7 +117,7 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamProducer_nativeEnd
     return polyglue::jni::Values::statusWord(polyglue_stream_end(token, static_cast<polyglue::Status>(status)));
 }
 
-extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamProducer_nativeRelease(JNIEnv* env, jclass, jlongArray producer) {
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSink_nativeRelease(JNIEnv* env, jclass, jlongArray producer) {
     polyglue::abi::Token token{};
 
     if (!polyglue::jni::Values::readToken(env, producer, token)) {

@@ -6,7 +6,7 @@ from pathlib import Path, PurePosixPath
 from polyglue.semantic_error import SemanticError
 from polyglue.source_span import SourceSpan
 
-COMPONENT_TARGETS = {"csharp": {"csharp"}, "dart": {"dart"}, "java": {"java"}, "jni": {"java", "kotlin"}, "kotlin": {"kotlin"}, "kotlin-async": {"kotlin"}, "objc": {"objc"}, "python": {"python"}, "swift": {"swift"}, "wasm": {"wasm"}}
+COMPONENT_TARGETS = {"csharp": {"csharp"}, "dart": {"dart"}, "java": {"java"}, "jni": {"java", "kotlin"}, "jvm": {"java", "kotlin"}, "kotlin": {"kotlin"}, "objc": {"objc"}, "python": {"python"}, "swift": {"swift"}, "wasm": {"wasm"}}
 
 
 def load_native_support(span: SourceSpan, *, target: str = "c") -> dict[str, bytes]:

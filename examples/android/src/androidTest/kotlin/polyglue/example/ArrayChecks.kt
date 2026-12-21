@@ -13,10 +13,10 @@ import arrays.Store
 import arrays.clear
 import arrays.get
 import arrays.set
-import polyglue.support.PolyGlueResult
+import polyglue.support.kotlin.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 internal object ArrayChecks {
     fun verify() = runBlocking {

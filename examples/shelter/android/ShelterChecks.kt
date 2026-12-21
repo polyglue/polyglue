@@ -41,11 +41,11 @@ import polyglue.example.shelter.toWeakRef
 import polyglue.support.CancellationSource
 import polyglue.support.CancellationToken
 import polyglue.support.PolyGlueData
-import polyglue.support.PolyGlueResult
+import polyglue.support.kotlin.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 import polyglue.support.PolyGlueWeakRef
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 // A Kotlin dog that C++ calls through the base interfaces it inherits.
 internal class KotlinDog(private val label: String) : Dog {

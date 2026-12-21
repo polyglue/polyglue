@@ -61,9 +61,9 @@ def test_kotlin_views_lend_a_data_ref_under_a_scoped_lease_in_the_jni_glue(tmp_p
     binding = (bundle / "kotlin/shop/ProcessorBinding.kt").read_text(encoding="utf-8")
 
     assert "fun `process`(`width`: kotlin.Int, `data`: polyglue.support.PolyGlueData): polyglue.support.PolyGlueData" in interface
-    assert "polyglueExchange.held.add(`data`)" in binding
-    assert "polyglueExchange.held.add(`frame`)" in binding
-    assert "polyglueExchange.held.add(`width`)" not in binding
+    assert "polyglueExchange.held().add(`data`)" in binding
+    assert "polyglueExchange.held().add(`frame`)" in binding
+    assert "polyglueExchange.held().add(`width`)" not in binding
     assert "polyglue::detail::DataLease::read(argument2, [&](::polyglue::abi::BytesView view2) noexcept {" in glue
     assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in glue
     assert "return polyglue::detail::DataLease::write(argument2, [&](::polyglue::abi::MutableBytesView view2) noexcept {" in glue

@@ -3,7 +3,7 @@ package polyglue.example
 import auth.LoginError
 import auth.LoginService
 import auth.Session
-import polyglue.support.PolyGlueResult
+import polyglue.support.kotlin.PolyGlueResult
 
 internal class KotlinLogin : LoginService {
     override suspend fun login(email: String, password: String): PolyGlueResult<Session, LoginError> {

@@ -14,7 +14,7 @@ import polyglue.example.player.clear
 import polyglue.example.player.get
 import polyglue.example.player.observe
 import polyglue.example.player.set
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 /** The C++ core starts with its silent player, then Kotlin sets a real one. Kotlin and C++ control the same service, and Kotlin watches it change. */
 internal object PlayerChecks {

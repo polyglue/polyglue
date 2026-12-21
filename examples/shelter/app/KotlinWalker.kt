@@ -17,7 +17,7 @@ import polyglue.example.shelter.Visit
 import polyglue.example.shelter.Walker
 import polyglue.example.shelter.Yard
 import polyglue.support.PolyGlueData
-import polyglue.support.PolyGlueResult
+import polyglue.support.kotlin.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 

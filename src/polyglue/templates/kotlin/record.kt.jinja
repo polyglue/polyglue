@@ -15,9 +15,9 @@
 {% for field in captured_fields %}
 {% set payload = field.type.optional_payload or field.type %}
 {% if payload.value_kind == "POLYGLUE_LIST_BYTES" %}
-    private val polyglueBytes{{ loop.index }} = {% if field.type.optional_payload %}`{{ field.cpp_name }}`?.let { polyglue.support.copyListValues(it) }{% else %}polyglue.support.copyListValues(`{{ field.cpp_name }}`){% endif +%}
+    private val polyglueBytes{{ loop.index }} = {% if field.type.optional_payload %}`{{ field.cpp_name }}`?.let { polyglue.support.kotlin.copyListValues(it) }{% else %}polyglue.support.kotlin.copyListValues(`{{ field.cpp_name }}`){% endif +%}
     public val `{{ field.cpp_name }}`: {{ profile.type(field.type) }}
-        get() = {% if field.type.optional_payload %}polyglueBytes{{ loop.index }}?.let { polyglue.support.copyListValues(it) }{% else %}polyglue.support.copyListValues(polyglueBytes{{ loop.index }}){% endif +%}
+        get() = {% if field.type.optional_payload %}polyglueBytes{{ loop.index }}?.let { polyglue.support.kotlin.copyListValues(it) }{% else %}polyglue.support.kotlin.copyListValues(polyglueBytes{{ loop.index }}){% endif +%}
 {% elif payload.identity[0] == "list" %}
     public val `{{ field.cpp_name }}`: {{ profile.type(field.type) }} = {% if field.type.optional_payload %}`{{ field.cpp_name }}`?.let { java.util.Collections.unmodifiableList(java.util.ArrayList(it)) }{% else %}java.util.Collections.unmodifiableList(java.util.ArrayList(`{{ field.cpp_name }}`)){% endif +%}
 {% else %}
@@ -32,7 +32,7 @@
 {% for field in captured_fields %}
 {% set payload = field.type.optional_payload or field.type %}
 {% if payload.value_kind == "POLYGLUE_LIST_BYTES" %}
-        if (!polyglue.support.sameListValues(polyglueBytes{{ loop.index }}, other.polyglueBytes{{ loop.index }})) return false
+        if (!polyglue.support.kotlin.sameListValues(polyglueBytes{{ loop.index }}, other.polyglueBytes{{ loop.index }})) return false
 {% elif payload.identity[0] == "list" %}
         if (`{{ field.cpp_name }}` != other.`{{ field.cpp_name }}`) return false
 {% else %}
@@ -51,7 +51,7 @@
 {% for field in captured_fields %}
 {% set payload = field.type.optional_payload or field.type %}
 {% if payload.value_kind == "POLYGLUE_LIST_BYTES" %}
-        result = 31 * result + polyglue.support.listValuesHash(polyglueBytes{{ loop.index }})
+        result = 31 * result + polyglue.support.kotlin.listValuesHash(polyglueBytes{{ loop.index }})
 {% elif payload.identity[0] == "list" %}
         result = 31 * result + `{{ field.cpp_name }}`.hashCode()
 {% else %}

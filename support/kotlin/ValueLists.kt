@@ -1,8 +1,10 @@
-package polyglue.support
+package polyglue.support.kotlin
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Collections
+import polyglue.support.PolyGlueRuntimeError
+import polyglue.support.PolyGlueStatus
 
 private const val WordBytes = 8
 private const val MaxListElements = MaxValueBytes / 16

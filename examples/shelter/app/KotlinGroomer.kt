@@ -24,7 +24,7 @@ import polyglue.example.shelter.Stride
 import polyglue.example.shelter.Walk
 import polyglue.support.CancellationToken
 import polyglue.support.PolyGlueData
-import polyglue.support.PolyGlueResult
+import polyglue.support.kotlin.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 

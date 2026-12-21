@@ -5,7 +5,7 @@ package polyglue.example
 import kotlinx.coroutines.yield
 import arrays.Recording
 import arrays.Store
-import polyglue.support.PolyGlueResult
+import polyglue.support.kotlin.PolyGlueResult
 
 internal class KotlinArrayStore : Store {
     override fun echo(input: Recording): Recording = input

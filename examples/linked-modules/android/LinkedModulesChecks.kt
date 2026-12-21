@@ -19,7 +19,7 @@ import polyglue.example.pantry.clear
 import polyglue.example.pantry.get
 import polyglue.example.pantry.set
 import polyglue.support.PolyGlueData
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 // A Kotlin scale of the pantry module that C++ reaches through the kitchen module.
 internal class KotlinScale : Scale {

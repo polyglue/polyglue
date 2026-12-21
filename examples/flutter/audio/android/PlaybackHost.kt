@@ -3,7 +3,7 @@ package polyglue.example.polyglue_flutter_audio
 import playback.PlaybackOwner
 import playback.set
 import polyglue.support.PolyGlueRuntimeError
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 internal object PlaybackHost {
     private var session: PlaybackSession? = null

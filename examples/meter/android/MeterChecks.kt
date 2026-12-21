@@ -4,7 +4,7 @@ import polyglue.example.meter.Meter
 import polyglue.example.meter.Progress
 import polyglue.example.meter.Watcher
 import polyglue.support.PolyGlueRuntimeError
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 // A Kotlin watcher that calls the C++ closures it receives: one during its call, a retained one until it drops it, and a scoped one after its call ended.
 internal class KotlinWatcher : Watcher {

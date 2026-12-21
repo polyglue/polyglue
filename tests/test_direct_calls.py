@@ -85,7 +85,7 @@ def test_kotlin_calls_static_operations_and_implements_only_its_marked_interface
     assert "val polyglueExchange = polyglue.support.PolyGlueExchange.caller()" in greeter_binding
     assert "nativeBind" not in greeter_binding and "ServiceRegistry.set" not in registry
     assert "throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)" in greeter_binding
-    assert "val provider = provide(value, polyglue.support.ServiceRegistry.context)" in listener_binding
+    assert "val provider = provide(value, polyglue.support.kotlin.ServiceRegistry.context)" in listener_binding
     assert "Java_app_greetings_GreeterBinding_nativeStatic" in jni
     assert "greetings_greeter_create(argument1, &nativeResult, &details);" in jni
     assert "Java_app_greetings_GreeterBinding_nativeBind" not in jni and "Java_app_greetings_ListenerBinding_nativeBind" in jni

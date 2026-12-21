@@ -11,23 +11,23 @@ package {{ profile.package_declaration }}
 {% if interface.implementable_in("kotlin") %}
 /** Sets the implementation every layer reaches through {{ interface.cpp_name }}, replacing the previous one. */
 @Suppress("UNUSED_PARAMETER")
-public fun polyglue.support.ServiceRegistry.set(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>, implementation: {{ interface.cpp_name }}{% if interface.has_async %}, scope: kotlinx.coroutines.CoroutineScope{% endif %}): kotlin.Unit = {{ profile.binding(interface) }}.set(implementation{% if interface.has_async %}, scope{% endif %})
+public fun polyglue.support.kotlin.ServiceRegistry.set(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>, implementation: {{ interface.cpp_name }}{% if interface.has_async %}, scope: kotlinx.coroutines.CoroutineScope{% endif %}): kotlin.Unit = {{ profile.binding(interface) }}.set(implementation{% if interface.has_async %}, scope{% endif %})
 {% endif %}
 
 /** Gets {{ interface.cpp_name }}. The service reaches the current implementation at every call, so it can be obtained before any layer sets it. Close it when it is no longer needed. */
 @Suppress("UNUSED_PARAMETER")
-public fun polyglue.support.ServiceRegistry.get(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>): {{ interface.cpp_name }} = {{ profile.binding(interface) }}.get()
+public fun polyglue.support.kotlin.ServiceRegistry.get(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>): {{ interface.cpp_name }} = {{ profile.binding(interface) }}.get()
 
 @Suppress("UNUSED_PARAMETER")
-public fun polyglue.support.ServiceRegistry.clear(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>): kotlin.Unit = {{ profile.binding(interface) }}.clear()
+public fun polyglue.support.kotlin.ServiceRegistry.clear(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>): kotlin.Unit = {{ profile.binding(interface) }}.clear()
 
 @Suppress("UNUSED_PARAMETER")
-public fun polyglue.support.ServiceRegistry.contains(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>): kotlin.Boolean = {{ profile.binding(interface) }}.contains()
+public fun polyglue.support.kotlin.ServiceRegistry.contains(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>): kotlin.Boolean = {{ profile.binding(interface) }}.contains()
 
 /** Tells every observer that the data of {{ interface.cpp_name }} changed. Observers read the new values through its methods. */
 @Suppress("UNUSED_PARAMETER")
-public fun polyglue.support.ServiceRegistry.notify(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>): kotlin.Unit = {{ profile.binding(interface) }}.notifyObservers()
+public fun polyglue.support.kotlin.ServiceRegistry.notify(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>): kotlin.Unit = {{ profile.binding(interface) }}.notifyObservers()
 
 /** Emits once when collection starts and after every set, clear and notify of {{ interface.cpp_name }}. Signals that arrive while the collector is busy collapse into one. */
 @Suppress("UNUSED_PARAMETER")
-public fun polyglue.support.ServiceRegistry.observe(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>): kotlinx.coroutines.flow.Flow<kotlin.Unit> = {{ profile.binding(interface) }}.observe()
+public fun polyglue.support.kotlin.ServiceRegistry.observe(type: kotlin.reflect.KClass<{{ interface.cpp_name }}>): kotlinx.coroutines.flow.Flow<kotlin.Unit> = {{ profile.binding(interface) }}.observe()

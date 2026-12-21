@@ -25,8 +25,10 @@ if [ "$platform" = android ]; then
     cp "$example/android/"*.kt "$kotlin/polyglue/example/polyglue_flutter_audio/"
     cp "$repo/examples/audio/android/AndroidAudioPlayer.kt" "$kotlin/polyglue/example/"
     cp -R "$work/kotlin/kotlin/". "$kotlin/"
-    mkdir -p "$kotlin/polyglue/support" "$work/app/native/$architecture"
-    cp "$work/kotlin/support/kotlin/"*.kt "$work/kotlin/support/kotlin-async/"*.kt "$kotlin/polyglue/support/"
+    java="$work/app/android/app/src/main/java"
+    mkdir -p "$kotlin/polyglue/support/kotlin" "$java/polyglue/support" "$work/app/native/$architecture"
+    cp "$work/kotlin/support/kotlin/"*.kt "$kotlin/polyglue/support/kotlin/"
+    cp "$work/kotlin/support/jvm/polyglue/support/"*.java "$java/polyglue/support/"
     cp "$work/native-$architecture/libplayback.so" "$work/app/native/$architecture/"
 
     align_flutter_android_ndk "$work/app"

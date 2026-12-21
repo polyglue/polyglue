@@ -49,8 +49,8 @@ public final class {{ profile.binding(interface) }} {
         polyglue.support.Values.require(value);
 
         if (value instanceof Proxy proxy) {
-            exchange.held().add(proxy.owner());
-            return proxy.owner().borrow();
+            exchange.held().add(proxy.polyglueOwner());
+            return proxy.polyglueOwner().borrow();
         }
 
         polyglue.support.PolyGlueProvider provider = bind(value, polyglue.support.ServiceRegistry.context());
@@ -63,7 +63,7 @@ public final class {{ profile.binding(interface) }} {
         polyglue.support.Values.require(value);
 
         if (value instanceof Proxy proxy) {
-            return polyglue.support.PolyGlueProvider.retain(proxy.owner().borrow(), 0).transfer();
+            return polyglue.support.PolyGlueProvider.retain(proxy.polyglueOwner().borrow(), 0).transfer();
         }
 
         return bind(value, polyglue.support.ServiceRegistry.context()).transfer();
@@ -102,7 +102,7 @@ public final class {{ profile.binding(interface) }} {
         }
 
         @Override
-        public polyglue.support.PolyGlueProvider owner() {
+        public polyglue.support.PolyGlueProvider polyglueOwner() {
             return storedOwner;
         }
 

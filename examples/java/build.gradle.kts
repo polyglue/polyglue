@@ -16,7 +16,7 @@ java {
 
 sourceSets {
     main {
-        java.srcDirs(ledgerJavaBundle.resolve("java"), pantryJavaBundle.resolve("java"), cameraJavaBundle.resolve("java"), ledgerJavaBundle.resolve("support/java"), "../camera/java")
+        java.srcDirs(ledgerJavaBundle.resolve("java"), pantryJavaBundle.resolve("java"), cameraJavaBundle.resolve("java"), ledgerJavaBundle.resolve("support/jvm"), ledgerJavaBundle.resolve("support/java"), "../camera/java")
     }
 }
 

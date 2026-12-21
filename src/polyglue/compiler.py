@@ -45,8 +45,8 @@ INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotli
 BINARY_FILES = {
     "csharp": {"support/csharp/runtime/PolyGlueBinary.cs": "csharp-binary.cs.jinja"},
     "dart": {"dart-support/lib/polyglue_binary.dart": "dart-binary.dart.jinja"},
-    "java": {"support/java/polyglue/support/PolyGlueBinary.java": "java-binary.java.jinja"},
-    "kotlin": {"support/kotlin/PolyGlueBinary.kt": "kotlin-binary.kt.jinja"},
+    "java": {"support/jvm/polyglue/support/PolyGlueBinary.java": "jvm-binary.java.jinja"},
+    "kotlin": {"support/jvm/polyglue/support/PolyGlueBinary.java": "jvm-binary.java.jinja"},
     "python": {"python/polyglue_support/binary.py": "python-binary.py.jinja", "support/python/polyglue-binary.cpp": "python-binary.cpp.jinja"},
     "wasm": {"support/wasm/polyglue-binary.mjs": "wasm-binary.mjs.jinja"},
 }

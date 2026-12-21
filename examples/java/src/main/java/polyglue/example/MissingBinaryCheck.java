@@ -11,7 +11,7 @@ public final class MissingBinaryCheck {
     public static void main(String[] arguments) {
         PolyGlueRuntimeError first = failure();
         PolyGlueRuntimeError second = failure();
-        String message = first.getDetails().message();
+        String message = first.getDetails().getMessage();
 
         if (first.getStatus() != PolyGlueStatus.MissingBinary || !message.contains(System.mapLibraryName("ledger_native"))) {
             throw new IllegalStateException("Unexpected failure: " + first.getStatus() + ": " + message);

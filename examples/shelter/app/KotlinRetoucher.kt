@@ -5,7 +5,7 @@ import polyglue.example.shelter.Resident
 import polyglue.example.shelter.Retoucher
 import polyglue.example.shelter.Sighting
 import polyglue.support.PolyGlueData
-import polyglue.support.PolyGlueResult
+import polyglue.support.kotlin.PolyGlueResult
 import polyglue.support.PolyGlueWeakRef
 
 // A Kotlin retoucher. It reads and brightens the photos C++ lends it, keeps the shared photos it pins or frames and prints new shared photos.

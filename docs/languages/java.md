@@ -31,18 +31,19 @@ The Java folder contains:
 
 - `java/`: the generated Java sources, in the package you chose.
 - `ledger-java.cpp`: the JNI bridge. Compile it into your native library.
-- `support/java/`: PolyGlue Java helpers such as `ServiceRegistry` and `PolyGlueRuntimeError`.
+- `support/jvm/`: The PolyGlue JVM runtime, such as `ServiceRegistry` and `PolyGlueRuntimeError`, shared with the Kotlin target.
+- `support/java/`: The PolyGlue Java helpers for futures, flows and `java.time` values.
 - `support/jni/`: the JNI support library.
 - `support/CMakeLists.txt`: the PolyGlue runtime.
 
-Add `java/` and `support/java/` to your Java sources. The generated code needs Java 17 and no other library.
+Add `java/`, `support/jvm/` and `support/java/` to your Java sources. The generated code needs Java 17 and no other library.
 
 🤖 **Kotlin · Add the Generated Sources to Gradle**
 
 ```kotlin
 sourceSets {
     main {
-        java.srcDirs(ledgerJavaBundle.resolve("java"), ledgerJavaBundle.resolve("support/java"))
+        java.srcDirs(ledgerJavaBundle.resolve("java"), ledgerJavaBundle.resolve("support/jvm"), ledgerJavaBundle.resolve("support/java"))
     }
 }
 ```

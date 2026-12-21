@@ -403,7 +403,7 @@ class JavaProfile(KotlinProfile):
             return f"{self.binding(native_type)}.read({words}, {offset}, {exchange})"
 
         if native_type.temporal:
-            return f"polyglue.support.Values.decode{TEMPORAL_TYPES[native_type.temporal][1]}({word})"
+            return f"polyglue.support.TimeValues.decode{TEMPORAL_TYPES[native_type.temporal][1]}({word})"
 
         if native_type.uuid:
             return f"new java.util.UUID({word}, {words}[{offset} + 1])"
@@ -468,7 +468,7 @@ class JavaProfile(KotlinProfile):
 
         # A Java implementation's publisher feeds a new native stream, whose source ticket native code takes over.
         if native_type.stream_element is not None:
-            return f"polyglue.support.Values.writeReference(polyglue.support.StreamProducer.produce({value}, PolyGlueStreams::offer{self.stream_index(native_type)}), {words}, {offset});"
+            return f"polyglue.support.Values.writeReference(polyglue.support.StreamSubscriber.produce({value}, PolyGlueStreams::offer{self.stream_index(native_type)}), {words}, {offset});"
 
         # A lambda inside a value follows the exchange like an interface reference.
         if native_type.callback and native_type.lifetime == "stored":
@@ -487,7 +487,7 @@ class JavaProfile(KotlinProfile):
             return f"polyglue.support.Values.writeReference({self.binding(native_type)}.write({value}, {exchange}), {words}, {offset});"
 
         if native_type.temporal:
-            return f"{word} = polyglue.support.Values.encode{TEMPORAL_TYPES[native_type.temporal][1]}({value});"
+            return f"{word} = polyglue.support.TimeValues.encode{TEMPORAL_TYPES[native_type.temporal][1]}({value});"
 
         if native_type.uuid:
             return f"polyglue.support.Values.writeUuid({value}, {words}, {offset});"

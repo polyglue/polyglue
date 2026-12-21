@@ -12,10 +12,10 @@ import preferences.Selection
 import preferences.clear
 import preferences.get
 import preferences.set
-import polyglue.support.PolyGlueResult
+import polyglue.support.kotlin.PolyGlueResult
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 internal object OptionalChecks {
     fun verify() = runBlocking {

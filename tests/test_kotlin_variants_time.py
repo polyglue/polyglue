@@ -60,8 +60,8 @@ def test_kotlin_maps_dates_instants_and_durations_to_java_time(tmp_path):
     interface = (output / "kotlin/demo/Planner.kt").read_text(encoding="utf-8")
 
     assert "val `day`: java.time.LocalDate," in record
-    assert "polyglue.support.decodeTimestamp(words[offset + 1])" in record
-    assert "words[offset + 2] = polyglue.support.encodeDuration(value.`length`)" in record
+    assert "polyglue.support.kotlin.decodeTimestamp(words[offset + 1])" in record
+    assert "words[offset + 2] = polyglue.support.kotlin.encodeDuration(value.`length`)" in record
     assert "fun `shift`(`meeting`: Meeting, `by`: java.time.Duration): java.time.Instant?" in interface
     assert (output / "support/kotlin/PolyGlueTime.kt").is_file()
 

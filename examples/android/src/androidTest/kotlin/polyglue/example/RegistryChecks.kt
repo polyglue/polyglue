@@ -26,7 +26,7 @@ import services.observe
 import services.set
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
-import polyglue.support.ServiceRegistry
+import polyglue.support.kotlin.ServiceRegistry
 
 /** C++ sets a translator that Kotlin uses, and Kotlin sets a media player that C++ and Kotlin use and observe. The JNI global references the support holds return to their baseline after replacement, clear and observation close. */
 internal object RegistryChecks {

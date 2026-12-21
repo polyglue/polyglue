@@ -68,7 +68,8 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     names = ("Shade", "Access", "Inner", "Member", "PolyGlueCodecs", "Notifier", "NotifierBinding", "Ledger", "LedgerBinding", "Bank", "BankBinding", "Clock", "ClockBinding", "Checks", "ChecksBinding")
     assert {f"java/app/ledger/{name}.java" for name in names} <= set(paths)
     assert "ledger-java.cpp" in paths
-    assert (output / "support/java/polyglue/support/ServiceRegistry.java").is_file()
+    assert (output / "support/jvm/polyglue/support/ServiceRegistry.java").is_file()
+    assert (output / "support/java/polyglue/support/FutureConsumer.java").is_file()
     assert (output / "support/jni/owner.cpp").is_file()
     assert not (output / "support/kotlin").exists()
 
@@ -120,11 +121,11 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     assert "private static native int nativeBind" not in binding
 
     clock = (package / "ClockBinding.java").read_text(encoding="utf-8")
-    assert "return polyglue.support.AsyncProvider.dispatch(polyglueExecution, () -> polyglueProvider.later(by), polyglueValue -> {" in clock
+    assert "return polyglue.support.FutureProvider.dispatch(polyglueExecution, () -> polyglueProvider.later(by), polyglueValue -> {" in clock
     assert "private static native void nativeFinish(" in clock
 
     bank = (package / "BankBinding.java").read_text(encoding="utf-8")
-    assert "return polyglue.support.AsyncConsumer.start(storedContext, null, (polyglueResult, polyglueResultBytes) -> null," in bank
+    assert "return polyglue.support.FutureConsumer.start(storedContext, null, (polyglueResult, polyglueResultBytes) -> null," in bank
 
     glue = (output / "ledger-java.cpp").read_text(encoding="utf-8")
     assert "Java_app_ledger_ClockBinding_nativeBind" in glue
@@ -320,7 +321,7 @@ def test_java_generates_cancellation_tokens(tmp_path):
     triage = (output / "java/app/ledger/TriageBinding.java").read_text(encoding="utf-8")
 
     assert "polyglueExchange.held().add(cancellation);" in clinic and "polyglue.support.Values.writeReference(polyglue.support.Values.require(cancellation).borrow(), polyglueInput, 0);" in clinic
-    assert "return polyglue.support.AsyncConsumer.start(storedContext, cancellation, (polyglueResult" in clinic
+    assert "return polyglue.support.FutureConsumer.start(storedContext, cancellation, (polyglueResult" in clinic
     assert "final polyglue.support.CancellationToken cancellation = polyglue.support.CancellationToken.lease(polyglueInput, 0);" in triage
 
 
@@ -338,7 +339,7 @@ def test_java_generates_stream_publishers(tmp_path):
 
     implemented, _ = generate(tmp_path / "implemented", "record Walk { dog: string; } interface Breeder +java { litter(): Stream<Walk>; }")
     offers = (implemented / "java/app/ledger/PolyGlueStreams.java").read_text(encoding="utf-8")
-    assert "polyglue.support.StreamProducer.produce(polyglueValue, PolyGlueStreams::offer0), polyglueOutput, 0);" in (implemented / "java/app/ledger/BreederBinding.java").read_text(encoding="utf-8")
+    assert "polyglue.support.StreamSubscriber.produce(polyglueValue, PolyGlueStreams::offer0), polyglueOutput, 0);" in (implemented / "java/app/ledger/BreederBinding.java").read_text(encoding="utf-8")
     assert "static int offer0(long[] producer, Walk item) {" in offers and "private static native int nativeOffer0(long[] producer, long[] words, byte[][] bytes);" in offers
 
     later, _ = generate(tmp_path / "async", "interface Kennel +cpp { async later(): Stream<int32>; }")

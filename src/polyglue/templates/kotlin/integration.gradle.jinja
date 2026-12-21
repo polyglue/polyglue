@@ -1,7 +1,8 @@
-// Apply this file from a Gradle build with apply(from = ...). It adds the generated Kotlin sources of the {{ module }} module to the main source set, and the PolyGlue Kotlin support sources once per build.
+// Apply this file from a Gradle build with apply(from = ...). It adds the generated Kotlin sources of the {{ module }} module to the main source set, and once per build the PolyGlue JVM runtime, which is Java, and its Kotlin layer.
 def bundle = buildscript.sourceFile.parentFile
 def generated = [new File(bundle, "kotlin")]
-def support = [new File(bundle, "support/kotlin"), new File(bundle, "support/kotlin-async")]
+def support = [new File(bundle, "support/kotlin")]
+def runtime = [new File(bundle, "support/jvm")]
 def identity = "{{ identity }}"
 def extra = project.extensions.extraProperties
 
@@ -13,12 +14,17 @@ if (known != null && known != identity) {
 }
 
 def directories = known == null ? generated + support : generated
+def javaDirectories = known == null ? runtime : []
 extra.set("polyglueKotlinSupport", identity)
 
 def android = project.extensions.findByName("android")
 
 if (android != null) {
-    android.sourceSets.named("main") { it.kotlin.directories.addAll(directories*.absolutePath) }
+    android.sourceSets.named("main") {
+        it.kotlin.directories.addAll(directories*.absolutePath)
+        it.java.directories.addAll(javaDirectories*.absolutePath)
+    }
 } else {
     project.extensions.getByName("kotlin").sourceSets.named("main") { it.kotlin.srcDirs(directories) }
+    project.extensions.getByName("sourceSets").named("main") { it.java.srcDirs(javaDirectories) }
 }

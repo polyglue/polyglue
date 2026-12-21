@@ -30,9 +30,9 @@ internal fun polyglueWrite_{{ list.c_name }}(value: {{ profile.type(list) }}, fa
 {% endif %}
 internal fun polyglueRead_{{ list.c_name }}(value: kotlin.ByteArray?{% if handles %}, exchange: polyglue.support.PolyGlueExchange{% endif %}): {{ profile.type(list) }} {
     val reader = RecordListReader(value, {{ width }}, {{ slot_array }})
-    val items = java.util.ArrayList<{{ profile.type(element) }}>(reader.count)
+    val items = java.util.ArrayList<{{ profile.type(element) }}>(reader.count())
 
-    repeat(reader.count) {
+    repeat(reader.count()) {
 {% if words_used %}
         val words = reader.words()
 {% else %}
