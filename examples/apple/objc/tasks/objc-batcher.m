@@ -2,9 +2,9 @@
 
 @implementation ObjcBatcher
 
-- (void)batches:(int32_t)arg1 completion:(void (^)(PolyGlueObjcStream<NSNumber *> *_Nullable, NSError *_Nullable))completion {
+- (void)batches:(int32_t)count completion:(void (^)(PolyGlueObjcStream<NSNumber *> *_Nullable, NSError *_Nullable))completion {
     __block int64_t next = 1;
-    const int64_t last = arg1;
+    const int64_t last = count;
 
     // The stream arrives later on a global queue, and then counts the batches down to the last one.
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
@@ -17,15 +17,15 @@
 }
 
 // Calls the C++ step from a global queue. The step stays valid until this operation completes.
-- (void)knead:(int32_t)arg1 step:(TasksStep)arg2 completion:(void (^)(int32_t, NSError *_Nullable))completion {
+- (void)knead:(int32_t)count step:(TasksStep)step completion:(void (^)(int32_t, NSError *_Nullable))completion {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
       int32_t total = 0;
 
-      for (int32_t index = 1; index <= arg1; ++index) {
+      for (int32_t index = 1; index <= count; ++index) {
           int32_t value = 0;
           NSError *error = nil;
 
-          if (!arg2(index, &value, &error)) {
+          if (!step(index, &value, &error)) {
               completion(0, error);
               return;
           }
@@ -38,12 +38,12 @@
 }
 
 // Completes with an Objective-C step block that C++ owns.
-- (void)pacing:(int32_t)arg1 completion:(void (^)(TasksStep _Nullable, NSError *_Nullable))completion {
+- (void)pacing:(int32_t)factor completion:(void (^)(TasksStep _Nullable, NSError *_Nullable))completion {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
       completion(
           ^BOOL(int32_t index, int32_t *result, NSError **failure) {
             (void)failure;
-            *result = index * arg1;
+            *result = index * factor;
             return YES;
           },
           nil);
@@ -51,10 +51,10 @@
 }
 
 // The one-shot C++ transform works once until this operation completes, so the second call fails with InvalidState.
-- (void)nameLater:(TasksTransform)arg1 text:(NSString *)arg2 completion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
+- (void)nameLater:(TasksTransform)transform text:(NSString *)text completion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
       NSError *error = nil;
-      NSString *first = arg1(arg2, &error);
+      NSString *first = transform(text, &error);
 
       if (first == nil) {
           completion(nil, error);
@@ -62,24 +62,24 @@
       }
 
       NSError *second = nil;
-      NSString *again = arg1(arg2, &second);
+      NSString *again = transform(text, &second);
       completion(again == nil && second.code == PolyGlueStatusInvalidState ? first : @"unexpected status", nil);
     });
 }
 
-- (void)probe:(int32_t)arg1 step:(TasksStep _Nullable)arg2 completion:(void (^)(int32_t, NSError *_Nullable))completion {
-    if (arg2 == nil) {
+- (void)probe:(int32_t)count step:(TasksStep _Nullable)step completion:(void (^)(int32_t, NSError *_Nullable))completion {
+    if (step == nil) {
         completion(-1, nil);
         return;
     }
 
-    [self knead:arg1 step:arg2 completion:completion];
+    [self knead:count step:step completion:completion];
 }
 
-- (void)lineup:(NSArray<NSString *> *)arg1 completion:(void (^)(NSArray<TasksTransform> *_Nullable, NSError *_Nullable))completion {
+- (void)lineup:(NSArray<NSString *> *)prefixes completion:(void (^)(NSArray<TasksTransform> *_Nullable, NSError *_Nullable))completion {
     NSMutableArray<TasksTransform> *transforms = [NSMutableArray array];
 
-    for (NSString *prefix in arg1) {
+    for (NSString *prefix in prefixes) {
         [transforms addObject:^NSString *_Nullable(NSString *text, NSError **failure) {
           (void)failure;
           return [prefix stringByAppendingString:text];

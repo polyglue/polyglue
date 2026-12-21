@@ -2,13 +2,13 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (26 tasks) | DOING (10 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (4 tasks) | DONE (189 tasks, 30 days) |
+| TODO (25 tasks) | DOING (10 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (5 tasks) | DONE (189 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 | **[KB-485 · Record Android emulator and iOS simulator smoke tests](#kb-485)**<br>🟡 medium · `test` · 4/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 | — | — | **[KB-560 · Use the IDL parameter names in C and Swift signatures](#kb-560)**<br>🟠 high · `fix` · 5/10 | **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 |
 | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 | — | — | **[KB-561 · Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE](#kb-561)**<br>🟠 high · `fix` · 5/10 | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 | — | — | **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 | **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 | — | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 |
 | **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 |
 | **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 |
@@ -26,10 +26,10 @@
 | **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | **[KB-556 · Return owned error details from async calls](#kb-556)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-553 · Generate every IDL feature for C#](#kb-553)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 | — | — | — | — | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 |
-| **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 | — | — | — | — | **[KB-535 · Support Python 3.12 and newer for the generator and the generated Python bindings](#kb-535)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-534 · Remove C ABI names from all C++ code, generated glue and C++ snippets](#kb-534)**<br>🔴 critical · `refactor` · 7/10 |
-| **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-532 · Resume the work after the pause on 2026-12-01](#kb-532)**<br>🔴 critical · `chore` · 2/10 |
-| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | **[KB-530 · Reject a Dart native library built for another ABI in a negative test](#kb-530)**<br>🟡 medium · `test` · 2/10 |
+| **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 | — | — | — | — | **[KB-535 · Support Python 3.12 and newer for the generator and the generated Python bindings](#kb-535)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-534 · Remove C ABI names from all C++ code, generated glue and C++ snippets](#kb-534)**<br>🔴 critical · `refactor` · 7/10 |
+| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | **[KB-532 · Resume the work after the pause on 2026-12-01](#kb-532)**<br>🔴 critical · `chore` · 2/10 |
+| — | — | — | — | — | **[KB-530 · Reject a Dart native library built for another ABI in a negative test](#kb-530)**<br>🟡 medium · `test` · 2/10 |
 | — | — | — | — | — | **[KB-529 · Call interfaces directly in the Djinni style, with service slots as an optional feature](#kb-529)**<br>🔴 critical · `feature` · 9/10 |
 | — | — | — | — | — | **[KB-528 · Keep C ABI names out of every non-C public API](#kb-528)**<br>🟠 high · `refactor` · 7/10 |
 | — | — | — | — | — | **[KB-527 · Prove JNI global references return to baseline after service clear and observation close](#kb-527)**<br>🟡 medium · `test` · 4/10 |
@@ -6465,7 +6465,7 @@ Section 7.10 asks for a real same-name ESM class with runtime static members for
 ### KB-563
 
 - **Title:** Use the IDL parameter names in Objective-C declarations
-- **Status:** todo
+- **Status:** testing
 - **Type:** fix
 - **Priority:** medium
 - **Complexity:** 4
@@ -6474,11 +6474,20 @@ Section 7.10 asks for a real same-name ESM class with runtime static members for
 
 Generated Objective-C protocol and class methods and callback block types name their parameters `arg1`, `arg2` and so on, such as `- (nullable NSString *)label:(TasksIssue)arg1 error:...`, so Xcode Quick Help and the Objective-C guide show a generator name. Sections 7.8 and 7.10 ask for the IDL names, as C and Swift now use them since [KB-560](#kb-560). A name a generated method body already uses must keep compiling. Rough estimate.
 
+#### Progress
+
+Objective-C method declarations and callback block typedefs show the IDL parameter names, and a name the declaration already uses, `result`, `error` or `completion`, or a word Objective-C gives meaning takes a `Value` suffix. The generated definitions keep their private `argN` names, which Objective-C allows. The tasks and modules examples and the Objective-C guide implement the protocols with the IDL names. Hosted CI on the change is pending.
+
+#### Verification
+
+- Local: `make test` with exact coverage, `make lint` and `tools/check-docs.py`. `tests/test_parameter_names.py` covers the `Value` suffix next to the generated `error` parameter.
+- Local: the Objective-C linked modules and async, callbacks and streams workflow steps pass, including their imported Swift checks, and the renamed implementations compile with `-Wshadow-all` and no warning.
+
 #### Acceptance criteria
 
-- [ ] Objective-C methods and callback block types show the IDL parameter names.
-- [ ] A parameter named like a generated local, such as `error`, `result` or `value`, still compiles and runs.
-- [ ] The Objective-C guide and examples use the IDL names and pass.
+- [x] Objective-C methods and callback block types show the IDL parameter names.
+- [x] A parameter named like a generated local, such as `error`, `result` or `value`, still compiles and runs.
+- [x] The Objective-C guide and examples use the IDL names and pass.
 
 #### Attachments
 

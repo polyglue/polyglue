@@ -32,7 +32,7 @@ def test_objc_emits_importable_record_headers_and_uses_the_c_abi(tmp_path):
     assert "if (field2 == nil)" in implementation
     assert "polyglue::ObjcConversion<device_tools_item>::fromObjc(value.item)" in implementation
     interface = (objc / "objc/device-tools-reader.h").read_text(encoding="utf-8")
-    assert "- (nullable DeviceToolsBox *)load:(DeviceToolsBox *)arg1 error:" in interface
+    assert "- (nullable DeviceToolsBox *)load:(DeviceToolsBox *)input error:" in interface
     assert "- (BOOL)offsetWithResult:(int64_t *)result error:" in interface
     assert "NS_SWIFT_NAME(reset())" in interface
 
@@ -130,7 +130,7 @@ def test_objc_values_use_foundation_types_and_own_their_results(tmp_path):
     interface = (bundle / "objc/demo-reader.h").read_text(encoding="utf-8")
     assert "@property (nonatomic, readonly, copy) NSData *payload;" in model
     assert "@property (nonatomic, readonly, copy) NSString *text;" in model
-    assert "(nullable NSString *)label:(NSString *)arg1 error:" in interface
+    assert "(nullable NSString *)label:(NSString *)input error:" in interface
     assert "capture.capture(arg1)" in implementation
     assert "demo_packet_owned_clear" in implementation
     assert "polyglue_value_clear" in implementation
@@ -159,7 +159,7 @@ def test_objc_optionals_use_nullable_objects_and_distinct_status_outputs(tmp_pat
     assert (output / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
     objc = output / "objc"
     interface = (objc / "demo-store.h").read_text(encoding="utf-8")
-    assert "- (BOOL)echo:(NSString * _Nullable)arg1 result:(NSString * _Nullable * _Nonnull)result" in interface
+    assert "- (BOOL)echo:(NSString * _Nullable)text result:(NSString * _Nullable * _Nonnull)result" in interface
     assert "- (BOOL)readWithResult:(DemoOptions * _Nullable * _Nonnull)result" in interface
     record = (objc / "demo-options.h").read_text(encoding="utf-8")
     assert "@property (nonatomic, readonly, nullable, copy) NSData *payload;" in record
@@ -196,5 +196,5 @@ def test_objc_arrays_use_immutable_typed_owners_and_the_same_c_abi(tmp_path):
     assert "std::array<uint8_t, 0>{}.data(), 0" in record
     assert "std::array<float, 1>{-0x0.0p+0f}.data(), 1" in record
     interface = (objc / "demo-store.h").read_text(encoding="utf-8")
-    assert "- (nullable DemoUInt64Array *)wide:(DemoUInt64Array *)arg1" in interface
+    assert "- (nullable DemoUInt64Array *)wide:(DemoUInt64Array *)input" in interface
     assert "- (BOOL)readWithResult:(DemoFloat32Array * _Nullable * _Nonnull)result" in interface

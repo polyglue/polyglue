@@ -91,7 +91,7 @@ def test_objc_dates_timestamps_and_durations_cross_as_exact_support_classes(tmp_
 
     timeline = read(objc, "timeline-timeline.h")
     assert "#import <polyglue/objc-time.h>" in timeline
-    assert "- (nullable PolyGlueTimestamp *)shift:(PolyGlueTimestamp *)arg1 by:(PolyGlueDuration *)arg2 error:" in timeline
+    assert "- (nullable PolyGlueTimestamp *)shift:(PolyGlueTimestamp *)at by:(PolyGlueDuration *)by error:" in timeline
     implementation = read(objc, "timeline-timeline.mm")
     assert "if (arg1 == nil || arg2 == nil || false) {" in implementation
     assert "(arg1).microsecondsSinceEpoch, (arg2).nanoseconds" in implementation

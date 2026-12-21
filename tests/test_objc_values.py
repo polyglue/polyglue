@@ -68,7 +68,7 @@ def test_objc_results_are_tagged_classes_that_keep_business_failures_apart_from_
     assert "return shop_result_4_void_fault_success();" in conversions
     assert "capture.requireExactObject(value, [ShopBookFaultResult class]);" in conversions
     interface = read(objc, "shop-store.h")
-    assert "- (nullable ShopBookFaultResult *)find:(NSString *)arg1 error:" in interface
+    assert "- (nullable ShopBookFaultResult *)find:(NSString *)title error:" in interface
     assert '#import "shop-result-4-book-fault.h"' in interface
 
 
@@ -76,9 +76,9 @@ def test_objc_lists_of_records_references_and_enums_validate_every_element(tmp_p
     objc = generate(tmp_path, SOURCE)
 
     interface = read(objc, "shop-store.h")
-    assert "- (nullable NSArray<id<ShopReader>> *)readers:(NSArray<id<ShopReader>> *)arg1 error:" in interface
-    assert "- (nullable NSArray<id> *)groups:(NSArray<NSArray<ShopBook *> *> *)arg1 error:" in interface
-    assert "- (nullable NSArray<NSNumber *> *)shelves:(NSArray<NSNumber *> *)arg1 error:" in interface
+    assert "- (nullable NSArray<id<ShopReader>> *)readers:(NSArray<id<ShopReader>> *)values error:" in interface
+    assert "- (nullable NSArray<id> *)groups:(NSArray<NSArray<ShopBook *> *> *)values error:" in interface
+    assert "- (nullable NSArray<NSNumber *> *)shelves:(NSArray<NSNumber *> *)values error:" in interface
     box = read(objc, "shop-box.h")
     assert "@property (nonatomic, readonly, copy) NSArray<ShopBook *> *books;" in box
     assert "@class ShopBook;" in box

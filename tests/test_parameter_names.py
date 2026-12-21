@@ -8,6 +8,7 @@ callback Visit(owner: int32, done: int32): bool;
 interface Counter +cpp {
     tally(status: int32, statusValue: int32, result: int32): int32;
     locate(row: int32, column: int32): int32;
+    note(error: string, errorValue: string): void;
     static async mark(free: bool, operation: string): int32;
 }
 """
@@ -38,3 +39,14 @@ def test_swift_parameters_show_idl_names_behind_their_labels(tmp_path):
     assert "    public func locate(_ row: Swift.Int32, column: Swift.Int32) throws -> Swift.Int32 {\n        let polyglueArg1 = row\n        let polyglueArg2 = column\n\n" in source
     assert "    public static func mark(_ free: Swift.Bool, operation: Swift.String) async throws -> Swift.Int32 {" in source
     assert "static func call(_ owner: polyglue_token, _ ownerValue: Swift.Int32, done: Swift.Int32) throws -> Swift.Bool {" in source
+
+
+# An Objective-C declaration shows the IDL names, and a name the method already gives its own parameter, such as error, takes a Value suffix until it is unique.
+def test_objc_declarations_use_idl_parameter_names_and_rename_only_collisions(tmp_path):
+    bundle = generate(tmp_path, "objc")
+    counter = (bundle / "objc/demo-counter.h").read_text(encoding="utf-8")
+    visit = (bundle / "objc/demo-visit.h").read_text(encoding="utf-8")
+
+    assert "- (BOOL)note:(NSString *)errorValue errorValue:(NSString *)errorValueValue error:(NSError * _Nullable * _Nullable)error" in counter
+    assert "- (BOOL)tally:(int32_t)status statusValue:(int32_t)statusValue result:(int32_t)resultValue result:(int32_t *)result error:" in counter
+    assert "typedef BOOL (^DemoVisit)(int32_t owner, int32_t done, BOOL * result, NSError * _Nullable * _Nullable error)" in visit

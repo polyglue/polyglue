@@ -52,7 +52,7 @@ def test_objc_weak_results_name_their_interface(tmp_path):
     header = (tmp_path / "out/objc/hub-hub.h").read_text(encoding="utf-8")
     conversions = (tmp_path / "out/objc/records-private.h").read_text(encoding="utf-8")
 
-    assert "- (nullable HubListenerWeakStringResult *)find:(NSArray<PolyGlueObjcWeakRef<HubListener *> *> *)arg1" in header
+    assert "- (nullable HubListenerWeakStringResult *)find:(NSArray<PolyGlueObjcWeakRef<HubListener *> *> *)listeners" in header
     assert "- (nullable HubSpeakerWeakStringResult *)pick" in header
     assert "capture.requireObject(value, [PolyGlueObjcWeakRef class]);" in conversions
     assert "#import <polyglue/objc-weak-ref.h>" in (tmp_path / "out/objc/hub-result-13-weak-listener-string.h").read_text(encoding="utf-8")
@@ -66,7 +66,7 @@ def test_objc_weak_references_borrow_retain_and_adopt_weak_tickets(tmp_path):
     implementation = (tmp_path / "out/objc/hub-hub.mm").read_text(encoding="utf-8")
 
     assert "#import <polyglue/objc-weak-ref.h>" in header
-    assert "- (BOOL)keep:(PolyGlueObjcWeakRef<HubListener *> *)arg1" in header
+    assert "- (BOOL)keep:(PolyGlueObjcWeakRef<HubListener *> *)listener" in header
     assert "polyglue::ObjcWeak::adopt(result, polyglue::ObjcWeak::opener<hub_listener_table>())" in implementation
     assert "polyglue::ObjcWeak::retain(arg1, polyglue::ObjcWeak::opener<hub_listener_table>())" in implementation
 

@@ -31,7 +31,7 @@ def test_sets_and_maps_become_foundation_collections_with_checked_keys(tmp_path)
     assert "@property (nonatomic, readonly, copy) NSSet<NSString *> *tags;" in account
     assert "@property (nonatomic, readonly, copy) NSDictionary<NSNumber *, NSNumber *> *limits;" in account
     assert "@property (nonatomic, readonly, nullable, copy) NSDictionary<NSString *, id> *notes;" in account
-    assert "- (nullable NSDictionary<NSNumber *, NSSet<NSString *> *> *)groups:(NSDictionary<NSNumber *, NSSet<NSString *> *> *)arg1" in ledger
+    assert "- (nullable NSDictionary<NSNumber *, NSSet<NSString *> *> *)groups:(NSDictionary<NSNumber *, NSSet<NSString *> *> *)values" in ledger
     assert "- (nullable DemoUInt64SetStringInt64MapResult *)first:" in ledger
     assert "capture.captureNominal<demo_tier>(value, polyglue_private_valid_demo_tier)" in private
     assert "(polyglue_private_valid_demo_tier(value.items[index]) ? @(value.items[index]) : throw RuntimeError(Status::InvalidDescriptor))" in private
@@ -55,8 +55,8 @@ def test_objc_names_rename_methods_and_keep_the_c_contract(tmp_path):
     finder = (objc / "demo-finder.h").read_text(encoding="utf-8")
     native = (objc.parent / "demo.h").read_text(encoding="utf-8")
 
-    assert "- (nullable NSString *)findByNumber:(int64_t)arg1 error:" in finder
-    assert "- (BOOL)findByName:(NSString *)arg1 result:(int64_t *)result error:" in finder
+    assert "- (nullable NSString *)findByNumber:(int64_t)number error:" in finder
+    assert "- (BOOL)findByName:(NSString *)name result:(int64_t *)result error:" in finder
     assert "- (BOOL)resetWithError:" in finder
     assert "demo_finder_find_int64(" in native
     assert "demo_finder_find_string(" in native

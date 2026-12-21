@@ -116,8 +116,8 @@ def test_objc_call_only_interfaces_are_classes_with_static_operations(tmp_path):
     private = (objc / "interfaces-private.h").read_text(encoding="utf-8")
 
     assert "@interface GreetingsGreeter : NSObject" in greeter and "@protocol GreetingsGreeter " not in greeter
-    assert "+ (nullable GreetingsGreeter *)create:(NSString *)arg1 error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(create(_:));" in greeter
-    assert "- (BOOL)announce:(id<GreetingsListener>)arg1 name:(NSString *)arg2 result:(int32_t *)result" in greeter
+    assert "+ (nullable GreetingsGreeter *)create:(NSString *)prefix error:(NSError * _Nullable * _Nullable)error NS_SWIFT_NAME(create(_:));" in greeter
+    assert "- (BOOL)announce:(id<GreetingsListener>)listener name:(NSString *)name result:(int32_t *)result" in greeter
     assert "+ (BOOL)set:" not in greeter and "+ (nullable GreetingsGreeter *)getWithError:" in greeter
     assert "const auto invoked = greetings_greeter_create(capture.capture(arg1), &result, &details);" in greeter_source
     assert "ObjcInterface<greetings_greeter_table>::adopt(result)" in greeter_source

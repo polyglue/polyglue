@@ -75,7 +75,7 @@ def test_generic_instances_become_classes_named_after_their_c_names(tmp_path):
     directory = read(objc, "demo-directory.h")
 
     assert "- (nullable DemoPageUser *)usersWithError:" in directory
-    assert "- (nullable DemoPagePageInt32 *)pair:(DemoPairUserInt32 *)arg1 error:" in directory
+    assert "- (nullable DemoPagePageInt32 *)pair:(DemoPairUserInt32 *)left error:" in directory
     assert "@interface DemoPageUser : NSObject" in read(objc, "demo-page-user.h")
 
 
@@ -87,8 +87,8 @@ def test_cancellation_tokens_and_the_cancellable_start_use_the_support_classes(t
     watcher_source = read(objc, "demo-watcher.mm")
 
     assert "#import <polyglue/objc-cancellation.h>" in downloader
-    assert "- (BOOL)probe:(int32_t)arg1 cancellation:(PolyGlueObjcCancellationToken *)arg2 result:(int32_t *)result error:" in downloader
-    assert "- (PolyGlueObjcAsyncCall *)startDownload:(int32_t)arg1 cancellation:(PolyGlueObjcCancellationToken *)arg2 completion:(NS_SWIFT_SENDABLE void (^)(int32_t result, NSError * _Nullable error))completion NS_SWIFT_NAME(startDownload(_:cancellation:completion:));" in downloader
+    assert "- (BOOL)probe:(int32_t)size cancellation:(PolyGlueObjcCancellationToken *)cancellation result:(int32_t *)result error:" in downloader
+    assert "- (PolyGlueObjcAsyncCall *)startDownload:(int32_t)size cancellation:(PolyGlueObjcCancellationToken *)cancellation completion:(NS_SWIFT_SENDABLE void (^)(int32_t result, NSError * _Nullable error))completion NS_SWIFT_NAME(startDownload(_:cancellation:completion:));" in downloader
     assert "- (PolyGlueObjcAsyncCall *)startHoldWithCompletion:(NS_SWIFT_SENDABLE void (^)(int32_t result, NSError * _Nullable error))completion NS_SWIFT_NAME(startHold(completion:));" in downloader
     assert "#import <polyglue/objc-cancellation-private.h>" in downloader_source
     assert "[arg2 token]" in downloader_source

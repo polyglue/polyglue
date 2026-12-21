@@ -45,8 +45,8 @@ def test_objc_views_pass_the_bytes_of_ns_data_and_a_data_ref_is_an_owner_object(
     record = (objc / "shop-frame.mm").read_text(encoding="utf-8")
 
     assert "#import <polyglue/objc-data.h>" in header
-    assert "- (nullable PolyGlueObjcData *)process:(int32_t)arg1 data:(NSData *)arg2 error:" in header
-    assert "- (BOOL)processInPlace:(NSMutableData *)arg1 error:" in header
+    assert "- (nullable PolyGlueObjcData *)process:(int32_t)width data:(NSData *)data error:" in header
+    assert "- (BOOL)processInPlace:(NSMutableData *)data error:" in header
     assert "::polyglue::abi::BytesView{static_cast<const uint8_t *>((arg2).bytes), (arg2).length}" in source
     assert "::polyglue::abi::MutableBytesView{static_cast<uint8_t *>((arg1).mutableBytes), (arg1).length}" in source
     assert "polyglue::ObjcData::adopt(result)" in source

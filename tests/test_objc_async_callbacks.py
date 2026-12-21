@@ -36,7 +36,7 @@ def test_async_operations_take_completion_blocks_that_swift_imports_as_async(tmp
     tasks_source = (objc / "demo-tasks.mm").read_text(encoding="utf-8")
     worker = (objc / "demo-worker.mm").read_text(encoding="utf-8")
 
-    assert "- (void)count:(DemoJob *)arg1 completion:(NS_SWIFT_SENDABLE void (^)(int32_t result, NSError * _Nullable error))completion NS_SWIFT_NAME(count(_:completion:)) NS_SWIFT_ASYNC_NAME(count(_:));" in tasks
+    assert "- (void)count:(DemoJob *)job completion:(NS_SWIFT_SENDABLE void (^)(int32_t result, NSError * _Nullable error))completion NS_SWIFT_NAME(count(_:completion:)) NS_SWIFT_ASYNC_NAME(count(_:));" in tasks
     assert "- (void)resetWithCompletion:(NS_SWIFT_SENDABLE void (^)(NSError * _Nullable error))completion NS_SWIFT_NAME(reset(completion:)) NS_SWIFT_ASYNC_NAME(reset());" in tasks
     assert "void (^)(NSString * _Nullable_result result, NSError * _Nullable error)" in tasks
     assert "void (^)(DemoHandle * _Nullable result, NSError * _Nullable error)" in tasks
@@ -64,8 +64,8 @@ def test_callbacks_are_block_types_lent_and_wrapped_by_lifetime(tmp_path):
     progress_source = (objc / "demo-progress.mm").read_text(encoding="utf-8")
     private = (objc / "records-private.h").read_text(encoding="utf-8")
 
-    assert "typedef BOOL (^DemoProgress)(int32_t arg1, int32_t arg2, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(Progress);" in progress
-    assert "typedef NSString * _Nullable (^DemoTransform)(NSString * arg1, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(Transform);" in transform
+    assert "typedef BOOL (^DemoProgress)(int32_t done, int32_t total, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(Progress);" in progress
+    assert "typedef NSString * _Nullable (^DemoTransform)(NSString * text, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(Transform);" in transform
     assert "typedef BOOL (^DemoCount)(int32_t * result, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(Count);" in count
     assert "typedef BOOL (^DemoPick)(NSNumber * _Nullable * _Nonnull result, NSError * _Nullable * _Nullable error) NS_SWIFT_NAME(Pick);" in pick
     assert "polyglue::ObjcCallback<demo_progress_table>::lend(arg1, error);" in tasks

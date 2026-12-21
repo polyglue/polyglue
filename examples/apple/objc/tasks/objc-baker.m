@@ -2,27 +2,27 @@
 
 @implementation ObjcBaker
 
-- (void)bake:(TasksOrder *)arg1 completion:(void (^)(int32_t, NSError *_Nullable))completion {
-    const int32_t doubled = arg1.size * 2;
+- (void)bake:(TasksOrder *)order completion:(void (^)(int32_t, NSError *_Nullable))completion {
+    const int32_t doubled = order.size * 2;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
         completion(doubled, nil);
     });
 }
 
-- (void)label:(TasksOrder *)arg1 completion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
-    completion([@"label " stringByAppendingString:arg1.name], nil);
+- (void)label:(TasksOrder *)order completion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
+    completion([@"label " stringByAppendingString:order.name], nil);
 }
 
-- (void)maybe:(NSString *)arg1 completion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
-    if ([arg1 isEqualToString:@"drop"]) {
+- (void)maybe:(NSString *)name completion:(void (^)(NSString *_Nullable, NSError *_Nullable))completion {
+    if ([name isEqualToString:@"drop"]) {
         return;
     }
 
-    completion([arg1 isEqualToString:@"none"] ? nil : [arg1 stringByAppendingString:@"?"], nil);
+    completion([name isEqualToString:@"none"] ? nil : [name stringByAppendingString:@"?"], nil);
 }
 
-- (void)ready:(BOOL)arg1 completion:(void (^)(BOOL, NSError *_Nullable))completion {
-    completion(!arg1, nil);
+- (void)ready:(BOOL)on completion:(void (^)(BOOL, NSError *_Nullable))completion {
+    completion(!on, nil);
 }
 
 - (void)resetWithCompletion:(void (^)(NSError *_Nullable))completion {

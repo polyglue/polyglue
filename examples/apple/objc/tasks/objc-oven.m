@@ -10,9 +10,9 @@
     return atomic_load(&storedAsked);
 }
 
-- (nullable PolyGlueObjcStream<NSNumber *> *)rolls:(int32_t)arg1 error:(NSError *_Nullable *_Nullable)error {
+- (nullable PolyGlueObjcStream<NSNumber *> *)rolls:(int32_t)count error:(NSError *_Nullable *_Nullable)error {
     __block int64_t next = 1;
-    const int64_t last = arg1;
+    const int64_t last = count;
 
     return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(NSNumber *_Nullable, NSError *_Nullable)) {
       // Each roll is delivered later on a global queue, as real work would be.

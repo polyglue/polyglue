@@ -58,20 +58,20 @@ NS_SWIFT_NAME({{ profile.swift_type(interface.cpp_name, interface.identity.split
 {% endif %}
 {% for operation in interface.statics %}
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name) }}{% if operation.async_prefix %}
-{{ async_method(operation, profile, "+") }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}{{ async_swift_names(operation) }};
+{{ async_method(operation, profile, "+", true) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}{{ async_swift_names(operation) }};
 /// Starts the same operation and returns the call, which can cancel it. The completion still runs exactly once.
-{{ start_method(operation, profile, "+") }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}{{ start_swift_name(operation) }};
+{{ start_method(operation, profile, "+", true) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}{{ start_swift_name(operation) }};
 {% else %}
-{{ method(operation, profile, "+") }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}NS_SWIFT_NAME({{ swift_name(operation, profile) }});
+{{ method(operation, profile, "+", true) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}NS_SWIFT_NAME({{ swift_name(operation, profile) }});
 {% endif %}
 {% endfor %}
 {% for operation in interface.operations %}
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name) }}{% if operation.async_prefix %}
-{{ async_method(operation, profile) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}{{ async_swift_names(operation) }};
+{{ async_method(operation, profile, "-", true) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}{{ async_swift_names(operation) }};
 /// Starts the same operation and returns the call, which can cancel it. The completion still runs exactly once.
-{{ start_method(operation, profile) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}{{ start_swift_name(operation) }};
+{{ start_method(operation, profile, "-", true) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}{{ start_swift_name(operation) }};
 {% else %}
-{{ method(operation, profile) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}NS_SWIFT_NAME({{ swift_name(operation, profile) }});
+{{ method(operation, profile, "-", true) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}NS_SWIFT_NAME({{ swift_name(operation, profile) }});
 {% endif %}
 {% endfor %}
 @end
@@ -80,9 +80,9 @@ NS_SWIFT_NAME({{ profile.swift_type(interface.cpp_name, interface.identity.split
 @protocol {{ profile.prefix }}{{ interface.cpp_name }} <{{ profile.interface_name(parent) ~ ", PolyGlueObjcInherited" if parent else "NSObject" }}>
 {% for operation in interface.operations %}
 {{ notes.doc(interface.c_name ~ "." ~ operation.c_name) }}{% if operation.async_prefix %}
-{{ async_method(operation, profile) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}{{ async_swift_names(operation) }};
+{{ async_method(operation, profile, "-", true) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}{{ async_swift_names(operation) }};
 {% else %}
-{{ method(operation, profile) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}NS_SWIFT_NAME({{ swift_name(operation, profile) }});
+{{ method(operation, profile, "-", true) }} {{ notes.attribute(interface.c_name ~ "." ~ operation.c_name) }}NS_SWIFT_NAME({{ swift_name(operation, profile) }});
 {% endif %}
 {% endfor %}
 @end
