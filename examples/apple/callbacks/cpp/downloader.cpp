@@ -203,6 +203,16 @@ app::callbacks::Watch CppDownloader::watch(app::callbacks::Watch watch) {
     return watch;
 }
 
+polyglue::Result<polyglue::WeakRef<app::callbacks::Receipt>, std::string> CppDownloader::occupant(std::map<std::string, polyglue::WeakRef<app::callbacks::Receipt>> named, std::string name) {
+    const auto found = named.find(name);
+
+    if (found == named.end() || !found->second.lock()) {
+        return polyglue::Result<polyglue::WeakRef<app::callbacks::Receipt>, std::string>::failure(name + " is empty");
+    }
+
+    return polyglue::Result<polyglue::WeakRef<app::callbacks::Receipt>, std::string>::success(found->second);
+}
+
 }  // namespace app::callbacks::example
 
 std::shared_ptr<app::callbacks::Downloader> app::callbacks::Downloader::create() {

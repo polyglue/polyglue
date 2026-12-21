@@ -44,6 +44,7 @@ class CppDownloader final : public app::callbacks::Downloader {
     int64_t recall() override;
     polyglue::WeakRef<app::callbacks::Receipt> remembered() override;
     app::callbacks::Watch watch(app::callbacks::Watch watch) override;
+    polyglue::Result<polyglue::WeakRef<app::callbacks::Receipt>, std::string> occupant(std::map<std::string, polyglue::WeakRef<app::callbacks::Receipt>> named, std::string name) override;
 
    private:
     app::callbacks::Progress kept;

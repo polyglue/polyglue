@@ -1046,7 +1046,7 @@ These snippets come from [examples/apple/timeline](../../examples/apple/timeline
 
 ### 🪶 Weak References
 
-`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `nil` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field or an optional value of a synchronous operation. This code comes from [examples/apple/callbacks](../../examples/apple/callbacks).
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `nil` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field, an optional value, a list element, a map value or a `Result` value of a synchronous operation. This code comes from [examples/apple/callbacks](../../examples/apple/callbacks).
 
 📄 **IDL · Remember a Receipt Weakly**
 
@@ -1099,7 +1099,46 @@ func weigh(receipt: PolyGlueWeakRef<Receipt>) throws -> Int64 {
 }
 ```
 
-You can weaken a reference that another language implements, such as the receipt C++ returned. A weak reference can also name an interface of a module you import, because the module that declares an interface generates its weak functions. Lists, sets, maps, results and streams of weak references and async operations are not available yet.
+You can weaken a reference that another language implements, such as the receipt C++ returned. A weak reference can also name an interface of a module you import, because the module that declares an interface generates its weak functions.
+
+Lists, dictionaries and results hold weak references too, and each one stays weak.
+
+📄 **IDL · Line Up Receipts Weakly**
+
+```idl
+interface Uploader +swift {
+    line(receipts: list<WeakRef<Receipt>>): list<WeakRef<Receipt>>;
+    first(receipts: list<WeakRef<Receipt>>): Result<WeakRef<Receipt>, string>;
+}
+
+interface Downloader +cpp {
+    occupant(named: map<string, WeakRef<Receipt>>, name: string): Result<WeakRef<Receipt>, string>;
+}
+```
+
+🍎 **Swift · Find the Receipt of a Name**
+
+```swift
+let occupant = try downloader.occupant(named: ["attic": weak], name: "attic")
+
+if case .success(let found) = occupant {
+    let total = try found.lock()?.total()
+}
+```
+
+🍎 **Swift · Receive and Return Lists and Results of Weak Receipts**
+
+```swift
+func line(receipts: [PolyGlueWeakRef<Receipt>]) throws -> [PolyGlueWeakRef<Receipt>] {
+    receipts.reversed()
+}
+
+func first(receipts: [PolyGlueWeakRef<Receipt>]) throws -> PolyGlueResult<PolyGlueWeakRef<Receipt>, String> {
+    receipts.first.map { .success($0) } ?? .failure("nobody")
+}
+```
+
+Streams of weak references and weak references in async operations are not available yet.
 
 ### 🧬 Inheritance
 

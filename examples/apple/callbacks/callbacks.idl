@@ -102,6 +102,8 @@ interface Downloader +cpp {
     remembered(): WeakRef<Receipt>;
     /// Marks the watch name and returns the watch with the same weak references.
     watch(watch: Watch): Watch;
+    /// Answers with the receipt of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Receipt>>, name: string): Result<WeakRef<Receipt>, string>;
 }
 
 /// Counts on a C++ worker thread and reports each step to a Swift closure until the count completes.
@@ -126,6 +128,12 @@ interface Uploader +swift {
     weigh(receipt: WeakRef<Receipt>): int64;
     /// Returns the watch it receives, with the same weak references.
     rewatch(watch: Watch): Watch;
+    /// Answers with the receipts in reverse order.
+    line(receipts: list<WeakRef<Receipt>>): list<WeakRef<Receipt>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Receipt>>): map<string, WeakRef<Receipt>>;
+    /// Answers with the first receipt, or a failure when there is none.
+    first(receipts: list<WeakRef<Receipt>>): Result<WeakRef<Receipt>, string>;
     send(size: int64, progress: Progress): int64;
     keep(@ownership("retained") progress: Progress): void;
     fire(done: int64): bool;
@@ -177,4 +185,6 @@ private interface Checker +cpp {
     static weigh(uploader: Uploader, receipt: WeakRef<Receipt>): int64;
     /// Passes a watch from Swift through C++ to the Swift uploader and back.
     static rewatch(uploader: Uploader, watch: Watch): Watch;
+    /// Hands weak receipts to the Swift uploader in a list, a map and a result, and returns the receipts C++ still reaches in that order.
+    static roster(uploader: Uploader, receipts: list<WeakRef<Receipt>>, named: map<string, WeakRef<Receipt>>): list<WeakRef<Receipt>>;
 }

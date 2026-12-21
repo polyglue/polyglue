@@ -12,6 +12,18 @@ final class SwiftUploader: Uploader, Sendable {
         watch
     }
 
+    func line(receipts: [PolyGlueWeakRef<Receipt>]) throws -> [PolyGlueWeakRef<Receipt>] {
+        receipts.reversed()
+    }
+
+    func rooms(rooms: [PolyGlueTextKey: PolyGlueWeakRef<Receipt>]) throws -> [PolyGlueTextKey: PolyGlueWeakRef<Receipt>] {
+        rooms.filter { "aeiou".contains($0.key.text.prefix(1)) }
+    }
+
+    func first(receipts: [PolyGlueWeakRef<Receipt>]) throws -> PolyGlueResult<PolyGlueWeakRef<Receipt>, String> {
+        receipts.first.map { .success($0) } ?? .failure("nobody")
+    }
+
     private let kept = Mutex<(@Sendable (Int64, Int64) throws -> Bool)?>(nil)
     // The parcel the last wrap call kept, whose C++ label works after that call.
     private let wrapped = Mutex<Parcel?>(nil)
@@ -182,7 +194,7 @@ final class SwiftUploader: Uploader, Sendable {
 @main
 struct CallbacksCheck {
     // Issues a receipt and hands C++ weak references to it. The receipt lives only in this function, so every weak reference is empty after it returns.
-    static func lend(_ downloader: Downloader, _ uploader: SwiftUploader) throws -> (PolyGlueWeakRef<Receipt>, [Watch], PolyGlueWeakRef<Receipt>) {
+    static func lend(_ downloader: Downloader, _ uploader: SwiftUploader) throws -> (PolyGlueWeakRef<Receipt>, [Watch], [PolyGlueWeakRef<Receipt>]) {
         let receipt = try downloader.issue(total: 7)
         let weak = try PolyGlueWeakRef(receipt)
         try downloader.remember(receipt: weak)
@@ -191,14 +203,24 @@ struct CallbacksCheck {
         expect(try downloader.recall() == 7 && weak.lock()?.total() == 7, "C++ locks a weak reference Swift passed while the receipt lives")
         expect(try watch.name == "door!" && watch.target.lock()?.total() == 7 && watch.backup?.lock()?.total() == 7, "A record carries weak references to C++ and back")
         expect(try Checker.weigh(uploader: uploader, receipt: weak) == 7 && rewatched.name == "gate" && rewatched.target.lock()?.total() == 7 && rewatched.backup == nil, "A Swift implementation receives and returns weak references C++ passes")
-        return (weak, [watch, rewatched], try downloader.remembered())
+        let other = try downloader.issue(total: 9)
+        let backup = try PolyGlueWeakRef(other)
+        let roster = try Checker.roster(uploader: uploader, receipts: [weak, backup], named: ["attic": weak, "barn": backup, "oak": backup])
+        expect(try roster.map { try $0.lock()?.total() ?? -1 } == [7, 9, 7, 7, 9], "Lists, maps and results of weak references cross both ways")
+        let occupant = try downloader.occupant(named: ["attic": weak], name: "attic")
+        let found: PolyGlueWeakRef<Receipt>? = if case .success(let value) = occupant { value } else { nil }
+        expect(try found?.lock()?.total() == 7, "A result holds a weak reference")
+        let missing = try downloader.occupant(named: ["attic": weak], name: "cellar")
+        let empty: String? = if case .failure(let error) = missing { error } else { nil }
+        expect(empty == "cellar is empty", "A result fails without a weak reference")
+        return (weak, [watch, rewatched], [try downloader.remembered()] + (found.map { [$0] } ?? []) + roster)
     }
 
     static func weakReferences(_ downloader: Downloader) throws {
         let uploader = SwiftUploader()
         let (weak, watches, remembered) = try lend(downloader, uploader)
         expect(try downloader.recall() == -1 && Checker.weigh(uploader: uploader, receipt: weak) == -1, "C++ and Swift never keep a receipt alive through a weak reference")
-        expect(try weak.lock() == nil && remembered.lock() == nil && watches.allSatisfy { try $0.target.lock() == nil && $0.backup?.lock() == nil }, "Swift weak references never keep a receipt alive")
+        expect(try weak.lock() == nil && remembered.allSatisfy { try $0.lock() == nil } && watches.allSatisfy { try $0.target.lock() == nil && $0.backup?.lock() == nil }, "Swift weak references never keep a receipt alive")
     }
 
     static func expect(_ condition: Bool, _ message: String) {

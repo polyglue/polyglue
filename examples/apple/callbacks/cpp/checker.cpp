@@ -1,9 +1,11 @@
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "callbacks.hpp"
 #include "cpp-receipt.hpp"
@@ -150,4 +152,30 @@ int64_t app::callbacks::Checker::weigh(std::shared_ptr<app::callbacks::Uploader>
 
 app::callbacks::Watch app::callbacks::Checker::rewatch(std::shared_ptr<app::callbacks::Uploader> uploader, app::callbacks::Watch watch) {
     return uploader->rewatch(std::move(watch));
+}
+
+// The Swift uploader reverses the line, keeps the rooms that start with a vowel and names the first receipt, and C++ answers with the ones it still reaches.
+std::vector<polyglue::WeakRef<app::callbacks::Receipt>> app::callbacks::Checker::roster(std::shared_ptr<app::callbacks::Uploader> uploader, std::vector<polyglue::WeakRef<app::callbacks::Receipt>> receipts, std::map<std::string, polyglue::WeakRef<app::callbacks::Receipt>> named) {
+    auto lined = uploader->line(receipts);
+    const auto kept = uploader->rooms(std::move(named));
+    const auto first = uploader->first(std::move(receipts));
+    std::vector<polyglue::WeakRef<app::callbacks::Receipt>> reached;
+
+    if (first.isSuccess() && first.value().lock()) {
+        reached.push_back(first.value());
+    }
+
+    for (auto& receipt : lined) {
+        if (receipt.lock()) {
+            reached.push_back(std::move(receipt));
+        }
+    }
+
+    for (const auto& [name, receipt] : kept) {
+        if (receipt.lock()) {
+            reached.push_back(receipt);
+        }
+    }
+
+    return reached;
 }
