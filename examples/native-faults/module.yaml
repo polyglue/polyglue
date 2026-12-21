@@ -1,3 +1,6 @@
 module:
   name: vault
 sources: [vault.idl]
+targets:
+  java:
+    package: sample.vault
