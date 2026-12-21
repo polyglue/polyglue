@@ -1164,6 +1164,6 @@ A failed call throws `PolyGlueRuntimeError`, whose `getStatus()` returns a `Poly
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- `WeakRef` inside a stream, and in async operations.
+- `WeakRef` inside a stream, in async operations, and inside a collection or result that a record field holds.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

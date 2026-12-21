@@ -213,6 +213,18 @@ final class DartSpotter implements Spotter {
 
   @override
   Sighting redirect(PolyGlueWeakRef<Journal> journal, Sighting sighting) => Sighting('${sighting.name} redirected', journal, backup: sighting.target);
+
+  @override
+  List<PolyGlueWeakRef<Journal>> line(List<PolyGlueWeakRef<Journal>> journals) => journals.reversed.toList();
+
+  @override
+  Map<String, PolyGlueWeakRef<Journal>> rooms(Map<String, PolyGlueWeakRef<Journal>> rooms) => {
+    for (final room in rooms.entries)
+      if ('aeiou'.contains(room.key[0])) room.key: room.value,
+  };
+
+  @override
+  Result<PolyGlueWeakRef<Journal>, String> first(List<PolyGlueWeakRef<Journal>> journals) => journals.isEmpty ? Result.failure('nobody') : Result.success(journals.first);
 }
 
 // Locks a weak journal and reads its owner, which tells the journals apart, releasing the strong reference at once so the check never keeps the journal alive.
@@ -249,8 +261,17 @@ void verifyWeakReferences() {
   final relayedBackup = relayed.backup;
   check(relayed.name == 'hall redirected' && ownerOf(relayed.target) == 'Bo' && relayedBackup != null && ownerOf(relayedBackup) == 'Ana', 'A Dart implementation receives and returns weak references inside values');
 
+  // A list, a map and a result of weak references cross into C++ and into the Dart spotter, and every copy stays weak.
+  final roster = keeper.roster(spotter, [weak, backup], {'attic': weak, 'barn': backup, 'oak': backup});
+  check(roster.map(ownerOf).join(' ') == 'Ana Bo Ana Ana Bo', 'Lists, maps and results of weak references cross both ways');
+  final occupant = keeper.occupant({'attic': weak}, 'attic');
+  check(occupant.isSuccess && ownerOf(occupant.value) == 'Ana', 'A result holds a weak reference');
+  check(keeper.occupant({'attic': weak}, 'cellar') == Result<PolyGlueWeakRef<Journal>, String>.failure('cellar is empty'), 'A result fails without a weak reference');
+
   other.release();
+  check(keeper.roster(spotter, [weak, backup], {}).map(ownerOf).join(' ') == 'Ana Ana', 'A released journal drops out of the roster');
   room.release();
+  check(roster.every((journal) => ownerOf(journal) == 'gone') && ownerOf(occupant.value) == 'gone', 'Weak references in lists and results lock to null once the last owner is released');
   check(ownerOf(weak) == 'gone' && ownerOf(keeper.recall()) == 'gone' && ownerOf(sighted.target) == 'gone' && ownerOf(relayed.target) == 'gone', 'Every weak copy locks to null once the last owner is released');
   final noticed = spotter.noticed;
   check(noticed != null && ownerOf(noticed) == 'gone' && keeper.recognize(spotter, weak) == 'gone', 'A weak reference a Dart implementation kept locks to null too');

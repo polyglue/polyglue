@@ -50,8 +50,8 @@ REFERENCE_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose glue passes weak references inside collections and results, through async operations and through streams.
-WEAK_COLLECTION_TARGETS = {"c", "cpp", "csharp", "dart", "java", "kotlin", "objc", "python", "swift"}
 WEAK_ASYNC_TARGETS = {"c", "cpp"}
+WEAK_FIELD_COLLECTION_TARGETS = {"c", "cpp"}
 WEAK_STREAM_TARGETS = {"c", "cpp"}
 # The targets whose generated code creates an implementation named in the IDL.
 # Each target that creates an implementation the IDL names, with the annotation namespace of its language.
@@ -336,8 +336,7 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
                 results[field.type.c_name] = field.type
                 embed_result(layouts, arrays, lists, field.type)
 
-            # A record field holds a weak reference directly or as an optional, and in C and C++ also inside a collection or result.
-            check_weak_position(field.type, False, weak_gate(target, dart_web), record_spans[identity])
+            check_weak_field(field.type, target, record_spans[identity])
 
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)
@@ -740,22 +739,20 @@ def holds_weak(native_type: NativeType) -> bool:
     return any(item.captures_weak for item in NativePlan.nested(native_type))
 
 
-# Dart Web runs over the JavaScript bundle, so a Dart package that also builds for the web passes weak references where JavaScript does.
-def weak_gate(target: str, dart_web: bool) -> str:
-    return "dart web" if dart_web and target == "dart" else target
+# A record field holds a weak reference directly or as an optional on every target, and inside a collection or result in C and C++.
+def check_weak_field(native_type: NativeType, target: str, span: SourceSpan) -> None:
+    held = (native_type.list_element, native_type.record_element, native_type.map_value, *native_type.result_arguments)
+
+    if target not in WEAK_FIELD_COLLECTION_TARGETS and any(item is not None and (item.optional_payload or item).weak_target is not None for item in held):
+        raise unsupported(f"Records that hold collections or results of WeakRef are not implemented in {target} yet", span)
 
 
-# A weak reference crosses directly, inside an optional or as a record field on every target. Some targets also pass it inside collections and results, through async operations and through streams.
+# A weak reference crosses directly and inside optionals, records, collections and results on every target. Some targets also pass it through async operations and through streams.
 def check_weak_position(native_type: NativeType, asynchronous: bool, target: str, span: SourceSpan) -> None:
     payload = native_type.optional_payload or native_type
 
     if target not in WEAK_STREAM_TARGETS and payload.stream_element is not None and holds_weak(payload.stream_element):
         raise unsupported(f"WeakRef does not cross streams in {target} yet", span)
-
-    held = (payload.array_element, payload.list_element, payload.record_element, payload.set_key, payload.map_value, *payload.result_arguments)
-
-    if target not in WEAK_COLLECTION_TARGETS and any(item is not None and (item.optional_payload or item).weak_target is not None for item in held):
-        raise unsupported(f"Collections and results of WeakRef are not implemented in {target} yet", span)
 
     if target not in WEAK_ASYNC_TARGETS and asynchronous and holds_weak(native_type):
         raise unsupported(f"WeakRef does not cross async operations in {target} yet", span)
@@ -879,7 +876,7 @@ def lower_interface(
         async_prefix = function if method.asynchronous else ""
 
         for item in (result, *(argument.type for argument in arguments)):
-            check_weak_position(item, method.asynchronous, weak_gate(target, dart_web), method.metadata.span)
+            check_weak_position(item, method.asynchronous, target, method.metadata.span)
 
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
 

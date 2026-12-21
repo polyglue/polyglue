@@ -1138,7 +1138,7 @@ func first(receipts: [PolyGlueWeakRef<Receipt>]) throws -> PolyGlueResult<PolyGl
 }
 ```
 
-Streams of weak references and weak references in async operations are not available yet.
+Streams of weak references, weak references in async operations and record fields that hold collections or results of them are not available yet.
 
 ### 🧬 Inheritance
 

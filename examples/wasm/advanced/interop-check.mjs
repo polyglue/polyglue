@@ -346,6 +346,9 @@ function verifyBuffers(api) {
         },
         pickSighted: (sighting) => sighting.backup ?? sighting.target,
         redirect: (darkroom, sighting) => new api.Sighting(`${sighting.name} redirected`, darkroom, { backup: sighting.target }),
+        line: (darkrooms) => [...darkrooms].reverse(),
+        rooms: (rooms) => new Map([...rooms].filter(([name]) => "aeiou".includes(name[0]))),
+        first: (darkrooms) => (darkrooms.length > 0 ? { ok: true, value: darkrooms[0] } : { ok: false, error: "nobody" }),
     };
     check(api.Darkroom.retouch(retoucher) === "6:111213:78", "A JavaScript implementation reads and writes lent views and hands C++ a DataRef");
     check(pinned !== null && pinned.toBytes().join(",") === "11,12,13", "A JavaScript implementation keeps a DataRef after its call");
@@ -420,8 +423,18 @@ function verifyWeakReferences(api, retoucher, noticed) {
     const relayed = keeper.relaySighting(retoucher, new api.Sighting("hall", weak, { backup }));
     check(relayed.name === "hall redirected" && keptBy(relayed.target) === 2 && relayed.backup !== null && keptBy(relayed.backup) === 1, "A JavaScript implementation receives and returns weak references inside values");
 
+    // A list, a map and a result of weak references cross into C++ and into the JavaScript retoucher, and every copy stays weak.
+    const roster = keeper.roster(retoucher, [weak, backup], new Map([["attic", weak], ["barn", backup], ["oak", backup]]));
+    check(roster.map(keptBy).join(" ") === "1 2 1 1 2", "Lists, maps and results of weak references cross both ways");
+    const occupant = keeper.occupant(new Map([["attic", weak]]), "attic");
+    check(occupant.ok && keptBy(occupant.value) === 1, "A result holds a weak reference");
+    const missing = keeper.occupant(new Map([["attic", weak]]), "cellar");
+    check(!missing.ok && missing.error === "cellar is empty", "A result fails without a weak reference");
+
     other.release();
+    check(keeper.roster(retoucher, [weak, backup], new Map()).map(keptBy).join(" ") === "1 1", "A released darkroom drops out of the roster");
     room.release();
+    check(!roster.some(live) && !live(occupant.value), "Weak references in lists and results lock to null once the last owner is released");
     check(!live(weak) && !live(keeper.recall()) && !live(sighted.target) && !live(relayed.target), "Every weak copy locks to null once the last owner is released");
     check(noticed() !== null && !live(noticed()) && keeper.recognize(retoucher, weak) === "gone", "A weak reference a JavaScript implementation kept locks to null too");
     let rejected = false;

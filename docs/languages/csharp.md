@@ -1291,4 +1291,4 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- `WeakRef` inside a stream, and in async operations.
+- `WeakRef` inside a stream, in async operations, and inside a collection or result that a record field holds.

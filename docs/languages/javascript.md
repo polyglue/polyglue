@@ -1456,7 +1456,7 @@ This comes from [the tasks check](../../examples/wasm/tasks/interop-check.mjs).
 
 ### 🪶 Weak References
 
-`WeakRef<T>` names an implementation without keeping it alive. It becomes a `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/wasm/advanced](../../examples/wasm/advanced).
+`WeakRef<T>` names an implementation without keeping it alive. It becomes a `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field, an optional value, a list element, a map value and a `Result` value of a synchronous operation, in both directions. This code comes from [examples/wasm/advanced](../../examples/wasm/advanced).
 
 📄 **IDL · Remember a Darkroom Weakly**
 
@@ -1520,6 +1520,40 @@ const locked: Darkroom | null = new Sighting("door", weak).target.lock();
 ```
 
 Each interface that a `WeakRef` names gets a `weaken()` function, which weakens a reference that another language implements, such as the darkroom C++ created. A JavaScript object has no native owner, so weakening one throws a `PolyGlueError` with `InvalidArgument`. The object `lock()` returns is a strong reference, so the implementation stays alive until you call its `release()` or the garbage collector frees it. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
+
+Arrays, maps and results hold weak references too, and each one stays weak.
+
+📄 **IDL · Line Up Darkrooms Weakly**
+
+```idl
+interface Retoucher +js {
+    line(darkrooms: list<WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    first(darkrooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
+}
+
+interface Darkroom +cpp {
+    occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
+}
+```
+
+🟨 **JavaScript · Find the Darkroom of a Name**
+
+```javascript
+const occupant = keeper.occupant(new Map([["attic", weak]]), "attic");
+
+if (occupant.ok) {
+    const locked = occupant.value.lock();
+}
+```
+
+🟨 **JavaScript · Receive and Return Arrays and Results of Weak Darkrooms**
+
+```javascript
+const retoucher = {
+    line: (darkrooms) => [...darkrooms].reverse(),
+    first: (darkrooms) => (darkrooms.length > 0 ? { ok: true, value: darkrooms[0] } : { ok: false, error: "nobody" }),
+};
+```
 
 ### 📥 Modules
 
@@ -1647,7 +1681,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- `WeakRef` inside a collection, a result or a stream, and in async operations.
+- `WeakRef` inside a stream, in async operations, and inside a collection or result that a record field holds.
 
 ## 🚀 Next Steps
 

@@ -3548,7 +3548,7 @@ var items = checkout.Recall().Lock()?.Count();
 
 Only a reference that another language implements can be weakened, such as the cart C++ created. Weakening an object of the calling language fails with an invalid argument, because it has no native owner. The object a lock returns is a strong reference, so the cart stays alive until it is released. The weak reference has its own release, `release()` in most languages and `Dispose()` in C#, which frees the weak ticket at once and never affects the cart. Garbage-collected languages also release it when the collector frees it.
 
-Dart locks a `WeakRef` to any interface. A weak reference to a Dart implementation locks to the same Dart object on Dart Native. C and C++ also pass weak references in lists, map values, results, async operations and streams, and Kotlin, Java, Swift, Objective-C, Dart Native, Python and C# in lists, map values and results. The other languages pass them directly and inside records and optional values.
+Dart locks a `WeakRef` to any interface. A weak reference to a Dart implementation locks to the same Dart object on Dart Native. Every language passes weak references directly, inside records and optional values, and in the lists, map values and results of an operation. C and C++ also pass them in records that hold collections or results of them, through async operations and in streams.
 
 ## 🔤 Custom Names
 

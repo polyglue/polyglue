@@ -340,6 +340,10 @@ interface Journal +cpp {
     resight(sighting: Sighting): Sighting;
     /// Hands a sighting to a Dart spotter and returns what it answers, so a Dart implementation receives and returns weak references inside values.
     relaySighting(spotter: Spotter, sighting: Sighting): Sighting;
+    /// Hands weak journals to a Dart spotter in a list, a map and a result, and returns the journals C++ still reaches in that order.
+    roster(spotter: Spotter, journals: list<WeakRef<Journal>>, named: map<string, WeakRef<Journal>>): list<WeakRef<Journal>>;
+    /// Answers with the journal of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Journal>>, name: string): Result<WeakRef<Journal>, string>;
 }
 
 /// A sighting names a journal without keeping it alive, directly and as an optional backup.
@@ -357,6 +361,12 @@ interface Spotter +dart {
     pickSighted(sighting: Sighting): WeakRef<Journal>;
     /// Returns a sighting that names the given journal first and keeps the old target as its backup.
     redirect(journal: WeakRef<Journal>, sighting: Sighting): Sighting;
+    /// Answers with the journals in reverse order.
+    line(journals: list<WeakRef<Journal>>): list<WeakRef<Journal>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Journal>>): map<string, WeakRef<Journal>>;
+    /// Answers with the first journal, or a failure when there is none.
+    first(journals: list<WeakRef<Journal>>): Result<WeakRef<Journal>, string>;
 }
 
 /// A travel plan whose days and budget have defaults.

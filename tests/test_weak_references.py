@@ -218,10 +218,8 @@ def test_jvm_targets_pass_weak_references_in_collections_and_results(tmp_path):
 @pytest.mark.parametrize(
     ("source", "targets", "message"),
     [
-        ("interface Listener { hear(): int32; } interface Hub { crowd(listeners: list<WeakRef<Listener>>): void; }", "dart: {web: true}", "Collections and results of WeakRef are not implemented in dart web yet"),
-        ("interface Listener { hear(): int32; } record Watch { targets: map<string, WeakRef<Listener>>; }", "wasm: {}", "Collections and results of WeakRef are not implemented in wasm yet"),
+        ("interface Listener { hear(): int32; } record Watch { targets: map<string, WeakRef<Listener>>; }", "wasm: {}", "Records that hold collections or results of WeakRef are not implemented in wasm yet"),
         ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "kotlin: {}", "WeakRef does not cross async operations in kotlin yet"),
-        ("enum Fault { Missing = 1 } interface Listener { hear(): int32; } interface Hub { find(): Result<WeakRef<Listener>, Fault>; }", "wasm: {}", "Collections and results of WeakRef are not implemented in wasm yet"),
         ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub { async keep(watches: list<Watch>): void; }", "java: {}", "WeakRef does not cross async operations in java yet"),
         ("interface Listener { hear(): int32; } variant Pick { Some: WeakRef<Listener>; } interface Hub { picks(): Stream<Pick>; }", "dart: {}", "WeakRef does not cross streams in dart yet"),
         ("interface Listener { hear(): int32; } interface Hub { listeners(): Stream<WeakRef<Listener>>; }", "kotlin: {}", "WeakRef does not cross streams in kotlin yet"),

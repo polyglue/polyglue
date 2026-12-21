@@ -463,6 +463,42 @@ class CppJournal final : public Journal {
         return spotter->redirect(std::move(picked), std::move(sighting));
     }
 
+    // The Dart spotter reverses the line, keeps the rooms that start with a vowel and names the first journal, and C++ answers with the ones it still reaches.
+    std::vector<polyglue::WeakRef<Journal>> roster(std::shared_ptr<Spotter> spotter, std::vector<polyglue::WeakRef<Journal>> journals, std::map<std::string, polyglue::WeakRef<Journal>> named) override {
+        auto lined = spotter->line(journals);
+        const auto kept = spotter->rooms(std::move(named));
+        const auto first = spotter->first(std::move(journals));
+        std::vector<polyglue::WeakRef<Journal>> reached;
+
+        if (first.isSuccess() && first.value().lock()) {
+            reached.push_back(first.value());
+        }
+
+        for (auto& journal : lined) {
+            if (journal.lock()) {
+                reached.push_back(std::move(journal));
+            }
+        }
+
+        for (const auto& [name, journal] : kept) {
+            if (journal.lock()) {
+                reached.push_back(journal);
+            }
+        }
+
+        return reached;
+    }
+
+    polyglue::Result<polyglue::WeakRef<Journal>, std::string> occupant(std::map<std::string, polyglue::WeakRef<Journal>> named, std::string name) override {
+        const auto found = named.find(name);
+
+        if (found == named.end() || !found->second.lock()) {
+            return polyglue::Result<polyglue::WeakRef<Journal>, std::string>::failure(name + " is empty");
+        }
+
+        return polyglue::Result<polyglue::WeakRef<Journal>, std::string>::success(found->second);
+    }
+
    private:
     std::optional<Peal> storedPeal;
     std::optional<Carillon> storedCarillon;

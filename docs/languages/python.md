@@ -1168,7 +1168,7 @@ def first(self, rooms: list[PolyGlueWeakRef[Darkroom]]) -> Success[PolyGlueWeakR
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Weak references inside streams, and in async operations.
+- Weak references inside streams, in async operations, and inside a collection or result that a record field holds.
 
 ## 🚀 Next Steps
 

@@ -1454,7 +1454,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- `WeakRef` inside a stream, and in async operations
+- `WeakRef` inside a stream, in async operations, and inside a collection or result that a record field holds
 
 ## 🚀 Next Steps
 
