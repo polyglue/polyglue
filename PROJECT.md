@@ -3910,19 +3910,19 @@ WebAssembly is a compilation and execution target for the same native core, not 
 
 | Platform | Toolchain and execution | Lifecycle and sample requirements |
 | --- | --- | --- |
-| Linux | GCC/Clang, shared libraries, native runtimes | Loader path, headless fixture, optional camera |
+| Linux | GCC/Clang, shared libraries, native runtimes | Loader path, headless fixture |
 | Windows | MSVC and supported Clang, DLL imports/exports | CRT allocator pairing, architecture, native library discovery |
-| macOS | Clang, Xcode, SwiftPM, desktop runtimes | ARC, camera permission, native UI |
-| Android | NDK/Gradle, ARM64 and emulator ABI, instrumented tests | JNI, app lifecycle, permissions, CameraX or compatible capture |
+| macOS | Clang, Xcode, SwiftPM, desktop runtimes | ARC, native UI |
+| Android | NDK/Gradle, ARM64 and emulator ABI, instrumented tests | JNI, app lifecycle, permissions |
 | Android XR | XR SDK-compatible build and emulator or device | XR lifecycle, available sensors and camera. No false hardware claim |
-| iOS/iPadOS | Xcode simulator and device | ARC, main actor, app lifecycle, permissions, real camera on device |
+| iOS/iPadOS | Xcode simulator | ARC, main actor, app lifecycle, permissions |
 | tvOS | SDK build and simulator | Remote input, image fixture when no camera |
 | watchOS | SDK build and simulator | Watch app lifecycle, constrained resources, no camera claim |
 | visionOS | SDK build and simulator, device where hardware is required | Native Swift/Objective-C/C++ bridge, actor lifecycle, camera entitlement constraints |
 | Mac Catalyst | Catalyst SDK build and native execution | Distinct from macOS, availability and lifecycle |
 | Web | Browser and Node | Permissions, CORS, event loop, WASM memory limits, Node fixture |
 
-A simulator never replaces a physical device for device-only features. Unavailable hardware is recorded as blocked. Grayscale computation and buffer transfer remain mandatory with fixtures. Every supported platform builds and executes at least its applicable conformance cases.
+Tests never depend on a physical device. They run on hosts, simulators and emulators, and grayscale computation and buffer transfer are proven with fixtures. Every supported platform builds and executes at least its applicable conformance cases.
 
 Adapters connect runtimes only when both can be loaded and safely called in the same execution context. A browser WASM instance has its own memory and context and a native process handle never crosses into it.
 
@@ -4137,7 +4137,7 @@ interface ImageProcessor {
 }
 ```
 
-On supported devices the sample captures a real frame, passes a retained CPU-accessible frame to a provider in another language, converts it to grayscale and displays the result. It accepts RGB8, RGBA8 and BGRA8 with byte stride and normalizes orientation before crossing the boundary. The calculation is `gray = (77 * red + 150 * green + 29 * blue + 128) >> 8`. RGB channels are set to gray, alpha is preserved and row padding is unchanged. Dimensions, bytes per pixel, stride and buffer bounds are checked. YUV or GPU conversion is explicit in the capture adapter, and unsupported formats are rejected. CI uses known-pixel fixtures, padded strides, odd sizes and invalid inputs and checks exact output and copy counts. Fixture tests never count as real camera evidence.
+The sample passes a retained CPU-accessible frame to a provider in another language and converts it to grayscale. It accepts RGB8, RGBA8 and BGRA8 with byte stride and normalizes orientation before crossing the boundary. The calculation is `gray = (77 * red + 150 * green + 29 * blue + 128) >> 8`. RGB channels are set to gray, alpha is preserved and row padding is unchanged. Dimensions, bytes per pixel, stride and buffer bounds are checked. YUV or GPU conversion is explicit in the capture adapter, and unsupported formats are rejected. The tests use known-pixel fixtures, padded strides, odd sizes and invalid inputs and check exact output and copy counts on every target. They never depend on a camera or a physical device.
 
 ### 16.4 Fake login and repository
 

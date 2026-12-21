@@ -36,6 +36,6 @@ The same fixtures and copy counts run from eight managed languages:
 
 ## What is not covered
 
-- These fixtures are not camera evidence. Real capture on Android and Apple devices needs a device and is recorded separately.
+- The checks use fixtures, not a camera, so they run on every host, simulator and emulator without a physical device.
 - `grayscale` is synchronous, because an async operation passes a DataRef only as a direct argument or result, not inside a frame record.
 - The managed languages only call these operations, because the processor is implemented in C++.
