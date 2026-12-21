@@ -78,8 +78,10 @@ Status Runtime::claimTransfer(detail::Token transfer, detail::Token destination,
         return Status::ResourceExhausted;
     }
 
-    auto entry = transferTickets.extract(transfer.ticket);
-    storedTickets.emplace(token.ticket, Ticket{token.context, std::move(entry.mapped().provider)});
+    // The owner is published before the transfer retires, so a failed allocation leaves the transfer available.
+    const auto entry = transferTickets.find(transfer.ticket);
+    storedTickets.emplace(token.ticket, Ticket{token.context, entry->second.provider});
+    transferTickets.erase(entry);
     owner = token;
     return Status::Ok;
 }

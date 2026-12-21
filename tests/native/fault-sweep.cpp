@@ -84,6 +84,8 @@ class FaultSweep {
         abi::Token second{};
         abi::Token prepared{};
         abi::Token runtime{};
+        abi::Token attachment{};
+        abi::Token transfer{};
         unsigned destroys = 0;
         unsigned signals = 0;
         unsigned entries = 0;
@@ -194,6 +196,36 @@ class FaultSweep {
         fixture.notification = {&fixture, signal, count};
     }
 
+    // A provider of the context and a second attachment that receives transfers of it.
+    static void openWithDestination(Fixture& fixture) {
+        openWithProvider(fixture);
+        const auto owner = executor(fixture);
+        CHECK(polyglue_context_attach(fixture.context, &owner, abi::entryOwnerThread, &fixture.attachment) == Status::Ok);
+    }
+
+    static void openWithTransfer(Fixture& fixture) {
+        openWithDestination(fixture);
+        CHECK(polyglue_transfer_create(fixture.provider, fixture.attachment, &fixture.transfer) == Status::Ok);
+    }
+
+    // A rejected claim leaves the transfer available, so its holder abandons it, and a successful claim retired it.
+    static void releaseTransfer(Fixture& fixture) {
+        const auto abandoned = polyglue_transfer_abandon(fixture.transfer);
+        CHECK(abandoned == (fixture.first.ticket == 0 ? Status::Ok : Status::StaleHandle));
+        fixture.transfer = {};
+        releaseToken(fixture.first, polyglue_provider_release);
+        releaseToken(fixture.provider, polyglue_provider_release);
+        CHECK(polyglue_attachment_close(fixture.attachment) == Status::Ok);
+        releaseToken(fixture.attachment, polyglue_attachment_release);
+    }
+
+    static abi::ContextOptions traced() {
+        abi::ContextOptions options{};
+        options.header = {abi::abiVersion, sizeof(abi::ContextOptions)};
+        options.traceEnabled = 1;
+        return options;
+    }
+
     static void releaseToken(abi::Token& token, abi::Status (*release)(abi::Token)) {
         if (token.ticket != 0) {
             CHECK(release(token) == Status::Ok);
@@ -230,6 +262,7 @@ class FaultSweep {
         // clang-format off
         static const Scenario all[] = {
             {"context open", [](Fixture&) {}, [](Fixture& f) { return polyglue_context_open(nullptr, &f.context); }, [](Fixture& f) { CHECK(f.context.ticket == 0); }, [](Fixture&) {}},
+            {"traced context open", [](Fixture&) {}, [](Fixture& f) { const auto options = traced(); return polyglue_context_open(&options, &f.context); }, [](Fixture& f) { CHECK(f.context.ticket == 0); }, [](Fixture&) {}},
             {"provider create", open, [](Fixture& f) { const auto created = descriptor(f); return polyglue_provider_create(f.context, &created, &f.first); }, providerKept, [](Fixture& f) { releaseToken(f.first, polyglue_provider_release); }},
             {"provider retain", openWithProvider, [](Fixture& f) { return polyglue_provider_retain(f.provider, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_provider_release); releaseToken(f.provider, polyglue_provider_release); }},
             {"provider weaken", openWithProvider, [](Fixture& f) { return polyglue_provider_weaken(f.provider, &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_weak_release); releaseToken(f.provider, polyglue_provider_release); }},
@@ -246,6 +279,8 @@ class FaultSweep {
             {"stream subscribe", openWithStream, [](Fixture& f) { return polyglue_stream_subscribe(f.second, &f.first); }, [](Fixture& f) { CHECK(f.first.ticket == 0); }, [](Fixture& f) { releaseToken(f.first, polyglue_stream_release); releaseToken(f.second, polyglue_stream_release); releaseToken(f.provider, polyglue_stream_release); }},
             {"async prepare", openWithProvider, [](Fixture& f) { f.payload = {&f, count}; return polyglue_async_prepare(f.context, f.provider, contract, sizeof(table), contract, enter, &f.payload, &f.first); }, [](Fixture& f) { CHECK(f.first.ticket == 0 && f.payload.data == &f && f.destroys == 0); }, [](Fixture& f) { releaseToken(f.first, polyglue_async_prepared_release); releaseToken(f.provider, polyglue_provider_release); }},
             {"async start", openWithPrepared, [](Fixture& f) { return polyglue_async_start(f.prepared, &f.first); }, payloadKept, [](Fixture& f) { completeStarted(f); releaseToken(f.provider, polyglue_provider_release); }},
+            {"transfer create", openWithDestination, [](Fixture& f) { return polyglue_transfer_create(f.provider, f.attachment, &f.transfer); }, [](Fixture& f) { CHECK(f.transfer.ticket == 0 && f.destroys == 0); }, [](Fixture& f) { if (f.transfer.ticket != 0) { CHECK(polyglue_transfer_abandon(f.transfer) == Status::Ok); f.transfer = {}; } releaseToken(f.provider, polyglue_provider_release); CHECK(polyglue_attachment_close(f.attachment) == Status::Ok); releaseToken(f.attachment, polyglue_attachment_release); }},
+            {"transfer claim", openWithTransfer, [](Fixture& f) { return polyglue_transfer_claim(f.transfer, f.attachment, &f.first); }, providerKept, releaseTransfer},
             {"context attach", open, [](Fixture& f) { const auto owner = executor(f); return polyglue_context_attach(f.context, &owner, abi::entryOwnerThread, &f.first); }, providerKept, [](Fixture& f) { if (f.first.ticket != 0) { CHECK(polyglue_attachment_close(f.first) == Status::Ok); releaseToken(f.first, polyglue_attachment_release); } }},
             {"service set", openWithRuntimeProvider, [](Fixture& f) { return polyglue_service_set(key(), f.provider); }, [](Fixture& f) { uint8_t present = 1; CHECK(polyglue_service_contains(key(), &present) == Status::Ok && present == 0 && f.destroys == 0); }, [](Fixture& f) { CHECK(polyglue_service_clear(key()) == Status::Ok); releaseToken(f.provider, polyglue_provider_release); }},
             {"service get", openWithService, [](Fixture& f) { return polyglue_service_get(key(), &f.first); }, nothingPublished, [](Fixture& f) { releaseToken(f.first, polyglue_provider_release); CHECK(polyglue_service_clear(key()) == Status::Ok); releaseToken(f.provider, polyglue_provider_release); }},
