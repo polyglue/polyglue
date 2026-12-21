@@ -23,7 +23,7 @@ def test_swift_consumers_share_the_c_contract_and_emit_native_types(tmp_path):
     assert "public protocol Store: Swift.AnyObject" in source
     assert "func load(input: Widget, count: Swift.Int32) throws -> Widget" in source
     assert "public let `let`: Swift.Int16" in source
-    assert "public init(part polyglueField1: Part, `let` polyglueField2: Swift.Int16)" in source
+    assert "public init(part: Part, `let`: Swift.Int16)" in source
     assert "public let id: Swift.UInt64" in source
     assert "provider: any Store & Swift.Sendable" in source
     assert "struct Part" in source and source.index("struct Part") < source.index("struct Widget")

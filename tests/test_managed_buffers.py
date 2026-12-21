@@ -27,7 +27,7 @@ def generate(tmp_path, target, source):
 def test_swift_views_borrow_data_in_place_and_a_data_ref_owns_native_bytes(tmp_path):
     swift = (generate(tmp_path, "swift", SOURCE) / "shop.swift").read_text(encoding="utf-8")
 
-    assert "public func process(width polyglueArg1: Swift.Int32, data polyglueArg2: Foundation.Data) throws -> PolyGlueData {" in swift
+    assert "public func process(width: Swift.Int32, data: Foundation.Data) throws -> PolyGlueData {" in swift
     assert "public func processInPlace(data polyglueArg1: inout Foundation.Data) throws {" in swift
     assert "PolyGlueSupport.Values.withMutableView(&polyglueArg1) { polyglueView1 in" in swift
     assert "PolyGlueSupport.Values.withView(polyglueArg1) { polyglueView1 in" in swift

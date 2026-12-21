@@ -1,6 +1,13 @@
 {% set receiver = op not in interface.statics %}
-    {{ "public static " if not receiver else "package " if proxy else "public " }}func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_label }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type(true) }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type(sendable=True) }}{% endif %} {
+{% set names = swift_parameters(op.arguments) %}
+    {{ "public static " if not receiver else "package " if proxy else "public " }}func {{ op.cpp_name | swift_id }}({% for arg in op.arguments %}{{ arg.cpp_name | swift_parameter(names[loop.index0]) }}: {{ arg.type | swift_type(true) }}{% if not loop.last %}, {% endif %}{% endfor %}) async throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type(sendable=True) }}{% endif %} {
 {% set start = (op.async_prefix ~ "_observing(context, owner, cancellation.token") if receiver else (op.function ~ "_observing(cancellation.token") %}
+{% for arg in op.arguments %}
+        let polyglueArg{{ loop.index }} = {{ names[loop.index0] | swift_id }}
+{% endfor %}
+{% if op.arguments %}
+
+{% endif %}
 {% if receiver %}
         let owner = provider.borrow()
 {% endif %}

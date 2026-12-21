@@ -9,8 +9,11 @@
         "polyglue_status atlas_survey_distance(polyglue_token context, polyglue_token owner, atlas_place from, atlas_place to, polyglue_token * operation)",
         "polyglue_status atlas_survey_distance_take(polyglue_token operation, double * result, polyglue_error_details ** details)",
         "polyglue_status atlas_survey_locate(polyglue_token owner, int32_t row, int32_t column, int32_t * result, polyglue_error_details ** details)",
+        "polyglue_status atlas_survey_mark(int32_t stateValue, uint8_t freeValue, polyglue_bytes_view operationValue, polyglue_token * operation)",
+        "polyglue_status atlas_survey_mark_take(polyglue_token operation, int32_t * result, polyglue_error_details ** details)",
         "polyglue_status atlas_survey_name(polyglue_token owner, polyglue_bytes_view prefix, polyglue_bytes_view suffix, polyglue_token * result, polyglue_error_details ** details)",
         "polyglue_status atlas_survey_places(polyglue_token owner, atlas_terrain terrain, int32_t limit, atlas_list_place_owned * result, polyglue_error_details ** details)",
+        "polyglue_status atlas_survey_tally(polyglue_token owner, int32_t statusValue, int32_t resultValue, int32_t detailsValue, int32_t * result, polyglue_error_details ** details)",
         "polyglue_status atlas_survey_visit(polyglue_token owner, polyglue_token visitor, int32_t limit, int32_t * result, polyglue_error_details ** details)",
         "polyglue_status atlas_visit_invoke(polyglue_token owner, atlas_place place, uint8_t * result, polyglue_error_details ** details)"
       ],
@@ -41,11 +44,14 @@
     "groups": {
       "atlas::Survey": [
         "int32_t locate(int32_t row, int32_t column)",
+        "int32_t tally(int32_t status, int32_t result, int32_t details)",
         "int32_t visit(Visit visitor, int32_t limit)",
         "int64_t add(Place place, std::optional<std::string> note)",
         "polyglue::Future<double> distance(Place from, Place to)",
+        "static polyglue::Future<int32_t> mark(int32_t state, bool free, std::string operation)",
         "static std::shared_ptr<Survey> create(std::string name)",
         "static std::shared_ptr<Survey> wrap(std::shared_ptr<Provider> provider)",
+        "static void mark(int32_t state, bool free, std::string operation, polyglue::Completion<int32_t> completion)",
         "std::string name(std::string prefix, std::string suffix)",
         "std::vector<Place> places(Terrain terrain, int32_t limit)"
       ],
@@ -80,8 +86,10 @@
         "func locate(row: Int32, column: Int32) throws -> Int32",
         "func name(prefix: String, suffix: String) throws -> String",
         "func places(terrain: Terrain, limit: Int32) throws -> Array<Place>",
+        "func tally(status: Int32, result: Int32, details: Int32) throws -> Int32",
         "func visit(visitor: (Place) throws -> Bool, limit: Int32) throws -> Int32",
-        "static func create(name: String) throws -> Survey"
+        "static func create(name: String) throws -> Survey",
+        "static func mark(state: Int32, free: Bool, operation: String) async throws -> Int32"
       ],
       "Place": [
         "func hash(into hasher: inout Hasher)",
@@ -104,11 +112,13 @@
     "groups": {
       "sample.atlas.Survey": [
         "public int locate(int, int)",
+        "public int tally(int, int, int)",
         "public int visit(sample.atlas.Visit, int)",
         "public java.lang.String name(java.lang.String, java.lang.String)",
         "public java.util.List<sample.atlas.Place> places(sample.atlas.Terrain, int)",
         "public java.util.concurrent.CompletableFuture<java.lang.Double> distance(sample.atlas.Place, sample.atlas.Place)",
         "public long add(sample.atlas.Place, java.lang.String)",
+        "public static java.util.concurrent.CompletableFuture<java.lang.Integer> mark(int, boolean, java.lang.String)",
         "public static sample.atlas.Survey create(java.lang.String)",
         "public void release()"
       ],
@@ -148,7 +158,9 @@
         "Terrain"
       ],
       "Survey statics": [
-        "create/1"
+        "create/1",
+        "mark/3",
+        "startMark/3"
       ],
       "Terrain": [
         "Land = 0",
@@ -165,118 +177,6 @@
     "ordered": []
   },
   "deviations": [
-    {
-      "target": "c",
-      "group": "functions",
-      "expected": "polyglue_status atlas_survey_add(polyglue_token owner, atlas_place place, atlas_optional_string note, int64_t * result, polyglue_error_details ** details)",
-      "actual": "polyglue_status atlas_survey_add(polyglue_token owner, atlas_place arg1, atlas_optional_string arg2, int64_t * result, polyglue_error_details ** details)",
-      "card": "KB-560"
-    },
-    {
-      "target": "c",
-      "group": "functions",
-      "expected": "polyglue_status atlas_survey_create(polyglue_bytes_view name, polyglue_token * result, polyglue_error_details ** details)",
-      "actual": "polyglue_status atlas_survey_create(polyglue_bytes_view arg1, polyglue_token * result, polyglue_error_details ** details)",
-      "card": "KB-560"
-    },
-    {
-      "target": "c",
-      "group": "functions",
-      "expected": "polyglue_status atlas_survey_distance(polyglue_token context, polyglue_token owner, atlas_place from, atlas_place to, polyglue_token * operation)",
-      "actual": "polyglue_status atlas_survey_distance(polyglue_token context, polyglue_token owner, atlas_place arg1, atlas_place arg2, polyglue_token * operation)",
-      "card": "KB-560"
-    },
-    {
-      "target": "c",
-      "group": "functions",
-      "expected": "polyglue_status atlas_survey_locate(polyglue_token owner, int32_t row, int32_t column, int32_t * result, polyglue_error_details ** details)",
-      "actual": "polyglue_status atlas_survey_locate(polyglue_token owner, int32_t arg1, int32_t arg2, int32_t * result, polyglue_error_details ** details)",
-      "card": "KB-560"
-    },
-    {
-      "target": "c",
-      "group": "functions",
-      "expected": "polyglue_status atlas_survey_name(polyglue_token owner, polyglue_bytes_view prefix, polyglue_bytes_view suffix, polyglue_token * result, polyglue_error_details ** details)",
-      "actual": "polyglue_status atlas_survey_name(polyglue_token owner, polyglue_bytes_view arg1, polyglue_bytes_view arg2, polyglue_token * result, polyglue_error_details ** details)",
-      "card": "KB-560"
-    },
-    {
-      "target": "c",
-      "group": "functions",
-      "expected": "polyglue_status atlas_survey_places(polyglue_token owner, atlas_terrain terrain, int32_t limit, atlas_list_place_owned * result, polyglue_error_details ** details)",
-      "actual": "polyglue_status atlas_survey_places(polyglue_token owner, atlas_terrain arg1, int32_t arg2, atlas_list_place_owned * result, polyglue_error_details ** details)",
-      "card": "KB-560"
-    },
-    {
-      "target": "c",
-      "group": "functions",
-      "expected": "polyglue_status atlas_survey_visit(polyglue_token owner, polyglue_token visitor, int32_t limit, int32_t * result, polyglue_error_details ** details)",
-      "actual": "polyglue_status atlas_survey_visit(polyglue_token owner, polyglue_token arg1, int32_t arg2, int32_t * result, polyglue_error_details ** details)",
-      "card": "KB-560"
-    },
-    {
-      "target": "c",
-      "group": "functions",
-      "expected": "polyglue_status atlas_visit_invoke(polyglue_token owner, atlas_place place, uint8_t * result, polyglue_error_details ** details)",
-      "actual": "polyglue_status atlas_visit_invoke(polyglue_token owner, atlas_place arg1, uint8_t * result, polyglue_error_details ** details)",
-      "card": "KB-560"
-    },
-    {
-      "target": "swift",
-      "group": "Survey",
-      "expected": "func add(place: Place, note: String?) throws -> Int64",
-      "actual": "func add(place polyglueArg1: Place, note polyglueArg2: String?) throws -> Int64",
-      "card": "KB-560"
-    },
-    {
-      "target": "swift",
-      "group": "Survey",
-      "expected": "func distance(from: Place, to: Place) async throws -> Double",
-      "actual": "func distance(from polyglueArg1: Place, to polyglueArg2: Place) async throws -> Double",
-      "card": "KB-560"
-    },
-    {
-      "target": "swift",
-      "group": "Survey",
-      "expected": "func locate(row: Int32, column: Int32) throws -> Int32",
-      "actual": "func locate(row polyglueArg1: Int32, column polyglueArg2: Int32) throws -> Int32",
-      "card": "KB-560"
-    },
-    {
-      "target": "swift",
-      "group": "Survey",
-      "expected": "func name(prefix: String, suffix: String) throws -> String",
-      "actual": "func name(prefix polyglueArg1: String, suffix polyglueArg2: String) throws -> String",
-      "card": "KB-560"
-    },
-    {
-      "target": "swift",
-      "group": "Survey",
-      "expected": "func places(terrain: Terrain, limit: Int32) throws -> Array<Place>",
-      "actual": "func places(terrain polyglueArg1: Terrain, limit polyglueArg2: Int32) throws -> Array<Place>",
-      "card": "KB-560"
-    },
-    {
-      "target": "swift",
-      "group": "Survey",
-      "expected": "func visit(visitor: (Place) throws -> Bool, limit: Int32) throws -> Int32",
-      "actual": "func visit(visitor polyglueArg1: (Place) throws -> Bool, limit polyglueArg2: Int32) throws -> Int32",
-      "card": "KB-560"
-    },
-    {
-      "target": "swift",
-      "group": "Survey",
-      "expected": "static func create(name: String) throws -> Survey",
-      "actual": "static func create(name polyglueArg1: String) throws -> Survey",
-      "card": "KB-560"
-    },
-    {
-      "target": "swift",
-      "group": "Place",
-      "expected": "init(name: String, row: Int32, column: Int32, terrain: Terrain)",
-      "actual": "init(name polyglueField1: String, row polyglueField2: Int32, column polyglueField3: Int32, terrain polyglueField4: Terrain)",
-      "card": "KB-560"
-    },
     {
       "target": "javascript",
       "group": "Survey kind",

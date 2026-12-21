@@ -78,6 +78,15 @@ int main(void) {
     CHECK(atlas_survey_distance_take(operation, &distance, NULL) == POLYGLUE_OK && fabs(distance - atan2(2.0, -4.0)) < 1e-12);
     CHECK(polyglue_async_operation_release(operation) == POLYGLUE_OK);
 
+    int32_t tallied = 0;
+    CHECK(atlas_survey_tally(survey, 1, 2, 3, &tallied, NULL) == POLYGLUE_OK && tallied == 123);
+
+    polyglue_token marking = POLYGLUE_TOKEN_INIT;
+    int32_t marked = 0;
+    CHECK(atlas_survey_mark(4, 1, text("ab"), &marking) == POLYGLUE_OK);
+    CHECK(atlas_survey_mark_take(marking, &marked, NULL) == POLYGLUE_OK && marked == 2041);
+    CHECK(polyglue_async_operation_release(marking) == POLYGLUE_OK);
+
     CHECK(polyglue_provider_release(survey) == POLYGLUE_OK);
     puts("C signatures passed");
     return 0;

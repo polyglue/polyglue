@@ -27,6 +27,8 @@ public final class SignaturesCheck {
 
         double distance = survey.distance(harbor, ridge).get();
         require(Math.abs(distance - Math.atan2(2.0, -4.0)) < 1e-12, "distance keeps the start before the end");
+        require(survey.tally(1, 2, 3) == 123, "tally keeps parameters named like generated locals");
+        require(Survey.mark(4, true, "ab").get() == 2041, "mark keeps parameters named like generated locals");
         survey.release();
         System.out.println("Java signatures passed");
     }

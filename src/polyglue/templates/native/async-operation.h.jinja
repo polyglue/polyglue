@@ -101,7 +101,7 @@ static inline polyglue_status POLYGLUE_CALL {{ operation.async_prefix }}_entry(c
     return table->{{ operation.c_name }}(invocation->cookie, invocation->completion, invocation->execution{% for arg in operation.arguments %}, arguments->{{ "lease" if arg.type.callback and arg.type.lifetime == "one-shot" else "arg" }}{{ loop.index }}{% endfor %});
 }
 
-static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token context, polyglue_token owner, const polyglue_token *cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_token *operation) {
+static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_start(polyglue_token context, polyglue_token owner, const polyglue_token *cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_token *operation) {
     if (!operation || (uintptr_t)operation % {{ plan.guard }}_ALIGNOF(polyglue_token) != 0 || operation->origin[0] || operation->origin[1] || operation->context || operation->ticket) {
         return POLYGLUE_INVALID_ARGUMENT;
     }
@@ -191,12 +191,17 @@ static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token 
     return started;
 }
 
-static inline polyglue_status {{ operation.function }}(polyglue_token context, polyglue_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_token *operation) {
-    return {{ operation.async_prefix }}_start(context, owner, NULL{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, operation);
+/* Starts {{ interface.identity }}.{{ operation.logical_name }} and observes the cancellation token when one is given. */
+static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token context, polyglue_token owner, const polyglue_token *cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} {{ operation.c_parameters[loop.index0] }}{% endfor %}, polyglue_token *operation) {
+    return polyglue_private_{{ operation.async_prefix }}_start(context, owner, cancellation{% for arg in operation.arguments %}, {{ operation.c_parameters[loop.index0] }}{% endfor %}, operation);
 }
 
-static inline polyglue_status {{ operation.async_prefix }}_observing(polyglue_token context, polyglue_token owner, polyglue_token cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} arg{{ loop.index }}{% endfor %}, polyglue_token *operation) {
-    return {{ operation.async_prefix }}_start(context, owner, &cancellation{% for arg in operation.arguments %}, arg{{ loop.index }}{% endfor %}, operation);
+static inline polyglue_status {{ operation.function }}(polyglue_token context, polyglue_token owner{% for arg in operation.arguments %}, {{ arg.type.c_name }} {{ operation.c_parameters[loop.index0] }}{% endfor %}, polyglue_token *operation) {
+    return {{ operation.async_prefix }}_start(context, owner, NULL{% for arg in operation.arguments %}, {{ operation.c_parameters[loop.index0] }}{% endfor %}, operation);
+}
+
+static inline polyglue_status {{ operation.async_prefix }}_observing(polyglue_token context, polyglue_token owner, polyglue_token cancellation{% for arg in operation.arguments %}, {{ arg.type.c_name }} {{ operation.c_parameters[loop.index0] }}{% endfor %}, polyglue_token *operation) {
+    return {{ operation.async_prefix }}_start(context, owner, &cancellation{% for arg in operation.arguments %}, {{ operation.c_parameters[loop.index0] }}{% endfor %}, operation);
 }
 
 static inline polyglue_status {{ operation.async_prefix }}_fail(polyglue_token completion, polyglue_status status) {

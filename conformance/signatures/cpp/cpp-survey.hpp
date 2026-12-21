@@ -62,6 +62,10 @@ class CppSurvey final : public Survey::Provider {
         (void)completion.complete(std::atan2(rows, columns));
     }
 
+    int32_t tally(int32_t status, int32_t result, int32_t details) override {
+        return status * 100 + result * 10 + details;
+    }
+
    private:
     std::string storedName;
     std::vector<Place> storedPlaces;

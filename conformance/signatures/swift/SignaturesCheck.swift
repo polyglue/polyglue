@@ -29,6 +29,12 @@ struct SignaturesCheck {
 
         let distance = try await survey.distance(from: harbor, to: ridge)
         precondition(abs(distance - atan2(2.0, -4.0)) < 1e-12, "distance keeps the start before the end")
+
+        let tallied = try survey.tally(status: 1, result: 2, details: 3)
+        precondition(tallied == 123, "tally keeps parameters named like generated locals")
+
+        let marked = try await Survey.mark(state: 4, free: true, operation: "ab")
+        precondition(marked == 2041, "mark keeps parameters named like generated locals")
         print("Swift signatures passed")
     }
 }

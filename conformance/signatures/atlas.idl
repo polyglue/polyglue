@@ -12,7 +12,7 @@ record Place {
 
 callback Visit(place: Place): bool;
 
-/// Places are kept in C++ and found from every language. Two parameters of one type in each call catch a swapped order.
+/// Places are kept in C++ and found from every language. Two parameters of one type in each call catch a swapped order, and tally and mark name their parameters like locals of the generated code.
 interface Survey +cpp {
     static create(name: string): Survey;
     locate(row: int32, column: int32): int32;
@@ -21,4 +21,6 @@ interface Survey +cpp {
     places(terrain: Terrain, limit: int32): list<Place>;
     visit(visitor: Visit, limit: int32): int32;
     async distance(from: Place, to: Place): float64;
+    tally(status: int32, result: int32, details: int32): int32;
+    static async mark(state: int32, free: bool, operation: string): int32;
 }

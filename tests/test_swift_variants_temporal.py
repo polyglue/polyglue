@@ -50,7 +50,7 @@ def test_swift_enum_cases_and_flags_members_are_camel_case(tmp_path):
 
     assert "    case httpReady = 1\n    case `default` = 2" in source
     assert "public static let readOnly: Self = Self(rawValue: 1)" in source
-    assert "mood polyglueField1: Mood = Mood.httpReady, access polyglueField2: Access = Access.readOnly" in source
+    assert "mood: Mood = Mood.httpReady, access: Access = Access.readOnly" in source
 
 
 def test_swift_timeline_example_generates_variants_and_temporal_types(tmp_path):
@@ -58,4 +58,4 @@ def test_swift_timeline_example_generates_variants_and_temporal_types(tmp_path):
     source = (tmp_path / "swift/timeline.swift").read_text(encoding="utf-8")
 
     assert "public enum Signal: Swift.Sendable {\n    case on\n    case off\n    case level(Swift.UInt8)\n}" in source
-    assert "func later(day polyglueArg1: PolyGlueDate, by polyglueArg2: PolyGlueDuration) async throws -> Reply" in source
+    assert "func later(day: PolyGlueDate, by: PolyGlueDuration) async throws -> Reply" in source

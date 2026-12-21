@@ -75,14 +75,25 @@
 {%- endmacro %}
 {% macro call_method(op, receiver, signature) %}
 {% set scoped = op.arguments | selectattr("type.callback") | rejectattr("type.lifetime", "eq", "retained") | list %}
-    {{ signature }}({% if receiver == "parameter" %}_ owner: polyglue_token{% if op.arguments %}, {% endif %}{% endif %}{% for arg in op.arguments %}{{ arg.cpp_name | swift_label }} polyglueArg{{ loop.index }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+{# A scoped closure enters the body through withoutActuallyEscaping and a mutable buffer keeps its inout local, so only the other parameters are copied. #}
+{% set mutable = op.arguments | selectattr("type.buffer", "eq", "mutable") | list %}
+{% set names = swift_parameters(op.arguments, ("owner",) if receiver == "parameter" else ()) %}
+    {{ signature }}({% if receiver == "parameter" %}_ owner: polyglue_token{% if op.arguments %}, {% endif %}{% endif %}{% for arg in op.arguments %}{{ arg.cpp_name | swift_parameter("polyglueArg" ~ loop.index if arg in mutable else names[loop.index0]) }}: {{ arg.type | swift_type }}{% if not loop.last %}, {% endif %}{% endfor %}) throws{% if op.result.c_name != "void" %} -> {{ op.result | swift_type }}{% endif %} {
+{% for arg in op.arguments %}
+{% if arg not in scoped and arg not in mutable %}
+        let polyglueArg{{ loop.index }} = {{ names[loop.index0] | swift_id }}
+{% endif %}
+{% endfor %}
+{% if op.arguments | length > scoped | length + mutable | length %}
+
+{% endif %}
 {% if scoped %}
 {# A scoped or one-shot closure only lives for the call, so it is lent without escaping and cleared when the call returns. #}
 {% set depth = namespace(value=0) %}
 {% for arg in op.arguments %}
 {% if arg.type.callback and arg.type.lifetime != "retained" %}
 {% set depth.value = depth.value + 1 %}
-{{ "    " * depth.value }}    {% if op.result.c_name != "void" %}return {% endif %}try withoutActuallyEscaping(polyglueArg{{ loop.index }}) { (polyglueArg{{ loop.index }}) throws -> {{ "Swift.Void" if op.result.c_name == "void" else op.result | swift_type }} in
+{{ "    " * depth.value }}    {% if op.result.c_name != "void" %}return {% endif %}try withoutActuallyEscaping({{ names[loop.index0] | swift_id }}) { (polyglueArg{{ loop.index }}) throws -> {{ "Swift.Void" if op.result.c_name == "void" else op.result | swift_type }} in
 {% endif %}
 {% endfor %}
 {{ call_body(op, receiver) | indent(4 * (scoped | length), first=true) }}{% for arg in scoped | reverse %}
@@ -259,9 +270,9 @@ public typealias PolyGlueWeakRef<Target> = PolyGlue.PolyGlueWeakRef<Target>
 {{ notes.doc(record.type.c_name ~ "." ~ field.c_name, "    ") }}    public let {{ field.cpp_name | swift_id }}: {{ field.type | swift_type }}
 {% endfor %}
 
-    public init({% for field in record.fields %}{{ field.cpp_name | swift_id }} polyglueField{{ loop.index }}: {{ "@escaping " if field.type.callback else "" }}{{ field.type | swift_type }}{% if field.default is not none %} = {{ field | swift_default(members) }}{% elif field.type.optional_payload %} = nil{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}) {
+    public init({% for field in record.fields %}{{ field.cpp_name | swift_id }}: {{ "@escaping " if field.type.callback else "" }}{{ field.type | swift_type }}{% if field.default is not none %} = {{ field | swift_default(members) }}{% elif field.type.optional_payload %} = nil{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {% for field in record.fields %}
-        self.{{ field.cpp_name | swift_id }} = polyglueField{{ loop.index }}
+        self.{{ field.cpp_name | swift_id }} = {{ field.cpp_name | swift_id }}
 {% endfor %}
     }
 }

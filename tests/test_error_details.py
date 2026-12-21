@@ -35,12 +35,12 @@ def test_every_c_call_and_provider_entry_carries_optional_details_named_by_idl_i
     header = text(generate(tmp_path, "c") / "greetings.h")
 
     assert "#include <polyglue/error-details.h>" in header
-    assert "polyglue_status (POLYGLUE_CALL *onGreeting)(void *cookie, greetings_greeting arg1, polyglue_error_details **details);" in header
-    assert "greetings_greeter_greet(polyglue_token owner, polyglue_bytes_view arg1, greetings_greeting_owned *result, polyglue_error_details **details) {" in header
+    assert "polyglue_status (POLYGLUE_CALL *onGreeting)(void *cookie, greetings_greeting greeting, polyglue_error_details **details);" in header
+    assert "greetings_greeter_greet(polyglue_token owner, polyglue_bytes_view name, greetings_greeting_owned *result, polyglue_error_details **details) {" in header
     assert 'polyglue_error_details_publish(details, status, polyglue_error_text("greetings.Greeter.greet"), polyglue_error_text("call"), polyglue_error_text(polyglue_status_name(status)));' in header
     assert "if (status == POLYGLUE_OK && details && *details) {" in header
     assert 'polyglue_error_text("greetings.GreeterStatics.create"), polyglue_error_text("provider lookup")' in header
-    assert "greetings_greeter_note(polyglue_bytes_view arg1, polyglue_error_details **details) {" in header
+    assert "greetings_greeter_note(polyglue_bytes_view text, polyglue_error_details **details) {" in header
 
 
 def test_cpp_publishes_provider_failures_and_raises_the_details_it_receives(tmp_path):

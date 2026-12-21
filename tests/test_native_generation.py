@@ -105,7 +105,7 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     assert "demo_store_load_take(polyglue_token operation, demo_value *result, polyglue_error_details **details)" in header
     assert "demo_store_load_fail_details(polyglue_token completion, polyglue_error_details *details)" in header
     assert "polyglue_error_details_copy((const polyglue_error_details *)delivery.data, details);" in header
-    assert "demo_store_load_observing(polyglue_token context, polyglue_token owner, polyglue_token cancellation, demo_value arg1, polyglue_token *operation)" in header
+    assert "demo_store_load_observing(polyglue_token context, polyglue_token owner, polyglue_token cancellation, demo_value input, polyglue_token *operation)" in header
     assert "demo_store_reset_complete(polyglue_token completion)" in header
     assert "demo_store_load_count(polyglue_token owner, int32_t *result, polyglue_error_details **details)" in header
     assert "demo_store_reset_destroy" not in header
@@ -931,7 +931,7 @@ def test_optional_layout_orders_dependencies_and_shares_native_abi(tmp_path):
     assert header.index(b"typedef struct demo_optional_string") < header.index(b"typedef struct demo_reading")
     assert header.index(b"typedef struct demo_reading") < header.index(b"typedef struct demo_optional_reading")
     assert header.index(b"typedef struct demo_optional_reading") < header.index(b"typedef struct demo_filter")
-    assert "public init(value polyglueField1: Reading? = nil)" in (swift / "demo.swift").read_text(encoding="utf-8")
+    assert "public init(value: Reading? = nil)" in (swift / "demo.swift").read_text(encoding="utf-8")
     assert "::std::optional<Reading> value;" in (cpp / "demo.hpp").read_text(encoding="utf-8")
 
 
@@ -1287,8 +1287,8 @@ def test_async_static_operations_start_on_the_statics_provider_in_the_process_ru
     cpp = (tmp_path / "cpp" / "demo.hpp").read_text(encoding="utf-8")
     statics = (tmp_path / "cpp" / "demo.cpp").read_text(encoding="utf-8")
 
-    assert "static inline polyglue_status demo_weather_forecast(int32_t arg1, polyglue_token *operation) {" in header
-    assert "return demo_weather_statics_forecast_start(context, owner, cancellation, arg1, operation);" in header
+    assert "static inline polyglue_status demo_weather_forecast(int32_t days, polyglue_token *operation) {" in header
+    assert "return demo_weather_statics_forecast_start(context, owner, cancellation, days, operation);" in header
     assert "static void forecast(int32_t days, ::polyglue::Completion<::std::string> completion);" in cpp
     assert "inline ::polyglue::Future<::std::string> Weather::forecast(int32_t polyglueArg1) {" in cpp
     assert "::demo::Weather::forecast(::std::move(copied1), ::std::move(completionOwner));" in statics
@@ -1585,7 +1585,7 @@ def test_async_operations_take_callbacks_except_on_dart(tmp_path):
     assert "const polyglueArgument1 = polyglueHoldDone(polyglueExchange, input, 0);" in script and "}, polyglueExchange.lent);" in script
 
     # The operation outlives the call that starts it, so the Swift closure escapes and the callback is lent until the operation completes.
-    assert "done polyglueArg1: @escaping @Sendable () throws -> Swift.Void) async throws" in swift
+    assert "done: @escaping @Sendable () throws -> Swift.Void) async throws" in swift
     assert "let polyglueLent1 = try polyglue_swift_lend_demo_done(polyglue_swift_demo_done_Closure(polyglueArg1))" in swift
 
 

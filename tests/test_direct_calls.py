@@ -44,7 +44,7 @@ def test_cpp_declares_static_operations_and_keeps_other_languages_call_only(tmp_
     assert "static ::std::shared_ptr<Greeter> create(::std::string prefix);" in bindings
     assert "static int32_t version();" in bindings
     assert "polyglue_status POLYGLUE_CALL greetings_greeter_statics_provider(polyglue_token *owner);" in header
-    assert "static inline polyglue_status greetings_greeter_create(polyglue_bytes_view arg1, polyglue_token *result, polyglue_error_details **details) {" in header
+    assert "static inline polyglue_status greetings_greeter_create(polyglue_bytes_view prefix, polyglue_token *result, polyglue_error_details **details) {" in header
     assert "static inline polyglue_status greetings_greeter_version(int32_t *result, polyglue_error_details **details) {" in header
     assert "auto value = ::app::Greeter::create(" in source
     assert 'extern "C" polyglue_status POLYGLUE_CALL greetings_greeter_statics_provider(polyglue_token* owner) {' in source
@@ -96,10 +96,10 @@ def test_swift_call_only_interfaces_are_open_classes_with_static_operations(tmp_
     source = (tmp_path / "swift/greetings.swift").read_text(encoding="utf-8")
 
     assert "open class Greeter: PolyGlueSupport.ProviderBacked, @unchecked Swift.Sendable {" in source
-    assert "    public static func create(prefix polyglueArg1: Swift.String) throws -> Greeter {" in source
+    assert "    public static func create(prefix: Swift.String) throws -> Greeter {" in source
     assert "greetings_greeter_create(polyglueView1, &result, &polyglueDetails)" in source
     assert "return Greeter(provider: PolyGlueSupport.Provider(taking: result))" in source
-    assert "public func announce(listener polyglueArg1: any Listener & Swift.Sendable, name polyglueArg2: Swift.String) throws -> Swift.Int32 {" in source
+    assert "public func announce(listener: any Listener & Swift.Sendable, name: Swift.String) throws -> Swift.Int32 {" in source
     assert "let polyglueLent1 = try polyglueLend(polyglueArg1)" in source
     assert "public static func get(_ type: Greeter.Type) throws -> Greeter {" in source
     assert "public static func set(_ type: (any Listener).Type" in source
@@ -398,8 +398,8 @@ def test_swift_calls_async_operations_and_statics_of_interfaces_it_implements(tm
     source = (tmp_path / "out/greetings.swift").read_text(encoding="utf-8")
 
     assert "public enum FactoryStatics {" in source
-    assert "public static func make(name polyglueArg1: Swift.String, listener polyglueArg2: any Listener & Swift.Sendable) throws -> any Factory & Swift.Sendable {" in source
-    assert "    public func tune(listener polyglueArg1: any Listener & Swift.Sendable) async throws -> Watch {" in source
+    assert "public static func make(name: Swift.String, listener: any Listener & Swift.Sendable) throws -> any Factory & Swift.Sendable {" in source
+    assert "    public func tune(listener: any Listener & Swift.Sendable) async throws -> Watch {" in source
     assert "        let owner = provider.borrow()\n        let context = try ServiceRegistry.context()" in source
     assert "defer { withExtendedLifetime(polyglueLent1) {} }" in source
     assert "PolyGlueSupport.AsyncNotification.materialize(cookie) { try Watch(provider: PolyGlueSupport.Provider(retaining: value)) }" in source

@@ -27,7 +27,7 @@ def test_a_swift_module_imports_its_dependency_and_names_its_types_through_it(tm
     assert "import RepositoryNativeABI\nimport AppDomain\n" in source
     assert "public let owner: AppDomain.User" in source
     assert "public let role: AppDomain.Role" in source
-    assert "public static func create(clock polyglueArg1: any AppDomain.Clock & Swift.Sendable) throws -> Users {" in source
+    assert "public static func create(clock: any AppDomain.Clock & Swift.Sendable) throws -> Users {" in source
     assert "public func clock() throws -> any AppDomain.Clock & Swift.Sendable {" in source
     assert "#include <AppDomainNativeABI.h>" in header
 

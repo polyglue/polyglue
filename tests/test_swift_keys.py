@@ -43,11 +43,11 @@ def test_an_optional_set_follows_the_set_layout_it_embeds(tmp_path):
 def test_swift_overloads_differ_by_labels_or_types(tmp_path):
     source = generate(tmp_path, "interface Keys +cpp { static make(id: int32): Keys; static make(name: string): Keys; find(id: int32): string; find(name: string): int32; find(id: int64): string; }")
 
-    assert "public static func make(id polyglueArg1: Swift.Int32) throws -> Keys {" in source
-    assert "public static func make(name polyglueArg1: Swift.String) throws -> Keys {" in source
-    assert "public func find(id polyglueArg1: Swift.Int32) throws -> Swift.String {" in source
-    assert "public func find(id polyglueArg1: Swift.Int64) throws -> Swift.String {" in source
-    assert "public func find(name polyglueArg1: Swift.String) throws -> Swift.Int32 {" in source
+    assert "public static func make(id: Swift.Int32) throws -> Keys {" in source
+    assert "public static func make(name: Swift.String) throws -> Keys {" in source
+    assert "public func find(id: Swift.Int32) throws -> Swift.String {" in source
+    assert "public func find(id: Swift.Int64) throws -> Swift.String {" in source
+    assert "public func find(name: Swift.String) throws -> Swift.Int32 {" in source
 
 
 def test_swift_support_helpers_do_not_reserve_user_type_names(tmp_path):

@@ -24,5 +24,7 @@ export async function verifyInterop(api) {
 
     const distance = await survey.distance(harbor, ridge);
     check(Math.abs(distance - Math.atan2(2, -4)) < 1e-12, "distance keeps the start before the end");
+    check(survey.tally(1, 2, 3) === 123, "tally keeps parameters named like generated locals");
+    check((await Survey.mark(4, true, "ab")) === 2041, "mark keeps parameters named like generated locals");
     survey.release();
 }

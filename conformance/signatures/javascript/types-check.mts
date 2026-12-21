@@ -18,7 +18,10 @@ type Checks = [
     Require<Same<Visit, (place: Place) => boolean>>,
     Require<Same<Parameters<Survey["distance"]>, [from: Place, to: Place]>>,
     Require<Same<ReturnType<Survey["distance"]>, Promise<number>>>,
+    Require<Same<Parameters<Survey["tally"]>, [status: number, result: number, details: number]>>,
+    Require<Same<Parameters<typeof Survey.mark>, [state: number, free: boolean, operation: string]>>,
+    Require<Same<ReturnType<typeof Survey.mark>, Promise<number>>>,
     Require<Same<ConstructorParameters<typeof Place>, [name: string, row: number, column: number, terrain: Terrain]>>,
 ];
 
-export const checks: Checks = [true, true, true, true, true, true, true, true, true, true, true, true, true];
+export const checks: Checks = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];

@@ -35,6 +35,7 @@ from polyglue.source_config import load_source_config
 from polyglue.source_manifest import SourceManifest
 from polyglue.source_span import SourceSpan
 from polyglue.support_resources import load_native_support
+from polyglue.swift_parameters import swift_parameter, swift_parameters
 from polyglue.swift_profile import swift_arena_values, swift_argument, swift_callbacks, swift_closure, swift_constant_names, swift_descendants, swift_identifier, swift_inherited, swift_label, swift_member_names, swift_module_name, swift_throwing_types, swift_type, swift_variant_cases, swift_weak_targets, validate_swift
 from polyglue.template_loader import TemplateLoader
 from polyglue.wasm_profile import WasmProfile
@@ -460,9 +461,10 @@ class Compiler:
             swift_module = swift_module_name(manifest)
             interfaces = (*plan.interfaces, *(interface for dependency in dependencies for interface in dependency.plan.interfaces))
             call_only = frozenset(interface.cpp_name for interface in interfaces if not interface.implementable_in("swift"))
-            environment.globals.update(call_only=call_only, descendants=swift_descendants(plan), swift_inherited=swift_inherited, weak_targets=swift_weak_targets(plan))
+            environment.globals.update(call_only=call_only, descendants=swift_descendants(plan), swift_inherited=swift_inherited, swift_parameters=swift_parameters, weak_targets=swift_weak_targets(plan))
             callbacks = swift_callbacks(plan)
             environment.globals["swift_closure"] = lambda invoke: swift_closure(invoke, call_only, external, callbacks)
+            environment.filters["swift_parameter"] = swift_parameter
             environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_label=swift_label, swift_argument=swift_argument, swift_type=lambda native_type, escaping=False, sendable=False: swift_type(native_type, call_only, callbacks, external, escaping, sendable))
             throwing_types = swift_throwing_types(plan).union(*(swift_throwing_types(dependency.plan) for dependency in dependencies))
             error_enums = {result.result_arguments[1].c_name for result in plan.results}

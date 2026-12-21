@@ -86,7 +86,7 @@ def test_cancellation_tokens_cross_as_wrappers_that_cannot_cancel(tmp_path):
 def test_streams_read_and_feed_native_streams(tmp_path):
     source = example(tmp_path, "streams")
 
-    assert "public func readings(count polyglueArg1: Swift.Int32) throws -> PolyGlueStream<Reading> {" in source
+    assert "public func readings(count: Swift.Int32) throws -> PolyGlueStream<Reading> {" in source
     assert "return PolyGlueStream(source: result, take: polyglueTake_telemetry_stream_reading)" in source
     assert "if status == POLYGLUE_CANCELLED {\n        return .end(.cancelled, nil)" in source
     assert "let source = try PolyGlueSupport.StreamPump.source(value, offer: polyglueOffer_telemetry_stream_int64)" in source
