@@ -25,6 +25,10 @@ extern "C" int64_t vault_faults_live(void) {
     return static_cast<int64_t>(FaultInjector::live.load());
 }
 
+extern "C" int64_t vault_faults_total(void) {
+    return static_cast<int64_t>(FaultInjector::total.load());
+}
+
 extern "C" void vault_faults_clear(void) {
     polyglue::ServiceRegistry::clear<vault::Vault>();
 }

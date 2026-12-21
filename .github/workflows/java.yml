@@ -101,6 +101,9 @@ jobs:
           find "$work/java/java" "$work/java/support/jvm" "$work/java/support/java" examples/native-faults/java -name '*.java' > "$work/sources.txt"
           javac -Werror -Xlint:all -d "$work/classes" "@$work/sources.txt"
           java -Xcheck:jni -Djava.library.path="$work/native/lib" -cp "$work/classes" polyglue.example.VaultFaults | grep -F "Generated Java glue fault sweep passed"
+          # The benchmark runs without CheckJNI, so it records the release cost of the generated glue as evidence.
+          mkdir -p "$root/build/evidence"
+          java -Djava.library.path="$work/native/lib" -cp "$work/classes" polyglue.example.VaultBench "$root/build/evidence/bench-java.json" | grep -F "Generated Java glue benchmark recorded"
       - name: Execute the Java HTTP transport with CheckJNI
         run: |
           root=$(pwd -W 2>/dev/null || pwd)

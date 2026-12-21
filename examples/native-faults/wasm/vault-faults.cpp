@@ -25,6 +25,10 @@ extern "C" EMSCRIPTEN_KEEPALIVE long vault_faults_live() {
     return FaultInjector::live.load();
 }
 
+extern "C" EMSCRIPTEN_KEEPALIVE long vault_faults_total() {
+    return FaultInjector::total.load();
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE void vault_faults_clear() {
     polyglue::ServiceRegistry::clear<vault::Vault>();
 }

@@ -185,6 +185,8 @@ jobs:
           cmake --build "$work/native" --parallel
           node examples/wasm/node-check.mjs "$work/bundle/vault.mjs" "$work/native/vault_native.wasm" examples/native-faults/wasm/interop-check.mjs | grep -F "Generated WASM glue fault sweep passed"
           node examples/wasm/browser-check.mjs "$work/bundle/vault.mjs" "$work/native/vault_native.wasm" examples/native-faults/wasm/interop-check.mjs
+          mkdir -p build/evidence
+          node examples/wasm/node-check.mjs "$work/bundle/vault.mjs" "$work/native/vault_native.wasm" examples/native-faults/wasm/bench-check.mjs "$PWD/build/evidence/bench-javascript.json" | grep -F "Generated WASM glue benchmark recorded"
       - name: Constants, lists, sets, maps, results, variants and dates
         run: |
           work="$PWD/build/wasm-checks"

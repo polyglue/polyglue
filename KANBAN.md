@@ -4099,7 +4099,7 @@ There is no fuzz target (sections 17 and 18).
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** A benchmark harness records median, p95, p99, allocations and copies per operation for native and bridge hot paths as JSON evidence in CI, without gating. Per-host benchmarks are planned. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: Benchmarks of each managed host call are not written yet.
+- **Progress:** A benchmark harness records median, p95, p99, allocations and copies per operation for native and bridge hot paths as JSON evidence in CI, without gating. Per-host benchmarks are planned. Hosted CI on `150a5dd` passed every workflow for what is implemented. The vault fixture now records five release cases per host for Java, JavaScript in Node, Dart Native, Objective-C and Swift, a scalar call, text and a list of text, a record, a reverse callback and a service slot lookup, with the median, both tails and C++ allocations per call where the host links the allocation operators, written into each workflow's evidence, and every program ran locally on macOS. Still open: the Python and C# hosts and root churn.
 
 #### Description
 

@@ -25,6 +25,10 @@ extern "C" POLYGLUE_DART_EXPORT std::int64_t POLYGLUE_CALL vault_faults_live() {
     return static_cast<std::int64_t>(FaultInjector::live.load());
 }
 
+extern "C" POLYGLUE_DART_EXPORT std::int64_t POLYGLUE_CALL vault_faults_total() {
+    return static_cast<std::int64_t>(FaultInjector::total.load());
+}
+
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL vault_faults_clear() {
     polyglue::ServiceRegistry::clear<vault::Vault>();
 }

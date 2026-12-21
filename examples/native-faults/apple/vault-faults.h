@@ -19,6 +19,9 @@ int32_t vault_faults_disarm(void);
 /* The number of live C++ allocations of the process. */
 int64_t vault_faults_live(void);
 
+/* The number of C++ allocations of the process so far. */
+int64_t vault_faults_total(void);
+
 /* Clears the vault's service slot. */
 void vault_faults_clear(void);
 

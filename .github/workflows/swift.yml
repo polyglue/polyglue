@@ -189,9 +189,12 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/native-faults/module.yaml --output "$work/cpp"
           cmake -S examples/native-faults -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_SWIFT_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel --target vault-faults
-          sh examples/apple/swift-module.sh "$bundle" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/native-faults/apple -Xcc "-I$bundle/support/c/include" examples/native-faults/apple/*.swift "$work/modules/libVaultKit.a" "$work/modules/libPolyGlue.a" "$work/native/libvault-faults.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/sweep"
+          sh examples/apple/swift-module.sh "$bundle" "$work/modules" -O
+          swiftc -O -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/native-faults/apple -Xcc "-I$bundle/support/c/include" examples/native-faults/apple/*.swift "$work/modules/libVaultKit.a" "$work/modules/libPolyGlue.a" "$work/native/libvault-faults.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/sweep"
           "$work/sweep" | grep -F "Generated Swift glue fault sweep passed"
+          swiftc -O -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/native-faults/apple -Xcc "-I$bundle/support/c/include" examples/native-faults/apple/bench/VaultBench.swift "$work/modules/libVaultKit.a" "$work/modules/libPolyGlue.a" "$work/native/libvault-faults.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/bench"
+          mkdir -p build/evidence
+          "$work/bench" "$PWD/build/evidence/bench-swift.json" | grep -F "Generated Swift glue benchmark recorded"
       - name: Inheritance, generics, cancellation and streams
         run: |
           work="$PWD/build/apple"

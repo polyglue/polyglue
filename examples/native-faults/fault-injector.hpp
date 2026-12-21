@@ -7,10 +7,11 @@
 
 namespace vault::sample {
 
-// Counts every C++ allocation of the process and fails the one an armed sweep selects on the calling thread, so each allocation point of a call is reached in turn.
+// Counts every C++ allocation of the process and fails the one an armed sweep selects on the calling thread, so each allocation point of a call is reached in turn. A benchmark reads the total to report the allocations of each operation.
 class FaultInjector {
    public:
     static inline std::atomic<long> live{0};
+    static inline std::atomic<long> total{0};
     static inline thread_local long remaining = -1;
     static inline thread_local bool fired = false;
 
@@ -39,6 +40,7 @@ class FaultInjector {
 
         if (memory != nullptr) {
             live.fetch_add(1, std::memory_order_relaxed);
+            total.fetch_add(1, std::memory_order_relaxed);
         }
 
         return memory;

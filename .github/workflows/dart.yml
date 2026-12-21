@@ -259,6 +259,9 @@ jobs:
           dart run bin/vault_faults.dart | grep -F "Generated Dart glue fault sweep passed"
           dart compile exe bin/vault_faults.dart -o vault-faults.exe
           ./vault-faults.exe | grep -F "Generated Dart glue fault sweep passed"
+          dart compile exe bin/vault_bench.dart -o vault-bench.exe
+          mkdir -p "$work/../evidence"
+          ./vault-bench.exe "$work/../evidence/bench-dart.json" | grep -F "Generated Dart glue benchmark recorded"
       - name: Streams
         shell: bash
         run: |

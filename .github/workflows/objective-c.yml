@@ -131,6 +131,8 @@ jobs:
           cmake -S examples/apple/objc -B "$work/native" -DPOLYGLUE_OBJC_BUNDLE="$work/objc" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_FAULTS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
           "$work/native/objc-check" | grep -F "Generated Objective-C glue fault sweep passed"
+          mkdir -p build/evidence
+          "$work/native/objc-bench" "$PWD/build/evidence/bench-objective-c.json" | grep -F "Generated Objective-C glue benchmark recorded"
       - name: Sets, maps and overloads
         run: |
           work="$PWD/build/objc-ledger"

@@ -30,3 +30,12 @@ extern "C" JNIEXPORT jlong JNICALL Java_polyglue_example_VaultFaults_nativeGloba
 extern "C" JNIEXPORT void JNICALL Java_polyglue_example_VaultFaults_nativeClear(JNIEnv*, jclass) {
     polyglue::ServiceRegistry::clear<vault::Vault>();
 }
+
+// The Java benchmark measures the generated glue without the fault injector, so it only sets and clears the C++ vault.
+extern "C" JNIEXPORT void JNICALL Java_polyglue_example_VaultBench_nativeInstall(JNIEnv*, jclass) {
+    polyglue::ServiceRegistry::set<vault::Vault>(std::make_shared<vault::sample::CppVault>("main"));
+}
+
+extern "C" JNIEXPORT void JNICALL Java_polyglue_example_VaultBench_nativeClear(JNIEnv*, jclass) {
+    polyglue::ServiceRegistry::clear<vault::Vault>();
+}
