@@ -64,7 +64,7 @@ PolyGlue follows the Djinni model. You describe values and interfaces once, and 
 
 ## 📁 The Example Module
 
-Every example on this page belongs to the `shop` module. Its `module.yaml` declares every language:
+Every example on this page belongs to the `shop` module. Its `module.yaml` declares every language. `model_source: kotlin` gives Kotlin its own data classes, so the Kotlin code on this page uses them. Without it, Kotlin uses the Java classes, as the [configuration guide](configuration.md) explains.
 
 📄 **YAML · Declare the Shop Module**
 
@@ -81,6 +81,7 @@ targets:
   objc: {}
   kotlin:
     package: com.example.shop
+    model_source: kotlin
   java:
     package: com.example.shop.java
   dart:
@@ -713,6 +714,107 @@ var lamp = new Product("Lamp", 4500, Category.Electronics, Tags.OnSale | Tags.Fr
 ```
 
 > 🛡️ Every language checks values at the boundary. An undeclared enum value or flag bit, an integer out of range or invalid UTF-8 fails the call with a typed error instead of crossing.
+
+### 🎛️ Field Defaults and Equality
+
+A field can declare a default value. Each language lets you leave such a field out, and every language except C compares two records by their content.
+
+📄 **IDL · Describe Delivery Options With Defaults**
+
+```idl
+/// How a customer wants an order delivered.
+record DeliveryOptions {
+    address: string;
+    giftWrap: bool = false;
+    tipCents: int32 = 0;
+    note: optional<string> = null;
+}
+```
+
+⚙️ **C · Set Every Field**
+
+```c
+const shop_delivery_options home = {{(const uint8_t *)"Main Street 1", 13}, 0, 0, {0}};
+```
+
+C has no default values and no record equality, so you set every field and compare the fields you need.
+
+🟦 **C++ · Leave Out the Defaults and Compare**
+
+```cpp
+const shop::DeliveryOptions home{"Main Street 1"};
+const shop::DeliveryOptions gift{"Main Street 1", true, 500};
+const bool same = home == gift;
+```
+
+🍎 **Swift · Leave Out the Defaults and Compare**
+
+```swift
+let home = DeliveryOptions(address: "Main Street 1")
+let gift = DeliveryOptions(address: "Main Street 1", giftWrap: true, tipCents: 500)
+let same = home == gift
+```
+
+🅾️ **Objective-C · Leave Out the Defaults and Compare**
+
+```objc
+ShopDeliveryOptions *home = [ShopDeliveryOptions makeWithAddress:@"Main Street 1" configure:nil];
+ShopDeliveryOptions *gift = [ShopDeliveryOptions makeWithAddress:@"Main Street 1" configure:^(ShopDeliveryOptionsOptions *fields) {
+    fields.giftWrap = YES;
+    fields.tipCents = 500;
+}];
+BOOL same = [home isEqual:gift];
+```
+
+🤖 **Kotlin · Leave Out the Defaults and Compare**
+
+```kotlin
+val home = DeliveryOptions("Main Street 1")
+val gift = home.copy(giftWrap = true, tipCents = 500)
+val same = home == gift
+```
+
+☕ **Java · Leave Out the Defaults and Compare**
+
+```java
+DeliveryOptions home = new DeliveryOptions("Main Street 1");
+DeliveryOptions gift = new DeliveryOptions("Main Street 1", true, 500, null);
+boolean same = home.equals(gift);
+```
+
+🎯 **Dart · Leave Out the Defaults and Compare**
+
+```dart
+final home = DeliveryOptions('Main Street 1');
+final gift = DeliveryOptions('Main Street 1', giftWrap: true, tipCents: 500);
+final same = home == gift;
+```
+
+🟨 **TypeScript · Leave Out the Defaults and Compare**
+
+```ts
+const home = new DeliveryOptions("Main Street 1");
+const gift = new DeliveryOptions("Main Street 1", { giftWrap: true, tipCents: 500 });
+const same: boolean = home.equals(gift);
+```
+
+🐍 **Python · Leave Out the Defaults and Compare**
+
+```python
+home = DeliveryOptions(address="Main Street 1")
+gift = DeliveryOptions(address="Main Street 1", gift_wrap=True, tip_cents=500)
+same = home == gift
+```
+
+🟪 **C# · Leave Out the Defaults and Compare**
+
+```csharp
+var home = new DeliveryOptions("Main Street 1");
+var gift = new DeliveryOptions("Main Street 1", true, 500, null);
+var same = home == gift;
+```
+
+Java and C# have no default arguments, so a record with defaults gets a second constructor that takes only the fields without a default. A Python record with defaults takes its fields by keyword. C++, Swift and TypeScript compare with the PolyGlue rule, where all NaN values are equal and `+0` differs from `-0`, and the other languages use their own record equality. In C++, Swift and TypeScript, a record that holds an interface, a callback, a `DataRef`, a weak reference, a stream or a cancellation token gets no generated equality.
 
 ## 🔌 Service Slots
 
