@@ -102,6 +102,64 @@ std::shared_ptr<app::greetings::Greeter> app::greetings::Greeter::create(std::st
 
 Compile the generated `demo.cpp` with your code. It connects the static operations to every other language, which calls `Greeter.create(...)` directly. An interface whose markers do not include `+cpp` is call-only in C++: only the generated proxy can derive from its class. This code comes from [examples/greetings](../../examples/greetings).
 
+A factory can also return an interface with async operations. `create()` returns a new object, and `shared()` returns one object that every caller in every language shares.
+
+📄 **IDL · Describe an HTTP Client**
+
+```idl
+record HttpResponse {
+    status: int32;
+    body: string;
+}
+
+interface HttpClient +cpp {
+    static create(): HttpClient;
+    static shared(): HttpClient;
+    async fetch(url: string): HttpResponse;
+}
+```
+
+🟦 **C++ · Implement the HTTP Client With Create and Shared**
+
+```cpp
+#include "shop.hpp"
+
+#include <memory>
+#include <string>
+
+namespace app {
+
+class CppHttpClient final : public shop::HttpClient::Provider {
+   public:
+    void fetch(std::string url, polyglue::Completion<shop::HttpResponse> completion) override {
+        // Hand the request to your HTTP stack and complete when the response arrives, from any thread.
+        (void)completion.complete(shop::HttpResponse{200, "Hello from " + url});
+    }
+};
+
+}  // namespace app
+
+std::shared_ptr<shop::HttpClient> shop::HttpClient::create() {
+    return HttpClient::wrap(std::make_shared<app::CppHttpClient>());
+}
+
+std::shared_ptr<shop::HttpClient> shop::HttpClient::shared() {
+    static const auto instance = HttpClient::wrap(std::make_shared<app::CppHttpClient>());
+    return instance;
+}
+```
+
+`shared()` keeps one client in a function-local static, which C++ creates once and safely from any thread. `wrap` binds the provider once, so every language reaches the same client.
+
+🟦 **C++ · Fetch a Page With the Shared Client**
+
+```cpp
+auto client = shop::HttpClient::shared();
+const auto response = client->fetch("https://example.com").get();
+```
+
+`get()` blocks the calling thread until the response arrives. In a C++ coroutine, `co_await client->fetch(url)` waits without blocking the thread.
+
 ## 🗂️ Set and Use Services
 
 Every interface has one service slot for the whole app. Set your implementation so other layers can use it, and get services that other layers set.

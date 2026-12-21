@@ -907,6 +907,54 @@ const polyglue_bytes_view city = {(const uint8_t *)"Porto", 5};
 weather_weather_forecast_start_completion(city, 2, forecasted, NULL);
 ```
 
+### 🌐 Static Factories
+
+A synchronous `static` operation of a `+cpp` interface is a C function that writes the result to its first output. A factory can return an interface with async operations. `create()` writes a new object, and `shared()` writes the one object the C++ code keeps. The [C++ guide](cpp.md#-static-factories) shows both factories.
+
+📄 **IDL · Describe an HTTP Client**
+
+```idl
+interface HttpClient +cpp {
+    static create(): HttpClient;
+    static shared(): HttpClient;
+    async fetch(url: string): HttpResponse;
+}
+```
+
+The result is a provider handle that you own. Start the operation in the process runtime context, then release your handle. The operation keeps its own reference until it completes. The completion function owns the response and clears it.
+
+⚙️ **C · Fetch a Page With the Shared Client**
+
+```c
+static void POLYGLUE_CALL fetched(void *user, polyglue_status status, shop_http_response_owned *response, const polyglue_error_details *details) {
+    (void)user;
+    (void)details;
+
+    if (status == POLYGLUE_OK) {
+        printf("%d\n", response->status);
+        shop_http_response_owned_clear(response);
+    }
+}
+
+polyglue_token context = POLYGLUE_TOKEN_INIT;
+polyglue_token client = POLYGLUE_TOKEN_INIT;
+polyglue_error_details *details = NULL;
+const char *url = "https://example.com";
+
+if (shop_http_client_shared(&client, &details) != POLYGLUE_OK) {
+    const polyglue_bytes_view message = polyglue_error_details_message(details);
+    fprintf(stderr, "%.*s\n", (int)message.size, (const char *)message.data);
+    polyglue_error_details_destroy(details);
+    return 1;
+}
+
+polyglue_runtime_context(&context);
+shop_http_client_fetch_start_completion(context, client, (polyglue_bytes_view){(const uint8_t *)url, strlen(url)}, fetched, NULL);
+polyglue_provider_release(client);
+```
+
+`shop_http_client_create(&client, &details)` writes a new client in the same way.
+
 ### 🧾 Results
 
 `Result<T, E>` returns either a success value or a business error. C uses `tag` 0 for success and `tag` 1 for failure.

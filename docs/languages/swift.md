@@ -930,6 +930,25 @@ interface Planner +cpp {
 let reminder = try await Planner.remind(note: "standup", minutes: 5)
 ```
 
+A static operation can return an interface with async operations that Swift only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps. The [C++ guide](cpp.md#-static-factories) shows both factories.
+
+📄 **IDL · Describe an HTTP Client**
+
+```idl
+interface HttpClient +cpp {
+    static create(): HttpClient;
+    static shared(): HttpClient;
+    async fetch(url: string): HttpResponse;
+}
+```
+
+🍎 **Swift · Fetch a Page With the Shared Client**
+
+```swift
+let client = try HttpClient.shared()
+let response = try await client.fetch(url: "https://example.com")
+```
+
 ### ⏳ Interfaces Inside Async Values
 
 An async operation also takes and returns interfaces inside a list, a record, an optional, a map, a `Result` or a variant, in both directions. PolyGlue keeps each one alive until the operation ends, so you do not need to hold them. This code is based on [examples/apple/timeline](../../examples/apple/timeline).
@@ -1302,7 +1321,7 @@ let gray = try processor.process(layout: layout, data: pixels)
 let copy = try gray.bytes()
 ```
 
-`PolyGlueData.copy(_:)` makes a snapshot of your `Data`, and `bytes()` copies the native bytes back into new `Data`. `withUnsafeBytes` and `withUnsafeMutableBytes` read or write in place while a lease pins the bytes, so the pointer is only valid inside the closure. `PolyGlueData.copyCount()` reports the copies the runtime made, which [examples/camera](../../examples/camera) and [examples/http](../../examples/http) check exactly. A Swift caller can also hold an interface with async operations that Swift only calls, such as the HTTP client the C++ factory returns.
+`PolyGlueData.copy(_:)` makes a snapshot of your `Data`, and `bytes()` copies the native bytes back into new `Data`. `withUnsafeBytes` and `withUnsafeMutableBytes` read or write in place while a lease pins the bytes, so the pointer is only valid inside the closure. `PolyGlueData.copyCount()` reports the copies the runtime made, which [examples/camera](../../examples/camera) and [examples/http](../../examples/http) check exactly.
 
 A Swift implementation receives buffers too. A `DataView` arrives as its own `Data`, so nothing you keep can outlive the caller's bytes. A `MutableDataView` arrives as `inout Data`, and the bytes you leave in it go back to the caller when your function returns. Keep its size, because a different size fails the call. A `DataRef` arrives as your own `PolyGlueData`, so you can keep it, and a `PolyGlueData` you return goes to C++ without a copy. A closure passed as a callback receives buffers the same way. A `DataRef` inside a record, an optional, a list, a map value or a `Result` follows the same rules in both directions, so the implementation may keep the one it receives.
 

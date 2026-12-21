@@ -632,6 +632,30 @@ async def main() -> None:
     print(await Kiln.bake("vase", 3))
 ```
 
+A static operation can return an interface with async operations that Python only calls. `create()` returns a new C++ object, and `shared()` returns the one object the C++ code keeps. The [C++ guide](cpp.md#-static-factories) shows both factories.
+
+📄 **IDL · Describe an HTTP Client**
+
+```idl
+interface HttpClient +cpp {
+    static create(): HttpClient;
+    static shared(): HttpClient;
+    async fetch(url: string): HttpResponse;
+}
+```
+
+🐍 **Python · Fetch a Page With the Shared Client**
+
+```python
+from shop.api import HttpClient
+
+
+async def main() -> None:
+    client = HttpClient.shared()
+    response = await client.fetch("https://example.com")
+    print(response.status)
+```
+
 ## ⏳ Implement Async Operations
 
 A Python class implements an `async` operation with an `async def` method. Set it in its service slot inside a running event loop. Its coroutines run on that loop, whichever thread starts them. A `PolyGlueError` keeps its status, and any other exception reaches the caller as `PROVIDER_FAILED`.
