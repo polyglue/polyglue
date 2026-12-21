@@ -34,7 +34,7 @@ internal class KotlinRelay : Relay {
 internal object CollectionsChecks {
     // Kotlin passes and receives lists of enums, flags, records, optionals, inner lists and references, and reads every constant kind.
     fun verify() {
-        check(LOWEST == Int.MIN_VALUE && BIGGEST == ULong.MAX_VALUE && NEGATIVE_ZERO.toRawBits() == Long.MIN_VALUE && PREFERRED == Availability.Busy)
+        check(LOWEST == Int.MIN_VALUE && BIGGEST == ULong.MAX_VALUE && NEGATIVE_ZERO.toRawBits() == Long.MIN_VALUE && PREFERRED == Availability.BUSY)
         check(LABELS == listOf("north", "south") && STEPS.contentEquals(shortArrayOf(Short.MIN_VALUE, 7)))
         STEPS[0] = 1
         check(STEPS[0] == Short.MIN_VALUE)
@@ -44,13 +44,13 @@ internal object CollectionsChecks {
         check(RETRIES == 3 && SILENCE == null && FLOOR == Long.MIN_VALUE)
 
         val catalog = Catalog.create()
-        check(catalog.availabilities(listOf(Availability.Ready, Availability.Busy, Availability.Busy)) == listOf(Availability.Busy, Availability.Busy, Availability.Ready))
-        check(catalog.sharing(listOf(Sharing.Write, Sharing.Read)).map { it.rawValue } == listOf(3u, 1u))
+        check(catalog.availabilities(listOf(Availability.READY, Availability.BUSY, Availability.BUSY)) == listOf(Availability.BUSY, Availability.BUSY, Availability.READY))
+        check(catalog.sharing(listOf(Sharing.WRITE, Sharing.READ)).map { it.rawValue } == listOf(3u, 1u))
         check(catalog.availabilities(emptyList()).isEmpty())
 
-        val items = listOf(Item("pear", listOf(Availability.Busy), 2.5), Item("apple", emptyList(), null))
+        val items = listOf(Item("pear", listOf(Availability.BUSY), 2.5), Item("apple", emptyList(), null))
         val shelf = catalog.shelf("fruit", items)
-        check(shelf == Shelf("fruit", items, listOf(2, null, -2), listOf(listOf(1), emptyList(), listOf(2, 3)), listOf(Sharing.Read, Sharing.Write)))
+        check(shelf == Shelf("fruit", items, listOf(2, null, -2), listOf(listOf(1), emptyList(), listOf(2, 3)), listOf(Sharing.READ, Sharing.WRITE)))
         check(catalog.count(shelf) == 2 + 1 + 1 + 0 + 3 + 2)
 
         val sorted = catalog.sortWith(KotlinSorter(), items)

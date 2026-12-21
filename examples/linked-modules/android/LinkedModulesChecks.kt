@@ -39,16 +39,16 @@ internal object LinkedModulesChecks {
         val kitchen = Kitchen.create()
         val rice = Item("rice", 100)
         val bean = Item("bean", 7)
-        val cooked = kitchen.cook(Portion(rice, Measure.Gram, Diet.Vegan, listOf(bean), null))
+        val cooked = kitchen.cook(Portion(rice, Measure.GRAM, Diet.VEGAN, listOf(bean), null))
 
         check(cooked.item == Item("rice", 200))
-        check(cooked.measure == Measure.Piece)
-        check(cooked.diet == (Diet.Vegan or Diet.Gluten))
+        check(cooked.measure == Measure.PIECE)
+        check(cooked.diet == (Diet.VEGAN or Diet.GLUTEN))
         check(cooked.extras == listOf(bean, Item("rice", 200)))
         check(cooked.spare == bean)
 
         check(kitchen.weigh(KotlinScale(), Item("salt", 5)) == 150)
-        check(kitchen.swap(listOf(Measure.Gram, Measure.Piece, Measure.Gram)) == listOf(Measure.Piece, Measure.Gram, Measure.Piece))
+        check(kitchen.swap(listOf(Measure.GRAM, Measure.PIECE, Measure.GRAM)) == listOf(Measure.PIECE, Measure.GRAM, Measure.PIECE))
 
         val scale = kitchen.scale()
         check(scale.weigh(Item("oil", 20)) == 23)

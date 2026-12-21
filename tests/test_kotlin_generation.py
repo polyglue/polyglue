@@ -74,8 +74,8 @@ def test_kotlin_generates_closed_nominal_values_and_checks_jni_word_widths(tmp_p
 
     assert (output / "demo.h").read_bytes() == (tmp_path / "native/demo.h").read_bytes()
     kotlin = output / "kotlin/demo"
-    assert "`Default`(-2147483648)" in (kotlin / "Mode.kt").read_text(encoding="utf-8")
-    assert "public val `High`: Rights = Rights(2147483648u)" in (kotlin / "Rights.kt").read_text(encoding="utf-8")
+    assert "`DEFAULT`(-2147483648)" in (kotlin / "Mode.kt").read_text(encoding="utf-8")
+    assert "public val `HIGH`: Rights = Rights(2147483648u)" in (kotlin / "Rights.kt").read_text(encoding="utf-8")
     bridge = (kotlin / "Request.kt").read_text(encoding="utf-8")
     assert "Mode.fromRawValue(words[offset + 0].toInt())" in bridge
     assert "Rights.fromBits(words[offset + 1].toUInt())" in bridge

@@ -294,11 +294,11 @@ internal object ShelterChecks {
 
     // Results cross inside records, optionals and lists and as parameters, in both call directions.
     private fun verifyVerdicts(shelter: Shelter) {
-        val verdict = Verdict(PolyGlueResult.Success(4), PolyGlueResult.Failure(Visit("ana", 3)), listOf(PolyGlueResult.Success(1), PolyGlueResult.Failure(Refusal.Full)), null)
+        val verdict = Verdict(PolyGlueResult.Success(4), PolyGlueResult.Failure(Visit("ana", 3)), listOf(PolyGlueResult.Success(1), PolyGlueResult.Failure(Refusal.FULL)), null)
         val reviewed = shelter.review(verdict)
         check(reviewed.points == PolyGlueResult.Success(5) && reviewed.note == PolyGlueResult.Failure(Visit("ana", 3)) && reviewed.pending == null)
-        check(reviewed.history == listOf(PolyGlueResult.Failure(Refusal.Full), PolyGlueResult.Success(1)))
-        check(shelter.pick(PolyGlueResult.Success(3)) == PolyGlueResult.Success(6) && shelter.pick(PolyGlueResult.Failure(Refusal.Closed)) == PolyGlueResult.Failure(Refusal.Closed) && shelter.pick(null) == null)
+        check(reviewed.history == listOf(PolyGlueResult.Failure(Refusal.FULL), PolyGlueResult.Success(1)))
+        check(shelter.pick(PolyGlueResult.Success(3)) == PolyGlueResult.Success(6) && shelter.pick(PolyGlueResult.Failure(Refusal.CLOSED)) == PolyGlueResult.Failure(Refusal.CLOSED) && shelter.pick(null) == null)
         check(shelter.settle(PolyGlueResult.Success(Unit)) == "done" && shelter.settle(PolyGlueResult.Failure(Visit("lia", 1))) == "lia")
         val asked = shelter.ask(KotlinWalker(), verdict)
         check(asked.pending == PolyGlueResult.Failure(Visit("rain", 7)) && asked.points == PolyGlueResult.Success(4))
@@ -307,14 +307,14 @@ internal object ShelterChecks {
     // Lists of interface references cross inside a record, an optional and a result, to C++ and back and from a Kotlin implementation.
     private fun verifyPacks(shelter: Shelter) {
         val dogs = listOf(KotlinDog("rex"), checkNotNull(Dog.cast(shelter.admit("ace", true))))
-        val regrouped = shelter.regroup(Pack(dogs, null, PolyGlueResult.Failure(Refusal.Closed)))
+        val regrouped = shelter.regroup(Pack(dogs, null, PolyGlueResult.Failure(Refusal.CLOSED)))
         val picked = regrouped.picked as PolyGlueResult.Success
         check(regrouped.dogs.map { it.bark(1) + it.name() } == listOf("wooface", "arfrex") && regrouped.spare?.map { it.name() } == listOf("rex", "ace") && picked.value.single().name() == "rex")
 
         val empty = shelter.regroup(Pack(emptyList(), dogs, PolyGlueResult.Success(dogs)))
-        check(empty.dogs.isEmpty() && empty.spare == null && empty.picked == PolyGlueResult.Failure(Refusal.Full))
+        check(empty.dogs.isEmpty() && empty.spare == null && empty.picked == PolyGlueResult.Failure(Refusal.FULL))
 
-        val herded = shelter.herd(KotlinWalker(), Pack(dogs, null, PolyGlueResult.Failure(Refusal.Closed)))
+        val herded = shelter.herd(KotlinWalker(), Pack(dogs, null, PolyGlueResult.Failure(Refusal.CLOSED)))
         val gathered = herded.picked as PolyGlueResult.Success
         check(herded.dogs.map { it.name() } == listOf("pup", "rex", "ace") && herded.spare?.map { it.name() } == listOf("rex", "ace") && gathered.value.map { it.name() } == listOf("ace", "rex"))
 
@@ -447,9 +447,9 @@ internal object ShelterChecks {
     // An async operation that returns a stream is a suspend function that returns a Flow, collected like any other.
     // An async operation takes a record and a list holding results and completes with a list of results.
     private fun verifyAsyncResults(clinic: Clinic) = runBlocking {
-        val verdict = Verdict(PolyGlueResult.Failure(Refusal.Closed), PolyGlueResult.Success("ok"), emptyList(), PolyGlueResult.Success(Unit))
-        val ranked = clinic.rank(verdict, listOf(PolyGlueResult.Success(1), PolyGlueResult.Failure(Refusal.Full)))
-        check(ranked == listOf(PolyGlueResult.Failure(Refusal.Closed), PolyGlueResult.Failure(Refusal.Full), PolyGlueResult.Success(1)))
+        val verdict = Verdict(PolyGlueResult.Failure(Refusal.CLOSED), PolyGlueResult.Success("ok"), emptyList(), PolyGlueResult.Success(Unit))
+        val ranked = clinic.rank(verdict, listOf(PolyGlueResult.Success(1), PolyGlueResult.Failure(Refusal.FULL)))
+        check(ranked == listOf(PolyGlueResult.Failure(Refusal.CLOSED), PolyGlueResult.Failure(Refusal.FULL), PolyGlueResult.Success(1)))
         val last = clinic.leash(listOf(Collar(KotlinPup(), "red"), Collar(KotlinPup(), "blue")))
         check(last?.tag == "blue" && last.dog.name() == "pup") { "Dogs cross inside the list and optional of an async operation" }
         check(clinic.leash(emptyList()) == null)

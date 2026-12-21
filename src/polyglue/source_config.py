@@ -14,7 +14,7 @@ from polyglue.file_header import FileHeader
 from polyglue.formatting import INDENT_STYLES, LINE_ENDINGS, Formatting
 from polyglue.formatting import KEYS as FORMATTING_KEYS
 from polyglue.name_words import NameWords
-from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
+from polyglue.naming_policy import CASES, CATEGORIES, CPP_DEFAULTS, CSHARP_DEFAULTS, JVM_DEFAULTS, LABEL_POLICIES, PYTHON_DEFAULTS, SWIFT_DEFAULTS, NamingPolicy
 from polyglue.naming_rule import NamingRule
 from polyglue.native_names import reserved_c_prefix, valid_clang_module, valid_cpp_namespace
 from polyglue.objc_swift_names import ObjcSwiftNames
@@ -31,7 +31,7 @@ OBJC_PREFIX = re.compile(r"(?:[A-Za-z][A-Za-z0-9_]*)?")
 C_PREFIX = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 DART_PACKAGE = re.compile(r"[a-z][a-z0-9_]*")
 PYTHON_PACKAGE = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
-TARGET_DEFAULTS = {"swift": SWIFT_DEFAULTS, "python": PYTHON_DEFAULTS, "csharp": CSHARP_DEFAULTS}
+TARGET_DEFAULTS = {"swift": SWIFT_DEFAULTS, "python": PYTHON_DEFAULTS, "csharp": CSHARP_DEFAULTS, "kotlin": JVM_DEFAULTS, "java": JVM_DEFAULTS}
 CSHARP_NAMESPACE = re.compile(r"[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)*")
 BINARY_NAME = re.compile(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*")
 OUTPUT_COMPONENT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*")

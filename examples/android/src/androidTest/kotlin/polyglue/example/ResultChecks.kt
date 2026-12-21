@@ -23,7 +23,7 @@ internal object ResultChecks {
             val email = "name\u0000é🌐@example.org"
             val accepted = login.login(email, "test")
             check(accepted is PolyGlueResult.Success && accepted.value.userId == email)
-            check(login.login(email, "") == PolyGlueResult.Failure(LoginError.InvalidCredentials))
+            check(login.login(email, "") == PolyGlueResult.Failure(LoginError.INVALID_CREDENTIALS))
             check(login.logout() == PolyGlueResult.Success(Unit))
             check(login.validate(email) == PolyGlueResult.Success(42))
             check(login.validate("") == PolyGlueResult.Failure(42))

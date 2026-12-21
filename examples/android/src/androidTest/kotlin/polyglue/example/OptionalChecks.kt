@@ -25,7 +25,7 @@ internal object OptionalChecks {
             val empty = ProfileSettings(biography = "", accountId = 9uL)
             check(defaults.biography == "New user\u0000💡" && defaults.accountId == 7uL)
             check(defaults.retryCount == Long.MIN_VALUE && !defaults.disabled)
-            check(defaults.scale.toRawBits() == Int.MIN_VALUE && defaults.availability == ProfileAvailability.Ready)
+            check(defaults.scale.toRawBits() == Int.MIN_VALUE && defaults.availability == ProfileAvailability.READY)
             check(defaults.attachment == null && absent.biography == null && empty.biography == "")
 
             check(nativeSetCpp() == 0)

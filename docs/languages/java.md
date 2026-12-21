@@ -672,7 +672,7 @@ public List<Label> labels(List<String> prefixes) {
 
 @Override
 public PolyGlueResult<Label, Decline> attempt(String prefix) {
-    return prefix.isEmpty() ? PolyGlueResult.failure(Decline.Expired) : PolyGlueResult.success(text -> prefix + text);
+    return prefix.isEmpty() ? PolyGlueResult.failure(Decline.EXPIRED) : PolyGlueResult.success(text -> prefix + text);
 }
 ```
 
@@ -829,7 +829,7 @@ interface Clerk +java {
 int delivered = ledger.broadcast(List.of(email, sms), "all");
 List<Ledger> branches = ledger.branches(List.of("north", "south"));
 Roster roster = ledgers -> List.of(ledgers.get(1), ledgers.get(0));
-Desk reordered = ledger.reorder(new Desk(List.of(email, sms), null, PolyGlueResult.failure(Decline.Expired)));
+Desk reordered = ledger.reorder(new Desk(List.of(email, sms), null, PolyGlueResult.failure(Decline.EXPIRED)));
 Clerk clerk = desk -> new Desk(List.of(new JavaNotifier(), desk.notifiers().get(0)), desk.notifiers(), PolyGlueResult.success(desk.notifiers()));
 ```
 
@@ -894,7 +894,7 @@ interface Statistics +cpp {
 ☕ **Java · Review a Verdict and Close It**
 
 ```java
-Verdict verdict = new Verdict(PolyGlueResult.success(4), PolyGlueResult.failure("late"), List.of(PolyGlueResult.success(1), PolyGlueResult.failure(Decline.Blocked)), null);
+Verdict verdict = new Verdict(PolyGlueResult.success(4), PolyGlueResult.failure("late"), List.of(PolyGlueResult.success(1), PolyGlueResult.failure(Decline.BLOCKED)), null);
 Verdict reviewed = statistics.review(verdict);
 String closed = statistics.close(PolyGlueResult.success(null));
 ```
@@ -1015,7 +1015,7 @@ A module that declares both the `java` and the `kotlin` target gives its records
 
 ```java
 Cart cart = Cart.create();
-Item ice = new Item("ice", 7, Size.Large);
+Item ice = new Item("ice", 7, Size.LARGE);
 Basket basket = cart.add(ice);
 ```
 

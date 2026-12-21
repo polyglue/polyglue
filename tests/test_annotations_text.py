@@ -97,7 +97,7 @@ def test_each_target_copies_documentation_and_marks_deprecation(tmp_path):
     kotlin = text(generated(tmp_path / "kotlin", "kotlin", NOTES))
     assert '/**\n * A person.\n * Ends a block *\\/ safely.\n */\n@Deprecated("Use Member")\npublic class Person(' in kotlin or '/**\n * A person.\n * Ends a block *\\/ safely.\n */\n@Deprecated("Use Member")\npublic data class Person(' in kotlin
     assert '@file:kotlin.Suppress("DEPRECATION")' in kotlin
-    assert "        /**\n         * Reading.\n         */\n        public val `Read`" in kotlin
+    assert "        /**\n         * Reading.\n         */\n        public val `READ`" in kotlin
 
     dart = text(generated(tmp_path / "dart", "dart", NOTES))
     assert "/// A person.\n/// Ends a block */ safely.\n@Deprecated('Use Member')\nfinal class Person {" in dart

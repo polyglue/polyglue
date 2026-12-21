@@ -7,7 +7,7 @@ import polyglue.support.kotlin.PolyGlueResult
 
 internal class KotlinLogin : LoginService {
     override suspend fun login(email: String, password: String): PolyGlueResult<Session, LoginError> {
-        return if (password.isEmpty()) PolyGlueResult.Failure(LoginError.InvalidCredentials) else PolyGlueResult.Success(Session(email))
+        return if (password.isEmpty()) PolyGlueResult.Failure(LoginError.INVALID_CREDENTIALS) else PolyGlueResult.Success(Session(email))
     }
 
     override suspend fun logout(): PolyGlueResult<Unit, String> = PolyGlueResult.Failure("offline 🌐")

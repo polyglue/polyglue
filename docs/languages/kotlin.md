@@ -316,7 +316,7 @@ enum Availability { Idle = 0, Busy = 1 }
 🤖 **Kotlin · Pick an Availability and Read One From a Number**
 
 ```kotlin
-val availability = Availability.Busy
+val availability = Availability.BUSY
 val decoded = Availability.fromRawValue(1)
 ```
 
@@ -331,7 +331,7 @@ flags Sharing { Read = 1, Write = 2 }
 🤖 **Kotlin · Combine Sharing Rights and Read Them From Bits**
 
 ```kotlin
-val sharing = Sharing.Read or Sharing.Write
+val sharing = Sharing.READ or Sharing.WRITE
 val checked = Sharing.fromBits(3u)
 ```
 
@@ -413,7 +413,7 @@ interface Walker +kotlin {
 🤖 **Kotlin · Regroup a Pack in C++ and Gather One in Kotlin**
 
 ```kotlin
-val regrouped = shelter.regroup(Pack(dogs, null, PolyGlueResult.Failure(Refusal.Closed)))
+val regrouped = shelter.regroup(Pack(dogs, null, PolyGlueResult.Failure(Refusal.CLOSED)))
 
 override fun gather(pack: Pack): Pack = Pack(listOf<Dog>(KotlinPup()) + pack.dogs, pack.dogs, PolyGlueResult.Success(pack.dogs.reversed()))
 ```
@@ -613,7 +613,7 @@ interface Shelter +cpp {
 🤖 **Kotlin · Review a Verdict and Settle It**
 
 ```kotlin
-val verdict = Verdict(PolyGlueResult.Success(4), PolyGlueResult.Failure(Visit("ana", 3)), listOf(PolyGlueResult.Success(1), PolyGlueResult.Failure(Refusal.Full)), null)
+val verdict = Verdict(PolyGlueResult.Success(4), PolyGlueResult.Failure(Visit("ana", 3)), listOf(PolyGlueResult.Success(1), PolyGlueResult.Failure(Refusal.FULL)), null)
 val reviewed = shelter.review(verdict)
 val settled = shelter.settle(PolyGlueResult.Success(Unit))
 ```
@@ -862,7 +862,7 @@ override fun refollow(lap: Int): Boolean = followed?.lap?.invoke(lap) ?: false
 
 override fun limits(count: Int): List<Lap> = (1..count).map { limit -> { lap: Int -> lap < limit } }
 
-override fun attempt(limit: Int): PolyGlueResult<Lap, Refusal> = if (limit > 0) PolyGlueResult.Success<Lap>({ lap -> lap < limit }) else PolyGlueResult.Failure(Refusal.Closed)
+override fun attempt(limit: Int): PolyGlueResult<Lap, Refusal> = if (limit > 0) PolyGlueResult.Success<Lap>({ lap -> lap < limit }) else PolyGlueResult.Failure(Refusal.CLOSED)
 ```
 
 🤖 **Kotlin · Pass a Walk and Call the Callbacks a Value Holds**
@@ -1027,7 +1027,7 @@ targets:
 
 ```java
 Cart cart = Cart.create();
-Item ice = new Item("ice", 7, Size.Large);
+Item ice = new Item("ice", 7, Size.LARGE);
 Basket basket = cart.add(ice);
 ```
 
@@ -1040,7 +1040,7 @@ import polyglue.example.shop.Size
 import polyglue.example.shop.kotlin.Cart
 
 val cart = Cart.create()
-val basket: Basket = cart.add(Item("bread", 2, Size.Small))
+val basket: Basket = cart.add(Item("bread", 2, Size.SMALL))
 val largest: Item = cart.checkout()
 ```
 

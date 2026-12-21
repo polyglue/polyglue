@@ -278,20 +278,6 @@
       "card": "KB-560"
     },
     {
-      "target": "jvm",
-      "group": "sample.atlas.Terrain",
-      "expected": "public static final sample.atlas.Terrain LAND",
-      "actual": "public static final sample.atlas.Terrain Land",
-      "card": "KB-561"
-    },
-    {
-      "target": "jvm",
-      "group": "sample.atlas.Terrain",
-      "expected": "public static final sample.atlas.Terrain WATER",
-      "actual": "public static final sample.atlas.Terrain Water",
-      "card": "KB-561"
-    },
-    {
       "target": "javascript",
       "group": "Survey kind",
       "expected": "class",

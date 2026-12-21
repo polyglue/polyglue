@@ -15,11 +15,11 @@ public final class SignaturesCheck {
         require(survey.locate(3, 7) == 3007, "locate keeps the row before the column");
         require(survey.name("<", ">").equals("<<north>>"), "name keeps the prefix before the suffix");
 
-        Place harbor = new Place("harbor", 2, 5, Terrain.Water);
-        Place ridge = new Place("ridge", 4, 1, Terrain.Land);
+        Place harbor = new Place("harbor", 2, 5, Terrain.WATER);
+        Place ridge = new Place("ridge", 4, 1, Terrain.LAND);
         require(survey.add(harbor, "deep") == 200504L, "add keeps the place fields and the note in order");
         require(survey.add(ridge, null) == 400099L, "add reads an absent note");
-        require(survey.places(Terrain.Water, 5).equals(List.of(harbor)), "places filters by terrain and keeps the limit");
+        require(survey.places(Terrain.WATER, 5).equals(List.of(harbor)), "places filters by terrain and keeps the limit");
 
         List<Integer> rows = new ArrayList<>();
         int visited = survey.visit(place -> rows.add(place.row()), 1);

@@ -337,7 +337,7 @@ import com.example.shop.Product
 import com.example.shop.Tags
 
 val cart = Cart.create("Ana")
-val count = cart.add(Product("Coffee", 1299, Category.Grocery, Tags.OnSale))
+val count = cart.add(Product("Coffee", 1299, Category.GROCERY, Tags.ON_SALE))
 
 val sharedCart = Cart.shared()
 ```
@@ -351,7 +351,7 @@ import com.example.shop.java.Product;
 import com.example.shop.java.Tags;
 
 Cart cart = Cart.create("Ana");
-int count = cart.add(new Product("Coffee", 1299, Category.Grocery, Tags.OnSale, null));
+int count = cart.add(new Product("Coffee", 1299, Category.GROCERY, Tags.ON_SALE, null));
 
 Cart sharedCart = Cart.shared();
 ```
@@ -413,7 +413,7 @@ Most apps never call anything. Call `release()` only when an object holds someth
 
 ```kotlin
 val cart = Cart.create("Ana")
-cart.add(Product("Coffee", 1299, Category.Grocery, Tags.OnSale))
+cart.add(Product("Coffee", 1299, Category.GROCERY, Tags.ON_SALE))
 cart.release()
 ```
 
@@ -421,7 +421,7 @@ cart.release()
 
 ```java
 Cart cart = Cart.create("Ana");
-cart.add(new Product("Coffee", 1299, Category.Grocery, Tags.OnSale, null));
+cart.add(new Product("Coffee", 1299, Category.GROCERY, Tags.ON_SALE, null));
 cart.release();
 ```
 
@@ -681,13 +681,13 @@ ShopProduct *lamp = [[ShopProduct alloc] initWithName:@"Lamp" priceCents:4500 ca
 🤖 **Kotlin · Make a Product**
 
 ```kotlin
-val lamp = Product("Lamp", 4500, Category.Electronics, Tags.OnSale or Tags.Fragile, note = "glass")
+val lamp = Product("Lamp", 4500, Category.ELECTRONICS, Tags.ON_SALE or Tags.FRAGILE, note = "glass")
 ```
 
 ☕ **Java · Make a Product**
 
 ```java
-Product lamp = new Product("Lamp", 4500, Category.Electronics, Tags.OnSale.or(Tags.Fragile), "glass");
+Product lamp = new Product("Lamp", 4500, Category.ELECTRONICS, Tags.ON_SALE.or(Tags.FRAGILE), "glass");
 ```
 
 🎯 **Dart · Make a Product**

@@ -24,19 +24,19 @@ object PairedChecks {
         }
         cart.watch(listener)
 
-        val bread = Item("bread", 2, Size.Small, Storage.Fresh, null)
+        val bread = Item("bread", 2, Size.SMALL, Storage.FRESH, null)
         val basket = cart.add(bread)
         check(basket.items() == listOf(bread) && basket.paid() == null)
         check(cart.add(fromJava).items() == listOf(bread, fromJava))
-        check(cart.sizes() == listOf(Size.Small, Size.Large))
+        check(cart.sizes() == listOf(Size.SMALL, Size.LARGE))
 
         val refused = cart.pay(Payment.Cash(1))
-        check(refused is PolyGlueResult.Failure && refused.error == Size.Small)
+        check(refused is PolyGlueResult.Failure && refused.error == Size.SMALL)
         val paid = cart.pay(Payment.Cash(5))
         check(paid is PolyGlueResult.Success && paid.value.paid() == Payment.Cash(5))
 
         val largest = runBlocking { cart.checkout() }
-        check(largest == fromJava && largest.storage() == Storage.Frozen.or(Storage.Fresh))
+        check(largest == fromJava && largest.storage() == Storage.FROZEN.or(Storage.FRESH))
         check(changes.get() == 3)
     }
 }

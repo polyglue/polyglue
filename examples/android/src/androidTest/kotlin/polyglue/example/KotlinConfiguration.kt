@@ -8,9 +8,9 @@ import polyglue.example.household.Sharing
 internal class KotlinConfiguration : Configuration {
     override fun configure(input: Envelope): Envelope = input
 
-    override fun invalidResult(): Availability = Availability.Current
+    override fun invalidResult(): Availability = Availability.CURRENT
 
-    override fun invalidFlags(): Sharing = Sharing.Read
+    override fun invalidFlags(): Sharing = Sharing.READ
 
-    override fun select(availability: Availability, sharing: Sharing): Availability = if (sharing == Sharing.None) Availability.Current else availability
+    override fun select(availability: Availability, sharing: Sharing): Availability = if (sharing == Sharing.NONE) Availability.CURRENT else availability
 }

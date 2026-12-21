@@ -102,8 +102,8 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
     assert "static java.lang.Float readLedgerOptionalFloat32(long[] words, int offset)" in codecs
 
     flags = (package / "Access.java").read_text(encoding="utf-8")
-    assert "public static final Access Audit = new Access((int) 2147483648L);" in flags
-    assert "            case -1:\n                return Dark;" in (package / "Shade.java").read_text(encoding="utf-8")
+    assert "public static final Access AUDIT = new Access((int) 2147483648L);" in flags
+    assert "            case -1:\n                return DARK;" in (package / "Shade.java").read_text(encoding="utf-8")
 
     ledger = (package / "Ledger.java").read_text(encoding="utf-8")
     assert "@polyglue.support.PolyGlueService(LedgerBinding.class)\npublic abstract class Ledger {" in ledger
@@ -252,7 +252,7 @@ def test_java_generates_constants_and_field_defaults(tmp_path):
     assert "public static float[] rates() {" in constants and "return new float[] {Float.intBitsToFloat(0x3f000000)};" in constants and "return new byte[] {(byte) 255};" in constants
     assert 'public static final java.lang.String NAME = "\\u00e9";' in constants and "public static final java.lang.String MISSING = null;" in constants and "Double.longBitsToDouble(0x3ff8000000000000L)" in constants
     assert "public static final int COUNT = 3;" in constants and "java.util.List.of((Byte) (byte) -1)" in constants
-    assert "public Basket(java.lang.String owner) {" in basket and "this(owner, (short) 2, Tier.Gold);" in basket
+    assert "public Basket(java.lang.String owner) {" in basket and "this(owner, (short) 2, Tier.GOLD);" in basket
 
 
 # A variant is an abstract sealed class with one nested final class per case, and a business result is the support PolyGlueResult in both call directions.

@@ -140,7 +140,7 @@ public final class LedgerChecks {
         Receipt receipt = ledger.save(member);
         check(receipt.member().equals(member) && "bank".equals(receipt.note()), "A record with every value kind round-trips exactly");
         check(receipt.total() == Long.MIN_VALUE + 4294967295L, "C++ reads the extreme signed and unsigned values");
-        check(receipt.member().sharing().rawValue() == (1 | 0x80000000) && receipt.member().tier() == Tier.Frozen, "Flags keep bit 31 and a negative enum keeps its value");
+        check(receipt.member().sharing().rawValue() == (1 | 0x80000000) && receipt.member().tier() == Tier.FROZEN, "Flags keep bit 31 and a negative enum keeps its value");
         check(Double.doubleToRawLongBits(receipt.member().score()) == Double.doubleToRawLongBits(-0.0) && Float.isNaN(receipt.member().rating()), "Floats keep their bits");
         check(member.equals(ledger.find("Ana")) && ledger.find("Bob") == null && ledger.count() == 1L, "An optional record and an unsigned count come back");
         check(status(() -> ledger.save(member("Big", (short) 256, NOW))) == PolyGlueStatus.InvalidArgument, "An unsigned value outside its range is rejected");
@@ -153,7 +153,7 @@ public final class LedgerChecks {
         Statistics statistics = Statistics.create();
         int[] samples = {Integer.MIN_VALUE, 0, Integer.MAX_VALUE};
         List<byte[]> blobs = List.of(new byte[] {1, 2}, new byte[0]);
-        Readings readings = new Readings(samples, new boolean[] {true, false}, new double[] {-0.0, 1.5}, new long[] {0L, 4294967295L}, List.of(BigInteger.ZERO, new BigInteger("18446744073709551615")), List.of(Tier.Gold, Tier.Frozen), List.of("a", "", "\u00e9"), blobs, List.of((short) -1, (short) 7), List.of(List.of(1, 2), List.of()), List.of(member("Ana", (short) 255, NOW)));
+        Readings readings = new Readings(samples, new boolean[] {true, false}, new double[] {-0.0, 1.5}, new long[] {0L, 4294967295L}, List.of(BigInteger.ZERO, new BigInteger("18446744073709551615")), List.of(Tier.GOLD, Tier.FROZEN), List.of("a", "", "\u00e9"), blobs, List.of((short) -1, (short) 7), List.of(List.of(1, 2), List.of()), List.of(member("Ana", (short) 255, NOW)));
         samples[0] = 1;
         blobs.get(0)[0] = 9;
 
@@ -165,21 +165,21 @@ public final class LedgerChecks {
         check(statistics.echo(new Readings(new int[0], new boolean[0], new double[0], new long[0], List.of(), List.of(), List.of(), List.of(), null, List.of(), List.of())).marks() == null, "Empty arrays, empty lists and a missing optional list come back");
         check(statistics.sum(new long[] {1L, 2L, 3L}) == 6L, "C++ reads a scalar array");
         check(statistics.reversed(List.of("x", "y", "z")).equals(List.of("z", "y", "x")), "A list of text comes back from C++");
-        check(Arrays.equals(statistics.shares(List.of(Sharing.Read, Sharing.Audit)), new short[] {255, 255}), "A list of flags crosses and an unsigned array comes back");
+        check(Arrays.equals(statistics.shares(List.of(Sharing.READ, Sharing.AUDIT)), new short[] {255, 255}), "A list of flags crosses and an unsigned array comes back");
         check(status(() -> statistics.echo(new Readings(samples, new boolean[0], new double[0], new long[] {4294967296L}, List.of(), List.of(), List.of(), List.of(), null, List.of(), List.of()))) == PolyGlueStatus.InvalidArgument, "An unsigned element outside its range is rejected");
     }
 
     // Results cross inside records, optionals and lists, as parameters and through an async operation.
     private static void verifyVerdicts() throws InterruptedException, ExecutionException, TimeoutException {
         Statistics statistics = Statistics.create();
-        Verdict verdict = new Verdict(PolyGlueResult.success(4), PolyGlueResult.failure("late"), List.of(PolyGlueResult.success(1), PolyGlueResult.failure(Decline.Blocked)), null);
+        Verdict verdict = new Verdict(PolyGlueResult.success(4), PolyGlueResult.failure("late"), List.of(PolyGlueResult.success(1), PolyGlueResult.failure(Decline.BLOCKED)), null);
         Verdict reviewed = statistics.review(verdict);
         check(reviewed.points().equals(PolyGlueResult.success(5)) && reviewed.note().equals(PolyGlueResult.failure("late")) && reviewed.pending() == null, "A reviewed verdict keeps its failures and updates its successes");
-        check(reviewed.history().equals(List.of(PolyGlueResult.failure(Decline.Blocked), PolyGlueResult.success(1))), "A list of results keeps every outcome");
-        check(statistics.pick(PolyGlueResult.success(3)).equals(PolyGlueResult.success(6)) && statistics.pick(PolyGlueResult.failure(Decline.Expired)).equals(PolyGlueResult.failure(Decline.Expired)) && statistics.pick(null) == null, "An optional result crosses both ways");
+        check(reviewed.history().equals(List.of(PolyGlueResult.failure(Decline.BLOCKED), PolyGlueResult.success(1))), "A list of results keeps every outcome");
+        check(statistics.pick(PolyGlueResult.success(3)).equals(PolyGlueResult.success(6)) && statistics.pick(PolyGlueResult.failure(Decline.EXPIRED)).equals(PolyGlueResult.failure(Decline.EXPIRED)) && statistics.pick(null) == null, "An optional result crosses both ways");
         check(statistics.close(PolyGlueResult.success(null)).equals("done") && statistics.close(PolyGlueResult.failure("rain")).equals("rain"), "A result parameter crosses");
-        List<PolyGlueResult<Integer, Decline>> ranked = Bank.shared().rank(verdict, List.of(PolyGlueResult.success(7), PolyGlueResult.failure(Decline.Expired))).get(5, TimeUnit.SECONDS);
-        check(ranked.equals(List.of(PolyGlueResult.success(4), PolyGlueResult.failure(Decline.Expired), PolyGlueResult.success(7))), "An async operation takes and completes with results");
+        List<PolyGlueResult<Integer, Decline>> ranked = Bank.shared().rank(verdict, List.of(PolyGlueResult.success(7), PolyGlueResult.failure(Decline.EXPIRED))).get(5, TimeUnit.SECONDS);
+        check(ranked.equals(List.of(PolyGlueResult.success(4), PolyGlueResult.failure(Decline.EXPIRED), PolyGlueResult.success(7))), "An async operation takes and completes with results");
     }
 
     // Lists of dates, instants, durations, uuid values, sets and maps keep every element in order, and a list keeps duplicate ids.
@@ -200,12 +200,12 @@ public final class LedgerChecks {
         Map<Integer, Long> levels = new HashMap<>();
         levels.put(65535, -1L);
         levels.put(0, null);
-        Inventory inventory = new Inventory(Set.of("fruit", "fresh"), Map.of("apple", 3, "pear", -1), Map.of(Tier.Gold, new byte[] {7}), levels, Map.of("top", List.of(1, 2)));
+        Inventory inventory = new Inventory(Set.of("fruit", "fresh"), Map.of("apple", 3, "pear", -1), Map.of(Tier.GOLD, new byte[] {7}), levels, Map.of("top", List.of(1, 2)));
 
         Inventory counted = statistics.count(inventory);
         check(counted.equals(inventory) && counted.hashCode() == inventory.hashCode(), "A record with every set and map kind round-trips exactly");
         check(counted.levels().containsKey(0) && counted.levels().get(0) == null && counted.levels().get(65535) == -1L, "A map keeps an absent optional value and the full unsigned key range");
-        check(counted.pictures().get(Tier.Gold)[0] == 7, "A map of bytes comes back");
+        check(counted.pictures().get(Tier.GOLD)[0] == 7, "A map of bytes comes back");
         check(statistics.tally(List.of("a", "b", "a")).equals(Map.of("a", 2L, "b", 1L)), "C++ returns a map with unsigned values");
         check(statistics.unique(Set.of(Long.MIN_VALUE, 0L, Long.MAX_VALUE)).equals(Set.of(Long.MIN_VALUE, 0L, Long.MAX_VALUE)), "A set of extreme values round-trips");
 
@@ -219,7 +219,7 @@ public final class LedgerChecks {
     private static void verifyConstants() {
         check(LedgerConstants.LOWEST == Long.MIN_VALUE && LedgerConstants.HIGHEST.equals(new BigInteger("18446744073709551615")) && LedgerConstants.WIDE == 4294967295L && LedgerConstants.SMALL == Byte.MIN_VALUE, "Integer constants keep their full range");
         check(Double.doubleToRawLongBits(LedgerConstants.NEGATIVE_ZERO) == Long.MIN_VALUE && LedgerConstants.SMALLEST == Float.MIN_VALUE, "Float constants keep their bits");
-        check("Caf\u00e9".equals(LedgerConstants.GREETING) && LedgerConstants.FAVORITE == Tier.Gold && LedgerConstants.WORDS.equals(List.of("one", "two")) && LedgerConstants.STEPS.equals(List.of((short) 0, (short) 255)), "Text, enum and list constants come through");
+        check("Caf\u00e9".equals(LedgerConstants.GREETING) && LedgerConstants.FAVORITE == Tier.GOLD && LedgerConstants.WORDS.equals(List.of("one", "two")) && LedgerConstants.STEPS.equals(List.of((short) 0, (short) 255)), "Text, enum and list constants come through");
         check(LedgerConstants.RETRIES == -3 && LedgerConstants.MISSING == null, "Optional constants come through");
 
         long[] limits = LedgerConstants.limits();
@@ -227,7 +227,7 @@ public final class LedgerChecks {
         check(LedgerConstants.limits()[0] == Long.MIN_VALUE && Arrays.equals(LedgerConstants.signature(), new byte[] {80, 0, (byte) 255}), "An array constant is a new copy on every read");
 
         Basket basket = new Basket("Ana");
-        check(basket.equals(new Basket("Ana", 1, -0.0f, Tier.Frozen, List.of("new"), new int[] {1, 65535}, null)), "A shorter constructor fills in the declared defaults");
+        check(basket.equals(new Basket("Ana", 1, -0.0f, Tier.FROZEN, List.of("new"), new int[] {1, 65535}, null)), "A shorter constructor fills in the declared defaults");
     }
 
     // Every variant case round-trips, C++ returns business results to Java and a Java cashier returns them to C++.
@@ -239,7 +239,7 @@ public final class LedgerChecks {
             check(statistics.settle(payment).equals(PolyGlueResult.success(payment)), "The variant case " + payment + " round-trips inside a successful result");
         }
 
-        check(statistics.settle(new Payment.Card("blocked")).equals(PolyGlueResult.failure(Decline.Blocked)), "C++ declines with a typed error");
+        check(statistics.settle(new Payment.Card("blocked")).equals(PolyGlueResult.failure(Decline.BLOCKED)), "C++ declines with a typed error");
         check(statistics.cancel(1) instanceof PolyGlueResult.Success<Void, String> done && done.value() == null, "A success without a value comes back");
         check(statistics.cancel(-1) instanceof PolyGlueResult.Failure<Void, String> failed && "unknown payment".equals(failed.error()), "A text error comes back");
         check(status(() -> statistics.settle(new Payment.Points(4294967296L))) == PolyGlueStatus.InvalidArgument, "A variant value outside its range is rejected");
@@ -523,14 +523,14 @@ public final class LedgerChecks {
         Kitchen kitchen = Kitchen.create();
         Item flour = new Item("flour", 100);
         Item sugar = new Item("sugar", 5);
-        Portion cooked = kitchen.cook(new Portion(flour, Measure.Gram, Diet.Vegan, List.of(sugar), null));
-        check(cooked.item().equals(new Item("flour", 200)) && cooked.measure() == Measure.Piece, "An imported record and enum cross both ways");
-        check(cooked.diet().equals(Diet.Vegan.or(Diet.Gluten)) && cooked.spare().equals(sugar) && cooked.extras().equals(List.of(sugar, new Item("flour", 200))), "Imported flags, optionals and lists cross both ways");
+        Portion cooked = kitchen.cook(new Portion(flour, Measure.GRAM, Diet.VEGAN, List.of(sugar), null));
+        check(cooked.item().equals(new Item("flour", 200)) && cooked.measure() == Measure.PIECE, "An imported record and enum cross both ways");
+        check(cooked.diet().equals(Diet.VEGAN.or(Diet.GLUTEN)) && cooked.spare().equals(sugar) && cooked.extras().equals(List.of(sugar, new Item("flour", 200))), "Imported flags, optionals and lists cross both ways");
 
         Scale scale = kitchen.scale();
         check(scale.weigh(flour) == 105 && kitchen.weigh(scale, flour) == 1050, "A C++ implementation of an imported interface reaches Java and returns");
         check(kitchen.weigh(item -> item.grams() * 2, sugar) == 100, "A Java implementation of an imported interface reaches C++");
-        check(kitchen.swap(List.of(Measure.Gram, Measure.Piece)).equals(List.of(Measure.Piece, Measure.Gram)), "Lists of imported enums cross both ways");
+        check(kitchen.swap(List.of(Measure.GRAM, Measure.PIECE)).equals(List.of(Measure.PIECE, Measure.GRAM)), "Lists of imported enums cross both ways");
         check(kitchen.visit(new Score(80, 2)).equals(new Score(80, 3)), "A generic instance the pantry module owns keeps its specialize name in the importing module");
         TallyPortion recounted = kitchen.recount(new TallyPortion(cooked, 4));
         check(recounted.visits() == 5 && recounted.value().equals(cooked), "The ledger module creates an instance of the pantry module's generic record");
@@ -573,11 +573,11 @@ public final class LedgerChecks {
         check(branches.size() == 2 && branches.get(1).announce(notifier, "hi") == 9 && "south: hi".equals(notifier.lastMessage()), "A list of C++ ledgers reaches Java");
         check(Checks.verifyRoster(ledgers -> List.of(ledgers.get(1), ledgers.get(0))) == 1, "A Java implementation receives and returns a list of C++ ledgers");
 
-        Desk reordered = ledger.reorder(new Desk(List.of(notifier, second), null, PolyGlueResult.failure(Decline.Expired)));
+        Desk reordered = ledger.reorder(new Desk(List.of(notifier, second), null, PolyGlueResult.failure(Decline.EXPIRED)));
         check(reordered.notifiers().get(0).deliver("two") == 3 && "two".equals(second.lastMessage()) && reordered.spare().size() == 2, "Lists of Java notifiers return from C++ inside a record and an optional");
         check(((PolyGlueResult.Success<List<Notifier>, Decline>) reordered.picked()).value().get(0).deliver("first") == 5 && "first".equals(notifier.lastMessage()), "A list of Java notifiers returns from C++ inside a result");
         Desk blocked = ledger.reorder(new Desk(List.of(), List.of(notifier), PolyGlueResult.success(List.of(second))));
-        check(blocked.notifiers().isEmpty() && blocked.spare() == null && blocked.picked().equals(PolyGlueResult.failure(Decline.Blocked)), "An empty desk is blocked and keeps no spares");
+        check(blocked.notifiers().isEmpty() && blocked.spare() == null && blocked.picked().equals(PolyGlueResult.failure(Decline.BLOCKED)), "An empty desk is blocked and keeps no spares");
         List<Seat> seats = ledger.seats(List.of(new Seat(notifier, "ana"), new Seat(second, "bo")));
         check(seats.size() == 3 && "bo".equals(seats.get(0).name()) && seats.get(0).notifier().deliver("seat") == 4 && "seat".equals(second.lastMessage()) && seats.get(2).notifier().deliver("x") == 1, "A list of records with Java and C++ notifiers crosses both ways");
         List<Snapshot> album = Bank.shared().album(new Snapshot("noon", PolyGlueData.copyOf(new byte[] {4, 5, 6}))).get(5, TimeUnit.SECONDS);
@@ -735,8 +735,8 @@ public final class LedgerChecks {
         UUID id = UUID.fromString("ff000000-0000-4000-8000-000000000001");
         byte[] avatar = {1, 2, 0};
         BigInteger limit = new BigInteger("18446744073709551615");
-        Sharing sharing = Sharing.Read.or(Sharing.Audit);
-        return new Member(id, name, avatar, age, 65535, 4294967295L, limit, Long.MIN_VALUE, (byte) -128, (short) -32768, Float.NaN, -0.0, Tier.Frozen, sharing, LocalDate.of(1, 1, 1), seen, Duration.ofNanos(Long.MAX_VALUE), "ana", null, true);
+        Sharing sharing = Sharing.READ.or(Sharing.AUDIT);
+        return new Member(id, name, avatar, age, 65535, 4294967295L, limit, Long.MIN_VALUE, (byte) -128, (short) -32768, Float.NaN, -0.0, Tier.FROZEN, sharing, LocalDate.of(1, 1, 1), seen, Duration.ofNanos(Long.MAX_VALUE), "ana", null, true);
     }
 
     private static PolyGlueRuntimeError error(Runnable call) {
@@ -979,7 +979,7 @@ public final class LedgerChecks {
 
         @Override
         public PolyGlueResult<Label, Decline> attempt(String prefix) {
-            return prefix.isEmpty() ? PolyGlueResult.failure(Decline.Expired) : PolyGlueResult.success(text -> prefix + text);
+            return prefix.isEmpty() ? PolyGlueResult.failure(Decline.EXPIRED) : PolyGlueResult.success(text -> prefix + text);
         }
 
         // Returns a tag of a Java label that C++ owns after this call.
@@ -1017,7 +1017,7 @@ public final class LedgerChecks {
                 return PolyGlueResult.success(points.value());
             }
 
-            return PolyGlueResult.failure(Decline.Expired);
+            return PolyGlueResult.failure(Decline.EXPIRED);
         }
 
         @Override

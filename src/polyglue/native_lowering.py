@@ -1032,9 +1032,12 @@ def variant_cases(body: VariantBody, scope: SourceScope, types: dict[tuple[str, 
     c_names: dict[str, SourceSpan | None] = {}
     cpp_names: dict[str, SourceSpan | None] = {}
 
+    # Java and Kotlin declare each case as a nested class, so its name follows the type rules rather than the enum constant rules.
+    category = "types" if naming.target in ("java", "kotlin") else "enum_values"
+
     for case in body.cases:
         check_metadata(case.metadata, naming.target)
-        c_name, cpp_name = naming.names(case.metadata, case.name, case.metadata.span, "enum_values", type_name=True)
+        c_name, cpp_name = naming.names(case.metadata, case.name, case.metadata.span, category, type_name=True)
         reserve(c_name, c_names, case.metadata.span)
         reserve(cpp_name, cpp_names, case.metadata.span)
         payload = VOID if case.payload is None else lower_return_type(case.payload, scope, types, prefix, results) if case.payload.name == ("Result",) else lower_type(case.payload, scope, types, prefix)

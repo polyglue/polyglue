@@ -21,15 +21,15 @@ public final class JavaShopChecks {
         CartListener listener = basket -> changes.incrementAndGet();
         cart.watch(listener);
 
-        Item apples = new Item("apples", 3, Size.Small, Storage.Fresh, 2.5);
-        Item ice = new Item("ice", 7, Size.Large, Storage.Frozen.or(Storage.Fresh), null);
+        Item apples = new Item("apples", 3, Size.SMALL, Storage.FRESH, 2.5);
+        Item ice = new Item("ice", 7, Size.LARGE, Storage.FROZEN.or(Storage.FRESH), null);
         Basket first = cart.add(apples);
         Basket second = cart.add(ice);
         check(first.items().equals(List.of(apples)) && second.items().equals(List.of(apples, ice)) && second.paid() == null);
-        check(cart.sizes().equals(List.of(Size.Small, Size.Large)));
+        check(cart.sizes().equals(List.of(Size.SMALL, Size.LARGE)));
 
         PolyGlueResult<Basket, Size> refused = cart.pay(new Payment.Cash(1));
-        check(refused instanceof PolyGlueResult.Failure<Basket, Size> failure && failure.error() == Size.Small);
+        check(refused instanceof PolyGlueResult.Failure<Basket, Size> failure && failure.error() == Size.SMALL);
         PolyGlueResult<Basket, Size> paid = cart.pay(new Payment.Card("visa"));
         check(paid instanceof PolyGlueResult.Success<Basket, Size> success && new Payment.Card("visa").equals(success.value().paid()));
 

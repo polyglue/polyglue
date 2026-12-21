@@ -12,10 +12,10 @@ import sample.camera.kotlin.PixelFormat
 object CameraChecks {
     fun verify() {
         val processor = ImageProcessor.create()
-        verifyFixture(processor, FrameLayout(4, 3, 12, PixelFormat.Rgb8))
-        verifyFixture(processor, FrameLayout(5, 3, 17, PixelFormat.Rgb8))
-        verifyFixture(processor, FrameLayout(2, 2, 12, PixelFormat.Rgba8))
-        verifyFixture(processor, FrameLayout(3, 3, 13, PixelFormat.Bgra8))
+        verifyFixture(processor, FrameLayout(4, 3, 12, PixelFormat.RGB_8))
+        verifyFixture(processor, FrameLayout(5, 3, 17, PixelFormat.RGB_8))
+        verifyFixture(processor, FrameLayout(2, 2, 12, PixelFormat.RGBA_8))
+        verifyFixture(processor, FrameLayout(3, 3, 13, PixelFormat.BGRA_8))
         verifyInvalid(processor)
         verifyRelease(processor)
 
@@ -45,7 +45,7 @@ object CameraChecks {
 
     // A frame that does not fit its layout is rejected before C++ writes a single byte.
     private fun verifyInvalid(processor: ImageProcessor) {
-        val layouts = listOf(FrameLayout(2, 2, 5, PixelFormat.Rgb8), FrameLayout(2, 2, 8, PixelFormat.Rgba8), FrameLayout(0, 1, 3, PixelFormat.Rgb8))
+        val layouts = listOf(FrameLayout(2, 2, 5, PixelFormat.RGB_8), FrameLayout(2, 2, 8, PixelFormat.RGBA_8), FrameLayout(0, 1, 3, PixelFormat.RGB_8))
 
         for (layout in layouts) {
             val owner = PolyGlueData.allocate(12)
@@ -56,7 +56,7 @@ object CameraChecks {
 
     // Storage accepts a write only while one reference owns it. A slice the check drops keeps the storage shared until the collector releases the slice, and release() ends the sharing at once.
     private fun verifyRelease(processor: ImageProcessor) {
-        val layout = FrameLayout(4, 3, 12, PixelFormat.Rgb8)
+        val layout = FrameLayout(4, 3, 12, PixelFormat.RGB_8)
         val owner = PolyGlueData.copyOf(fixture(layout))
         dropSlice(owner)
         awaitCollected("Collecting a dropped slice releases its storage reference") { status { processor.processInPlace(layout, owner) } == null }
@@ -95,7 +95,7 @@ object CameraChecks {
     private fun copies(): Long = PolyGlueData.copyCount()[0]
 
     private fun fixture(layout: FrameLayout): ByteArray {
-        val channels = if (layout.format == PixelFormat.Rgb8) 3 else 4
+        val channels = if (layout.format == PixelFormat.RGB_8) 3 else 4
         val size = layout.stride * (layout.height - 1) + layout.width * channels
         return ByteArray(size) { index -> (index * 37 + 11).toByte() }
     }
@@ -103,8 +103,8 @@ object CameraChecks {
     // An independent reference of the conversion: (77 * red + 150 * green + 29 * blue + 128) >> 8, with alpha and row padding unchanged.
     private fun reference(layout: FrameLayout, pixels: ByteArray): ByteArray {
         val output = pixels.copyOf()
-        val channels = if (layout.format == PixelFormat.Rgb8) 3 else 4
-        val bgra = layout.format == PixelFormat.Bgra8
+        val channels = if (layout.format == PixelFormat.RGB_8) 3 else 4
+        val bgra = layout.format == PixelFormat.BGRA_8
 
         for (row in 0 until layout.height) {
             for (column in 0 until layout.width) {

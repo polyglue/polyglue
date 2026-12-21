@@ -18,10 +18,10 @@ public final class CameraChecks {
 
     public static void verify() throws InterruptedException {
         ImageProcessor processor = ImageProcessor.create();
-        verifyFixture(processor, new FrameLayout(4, 3, 12, PixelFormat.Rgb8));
-        verifyFixture(processor, new FrameLayout(5, 3, 17, PixelFormat.Rgb8));
-        verifyFixture(processor, new FrameLayout(2, 2, 12, PixelFormat.Rgba8));
-        verifyFixture(processor, new FrameLayout(3, 3, 13, PixelFormat.Bgra8));
+        verifyFixture(processor, new FrameLayout(4, 3, 12, PixelFormat.RGB_8));
+        verifyFixture(processor, new FrameLayout(5, 3, 17, PixelFormat.RGB_8));
+        verifyFixture(processor, new FrameLayout(2, 2, 12, PixelFormat.RGBA_8));
+        verifyFixture(processor, new FrameLayout(3, 3, 13, PixelFormat.BGRA_8));
         verifyInvalid(processor);
         verifyRelease(processor);
 
@@ -51,7 +51,7 @@ public final class CameraChecks {
 
     // A frame that does not fit its layout is rejected before C++ writes a single byte.
     private static void verifyInvalid(ImageProcessor processor) {
-        List<FrameLayout> layouts = List.of(new FrameLayout(2, 2, 5, PixelFormat.Rgb8), new FrameLayout(2, 2, 8, PixelFormat.Rgba8), new FrameLayout(0, 1, 3, PixelFormat.Rgb8));
+        List<FrameLayout> layouts = List.of(new FrameLayout(2, 2, 5, PixelFormat.RGB_8), new FrameLayout(2, 2, 8, PixelFormat.RGBA_8), new FrameLayout(0, 1, 3, PixelFormat.RGB_8));
 
         for (FrameLayout layout : layouts) {
             PolyGlueData owner = PolyGlueData.allocate(12);
@@ -62,7 +62,7 @@ public final class CameraChecks {
 
     // Storage accepts a write only while one reference owns it. A slice the check drops keeps the storage shared until the collector releases the slice, and release() ends the sharing at once.
     private static void verifyRelease(ImageProcessor processor) throws InterruptedException {
-        FrameLayout layout = new FrameLayout(4, 3, 12, PixelFormat.Rgb8);
+        FrameLayout layout = new FrameLayout(4, 3, 12, PixelFormat.RGB_8);
         PolyGlueData owner = PolyGlueData.copyOf(fixture(layout));
         dropSlice(owner);
         awaitCollected("Collecting a dropped slice releases its storage reference", () -> status(() -> processor.processInPlace(layout, owner)) == null);
@@ -105,7 +105,7 @@ public final class CameraChecks {
     }
 
     private static byte[] fixture(FrameLayout layout) {
-        int channels = layout.format() == PixelFormat.Rgb8 ? 3 : 4;
+        int channels = layout.format() == PixelFormat.RGB_8 ? 3 : 4;
         int size = layout.stride() * (layout.height() - 1) + layout.width() * channels;
         byte[] pixels = new byte[size];
 
@@ -119,8 +119,8 @@ public final class CameraChecks {
     // An independent reference of the conversion: (77 * red + 150 * green + 29 * blue + 128) >> 8, with alpha and row padding unchanged.
     private static byte[] reference(FrameLayout layout, byte[] pixels) {
         byte[] output = pixels.clone();
-        int channels = layout.format() == PixelFormat.Rgb8 ? 3 : 4;
-        boolean bgra = layout.format() == PixelFormat.Bgra8;
+        int channels = layout.format() == PixelFormat.RGB_8 ? 3 : 4;
+        boolean bgra = layout.format() == PixelFormat.BGRA_8;
 
         for (int row = 0; row < layout.height(); row++) {
             for (int column = 0; column < layout.width(); column++) {

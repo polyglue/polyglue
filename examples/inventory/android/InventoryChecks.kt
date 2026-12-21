@@ -33,12 +33,12 @@ internal object InventoryChecks {
         val inventory = Inventory.create()
         check(inventory.tags(setOf(1, -2, Int.MIN_VALUE + 1)) == setOf(-1, 2, Int.MAX_VALUE))
         check(inventory.tags(emptySet()).isEmpty())
-        check(inventory.kinds(setOf(Kind.Tool)) == setOf(Kind.Tool, Kind.Part))
+        check(inventory.kinds(setOf(Kind.TOOL)) == setOf(Kind.TOOL, Kind.PART))
         check(inventory.switches(setOf(true)) == setOf(false) && inventory.switches(setOf(true, false)) == setOf(true, false))
         check(inventory.stock(mapOf("bolt" to Item("bolt", 1))) == mapOf("bolt" to Item("bolt", 2), "spare" to Item("spare", 0)))
 
-        val shelf = inventory.shelf(Shelf(setOf("top"), mapOf("box" to Item("?", 3)), setOf(Kind.Part)))
-        check(shelf.labels == setOf("top", "checked") && shelf.stock == mapOf("box" to Item("box item", 3)) && shelf.kinds == setOf(Kind.Part, Kind.Tool))
+        val shelf = inventory.shelf(Shelf(setOf("top"), mapOf("box" to Item("?", 3)), setOf(Kind.PART)))
+        check(shelf.labels == setOf("top", "checked") && shelf.stock == mapOf("box" to Item("box item", 3)) && shelf.kinds == setOf(Kind.PART, Kind.TOOL))
 
         check(inventory.groups(mapOf("a" to setOf(5uL), "b" to emptySet())) == mapOf("a" to setOf(5uL, 1uL), "b" to setOf(0uL)))
         check(inventory.maybe(null) == setOf("empty") && inventory.maybe(emptySet()) == null)
@@ -49,7 +49,7 @@ internal object InventoryChecks {
 
         check(inventory.visit(KotlinAuditor()) == setOf("north:2", "south:0", "west:1", "max"))
         check(inventory.find(7) == "id 7" && inventory.find("box") == "name box")
-        check(inventory.find(Kind.Tool, null) == "tool limit none" && inventory.find(Kind.Part, 3) == "part limit 3")
+        check(inventory.find(Kind.TOOL, null) == "tool limit none" && inventory.find(Kind.PART, 3) == "part limit 3")
         check(inventory.names(FieldValue(1), PolyGlueValue(2), polyglue.example.inventory.ServiceRegistry(3), InventoryBinding("binding")) == "6 binding")
 
         val received = inventory.tags(setOf(4))

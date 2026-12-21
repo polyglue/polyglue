@@ -94,13 +94,13 @@ public class CalculatorInstrumentation : Instrumentation() {
         check(setCppConfiguration() == 0)
 
         val configuration = ServiceRegistry.get(Configuration::class)
-        val sharing = Sharing.Read or Sharing.Remote
-        check(sharing.rawValue == 2_147_483_649u && sharing == Sharing.All)
-        check((sharing and Sharing.Remote) == Sharing.Remote && (sharing xor Sharing.Read) == Sharing.Remote && Sharing.Read.inv() == Sharing.Remote)
-        val settings = Settings(Availability.Default, sharing)
+        val sharing = Sharing.READ or Sharing.REMOTE
+        check(sharing.rawValue == 2_147_483_649u && sharing == Sharing.ALL)
+        check((sharing and Sharing.REMOTE) == Sharing.REMOTE && (sharing xor Sharing.READ) == Sharing.REMOTE && Sharing.READ.inv() == Sharing.REMOTE)
+        val settings = Settings(Availability.DEFAULT, sharing)
         check(configuration.configure(Envelope(settings)).settings == settings)
-        check(Availability.fromRawValue(Int.MIN_VALUE) == Availability.Default)
-        check(configuration.configure(Envelope(Settings(Availability.Current, Sharing.None))).settings.sharing.rawValue == 0u)
+        check(Availability.fromRawValue(Int.MIN_VALUE) == Availability.DEFAULT)
+        check(configuration.configure(Envelope(Settings(Availability.CURRENT, Sharing.NONE))).settings.sharing.rawValue == 0u)
         checkStatus(PolyGlueStatus.InvalidArgument) { Availability.fromRawValue(42) }
         checkStatus(PolyGlueStatus.InvalidArgument) { Sharing.fromBits(2u) }
         checkStatus(PolyGlueStatus.InvalidDescriptor) { configuration.invalidResult() }

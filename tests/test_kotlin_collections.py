@@ -42,7 +42,7 @@ def test_kotlin_constants_are_immutable_and_exact(tmp_path):
     assert "public val NEGATIVE_ZERO: kotlin.Double = kotlin.Double.fromBits(0x8000000000000000uL.toLong())" in constants
     assert "public val RATIO: kotlin.Float = kotlin.Float.fromBits(0x3fc00000u.toInt())" in constants
     assert '"\\u004f\\u006c\\u00e1\\u0020\\u0024\\u006e\\u0061\\u006d\\u0065"' in constants
-    assert "public val FALLBACK: Mode = Mode.`Busy`" in constants
+    assert "public val FALLBACK: Mode = Mode.`BUSY`" in constants
     assert "public val NAMES: kotlin.collections.List<kotlin.String> = java.util.Collections.unmodifiableList(kotlin.collections.listOf(" in constants
     assert "public val BYTES: kotlin.ByteArray\n    get() = kotlin.byteArrayOf(kotlin.Byte.MIN_VALUE, (127).toByte())" in constants
 

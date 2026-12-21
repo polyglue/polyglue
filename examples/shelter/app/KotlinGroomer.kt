@@ -80,7 +80,7 @@ internal class KotlinGroomer : Groomer, CoroutineScope {
     override fun board(laps: Map<String, Lap>): Int = laps.values.count { lap -> lap(1) }
 
     // Returns a Kotlin lap function, or refuses a limit that is not positive.
-    override fun attempt(limit: Int): PolyGlueResult<Lap, Refusal> = if (limit > 0) PolyGlueResult.Success<Lap>({ lap -> lap < limit }) else PolyGlueResult.Failure(Refusal.Closed)
+    override fun attempt(limit: Int): PolyGlueResult<Lap, Refusal> = if (limit > 0) PolyGlueResult.Success<Lap>({ lap -> lap < limit }) else PolyGlueResult.Failure(Refusal.CLOSED)
 
     // Returns a lap callback that C++ owns after this call.
     override fun pacer(limit: Int): Lap = { lap -> lap < limit }

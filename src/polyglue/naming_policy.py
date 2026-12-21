@@ -14,6 +14,8 @@ CPP_DEFAULTS = {"types": NamingRule("PascalCase", "", ""), "methods": NamingRule
 SWIFT_DEFAULTS = CPP_DEFAULTS | {"enum_values": NamingRule("camelCase", "", ""), "constants": NamingRule("camelCase", "", "")}
 # Python follows PEP 8: snake_case methods, fields and parameters, and SCREAMING_SNAKE_CASE enum members and constants (section 7.2).
 PYTHON_DEFAULTS = CPP_DEFAULTS | {"methods": NamingRule("snake_case", "", ""), "fields": NamingRule("snake_case", "", ""), "parameters": NamingRule("snake_case", "", ""), "enum_values": NamingRule("SCREAMING_SNAKE_CASE", "", "")}
+# Java and Kotlin spell enum constants in SCREAMING_SNAKE_CASE (section 7.2).
+JVM_DEFAULTS = CPP_DEFAULTS | {"enum_values": NamingRule("SCREAMING_SNAKE_CASE", "", "")}
 
 # C# uses PascalCase methods, properties and constants, and only a genuinely async operation gets the Async suffix (section 7.2).
 CSHARP_DEFAULTS = CPP_DEFAULTS | {"methods": NamingRule("PascalCase", "", ""), "async_methods": NamingRule(None, None, "Async"), "fields": NamingRule("PascalCase", "", ""), "constants": NamingRule("PascalCase", "", "")}
