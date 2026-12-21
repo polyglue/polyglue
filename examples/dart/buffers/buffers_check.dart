@@ -90,6 +90,18 @@ final class DartRetoucher implements Retoucher {
 
   @override
   Sighting redirect(PolyGlueWeakRef<Darkroom> darkroom, Sighting sighting) => Sighting('${sighting.name} redirected', darkroom, backup: sighting.target);
+
+  @override
+  List<PolyGlueWeakRef<Darkroom>> line(List<PolyGlueWeakRef<Darkroom>> darkrooms) => darkrooms.reversed.toList();
+
+  @override
+  Map<String, PolyGlueWeakRef<Darkroom>> rooms(Map<String, PolyGlueWeakRef<Darkroom>> rooms) => {
+    for (final room in rooms.entries)
+      if ('aeiou'.contains(room.key[0])) room.key: room.value,
+  };
+
+  @override
+  Result<PolyGlueWeakRef<Darkroom>, String> first(List<PolyGlueWeakRef<Darkroom>> darkrooms) => darkrooms.isEmpty ? Result.failure('nobody') : Result.success(darkrooms.first);
 }
 
 // Locks a weak darkroom and releases the strong reference at once, so the check never keeps the darkroom alive.
@@ -180,8 +192,17 @@ void verifyWeakReferences(DartRetoucher retoucher) {
   final relayedBackup = relayed.backup;
   check(relayed.name == 'hall redirected' && keptBy(relayed.target) == 2 && relayedBackup != null && keptBy(relayedBackup) == 1, 'A Dart implementation receives and returns weak references inside values');
 
+  // A list, a map and a result of weak references cross into C++ and into the Dart retoucher, and every copy stays weak.
+  final roster = keeper.roster(retoucher, [weak, backup], {'attic': weak, 'barn': backup, 'oak': backup});
+  check(roster.map(keptBy).join(' ') == '1 2 1 1 2', 'Lists, maps and results of weak references cross both ways');
+  final occupant = keeper.occupant({'attic': weak}, 'attic');
+  check(occupant.isSuccess && keptBy(occupant.value) == 1, 'A result holds a weak reference');
+  check(keeper.occupant({'attic': weak}, 'cellar') == Result<PolyGlueWeakRef<Darkroom>, String>.failure('cellar is empty'), 'A result fails without a weak reference');
+
   other.release();
+  check(keeper.roster(retoucher, [weak, backup], {}).map(keptBy).join(' ') == '1 1', 'A released darkroom drops out of the roster');
   room.release();
+  check(!roster.any(live) && !live(occupant.value), 'Weak references in lists and results lock to null once the last owner is released');
   check(!live(weak) && !live(keeper.recall()) && !live(sighted.target) && !live(relayed.target), 'Every weak copy locks to null once the last owner is released');
   final noticed = retoucher.noticed;
   check(noticed != null && !live(noticed) && keeper.recognize(retoucher, weak) == 'gone', 'A weak reference a Dart implementation kept locks to null too');

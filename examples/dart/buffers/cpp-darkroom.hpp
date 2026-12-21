@@ -166,6 +166,42 @@ class CppDarkroom final : public Darkroom::Provider {
         return retoucher->redirect(std::move(picked), std::move(sighting));
     }
 
+    // The Dart retoucher reverses the line, keeps the rooms that start with a vowel and names the first darkroom, and C++ answers with the ones it still reaches.
+    std::vector<polyglue::WeakRef<Darkroom>> roster(std::shared_ptr<Retoucher> retoucher, std::vector<polyglue::WeakRef<Darkroom>> darkrooms, std::map<std::string, polyglue::WeakRef<Darkroom>> named) override {
+        auto lined = retoucher->line(darkrooms);
+        const auto kept = retoucher->rooms(std::move(named));
+        const auto first = retoucher->first(std::move(darkrooms));
+        std::vector<polyglue::WeakRef<Darkroom>> reached;
+
+        if (first.isSuccess() && first.value().lock()) {
+            reached.push_back(first.value());
+        }
+
+        for (auto& room : lined) {
+            if (room.lock()) {
+                reached.push_back(std::move(room));
+            }
+        }
+
+        for (const auto& [name, room] : kept) {
+            if (room.lock()) {
+                reached.push_back(room);
+            }
+        }
+
+        return reached;
+    }
+
+    polyglue::Result<polyglue::WeakRef<Darkroom>, std::string> occupant(std::map<std::string, polyglue::WeakRef<Darkroom>> named, std::string name) override {
+        const auto found = named.find(name);
+
+        if (found == named.end() || !found->second.lock()) {
+            return polyglue::Result<polyglue::WeakRef<Darkroom>, std::string>::failure(name + " is empty");
+        }
+
+        return polyglue::Result<polyglue::WeakRef<Darkroom>, std::string>::success(found->second);
+    }
+
     // Weighs each frame on a worker thread, which waits while the Dart isolate answers, and fails with the status of a failed weigh.
     void weighRoll(int32_t frames, Weigh weigh, polyglue::Completion<int32_t> completion) override {
         // clang-format off

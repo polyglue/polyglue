@@ -2009,6 +2009,41 @@ Sighting redirect(PolyGlueWeakRef<Darkroom> darkroom, Sighting sighting) => Sigh
 
 Each interface that a `WeakRef` names gets a static `weaken()`, which weakens a reference that another language implements, such as the darkroom C++ created. Any other object fails with `PolyGlueStatus.invalidArgument`. The object `lock()` returns is a strong reference, so the implementation stays alive until you call its `release()` or the collector frees it. The weak reference has its own `release()`, which frees the weak ticket at once and never affects the implementation.
 
+On native platforms, lists, maps and results hold weak references too, and each one stays weak. A package with `targets.dart.web: true` runs over the JavaScript bundle, which does not pass them yet, so it still rejects them.
+
+📄 **IDL · Line Up Darkrooms Weakly**
+
+```idl
+interface Retoucher +dart {
+    line(darkrooms: list<WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    first(darkrooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
+}
+
+interface Darkroom +cpp {
+    occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
+}
+```
+
+🎯 **Dart · Find the Darkroom of a Name**
+
+```dart
+final occupant = keeper.occupant({'attic': weak}, 'attic');
+
+if (occupant.isSuccess) {
+  final darkroom = occupant.value.lock();
+}
+```
+
+🎯 **Dart · Receive and Return Lists and Results of Weak References**
+
+```dart
+@override
+List<PolyGlueWeakRef<Darkroom>> line(List<PolyGlueWeakRef<Darkroom>> darkrooms) => darkrooms.reversed.toList();
+
+@override
+Result<PolyGlueWeakRef<Darkroom>, String> first(List<PolyGlueWeakRef<Darkroom>> darkrooms) => darkrooms.isEmpty ? Result.failure('nobody') : Result.success(darkrooms.first);
+```
+
 ### ✏️ Names
 
 `@c.name` changes the name used in the shared C symbols of every target. The Dart names stay the IDL names.
@@ -2035,7 +2070,7 @@ In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@c
 
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
-- `WeakRef` inside a collection, a result or a stream, and in async operations.
+- `WeakRef` inside a stream, and in async operations, and on the Web inside a collection or a result.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 
 ## 🚀 Next Steps

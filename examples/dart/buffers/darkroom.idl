@@ -33,6 +33,12 @@ interface Retoucher +dart {
     pickSighted(sighting: Sighting): WeakRef<Darkroom>;
     /// Returns a sighting that names the given darkroom first and keeps the old target as its backup.
     redirect(darkroom: WeakRef<Darkroom>, sighting: Sighting): Sighting;
+    /// Answers with the darkrooms in reverse order.
+    line(darkrooms: list<WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Darkroom>>): map<string, WeakRef<Darkroom>>;
+    /// Answers with the first darkroom, or a failure when there is none.
+    first(darkrooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
 }
 
 /// A Dart photo lab in a service slot. C++ hands it shared photos to develop asynchronously.
@@ -76,6 +82,10 @@ interface Darkroom +cpp {
     resight(sighting: Sighting): Sighting;
     /// Hands a sighting to a Dart retoucher and returns what it answers, so a Dart implementation receives and returns weak references inside values.
     relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
+    /// Hands weak darkrooms to a Dart retoucher in a list, a map and a result, and returns the darkrooms C++ still reaches in that order.
+    roster(retoucher: Retoucher, darkrooms: list<WeakRef<Darkroom>>, named: map<string, WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the darkroom of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
     /// Weighs every frame of a roll with a Dart callback on a worker thread and answers with the total, or fails with the callback's failure.
     async weighRoll(frames: int32, weigh: Weigh): int32;
     /// Measures a photo with a Dart retoucher from a worker thread, so a Dart implementation answers a call from another thread.
