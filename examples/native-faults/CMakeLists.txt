@@ -7,7 +7,7 @@ set(POLYGLUE_GENERATED_DIR "" CACHE PATH "Directory containing generated native 
 add_subdirectory("${POLYGLUE_GENERATED_DIR}/support" support)
 
 if(POLYGLUE_CPP_SAMPLE)
-    add_executable(vault-sweep vault-sweep.cpp)
+    add_executable(vault-sweep vault-sweep.cpp fault-operators.cpp)
     set_target_properties(vault-sweep PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
     target_include_directories(vault-sweep PRIVATE "${POLYGLUE_GENERATED_DIR}")
     target_link_libraries(vault-sweep PRIVATE polyglue::runtime polyglue::cpp)
