@@ -184,6 +184,7 @@ jobs:
       - name: Generated glue fault sweep
         run: |
           work="$PWD/build/apple-faults"
+          mkdir -p "$work"
           bundle="$work/swift"
           uv run --locked polyglue generate --target swift --config examples/native-faults/module.yaml --output "$bundle"
           uv run --locked polyglue generate --target cpp --config examples/native-faults/module.yaml --output "$work/cpp"
