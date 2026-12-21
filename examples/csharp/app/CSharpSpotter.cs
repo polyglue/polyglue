@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Books;
 using PolyGlue;
 
@@ -23,5 +25,20 @@ public sealed class CSharpSpotter : Spotter
     public Sighting Redirect(PolyGlueWeakRef<Scanner> scanner, Sighting sighting)
     {
         return new Sighting(sighting.Name + " redirected", scanner, sighting.Target);
+    }
+
+    public IReadOnlyList<PolyGlueWeakRef<Scanner>> Line(IReadOnlyList<PolyGlueWeakRef<Scanner>> scanners)
+    {
+        return scanners.Reverse().ToList();
+    }
+
+    public IReadOnlyDictionary<string, PolyGlueWeakRef<Scanner>> Rooms(IReadOnlyDictionary<string, PolyGlueWeakRef<Scanner>> rooms)
+    {
+        return rooms.Where(room => "aeiou".Contains(room.Key[0])).ToDictionary(room => room.Key, room => room.Value);
+    }
+
+    public PolyGlueResult<PolyGlueWeakRef<Scanner>, string> First(IReadOnlyList<PolyGlueWeakRef<Scanner>> scanners)
+    {
+        return scanners.Count > 0 ? PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Success(scanners[0]) : PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Failure("nobody");
     }
 }

@@ -50,7 +50,7 @@ REFERENCE_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose glue passes weak references inside collections and results, through async operations and through streams.
-WEAK_COLLECTION_TARGETS = {"c", "cpp", "java", "kotlin", "python"}
+WEAK_COLLECTION_TARGETS = {"c", "cpp", "csharp", "java", "kotlin", "python"}
 WEAK_ASYNC_TARGETS = {"c", "cpp"}
 WEAK_STREAM_TARGETS = {"c", "cpp"}
 # The targets whose generated code creates an implementation named in the IDL.

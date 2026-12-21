@@ -1040,7 +1040,7 @@ var tinted = Scanner.Tint((receipt, stamp) =>
 
 ## 🪶 Weak References
 
-`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `Lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/csharp](../../examples/csharp).
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `Lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field, an optional value, a list element, a map value and a `Result` value of a synchronous operation, in both directions. This code comes from [examples/csharp](../../examples/csharp).
 
 📄 **IDL · Remember a Scanner Weakly**
 
@@ -1099,6 +1099,47 @@ public PolyGlueWeakRef<Scanner> Notice(PolyGlueWeakRef<Scanner> scanner)
 public Sighting Redirect(PolyGlueWeakRef<Scanner> scanner, Sighting sighting)
 {
     return new Sighting(sighting.Name + " redirected", scanner, sighting.Target);
+}
+```
+
+Lists, dictionaries and results hold weak references too, and each one stays weak.
+
+📄 **IDL · Line Up Scanners Weakly**
+
+```idl
+interface Spotter +csharp {
+    line(scanners: list<WeakRef<Scanner>>): list<WeakRef<Scanner>>;
+    first(scanners: list<WeakRef<Scanner>>): Result<WeakRef<Scanner>, string>;
+}
+
+interface Scanner +cpp {
+    occupant(named: map<string, WeakRef<Scanner>>, name: string): Result<WeakRef<Scanner>, string>;
+}
+```
+
+🟪 **C# · Find the Scanner of a Name**
+
+```csharp
+var named = new Dictionary<string, PolyGlueWeakRef<Scanner>> { ["attic"] = weak };
+var occupant = keeper.Occupant(named, "attic");
+
+if (occupant.IsSuccess)
+{
+    var locked = occupant.Value.Lock();
+}
+```
+
+🟪 **C# · Receive and Return Lists and Results of Weak References**
+
+```csharp
+public IReadOnlyList<PolyGlueWeakRef<Scanner>> Line(IReadOnlyList<PolyGlueWeakRef<Scanner>> scanners)
+{
+    return scanners.Reverse().ToList();
+}
+
+public PolyGlueResult<PolyGlueWeakRef<Scanner>, string> First(IReadOnlyList<PolyGlueWeakRef<Scanner>> scanners)
+{
+    return scanners.Count > 0 ? PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Success(scanners[0]) : PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Failure("nobody");
 }
 ```
 
@@ -1250,4 +1291,4 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- `WeakRef` inside a collection, a result or a stream, and in async operations.
+- `WeakRef` inside a stream, and in async operations.

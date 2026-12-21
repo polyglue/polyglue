@@ -589,8 +589,18 @@ public static class Program
         var relayed = keeper.RelaySighting(spotter, new Sighting("hall", weak, backup));
         Expect.True(relayed.Name == "hall redirected" && KeptBy(relayed.Target) == 2 && relayed.Backup is not null && KeptBy(relayed.Backup) == 1, "A C# implementation receives and returns weak references inside values");
 
+        // A list, a map and a result of weak references cross into C++ and into the C# spotter, and every copy stays weak.
+        var roster = keeper.Roster(spotter, [weak, backup], new Dictionary<string, PolyGlueWeakRef<Scanner>> { ["attic"] = weak, ["barn"] = backup, ["oak"] = backup });
+        Expect.True(roster.Select(KeptBy).SequenceEqual([1, 2, 1, 1, 2]), "Lists, maps and results of weak references cross both ways");
+        var named = new Dictionary<string, PolyGlueWeakRef<Scanner>> { ["attic"] = weak };
+        var occupant = keeper.Occupant(named, "attic");
+        Expect.True(occupant.IsSuccess && KeptBy(occupant.Value) == 1, "A result holds a weak reference");
+        Expect.True(keeper.Occupant(named, "cellar").Error == "cellar is empty", "A result fails without a weak reference");
+
         other.Dispose();
+        Expect.True(keeper.Roster(spotter, [weak, backup], new Dictionary<string, PolyGlueWeakRef<Scanner>>()).Select(KeptBy).SequenceEqual([1, 1]), "A disposed scanner drops out of the roster");
         scanner.Dispose();
+        Expect.True(!roster.Any(Live) && !Live(occupant.Value), "Weak references in lists and results lock to null once the last owner is disposed");
         Expect.True(!Live(weak) && !Live(keeper.Recall()) && !Live(sighted.Target) && !Live(relayed.Target), "Every weak copy locks to null once the last owner is disposed");
         Expect.True(spotter.Noticed is not null && !Live(spotter.Noticed) && keeper.Recognize(spotter, weak) == "gone", "A weak reference a C# implementation kept locks to null too");
     }

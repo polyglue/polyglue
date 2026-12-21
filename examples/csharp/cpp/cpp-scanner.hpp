@@ -96,6 +96,42 @@ class CppScanner final : public Scanner {
         return spotter->redirect(std::move(picked), std::move(sighting));
     }
 
+    // The C# spotter reverses the line, keeps the rooms that start with a vowel and names the first scanner, and C++ answers with the ones it still reaches.
+    std::vector<polyglue::WeakRef<Scanner>> roster(std::shared_ptr<Spotter> spotter, std::vector<polyglue::WeakRef<Scanner>> rooms, std::map<std::string, polyglue::WeakRef<Scanner>> named) override {
+        auto lined = spotter->line(rooms);
+        const auto kept = spotter->rooms(std::move(named));
+        const auto first = spotter->first(std::move(rooms));
+        std::vector<polyglue::WeakRef<Scanner>> reached;
+
+        if (first.isSuccess() && first.value().lock()) {
+            reached.push_back(first.value());
+        }
+
+        for (auto& room : lined) {
+            if (room.lock()) {
+                reached.push_back(std::move(room));
+            }
+        }
+
+        for (const auto& [name, room] : kept) {
+            if (room.lock()) {
+                reached.push_back(room);
+            }
+        }
+
+        return reached;
+    }
+
+    polyglue::Result<polyglue::WeakRef<Scanner>, std::string> occupant(std::map<std::string, polyglue::WeakRef<Scanner>> named, std::string name) override {
+        const auto found = named.find(name);
+
+        if (found == named.end() || !found->second.lock()) {
+            return polyglue::Result<polyglue::WeakRef<Scanner>, std::string>::failure(name + " is empty");
+        }
+
+        return polyglue::Result<polyglue::WeakRef<Scanner>, std::string>::success(found->second);
+    }
+
    private:
     polyglue::DataRef storedKept;
     polyglue::WeakRef<Scanner> storedRemembered;
