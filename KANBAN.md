@@ -24,7 +24,7 @@
 | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-395 · Generate Result outside direct return positions](#kb-395)**<br>🟡 medium · `feature` · 4/10 |
 | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-556 · Return owned error details from async calls](#kb-556)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-553 · Generate every IDL feature for C#](#kb-553)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-485 · Record physical-device smoke tests for Android and iOS](#kb-485)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 |
+| **[KB-485 · Record Android emulator and iOS simulator smoke tests](#kb-485)**<br>🟡 medium · `test` · 4/10 | — | — | — | — | **[KB-536 · Import Foundation in generated Swift that uses uuid](#kb-536)**<br>🟠 high · `bug` · 1/10 |
 | **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | **[KB-535 · Support Python 3.12 and newer for the generator and the generated Python bindings](#kb-535)**<br>🟠 high · `feature` · 3/10 |
 | **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-534 · Remove C ABI names from all C++ code, generated glue and C++ snippets](#kb-534)**<br>🔴 critical · `refactor` · 7/10 |
 | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-532 · Resume the work after the pause on 2026-12-01](#kb-532)**<br>🔴 critical · `chore` · 2/10 |
@@ -4222,7 +4222,7 @@ Section 2 lists Android XR.
 
 ### KB-485
 
-- **Title:** Record physical-device smoke tests for Android and iOS
+- **Title:** Record Android emulator and iOS simulator smoke tests
 - **Status:** todo
 - **Type:** test
 - **Priority:** medium
@@ -4230,11 +4230,13 @@ Section 2 lists Android XR.
 
 #### Description
 
-Section 18 requires device evidence where the platform needs it.
+Section 18 accepts emulator or device evidence. The owner decided on 2026-12-21 that no test depends on a physical device, so the app smoke tests run on the Android emulator and the iOS simulator, locally and in hosted CI.
 
 #### Acceptance criteria
 
-- [ ] Device runs are recorded separately from simulator and emulator runs.
+- [ ] The Android sample app launches and passes its checks on the Android emulator in hosted CI.
+- [ ] The iOS sample app launches and passes its checks on the iOS simulator in hosted CI.
+- [ ] Each run is recorded as emulator or simulator evidence, never as device evidence.
 
 #### Attachments
 
@@ -5467,7 +5469,7 @@ Work paused at the owner's request. Waves 1 to 8 ran as parallel background agen
 2. Close the testing cards proven by that run.
 3. Close [KB-366](#kb-366), [KB-386](#kb-386), [KB-456](#kb-456) and [KB-457](#kb-457) as replaced by [KB-529](#kb-529), which delivered static operations, factories and interface values on every target.
 4. Continue the todo cards by priority: external types ([KB-362](#kb-362), [KB-403](#kb-403), [KB-404](#kb-404)), equality and hashing ([KB-400](#kb-400)), the `javascript` and `typescript` targets ([KB-415](#kb-415)), the Flutter target and platform glue ([KB-462](#kb-462), [KB-463](#kb-463)), listeners ([KB-454](#kb-454)), managed async callbacks ([KB-495](#kb-495)), attachments and generations ([KB-494](#kb-494), [KB-449](#kb-449), [KB-447](#kb-447), [KB-448](#kb-448), [KB-526](#kb-526)), the remaining samples and guides ([KB-464](#kb-464), [KB-466](#kb-466), [KB-468](#kb-468), [KB-490](#kb-490), [KB-491](#kb-491)), then the final gates ([KB-475](#kb-475), [KB-472](#kb-472), [KB-373](#kb-373), [KB-374](#kb-374), [KB-376](#kb-376), [KB-378](#kb-378)).
-5. [KB-484](#kb-484) and [KB-485](#kb-485) need Android XR and physical devices. Without them they stay blocked and are never reported as passed.
+5. [KB-484](#kb-484) needs an Android XR emulator. [KB-485](#kb-485) runs on the Android emulator and the iOS simulator, because no test depends on a physical device.
 
 **Environment notes**
 
@@ -6055,7 +6057,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 #### Acceptance criteria
 
-- [ ] The "Not available yet" section of the Dart and Dart Web guide is empty and removed.
+- [x] The "Not available yet" section of the Dart and Dart Web guide is empty and removed.
 - [ ] Every feature is proven by the Dart and Dart Web workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the Dart and Dart Web implementation and usage of every feature.
 

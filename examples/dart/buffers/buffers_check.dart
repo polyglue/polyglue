@@ -230,7 +230,9 @@ Future<void> verifyWeakReferences(DartRetoucher retoucher) async {
   check(keeper.roster(retoucher, [weak, backup], {}).map(keptBy).join(' ') == '1 1', 'A released darkroom drops out of the roster');
   room.release();
   check(!roster.any(live) && !live(occupant.value), 'Weak references in lists and results lock to null once the last owner is released');
-  check([...crowds, ...later, ...streamedCrowds].every((regrouped) => !regrouped.members.any(live) && !regrouped.rooms.values.any(live)) && !live(noticedLater) && !streamed.any(live), 'Weak references a record holds lock to null once the last owner is released');
+  final grouped = [...crowds, ...later, ...streamedCrowds].expand((regrouped) => regrouped.members.followedBy(regrouped.rooms.values));
+  final held = [noticedLater, ...streamed, ...grouped];
+  check(!held.any(live), 'Weak references a record holds lock to null once the last owner is released');
   check(!live(weak) && !live(keeper.recall()) && !live(sighted.target) && !live(relayed.target), 'Every weak copy locks to null once the last owner is released');
   final noticed = retoucher.noticed;
   check(noticed != null && !live(noticed) && keeper.recognize(retoucher, weak) == 'gone', 'A weak reference a Dart implementation kept locks to null too');

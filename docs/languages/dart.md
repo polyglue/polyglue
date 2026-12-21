@@ -768,7 +768,7 @@ targets:
     include_prefix: app/shelf
 ```
 
-Generate both modules, for example from a `polyglue.yaml` project file. The importing package depends on the imported package with a path dependency. Every package of the project shares one `polyglue_support` package. It is written once, in the Dart output of the first module by name that imports nothing, so an app that uses several packages needs no `dependency_overrides`. The paths come from each module's configured Dart output, so generate the imported module there.
+Generate both modules, for example from a `polyglue.yaml` project file. The importing package depends on the imported package with a path dependency. Every package of the project shares one `polyglue_support` package. It is written once, in the Dart output of the first module by name that imports nothing, so an app that uses several packages needs no `dependency_overrides`. The paths come from each module's configured Dart output, so generate the imported module there. Dart resolves one package per name, so a module generated on its own needs dependencies that share one `polyglue_support` package. Dependencies that reach different ones fail with `DART_SUPPORT`, and generating them from one project file fixes that.
 
 Build one app binary with the support runtime once and the `<module>-dart.cpp` file of every module. Each module checks its contract on its first call, and the importing module also checks every module it imports. Both packages export a `ServiceRegistry` class, so import one of them with a prefix.
 
@@ -2144,12 +2144,6 @@ ServiceRegistry.get<Store>().reset();
 ```
 
 In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@cpp.name` changes only the C++ names.
-
-## 🚧 Not Available Yet
-
-These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
-
-- Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 
 ## 🚀 Next Steps
 
