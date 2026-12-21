@@ -349,6 +349,7 @@ function verifyBuffers(api) {
         line: (darkrooms) => [...darkrooms].reverse(),
         rooms: (rooms) => new Map([...rooms].filter(([name]) => "aeiou".includes(name[0]))),
         first: (darkrooms) => (darkrooms.length > 0 ? { ok: true, value: darkrooms[0] } : { ok: false, error: "nobody" }),
+        regroup: (crowd) => new api.Crowd([...crowd.members].reverse(), crowd.rooms, crowd.lead),
     };
     check(api.Darkroom.retouch(retoucher) === "6:111213:78", "A JavaScript implementation reads and writes lent views and hands C++ a DataRef");
     check(pinned !== null && pinned.toBytes().join(",") === "11,12,13", "A JavaScript implementation keeps a DataRef after its call");
@@ -430,11 +431,16 @@ function verifyWeakReferences(api, retoucher, noticed) {
     check(occupant.ok && keptBy(occupant.value) === 1, "A result holds a weak reference");
     const missing = keeper.occupant(new Map([["attic", weak]]), "cellar");
     check(!missing.ok && missing.error === "cellar is empty", "A result fails without a weak reference");
+    // A record carries weak references in a list, a map and a result, into C++ and into the JavaScript retoucher.
+    const crowd = new api.Crowd([weak, backup], new Map([["attic", weak]]), { ok: true, value: backup });
+    const crowds = [keeper.regroup(crowd), keeper.relayCrowd(retoucher, crowd)];
+    check(crowds.every((regrouped) => regrouped.members.map(keptBy).join(" ") === "2 1" && keptBy(regrouped.rooms.get("attic")) === 1 && regrouped.lead.ok && keptBy(regrouped.lead.value) === 2), "A record holds weak references in a list, a map and a result");
 
     other.release();
     check(keeper.roster(retoucher, [weak, backup], new Map()).map(keptBy).join(" ") === "1 1", "A released darkroom drops out of the roster");
     room.release();
     check(!roster.some(live) && !live(occupant.value), "Weak references in lists and results lock to null once the last owner is released");
+    check(crowds.every((regrouped) => !regrouped.members.some(live) && ![...regrouped.rooms.values()].some(live)), "Weak references a record holds lock to null once the last owner is released");
     check(!live(weak) && !live(keeper.recall()) && !live(sighted.target) && !live(relayed.target), "Every weak copy locks to null once the last owner is released");
     check(noticed() !== null && !live(noticed()) && keeper.recognize(retoucher, weak) === "gone", "A weak reference a JavaScript implementation kept locks to null too");
     let rejected = false;

@@ -1138,7 +1138,27 @@ func first(receipts: [PolyGlueWeakRef<Receipt>]) throws -> PolyGlueResult<PolyGl
 }
 ```
 
-Streams of weak references, weak references in async operations and record fields that hold collections or results of them are not available yet.
+A record field holds lists, maps and results of weak references the same way.
+
+📄 **IDL · Group Receipts Weakly in a Record**
+
+```idl
+record Crowd {
+    members: list<WeakRef<Receipt>>;
+    rooms: map<string, WeakRef<Receipt>>;
+    lead: Result<WeakRef<Receipt>, string>;
+}
+```
+
+🍎 **Swift · Regroup a Crowd**
+
+```swift
+let crowd = Crowd(members: [weak, backup], rooms: ["attic": weak], lead: .success(backup))
+let regrouped = try downloader.regroup(crowd: crowd)
+let total = try regrouped.members.first?.lock()?.total()
+```
+
+Streams of weak references and weak references in async operations are not available yet.
 
 ### 🧬 Inheritance
 

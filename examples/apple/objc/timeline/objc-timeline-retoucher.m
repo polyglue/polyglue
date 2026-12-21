@@ -239,4 +239,9 @@
     return hosts.count > 0 ? [TimelineHostWeakStringResult successWithValue:hosts.firstObject] : [TimelineHostWeakStringResult failureWithError:@"nobody"];
 }
 
+- (nullable TimelineCrowd *)regroup:(TimelineCrowd *)crowd error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    return [[TimelineCrowd alloc] initWithMembers:crowd.members.reverseObjectEnumerator.allObjects rooms:crowd.rooms lead:crowd.lead];
+}
+
 @end

@@ -1164,11 +1164,31 @@ def first(self, rooms: list[PolyGlueWeakRef[Darkroom]]) -> Success[PolyGlueWeakR
     return Success(rooms[0]) if rooms else Failure("nobody")
 ```
 
+A record field holds lists, maps and results of weak references the same way.
+
+📄 **IDL · Group Darkrooms Weakly in a Record**
+
+```idl
+record Crowd {
+    members: list<WeakRef<Darkroom>>;
+    rooms: map<string, WeakRef<Darkroom>>;
+    lead: Result<WeakRef<Darkroom>, string>;
+}
+```
+
+🐍 **Python · Regroup a Crowd**
+
+```python
+crowd = Crowd([weak, backup], {"attic": weak}, Success(backup))
+regrouped = keeper.regroup(crowd)
+first = regrouped.members[0].lock()
+```
+
 ## 🚧 Not Available Yet
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Weak references inside streams, in async operations, and inside a collection or result that a record field holds.
+- Weak references inside streams, and in async operations.
 
 ## 🚀 Next Steps
 

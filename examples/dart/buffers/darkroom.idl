@@ -17,6 +17,13 @@ record Sighting {
     backup: optional<WeakRef<Darkroom>>;
 }
 
+/// A crowd names darkrooms without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Darkroom>>;
+    rooms: map<string, WeakRef<Darkroom>>;
+    lead: Result<WeakRef<Darkroom>, string>;
+}
+
 /// A Dart retoucher. C++ lends it views of a photo and shared photos, alone or inside other values, and it hands back shared photos of its own.
 interface Retoucher +dart {
     measure(photo: DataView): uint32;
@@ -39,6 +46,8 @@ interface Retoucher +dart {
     rooms(rooms: map<string, WeakRef<Darkroom>>): map<string, WeakRef<Darkroom>>;
     /// Answers with the first darkroom, or a failure when there is none.
     first(darkrooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
 }
 
 /// A Dart photo lab in a service slot. C++ hands it shared photos to develop asynchronously.
@@ -86,6 +95,10 @@ interface Darkroom +cpp {
     roster(retoucher: Retoucher, darkrooms: list<WeakRef<Darkroom>>, named: map<string, WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
     /// Answers with the darkroom of a name, or a failure when there is none or it is gone.
     occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a Dart retoucher and returns what it answers.
+    relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
     /// Weighs every frame of a roll with a Dart callback on a worker thread and answers with the total, or fails with the callback's failure.
     async weighRoll(frames: int32, weigh: Weigh): int32;
     /// Measures a photo with a Dart retoucher from a worker thread, so a Dart implementation answers a call from another thread.

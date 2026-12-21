@@ -27,6 +27,7 @@ import polyglue.example.ledger.Cashier;
 import polyglue.example.ledger.Checks;
 import polyglue.example.ledger.Clinic;
 import polyglue.example.ledger.Clock;
+import polyglue.example.ledger.Crowd;
 import polyglue.example.ledger.Darkroom;
 import polyglue.example.ledger.Decline;
 import polyglue.example.ledger.Desk;
@@ -772,11 +773,16 @@ public final class LedgerChecks {
         PolyGlueResult<PolyGlueWeakRef<Darkroom>, String> occupant = keeper.occupant(Map.of("attic", weak), "attic");
         check(occupant instanceof PolyGlueResult.Success<PolyGlueWeakRef<Darkroom>, String> found && keptBy(found.value()) == 1, "A result holds a weak reference");
         check(keeper.occupant(Map.of("attic", weak), "cellar") instanceof PolyGlueResult.Failure<PolyGlueWeakRef<Darkroom>, String> empty && "cellar is empty".equals(empty.error()), "A result fails without a weak reference");
+        // A record carries weak references in a list, a map and a result, into C++ and into the Java retoucher.
+        Crowd crowd = new Crowd(List.of(weak, backup), Map.of("attic", weak), PolyGlueResult.success(backup));
+        List<Crowd> crowds = List.of(keeper.regroup(crowd), keeper.relayCrowd(retoucher, crowd));
+        check(crowds.stream().allMatch(regrouped -> regrouped.members().stream().map(LedgerChecks::keptBy).collect(Collectors.toList()).equals(List.of(2, 1)) && keptBy(regrouped.rooms().get("attic")) == 1 && regrouped.lead() instanceof PolyGlueResult.Success<PolyGlueWeakRef<Darkroom>, String> lead && keptBy(lead.value()) == 2), "A record holds weak references in a list, a map and a result");
 
         other.release();
         check(keeper.roster(retoucher, List.of(weak, backup), Map.of()).stream().map(LedgerChecks::keptBy).collect(Collectors.toList()).equals(List.of(1, 1)), "A released darkroom drops out of the roster");
         room.release();
         check(roster.stream().noneMatch(LedgerChecks::live) && occupant instanceof PolyGlueResult.Success<PolyGlueWeakRef<Darkroom>, String> kept && !live(kept.value()), "Weak references in lists and results lock to null once the last owner is released");
+        check(crowds.stream().allMatch(regrouped -> regrouped.members().stream().noneMatch(LedgerChecks::live) && regrouped.rooms().values().stream().noneMatch(LedgerChecks::live)), "Weak references a record holds lock to null once the last owner is released");
         check(!live(weak) && !live(keeper.recall()) && !live(sighted.target()) && !live(relayed.target()), "Every weak copy locks to null once the last owner is released");
         check(!live(retoucher.noticed()) && "gone".equals(keeper.recognize(retoucher, weak)), "A weak reference a Java implementation kept locks to null too");
         check(status(() -> PolyGlueWeakRef.weaken(new JavaRetoucher(), owner -> null)) == PolyGlueStatus.InvalidArgument, "A Java implementation has no native owner to weaken");

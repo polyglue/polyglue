@@ -132,6 +132,13 @@ record Sighting {
     backup: optional<WeakRef<Resident>>;
 }
 
+/// A crowd names residents without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Resident>>;
+    rooms: map<string, WeakRef<Resident>>;
+    lead: Result<WeakRef<Resident>, string>;
+}
+
 /// A Kotlin retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +kotlin {
     measure(photo: DataView): uint32;
@@ -154,6 +161,8 @@ interface Retoucher +kotlin {
     rooms(rooms: map<string, WeakRef<Resident>>): map<string, WeakRef<Resident>>;
     /// Answers with the first resident, or a failure when there is none.
     first(residents: list<WeakRef<Resident>>): Result<WeakRef<Resident>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
 }
 
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
@@ -252,6 +261,10 @@ interface Shelter +cpp {
     roster(retoucher: Retoucher, residents: list<WeakRef<Resident>>, rooms: map<string, WeakRef<Resident>>): list<WeakRef<Resident>>;
     /// Answers with the resident of a room, or a failure when the room is empty or its resident is gone.
     occupant(rooms: map<string, WeakRef<Resident>>, room: string): Result<WeakRef<Resident>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a Kotlin retoucher and returns what it answers.
+    relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
 }
 
 interface Watch {

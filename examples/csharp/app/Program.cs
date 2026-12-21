@@ -596,11 +596,16 @@ public static class Program
         var occupant = keeper.Occupant(named, "attic");
         Expect.True(occupant.IsSuccess && KeptBy(occupant.Value) == 1, "A result holds a weak reference");
         Expect.True(keeper.Occupant(named, "cellar").Error == "cellar is empty", "A result fails without a weak reference");
+        // A record carries weak references in a list, a map and a result, into C++ and into the C# spotter.
+        var crowd = new Crowd([weak, backup], named, PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Success(backup));
+        Crowd[] crowds = [keeper.Regroup(crowd), keeper.RelayCrowd(spotter, crowd)];
+        Expect.True(crowds.All(regrouped => regrouped.Members.Select(KeptBy).SequenceEqual([2, 1]) && KeptBy(regrouped.Rooms["attic"]) == 1 && regrouped.Lead.IsSuccess && KeptBy(regrouped.Lead.Value) == 2), "A record holds weak references in a list, a map and a result");
 
         other.Dispose();
         Expect.True(keeper.Roster(spotter, [weak, backup], new Dictionary<string, PolyGlueWeakRef<Scanner>>()).Select(KeptBy).SequenceEqual([1, 1]), "A disposed scanner drops out of the roster");
         scanner.Dispose();
         Expect.True(!roster.Any(Live) && !Live(occupant.Value), "Weak references in lists and results lock to null once the last owner is disposed");
+        Expect.True(crowds.All(regrouped => !regrouped.Members.Any(Live) && !regrouped.Rooms.Values.Any(Live)), "Weak references a record holds lock to null once the last owner is disposed");
         Expect.True(!Live(weak) && !Live(keeper.Recall()) && !Live(sighted.Target) && !Live(relayed.Target), "Every weak copy locks to null once the last owner is disposed");
         Expect.True(spotter.Noticed is not null && !Live(spotter.Noticed) && keeper.Recognize(spotter, weak) == "gone", "A weak reference a C# implementation kept locks to null too");
     }

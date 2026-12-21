@@ -1,6 +1,7 @@
 #ifndef POLYGLUE_EXAMPLE_CPP_DARKROOM_HPP
 #define POLYGLUE_EXAMPLE_CPP_DARKROOM_HPP
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -102,6 +103,15 @@ class CppDarkroom final : public Darkroom {
     Sighting relaySighting(std::shared_ptr<Retoucher> retoucher, Sighting sighting) override {
         auto picked = retoucher->pickSighted(sighting);
         return retoucher->redirect(std::move(picked), std::move(sighting));
+    }
+
+    Crowd regroup(Crowd crowd) override {
+        std::reverse(crowd.members.begin(), crowd.members.end());
+        return crowd;
+    }
+
+    Crowd relayCrowd(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override {
+        return retoucher->regroup(std::move(crowd));
     }
 
     // The Java retoucher reverses the line, keeps the rooms that start with a vowel and names the first darkroom, and C++ answers with the ones it still reaches.

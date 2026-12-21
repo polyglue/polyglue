@@ -41,4 +41,9 @@ public sealed class CSharpSpotter : Spotter
     {
         return scanners.Count > 0 ? PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Success(scanners[0]) : PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Failure("nobody");
     }
+
+    public Crowd Regroup(Crowd crowd)
+    {
+        return new Crowd(Line(crowd.Members), crowd.Rooms, crowd.Lead);
+    }
 }

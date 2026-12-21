@@ -2044,6 +2044,26 @@ List<PolyGlueWeakRef<Darkroom>> line(List<PolyGlueWeakRef<Darkroom>> darkrooms) 
 Result<PolyGlueWeakRef<Darkroom>, String> first(List<PolyGlueWeakRef<Darkroom>> darkrooms) => darkrooms.isEmpty ? Result.failure('nobody') : Result.success(darkrooms.first);
 ```
 
+A record field holds lists, maps and results of weak references the same way.
+
+📄 **IDL · Group Darkrooms Weakly in a Record**
+
+```idl
+record Crowd {
+    members: list<WeakRef<Darkroom>>;
+    rooms: map<string, WeakRef<Darkroom>>;
+    lead: Result<WeakRef<Darkroom>, string>;
+}
+```
+
+🎯 **Dart · Regroup a Crowd**
+
+```dart
+final crowd = Crowd([weak, backup], {'attic': weak}, Result.success(backup));
+final regrouped = keeper.regroup(crowd);
+final first = regrouped.members.first.lock();
+```
+
 ### ✏️ Names
 
 `@c.name` changes the name used in the shared C symbols of every target. The Dart names stay the IDL names.
@@ -2070,7 +2090,7 @@ In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@c
 
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
-- `WeakRef` inside a stream, in async operations, and inside a collection or result that a record field holds.
+- `WeakRef` inside a stream, and in async operations.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 
 ## 🚀 Next Steps

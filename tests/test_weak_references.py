@@ -59,6 +59,7 @@ def test_objc_weak_results_name_their_interface(tmp_path):
     assert "- (nullable HubListenerWeakStringResult *)find:(NSArray<PolyGlueObjcWeakRef<HubListener *> *> *)arg1" in header
     assert "- (nullable HubSpeakerWeakStringResult *)pick" in header
     assert "capture.requireObject(value, [PolyGlueObjcWeakRef class]);" in conversions
+    assert "#import <polyglue/objc-weak-ref.h>" in (tmp_path / "out/objc/hub-result-13-weak-listener-string.h").read_text(encoding="utf-8")
 
 
 # Objective-C lends its own weak ticket for a call, retains one native code lends it and adopts one a call returns, and locks it through the adopt of its interface.
@@ -218,7 +219,6 @@ def test_jvm_targets_pass_weak_references_in_collections_and_results(tmp_path):
 @pytest.mark.parametrize(
     ("source", "targets", "message"),
     [
-        ("interface Listener { hear(): int32; } record Watch { targets: map<string, WeakRef<Listener>>; }", "wasm: {}", "Records that hold collections or results of WeakRef are not implemented in wasm yet"),
         ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "kotlin: {}", "WeakRef does not cross async operations in kotlin yet"),
         ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub { async keep(watches: list<Watch>): void; }", "java: {}", "WeakRef does not cross async operations in java yet"),
         ("interface Listener { hear(): int32; } variant Pick { Some: WeakRef<Listener>; } interface Hub { picks(): Stream<Pick>; }", "dart: {}", "WeakRef does not cross streams in dart yet"),

@@ -1335,6 +1335,26 @@ override fun rooms(rooms: Map<String, PolyGlueWeakRef<Resident>>): Map<String, P
 override fun first(residents: List<PolyGlueWeakRef<Resident>>): PolyGlueResult<PolyGlueWeakRef<Resident>, String> = residents.firstOrNull()?.let { PolyGlueResult.Success(it) } ?: PolyGlueResult.Failure("nobody")
 ```
 
+A record field holds lists, maps and results of weak references the same way.
+
+📄 **IDL · Group Residents Weakly in a Record**
+
+```idl
+record Crowd {
+    members: list<WeakRef<Resident>>;
+    rooms: map<string, WeakRef<Resident>>;
+    lead: Result<WeakRef<Resident>, string>;
+}
+```
+
+🤖 **Kotlin · Regroup a Crowd**
+
+```kotlin
+val crowd = Crowd(listOf(weak, backup), mapOf("attic" to weak), PolyGlueResult.Success(backup))
+val regrouped = shelter.regroup(crowd)
+val first = regrouped.members.first().lock()?.name()
+```
+
 ## 🧱 Buffers
 
 A `DataRef` is a `polyglue.support.PolyGlueData`, which owns shared native bytes. A `DataView` or `MutableDataView` parameter also takes a `PolyGlueData`. The JNI glue lends its storage to native code under a scoped lease for the call, so native code reads or writes the bytes in place and nothing is copied. A `ByteArray` lives on the movable JVM heap, so it enters only through `PolyGlueData.copyOf(bytes)` and leaves only through `toByteArray()`, and the runtime counts each copy.
@@ -1454,7 +1474,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- `WeakRef` inside a stream, in async operations, and inside a collection or result that a record field holds
+- `WeakRef` inside a stream, and in async operations
 
 ## 🚀 Next Steps
 

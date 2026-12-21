@@ -375,10 +375,9 @@ class ObjcProfile:
     def uses_data(types: list[NativeType]) -> bool:
         return any(native_type.buffer for native_type in types)
 
-    # A header that reaches a WeakRef, directly or as an optional payload, imports the support class that holds it.
-    @staticmethod
-    def uses_weak(types: list[NativeType]) -> bool:
-        return any((native_type.optional_payload or native_type).weak_target is not None for native_type in types)
+    # A header that reaches a WeakRef at any depth, such as inside an optional, a list, a map or a result, imports the support class that holds it.
+    def uses_weak(self, types: list[NativeType]) -> bool:
+        return any(inner.weak_target is not None for native_type in types for inner in self.nested_types(native_type))
 
     # The stream types an Objective-C implementation returns, which each get a writer that offers one item to the native stream.
     @staticmethod

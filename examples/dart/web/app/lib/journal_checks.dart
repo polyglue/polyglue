@@ -225,6 +225,9 @@ final class DartSpotter implements Spotter {
 
   @override
   Result<PolyGlueWeakRef<Journal>, String> first(List<PolyGlueWeakRef<Journal>> journals) => journals.isEmpty ? Result.failure('nobody') : Result.success(journals.first);
+
+  @override
+  Crowd regroup(Crowd crowd) => Crowd(crowd.members.reversed.toList(), crowd.rooms, crowd.lead);
 }
 
 // Locks a weak journal and reads its owner, which tells the journals apart, releasing the strong reference at once so the check never keeps the journal alive.
@@ -267,11 +270,16 @@ void verifyWeakReferences() {
   final occupant = keeper.occupant({'attic': weak}, 'attic');
   check(occupant.isSuccess && ownerOf(occupant.value) == 'Ana', 'A result holds a weak reference');
   check(keeper.occupant({'attic': weak}, 'cellar') == Result<PolyGlueWeakRef<Journal>, String>.failure('cellar is empty'), 'A result fails without a weak reference');
+  // A record carries weak references in a list, a map and a result, into C++ and into the Dart spotter.
+  final crowd = Crowd([weak, backup], {'attic': weak}, Result.success(backup));
+  final crowds = [keeper.regroup(crowd), keeper.relayCrowd(spotter, crowd)];
+  check(crowds.every((regrouped) => regrouped.members.map(ownerOf).join(' ') == 'Bo Ana' && ownerOf(regrouped.rooms['attic']!) == 'Ana' && regrouped.lead.isSuccess && ownerOf(regrouped.lead.value) == 'Bo'), 'A record holds weak references in a list, a map and a result');
 
   other.release();
   check(keeper.roster(spotter, [weak, backup], {}).map(ownerOf).join(' ') == 'Ana Ana', 'A released journal drops out of the roster');
   room.release();
   check(roster.every((journal) => ownerOf(journal) == 'gone') && ownerOf(occupant.value) == 'gone', 'Weak references in lists and results lock to null once the last owner is released');
+  check(crowds.every((regrouped) => regrouped.members.every((journal) => ownerOf(journal) == 'gone') && regrouped.rooms.values.every((journal) => ownerOf(journal) == 'gone')), 'Weak references a record holds lock to null once the last owner is released');
   check(ownerOf(weak) == 'gone' && ownerOf(keeper.recall()) == 'gone' && ownerOf(sighted.target) == 'gone' && ownerOf(relayed.target) == 'gone', 'Every weak copy locks to null once the last owner is released');
   final noticed = spotter.noticed;
   check(noticed != null && ownerOf(noticed) == 'gone' && keeper.recognize(spotter, weak) == 'gone', 'A weak reference a Dart implementation kept locks to null too');

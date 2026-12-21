@@ -154,6 +154,10 @@ app::callbacks::Watch app::callbacks::Checker::rewatch(std::shared_ptr<app::call
     return uploader->rewatch(std::move(watch));
 }
 
+app::callbacks::Crowd app::callbacks::Checker::relayCrowd(std::shared_ptr<app::callbacks::Uploader> uploader, app::callbacks::Crowd crowd) {
+    return uploader->regroup(std::move(crowd));
+}
+
 // The Swift uploader reverses the line, keeps the rooms that start with a vowel and names the first receipt, and C++ answers with the ones it still reaches.
 std::vector<polyglue::WeakRef<app::callbacks::Receipt>> app::callbacks::Checker::roster(std::shared_ptr<app::callbacks::Uploader> uploader, std::vector<polyglue::WeakRef<app::callbacks::Receipt>> receipts, std::map<std::string, polyglue::WeakRef<app::callbacks::Receipt>> named) {
     auto lined = uploader->line(receipts);

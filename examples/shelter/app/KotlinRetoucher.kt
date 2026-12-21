@@ -1,5 +1,6 @@
 package polyglue.example
 
+import polyglue.example.shelter.Crowd
 import polyglue.example.shelter.Proof
 import polyglue.example.shelter.Resident
 import polyglue.example.shelter.Retoucher
@@ -81,4 +82,6 @@ internal class KotlinRetoucher : Retoucher {
     override fun rooms(rooms: Map<String, PolyGlueWeakRef<Resident>>): Map<String, PolyGlueWeakRef<Resident>> = rooms.filterKeys { it.first() in "aeiou" }
 
     override fun first(residents: List<PolyGlueWeakRef<Resident>>): PolyGlueResult<PolyGlueWeakRef<Resident>, String> = residents.firstOrNull()?.let { PolyGlueResult.Success(it) } ?: PolyGlueResult.Failure("nobody")
+
+    override fun regroup(crowd: Crowd): Crowd = crowd.copy(members = crowd.members.reversed())
 }

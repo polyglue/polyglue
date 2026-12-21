@@ -344,6 +344,10 @@ interface Journal +cpp {
     roster(spotter: Spotter, journals: list<WeakRef<Journal>>, named: map<string, WeakRef<Journal>>): list<WeakRef<Journal>>;
     /// Answers with the journal of a name, or a failure when there is none or it is gone.
     occupant(named: map<string, WeakRef<Journal>>, name: string): Result<WeakRef<Journal>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a Dart spotter and returns what it answers.
+    relayCrowd(spotter: Spotter, crowd: Crowd): Crowd;
 }
 
 /// A sighting names a journal without keeping it alive, directly and as an optional backup.
@@ -351,6 +355,13 @@ record Sighting {
     name: string;
     target: WeakRef<Journal>;
     backup: optional<WeakRef<Journal>>;
+}
+
+/// A crowd names journals without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Journal>>;
+    rooms: map<string, WeakRef<Journal>>;
+    lead: Result<WeakRef<Journal>, string>;
 }
 
 /// A Dart spotter that receives and returns weak journals, directly and inside sightings.
@@ -367,6 +378,8 @@ interface Spotter +dart {
     rooms(rooms: map<string, WeakRef<Journal>>): map<string, WeakRef<Journal>>;
     /// Answers with the first journal, or a failure when there is none.
     first(journals: list<WeakRef<Journal>>): Result<WeakRef<Journal>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
 }
 
 /// A travel plan whose days and budget have defaults.

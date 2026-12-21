@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import polyglue.example.ledger.Crowd;
 import polyglue.example.ledger.Darkroom;
 import polyglue.example.ledger.Retoucher;
 import polyglue.example.ledger.Sighting;
@@ -84,6 +85,11 @@ final class JavaRetoucher implements Retoucher {
     @Override
     public PolyGlueResult<PolyGlueWeakRef<Darkroom>, String> first(List<PolyGlueWeakRef<Darkroom>> rooms) {
         return rooms.isEmpty() ? PolyGlueResult.failure("nobody") : PolyGlueResult.success(rooms.get(0));
+    }
+
+    @Override
+    public Crowd regroup(Crowd crowd) {
+        return new Crowd(line(crowd.members()), crowd.rooms(), crowd.lead());
     }
 
     @Override

@@ -24,6 +24,10 @@ final class SwiftUploader: Uploader, Sendable {
         receipts.first.map { .success($0) } ?? .failure("nobody")
     }
 
+    func regroup(crowd: Crowd) throws -> Crowd {
+        Crowd(members: crowd.members.reversed(), rooms: crowd.rooms, lead: crowd.lead)
+    }
+
     private let kept = Mutex<(@Sendable (Int64, Int64) throws -> Bool)?>(nil)
     // The parcel the last wrap call kept, whose C++ label works after that call.
     private let wrapped = Mutex<Parcel?>(nil)
@@ -213,7 +217,13 @@ struct CallbacksCheck {
         let missing = try downloader.occupant(named: ["attic": weak], name: "cellar")
         let empty: String? = if case .failure(let error) = missing { error } else { nil }
         expect(empty == "cellar is empty", "A result fails without a weak reference")
-        return (weak, [watch, rewatched], [try downloader.remembered()] + (found.map { [$0] } ?? []) + roster)
+        let crowd = Crowd(members: [weak, backup], rooms: ["attic": weak], lead: .success(backup))
+        let crowds = [try downloader.regroup(crowd: crowd), try Checker.relayCrowd(uploader: uploader, crowd: crowd)]
+        for regrouped in crowds {
+            let lead: PolyGlueWeakRef<Receipt>? = if case .success(let value) = regrouped.lead { value } else { nil }
+            expect(try regrouped.members.map { try $0.lock()?.total() ?? -1 } == [9, 7] && regrouped.rooms["attic"]?.lock()?.total() == 7 && lead?.lock()?.total() == 9, "A record holds weak references in a list, a map and a result")
+        }
+        return (weak, [watch, rewatched], [try downloader.remembered()] + (found.map { [$0] } ?? []) + roster + crowds.flatMap { $0.members + Array($0.rooms.values) })
     }
 
     static func weakReferences(_ downloader: Downloader) throws {

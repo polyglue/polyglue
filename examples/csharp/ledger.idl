@@ -135,6 +135,13 @@ record Sighting {
     backup: optional<WeakRef<Scanner>>;
 }
 
+/// A crowd names scanners without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Scanner>>;
+    rooms: map<string, WeakRef<Scanner>>;
+    lead: Result<WeakRef<Scanner>, string>;
+}
+
 /// A C# spotter that receives and returns weak scanners, directly and inside sightings.
 interface Spotter +csharp {
     /// Notices a scanner without keeping it alive and answers with the same weak reference.
@@ -149,6 +156,8 @@ interface Spotter +csharp {
     rooms(rooms: map<string, WeakRef<Scanner>>): map<string, WeakRef<Scanner>>;
     /// Answers with the first scanner, or a failure when there is none.
     first(scanners: list<WeakRef<Scanner>>): Result<WeakRef<Scanner>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
 }
 
 /// Tints a receipt image in place, given a shared stamp, and returns a shared print.
@@ -180,6 +189,10 @@ interface Scanner +cpp {
     roster(spotter: Spotter, scanners: list<WeakRef<Scanner>>, named: map<string, WeakRef<Scanner>>): list<WeakRef<Scanner>>;
     /// Answers with the scanner of a name, or a failure when there is none or it is gone.
     occupant(named: map<string, WeakRef<Scanner>>, name: string): Result<WeakRef<Scanner>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a C# spotter and returns what it answers.
+    relayCrowd(spotter: Spotter, crowd: Crowd): Crowd;
 }
 
 /// Reports how far a task got. Returning false stops it.

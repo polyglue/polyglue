@@ -66,6 +66,13 @@ record Watch {
     backup: optional<WeakRef<Host>>;
 }
 
+/// A crowd names hosts without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Host>>;
+    rooms: map<string, WeakRef<Host>>;
+    lead: Result<WeakRef<Host>, string>;
+}
+
 /// An admission is open, invites a host or holds a pass, so variant cases that hold interface references cross.
 variant Admission {
     Open;
@@ -129,6 +136,10 @@ interface Timeline +cpp {
     roster(retoucher: Retoucher, hosts: list<WeakRef<Host>>, named: map<string, WeakRef<Host>>): list<WeakRef<Host>>;
     /// Answers with the host of a name, or a failure when there is none or it is gone.
     occupant(named: map<string, WeakRef<Host>>, name: string): Result<WeakRef<Host>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to an Objective-C retoucher and returns what it answers.
+    relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
 }
 
 /// Tints a photo in place, given a shared negative, and returns a shared print.
@@ -167,6 +178,8 @@ interface Retoucher +objc {
     rooms(rooms: map<string, WeakRef<Host>>): map<string, WeakRef<Host>>;
     /// Answers with the first host, or a failure when there is none.
     first(hosts: list<WeakRef<Host>>): Result<WeakRef<Host>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
 }
 
 interface Guest +cpp +objc {

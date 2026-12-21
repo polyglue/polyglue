@@ -1555,6 +1555,26 @@ const retoucher = {
 };
 ```
 
+A record field holds lists, maps and results of weak references the same way.
+
+📄 **IDL · Group Darkrooms Weakly in a Record**
+
+```idl
+record Crowd {
+    members: list<WeakRef<Darkroom>>;
+    rooms: map<string, WeakRef<Darkroom>>;
+    lead: Result<WeakRef<Darkroom>, string>;
+}
+```
+
+🟨 **JavaScript · Regroup a Crowd**
+
+```javascript
+const crowd = new api.Crowd([weak, backup], new Map([["attic", weak]]), { ok: true, value: backup });
+const regrouped = keeper.regroup(crowd);
+const first = regrouped.members[0].lock();
+```
+
 ### 📥 Modules
 
 A module can use the types of another module. Both modules share one WebAssembly instance: build their two `<module>-wasm.cpp` files, here `domain-wasm.cpp` and `accounts-wasm.cpp`, into one Emscripten module, with the support folder of one bundle.
@@ -1681,7 +1701,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- `WeakRef` inside a stream, in async operations, and inside a collection or result that a record field holds.
+- `WeakRef` inside a stream, and in async operations.
 
 ## 🚀 Next Steps
 

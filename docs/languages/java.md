@@ -1156,6 +1156,26 @@ public PolyGlueResult<PolyGlueWeakRef<Darkroom>, String> first(List<PolyGlueWeak
 }
 ```
 
+A record field holds lists, maps and results of weak references the same way.
+
+📄 **IDL · Group Darkrooms Weakly in a Record**
+
+```idl
+record Crowd {
+    members: list<WeakRef<Darkroom>>;
+    rooms: map<string, WeakRef<Darkroom>>;
+    lead: Result<WeakRef<Darkroom>, string>;
+}
+```
+
+☕ **Java · Regroup a Crowd**
+
+```java
+Crowd crowd = new Crowd(List.of(weak, backup), Map.of("attic", weak), PolyGlueResult.success(backup));
+Crowd regrouped = keeper.regroup(crowd);
+Darkroom first = regrouped.members().get(0).lock();
+```
+
 ## 🚨 Errors
 
 A failed call throws `PolyGlueRuntimeError`, whose `getStatus()` returns a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `getDetails()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
@@ -1164,6 +1184,6 @@ A failed call throws `PolyGlueRuntimeError`, whose `getStatus()` returns a `Poly
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- `WeakRef` inside a stream, in async operations, and inside a collection or result that a record field holds.
+- `WeakRef` inside a stream, and in async operations.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

@@ -455,4 +455,13 @@ std::vector<::polyglue::WeakRef<Host>> CppTimeline::roster(std::shared_ptr<Retou
     return ::polyglue::Result<::polyglue::WeakRef<Host>, std::string>::success(found->second);
 }
 
+Crowd CppTimeline::regroup(Crowd crowd) {
+    std::reverse(crowd.members.begin(), crowd.members.end());
+    return crowd;
+}
+
+Crowd CppTimeline::relayCrowd(std::shared_ptr<Retoucher> retoucher, Crowd crowd) {
+    return retoucher->regroup(std::move(crowd));
+}
+
 }  // namespace objc_timeline::fixture

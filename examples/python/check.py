@@ -29,6 +29,7 @@ from atelier.api import (
     Brush,
     Cabinet,
     Courier,
+    Crowd,
     Cupboard,
     Darkroom,
     Easel,
@@ -818,6 +819,9 @@ class AtelierChecks:
             def first(self, rooms: list[PolyGlueWeakRef[Darkroom]]) -> Success[PolyGlueWeakRef[Darkroom]] | Failure[str]:
                 return Success(rooms[0]) if rooms else Failure("nobody")
 
+            def regroup(self, crowd: Crowd) -> Crowd:
+                return dataclasses.replace(crowd, members=list(reversed(crowd.members)))
+
             def measure(self, photo: PolyGlueData) -> int:
                 self.views.append(photo)
                 return sum(photo.to_bytes())
@@ -897,10 +901,16 @@ class AtelierChecks:
         occupant = keeper.occupant({"attic": weak}, "attic")
         Check.require(isinstance(occupant, Success) and AtelierChecks.kept_by(occupant.value) == b"room", "A result holds a weak reference")
         Check.require(keeper.occupant({"attic": weak}, "cellar") == Failure("cellar is empty"), "A result fails without a weak reference")
+        # A record carries weak references in a list, a map and a result, into C++ and into the Python retoucher.
+        crowd = Crowd([weak, backup], {"attic": weak}, Success(backup))
+        crowds = [keeper.regroup(crowd), keeper.relay_crowd(retoucher, crowd)]
+        regrouped_both = all([AtelierChecks.kept_by(item) for item in regrouped.members] == [b"other", b"room"] and AtelierChecks.kept_by(regrouped.rooms["attic"]) == b"room" and isinstance(regrouped.lead, Success) and AtelierChecks.kept_by(regrouped.lead.value) == b"other" for regrouped in crowds)
+        Check.require(regrouped_both, "A record holds weak references in a list, a map and a result")
         other.release()
         Check.require([AtelierChecks.kept_by(item) for item in keeper.roster(retoucher, [weak, backup], {})] == [b"room", b"room"], "A released darkroom drops out of the roster")
         room.release()
         Check.require(not any(AtelierChecks.live(item) for item in roster) and isinstance(occupant, Success) and not AtelierChecks.live(occupant.value), "Weak references in lists and results lock to None once the last owner is released")
+        Check.require(not any(AtelierChecks.live(item) for regrouped in crowds for item in [*regrouped.members, *regrouped.rooms.values()]), "Weak references a record holds lock to None once the last owner is released")
         Check.require(not AtelierChecks.live(weak) and not AtelierChecks.live(keeper.recall()) and not AtelierChecks.live(sighted.target) and not AtelierChecks.live(relayed.target), "Every weak copy locks to None once the last owner is released")
         Check.require(retoucher.noticed is not None and not AtelierChecks.live(retoucher.noticed) and keeper.recognize(retoucher, weak) == "gone", "A weak reference a Python implementation kept locks to None too")
         Check.fails(PolyGlueStatus.INVALID_ARGUMENT, lambda: Darkroom.weaken(retoucher), "A Python implementation has no native owner to weaken")

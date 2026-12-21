@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <optional>
@@ -211,6 +212,11 @@ polyglue::Result<polyglue::WeakRef<app::callbacks::Receipt>, std::string> CppDow
     }
 
     return polyglue::Result<polyglue::WeakRef<app::callbacks::Receipt>, std::string>::success(found->second);
+}
+
+app::callbacks::Crowd CppDownloader::regroup(app::callbacks::Crowd crowd) {
+    std::reverse(crowd.members.begin(), crowd.members.end());
+    return crowd;
 }
 
 }  // namespace app::callbacks::example

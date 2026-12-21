@@ -596,6 +596,15 @@ class CppShelter final : public Shelter {
         return retoucher->redirect(std::move(picked), std::move(sighting));
     }
 
+    Crowd regroup(Crowd crowd) override {
+        std::reverse(crowd.members.begin(), crowd.members.end());
+        return crowd;
+    }
+
+    Crowd relayCrowd(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override {
+        return retoucher->regroup(std::move(crowd));
+    }
+
     // The Kotlin retoucher reverses the line, keeps the rooms that start with a vowel and names the first resident, and C++ answers with the ones it still reaches.
     std::vector<polyglue::WeakRef<Resident>> roster(std::shared_ptr<Retoucher> retoucher, std::vector<polyglue::WeakRef<Resident>> residents, std::map<std::string, polyglue::WeakRef<Resident>> rooms) override {
         auto lined = retoucher->line(residents);

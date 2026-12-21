@@ -1,6 +1,7 @@
 #ifndef APP_LEDGER_CPP_SCANNER_HPP
 #define APP_LEDGER_CPP_SCANNER_HPP
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <ledger.hpp>
@@ -94,6 +95,15 @@ class CppScanner final : public Scanner {
     Sighting relaySighting(std::shared_ptr<Spotter> spotter, Sighting sighting) override {
         auto picked = spotter->pickSighted(sighting);
         return spotter->redirect(std::move(picked), std::move(sighting));
+    }
+
+    Crowd regroup(Crowd crowd) override {
+        std::reverse(crowd.members.begin(), crowd.members.end());
+        return crowd;
+    }
+
+    Crowd relayCrowd(std::shared_ptr<Spotter> spotter, Crowd crowd) override {
+        return spotter->regroup(std::move(crowd));
     }
 
     // The C# spotter reverses the line, keeps the rooms that start with a vowel and names the first scanner, and C++ answers with the ones it still reaches.

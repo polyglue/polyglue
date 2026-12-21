@@ -561,6 +561,13 @@ record Sighting {
     backup: optional<WeakRef<Darkroom>>;
 }
 
+/// A crowd names darkrooms without keeping them alive, in a list, a map and a result.
+record Crowd {
+    members: list<WeakRef<Darkroom>>;
+    rooms: map<string, WeakRef<Darkroom>>;
+    lead: Result<WeakRef<Darkroom>, string>;
+}
+
 /// A Java retoucher. C++ lends it views of a photo and a shared photo, and it hands back a shared photo of its own.
 interface Retoucher +java {
     measure(photo: DataView): uint32;
@@ -583,6 +590,8 @@ interface Retoucher +java {
     rooms(rooms: map<string, WeakRef<Darkroom>>): map<string, WeakRef<Darkroom>>;
     /// Answers with the first darkroom, or a failure when there is none.
     first(rooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order.
+    regroup(crowd: Crowd): Crowd;
 }
 
 /// C++ edits photos in place. Java lends the bytes of a PolyGlueData for each call, so they are never copied.
@@ -617,6 +626,10 @@ interface Darkroom +cpp {
     roster(retoucher: Retoucher, rooms: list<WeakRef<Darkroom>>, named: map<string, WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
     /// Answers with the darkroom of a name, or a failure when there is none or it is gone.
     occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
+    /// Answers with the crowd, its members in reverse order, so a record carries weak references in a list, a map and a result.
+    regroup(crowd: Crowd): Crowd;
+    /// Hands a crowd to a Java retoucher and returns what it answers.
+    relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
 }
 
 /// A portion of a pantry item, so Java passes the records, enums and flags of another module.

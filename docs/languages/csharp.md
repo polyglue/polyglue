@@ -1143,6 +1143,27 @@ public PolyGlueResult<PolyGlueWeakRef<Scanner>, string> First(IReadOnlyList<Poly
 }
 ```
 
+A record field holds lists, maps and results of weak references the same way.
+
+📄 **IDL · Group Scanners Weakly in a Record**
+
+```idl
+record Crowd {
+    members: list<WeakRef<Scanner>>;
+    rooms: map<string, WeakRef<Scanner>>;
+    lead: Result<WeakRef<Scanner>, string>;
+}
+```
+
+🟪 **C# · Regroup a Crowd**
+
+```csharp
+var named = new Dictionary<string, PolyGlueWeakRef<Scanner>> { ["attic"] = weak };
+var crowd = new Crowd([weak, backup], named, PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Success(backup));
+var regrouped = keeper.Regroup(crowd);
+var first = regrouped.Members[0].Lock();
+```
+
 Each interface that a `WeakRef` names gets a static `Weaken()`, which weakens a reference that another language implements, such as the scanner C++ created. A C# implementation has no native owner, so weakening one fails with `PolyGlueStatus.InvalidArgument`. The object `Lock()` returns is a strong reference, so the implementation stays alive until you dispose it or the collector frees it. The weak reference has its own `Dispose()`, which frees the weak ticket at once and never affects the implementation.
 
 🟪 **C# · Dispose a Weak Reference With `using`**
@@ -1291,4 +1312,4 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- `WeakRef` inside a stream, in async operations, and inside a collection or result that a record field holds.
+- `WeakRef` inside a stream, and in async operations.

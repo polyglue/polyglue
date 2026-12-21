@@ -102,6 +102,9 @@ final class DartRetoucher implements Retoucher {
 
   @override
   Result<PolyGlueWeakRef<Darkroom>, String> first(List<PolyGlueWeakRef<Darkroom>> darkrooms) => darkrooms.isEmpty ? Result.failure('nobody') : Result.success(darkrooms.first);
+
+  @override
+  Crowd regroup(Crowd crowd) => Crowd(crowd.members.reversed.toList(), crowd.rooms, crowd.lead);
 }
 
 // Locks a weak darkroom and releases the strong reference at once, so the check never keeps the darkroom alive.
@@ -198,11 +201,16 @@ void verifyWeakReferences(DartRetoucher retoucher) {
   final occupant = keeper.occupant({'attic': weak}, 'attic');
   check(occupant.isSuccess && keptBy(occupant.value) == 1, 'A result holds a weak reference');
   check(keeper.occupant({'attic': weak}, 'cellar') == Result<PolyGlueWeakRef<Darkroom>, String>.failure('cellar is empty'), 'A result fails without a weak reference');
+  // A record carries weak references in a list, a map and a result, into C++ and into the Dart retoucher.
+  final crowd = Crowd([weak, backup], {'attic': weak}, Result.success(backup));
+  final crowds = [keeper.regroup(crowd), keeper.relayCrowd(retoucher, crowd)];
+  check(crowds.every((regrouped) => regrouped.members.map(keptBy).join(' ') == '2 1' && keptBy(regrouped.rooms['attic']!) == 1 && regrouped.lead.isSuccess && keptBy(regrouped.lead.value) == 2), 'A record holds weak references in a list, a map and a result');
 
   other.release();
   check(keeper.roster(retoucher, [weak, backup], {}).map(keptBy).join(' ') == '1 1', 'A released darkroom drops out of the roster');
   room.release();
   check(!roster.any(live) && !live(occupant.value), 'Weak references in lists and results lock to null once the last owner is released');
+  check(crowds.every((regrouped) => !regrouped.members.any(live) && !regrouped.rooms.values.any(live)), 'Weak references a record holds lock to null once the last owner is released');
   check(!live(weak) && !live(keeper.recall()) && !live(sighted.target) && !live(relayed.target), 'Every weak copy locks to null once the last owner is released');
   final noticed = retoucher.noticed;
   check(noticed != null && !live(noticed) && keeper.recognize(retoucher, weak) == 'gone', 'A weak reference a Dart implementation kept locks to null too');

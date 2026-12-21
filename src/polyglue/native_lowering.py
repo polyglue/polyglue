@@ -51,7 +51,6 @@ REFERENCE_TARGETS = {"c", "cpp"}
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose glue passes weak references inside collections and results, through async operations and through streams.
 WEAK_ASYNC_TARGETS = {"c", "cpp"}
-WEAK_FIELD_COLLECTION_TARGETS = {"c", "cpp"}
 WEAK_STREAM_TARGETS = {"c", "cpp"}
 # The targets whose generated code creates an implementation named in the IDL.
 # Each target that creates an implementation the IDL names, with the annotation namespace of its language.
@@ -335,8 +334,6 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
             if field.type.result_arguments:
                 results[field.type.c_name] = field.type
                 embed_result(layouts, arrays, lists, field.type)
-
-            check_weak_field(field.type, target, record_spans[identity])
 
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)
@@ -737,14 +734,6 @@ def holds_callbacks(native_type: NativeType) -> bool:
 # A weak reference at any depth of the type, including the fields of the records it holds.
 def holds_weak(native_type: NativeType) -> bool:
     return any(item.captures_weak for item in NativePlan.nested(native_type))
-
-
-# A record field holds a weak reference directly or as an optional on every target, and inside a collection or result in C and C++.
-def check_weak_field(native_type: NativeType, target: str, span: SourceSpan) -> None:
-    held = (native_type.list_element, native_type.record_element, native_type.map_value, *native_type.result_arguments)
-
-    if target not in WEAK_FIELD_COLLECTION_TARGETS and any(item is not None and (item.optional_payload or item).weak_target is not None for item in held):
-        raise unsupported(f"Records that hold collections or results of WeakRef are not implemented in {target} yet", span)
 
 
 # A weak reference crosses directly and inside optionals, records, collections and results on every target. Some targets also pass it through async operations and through streams.

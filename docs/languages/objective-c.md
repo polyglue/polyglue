@@ -1556,7 +1556,27 @@ if (occupant.isSuccess) {
 }
 ```
 
-Streams of weak references, weak references in async operations and record fields that hold collections or results of them are not available yet.
+A record field holds lists, maps and results of weak references the same way.
+
+📄 **IDL · Group Hosts Weakly in a Record**
+
+```idl
+record Crowd {
+    members: list<WeakRef<Host>>;
+    rooms: map<string, WeakRef<Host>>;
+    lead: Result<WeakRef<Host>, string>;
+}
+```
+
+🅾️ **Objective-C · Regroup a Crowd**
+
+```objc
+TimelineCrowd *crowd = [[TimelineCrowd alloc] initWithMembers:@[weak, other] rooms:@{@"attic": weak} lead:[TimelineHostWeakStringResult successWithValue:other]];
+TimelineCrowd *regrouped = [timeline regroup:crowd error:&error];
+TimelineHost *first = [regrouped.members.firstObject lockWithError:&error];
+```
+
+Streams of weak references and weak references in async operations are not available yet.
 
 ### 🧬 Inheritance
 
