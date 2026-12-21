@@ -263,7 +263,7 @@ The full code that CI runs in Node and Chromium is in [examples/wasm/values](../
 
 ## 🗂️ Set and Use Services
 
-Every interface has one service slot for the whole app. Each interface also has a runtime export with the same name, such as `Store`. It is the token for the service. `ServiceRegistry` reaches the slots, and every module of the app shares them.
+Every interface has one service slot for the whole app. Each interface is also a class with the same name, such as `Store`, and the class names the slot. `ServiceRegistry` reaches the slots, and every module of the app shares them.
 
 🟨 **JavaScript · Set the Store and Use It**
 
@@ -290,7 +290,7 @@ const observation = ServiceRegistry.observe(Store, () => console.log(ServiceRegi
 observation.close();
 ```
 
-In TypeScript, `set`, `get` and `observe` are typed by the token. The full example is [interop-check.mjs](../../examples/wasm/interop-check.mjs). [Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements a media player with the browser audio element that C++ controls.
+In TypeScript, `set`, `get` and `observe` are typed by the class. The full example is [interop-check.mjs](../../examples/wasm/interop-check.mjs). [Call code across languages](../cross-layer-calls.md#-service-slots) shows services in every language, and [examples/player](../../examples/player) implements a media player with the browser audio element that C++ controls.
 
 ## ✏️ Named Implementations
 
@@ -736,7 +736,7 @@ These snippets come from [examples/wasm/checks](../../examples/wasm/checks), whi
 
 ### 🔌 Interfaces
 
-An interface becomes a TypeScript interface plus a runtime export with the same name that `services` uses as its token.
+An interface becomes a JavaScript class with the same name, and in TypeScript the interface and the class share that name. `services` uses the class to find the slot. Every reference a PolyGlue call returns is an instance of the class, and of the class of each base interface, so `instanceof` checks a reference. You never construct the class itself: `new Store()` throws `TypeError`.
 
 📄 **IDL · Describe a Store You Can Reset**
 
@@ -753,6 +753,20 @@ const provider: Store = { reset() {} };
 ServiceRegistry.set(Store, provider);
 const store = ServiceRegistry.get(Store);
 store.reset();
+```
+
+A class that implements the interface may also extend its class, so its objects are instances of it too.
+
+🟨 **TypeScript · Implement the Store With a Class**
+
+```ts
+class MemoryStore extends Store {
+    reset(): void {}
+}
+
+ServiceRegistry.set(Store, new MemoryStore());
+const store = ServiceRegistry.get(Store);
+const isStore: boolean = store instanceof Store;
 ```
 
 Provider methods must return synchronously. If a JavaScript provider throws or returns a `Promise`, the caller gets the status `PolyGlueStatus.ProviderFailed`. A method declared `void` may return any other value, such as an arrow function that returns `push`, and PolyGlue ignores it.
@@ -790,8 +804,8 @@ const count = greeter.announce({ onGreeting: (greeting) => console.log(greeting.
 - A JavaScript implementation can take and return interfaces. It receives a C++ object as a proxy that it may keep. Returning a proxy hands its reference to the caller, so do not use or release it afterwards.
 - A call-only interface such as `Greeter` declares `release()` in TypeScript, because every value of it comes from a PolyGlue call.
 - An interface can also sit inside a record or an optional. The implementations in a record you pass stay bound until the call returns, and a record a call returns holds proxies that the garbage collector releases like any other.
-- An interface with only static operations is an exported object of functions, with no instances and no service slot.
-- The export, such as `Greeter`, also names the service slot. `ServiceRegistry.set` accepts only an interface JavaScript may implement, so TypeScript rejects `ServiceRegistry.set(Greeter, ...)` for a `+cpp` interface.
+- An interface with only static operations is a class of static functions, with no instances and no service slot.
+- The class, such as `Greeter`, also names the service slot. `ServiceRegistry.set` accepts only an interface JavaScript may implement, so TypeScript rejects `ServiceRegistry.set(Greeter, ...)` for a `+cpp` interface, and a class implemented in another language cannot be extended or constructed.
 
 The full example is [greetings/interop-check.mjs](../../examples/wasm/greetings/interop-check.mjs).
 

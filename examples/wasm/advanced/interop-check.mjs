@@ -31,6 +31,35 @@ function verifyInheritance(api, keeper) {
     const local = { name: () => "Bo", legs: () => 3, bark: () => "yip" };
     check(api.Dog.cast(local) === local && api.Dog.cast({ name: () => "x" }) === null, "A JavaScript object casts only when it implements every operation");
     check(keeper.describe(local) === "Bo has 3 legs", "A JavaScript Dog crosses as an Animal and C++ calls its inherited operation");
+    check(resident instanceof api.Resident && !(resident instanceof api.Animal) && dog instanceof api.Dog && dog instanceof api.Animal && dog instanceof api.Resident, "A reference is an instance of its view's class and of every base class");
+
+    // A JavaScript class may extend the class of an interface it implements, and the interface classes themselves cannot be constructed.
+    class Puppy extends api.Dog {
+        name() {
+            return "Pip";
+        }
+
+        legs() {
+            return 4;
+        }
+
+        bark(times) {
+            return "arf".repeat(times);
+        }
+    }
+
+    const puppy = new Puppy();
+    check(puppy instanceof api.Animal && keeper.describe(puppy) === "Pip has 4 legs", "A JavaScript class that extends Dog crosses as an Animal");
+    check(throwsTypeError(() => new api.Dog()) && throwsTypeError(() => new api.Keeper()), "An interface class cannot be constructed directly");
+}
+
+function throwsTypeError(operation) {
+    try {
+        operation();
+        return false;
+    } catch (error) {
+        return error instanceof TypeError;
+    }
 }
 
 // Interfaces with async operations inherit: a derived reference runs the async operations it inherits, and a derived JavaScript object keeps its view when it crosses or is stored as a base.

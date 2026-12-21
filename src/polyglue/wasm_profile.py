@@ -24,6 +24,8 @@ TIME_HELPERS = {"PolyGlueDate", "PolyGlueTimestamp"}
 # The bundle exports these names itself, so a user type with one of them is a genuine public collision. Generated code reaches JavaScript globals through globalThis, so a user type may shadow them.
 PUBLIC_NAMES = {"ImplementableServiceType", "PolyGlue", "PolyGlueError", "PolyGlueErrorDetails", "PolyGlueStatus", "ServiceObservation", "ServiceRegistry", "ServiceType"}
 RESERVED_TYPES = PUBLIC_NAMES | TIME_HELPERS
+# The fields of the private codec each kind of declaration carries for the modules that import it.
+CODEC_FIELDS = {"variant": ("read", "write", "require"), "record": ("read", "write", "instances"), "enum": ("require",), "interface": ("read", "write")}
 # TypeScript declarations name parameters after the IDL, so a parameter cannot use a word that strict JavaScript reserves.
 RESERVED_PARAMETERS = frozenset(
     {
@@ -100,8 +102,9 @@ class WasmProfile:
             if interface.statics_of:
                 continue
 
+            # A reference is an instance of the interface class, so an operation cannot take the name of the constructor its class prototype holds.
             for operation in interface.operations:
-                if operation.cpp_name in {"release", "then"}:
+                if operation.cpp_name in {"constructor", "release", "then"}:
                     raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript method name: {operation.cpp_name}", span)
 
             # A call-only interface and the static operations get a cancellable start beside each async operation without a declared token.
@@ -112,8 +115,8 @@ class WasmProfile:
             if taken:
                 raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the cancellable start name: {min(taken)}", span)
 
-            # The static operations live on the exported object that also names the service slot and casts a reference down, so they cannot use its properties.
-            reserved_statics = {"name", "then", "cast"} if interface.ancestors else {"name", "then"}
+            # The static operations live on the exported class that also names the service slot, casts a reference down and weakens one, so they cannot use the properties of a class or of those members.
+            reserved_statics = {"length", "name", "prototype", "then"} | ({"cast"} if interface.ancestors else set()) | ({"weaken"} if interface.c_name in plan.weak_targets else set())
 
             for operation in interface.statics:
                 if operation.cpp_name in reserved_statics:
@@ -151,21 +154,31 @@ class WasmProfile:
     def c_name(layout: NativeRecord | NativeType) -> str:
         return layout.type.c_name if isinstance(layout, NativeRecord) else layout.c_name
 
-    # The private helpers a module exports for the modules that import its types. Their names are deterministic, and the TypeScript declarations leave them out.
+    # The kind of private codec a declaration carries for the modules that import it.
     @staticmethod
-    def helpers(native_type: NativeType) -> list[str]:
-        name = native_type.cpp_name
-
+    def codec_kind(native_type: NativeType) -> str:
         if native_type.variant:
-            return [name, f"polyglueRead{name}", f"polyglueWrite{name}", f"polyglueRequire{name}"]
+            return "variant"
 
         if native_type.record:
-            return [name, f"polyglueRead{name}", f"polyglueWrite{name}", f"polyglue{name}Instances"]
+            return "record"
 
         if native_type.nominal:
-            return [name, f"polyglueRequire{name}"]
+            return "enum"
 
-        return [name, f"polyglueRead{name}", f"polyglueWrite{name}"]
+        return "interface"
+
+    # The fields of a declaration's private codec with the module functions behind them. Their names are deterministic, so an importing module binds them under the same names.
+    @staticmethod
+    def codec(name: str, kind: str) -> list[tuple[str, str]]:
+        functions = {"read": f"polyglueRead{name}", "write": f"polyglueWrite{name}", "require": f"polyglueRequire{name}", "instances": f"polyglue{name}Instances"}
+        return [(field, functions[field]) for field in CODEC_FIELDS[kind]]
+
+    # The private codec a declaration carries under a symbol key the module does not export: the module contract and the functions that read, write and check its values. The TypeScript declarations leave it out.
+    @staticmethod
+    def codec_value(name: str, kind: str) -> str:
+        fields = "".join(f", {field}: {function}" for field, function in WasmProfile.codec(name, kind))
+        return f"globalThis.Object.freeze({{ contract: polyglueContract{fields} }})"
 
     # A module declares the derived interfaces JavaScript implements, so a JavaScript object passed as a base of any module binds as the most derived one.
     @staticmethod
@@ -177,20 +190,15 @@ class WasmProfile:
     def binds_descendants(plan: NativePlan) -> bool:
         return any(interface.hosted_in_js() and not interface.callback for interface in plan.interfaces)
 
-    def exported_helpers(self, plan: NativePlan) -> list[str]:
-        types = [record.type for record in plan.records] + [definition.type for definition in plan.enums]
-        names = [helper for native_type in types for helper in self.helpers(native_type) if helper != native_type.cpp_name]
-        names += [helper for interface in plan.interfaces if not interface.callback and not interface.pure_static and not interface.statics_of for helper in (f"polyglueRead{interface.cpp_name}", f"polyglueWrite{interface.cpp_name}")]
-        return sorted(set(names))
-
-    # The ESM imports of an importing module: each dependency's specifier with the types and helpers its declarations use, and its contract under a private alias.
-    def dependency_imports(self, plan: NativePlan) -> list[tuple[str, list[str], str]]:
+    # The ESM imports of an importing module: each dependency's specifier with the declarations it uses, and the codec functions it binds from them under their own names.
+    def dependency_imports(self, plan: NativePlan) -> list[tuple[str, list[str], list[tuple[str, str, str]]]]:
         imported = []
 
         for item in plan.imports:
             dependency = self.imports[item.module]
-            names = sorted({helper for native_type in item.types for helper in self.helpers(native_type)})
-            imported.append((dependency.specifier, names, dependency.contract_entry))
+            names = sorted(native_type.cpp_name for native_type in item.types)
+            bindings = sorted((function, native_type.cpp_name, field) for native_type in item.types for field, function in self.codec(native_type.cpp_name, self.codec_kind(native_type)))
+            imported.append((dependency.specifier, names, bindings))
 
         return imported
 

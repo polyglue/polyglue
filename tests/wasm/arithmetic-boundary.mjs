@@ -20,7 +20,9 @@ export async function verifyInterop(generated, wasm, createModule) {
     };
     const other = await createModule({});
 
-    check(wasm[generated.polyglueContract.entry](0n, 0n, 0n, 0n) === 6, "The compiled adapter must reject a foreign descriptor");
+    const contract = Probe[Symbol.for("polyglue.codec")].contract;
+
+    check(wasm[contract.entry](0n, 0n, 0n, 0n) === 6, "The compiled adapter must reject a foreign descriptor");
     check(wasm._polyglue_wasm_service_get_arithmetic_probe(0) === 1, "A null offset must fail");
     check(wasm._polyglue_wasm_service_get_arithmetic_probe(3) === 1, "An unaligned offset must fail");
     check(wasm._polyglue_wasm_service_get_arithmetic_probe(wasm.HEAPU8.length - 8) === 1, "An incomplete output span must fail");

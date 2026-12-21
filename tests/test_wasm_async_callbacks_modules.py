@@ -93,9 +93,16 @@ def test_wasm_modules_import_the_helpers_of_their_dependencies(tmp_path):
     domain_js, _, _ = generate(domain, tmp_path / "domain-bundle")
     js, types, cpp = generate(accounts, tmp_path / "accounts-bundle")
 
-    # The default specifier is the module name in kebab-case, and the dependency exports the helpers an importing module needs.
-    assert 'import { Badge, Clock, Role, User, polyglueReadBadge, polyglueReadClock, polyglueReadUser, polyglueRequireBadge, polyglueRequireRole, polyglueUserInstances, polyglueWriteBadge, polyglueWriteClock, polyglueWriteUser, polyglueContract as polyglueDependencyContract1 } from "domain";' in js
-    assert "export { polyglueReadBadge, polyglueReadClock, polyglueReadUser, polyglueRequireBadge, polyglueRequireRole, polyglueUserInstances, polyglueWriteBadge, polyglueWriteClock, polyglueWriteUser };" in domain_js
+    # The default specifier is the module name in kebab-case. The dependency exports only its declarations, and each one carries its private codec, which the importing module binds under the codec's own names.
+    assert 'import { Badge, Clock, Role, User } from "domain";' in js
+    bindings = ["polyglueReadBadge = Badge[polyglueCodecKey].read", "polyglueReadClock = Clock[polyglueCodecKey].read", "polyglueReadUser = User[polyglueCodecKey].read", "polyglueRequireBadge = Badge[polyglueCodecKey].require", "polyglueRequireRole = Role[polyglueCodecKey].require"]
+    bindings += ["polyglueUserInstances = User[polyglueCodecKey].instances", "polyglueWriteBadge = Badge[polyglueCodecKey].write", "polyglueWriteClock = Clock[polyglueCodecKey].write", "polyglueWriteUser = User[polyglueCodecKey].write", "polyglueDependencyContract1 = Badge[polyglueCodecKey].contract"]
+    assert "".join(f"const {binding};\n" for binding in bindings) in js
+    assert "export { polyglue" not in domain_js
+    assert "    [polyglueCodecKey]: globalThis.Object.freeze({ contract: polyglueContract, read: polyglueReadBadge, write: polyglueWriteBadge, require: polyglueRequireBadge })," in domain_js
+    assert "    static [polyglueCodecKey] = globalThis.Object.freeze({ contract: polyglueContract, read: polyglueReadUser, write: polyglueWriteUser, instances: polyglueUserInstances });" in domain_js
+    assert "    static [polyglueCodecKey] = globalThis.Object.freeze({ contract: polyglueContract, read: polyglueReadClock, write: polyglueWriteClock });" in domain_js
+    assert "    [polyglueCodecKey]: globalThis.Object.freeze({ contract: polyglueContract, require: polyglueRequireRole })," in domain_js
     assert "    bridge.checkContract(polyglueDependencyContract1);" in js
     assert 'entry: "_polyglue_wasm_check_contract_accounts"' in js
     assert 'const bridge = polyglueRuntime("accounts");' in js

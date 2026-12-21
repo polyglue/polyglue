@@ -36,6 +36,7 @@ export const {{ name }} = globalThis.Object.freeze({
 {% else %}
     fromRawValue: polyglueRequire{{ name }},
 {% endif %}
+    [polyglueCodecKey]: {{ profile.codec_value(name, "enum") }},
 });
 
 {% endfor %}

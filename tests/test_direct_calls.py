@@ -176,11 +176,10 @@ def test_wasm_calls_static_operations_and_lends_javascript_listeners(tmp_path):
     assert 'throw new globalThis.TypeError("Expected a Greeter returned by a PolyGlue call, because it is implemented in another language");' in script
     assert "function polyglueDispatchGreeter" not in script
     assert 'suffix: "greetings_greeter", dispatch: null' in script
-    assert 'export const Greeter = globalThis.Object.freeze({\n    name: "Greeter",\n    create(polyglueArg1) {\n        const bridge = polyglueModuleBridge();' in script
-    assert "export declare const Greeter: GreeterStatics;" in types
-    assert "export interface GreeterStatics extends ServiceType<Greeter> {" in types
-    assert "export declare const Listener: ImplementableServiceType<Listener>;" in types
-    assert "    create(prefix: string): Greeter & { release(): void };" in types
+    assert '        throw new globalThis.TypeError("Greeter is implemented in another language: receive it from a PolyGlue call");\n    }\n\n    static create(polyglueArg1) {\n        const bridge = polyglueModuleBridge();' in script
+    assert "export declare abstract class Greeter {\n    static readonly [serviceBrand]?: Greeter;\n    private constructor();\n    static create(" in types
+    assert "export declare abstract class Listener {\n    static readonly [serviceBrand]?: Listener;\n    static readonly [implementableBrand]: true;\n}" in types
+    assert "    static create(prefix: string): Greeter & { release(): void };" in types
     assert "        release: () => retained.release()," in script
     assert "    release(): void;" in types
     assert "    announce(listener: Listener, name: string): number;" in types
@@ -205,6 +204,8 @@ def test_wasm_void_listeners_may_return_a_value_but_not_a_promise(tmp_path):
     ("source", "code", "message"),
     [
         ("interface Greeter +cpp { static name(): string; greet(): string; }", "WASM_NAME_COLLISION", "JavaScript static name: name"),
+        ("interface Greeter +cpp { static prototype(): string; greet(): string; }", "WASM_NAME_COLLISION", "JavaScript static name: prototype"),
+        ("interface Greeter +cpp { static make(): Greeter; constructor(): string; }", "WASM_NAME_COLLISION", "JavaScript method name: constructor"),
         ("interface Greeter +cpp { async fetch(): string; startFetch(): string; }", "WASM_NAME_COLLISION", "cancellable start name: startFetch"),
         ("interface Greeter +cpp { static async ping(): int32; static startPing(): int32; }", "WASM_NAME_COLLISION", "cancellable start name: startPing"),
     ],
@@ -433,8 +434,8 @@ PURE_STATIC = "interface CalculatorFixture +cpp { static setService(): void; sta
         ("dart", "dart/lib/src/fix_calculator_fixture_adapter.dart", ("static int verify() => polyglueStaticCalculatorFixtureVerify();", "import 'dart:ffi';"), ("_Proxy", "void release();", "polyglue_exchange.dart")),
         ("dart", "dart/lib/src/service_registry.dart", (), ("CalculatorFixture",)),
         ("dart", "fix-dart.cpp", ("polyglue_dart_invoke_fix_calculator_fixture_verify",), ("polyglue_dart_service_get_fix_calculator_fixture",)),
-        ("wasm", "fix.mjs", ("export const CalculatorFixture = globalThis.Object.freeze({", "_polyglue_wasm_static_fix_calculator_fixture_verify"), ("polyglueProxyCalculatorFixture", "polyglueServiceKey]")),
-        ("wasm", "fix.d.mts", ("export interface CalculatorFixtureStatics {", "export declare const CalculatorFixture: CalculatorFixtureStatics;"), ("ServiceType<CalculatorFixture>",)),
+        ("wasm", "fix.mjs", ('export class CalculatorFixture {\n    constructor() {\n        throw new globalThis.TypeError("CalculatorFixture has only static operations");', "_polyglue_wasm_static_fix_calculator_fixture_verify"), ("polyglueProxyCalculatorFixture", "polyglueServiceKey]", "polyglueCodecKey]")),
+        ("wasm", "fix.d.mts", ("export declare class CalculatorFixture {\n    private constructor();\n    static setService(): void;\n    static verify(): number;\n}",), ("static readonly [serviceBrand]", "CalculatorFixtureStatics")),
         ("wasm", "fix-wasm.cpp", ("polyglue_wasm_static_fix_calculator_fixture_verify",), ("polyglue_wasm_service_get_fix_calculator_fixture",)),
     ],
 )

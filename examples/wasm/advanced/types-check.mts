@@ -31,12 +31,36 @@ export async function check(): Promise<bigint> {
     // @ts-expect-error A WeakRef field takes a PolyGlueWeakRef, not the interface itself.
     new Sighting("door", Darkroom.create());
 
+    // An interface is a class: a reference narrows with instanceof, a JavaScript implementation may extend it, and a class implemented in another language cannot be constructed or extended.
+    const narrowed: Dog | null = resident instanceof Dog ? resident : null;
+
+    class Puppy extends Dog {
+        name(): string {
+            return "Pip";
+        }
+
+        legs(): number {
+            return 4;
+        }
+
+        bark(times: number): string {
+            return "arf".repeat(times);
+        }
+    }
+
+    const puppy: Animal = new Puppy();
+
+    // @ts-expect-error An interface class is abstract.
+    new Dog();
+    // @ts-expect-error A class implemented in another language has no public constructor.
+    new Keeper();
+
     // @ts-expect-error A CancellationToken parameter takes an AbortSignal.
     Timer.shared().probe(1, true);
     // @ts-expect-error A stream carries the declared element type.
     const wrong: AsyncIterable<string> = keeper.count(1n);
 
-    let total = BigInt(checksum + photo.size) + counts.total + same.total + BigInt(probed + described.length + (await alarm).length + (animal?.legs() ?? 0)) + BigInt(keeper.check(feed)) + BigInt(locked === null ? 0 : 1);
+    let total = BigInt(checksum + photo.size) + counts.total + same.total + BigInt(probed + described.length + (await alarm).length + (animal?.legs() ?? 0) + (narrowed?.legs() ?? 0) + puppy.legs()) + BigInt(keeper.check(feed)) + BigInt(locked === null ? 0 : 1);
 
     for await (const value of stream) {
         total += value;

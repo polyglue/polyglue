@@ -157,7 +157,7 @@ def test_wasm_weak_references_cross_through_the_exchange_and_declare_weaken(tmp_
     assert 'import { PolyGlueWeakRef, receiveWeak, requireWeak, sendWeak, weakenReference } from "./support/wasm/polyglue-weak-ref.mjs";' in js
     assert "words.set(sendWeak(exchange, value.target), offset + 0);" in js and "receiveWeak(exchange, words, offset + 0, polyglueProxyListener)" in js
     assert "return weakenReference(owner.bridge, owner.retained, polyglueProxyListener);" in js
-    assert "export declare const Listener: ServiceType<Listener> & { weaken(value: Listener): PolyGlueWeakRef<Listener> };" in declarations
+    assert "    static weaken(value: Listener): PolyGlueWeakRef<Listener>;\n}" in declarations and "    static weaken(value) {" in js
 
 
 # Dart lends a weak ticket through its exchange and adopts a returned one, locks it by reading the owner as a caller, declares weaken on the call-only target, and wraps the JavaScript weak reference on the Web.

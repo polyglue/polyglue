@@ -37,7 +37,8 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
     assert "polyglue_wasm_invoke_demo_probe_echo" in wasm
     assert "polyglue_wasm_bind_" not in wasm
     assert "polyglue_wasm_check_contract_demo(std::uint64_t first" in wasm
-    assert 'export const polyglueContract = globalThis.Object.freeze({ entry: "_polyglue_wasm_check_contract_demo", words: globalThis.Object.freeze([' in js
+    assert 'const polyglueContract = globalThis.Object.freeze({ entry: "_polyglue_wasm_check_contract_demo", words: globalThis.Object.freeze([' in js
+    assert "export const polyglueContract" not in js and "export { polyglue" not in js
     assert 'provider->call(2, input, output, nullptr, nullptr, details, "demo.Probe.reset")' in wasm
     assert "std::array<std::uint64_t, 2> input" in wasm
     manifest = json.loads((bundle / "polyglue-manifest.json").read_text(encoding="utf-8"))

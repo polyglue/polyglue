@@ -647,7 +647,7 @@ ServiceRegistry.set<Logger>(DartLogger());
 
 Dart runs its implementations on its own isolate. When C++ calls the Dart logger from one of its own threads, that thread waits while the isolate runs the logger and then receives its answer.
 
-Every interface has a runtime export with the same name. It names the interface's slot.
+Every interface is a class with the same name. The class names the interface's slot.
 
 🟨 **JavaScript / TypeScript · Implement and Set the Logger**
 

@@ -16,10 +16,12 @@ if (scriptVersion === null || nativeVersion === null || scriptVersion[1] !== nat
 
 const abiVersion = Number(scriptVersion[1]);
 const api = await import(pathToFileURL(generated));
-const { PolyGlue, PolyGlueError, PolyGlueStatus, polyglueContract } = api;
+const { PolyGlue, PolyGlueError, PolyGlueStatus } = api;
 const { WasmBridge } = await import(pathToFileURL(resolve(support, "wasm-bridge.mjs")));
 const { binary } = await import(pathToFileURL(resolve(support, "polyglue-binary.mjs")));
 const interfaceName = Object.keys(api).find((name) => typeof api[name]?.[Symbol.for("polyglue.service")]?.bridge === "function");
+// The contract stays out of the public exports, and every declaration carries it in its private codec for the modules that import it.
+const polyglueContract = api[interfaceName][Symbol.for("polyglue.codec")].contract;
 
 async function rejects(description, operation, status) {
     try {

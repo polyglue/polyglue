@@ -16,11 +16,22 @@ import { PolyGlue, ServiceRegistry, {% if created %}declareCreator, implementati
 import * as polyglueImplementations from "{{ profile.implementations }}";
 {% endif %}
 {% for specifier, names, entry in profile.dependency_imports(plan) %}
-import { {{ names | join(", ") }}, polyglueContract as polyglueDependencyContract{{ loop.index }} } from "{{ specifier }}";
+import { {{ names | join(", ") }} } from "{{ specifier }}";
 {% endfor %}
 import { decodeBoolean, decodeFloat, decodeInteger, {% if profile.keyed(plan) %}decodeMap, {% endif %}{% if plan.optionals %}decodeOptional, {% endif %}{% if plan.results %}decodeResult, {% endif %}{% if profile.keyed(plan) %}decodeSet, {% endif %}{% if profile.uses_uuid(plan) %}decodeUuid, {% endif %}encodeFloat{% if profile.uses_uuid(plan) %}, encodeUuid{% endif %}{% if profile.record_lists(plan) %}, requireArray{% endif %}, requireBoolean{% if profile.keyed(plan) %}, requireEntries{% endif %}, requireFloat, requireInteger{% if profile.keyed(plan) %}, requireKeys{% endif %}{% if profile.record_lists(plan) %}, requireList{% endif %}{% if profile.keyed(plan) %}, requireMap{% endif %}, {% if plan.stored_callbacks %}requireFunction, {% endif %}requireObject, requireRecord{% if plan.results %}, requireResult{% endif %}{% if profile.keyed(plan) %}, requireSet{% endif %}{% if profile.uses_uuid(plan) %}, requireUuid{% endif %}{% if plan.results %}, snapshotResult{% endif %} } from "./support/wasm/word-values.mjs";
 
 export { PolyGlue, PolyGlueData, PolyGlueDate, PolyGlueError, PolyGlueStatus, PolyGlueTimestamp, PolyGlueWeakRef, ServiceRegistry };
+
+// The contract of this module's native glue, which every module that imports it checks in the shared WebAssembly instance through the private codec of a declaration.
+const polyglueContract = globalThis.Object.freeze({ entry: "_{{ profile.contract_entry }}", words: globalThis.Object.freeze([{% for word in profile.contract %}{{ word }}n{% if not loop.last %}, {% endif %}{% endfor %}]) });
+const polyglueCodecKey = globalThis.Symbol.for("polyglue.codec");
+{% for specifier, names, bindings in profile.dependency_imports(plan) %}
+{% set dependency = loop.index %}
+{% for function, name, field in bindings %}
+const {{ function }} = {{ name }}[polyglueCodecKey].{{ field }};
+{% endfor %}
+const polyglueDependencyContract{{ dependency }} = {{ names[0] }}[polyglueCodecKey].contract;
+{% endfor %}
 
 {% include "wasm/enums.mjs.jinja" %}
 {% for constant in plan.constants %}
@@ -43,6 +54,7 @@ export const {{ name }} = globalThis.Object.freeze({
     equals: (left, right) => structurallyEqual(left, right),
     hashCode: (value) => structuralHash(value),
 {% endif %}
+    [polyglueCodecKey]: {{ profile.codec_value(name, "variant") }},
 });
 
 function polyglueRequire{{ name }}(input) {
@@ -93,6 +105,8 @@ function polyglueWrite{{ name }}(input, words, offset{% if record.type.owned_nam
 const polyglue{{ record.type.cpp_name }}Instances = new globalThis.WeakSet();
 
 export class {{ record.type.cpp_name }} {
+    static [polyglueCodecKey] = {{ profile.codec_value(record.type.cpp_name, "record") }};
+
 {% for field in record.fields if profile.copies_member(field.type) %}
     #{{ field.cpp_name }};
 
@@ -220,15 +234,17 @@ return {{ body }};
 {%- endmacro %}
 {% macro statics(interface) %}
 {% for operation in interface.statics %}
-    {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+
+    static {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
         const bridge = polyglueModuleBridge();
 {{ call(operation, "callStatic", "") | trim | indent(8, first=true) }}
-    },
+    }
 {% if profile.cancellable_start(operation) %}
-    {{ profile.start_name(operation) }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+
+    static {{ profile.start_name(operation) }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
         const bridge = polyglueModuleBridge();
 {{ call(operation, "callStatic", "", true) | trim | indent(8, first=true) }}
-    },
+    }
 {% endif %}
 {% endfor %}
 {%- endmacro %}
@@ -347,18 +363,33 @@ function polyglueHold{{ interface.cpp_name }}(exchange, words, offset) {
 }
 {% elif not interface.pure_static %}
 {% if implementable %}
-/** The service token of {{ interface.cpp_name }}. Pass it to `services.set`, `get` and `observe`. */
+/** The class of {{ interface.cpp_name }}. It names the service slot for `services.set`, `get` and `observe`, a JavaScript implementation may extend it, and every reference a PolyGlue call returns is an instance of it. */
 {% else %}
-/** The service token of {{ interface.cpp_name }}, which is implemented in another language. Pass it to `services.get` and `observe`. */
+/** The class of {{ interface.cpp_name }}, which is implemented in another language. It names the service slot for `services.get` and `observe`, and every reference a PolyGlue call returns is an instance of it. */
 {% endif %}
-export const {{ interface.cpp_name }} = globalThis.Object.freeze({
-    name: "{{ interface.cpp_name }}",
-{% if interface.ancestors %}
-    cast: (value) => polyglueCast{{ interface.cpp_name }}(value),
+export class {{ interface.cpp_name }} {
+    static [polyglueServiceKey] = globalThis.Object.freeze({ name: "{{ interface.cpp_name }}", identity: "{{ interface.identity }}", suffix: "{{ interface.c_name }}", dispatch: {{ "polyglueDispatch" ~ interface.cpp_name if implementable else "null" }}, proxy: polyglueProxy{{ interface.cpp_name }}, bridge: polyglueModuleBridge });
+    static [polyglueCodecKey] = {{ profile.codec_value(interface.cpp_name, "interface") }};
+
+    constructor() {
+{% if interface.implementable_in("js") %}
+        if (new.target === {{ interface.cpp_name }}) {
+            throw new globalThis.TypeError("{{ interface.cpp_name }} is an interface: implement it in a class or receive it from a PolyGlue call");
+        }
+{% else %}
+        throw new globalThis.TypeError("{{ interface.cpp_name }} is implemented in another language: receive it from a PolyGlue call");
+{% endif %}
+    }
+{{ statics(interface) }}{% if interface.ancestors %}
+
+    static cast(value) {
+        return polyglueCast{{ interface.cpp_name }}(value);
+    }
 {% endif %}
 {% if interface.c_name in plan.weak_targets %}
+
     // Only a reference that crosses as a native provider can be weakened, so a JavaScript object fails with InvalidArgument.
-    weaken(value) {
+    static weaken(value) {
         const owner = polyglueProxyOwners.get(value);
 
         if (owner === undefined) {
@@ -366,10 +397,9 @@ export const {{ interface.cpp_name }} = globalThis.Object.freeze({
         }
 
         return weakenReference(owner.bridge, owner.retained, polyglueProxy{{ interface.cpp_name }});
-    },
+    }
 {% endif %}
-{{ statics(interface) }}    [polyglueServiceKey]: globalThis.Object.freeze({ name: "{{ interface.cpp_name }}", identity: "{{ interface.identity }}", suffix: "{{ interface.c_name }}", dispatch: {{ "polyglueDispatch" ~ interface.cpp_name if implementable else "null" }}, proxy: polyglueProxy{{ interface.cpp_name }}, bridge: polyglueModuleBridge }),
-});
+}
 {% if interface.ancestors %}
 
 // A reference casts down only when its provider advertises {{ interface.cpp_name }}. The result is a view of the same reference, so releasing either releases both, and the garbage collector releases it once neither is reachable.
@@ -389,7 +419,7 @@ function polyglueCast{{ interface.cpp_name }}(value) {
 {% endif %}
 
 function polyglueProxy{{ interface.cpp_name }}(bridge, retained) {
-    const proxy = globalThis.Object.freeze({
+    const proxy = globalThis.Object.freeze(globalThis.Object.assign(globalThis.Object.create({{ interface.cpp_name }}.prototype), {
 {% for operation in profile.operations_of(interface) %}
         {{ operation.cpp_name }}({% for arg in operation.arguments %}polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {{ call(operation, "invoke", "retained, ") | trim | indent(12, first=true) }}
@@ -401,7 +431,7 @@ function polyglueProxy{{ interface.cpp_name }}(bridge, retained) {
 {% endif %}
 {% endfor %}
         release: () => retained.release(),
-    });
+    }));
     polyglueProxyOwners.set(proxy, { bridge, retained });
     return proxy;
 }
@@ -475,15 +505,26 @@ function polyglueRead{{ interface.cpp_name }}(exchange, words, offset) {
 {% endif %}
 {% if interface.pure_static %}
 /** The static operations of {{ interface.cpp_name }}, which call its C++ implementation directly. */
-export const {{ interface.cpp_name }} = globalThis.Object.freeze({
-    name: "{{ interface.cpp_name }}",
-{{ statics(interface) }}});
+export class {{ interface.cpp_name }} {
+    constructor() {
+        throw new globalThis.TypeError("{{ interface.cpp_name }} has only static operations");
+    }
+{{ statics(interface) }}}
 {% endif %}
 
 {% endfor %}
-// The contract of this module's native glue, which every module that imports it checks in the shared WebAssembly instance.
-export const polyglueContract = globalThis.Object.freeze({ entry: "_{{ profile.contract_entry }}", words: globalThis.Object.freeze([{% for word in profile.contract %}{{ word }}n{% if not loop.last %}, {% endif %}{% endfor %}]) });
+{% set classes = plan.interfaces | rejectattr("callback") | list %}
+{% if classes %}
+// Every interface class is frozen like the token it is, and the instances of a derived class are instances of its bases. This runs once every class exists, whatever their order.
+{% for interface in classes %}
+{% if interface.ancestors %}
+globalThis.Object.setPrototypeOf({{ interface.cpp_name }}.prototype, {{ interface.ancestors[0].cpp_name }}.prototype);
+{% endif %}
+globalThis.Object.freeze({{ interface.cpp_name }}.prototype);
+globalThis.Object.freeze({{ interface.cpp_name }});
+{% endfor %}
 
+{% endif %}
 let polyglueBridge = null;
 
 // The instance this module calls through. The first call checks the native glue of this module and of every module it imports, so a binary built without them fails before any call crosses.
@@ -491,7 +532,7 @@ function polyglueModuleBridge() {
     if (polyglueBridge === null) {
         const bridge = polyglueRuntime("{{ plan.module | join(".") }}");
         bridge.checkContract(polyglueContract);
-{% for specifier, names, entry in profile.dependency_imports(plan) %}
+{% for specifier, names, bindings in profile.dependency_imports(plan) %}
         bridge.checkContract(polyglueDependencyContract{{ loop.index }});
 {% endfor %}
         polyglueBridge = bridge;
@@ -514,10 +555,4 @@ declareCreator("{{ interface.identity }}", () => ServiceRegistry.set({{ interfac
 declareDescendant("{{ ancestor.identity }}", globalThis.Object.freeze({ depth: {{ interface.ancestors | length }}, accepts: (value) => {% for operation in profile.operations_of(interface) %}typeof value?.{{ operation.cpp_name }} === "function"{% if not loop.last %} && {% endif %}{% endfor %}, lend: (bridge, value) => bridge.lend("_polyglue_wasm_lend_{{ interface.c_name }}", polyglueDispatch{{ interface.cpp_name }}(bridge, value)) }));
 {% endfor %}
 {% endfor %}
-{% endif %}
-{% set helpers = profile.exported_helpers(plan) %}
-{% if helpers %}
-
-// Private helpers for the modules that import this module's types. The TypeScript declarations leave them out.
-export { {{ helpers | join(", ") }} };
 {% endif %}
