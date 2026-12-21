@@ -216,4 +216,27 @@
     return [[TimelineWatch alloc] initWithName:[watch.name stringByAppendingString:@" redirected"] target:host backup:watch.target];
 }
 
+- (nullable NSArray<PolyGlueObjcWeakRef<TimelineHost *> *> *)line:(NSArray<PolyGlueObjcWeakRef<TimelineHost *> *> *)hosts error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    return hosts.reverseObjectEnumerator.allObjects;
+}
+
+- (nullable NSDictionary<NSString *, PolyGlueObjcWeakRef<TimelineHost *> *> *)rooms:(NSDictionary<NSString *, PolyGlueObjcWeakRef<TimelineHost *> *> *)rooms error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    NSMutableDictionary<NSString *, PolyGlueObjcWeakRef<TimelineHost *> *> *kept = [NSMutableDictionary dictionary];
+
+    for (NSString *name in rooms) {
+        if (name.length > 0 && [@"aeiou" containsString:[name substringToIndex:1]]) {
+            kept[name] = rooms[name];
+        }
+    }
+
+    return kept;
+}
+
+- (nullable TimelineHostWeakStringResult *)first:(NSArray<PolyGlueObjcWeakRef<TimelineHost *> *> *)hosts error:(NSError *_Nullable *_Nullable)error {
+    (void)error;
+    return hosts.count > 0 ? [TimelineHostWeakStringResult successWithValue:hosts.firstObject] : [TimelineHostWeakStringResult failureWithError:@"nobody"];
+}
+
 @end

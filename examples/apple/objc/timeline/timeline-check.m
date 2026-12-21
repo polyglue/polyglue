@@ -342,6 +342,8 @@ static void checkWeakReferences(TimelineTimeline *timeline) {
     NSError *error = nil;
     PolyGlueObjcWeakRef<TimelineHost *> *weak = nil;
     PolyGlueObjcWeakRef<TimelineHost *> *other = nil;
+    NSArray<PolyGlueObjcWeakRef<TimelineHost *> *> *roster = nil;
+    TimelineHostWeakStringResult *occupant = nil;
 
     @autoreleasepool {
         TimelineHost *ana = [timeline invite:@"Ana" error:&error];
@@ -362,10 +364,25 @@ static void checkWeakReferences(TimelineTimeline *timeline) {
         // C++ hands the watch to the Objective-C retoucher, which picks the backup and redirects the watch to it.
         TimelineWatch *relayed = [timeline relayWatch:[ObjcTimelineRetoucher new] watch:[[TimelineWatch alloc] initWithName:@"hall" target:weak backup:other] error:&error];
         CHECK(error == nil && [relayed.name isEqualToString:@"hall redirected"] && [lockedName(relayed.target) isEqualToString:@"Bia"] && [lockedName(relayed.backup) isEqualToString:@"Ana"]);
+
+        // A list, a map and a result of weak references cross into C++ and into the Objective-C retoucher, and every copy stays weak.
+        roster = [timeline roster:[ObjcTimelineRetoucher new] hosts:@[weak, other] named:@{@"attic": weak, @"barn": other, @"oak": other} error:&error];
+        NSMutableArray<NSString *> *names = [NSMutableArray array];
+
+        for (PolyGlueObjcWeakRef<TimelineHost *> *host in roster) {
+            [names addObject:lockedName(host) ?: @""];
+        }
+
+        CHECK(error == nil && [names isEqualToArray:@[@"Ana", @"Bia", @"Ana", @"Ana", @"Bia"]]);
+        occupant = [timeline occupant:@{@"attic": weak} name:@"attic" error:&error];
+        CHECK(error == nil && occupant.isSuccess && [lockedName(occupant.value) isEqualToString:@"Ana"]);
+        TimelineHostWeakStringResult *missing = [timeline occupant:@{@"attic": weak} name:@"cellar" error:&error];
+        CHECK(error == nil && !missing.isSuccess && [missing.error isEqualToString:@"cellar is empty"]);
     }
 
     // Once the last strong owner has gone, every weak copy locks to nil, including the one C++ keeps.
     CHECK(lockedName(weak) == nil && lockedName(other) == nil);
+    CHECK(roster.count == 5 && lockedName(roster[0]) == nil && lockedName(roster[1]) == nil && lockedName(occupant.value) == nil);
     CHECK(lockedName([timeline recallWithError:&error]) == nil && error == nil);
 
     // An Objective-C implementation has no native owner to weaken.

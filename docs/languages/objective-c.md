@@ -1465,7 +1465,7 @@ Required object results come back directly, while scalars, enums, flags and opti
 
 ### 🪶 Weak References
 
-`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueObjcWeakRef<T>`, and `lockWithError:` returns the implementation while some owner still holds it, or `nil` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field or an optional value of a synchronous operation. This code comes from [examples/apple/objc/timeline](../../examples/apple/objc/timeline).
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueObjcWeakRef<T>`, and `lockWithError:` returns the implementation while some owner still holds it, or `nil` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field, an optional value, a list element, a map value or a `Result` value of a synchronous operation. This code comes from [examples/apple/objc/timeline](../../examples/apple/objc/timeline).
 
 📄 **IDL · Remember a Host Weakly**
 
@@ -1517,7 +1517,46 @@ TimelineHost *host = [[timeline recallWithError:&error] lockWithError:&error];
 }
 ```
 
-You can weaken a reference that another language implements, such as the host C++ returned. Weakening an Objective-C implementation fails with `PolyGlueStatusInvalidArgument`, because it has no native owner to weaken. Lists, sets, maps, results and streams of weak references and async operations with weak references are not available yet.
+You can weaken a reference that another language implements, such as the host C++ returned. Weakening an Objective-C implementation fails with `PolyGlueStatusInvalidArgument`, because it has no native owner to weaken.
+
+Arrays, dictionaries and results hold weak references too, and each one stays weak. A result class is named after the interface, such as `TimelineHostWeakStringResult`.
+
+📄 **IDL · Line Up Hosts Weakly**
+
+```idl
+interface Retoucher +objc {
+    line(hosts: list<WeakRef<Host>>): list<WeakRef<Host>>;
+    first(hosts: list<WeakRef<Host>>): Result<WeakRef<Host>, string>;
+}
+
+interface Timeline +cpp {
+    occupant(named: map<string, WeakRef<Host>>, name: string): Result<WeakRef<Host>, string>;
+}
+```
+
+🅾️ **Objective-C · Find the Host of a Name**
+
+```objc
+TimelineHostWeakStringResult *occupant = [timeline occupant:@{@"attic": weak} name:@"attic" error:&error];
+
+if (occupant.isSuccess) {
+    TimelineHost *host = [occupant.value lockWithError:&error];
+}
+```
+
+🅾️ **Objective-C · Receive and Return Arrays and Results of Weak Hosts**
+
+```objc
+- (nullable NSArray<PolyGlueObjcWeakRef<TimelineHost *> *> *)line:(NSArray<PolyGlueObjcWeakRef<TimelineHost *> *> *)hosts error:(NSError *_Nullable *_Nullable)error {
+    return hosts.reverseObjectEnumerator.allObjects;
+}
+
+- (nullable TimelineHostWeakStringResult *)first:(NSArray<PolyGlueObjcWeakRef<TimelineHost *> *> *)hosts error:(NSError *_Nullable *_Nullable)error {
+    return hosts.count > 0 ? [TimelineHostWeakStringResult successWithValue:hosts.firstObject] : [TimelineHostWeakStringResult failureWithError:@"nobody"];
+}
+```
+
+Streams of weak references and weak references in async operations are not available yet.
 
 ### 🧬 Inheritance
 

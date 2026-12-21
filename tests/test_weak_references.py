@@ -49,6 +49,18 @@ def test_swift_results_lend_weak_tickets_directly(tmp_path):
     assert "func find(listeners: Swift.Array<PolyGlueWeakRef<Listener>>) throws -> PolyGlueResult<PolyGlueWeakRef<Listener>, Swift.String>" in swift
 
 
+# An Objective-C result names its weak success after the interface, so results of weak references to two interfaces never share a class, and a list accepts only weak references.
+def test_objc_weak_results_name_their_interface(tmp_path):
+    source = "interface Listener +cpp { hear(): int32; } interface Speaker +cpp { say(): int32; } interface Hub +cpp +objc { find(listeners: list<WeakRef<Listener>>): Result<WeakRef<Listener>, string>; pick(): Result<WeakRef<Speaker>, string>; }"
+    Compiler.from_file(module(tmp_path / "hub", source, "objc: {}")).generate("objc", tmp_path / "out")
+    header = (tmp_path / "out/objc/hub-hub.h").read_text(encoding="utf-8")
+    conversions = (tmp_path / "out/objc/records-private.h").read_text(encoding="utf-8")
+
+    assert "- (nullable HubListenerWeakStringResult *)find:(NSArray<PolyGlueObjcWeakRef<HubListener *> *> *)arg1" in header
+    assert "- (nullable HubSpeakerWeakStringResult *)pick" in header
+    assert "capture.requireObject(value, [PolyGlueObjcWeakRef class]);" in conversions
+
+
 # Objective-C lends its own weak ticket for a call, retains one native code lends it and adopts one a call returns, and locks it through the adopt of its interface.
 def test_objc_weak_references_borrow_retain_and_adopt_weak_tickets(tmp_path):
     source = "interface Listener +cpp { hear(text: string): int32; } record Watch { target: WeakRef<Listener>; } interface Hub +cpp +objc { keep(listener: WeakRef<Listener>): void; current(): WeakRef<Listener>; watch(watch: Watch): Watch; }"
@@ -206,9 +218,9 @@ def test_jvm_targets_pass_weak_references_in_collections_and_results(tmp_path):
 @pytest.mark.parametrize(
     ("source", "targets", "message"),
     [
-        ("interface Listener { hear(): int32; } record Watch { targets: map<string, WeakRef<Listener>>; }", "objc: {}", "Collections and results of WeakRef are not implemented in objc yet"),
+        ("interface Listener { hear(): int32; } record Watch { targets: map<string, WeakRef<Listener>>; }", "dart: {}", "Collections and results of WeakRef are not implemented in dart yet"),
         ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "kotlin: {}", "WeakRef does not cross async operations in kotlin yet"),
-        ("enum Fault { Missing = 1 } interface Listener { hear(): int32; } interface Hub { find(): Result<WeakRef<Listener>, Fault>; }", "dart: {}", "Collections and results of WeakRef are not implemented in dart yet"),
+        ("enum Fault { Missing = 1 } interface Listener { hear(): int32; } interface Hub { find(): Result<WeakRef<Listener>, Fault>; }", "wasm: {}", "Collections and results of WeakRef are not implemented in wasm yet"),
         ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub { async keep(watches: list<Watch>): void; }", "java: {}", "WeakRef does not cross async operations in java yet"),
         ("interface Listener { hear(): int32; } variant Pick { Some: WeakRef<Listener>; } interface Hub { picks(): Stream<Pick>; }", "dart: {}", "WeakRef does not cross streams in dart yet"),
         ("interface Listener { hear(): int32; } interface Hub { listeners(): Stream<WeakRef<Listener>>; }", "kotlin: {}", "WeakRef does not cross streams in kotlin yet"),

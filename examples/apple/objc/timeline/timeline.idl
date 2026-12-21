@@ -125,6 +125,10 @@ interface Timeline +cpp {
     rewatch(watch: Watch): Watch;
     /// Hands a watch to an Objective-C retoucher and returns what it answers, so an Objective-C implementation receives and returns weak references.
     relayWatch(retoucher: Retoucher, watch: Watch): Watch;
+    /// Hands weak hosts to an Objective-C retoucher in a list, a map and a result, and returns the hosts C++ still reaches in that order.
+    roster(retoucher: Retoucher, hosts: list<WeakRef<Host>>, named: map<string, WeakRef<Host>>): list<WeakRef<Host>>;
+    /// Answers with the host of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Host>>, name: string): Result<WeakRef<Host>, string>;
 }
 
 /// Tints a photo in place, given a shared negative, and returns a shared print.
@@ -157,6 +161,12 @@ interface Retoucher +objc {
     pickWatched(watch: Watch): WeakRef<Host>;
     /// Returns a watch that names the given host first and keeps the old target as its backup.
     redirect(host: WeakRef<Host>, watch: Watch): Watch;
+    /// Answers with the hosts in reverse order.
+    line(hosts: list<WeakRef<Host>>): list<WeakRef<Host>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Host>>): map<string, WeakRef<Host>>;
+    /// Answers with the first host, or a failure when there is none.
+    first(hosts: list<WeakRef<Host>>): Result<WeakRef<Host>, string>;
 }
 
 interface Guest +cpp +objc {

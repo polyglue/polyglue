@@ -324,6 +324,9 @@ class ObjcProfile:
         if native_type.value_kind:
             return "String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Bytes"
 
+        if native_type.weak_target is not None:
+            return f"{cls.type_word(native_type.weak_target)}Weak"
+
         if native_type.record or native_type.nominal or native_type.interface:
             return native_type.cpp_name
 

@@ -419,4 +419,40 @@ Watch CppTimeline::relayWatch(std::shared_ptr<Retoucher> retoucher, Watch watch)
     return retoucher->redirect(std::move(picked), std::move(watch));
 }
 
+// The Objective-C retoucher reverses the line, keeps the rooms that start with a vowel and names the first host, and C++ answers with the ones it still reaches.
+std::vector<::polyglue::WeakRef<Host>> CppTimeline::roster(std::shared_ptr<Retoucher> retoucher, std::vector<::polyglue::WeakRef<Host>> hosts, std::map<std::string, ::polyglue::WeakRef<Host>> named) {
+    auto lined = retoucher->line(hosts);
+    const auto kept = retoucher->rooms(std::move(named));
+    const auto first = retoucher->first(std::move(hosts));
+    std::vector<::polyglue::WeakRef<Host>> reached;
+
+    if (first.isSuccess() && first.value().lock()) {
+        reached.push_back(first.value());
+    }
+
+    for (auto& host : lined) {
+        if (host.lock()) {
+            reached.push_back(std::move(host));
+        }
+    }
+
+    for (const auto& [name, host] : kept) {
+        if (host.lock()) {
+            reached.push_back(host);
+        }
+    }
+
+    return reached;
+}
+
+::polyglue::Result<::polyglue::WeakRef<Host>, std::string> CppTimeline::occupant(std::map<std::string, ::polyglue::WeakRef<Host>> named, std::string name) {
+    const auto found = named.find(name);
+
+    if (found == named.end() || !found->second.lock()) {
+        return ::polyglue::Result<::polyglue::WeakRef<Host>, std::string>::failure(name + " is empty");
+    }
+
+    return ::polyglue::Result<::polyglue::WeakRef<Host>, std::string>::success(found->second);
+}
+
 }  // namespace objc_timeline::fixture

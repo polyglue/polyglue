@@ -51,6 +51,8 @@ class CppTimeline final : public Timeline::Provider {
     ::polyglue::WeakRef<Host> recall() override;
     Watch rewatch(Watch watch) override;
     Watch relayWatch(std::shared_ptr<Retoucher> retoucher, Watch watch) override;
+    std::vector<::polyglue::WeakRef<Host>> roster(std::shared_ptr<Retoucher> retoucher, std::vector<::polyglue::WeakRef<Host>> hosts, std::map<std::string, ::polyglue::WeakRef<Host>> named) override;
+    ::polyglue::Result<::polyglue::WeakRef<Host>, std::string> occupant(std::map<std::string, ::polyglue::WeakRef<Host>> named, std::string name) override;
 
    private:
     ::polyglue::WeakRef<Host> storedRemembered;
