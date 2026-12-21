@@ -37,6 +37,12 @@ def test_wasm_async_operations_answer_with_promises_and_settle_native_completion
     assert "return polyglue_private_tasks_post_office_twice_deliver(token, materialize, &delivery, details);" in cpp
     assert "#include <polyglue/wasm-async.hpp>" in cpp
 
+    # The delivery that lends the result's text is released before JavaScript reads it, so the take copies the lent bytes into the values JavaScript owns.
+    deliver = cpp.split("polyglue_wasm_take_tasks_courier_deliver(", 1)[1].split("return polyglue_private_tasks_courier_deliver_deliver(", 1)[0]
+    assert deliver.index("outputValues->borrow(0, value)") < deliver.index("const auto owned = outputValues->ownBorrowed();") < deliver.index("polyglue::wasm::Values::write(target->result, output);")
+    twice = cpp.split("polyglue_wasm_take_tasks_post_office_twice(", 1)[1].split("return polyglue_private_tasks_post_office_twice_deliver(", 1)[0]
+    assert "ownBorrowed" not in twice
+
     # A promise has no cancel method, so a call-only interface also gets a cancellable start, while an interface JavaScript implements keeps only its declared methods.
     assert 'return bridge.invokeCancellable(retained, "_polyglue_wasm_start_tasks_post_office_twice", "_polyglue_wasm_take_tasks_post_office_twice", 1, 1, false, false, (input, inputValues) => {' in js
     assert "startTwice(value: bigint): PolyGlueAsyncCall<bigint>;" in types
