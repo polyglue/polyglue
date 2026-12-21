@@ -62,10 +62,15 @@ class NativeType:
     def data_ref(self) -> bool:
         return self.buffer == "reference"
 
-    # An async operation retains in place every interface reference and DataRef owner a value holds, so it keeps them alive past the call.
+    # A value that is itself one owner token: an interface reference, a DataRef owner or a weak ticket.
+    @property
+    def owner_token(self) -> bool:
+        return bool(self.interface) or self.data_ref or self.weak_target is not None
+
+    # An async operation retains in place every interface reference, DataRef owner and weak ticket a value holds, so it keeps them alive past the call.
     @property
     def captures_tokens(self) -> bool:
-        return self.captures_providers or self.captures_buffers
+        return self.captures_providers or self.captures_buffers or self.captures_weak
 
     # Word-based glue lends, retains, transfers and releases every interface reference, DataRef owner and weak ticket a value holds.
     @property

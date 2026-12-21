@@ -27,7 +27,7 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
     /* The completion takes the stream source, which a source ticket cannot share. */
     *data = result;
     polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
-{% elif operation.result.buffer == "reference" or operation.result.interface %}
+{% elif operation.result.owner_token %}
     polyglue_token retained = {{ plan.guard }}_ZERO;
     status = {{ copy(operation.result, "completion", "result", "retained") }};
 
@@ -69,7 +69,7 @@ static inline polyglue_status {{ operation.async_prefix }}_complete(polyglue_tok
 
     return status;
 }
-{% if not operation.result.stream and (operation.result.interface or operation.result.data_ref or operation.result.captures_tokens) %}
+{% if not operation.result.stream and (operation.result.owner_token or operation.result.captures_tokens) %}
 
 /* Completes with a result whose references a managed implementation transferred. The payload adopts them instead of retaining others, so nothing else still holds them when the caller resumes, and every failure releases them. */
 static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_complete_owned(polyglue_token completion, {{ operation.result.c_name }} result) {
@@ -87,7 +87,7 @@ static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_comp
     }
 
     if (status != POLYGLUE_OK) {
-{% if operation.result.interface or operation.result.data_ref %}
+{% if operation.result.owner_token %}
         {{ release(operation.result) }}(&result);
 {% else %}
         uint64_t remaining = UINT64_MAX;
@@ -98,7 +98,7 @@ static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_comp
         return status == POLYGLUE_OK ? failure : status;
     }
 
-{% if operation.result.interface or operation.result.data_ref %}
+{% if operation.result.owner_token %}
     *data = result;
     polyglue_async_payload payload = {data, {{ operation.async_prefix }}_result_destroy};
 {% else %}

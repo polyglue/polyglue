@@ -51,7 +51,7 @@ static ::polyglue::abi::Status consume_{{ operation.function }}(JNIEnv* env, {% 
     }
 
     return JniBridge::{{ ("write_" ~ operation.result.c_name) | camel }}(nativeResult, outputValues, 0);
-{% elif operation.result.captures_owners and not operation.result.interface and not operation.result.data_ref and not operation.result.weak_target %}
+{% elif operation.result.captures_owners and not operation.result.owner_token and not operation.result.weak_target %}
     const auto encoded = JniBridge::{{ ("write_" ~ operation.result.c_name) | camel }}(nativeResult, output.data(), 0, outputValues);
 
     // The references retained before a failed write never reach Kotlin, so they are released here.
@@ -687,7 +687,7 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_PolyGlueStreams_nativ
 
     std::array<jlong, {{ width }}> output{};
     [[maybe_unused]] polyglue::jni::ByteArrays outputValues(env, bytes);
-{% set nested = element.captures_tokens and not element.interface and not element.data_ref %}
+{% set nested = element.captures_tokens and not element.owner_token %}
 {% if nested %}
     // The event lends the references and DataRef owners its item holds, so an owned copy in the process runtime retains them, and its writer retains them again for Kotlin, which adopts them.
     ::polyglue::abi::Token scope{};

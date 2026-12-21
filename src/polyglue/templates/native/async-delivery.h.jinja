@@ -20,7 +20,7 @@ static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_deli
 {% if operation.result.owned_name %}
             uint64_t size = 0;
             materialized = {{ check(operation.result, "value", "&size") }};
-{% if operation.result.interface or operation.result.buffer or operation.result.stream %}
+{% if operation.result.owner_token or operation.result.buffer or operation.result.stream %}
             (void)size;
 {% endif %}
 
@@ -72,7 +72,7 @@ static inline polyglue_status polyglue_private_{{ operation.async_prefix }}_deli
 static inline polyglue_status POLYGLUE_CALL polyglue_private_{{ operation.async_prefix }}_copy(void *cookie, polyglue_token scope, {{ operation.result.c_name }} value) {
     {{ operation.result.owned_name or operation.result.c_name }} *result = ({{ operation.result.owned_name or operation.result.c_name }} *)cookie;
 {% if operation.result.owned_name %}
-{% if operation.result.interface or operation.result.buffer or operation.result.stream %}
+{% if operation.result.owner_token or operation.result.buffer or operation.result.stream %}
     (void)scope;
 {% endif %}
     return {{ copy(operation.result, "scope", "value", "(*result)") }};

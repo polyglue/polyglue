@@ -156,15 +156,37 @@ def test_dart_weak_references_cross_through_the_exchange_on_native_and_web(tmp_p
     assert "PolyGlueWeakRef.wrap(bridge, " in watch and ".jsWeak" in watch
 
 
+# C and C++ hold weak tickets inside collections, results, async values and stream items, and release each one with its owner.
+def test_native_targets_hold_weak_references_in_collections_results_and_async_operations(tmp_path):
+    source = "enum Fault { Missing = 1 } interface Listener +cpp { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub +cpp { crowd(listeners: list<WeakRef<Listener>>): map<string, WeakRef<Listener>>; find(): Result<WeakRef<Listener>, Fault>; async keep(listener: WeakRef<Listener>, watches: list<Watch>): WeakRef<Listener>; async watch(): Watch; listeners(): Stream<WeakRef<Listener>>; }"
+    compiler = Compiler.from_file(module(tmp_path / "hub", source, "cpp: {namespace: app::hub}"))
+    compiler.generate("cpp", tmp_path / "out")
+    header = (tmp_path / "out/hub.h").read_text(encoding="utf-8")
+    cpp = (tmp_path / "out/hub.hpp").read_text(encoding="utf-8")
+
+    assert "virtual ::std::map<::std::string, ::polyglue::WeakRef<::app::hub::Listener>> crowd(::std::vector<::polyglue::WeakRef<::app::hub::Listener>> listeners) = 0;" in cpp
+    assert "virtual ::polyglue::Result<::polyglue::WeakRef<::app::hub::Listener>, ::app::hub::Fault> find() = 0;" in cpp
+    assert "static inline void hub_list_weak_listener_owned_clear(hub_list_weak_listener_owned *value) {\n    for (uint64_t index = 0; index < value->count; ++index) {\n        polyglue_weak_clear(&value->items[index]);" in header
+
+    # The async arguments retain the weak ticket and every ticket inside the watches, and release them when execution ends.
+    assert "const polyglue_status retainStatus1 = polyglue_weak_retain(arg1, &retained1);" in header
+    assert "polyglue_weak_clear(&arguments->arg1);\n    uint64_t remaining2 = UINT64_MAX;\n    polyglue_private_drop_hub_list_watch(&arguments->arg2, &remaining2);" in header
+    assert "const polyglue_status status = polyglue_weak_retain(*owner, &fresh);" in header
+    assert "polyglue_weak_clear(&value->target);\n    --*remaining;" in header
+
+    # Each stream item retains its own weak ticket, which the consumer releases when it clears the event.
+    assert "static inline void POLYGLUE_CALL hub_stream_weak_listener_destroy(void *data) {\n    polyglue_weak_clear((polyglue_token *)data);" in header
+
+
 @pytest.mark.parametrize(
     ("source", "targets", "message"),
     [
-        ("interface Listener { hear(): int32; } record Watch { targets: map<string, WeakRef<Listener>>; }", "cpp: {}", "Collections, results and streams of WeakRef are not implemented"),
-        ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "cpp: {}", "WeakRef crosses synchronous operations, record fields and optional values, not async operations yet"),
-        ("enum Fault { Missing = 1 } interface Listener { hear(): int32; } interface Hub { find(): Result<WeakRef<Listener>, Fault>; }", "cpp: {}", "Collections, results and streams of WeakRef are not implemented"),
-        ("interface Listener { hear(): int32; } interface Hub { keep(listeners: map<string, WeakRef<Listener>>): void; }", "cpp: {}", "Collections, results and streams of WeakRef are not implemented"),
-        ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub { async keep(watches: list<Watch>): void; }", "cpp: {}", "WeakRef inside a record or variant cannot cross an async operation or a stream yet"),
-        ("interface Listener { hear(): int32; } variant Pick { Some: WeakRef<Listener>; } interface Hub { picks(): Stream<Pick>; }", "swift: {}", "WeakRef inside a record or variant cannot cross an async operation or a stream yet"),
+        ("interface Listener { hear(): int32; } record Watch { targets: map<string, WeakRef<Listener>>; }", "kotlin: {}", "Collections and results of WeakRef are implemented only in C and C++"),
+        ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "swift: {}", "WeakRef crosses async operations only in C and C++"),
+        ("enum Fault { Missing = 1 } interface Listener { hear(): int32; } interface Hub { find(): Result<WeakRef<Listener>, Fault>; }", "python: {}", "Collections and results of WeakRef are implemented only in C and C++"),
+        ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub { async keep(watches: list<Watch>): void; }", "java: {}", "WeakRef crosses async operations only in C and C++"),
+        ("interface Listener { hear(): int32; } variant Pick { Some: WeakRef<Listener>; } interface Hub { picks(): Stream<Pick>; }", "dart: {}", "WeakRef crosses streams only in C and C++"),
+        ("interface Listener { hear(): int32; } interface Hub { listeners(): Stream<WeakRef<Listener>>; }", "wasm: {}", "WeakRef crosses streams only in C and C++"),
     ],
 )
 def test_weak_references_reject_positions_that_are_not_implemented(tmp_path, source, targets, message):

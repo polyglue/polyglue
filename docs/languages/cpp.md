@@ -612,7 +612,41 @@ if (auto alive = weak.lock()) {
 }
 ```
 
-You can weaken a reference that crosses as an implementation, such as one from another language or one made with `wrap`. A C++ object of an interface without async operations stays a plain C++ object, so weakening it fails with `InvalidArgument`. A weak reference crosses as a parameter, a result, a record field or an optional value of a synchronous operation. Lists, sets, maps, results and streams of weak references are not available yet.
+You can weaken a reference that crosses as an implementation, such as one from another language or one made with `wrap`. A C++ object of an interface without async operations stays a plain C++ object, so weakening it fails with `InvalidArgument`. A weak reference crosses as a parameter, a result, a record field, an optional value, a list element, a map value, a `Result` value and a stream item, in synchronous and async operations.
+
+📄 **IDL · Describe a Doorbell That Finds Housemates Weakly**
+
+```idl
+interface Doorbell {
+    gather(housemates: list<WeakRef<Housemate>>): list<WeakRef<Housemate>>;
+    async knock(housemate: WeakRef<Housemate>): WeakRef<Housemate>;
+}
+```
+
+🟦 **C++ · Keep Only the Housemates That Still Answer**
+
+```cpp
+std::vector<polyglue::WeakRef<Housemate>> gather(std::vector<polyglue::WeakRef<Housemate>> housemates) override {
+    std::vector<polyglue::WeakRef<Housemate>> present;
+
+    for (auto& housemate : housemates) {
+        if (housemate.lock()) {
+            present.push_back(std::move(housemate));
+        }
+    }
+
+    return present;
+}
+```
+
+🟦 **C++ · Knock and Wait for the Answer**
+
+```cpp
+const auto present = doorbell->gather({weakAnna, weakBen});
+const auto answered = doorbell->knock(weakAnna).get();
+```
+
+An async operation keeps every weak reference it carries until it completes, and each stream item keeps its own until you drop it. Neither keeps a housemate alive.
 
 ### 🧬 Inheritance
 
@@ -1190,10 +1224,6 @@ interface Store {
 ```
 
 The C++ code uses `AccountStore` and `fetchAccount`. `targets.cpp.naming` changes the case of every name, see [Configuration](../configuration.md#-naming).
-
-## 🚧 Not Available Yet
-
-- `WeakRef<T>` in lists, sets, maps, results, streams and async operations, including inside a record or variant that crosses a stream or an async operation
 
 ## 🚀 Next Steps
 

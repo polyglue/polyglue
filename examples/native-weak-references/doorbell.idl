@@ -1,3 +1,7 @@
+enum Absence {
+    Away = 1,
+}
+
 interface Housemate {
     async answer(text: string): int32;
 }
@@ -14,4 +18,11 @@ interface Doorbell {
     ring(text: string): int32;
     current(): WeakRef<Housemate>;
     schedule(shift: Shift): Shift;
+    gather(housemates: list<WeakRef<Housemate>>): list<WeakRef<Housemate>>;
+    rooms(rooms: map<string, WeakRef<Housemate>>): map<string, WeakRef<Housemate>>;
+    find(room: string): Result<WeakRef<Housemate>, Absence>;
+    async knock(housemate: WeakRef<Housemate>): WeakRef<Housemate>;
+    async plan(shift: Shift): Shift;
+    visitors(): Stream<WeakRef<Housemate>>;
+    shifts(): Stream<Shift>;
 }

@@ -49,6 +49,8 @@ from polyglue.variant_body import VariantBody
 REFERENCE_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
+# Targets whose glue passes weak references inside collections and results, through async operations and through streams.
+WEAK_HOLDER_TARGETS = {"c", "cpp"}
 # The targets whose generated code creates an implementation named in the IDL.
 # Each target that creates an implementation the IDL names, with the annotation namespace of its language.
 CREATOR_TARGETS = {"kotlin": "kotlin", "java": "java", "objc": "objc", "swift": "swift", "csharp": "csharp", "python": "python", "dart": "dart", "wasm": "javascript"}
@@ -332,8 +334,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
                 results[field.type.c_name] = field.type
                 embed_result(layouts, arrays, lists, field.type)
 
-            # A record field holds a weak reference directly or as an optional, never a collection, result or stream of them.
-            weak_position(field.type, record_spans[identity])
+            # A record field holds a weak reference directly or as an optional, and in C and C++ also inside a collection or result.
+            check_weak_position(field.type, False, target, record_spans[identity])
 
         if any(field.type.owned_name for field in fields):
             captures_list = any(field.type.captures_list for field in fields)
@@ -736,15 +738,23 @@ def holds_weak(native_type: NativeType) -> bool:
     return any(item.captures_weak for item in NativePlan.nested(native_type))
 
 
-# A weak reference crosses directly, inside an optional or as a record field. A collection, result or stream of weak references is not implemented.
-def weak_position(native_type: NativeType, span: SourceSpan) -> bool:
+# A weak reference crosses directly, inside an optional or as a record field on every target. C and C++ also pass it inside collections and results, through async operations and through streams.
+def check_weak_position(native_type: NativeType, asynchronous: bool, target: str, span: SourceSpan) -> None:
     payload = native_type.optional_payload or native_type
-    nested = (payload.array_element, payload.list_element, payload.record_element, payload.set_key, payload.map_value, payload.stream_element, *payload.result_arguments)
 
-    if any(item is not None and (item.optional_payload or item).weak_target is not None for item in nested):
-        raise unsupported("Collections, results and streams of WeakRef are not implemented", span)
+    if target in WEAK_HOLDER_TARGETS:
+        return
 
-    return payload.weak_target is not None
+    if payload.stream_element is not None and holds_weak(payload.stream_element):
+        raise unsupported("WeakRef crosses streams only in C and C++", span)
+
+    held = (payload.array_element, payload.list_element, payload.record_element, payload.set_key, payload.map_value, *payload.result_arguments)
+
+    if any(item is not None and (item.optional_payload or item).weak_target is not None for item in held):
+        raise unsupported("Collections and results of WeakRef are implemented only in C and C++", span)
+
+    if asynchronous and holds_weak(native_type):
+        raise unsupported("WeakRef crosses async operations only in C and C++", span)
 
 
 def collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[str, NativeType], lists: dict[str, NativeType], candidates: Iterable[NativeType]) -> None:
@@ -864,14 +874,8 @@ def lower_interface(
         function = f"{c_interface}_{c_method}"
         async_prefix = function if method.asynchronous else ""
 
-        weak = [weak_position(item, method.metadata.span) for item in (result, *(argument.type for argument in arguments))]
-
-        if any(weak) and method.asynchronous:
-            raise unsupported("WeakRef crosses synchronous operations, record fields and optional values, not async operations yet", method.metadata.span)
-
-        # An async call and a stream keep their values after the caller returns, and nothing retains a weak ticket inside a record for them yet.
-        if (method.asynchronous or result.stream_element is not None) and any(holds_weak(item.stream_element or item) for item in (result, *(argument.type for argument in arguments))):
-            raise unsupported("WeakRef inside a record or variant cannot cross an async operation or a stream yet", method.metadata.span)
+        for item in (result, *(argument.type for argument in arguments)):
+            check_weak_position(item, method.asynchronous, target, method.metadata.span)
 
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
 
@@ -964,6 +968,10 @@ def payload_name(native_type: NativeType, prefix: str) -> str:
 
     if native_type.buffer == "reference":
         return "data_ref"
+
+    # Weak references to different interfaces convert to different C++ types, so each target names its own optional and list.
+    if native_type.weak_target is not None:
+        return f"weak_{payload_name(native_type.weak_target, prefix)}"
 
     return native_type.identity[0] if len(native_type.identity) == 1 else native_type.c_name.removeprefix(f"{prefix}_")
 
@@ -1258,7 +1266,7 @@ def owner_element(argument: TypeExpression, scope: SourceScope, types: dict[tupl
         return lower_result(argument, scope, types, prefix)
 
     # A date, a time, a uuid, a set or a map is a fixed run of words or an owned value, so a list of them packs its elements like a list of records.
-    if argument.builtin and (argument.name in TEMPORAL_TYPES or argument.name in {("uuid",), ("set",), ("map",)}):
+    if argument.builtin and (argument.name in TEMPORAL_TYPES or argument.name in {("uuid",), ("set",), ("map",), ("WeakRef",)}):
         return lower_type(argument, scope, types, prefix)
 
     if argument.builtin:

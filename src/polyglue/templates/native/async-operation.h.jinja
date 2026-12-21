@@ -3,9 +3,9 @@
 {% for arg in operation.arguments if arg.type.cancellation %}
 {% set token.index = operation.arguments.index(arg) + 1 %}
 {% endfor %}
-{% set held = operation.arguments | selectattr("type.captures_tokens") | rejectattr("type.interface") | rejectattr("type.data_ref") | list %}
-{% set retained = operation.arguments | selectattr("type.cancellation") | list + operation.arguments | selectattr("type.buffer", "eq", "reference") | list + operation.arguments | selectattr("type.interface") | list + held %}
-{% set owner_result = operation.result.buffer == "reference" or operation.result.interface or operation.result.stream %}
+{% set held = operation.arguments | selectattr("type.captures_tokens") | rejectattr("type.owner_token") | list %}
+{% set retained = operation.arguments | selectattr("type.cancellation") | list + operation.arguments | selectattr("type.owner_token") | list + held %}
+{% set owner_result = operation.result.owner_token or operation.result.stream %}
 {% macro unwind(previous_arguments) -%}
 {% for previous in previous_arguments if previous in retained %}
 {% set index = operation.arguments.index(previous) + 1 %}
@@ -52,7 +52,7 @@ static inline void POLYGLUE_CALL {{ operation.async_prefix }}_arguments_destroy(
 {% for arg in operation.arguments %}
 {% if arg.type.cancellation %}
     (void)polyglue_cancel_token_release(arguments->arg{{ loop.index }});
-{% elif arg.type.buffer == "reference" or arg.type.interface %}
+{% elif arg.type.owner_token %}
 {% if arg.type.callback and arg.type.lifetime == "one-shot" %}
     (void)polyglue_provider_revoke(arguments->lease{{ loop.index }});
 {% endif %}
@@ -65,7 +65,7 @@ static inline void POLYGLUE_CALL {{ operation.async_prefix }}_arguments_destroy(
     free(arguments);
 }
 {% endif %}
-{% if operation.result.captures_tokens and not operation.result.interface and not operation.result.data_ref %}
+{% if operation.result.captures_tokens and not operation.result.owner_token %}
 
 /* The completed payload owns the references its captured value names until it is destroyed, and delivery retains others for the caller. */
 static inline void POLYGLUE_CALL {{ operation.async_prefix }}_held_destroy(void *data) {
@@ -123,12 +123,12 @@ static inline polyglue_status {{ operation.async_prefix }}_start(polyglue_token 
 
 {% if owned_arguments %}
     uint8_t *cursor = (uint8_t *)(arguments + 1);
-{% if owned_arguments | rejectattr("type.buffer", "eq", "reference") | rejectattr("type.interface") | list | length == 0 %}
+{% if owned_arguments | rejectattr("type.owner_token") | list | length == 0 %}
     (void)cursor;
 {% endif %}
 {% endif %}
 {% for arg in operation.arguments %}
-{% if arg.type.cancellation or arg.type.buffer == "reference" or arg.type.interface %}
+{% if arg.type.cancellation or arg.type.owner_token %}
     polyglue_token retained{{ loop.index }} = {{ plan.guard }}_ZERO;
     const polyglue_status retainStatus{{ loop.index }} = {% if arg.type.cancellation %}polyglue_cancel_token_retain(arg{{ loop.index }}, &retained{{ loop.index }}){% else %}{{ copy(arg.type, "context", "arg" ~ loop.index, "retained" ~ loop.index) }}{% endif %};
 

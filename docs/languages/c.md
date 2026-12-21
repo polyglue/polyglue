@@ -1617,13 +1617,31 @@ polyglue_weak_upgrade(weak, &owner, &present);
 
 `polyglue_weak_upgrade` sets `present` to 1 and returns a new owner while some owner still holds the implementation, and sets it to 0 after the last owner has gone. Release the owner with `polyglue_provider_release`, copy a weak ticket with `polyglue_weak_retain` and release it with `polyglue_weak_release`. A token of another kind fails with `POLYGLUE_WRONG_HANDLE_KIND` and a token from another process with `POLYGLUE_INVALID_ORIGIN`, never as absence.
 
-## 🚧 Not Available Yet
+Weak tickets also cross in lists, map values, results, async operations and streams. A list of weak references to `Housemate` is `<prefix>_list_weak_housemate`.
 
-These IDL features are not generated for C. The generator stops with a diagnostic and writes nothing.
+📄 **IDL · Describe a Doorbell That Gathers Housemates Weakly**
 
-- `WeakRef<T>` in lists, sets, maps, results, streams and async operations fails with `NATIVE_UNSUPPORTED`, and so does a record or variant that holds one in a stream or an async operation.
+```idl
+interface Doorbell {
+    gather(housemates: list<WeakRef<Housemate>>): list<WeakRef<Housemate>>;
+}
+```
 
-Any other combination that cannot cross is also rejected with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
+⚙️ **C · Keep Only the Housemates That Still Answer**
+
+```c
+const polyglue_token items[] = {weakAnna, weakBen};
+const doorbell_list_weak_housemate input = {items, 2};
+doorbell_list_weak_housemate_owned present = {0};
+
+if (doorbell_doorbell_gather(doorbell, input, &present, NULL) == POLYGLUE_OK) {
+    printf("%llu housemates answer\n", (unsigned long long)present.count);
+}
+
+doorbell_list_weak_housemate_owned_clear(&present);
+```
+
+The `_owned_clear` function releases every weak ticket the list owns. An async operation retains each weak ticket it carries, including those inside records and lists, and releases them when it ends. Each stream item retains its own weak tickets until you clear its event.
 
 ## 🚀 Next Steps
 

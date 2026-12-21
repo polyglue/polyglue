@@ -1,6 +1,6 @@
 {% set element = stream.stream_element %}
 {% set owned = element.owned_name %}
-{% set holder = element.buffer == "reference" or element.interface %}
+{% set holder = element.owner_token %}
 {% set nested = element.captures_tokens and not holder %}
 typedef struct {{ stream.stream }}_event {
     uint32_t kind;
