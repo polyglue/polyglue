@@ -3193,6 +3193,47 @@ while (auto update = subscription.next()) {
 }
 ```
 
+⚙️ **C · Read the Order Updates**
+
+```c
+static polyglue_token updates = POLYGLUE_TOKEN_INIT;
+
+static void POLYGLUE_CALL forget_updates(void *data) {
+    (void)data;
+}
+
+static void POLYGLUE_CALL read_updates(void *data) {
+    polyglue_token *subscription = data;
+    shop_stream_int32_event event;
+
+    while (shop_stream_int32_take(*subscription, &event) == POLYGLUE_OK) {
+        if (event.kind == POLYGLUE_STREAM_END) {
+            printf("Done: %s\n", polyglue_status_name(event.status));
+            shop_stream_int32_event_clear(&event);
+            polyglue_stream_clear(subscription);
+            return;
+        }
+
+        printf("%d\n", event.value);
+        shop_stream_int32_event_clear(&event);
+    }
+
+    polyglue_notification wake = {subscription, read_updates, forget_updates};
+    polyglue_stream_watch(*subscription, &wake);
+}
+
+polyglue_token feed = POLYGLUE_TOKEN_INIT;
+polyglue_token source = POLYGLUE_TOKEN_INIT;
+shop_order_feed_create(&feed, NULL);
+shop_order_feed_updates(feed, 3, &source, NULL);
+polyglue_stream_subscribe(source, &updates);
+polyglue_stream_clear(&source);
+polyglue_stream_request(updates, 3);
+read_updates(&updates);
+```
+
+The `_take` function returns each update that has arrived, and `POLYGLUE_NOT_READY` when none has. Then `polyglue_stream_watch` calls `read_updates` once more, on the thread that sends the next update or ends the stream. Clear each event to release its item, and call `polyglue_stream_cancel` to stop early, which also stops the producer. The [C guide](languages/c.md#-streams) shows how a C producer offers items.
+
 🍎 **Swift · Read the Order Updates**
 
 ```swift
@@ -3295,7 +3336,6 @@ A C# stream is an `IAsyncEnumerable<T>` that asks for one item at a time. Leavin
 
 Keep the object that produces the stream alive while you read it, as `feed` does here.
 
-C reads a stream through `polyglue_stream` functions. The [C guide](languages/c.md) shows them.
 
 ## 🧱 Buffers
 

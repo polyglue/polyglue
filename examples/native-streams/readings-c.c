@@ -1,6 +1,12 @@
 #include "readings-c.h"
 
+#include <stdatomic.h>
+
 #include "telemetry.h"
+
+static polyglue_token readings = POLYGLUE_TOKEN_INIT;
+static uint32_t readingsReceived = 0;
+static atomic_int readingsResult = -1;
 
 int check_c_unit_offer(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
@@ -16,4 +22,73 @@ int check_c_unit_offer(void) {
     failures += polyglue_stream_release(producer) != POLYGLUE_OK;
     failures += polyglue_stream_release(source) != POLYGLUE_OK;
     return failures == 0 ? 0 : 1;
+}
+
+static void POLYGLUE_CALL forget_readings(void *data) {
+    (void)data;
+}
+
+/* Takes every reading that has arrived, then asks the stream to call again once, on the thread that sends the next reading or ends the stream. */
+static void POLYGLUE_CALL read_readings(void *data) {
+    polyglue_token *subscription = data;
+    telemetry_stream_reading_event event;
+
+    while (telemetry_stream_reading_take(*subscription, &event) == POLYGLUE_OK) {
+        if (event.kind == POLYGLUE_STREAM_END) {
+            const int ended = event.status == POLYGLUE_OK && readingsReceived == 5 ? 0 : 1;
+            telemetry_stream_reading_event_clear(&event);
+            polyglue_stream_clear(subscription);
+            atomic_store(&readingsResult, ended);
+            return;
+        }
+
+        const int ordered = event.value.sensor == readingsReceived;
+        telemetry_stream_reading_event_clear(&event);
+
+        if (!ordered) {
+            polyglue_stream_clear(subscription);
+            atomic_store(&readingsResult, 1);
+            return;
+        }
+
+        readingsReceived += 1;
+    }
+
+    polyglue_notification wake = {subscription, read_readings, forget_readings};
+
+    if (polyglue_stream_watch(*subscription, &wake) != POLYGLUE_OK) {
+        polyglue_stream_clear(subscription);
+        atomic_store(&readingsResult, 1);
+    }
+}
+
+int check_c_readings_start(void) {
+    polyglue_token sensor = POLYGLUE_TOKEN_INIT;
+    polyglue_token source = POLYGLUE_TOKEN_INIT;
+
+    if (polyglue_service_get(telemetry_sensor_service_key(), &sensor) != POLYGLUE_OK) {
+        return 1;
+    }
+
+    const polyglue_status called = telemetry_sensor_readings(sensor, 5, &source, NULL);
+    polyglue_provider_clear(&sensor);
+
+    if (called != POLYGLUE_OK || polyglue_stream_subscribe(source, &readings) != POLYGLUE_OK) {
+        polyglue_stream_clear(&source);
+        return 1;
+    }
+
+    polyglue_stream_clear(&source);
+
+    if (polyglue_stream_request(readings, 5) != POLYGLUE_OK) {
+        polyglue_stream_clear(&readings);
+        return 1;
+    }
+
+    read_readings(&readings);
+    return 0;
+}
+
+int check_c_readings_result(void) {
+    return atomic_load(&readingsResult);
 }

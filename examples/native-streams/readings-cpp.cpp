@@ -1,4 +1,5 @@
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -167,6 +168,15 @@ int main() {
 
     // A C producer offers through the C ABI, which rejects an undeclared enum value.
     CHECK(check_c_unit_offer() == 0);
+
+    // A C reader takes what has arrived and watches for the rest while a sensor thread sends the readings.
+    CHECK(check_c_readings_start() == 0);
+
+    while (check_c_readings_result() < 0) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+
+    CHECK(check_c_readings_result() == 0);
 
     polyglue::ServiceRegistry::clear<telemetry::Sensor>();
     CHECK(producerCancelled);

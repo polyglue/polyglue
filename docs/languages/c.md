@@ -1455,7 +1455,7 @@ polyglue_stream_clear(&subscription);
 polyglue_stream_clear(&source);
 ```
 
-`_offer` returns `POLYGLUE_NOT_READY` when the consumer has not asked for more items or the queue is full, and the producer then keeps the item. `_take` returns `POLYGLUE_NOT_READY` when nothing has arrived yet. Register a wakeup with `polyglue_stream_watch` instead of polling. Async operations can return streams too, as [examples/native-async-streams/ticker-c.c](../../examples/native-async-streams/ticker-c.c) shows.
+`_offer` returns `POLYGLUE_NOT_READY` when the consumer has not asked for more items or the queue is full, and the producer then keeps the item. `_take` returns `POLYGLUE_NOT_READY` when nothing has arrived yet. Register a wakeup with `polyglue_stream_watch` instead of polling. Its `polyglue_notification` needs `data`, `notify` and `destroy`, and the stream calls `notify` once, when an item arrives or the stream ends, so the reader takes what has arrived and watches again, as `read_readings` in [examples/native-streams/readings-c.c](../../examples/native-streams/readings-c.c) does. Async operations can return streams too, as [examples/native-async-streams/ticker-c.c](../../examples/native-async-streams/ticker-c.c) shows.
 
 An item can also hold interfaces and `DataRef` values inside a record, an optional, a list, a map, a `Result` or a variant. `_offer` retains every owner the item names, so you can release your own right after it. The item keeps them until the consumer clears its event or the stream drops it.
 

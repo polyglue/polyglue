@@ -1156,6 +1156,18 @@ The C# class has a public constructor without arguments. The generated code list
 polyglue::ServiceRegistry::get<shop::Notifier>()->show("Order shipped", "Your coffee is on its way.");
 ```
 
+⚙️ **C · Show a Notification First**
+
+```c
+polyglue_token notifier = POLYGLUE_TOKEN_INIT;
+const polyglue_bytes_view title = {(const uint8_t*)"Order shipped", 13};
+const polyglue_bytes_view message = {(const uint8_t*)"Your coffee is on its way.", 26};
+
+polyglue_service_get(shop_notifier_service_key(), &notifier);
+shop_notifier_show(notifier, title, message, NULL);
+polyglue_provider_release(notifier);
+```
+
 The first call creates the named class on the calling thread, once for the whole process. Every other language gets the service with its usual `get`.
 
 - ✋ **A set comes first.** If a layer sets the service before the first call, PolyGlue never creates the named class.
