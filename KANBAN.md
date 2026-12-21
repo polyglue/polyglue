@@ -6402,7 +6402,7 @@ The public C functions and function table members name their parameters `arg1`, 
 ### KB-561
 
 - **Title:** Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE
-- **Status:** todo
+- **Status:** testing
 - **Type:** fix
 - **Priority:** high
 - **Complexity:** 5
