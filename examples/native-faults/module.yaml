@@ -5,3 +5,4 @@ targets:
   java:
     package: sample.vault
   wasm: {}
+  dart: {}
