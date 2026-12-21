@@ -181,6 +181,17 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/modules" -I "$work/domain-swift/native-abi" -I "$work/repository-swift/native-abi" -Xcc "-I$work/repository-swift/support/c/include" examples/apple/modules/swift/ModulesCheck.swift "$work/modules/libAppRepository.a" "$work/modules/libAppDomain.a" "$work/modules/libPolyGlue.a" "$work/modules-native/libmodules-core.a" "$work/modules-native/support/libpolyglue-runtime.a" -lc++ -o "$work/modules-check"
           "$work/modules-check" | grep -Fq "Swift modules passed"
 
+      - name: Generated glue fault sweep
+        run: |
+          work="$PWD/build/apple-faults"
+          bundle="$work/swift"
+          uv run --locked polyglue generate --target swift --config examples/native-faults/module.yaml --output "$bundle"
+          uv run --locked polyglue generate --target cpp --config examples/native-faults/module.yaml --output "$work/cpp"
+          cmake -S examples/native-faults -B "$work/native" -DPOLYGLUE_GENERATED_DIR="$work/cpp" -DPOLYGLUE_SWIFT_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel --target vault-faults
+          sh examples/apple/swift-module.sh "$bundle" "$work/modules"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -I examples/native-faults/apple -Xcc "-I$bundle/support/c/include" examples/native-faults/apple/*.swift "$work/modules/libVaultKit.a" "$work/modules/libPolyGlue.a" "$work/native/libvault-faults.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/sweep"
+          "$work/sweep" | grep -F "Generated Swift glue fault sweep passed"
       - name: Inheritance, generics, cancellation and streams
         run: |
           work="$PWD/build/apple"

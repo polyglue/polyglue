@@ -3,6 +3,7 @@ project(PolyGlueNativeFaults LANGUAGES C CXX)
 
 enable_testing()
 option(POLYGLUE_CPP_SAMPLE "Build the C++ fault sweep" OFF)
+option(POLYGLUE_SWIFT_SAMPLE "Build the C++ vault and fault controls the Swift sweep links" OFF)
 set(POLYGLUE_GENERATED_DIR "" CACHE PATH "Directory containing generated native bindings")
 add_subdirectory("${POLYGLUE_GENERATED_DIR}/support" support)
 
@@ -12,4 +13,13 @@ if(POLYGLUE_CPP_SAMPLE)
     target_include_directories(vault-sweep PRIVATE "${POLYGLUE_GENERATED_DIR}")
     target_link_libraries(vault-sweep PRIVATE polyglue::runtime polyglue::cpp)
     add_test(NAME vault-sweep COMMAND vault-sweep)
+endif()
+
+# The C++ vault, the fault injector and the controls a Swift sweep calls through the VaultFaults module, which the Swift workflow links into its sweep.
+if(POLYGLUE_SWIFT_SAMPLE)
+    add_library(vault-faults STATIC apple/vault-faults.cpp fault-operators.cpp)
+    set_target_properties(vault-faults PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    target_include_directories(vault-faults PRIVATE "${POLYGLUE_GENERATED_DIR}" .)
+    target_compile_options(vault-faults PRIVATE -Wall -Wextra -Werror)
+    target_link_libraries(vault-faults PUBLIC polyglue::cpp)
 endif()

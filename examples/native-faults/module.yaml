@@ -6,3 +6,6 @@ targets:
     package: sample.vault
   wasm: {}
   dart: {}
+  objc: {}
+  swift:
+    module: VaultKit
