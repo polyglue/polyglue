@@ -66,6 +66,7 @@ Future<void> main(List<String> arguments) async {
       looked.withdraw(BigInt.from(40));
       looked.release();
     }, total),
+    measure('take and release an interface reference', () => vault.branch('north').release(), total),
   ];
 
   vault.release();

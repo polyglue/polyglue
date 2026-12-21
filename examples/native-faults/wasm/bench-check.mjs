@@ -52,6 +52,7 @@ export async function verifyInterop(api, wasm, createModule, [outputPath]) {
             looked.withdraw(40n);
             looked.release();
         }),
+        measure(wasm, "take and release an interface reference", () => vault.branch("north").release()),
     ];
 
     vault.release();

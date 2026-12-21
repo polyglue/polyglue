@@ -41,6 +41,7 @@ public final class VaultBench {
             looked.withdraw(40);
             looked.release();
         }));
+        cases.add(measure("take and release an interface reference", () -> vault.branch("north").release()));
         vault.release();
         nativeClear();
 

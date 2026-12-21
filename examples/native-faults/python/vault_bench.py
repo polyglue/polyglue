@@ -70,6 +70,7 @@ class Bench:
             self.measure("call with a record", lambda: vault.store(entry)),
             self.measure("call back into Python", lambda: vault.review(lambda audited: audited.label)),
             self.measure("service slot lookup and call", Bench.service_call),
+            self.measure("take and release an interface reference", lambda: vault.branch("north").release()),
         ]
         vault.release()
         self.controls.clear()

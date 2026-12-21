@@ -4099,7 +4099,7 @@ There is no fuzz target (sections 17 and 18).
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** A benchmark harness records median, p95, p99, allocations and copies per operation for native and bridge hot paths as JSON evidence in CI, without gating. Per-host benchmarks are planned. Hosted CI on `150a5dd` passed every workflow for what is implemented. The vault fixture now records five release cases per host for Java, JavaScript in Node, Dart Native, Objective-C, Swift, Python and C#, a scalar call, text and a list of text, a record, a reverse callback and a service slot lookup, with the median, both tails and C++ allocations per call where the host links the allocation operators, written into each workflow's evidence, and every program ran locally on macOS. Still open: root churn.
+- **Progress:** `tests/bench/bridge-bench.cpp` records the native baseline, a provider call, async dispatch with inline completion, text, array, list and 64 KiB copies and a 64 KiB DataRef share, with median, p95, p99, allocations and copies, as a release build on Linux and an ASan and UBSan build on macOS. The vault fixture records six release cases per host for Java, JavaScript in Node, Dart Native, Objective-C, Swift, Python and C#: a scalar call, text and a list of text, a record, a reverse callback, a service slot lookup and root churn, with the median, both tails and C++ allocations per call where the host links the allocation operators. Each workflow writes `bench-<host>.json` into its evidence next to the toolchain versions, and every program ran locally on macOS. Waiting for hosted CI. Concurrent close, throughput and queue depth stay for later work under section 17.11.
 
 #### Description
 

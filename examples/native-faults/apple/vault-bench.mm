@@ -85,6 +85,13 @@ static const int samples = 5000;
                                         call:^{
                                           [[VaultVaultService getWithError:nil] withdraw:40 error:nil];
                                         }]];
+        [cases addObject:[VaultBench measure:@"take and release an interface reference"
+                                        call:^{
+                                          // The inner pool ends inside the timed call, so the release of the branch is measured too.
+                                          @autoreleasepool {
+                                              [vault branch:@"north" error:nil];
+                                          }
+                                        }]];
     }
 
     polyglue::ServiceRegistry::clear<vault::Vault>();

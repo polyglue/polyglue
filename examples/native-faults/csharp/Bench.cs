@@ -62,6 +62,7 @@ internal sealed class Bench
             Measure("call with a record", () => vault.Store(entry)),
             Measure("call back into C#", () => vault.Review(audit)),
             Measure("service slot lookup and call", ServiceCall),
+            Measure("take and release an interface reference", () => vault.Branch("north").Dispose()),
         };
         vault.Dispose();
         FaultControls.Clear();

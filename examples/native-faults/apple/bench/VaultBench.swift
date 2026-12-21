@@ -28,7 +28,7 @@ struct VaultBench {
         let median = durations[samples / 2]
         let p95 = durations[samples * 95 / 100]
         let p99 = durations[samples * 99 / 100]
-        print("\(name.padding(toLength: 36, withPad: " ", startingAt: 0)) median \(median)  p95 \(p95)  p99 \(p99)  allocations \(String(format: "%.2f", allocations))")
+        print("\(name.padding(toLength: max(name.count, 36), withPad: " ", startingAt: 0)) median \(median)  p95 \(p95)  p99 \(p99)  allocations \(String(format: "%.2f", allocations))")
         return ["name": name, "median": median, "p95": p95, "p99": p99, "allocations": allocations]
     }
 
@@ -51,6 +51,7 @@ struct VaultBench {
             cases.append(try measure("call with a record") { _ = try vault.store(entry: entry) })
             cases.append(try measure("call back into Swift") { _ = try vault.review { audited in audited.label } })
             cases.append(try measure("service slot lookup and call") { _ = try ServiceRegistry.get(Vault.self).withdraw(cents: 40) })
+            cases.append(try measure("take and release an interface reference") { _ = try vault.branch(name: "north") })
         }
 
         vault_faults_clear()
