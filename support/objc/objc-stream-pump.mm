@@ -44,7 +44,7 @@
 - (void)next {
     [storedStream nextWithCompletion:^(id _Nullable item, NSError *_Nullable error) {
       if (item == nil) {
-          [self finish:error == nil ? polyglue::Status::Ok : polyglue::ObjcBridge::asyncFailure(error)];
+          [self finish:error];
           return;
       }
 
@@ -65,7 +65,7 @@
         if (watched != polyglue::Status::Ok) {
             [PolyGlueObjcStreamPump destroy:cookie];
             [storedStream cancel];
-            [self finish:watched];
+            [self end:watched];
         }
 
         return;
@@ -76,15 +76,34 @@
     // A reader that cancelled, or an item the stream refused, stops the Objective-C stream as well.
     if (status != polyglue::Status::Ok) {
         [storedStream cancel];
-        [self finish:status];
+        [self end:status];
         return;
     }
 
     [self next];
 }
 
+// A failed Objective-C stream passes the description of its NSError to the reader. Without memory for it the stream still ends with the status.
+- (void)finish:(NSError *_Nullable)error {
+    const auto status = error == nil ? polyglue::Status::Ok : polyglue::ObjcBridge::asyncFailure(error);
+    polyglue::abi::ErrorDetails *details = nullptr;
+
+    if (status != polyglue::Status::Ok && status != polyglue::Status::Cancelled) {
+        (void)polyglue::ObjcBridge::providerFailure(error, &details, "");
+    }
+
+    if (details == nullptr) {
+        [self end:status];
+        return;
+    }
+
+    (void)polyglue_stream_fail(storedProducer, details);
+    (void)polyglue_stream_release(storedProducer);
+    storedProducer = {};
+}
+
 // A reader that cancelled has already ended the stream, so only the producer's own outcome is reported.
-- (void)finish:(polyglue::Status)status {
+- (void)end:(polyglue::Status)status {
     (void)polyglue_stream_end(storedProducer, status);
     (void)polyglue_stream_release(storedProducer);
     storedProducer = {};

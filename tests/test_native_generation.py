@@ -1554,7 +1554,7 @@ def test_streams_carry_owned_elements_as_snapshots(tmp_path):
     inventory = {item.name: item for item in AbiInventory(plan).types}
 
     assert [stream.stream for stream in plan.streams] == ["demo_stream_string", "demo_stream_post", "demo_stream_list_int32"]
-    assert [field.name for field in inventory["demo_stream_post_event"].layouts[0].fields] == ["kind", "status", "value", "item"] and inventory["demo_stream_post_event"].ownership == "owned"
+    assert [field.name for field in inventory["demo_stream_post_event"].layouts[0].fields] == ["kind", "status", "value", "item", "details"] and inventory["demo_stream_post_event"].ownership == "owned"
     assert "demo_list_int32" in {item.c_name for item in plan.arrays}
 
 

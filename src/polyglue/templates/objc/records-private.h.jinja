@@ -589,7 +589,7 @@ inline {{ result.c_name | cpp_abi }} ObjcConversion<{{ result.c_name | cpp_abi }
 // Copies one item out of its event before the event is cleared. An absent optional item is NSNull, so nil always means the stream ended.
 template <>
 struct ObjcStreamReader<{{ stream.stream }}_event> {
-    static bool take(::polyglue::abi::Token subscription, __strong id _Nullable *_Nonnull item, Status *_Nonnull status) {
+    static bool take(::polyglue::abi::Token subscription, __strong id _Nullable *_Nonnull item, Status *_Nonnull status, ::polyglue::abi::ErrorDetails *_Nullable *_Nonnull details) {
         {{ stream.stream }}_event event{};
         const auto taken = static_cast<Status>({{ stream.stream }}_take(subscription, &event));
 
@@ -601,6 +601,7 @@ struct ObjcStreamReader<{{ stream.stream }}_event> {
 
         if (taken != Status::Ok || event.kind != ::polyglue::abi::streamItem) {
             *status = taken != Status::Ok ? taken : static_cast<Status>(event.status);
+            *details = std::exchange(event.details, nullptr);
             return true;
         }
 

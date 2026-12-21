@@ -88,7 +88,7 @@ def test_streams_read_and_feed_native_streams(tmp_path):
 
     assert "public func readings(count polyglueArg1: Swift.Int32) throws -> PolyGlueStream<Reading> {" in source
     assert "return PolyGlueStream(source: result, take: polyglueTake_telemetry_stream_reading)" in source
-    assert "if status == POLYGLUE_CANCELLED {\n        return .end(.cancelled)" in source
+    assert "if status == POLYGLUE_CANCELLED {\n        return .end(.cancelled, nil)" in source
     assert "let source = try PolyGlueSupport.StreamPump.source(value, offer: polyglueOffer_telemetry_stream_int64)" in source
     assert "    PolyGlueSupport.Values.withView(value) { native in\n        telemetry_stream_string_offer(producer, native)" in source
     assert "return .item(try PolyGlueData(retaining: event.value))" in source

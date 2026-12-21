@@ -5,9 +5,11 @@
 
 #include <functional>
 #include <memory>
+#include <polyglue/error-details-abi.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <polyglue/stream-signal.hpp>
+#include <string_view>
 #include <utility>
 
 namespace polyglue {
@@ -56,6 +58,18 @@ class StreamProducer {
     }
 
     Status end(Status status = Status::Ok) noexcept { return static_cast<Status>(polyglue_stream_end(storedProducer, status)); }
+
+    // Ends the stream with a failure the reader receives with this safe message. Without memory for the message it still ends with the status.
+    Status fail(Status status, std::string_view message) noexcept {
+        abi::ErrorDetails* details = nullptr;
+        detail::ErrorDetailsAbi::publish(&details, status, "", "provider", message);
+
+        if (details == nullptr) {
+            return end(status);
+        }
+
+        return static_cast<Status>(polyglue_stream_fail(storedProducer, details));
+    }
 
    private:
     static void POLYGLUE_CALL notify(void* data) noexcept { (*static_cast<std::function<void()>*>(data))(); }

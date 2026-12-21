@@ -13,6 +13,8 @@ int check_c_readings_start(void);
 
 /* Returns -1 while the C reader is still reading, 0 after it read five ordered readings and the end, and 1 on a failure. */
 int check_c_readings_result(void);
+/* Reads the end of a stream that failed in C and checks the message its producer gave. Returns 0 on success. */
+int check_c_broken(void);
 
 #ifdef __cplusplus
 }

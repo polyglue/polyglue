@@ -467,7 +467,7 @@ public static class Program
                 throw new InvalidOperationException($"A halted feed has no items, got {item}");
             }
         });
-        Expect.True(halted.Status == PolyGlueStatus.ProviderFailed, "A stream that ends with a failure throws its status");
+        Expect.True(halted.Status == PolyGlueStatus.ProviderFailed && halted.Message.EndsWith(": The feed broke", StringComparison.Ordinal), "A stream that ends with a failure throws its status and its producer's message");
 
         var feed = ticker.Payments(1000);
 
@@ -505,7 +505,7 @@ public static class Program
 
         ServiceRegistry.Set<Auditor>(new CountingAuditor());
         Expect.True(Ledger.Tallied(3) == "1EUR 2EUR 3EUR end", "C++ reads every amount a C# implementation produces into a stream");
-        Expect.True(Ledger.Tallied(-1) == "1EUR INVALID_STATE", "A C# producer that fails ends the stream with the status of its PolyGlueException");
+        Expect.True(Ledger.Tallied(-1) == "1EUR INVALID_STATE: The tally lost its books", "A C# producer that fails ends the stream with the status and message of its PolyGlueException");
         Expect.True(Ledger.TallyFirst() == "1", "C++ reads the first amount of a long C# stream");
         await CountingAuditor.TallyStopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
         ServiceRegistry.Clear<Auditor>();

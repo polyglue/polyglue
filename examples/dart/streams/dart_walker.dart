@@ -29,7 +29,7 @@ final class DartWalker implements Walker {
   @override
   Stream<int> failing() async* {
     yield 1;
-    throw const PolyGlueError(PolyGlueStatus.invalidState);
+    throw const PolyGlueError(PolyGlueStatus.invalidState, PolyGlueErrorDetails('', '', 'The walker tripped'));
   }
 
   @override

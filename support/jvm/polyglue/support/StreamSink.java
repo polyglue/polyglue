@@ -33,6 +33,19 @@ public final class StreamSink {
         return nativeEnd(storedProducer, status);
     }
 
+    /** Ends the stream with a failure whose message the reader receives. A PolyGlueRuntimeError keeps its status and details, and any other failure is a provider failure with the failure's own message. */
+    public int fail(Throwable failure) {
+        final byte[][] slots = new byte[3][];
+
+        if (failure instanceof PolyGlueRuntimeError error) {
+            error.record(slots);
+            return nativeFail(storedProducer, error.getStatus().getCode(), slots);
+        }
+
+        PolyGlueRuntimeError.record(slots, failure);
+        return nativeFail(storedProducer, PolyGlueStatus.ProviderFailed.getCode(), slots);
+    }
+
     public int release() {
         return nativeRelease(storedProducer);
     }
@@ -42,6 +55,8 @@ public final class StreamSink {
     private static native int nativeWatch(long[] producer, Object signal);
 
     private static native int nativeEnd(long[] producer, int status);
+
+    private static native int nativeFail(long[] producer, int status, byte[][] failure);
 
     private static native int nativeRelease(long[] producer);
 }

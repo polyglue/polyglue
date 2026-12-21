@@ -1312,7 +1312,7 @@ interface Batcher +objc {
 
 ### 🌊 Streams
 
-A `Stream<T>` from C++ is a `PolyGlueObjcStream`, read once and one item at a time. `nextWithCompletion:` asks the producer for one item and calls the block once on a global queue: with the item, with `nil` when the stream ended, or with an error when it failed. Ask for the next item from inside the block. Scalar, enum and flags items are `NSNumber`, and an absent optional item is `NSNull`.
+A `Stream<T>` from C++ is a `PolyGlueObjcStream`, read once and one item at a time. `nextWithCompletion:` asks the producer for one item and calls the block once on a global queue: with the item, with `nil` when the stream ended, or with an error when it failed, whose `localizedDescription` is the message the producer gave. Ask for the next item from inside the block. Scalar, enum and flags items are `NSNumber`, and an absent optional item is `NSNull`.
 
 📄 **IDL · Describe a Bakery That Sends Its Loaves**
 
@@ -1352,7 +1352,7 @@ while let loaf = try await loaves.next() {
 
 Swift imports `nextWithCompletion:` as `next() async throws`, which returns `nil` at the end. The `tasks` example checks every case in the `objective-c.yml` workflow: a whole stream, a failed one, early cancellation, interface items, optional items and an async result.
 
-An implementation returns a stream it builds with `streamWithProducer:`. PolyGlue runs the producer block once for each item the reader needs. The block calls `deliver` once, from any thread: with the item, with `nil` to end the stream, or with an error to fail it. An error in `PolyGlueObjcErrorDomain` ends the stream with its status, and any other error ends it with `ProviderFailed`. When the reader cancels, the block is not called again.
+An implementation returns a stream it builds with `streamWithProducer:`. PolyGlue runs the producer block once for each item the reader needs. The block calls `deliver` once, from any thread: with the item, with `nil` to end the stream, or with an error to fail it. An error in `PolyGlueObjcErrorDomain` ends the stream with its status, and any other error ends it with `ProviderFailed`. Either way the reader receives the error's `localizedDescription`. When the reader cancels, the block is not called again.
 
 📄 **IDL · Describe an Oven That Objective-C Implements**
 

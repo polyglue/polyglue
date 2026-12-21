@@ -681,6 +681,12 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_PolyGlueStreams_nativ
     const std::array<jint, 2> header{static_cast<jint>(taken.kind), polyglue::jni::Values::statusWord(taken.status)};
     env->SetIntArrayRegion(event, 0, 2, header.data());
 
+    // A failed end with the producer's details reaches the reader as a PolyGlueRuntimeError that carries them, and the reader ends the stream with it.
+    if (taken.kind == ::polyglue::abi::streamEnd && taken.details != nullptr) {
+        polyglue::jni::Errors::raise(env, taken.status, std::exchange(taken.details, nullptr));
+        return polyglue::jni::Values::statusWord(::polyglue::Status::Ok);
+    }
+
     if (env->ExceptionCheck() || taken.kind != ::polyglue::abi::streamItem) {
         return polyglue::jni::Values::statusWord(env->ExceptionCheck() ? ::polyglue::Status::InvalidArgument : ::polyglue::Status::Ok);
     }

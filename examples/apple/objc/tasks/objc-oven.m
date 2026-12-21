@@ -35,7 +35,7 @@
 
 - (nullable PolyGlueObjcStream<NSNumber *> *)spoiledWithError:(NSError *_Nullable *_Nullable)error {
     return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(NSNumber *_Nullable, NSError *_Nullable)) {
-      deliver(nil, [NSError errorWithDomain:PolyGlueObjcErrorDomain code:PolyGlueStatusInvalidState userInfo:nil]);
+      deliver(nil, [NSError errorWithDomain:PolyGlueObjcErrorDomain code:PolyGlueStatusInvalidState userInfo:@{NSLocalizedDescriptionKey : @"The dough spoiled"}]);
     }];
 }
 

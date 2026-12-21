@@ -3,6 +3,6 @@ extension PolyGlueSupport {
     package enum StreamEvent<Element> {
         case notReady
         case item(Element)
-        case end(PolyGlueStatus)
+        case end(PolyGlueStatus, PolyGlueErrorDetails?)
     }
 }

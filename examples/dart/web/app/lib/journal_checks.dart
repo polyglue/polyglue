@@ -484,6 +484,12 @@ Future<void> verifyJournal() async {
   } on PolyGlueError catch (error) {
     check(error.status == PolyGlueStatus.invalidArgument, 'A refused async stream keeps its status');
   }
+  try {
+    await Archive.shared().broken().toList();
+    check(false, 'A C++ stream that fails ends with an error');
+  } on PolyGlueError catch (error) {
+    check(error.status == PolyGlueStatus.providerFailed && error.details?.message == 'The archive is flooded', 'A failed C++ stream reaches Dart Web with its message');
+  }
   final scales = journal.scales();
   check(scales.length == 2 && scales[0] == BigInt.parse('18446744073709551615') && scales[1] == BigInt.zero, 'An unsigned 64-bit array stays exact');
 

@@ -13,9 +13,13 @@ public sealed class PolyGlueException : Exception
     public PolyGlueException(PolyGlueStatus status, string? message) : base(message is null ? $"PolyGlue status {status} ({(uint)status})" : $"PolyGlue status {status} ({(uint)status}): {message}")
     {
         Status = status;
+        Explanation = message;
     }
 
     public PolyGlueStatus Status { get; }
+
+    // The safe message the failing side gave, without the status prefix, which a failed C# producer passes to the reader.
+    internal string? Explanation { get; }
 
     // The status native code receives when an implementation throws this: a failure status of its own, or else a provider failure.
     internal PolyGlueStatus ProviderStatus => Status > PolyGlueStatus.Ok && Status <= PolyGlueStatus.ProviderFailed ? Status : PolyGlueStatus.ProviderFailed;

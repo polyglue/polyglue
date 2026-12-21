@@ -13,6 +13,7 @@
 #include <polyglue/weak-ref.hpp>
 #include <span>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -463,7 +464,7 @@ class CppShelter final : public Shelter {
 
     Refusals refusals() override {
         auto [producer, source] = Refusals::create();
-        (void)producer.end(polyglue::Status::ProviderFailed);
+        (void)producer.fail(polyglue::Status::ProviderFailed, "The shelter refuses new walks");
         return std::move(source);
     }
 
@@ -550,7 +551,7 @@ class CppShelter final : public Shelter {
         return names;
     }
 
-    // Returns the status of a Kotlin flow that throws after one item.
+    // Returns the status of a Kotlin flow that throws after one item, or -1 when its message did not reach C++.
     int32_t trip(std::shared_ptr<Walker> walker) override {
         auto subscription = walker->failing().subscribe();
 
@@ -560,7 +561,8 @@ class CppShelter final : public Shelter {
 
             return 0;
         } catch (const polyglue::RuntimeError& error) {
-            return static_cast<int32_t>(error.status());
+            const auto explained = std::string_view(error.what()) == "The walker tripped" && error.details().phase() == "provider";
+            return explained ? static_cast<int32_t>(error.status()) : -1;
         }
     }
 

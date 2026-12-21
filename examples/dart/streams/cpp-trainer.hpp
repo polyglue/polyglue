@@ -5,6 +5,7 @@
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -60,7 +61,7 @@ class CppTrainer final : public Trainer::Provider {
         });
     }
 
-    // A Dart stream that fails ends the native stream with the status of its PolyGlueError.
+    // A Dart stream that fails ends the native stream with the status of its PolyGlueError, or -1 when its message did not reach C++.
     void failure(std::shared_ptr<Walker> walker, polyglue::Completion<int32_t> completion) override {
         workers.emplace_back([items = walker->failing(), completion = std::move(completion)]() mutable {
             auto subscription = items.subscribe();
@@ -69,7 +70,8 @@ class CppTrainer final : public Trainer::Provider {
                 while (subscription.next()) {
                 }
             } catch (const polyglue::RuntimeError& error) {
-                (void)completion.complete(static_cast<int32_t>(error.status()));
+                const auto explained = std::string_view(error.what()) == "The walker tripped" && error.details().phase() == "provider";
+                (void)completion.complete(explained ? static_cast<int32_t>(error.status()) : -1);
                 return;
             }
 

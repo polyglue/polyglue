@@ -236,10 +236,10 @@ def polyglue_read_{{ record.type.c_name }}(words: list[int], values: list[bytes 
 {% for stream in plan.streams %}
 
 
-# Takes the next event of a stream of {{ profile.bare_hint(stream.stream_element) }}: its status, its kind, the terminal status of an end and the item of an item event.
-def polyglue_take_{{ stream.stream }}(subscription: polyglue_reference.Token) -> "tuple[int, int, int, {{ profile.bare_hint(stream.stream_element) }} | None]":
-    status, kind, terminal, words, values = polyglue_native().{{ "take_" ~ stream.stream }}(subscription)
-    return status, kind, terminal, ({{ profile.decode(stream.stream_element, "0") }} if status == polyglue_status.PolyGlueStatus.OK and kind == polyglue_stream.ITEM else None)
+# Takes the next event of a stream of {{ profile.bare_hint(stream.stream_element) }}: its status, its kind, the terminal status of an end, the item of an item event and the producer's message of a failed end.
+def polyglue_take_{{ stream.stream }}(subscription: polyglue_reference.Token) -> "tuple[int, int, int, {{ profile.bare_hint(stream.stream_element) }} | None, str | None]":
+    status, kind, terminal, words, values, message = polyglue_native().{{ "take_" ~ stream.stream }}(subscription)
+    return status, kind, terminal, ({{ profile.decode(stream.stream_element, "0") }} if status == polyglue_status.PolyGlueStatus.OK and kind == polyglue_stream.ITEM else None), message
 {% if stream.stream in profile.produced_streams(plan) %}
 
 

@@ -1149,6 +1149,31 @@ Readings readings(int32_t count) override {
 }
 ```
 
+A producer that cannot go on ends the stream with `producer.fail(status, message)`. The reader's `next()` then throws a `polyglue::RuntimeError` with that status, and `what()` returns the message.
+
+🟦 **C++ · Fail the Stream With a Message**
+
+```cpp
+Readings broken() override {
+    auto [producer, source] = Readings::create();
+    producer.fail(polyglue::Status::ProviderFailed, "The sensor is gone");
+    return std::move(source);
+}
+```
+
+🟦 **C++ · Read the Failure**
+
+```cpp
+auto failed = sensor->broken().subscribe();
+
+try {
+    while (failed.next()) {
+    }
+} catch (const polyglue::RuntimeError& error) {
+    std::printf("%s\n", error.what());
+}
+```
+
 An item can also hold interfaces and `DataRef` values inside a record, an optional, a list, a map, a `Result` or a variant. Each item keeps them alive until the reader takes it, so the producer may drop its own right after `send`.
 
 📄 **IDL · Describe a Press That Streams Pages**

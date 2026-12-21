@@ -391,7 +391,7 @@ public final class LedgerChecks {
 
         Collector<Integer> closures = new Collector<Integer>(Integer.MAX_VALUE);
         kennel.closures().subscribe(closures);
-        check(closures.await().items().isEmpty() && closures.failure() instanceof PolyGlueRuntimeError failure && failure.getStatus() == PolyGlueStatus.ProviderFailed, "A failed stream reaches onError");
+        check(closures.await().items().isEmpty() && closures.failure() instanceof PolyGlueRuntimeError failure && failure.getStatus() == PolyGlueStatus.ProviderFailed && "The kennel is closed".equals(failure.getMessage()), "A failed stream reaches onError with its producer's message");
 
         java.util.concurrent.Flow.Publisher<Walk> endless = kennel.walks(1000);
         Collector<Walk> early = new Collector<Walk>(2);

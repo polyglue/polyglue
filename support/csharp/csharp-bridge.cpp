@@ -417,3 +417,14 @@ extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_
 extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_end(const polyglue_token* producer, polyglue_status status) {
     return producer == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_end(*producer, status);
 }
+
+// Ends a stream whose C# producer failed with the message of its exception. Without memory for the message the stream still ends with the status.
+extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_fail(const polyglue_token* producer, polyglue_status status, const std::uint8_t* message, std::size_t messageSize) {
+    if (producer == nullptr) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    polyglue::abi::ErrorDetails* details = nullptr;
+    polyglue_error_details_publish(&details, status, polyglue_error_text(""), polyglue_error_text("provider"), polyglue::abi::BytesView{message, messageSize});
+    return details == nullptr ? polyglue_stream_end(*producer, status) : polyglue_stream_fail(*producer, details);
+}

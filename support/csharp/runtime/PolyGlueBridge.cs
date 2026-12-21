@@ -118,6 +118,10 @@ internal static unsafe partial class PolyGlueBridge
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial uint StreamEnd(PolyGlueToken* producer, uint status);
 
+    [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_stream_fail")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint StreamFail(PolyGlueToken* producer, uint status, byte* message, nuint messageSize);
+
     [LibraryImport(PolyGlueBinary.Name, EntryPoint = "polyglue_csharp_values_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial nint ValuesCreate(uint count);

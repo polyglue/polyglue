@@ -431,6 +431,7 @@ export class WasmBridge {
 
     async #pump(producer, iterator, offerPoint, width, values, encode) {
         let status = 0;
+        let failure = null;
         let stopped = false;
 
         try {
@@ -459,13 +460,34 @@ export class WasmBridge {
             }
         } catch (error) {
             status = failureCode(error);
+            failure = error;
         } finally {
-            // A subscriber that cancelled already ended the stream, so only a producer that finished or failed ends it.
-            if (!stopped) {
+            // A subscriber that cancelled already ended the stream, so only a producer that finished or failed ends it, and a failure passes its message to the reader.
+            if (!stopped && failure !== null && status !== cancelled) {
+                this.#failStream(producer, status, failure);
+            } else if (!stopped) {
                 this.#module._polyglue_wasm_stream_end(...producer, status);
             }
 
             this.#module._polyglue_wasm_stream_release(...producer);
+        }
+    }
+
+    // Ends a stream with the details of a JavaScript failure. Without memory for them the stream still ends with the status.
+    #failStream(producer, status, error) {
+        const slot = this.#module._malloc(4) >>> 0;
+
+        if (slot === 0) {
+            this.#module._polyglue_wasm_stream_end(...producer, status);
+            return;
+        }
+
+        try {
+            new Uint32Array(this.#module.HEAPU8.buffer, slot, 1)[0] = 0;
+            this.#reportFailure(slot, status, error);
+            this.#module._polyglue_wasm_stream_fail(...producer, status, new Uint32Array(this.#module.HEAPU8.buffer, slot, 1)[0]);
+        } finally {
+            this.#module._free(slot);
         }
     }
 
@@ -529,7 +551,11 @@ export class WasmBridge {
                     }
 
                     finish();
-                    check(event.status);
+
+                    if (event.status !== 0) {
+                        throw new PolyGlueError(statusOf(event.status), event.details);
+                    }
+
                     return { done: true, value: undefined };
                 }
             } catch (error) {
@@ -555,14 +581,14 @@ export class WasmBridge {
         return iterator;
     }
 
-    // Takes one event, or null when the stream has nothing yet.
+    // Takes one event, or null when the stream has nothing yet. The header holds the kind and status of the event, then the details of a failed end, which JavaScript adopts.
     #take(subscription, takePoint, width, values, decode) {
-        return this.#withWords(tokenWidth + 1 + width + 1, (address) => this.#withValues(values ? width : 0, (outputHandle) => {
+        return this.#withWords(tokenWidth + 2 + width + 1, (address) => this.#withValues(values ? width : 0, (outputHandle) => {
             const headerAt = address + tokenWidth * wordBytes;
-            const resultAt = headerAt + wordBytes;
+            const resultAt = headerAt + 2 * wordBytes;
             const descriptor = values ? resultAt + width * wordBytes : 0;
             this.#write(address, subscription);
-            this.#write(headerAt, new BigUint64Array(1 + width));
+            this.#write(headerAt, new BigUint64Array(2 + width));
             const status = this.#module[takePoint](address, headerAt, resultAt, outputHandle);
 
             if (status === notReady) {
@@ -570,10 +596,11 @@ export class WasmBridge {
             }
 
             check(status);
-            const header = this.#view(headerAt, 1);
+            const header = this.#view(headerAt, 2);
             const kind = header.getUint32(0, true);
             const eventStatus = header.getUint32(4, true);
-            return kind === streamItem ? { kind, value: decode(this.#read(resultAt, width), ByteValues.native(this.#module, outputHandle, descriptor)) } : { kind, status: eventStatus };
+            const details = this.#adoptDetails(header.getUint32(8, true));
+            return kind === streamItem ? { kind, value: decode(this.#read(resultAt, width), ByteValues.native(this.#module, outputHandle, descriptor)) } : { kind, status: eventStatus, details };
         }));
     }
 

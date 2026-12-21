@@ -243,9 +243,9 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_offe
 }
 {% endif %}
 
-// Takes the next event of a {{ element.cpp_name or element.c_name | cpp_abi }} stream and hands Dart a copy of its item, read through the event's views before the event is cleared, with a reference or DataRef retained for Dart. NOT_READY tells Dart to watch and wait.
-extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ stream.stream }}(const polyglue_token* subscription, std::uint32_t* event, polyglue::dart::Materialize decode) {
-    if (subscription == nullptr || event == nullptr || decode == nullptr) {
+// Takes the next event of a {{ element.cpp_name or element.c_name | cpp_abi }} stream and hands Dart a copy of its item, read through the event's views before the event is cleared, with a reference or DataRef retained for Dart, or the details of a failed end, which Dart then owns. NOT_READY tells Dart to watch and wait.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take_{{ stream.stream }}(const polyglue_token* subscription, std::uint32_t* event, polyglue::dart::Materialize decode, polyglue_error_details** details) {
+    if (subscription == nullptr || event == nullptr || decode == nullptr || details == nullptr) {
         return ::polyglue::Status::InvalidArgument;
     }
 
@@ -261,6 +261,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
     event[1] = taken.status;
 
     if (taken.kind != ::polyglue::abi::streamItem) {
+        *details = std::exchange(taken.details, nullptr);
         return ::polyglue::Status::Ok;
     }
 

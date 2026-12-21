@@ -66,7 +66,7 @@ class StreamProducer:
             if close is not None:
                 await close()
 
-    # A subscriber that cancelled already ended the stream, so its end changes nothing. A PolyGlueError keeps its status, and any other exception is a provider failure.
+    # A subscriber that cancelled already ended the stream, so its end changes nothing. A failure passes the text of its exception to the reader, a PolyGlueError keeps its status and any other exception is a provider failure.
     @staticmethod
     def finish(task: asyncio.Task[PolyGlueStatus], producer: Token) -> None:
         StreamProducer.running.discard(task)
@@ -76,6 +76,9 @@ class StreamProducer:
             status = PolyGlueStatus.CANCELLED
         elif (error := task.exception()) is not None:
             status = error.status if isinstance(error, PolyGlueError) else PolyGlueStatus.PROVIDER_FAILED
+            native.stream_fail(producer, status, str(error))
+            native.stream_release(producer)
+            return
         else:
             status = task.result()
 

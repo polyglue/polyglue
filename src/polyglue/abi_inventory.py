@@ -74,6 +74,8 @@ class AbiInventory:
             if element.owned_name:
                 members.append(("item", "polyglue_async_payload", "polyglue_async_payload"))
 
+            # A failed end owns the error details its producer published until the consumer clears the event.
+            members.append(("details", "polyglue_error_details *", POINTER))
             types.append(self.record_type(f"{stream.stream}_event", "stream-event", "owned" if element.owned_name else "value", (), tuple(members)))
 
         for interface in (item for item in plan.interfaces if not item.pure_static):

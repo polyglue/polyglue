@@ -43,7 +43,7 @@ extension PolyGlueSupport {
                 case .item(let element):
                     requested = false
                     return element
-                case .end(let status):
+                case .end(let status, let details):
                     finished = true
 
                     if status == .cancelled {
@@ -51,7 +51,7 @@ extension PolyGlueSupport {
                     }
 
                     if status != .ok {
-                        throw PolyGlueRuntimeError(status)
+                        throw PolyGlueRuntimeError(status, details: details)
                     }
 
                     return nil

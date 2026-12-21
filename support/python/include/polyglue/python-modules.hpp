@@ -75,6 +75,7 @@ class Modules {
         {"stream_create", Streams::create, METH_NOARGS, nullptr},
         {"stream_producer_watch", Streams::producerWatch, METH_VARARGS, nullptr},
         {"stream_end", Streams::end, METH_VARARGS, nullptr},
+        {"stream_fail", Streams::fail, METH_VARARGS, nullptr},
         {"weak_weaken", Weak::weaken, METH_O, nullptr},
         {"weak_upgrade", Weak::upgrade, METH_O, nullptr},
         {"weak_retain", Weak::retain, METH_O, nullptr},

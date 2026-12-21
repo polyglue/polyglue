@@ -59,12 +59,12 @@ public sealed class PolyGlueStream<T> : IAsyncEnumerable<T>, IDisposable
             while (true)
             {
                 Check(storedHandle.Request(1), cancellationToken);
-                var status = storedHandle.Take(take, item, out var kind, out var terminal);
+                var status = storedHandle.Take(take, item, out var kind, out var terminal, out var details);
 
                 while (status == (uint)PolyGlueStatus.NotReady)
                 {
                     await storedHandle.Ready().ConfigureAwait(false);
-                    status = storedHandle.Take(take, item, out kind, out terminal);
+                    status = storedHandle.Take(take, item, out kind, out terminal, out details);
                 }
 
                 Check(status, cancellationToken);
@@ -75,7 +75,7 @@ public sealed class PolyGlueStream<T> : IAsyncEnumerable<T>, IDisposable
                     continue;
                 }
 
-                Check(terminal, cancellationToken);
+                Check(terminal, details, cancellationToken);
                 yield break;
             }
         }
@@ -83,6 +83,20 @@ public sealed class PolyGlueStream<T> : IAsyncEnumerable<T>, IDisposable
         {
             storedHandle.Dispose();
         }
+    }
+
+    // A failed end carries the message its producer published, and the details are released on every path.
+    private static void Check(uint status, nint details, CancellationToken cancellationToken)
+    {
+        var failure = PolyGlueException.From(status, details);
+
+        if (failure is null)
+        {
+            return;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        throw failure;
     }
 
     // A cancelled subscription fails its next request or ends with Cancelled, which the loop reports as the cancellation its token requested.

@@ -551,7 +551,7 @@ class CsharpProfile:
         # A stream adopts the source a native call returned and decodes each item while its event lives, retaining the references and shared bytes the event owns.
         if native_type.stream_element is not None:
             item = self.decode(native_type.stream_element, "items", "0", "itemValues", retain=True)
-            take = f"static (subscription, state, kind, terminal) => PolyGlueNative.StreamTake{CsharpProfile.pascal(native_type.stream)}(subscription, &global::PolyGlue.PolyGlueHost.Deliver, state, kind, terminal)"
+            take = f"static (subscription, state, kind, terminal, details) => PolyGlueNative.StreamTake{CsharpProfile.pascal(native_type.stream)}(subscription, &global::PolyGlue.PolyGlueHost.Deliver, state, kind, terminal, details)"
             return f"global::PolyGlue.PolyGlueStream<{self.type(native_type.stream_element)}>.Adopt({words}, {offset}, static (items, itemValues) => {item}, {take})"
 
         # A caller adopts the DataRef a native call returned. A C# implementation borrows a view only for its call and retains a DataRef it may keep.

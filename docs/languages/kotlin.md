@@ -1147,7 +1147,7 @@ override suspend fun rest(token: CancellationToken): Boolean {
 
 ### 🌊 Streams
 
-A synchronous operation that returns `Stream<T>` returns a `Flow<T>`. Collect it once: each item is requested only after the previous one reached the collector, a collector that stops early, such as with `take(2)`, cancels the producer, and an end with a failure throws its status. A flow you never collect releases its stream when the garbage collector frees it, and the producer then stops.
+A synchronous operation that returns `Stream<T>` returns a `Flow<T>`. Collect it once: each item is requested only after the previous one reached the collector, a collector that stops early, such as with `take(2)`, cancels the producer, and an end with a failure throws a `PolyGlueRuntimeError` with its status and the producer's message. A flow you never collect releases its stream when the garbage collector frees it, and the producer then stops.
 
 🤖 **Kotlin · Collect Walks From a Stream**
 
@@ -1156,7 +1156,7 @@ val walks = shelter.walks(5).toList()
 val firstTwo = shelter.walks(1_000).take(2).toList()
 ```
 
-A Kotlin implementation returns any `Flow<T>`. PolyGlue collects it on the default dispatcher and offers each item only when the reader asks for one. When the reader cancels, the flow stops with a cancellation, and a flow that throws ends the stream with its status. This code comes from [examples/shelter](../../examples/shelter).
+A Kotlin implementation returns any `Flow<T>`. PolyGlue collects it on the default dispatcher and offers each item only when the reader asks for one. When the reader cancels, the flow stops with a cancellation, and a flow that throws ends the stream with its status and passes its message to the reader. This code comes from [examples/shelter](../../examples/shelter).
 
 🤖 **Kotlin · Send Visits as a Stream**
 

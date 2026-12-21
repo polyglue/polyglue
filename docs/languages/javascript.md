@@ -1271,7 +1271,7 @@ const size: number = await call.promise;
 
 ### 🌊 Streams
 
-A `Stream<T>` result is an `AsyncIterable<T>`. Iterating it subscribes once, keeps a window of demand and delivers items in order. Leaving the loop early cancels the subscription, a failed stream throws its status and a second iteration throws `PolyGlueStatus.InvalidState`. A stream that is never iterated releases its source when it is garbage collected. A JavaScript implementation returns any `AsyncIterable`, such as an async generator, and PolyGlue asks it for items only after a subscriber asks for them. An item that cannot be encoded ends the stream as `ProviderFailed`.
+A `Stream<T>` result is an `AsyncIterable<T>`. Iterating it subscribes once, keeps a window of demand and delivers items in order. Leaving the loop early cancels the subscription, a failed stream throws a `PolyGlueError` with its status and the producer's message in `details`, and a second iteration throws `PolyGlueStatus.InvalidState`. A stream that is never iterated releases its source when it is garbage collected. A JavaScript implementation returns any `AsyncIterable`, such as an async generator, and PolyGlue asks it for items only after a subscriber asks for them. An item that cannot be encoded ends the stream as `ProviderFailed`.
 
 🟨 **JavaScript · Read Each Number From a Stream**
 

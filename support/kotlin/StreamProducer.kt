@@ -13,7 +13,6 @@ import polyglue.support.StreamSink
 // Pumps the Flow a Kotlin implementation returned into a new native stream, whose source native code owns. The pump offers each item only when the subscriber has demand and stops when the subscriber cancels.
 internal object StreamProducer {
     private const val OK = 0
-    private const val PROVIDER_FAILED = 13
     private const val CANCELLED = 14
     private const val NOT_READY = 16
 
@@ -28,9 +27,10 @@ internal object StreamProducer {
         return source
     }
 
-    // A cancelled subscriber already ended the stream, so only a producer that finished or failed ends it. A failure keeps the status of a PolyGlueRuntimeError, and any other failure is a provider failure.
+    // A cancelled subscriber already ended the stream, so only a producer that finished or failed ends it. A failure passes its message to the reader, keeping the status of a PolyGlueRuntimeError, and any other failure is a provider failure.
     private suspend fun <T> pump(sink: StreamSink, items: Flow<T>, offer: StreamSink.Offer<T>) {
         var status = OK
+        var failure: Throwable? = null
 
         try {
             items.collect { item ->
@@ -51,12 +51,15 @@ internal object StreamProducer {
             status = CANCELLED
         } catch (_: CancellationException) {
             status = CANCELLED
-        } catch (error: PolyGlueRuntimeError) {
-            status = error.status.code
-        } catch (_: Throwable) {
-            status = PROVIDER_FAILED
+        } catch (error: Throwable) {
+            failure = error
         } finally {
-            sink.end(status)
+            if (failure != null) {
+                sink.fail(failure)
+            } else {
+                sink.end(status)
+            }
+
             PolyGlueRuntimeError.check(sink.release())
         }
     }

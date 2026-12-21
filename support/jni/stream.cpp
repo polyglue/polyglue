@@ -2,6 +2,7 @@
 #include <polyglue/stream.h>
 
 #include <cstdint>
+#include <polyglue/jni-errors.hpp>
 #include <polyglue/jni-stream-signal.hpp>
 #include <polyglue/jni-values.hpp>
 
@@ -115,6 +116,24 @@ extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSink_nativeEnd(JNI
     }
 
     return polyglue::jni::Values::statusWord(polyglue_stream_end(token, static_cast<polyglue::Status>(status)));
+}
+
+// A failed JVM producer ends the stream with the details it wrote into three UTF-8 slots. Without memory for them the stream still ends with the status.
+extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSink_nativeFail(JNIEnv* env, jclass, jlongArray producer, jint status, jobjectArray failure) {
+    polyglue::abi::Token token{};
+
+    if (!polyglue::jni::Values::readToken(env, producer, token)) {
+        return polyglue::jni::Values::statusWord(polyglue::Status::InvalidArgument);
+    }
+
+    polyglue::abi::ErrorDetails* details = nullptr;
+    polyglue::jni::Errors::publish(env, failure, static_cast<polyglue::Status>(status), &details, "");
+
+    if (details == nullptr) {
+        return polyglue::jni::Values::statusWord(polyglue_stream_end(token, static_cast<polyglue::Status>(status)));
+    }
+
+    return polyglue::jni::Values::statusWord(polyglue_stream_fail(token, details));
 }
 
 extern "C" JNIEXPORT jint JNICALL Java_polyglue_support_StreamSink_nativeRelease(JNIEnv* env, jclass, jlongArray producer) {

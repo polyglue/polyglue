@@ -1444,6 +1444,7 @@ demo_stream_int32_event event;
 while (demo_stream_int32_take(subscription, &event) == POLYGLUE_OK) {
     if (event.kind == POLYGLUE_STREAM_END) {
         printf("end: %s\n", polyglue_status_name(event.status));
+        demo_stream_int32_event_clear(&event);
         break;
     }
 
@@ -1453,6 +1454,32 @@ while (demo_stream_int32_take(subscription, &event) == POLYGLUE_OK) {
 
 polyglue_stream_clear(&subscription);
 polyglue_stream_clear(&source);
+```
+
+A producer that cannot go on ends the stream with `polyglue_stream_fail` and owned error details whose code is the failure status. The call takes the details in every case. The end event then holds them in `event.details` until you clear the event, so always clear an end event too.
+
+⚙️ **C · Fail the Stream With a Message**
+
+```c
+polyglue_error_details *failure = NULL;
+polyglue_error_details_publish(&failure, POLYGLUE_PROVIDER_FAILED, polyglue_error_text(""), polyglue_error_text("provider"), polyglue_error_text("The store is closed"));
+
+if (failure != NULL) {
+    polyglue_stream_fail(producer, failure);
+} else {
+    polyglue_stream_end(producer, POLYGLUE_PROVIDER_FAILED);
+}
+```
+
+⚙️ **C · Read the Message of a Failed End**
+
+```c
+if (event.kind == POLYGLUE_STREAM_END && event.details != NULL) {
+    const polyglue_bytes_view message = polyglue_error_details_message(event.details);
+    printf("failed: %.*s\n", (int)message.size, (const char *)message.data);
+}
+
+demo_stream_int32_event_clear(&event);
 ```
 
 `_offer` returns `POLYGLUE_NOT_READY` when the consumer has not asked for more items or the queue is full, and the producer then keeps the item. `_take` returns `POLYGLUE_NOT_READY` when nothing has arrived yet. Register a wakeup with `polyglue_stream_watch` instead of polling. Its `polyglue_notification` needs `data`, `notify` and `destroy`, and the stream calls `notify` once, when an item arrives or the stream ends, so the reader takes what has arrived and watches again, as `read_readings` in [examples/native-streams/readings-c.c](../../examples/native-streams/readings-c.c) does. Async operations can return streams too, as [examples/native-async-streams/ticker-c.c](../../examples/native-async-streams/ticker-c.c) shows.

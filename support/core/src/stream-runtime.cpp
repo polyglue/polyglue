@@ -108,7 +108,8 @@ Status Runtime::releaseStream(detail::Token ticket) {
     } else if (kind == TicketKind::streamSubscription) {
         (void)stream->cancel();
     } else {
-        (void)stream->end(Status::ProviderFailed);
+        abi::AsyncPayload failure{};
+        (void)stream->end(Status::ProviderFailed, failure);
     }
 
     return Status::Ok;

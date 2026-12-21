@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <polyglue/error-details-abi.hpp>
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/status.hpp>
 #include <polyglue/stream-signal.hpp>
@@ -82,7 +83,7 @@ class StreamSubscription {
             }
 
             if (event.status != Status::Ok) {
-                throw RuntimeError(static_cast<Status>(event.status));
+                throw RuntimeError(static_cast<Status>(event.status), detail::ErrorDetailsAbi::adopt(std::exchange(event.details, nullptr)));
             }
 
             return std::nullopt;

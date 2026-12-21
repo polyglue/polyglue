@@ -1,7 +1,7 @@
 part of 'dart_bridge.dart';
 
-typedef _StreamTakeNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<Uint32>, Pointer<NativeFunction<_MaterializeNative>>);
-typedef _StreamTakeDart = int Function(Pointer<PolyGlueToken>, Pointer<Uint32>, Pointer<NativeFunction<_MaterializeNative>>);
+typedef _StreamTakeNative = Uint32 Function(Pointer<PolyGlueToken>, Pointer<Uint32>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
+typedef _StreamTakeDart = int Function(Pointer<PolyGlueToken>, Pointer<Uint32>, Pointer<NativeFunction<_MaterializeNative>>, Pointer<Pointer<Void>>);
 typedef _StreamTicketNative = Uint32 Function(Pointer<PolyGlueToken>);
 typedef _StreamTicketDart = int Function(Pointer<PolyGlueToken>);
 
@@ -88,7 +88,10 @@ final class _StreamPump<T> {
 
   // Takes one event, returning false when the subscription has none ready and a watch will wake the pump.
   bool _next() {
-    final event = _bridge._allocateBytes(8).cast<Uint32>();
+    // The kind and status of the event, then the details of a failed end.
+    final event = _bridge._allocateBytes(16).cast<Uint32>();
+    final details = (event + 2).cast<Pointer<Void>>();
+    details.value = nullptr;
     late T item;
 
     final materialize = NativeCallable<_MaterializeNative>.isolateLocal((Pointer<Uint64> words, Pointer<PolyGlueByteValues> input) {
@@ -108,7 +111,7 @@ final class _StreamPump<T> {
     }, exceptionalReturn: 12);
 
     try {
-      final status = _take(_subscription, event, materialize.nativeFunction);
+      final status = _take(_subscription, event, materialize.nativeFunction, details);
 
       if (status == PolyGlueStatus.notReady.code) {
         _watch();
@@ -116,7 +119,10 @@ final class _StreamPump<T> {
       }
 
       PolyGlueError.check(status);
-      PolyGlueError.check(event[1]);
+
+      if (event[1] != PolyGlueStatus.ok.code) {
+        throw PolyGlueError(PolyGlueStatus.of(event[1]), _bridge._adoptDetails(details.value));
+      }
 
       if (event[0] == _streamEnd) {
         _finish(null, null);

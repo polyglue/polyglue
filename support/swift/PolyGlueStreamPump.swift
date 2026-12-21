@@ -15,10 +15,10 @@ extension PolyGlueSupport {
 
                 Swift.Task {
                     var iterator = makeIterator()
-                    let status = await pump(&iterator, into: ticket, offer: offer)
+                    let (status, message) = await pump(&iterator, into: ticket, offer: offer)
 
-                    // A consumer that cancelled has already ended the stream, so only the producer's own outcome is reported.
-                    _ = polyglue_stream_end(ticket, status)
+                    // A consumer that cancelled has already ended the stream, so only the producer's own outcome is reported, with the message of its failure.
+                    end(ticket, status, message)
                     precondition(polyglue_stream_release(ticket) == POLYGLUE_OK)
                 }
 
@@ -28,8 +28,24 @@ extension PolyGlueSupport {
             }
         }
 
-        // Waits for demand and capacity instead of dropping an item, and stops when the consumer cancels.
-        private static func pump<Element: Swift.Sendable>(_ iterator: inout PolyGlueStreamIterator<Element>, into producer: polyglue_token, offer: @Sendable (polyglue_token, Element) throws -> polyglue_status) async -> polyglue_status {
+        // Without memory for the message the stream still ends with the status.
+        private static func end(_ producer: polyglue_token, _ status: polyglue_status, _ message: Swift.String?) {
+            var details: Swift.OpaquePointer?
+
+            if let message {
+                PolyGlueSupport.ErrorDetails.publish(&details, status, operation: "", phase: "provider", message: message)
+            }
+
+            guard let details else {
+                _ = polyglue_stream_end(producer, status)
+                return
+            }
+
+            _ = polyglue_stream_fail(producer, details)
+        }
+
+        // Waits for demand and capacity instead of dropping an item, and stops when the consumer cancels. A failure returns its message with its status.
+        private static func pump<Element: Swift.Sendable>(_ iterator: inout PolyGlueStreamIterator<Element>, into producer: polyglue_token, offer: @Sendable (polyglue_token, Element) throws -> polyglue_status) async -> (polyglue_status, Swift.String?) {
             do {
                 while let element = try await iterator.next() {
                     var status = try offer(producer, element)
@@ -40,17 +56,17 @@ extension PolyGlueSupport {
                     }
 
                     if status != POLYGLUE_OK {
-                        return status
+                        return (status, nil)
                     }
                 }
 
-                return POLYGLUE_OK
+                return (POLYGLUE_OK, nil)
             } catch let error as PolyGlueRuntimeError {
-                return error.status == .ok ? POLYGLUE_PROVIDER_FAILED : error.code
+                return (error.status == .ok ? POLYGLUE_PROVIDER_FAILED : error.code, error.description)
             } catch is Swift.CancellationError {
-                return POLYGLUE_CANCELLED
+                return (POLYGLUE_CANCELLED, nil)
             } catch {
-                return POLYGLUE_PROVIDER_FAILED
+                return (POLYGLUE_PROVIDER_FAILED, Swift.String(describing: error))
             }
         }
     }

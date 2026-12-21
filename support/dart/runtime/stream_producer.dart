@@ -51,7 +51,7 @@ final class _StreamFeed<T> {
   }
 
   void _fail(Object error) {
-    _finish(error is PolyGlueError && error.status.code > 0 && error.status.code <= PolyGlueStatus.providerFailed.code ? error.status.code : PolyGlueStatus.providerFailed.code);
+    _finish(error is PolyGlueError && error.status.code > 0 && error.status.code <= PolyGlueStatus.providerFailed.code ? error.status.code : PolyGlueStatus.providerFailed.code, error);
   }
 
   void _deliver() {
@@ -118,8 +118,8 @@ final class _StreamFeed<T> {
     }
   }
 
-  // A reader that cancelled has already ended the stream, so only the producer's own outcome is reported.
-  void _finish(int status) {
+  // A reader that cancelled has already ended the stream, so only the producer's own outcome is reported. A failed producer passes the message of its error to the reader.
+  void _finish(int status, [Object? error]) {
     if (_finished) {
       return;
     }
@@ -130,7 +130,12 @@ final class _StreamFeed<T> {
       unawaited(_subscription.cancel());
     }
 
-    _bridge._endStream(_producer, status);
+    if (error == null) {
+      _bridge._endStream(_producer, status);
+    } else {
+      _bridge._failStream(_producer, status, error);
+    }
+
     _bridge._releaseStream(_producer);
     _bridge._free(_producer.cast());
   }

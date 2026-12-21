@@ -562,7 +562,7 @@ std::string app::ledger::Ledger::tallied(std::int32_t count) {
             read += std::to_string(amount->cents) + amount->currency + " ";
         }
     } catch (const polyglue::RuntimeError& error) {
-        return read + error.what();
+        return read + polyglue_status_name(error.status()) + ": " + error.what();
     }
 
     return read + "end";

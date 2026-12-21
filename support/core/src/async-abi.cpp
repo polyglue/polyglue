@@ -2,18 +2,7 @@
 
 #include "abi-boundary.hpp"
 #include "async-status.hpp"
-
-namespace polyglue {
-
-// A failed completion keeps its error details as the operation's payload, which the core destroys with the operation.
-class AsyncFailure {
-   public:
-    static void POLYGLUE_CALL destroy(void* details) {
-        polyglue_error_details_destroy(static_cast<abi::ErrorDetails*>(details));
-    }
-};
-
-}  // namespace polyglue
+#include "failure-details.hpp"
 
 using polyglue::AbiBoundary;
 using polyglue::Runtime;
@@ -97,7 +86,7 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_complete(polyglue_token 
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_async_fail(polyglue_token completion, polyglue_contract_id operationContract, polyglue_error_details* details) {
-    polyglue::abi::AsyncPayload payload{details, polyglue::AsyncFailure::destroy};
+    polyglue::abi::AsyncPayload payload{details, polyglue::FailureDetails::destroy};
 
     if (details == nullptr) {
         return polyglue::Status::InvalidArgument;
@@ -106,14 +95,14 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_async_fail(polyglue_token comp
     const auto status = polyglue_error_details_code(details);
 
     if (status == polyglue::Status::Ok || !polyglue::AsyncStatus::validOutcome(status)) {
-        polyglue::AsyncFailure::destroy(details);
+        polyglue::FailureDetails::destroy(details);
         return polyglue::Status::InvalidArgument;
     }
 
     const auto completed = AbiBoundary::callRuntime(&Runtime::complete, completion, operationContract, static_cast<polyglue::Status>(status), payload);
 
     if (payload.data != nullptr) {
-        polyglue::AsyncFailure::destroy(payload.data);
+        polyglue::FailureDetails::destroy(payload.data);
     }
 
     return completed;

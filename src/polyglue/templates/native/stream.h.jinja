@@ -9,6 +9,7 @@ typedef struct {{ stream.stream }}_event {
 {% if owned %}
     polyglue_async_payload item;
 {% endif %}
+    polyglue_error_details *details;
 } {{ stream.stream }}_event;
 
 static inline void POLYGLUE_CALL {{ stream.stream }}_destroy(void *data) {
@@ -21,20 +22,17 @@ static inline void POLYGLUE_CALL {{ stream.stream }}_destroy(void *data) {
     free(data);
 }
 
-{% if owned %}
-/* An item owns one snapshot of the element, released with the event that delivered it or by the stream when it drops the item. */
-{% endif %}
+/* {% if owned %}An item owns one snapshot of the element, released with the event that delivered it or by the stream when it drops the item. {% endif %}A failed end owns the error details its producer published, released with the event. */
 static inline void {{ stream.stream }}_event_clear({{ stream.stream }}_event *event) {
 {% if owned %}
     if (event->item.destroy) {
         event->item.destroy(event->item.data);
     }
 
+{% endif %}
+    polyglue_error_details_destroy(event->details);
     const {{ stream.stream }}_event empty = {{ plan.guard }}_ZERO;
     *event = empty;
-{% else %}
-    (void)event;
-{% endif %}
 }
 
 static inline polyglue_status {{ stream.stream }}_offer(polyglue_token producer, {{ element.c_name }} value) {
@@ -144,7 +142,10 @@ static inline polyglue_status {{ stream.stream }}_take(polyglue_token subscripti
         }
 {% endif %}
 {% endif %}
+        return POLYGLUE_OK;
     }
 
+    /* A failed end may carry the producer's error details, which the event now owns. */
+    event->details = (polyglue_error_details *)raw.item.data;
     return POLYGLUE_OK;
 }

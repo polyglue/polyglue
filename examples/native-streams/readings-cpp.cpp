@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <memory>
 #include <polyglue/service-registry.hpp>
+#include <string>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -73,7 +74,7 @@ class Sensor final : public telemetry::Sensor {
 
     Units broken() override {
         auto [producer, source] = Units::create();
-        CHECK(producer.end(polyglue::Status::ProviderFailed) == polyglue::Status::Ok);
+        CHECK(producer.fail(polyglue::Status::ProviderFailed, "the sensor is gone") == polyglue::Status::Ok);
         return std::move(source);
     }
 
@@ -144,8 +145,10 @@ int main() {
             (void)failed.next();
             CHECK(false);
         } catch (const polyglue::RuntimeError& error) {
-            CHECK(error.status() == polyglue::Status::ProviderFailed);
+            CHECK(error.status() == polyglue::Status::ProviderFailed && std::string(error.what()) == "the sensor is gone" && error.details().phase() == "provider");
         }
+
+        CHECK(check_c_broken() == 0);
 
         auto source = client->readings(1000);
         auto second = client->readings(1);

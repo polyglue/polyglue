@@ -123,6 +123,21 @@ final class DartBridge {
   late final _watchProducer = _library.lookupFunction<Uint32 Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, Uint32), int Function(Pointer<DartAttachment>, Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_producer_watch');
   late final _weaken = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>), int Function(Pointer<PolyGlueToken>, Pointer<PolyGlueToken>)>('polyglue_dart_weak_weaken');
   late final _endStream = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Uint32), int Function(Pointer<PolyGlueToken>, int)>('polyglue_dart_stream_end');
+  late final _endStreamWithDetails = _library.lookupFunction<Uint32 Function(Pointer<PolyGlueToken>, Uint32, Pointer<Void>), int Function(Pointer<PolyGlueToken>, int, Pointer<Void>)>('polyglue_dart_stream_fail');
+
+  // Ends a stream with the details of a Dart failure. Without memory for them the stream still ends with the status.
+  void _failStream(Pointer<PolyGlueToken> producer, int status, Object error) {
+    final details = _allocateBytes(8).cast<Pointer<Void>>();
+    details.value = nullptr;
+
+    try {
+      _reportFailure(details, status, error);
+      _endStreamWithDetails(producer, status, details.value);
+    } finally {
+      _free(details.cast());
+    }
+  }
+
   // Releases a stream source the collector dropped before anything listened to it, which stops its producer.
   late final NativeFinalizer _streamFinalizer = _nativeFinalizer('polyglue_dart_stream_finalize');
   late final _nextJob = _library.lookupFunction<_JobNextNative, _JobNextDart>('polyglue_dart_job_next');
@@ -369,7 +384,8 @@ final class DartBridge {
 
     final known = error is PolyGlueError ? error.details : null;
     final operation = known?.operation ?? '';
-    final phase = known?.phase ?? 'provider';
+    final reportedPhase = known?.phase ?? '';
+    final phase = reportedPhase.isEmpty ? 'provider' : reportedPhase;
     final message = known?.message ?? error.toString();
     final parts = [utf8.encode(operation), utf8.encode(phase), utf8.encode(message)];
     final size = parts.fold<int>(0, (total, part) => total + part.length);

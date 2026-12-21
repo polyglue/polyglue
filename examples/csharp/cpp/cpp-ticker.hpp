@@ -120,7 +120,7 @@ class CppTicker final : public Ticker::Provider {
     // The feed broke, so the stream ends with a failure before any item.
     Halted halted() override {
         auto [producer, source] = Halted::create();
-        (void)producer.end(polyglue::Status::ProviderFailed);
+        (void)producer.fail(polyglue::Status::ProviderFailed, "The feed broke");
         return std::move(source);
     }
 

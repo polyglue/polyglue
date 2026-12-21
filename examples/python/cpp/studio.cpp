@@ -8,6 +8,7 @@
 #include <polyglue/service-registry.hpp>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -541,7 +542,7 @@ std::string atelier::Studio::throwPots() {
     return thrown;
 }
 
-// Returns the status a Python generator raised after its first item.
+// Returns the status a Python generator raised after its first item, or -1 when its message did not reach C++.
 int32_t atelier::Studio::dropPot() {
     auto broken = polyglue::ServiceRegistry::get<Potter>()->broken().subscribe();
 
@@ -551,7 +552,8 @@ int32_t atelier::Studio::dropPot() {
 
         return 0;
     } catch (const polyglue::RuntimeError& error) {
-        return static_cast<int32_t>(error.status());
+        const auto explained = std::string_view(error.what()).ends_with("The pot broke") && error.details().phase() == "provider";
+        return explained ? static_cast<int32_t>(error.status()) : -1;
     }
 }
 

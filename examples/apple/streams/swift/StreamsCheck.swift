@@ -66,7 +66,7 @@ final class SwiftFeed: Feed, Sendable {
     func failing() throws -> PolyGlueStream<Int64> {
         PolyGlueStream(AsyncThrowingStream { continuation in
             continuation.yield(1)
-            continuation.finish(throwing: PolyGlueRuntimeError(.invalidState))
+            continuation.finish(throwing: PolyGlueRuntimeError(.invalidState, details: PolyGlueErrorDetails(operation: "", phase: "", message: "The feed failed")))
         })
     }
 }
@@ -110,7 +110,7 @@ enum StreamsCheck {
 
             verify(false, "A failed stream throws")
         } catch let error as PolyGlueRuntimeError {
-            verify(error.status == .providerFailed && units.isEmpty, "A failed stream ends with its status")
+            verify(error.status == .providerFailed && error.description == "The sensor is gone" && units.isEmpty, "A failed stream ends with its status and its producer's message")
         }
     }
 

@@ -78,7 +78,7 @@ class CppKennel final : public Kennel {
     // The kennel is closed, so the stream ends with a failure before any item.
     Closures closures() override {
         auto [producer, source] = Closures::create();
-        (void)producer.end(polyglue::Status::ProviderFailed);
+        (void)producer.fail(polyglue::Status::ProviderFailed, "The kennel is closed");
         return std::move(source);
     }
 

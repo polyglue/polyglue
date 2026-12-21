@@ -185,15 +185,18 @@ class Module {
             status = kind == ::polyglue::abi::streamItem ? write() : ::polyglue::Status::Ok;
         }
 
-        // The byte slots view the event, so Python copies them before the event is cleared.
+        // The byte slots and the message of a failed end view the event, so Python copies them before the event is cleared.
         auto pythonWords = polyglue::python::Words::write(words);
         auto pythonValues = polyglue::python::Words::writeValues({{ "values.get()" if slots else "nullptr" }}, {{ width if slots else 0 }});
+        const auto failed = status == ::polyglue::Status::Ok && kind == ::polyglue::abi::streamEnd && taken.details != nullptr;
+        const auto text = failed ? polyglue_error_details_message(taken.details) : ::polyglue::abi::BytesView{};
+        auto message = failed ? polyglue::python::Ref::steal(PyUnicode_DecodeUTF8(reinterpret_cast<const char*>(text.data), static_cast<Py_ssize_t>(text.size), "replace")) : polyglue::python::Ref::borrow(Py_None);
 
-        if (!pythonWords || !pythonValues) {
+        if (!pythonWords || !pythonValues || !message) {
             return nullptr;
         }
 
-        return Py_BuildValue("(IIINN)", static_cast<unsigned int>(status), static_cast<unsigned int>(kind), static_cast<unsigned int>(terminal), pythonWords.release(), pythonValues.release());
+        return Py_BuildValue("(IIINNN)", static_cast<unsigned int>(status), static_cast<unsigned int>(kind), static_cast<unsigned int>(terminal), pythonWords.release(), pythonValues.release(), message.release());
     }
 {% if stream.stream in profile.produced_streams(plan) %}
 

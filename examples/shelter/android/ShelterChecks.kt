@@ -407,7 +407,7 @@ internal object ShelterChecks {
             check(first.map { it.name } == listOf("walk 0", "walk 1"))
 
             val failure = runCatching { shelter.refusals().toList() }.exceptionOrNull() as? PolyGlueRuntimeError
-            check(failure?.status == PolyGlueStatus.ProviderFailed)
+            check(failure?.status == PolyGlueStatus.ProviderFailed && failure.message == "The shelter refuses new walks" && failure.details?.phase == "provider")
         }
 
         verifyDroppedStream(shelter)

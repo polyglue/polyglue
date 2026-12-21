@@ -1336,7 +1336,7 @@ An async method is cancelled with its task, so it needs no token for that. `Poly
 
 ### 🌊 Streams
 
-A `Stream<T>` result is a `PolyGlueStream<T>`, an `AsyncSequence` you read once with `for try await`. Swift asks for one item at a time, so the producer never runs ahead. Leaving the loop early or cancelling the reading task cancels the stream, and a stream that fails throws its status. This code comes from [examples/apple/streams](../../examples/apple/streams).
+A `Stream<T>` result is a `PolyGlueStream<T>`, an `AsyncSequence` you read once with `for try await`. Swift asks for one item at a time, so the producer never runs ahead. Leaving the loop early or cancelling the reading task cancels the stream, and a stream that fails throws a `PolyGlueRuntimeError` with its status, whose `description` is the message the producer gave. This code comes from [examples/apple/streams](../../examples/apple/streams).
 
 🍎 **Swift · Read Each Reading From a Stream**
 
@@ -1346,7 +1346,7 @@ for try await reading in try sensor.readings(count: 5) {
 }
 ```
 
-A Swift implementation returns any `AsyncSequence` wrapped in `PolyGlueStream`. PolyGlue reads it in a task and waits for the reader's demand, and a sequence that throws ends the stream with its status. An `async` operation that returns a stream is an `async` method that returns the `PolyGlueStream`.
+A Swift implementation returns any `AsyncSequence` wrapped in `PolyGlueStream`. PolyGlue reads it in a task and waits for the reader's demand, and a sequence that throws ends the stream with its status and passes its message to the reader. An `async` operation that returns a stream is an `async` method that returns the `PolyGlueStream`.
 
 🍎 **Swift · Send Numbers as a Stream**
 

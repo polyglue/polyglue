@@ -5,6 +5,7 @@
 #include <memory>
 #include <polyglue/service-registry.hpp>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -67,7 +68,7 @@ class CppSensor final : public app::telemetry::Sensor {
 
     Units broken() override {
         auto [producer, source] = Units::create();
-        (void)producer.end(polyglue::Status::ProviderFailed);
+        (void)producer.fail(polyglue::Status::ProviderFailed, "The sensor is gone");
         return std::move(source);
     }
 
@@ -120,7 +121,8 @@ class CppSensor final : public app::telemetry::Sensor {
                 }
             }
         } catch (const polyglue::RuntimeError& error) {
-            return static_cast<int32_t>(error.status());
+            const auto explained = std::string_view(error.what()) == "The feed failed" && error.details().phase() == "provider";
+            return explained ? static_cast<int32_t>(error.status()) : -1;
         }
     }
 

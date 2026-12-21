@@ -19,6 +19,7 @@ public final class StreamSubscriber<T> implements Flow.Subscriber<T> {
     private T storedPending;
     private boolean storedWaiting;
     private Integer storedCompletion;
+    private Throwable storedFailure;
     private boolean storedFinished;
 
     private StreamSubscriber(StreamSink sink, StreamSink.Offer<T> offer) {
@@ -58,12 +59,12 @@ public final class StreamSubscriber<T> implements Flow.Subscriber<T> {
     // A publisher may complete while the last item still waits for room, so the end follows that item.
     @Override
     public synchronized void onError(Throwable failure) {
-        complete(failure instanceof PolyGlueRuntimeError error ? error.getStatus().getCode() : PROVIDER_FAILED);
+        complete(failure instanceof PolyGlueRuntimeError error ? error.getStatus().getCode() : PROVIDER_FAILED, failure);
     }
 
     @Override
     public synchronized void onComplete() {
-        complete(OK);
+        complete(OK, null);
     }
 
     /** Native code calls this from any thread when the stream has room again or its subscriber went away. */
@@ -107,20 +108,21 @@ public final class StreamSubscriber<T> implements Flow.Subscriber<T> {
         }
 
         if (storedCompletion != null) {
-            finish(storedCompletion);
+            finish(storedCompletion, storedFailure);
             return;
         }
 
         storedSubscription.request(1);
     }
 
-    private void complete(int status) {
+    private void complete(int status, Throwable failure) {
         if (storedWaiting) {
             storedCompletion = status;
+            storedFailure = failure;
             return;
         }
 
-        finish(status);
+        finish(status, failure);
     }
 
     // A subscriber that cancelled already ended the stream, and a failed offer ends it with its status. Either way the publisher stops.
@@ -132,16 +134,23 @@ public final class StreamSubscriber<T> implements Flow.Subscriber<T> {
             storedSubscription.cancel();
         }
 
-        finish(status);
+        finish(status, null);
     }
 
-    private void finish(int status) {
+    // A publisher that failed passes its failure's message to the reader.
+    private void finish(int status, Throwable failure) {
         if (storedFinished) {
             return;
         }
 
         storedFinished = true;
-        storedSink.end(status);
+
+        if (failure != null) {
+            storedSink.fail(failure);
+        } else {
+            storedSink.end(status);
+        }
+
         PolyGlueRuntimeError.check(storedSink.release());
     }
 }

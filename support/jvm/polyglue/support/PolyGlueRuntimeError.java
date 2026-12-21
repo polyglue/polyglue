@@ -53,7 +53,7 @@ public final class PolyGlueRuntimeError extends RuntimeException {
     }
 
     /** Any other exception from an implementation becomes a provider failure whose message is the exception's own message. */
-    public static void record(byte[][] failure, Exception error) {
+    public static void record(byte[][] failure, Throwable error) {
         final String message = error.getMessage();
         failure[2] = (message != null ? message : error.getClass().getName()).getBytes(StandardCharsets.UTF_8);
     }

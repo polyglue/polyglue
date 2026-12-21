@@ -746,7 +746,7 @@ class AtelierChecks:
             async for _ in kiln.cracked():
                 raise AssertionError("A cracked stream has no items")
         except PolyGlueError as error:
-            Check.require(error.status is PolyGlueStatus.PROVIDER_FAILED, "A stream that ends with a failure raises its status")
+            Check.require(error.status is PolyGlueStatus.PROVIDER_FAILED and error.message == "The kiln cracked", "A stream that ends with a failure raises its status and its producer's message")
         else:
             raise AssertionError("A stream that ends with a failure raises PolyGlueError")
 

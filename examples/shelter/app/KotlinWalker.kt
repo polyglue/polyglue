@@ -18,6 +18,7 @@ import polyglue.example.shelter.Walker
 import polyglue.example.shelter.Yard
 import polyglue.support.PolyGlueData
 import polyglue.support.kotlin.PolyGlueResult
+import polyglue.support.PolyGlueErrorDetails
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
 
@@ -55,7 +56,7 @@ internal class KotlinWalker : Walker {
 
     override fun failing(): Flow<Int> = flow {
         emit(1)
-        throw PolyGlueRuntimeError(PolyGlueStatus.InvalidState)
+        throw PolyGlueRuntimeError(PolyGlueStatus.InvalidState, PolyGlueErrorDetails("", "", "The walker tripped"))
     }
 
     // A Kotlin resident and one C++ admits, so references to both kinds of object cross the stream.

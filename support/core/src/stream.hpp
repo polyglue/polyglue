@@ -27,6 +27,7 @@ class Stream {
 
     ~Stream() {
         release(storedQueue);
+        release(storedFailure);
 
         if (storedCounted) {
             storedContext->retire(storedContext->liveStreams);
@@ -98,7 +99,8 @@ class Stream {
         return Status::Ok;
     }
 
-    Status end(Status status) {
+    // A failure may carry the producer's error details, which the end event hands to the consumer. The stream takes them only when the end is accepted.
+    Status end(Status status, abi::AsyncPayload& failure) {
         Notification ready;
         std::deque<abi::AsyncPayload> released;
 
@@ -115,6 +117,7 @@ class Stream {
 
             ended = true;
             storedTerminal = status;
+            storedFailure = std::exchange(failure, {});
             storedDemand = 0;
 
             // A failure releases the items the consumer has not taken, so its error is delivered next.
@@ -147,7 +150,7 @@ class Stream {
                 ready.swap(producerReady);
             } else if (ended && !storedDelivered) {
                 storedDelivered = true;
-                event = {abi::streamEnd, storedTerminal, {}};
+                event = {abi::streamEnd, storedTerminal, std::exchange(storedFailure, {})};
             } else {
                 status = storedDelivered ? Status::InvalidState : Status::NotReady;
             }
@@ -161,6 +164,7 @@ class Stream {
         Notification ready;
         Notification dropped;
         std::deque<abi::AsyncPayload> released;
+        abi::AsyncPayload failure{};
 
         {
             const std::lock_guard lock(storedMutex);
@@ -172,11 +176,13 @@ class Stream {
             storedCancelled = true;
             storedDemand = 0;
             released.swap(storedQueue);
+            failure = std::exchange(storedFailure, {});
             dropped.swap(consumerReady);
             ready.swap(producerReady);
         }
 
         release(released);
+        release(failure);
         ready.dispatch();
         return Status::Ok;
     }
@@ -234,12 +240,18 @@ class Stream {
 
     static void release(std::deque<abi::AsyncPayload>& items) noexcept {
         for (auto& item : items) {
-            if (item.destroy != nullptr) {
-                item.destroy(item.data);
-            }
+            release(item);
         }
 
         items.clear();
+    }
+
+    static void release(abi::AsyncPayload& item) noexcept {
+        if (item.destroy != nullptr) {
+            item.destroy(item.data);
+        }
+
+        item = {};
     }
 
     std::shared_ptr<Context> storedContext;
@@ -253,6 +265,7 @@ class Stream {
     bool storedCancelled = false;
     bool storedDelivered = false;
     Status storedTerminal = Status::Ok;
+    abi::AsyncPayload storedFailure{};
     Notification consumerReady;
     Notification producerReady;
 };

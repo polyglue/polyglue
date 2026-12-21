@@ -310,7 +310,7 @@ static void checkStreams(TasksBakery *bakery) {
     CHECK(stopped);
 
     PolyGlueObjcStream<NSNumber *> *burnt = [bakery burntWithError:&error];
-    CHECK(next(burnt, &error) == nil && error.code == PolyGlueStatusProviderFailed);
+    CHECK(next(burnt, &error) == nil && error.code == PolyGlueStatusProviderFailed && [error.localizedDescription isEqualToString:@"The bread burnt"] && [error.userInfo[PolyGlueObjcErrorPhaseKey] isEqualToString:@"provider"]);
 
     PolyGlueObjcStream<TasksReceipt *> *tickets = [bakery tickets:2 error:&error];
     TasksReceipt *first = next(tickets, &error);

@@ -58,7 +58,7 @@ Future<void> main() async {
       await kennel.closures().toList().timeout(const Duration(seconds: 10));
       throw StateError('Expected the closures stream to fail');
     } on PolyGlueError catch (error) {
-      check(error.status == PolyGlueStatus.providerFailed, 'The failed end reaches the listener');
+      check(error.status == PolyGlueStatus.providerFailed && error.details?.message == 'The kennel is closed', 'The failed end reaches the listener with its producer\'s message');
     }
 
     // A stream can be listened to only once.

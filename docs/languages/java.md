@@ -195,7 +195,7 @@ int answer = ledger.announce(new JavaNotifier(), "hi");
 
 ### 🌊 Send a Stream
 
-A Java implementation returns any `Flow.Publisher<T>` for a `Stream<T>`. PolyGlue subscribes once and requests one item at a time, only after C++ took the previous one. When C++ cancels, PolyGlue cancels the subscription. A publisher that calls `onError` with a `PolyGlueRuntimeError` ends the stream with its status, and any other error ends it with `ProviderFailed`. An `async` operation that returns a stream returns a `CompletableFuture` of the publisher. This code comes from [examples/java](../../examples/java), where `CountingPublisher` publishes items as they are requested.
+A Java implementation returns any `Flow.Publisher<T>` for a `Stream<T>`. PolyGlue subscribes once and requests one item at a time, only after C++ took the previous one. When C++ cancels, PolyGlue cancels the subscription. A publisher that calls `onError` with a `PolyGlueRuntimeError` ends the stream with its status, and any other error ends it with `ProviderFailed`. Either way the reader receives the error's message, and a Java reader gets it from `getMessage()` of the `PolyGlueRuntimeError` that `onError` receives. An `async` operation that returns a stream returns a `CompletableFuture` of the publisher. This code comes from [examples/java](../../examples/java), where `CountingPublisher` publishes items as they are requested.
 
 ☕ **Java · Send Walks as a Stream**
 

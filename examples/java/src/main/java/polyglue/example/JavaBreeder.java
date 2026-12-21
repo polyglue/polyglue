@@ -7,6 +7,7 @@ import polyglue.example.ledger.Snapshot;
 import polyglue.example.ledger.Visitor;
 import polyglue.example.ledger.Walk;
 import polyglue.support.PolyGlueData;
+import polyglue.support.PolyGlueErrorDetails;
 import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
 
@@ -33,7 +34,7 @@ public final class JavaBreeder implements Breeder {
 
     @Override
     public Flow.Publisher<Integer> failing() {
-        return new CountingPublisher<>(1, index -> 1, new PolyGlueRuntimeError(PolyGlueStatus.InvalidState));
+        return new CountingPublisher<>(1, index -> 1, new PolyGlueRuntimeError(PolyGlueStatus.InvalidState, new PolyGlueErrorDetails("", "", "The breeder tripped")));
     }
 
     @Override

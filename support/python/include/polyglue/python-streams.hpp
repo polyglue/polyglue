@@ -161,6 +161,35 @@ class Streams {
         return PyLong_FromUnsignedLong(polyglue_stream_end(producer, static_cast<Status>(status)));
     }
 
+    // Ends a stream whose Python producer failed with the text of its exception as the message. Without memory for the message the stream still ends with the status.
+    static PyObject* fail(PyObject*, PyObject* arguments) noexcept {
+        PyObject* words = nullptr;
+        unsigned int status = 0;
+        PyObject* message = nullptr;
+        abi::Token producer{};
+
+        if (!PyArg_ParseTuple(arguments, "OIU", &words, &status, &message) || !Words::readToken(words, producer)) {
+            return nullptr;
+        }
+
+        Py_ssize_t size = 0;
+        const char* text = PyUnicode_AsUTF8AndSize(message, &size);
+
+        if (text == nullptr) {
+            return nullptr;
+        }
+
+        const abi::BytesView view{reinterpret_cast<const std::uint8_t*>(text), static_cast<std::uint64_t>(size)};
+        abi::ErrorDetails* details = nullptr;
+        polyglue_error_details_publish(&details, static_cast<Status>(status), polyglue_error_text(""), polyglue_error_text("provider"), view);
+
+        if (details == nullptr) {
+            return PyLong_FromUnsignedLong(polyglue_stream_end(producer, static_cast<Status>(status)));
+        }
+
+        return PyLong_FromUnsignedLong(polyglue_stream_fail(producer, details));
+    }
+
    private:
     static void POLYGLUE_CALL notify(void* cookie) noexcept {
         if (!Interpreter::running()) {

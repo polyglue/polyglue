@@ -63,6 +63,13 @@ class CppTimer final : public Timer::Provider {
         return retoucher->crowds(std::move(crowd));
     }
 
+    // Ending a stream needs no demand, so the producer fails it at once.
+    decltype(std::declval<Timer&>().broken()) broken() override {
+        auto [producer, source] = decltype(std::declval<Timer&>().broken())::create();
+        (void)producer.fail(polyglue::Status::ProviderFailed, "The timer is broken");
+        return std::move(source);
+    }
+
     void linger(int32_t size, polyglue::Completion<int32_t> completion) override {
         if (size > 0) {
             (void)completion.complete(size);

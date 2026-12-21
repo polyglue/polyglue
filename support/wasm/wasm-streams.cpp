@@ -43,6 +43,12 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_stream_end(std::ui
 }
 
 // Creates a stream for a JavaScript producer in the process runtime and writes its producer and source tickets.
+// Ends a stream with the details a failed JavaScript producer reported, which this call takes. Without details it ends with the status alone.
+extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_stream_fail(std::uint64_t originLow, std::uint64_t originHigh, std::uint64_t context, std::uint64_t ticket, std::uint32_t status, polyglue_error_details* details) {
+    const polyglue::abi::Token producer{{originLow, originHigh}, context, ticket};
+    return details == nullptr ? polyglue_stream_end(producer, static_cast<polyglue::Status>(status)) : polyglue_stream_fail(producer, details);
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_stream_create(std::uint32_t capacity, std::uint32_t producerOutput, std::uint32_t sourceOutput) {
     polyglue::abi::Token context{};
     polyglue::abi::Token producer{};

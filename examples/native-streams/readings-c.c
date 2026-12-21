@@ -1,6 +1,7 @@
 #include "readings-c.h"
 
 #include <stdatomic.h>
+#include <string.h>
 
 #include "telemetry.h"
 
@@ -91,4 +92,32 @@ int check_c_readings_start(void) {
 
 int check_c_readings_result(void) {
     return atomic_load(&readingsResult);
+}
+
+int check_c_broken(void) {
+    polyglue_token sensor = POLYGLUE_TOKEN_INIT;
+    polyglue_token source = POLYGLUE_TOKEN_INIT;
+    polyglue_token subscription = POLYGLUE_TOKEN_INIT;
+    telemetry_stream_unit_event event;
+
+    if (polyglue_service_get(telemetry_sensor_service_key(), &sensor) != POLYGLUE_OK) {
+        return 1;
+    }
+
+    const polyglue_status called = telemetry_sensor_broken(sensor, &source, NULL);
+    polyglue_provider_clear(&sensor);
+    const polyglue_status subscribed = called == POLYGLUE_OK ? polyglue_stream_subscribe(source, &subscription) : called;
+    polyglue_stream_clear(&source);
+
+    if (subscribed != POLYGLUE_OK || telemetry_stream_unit_take(subscription, &event) != POLYGLUE_OK) {
+        polyglue_stream_clear(&subscription);
+        return 1;
+    }
+
+    /* A failed end owns the details its producer published until the event is cleared. */
+    const polyglue_bytes_view message = polyglue_error_details_message(event.details);
+    const int failed = event.kind == POLYGLUE_STREAM_END && event.status == POLYGLUE_PROVIDER_FAILED && message.size == 18 && memcmp(message.data, "the sensor is gone", 18) == 0;
+    telemetry_stream_unit_event_clear(&event);
+    polyglue_stream_clear(&subscription);
+    return failed ? 0 : 1;
 }

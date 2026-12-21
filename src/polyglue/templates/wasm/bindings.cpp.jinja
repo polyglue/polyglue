@@ -431,7 +431,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ stream.str
     const auto outputLease = polyglue::wasm::ByteValueScope::owning(outputHandle);
     [[maybe_unused]] auto* outputValues = outputLease.get();
 
-    if ((outputHandle != 0 && outputValues == nullptr) || !polyglue::detail::ByteValues::matches(outputValues, {{ width if slots else 0 }}) || !polyglue::wasm::Values::readToken(subscription, token) || !polyglue::wasm::Values::valid(header, 2 * sizeof(std::uint32_t)) || !polyglue::wasm::Values::valid(result, {{ width }} * sizeof(std::uint64_t))) {
+    if ((outputHandle != 0 && outputValues == nullptr) || !polyglue::detail::ByteValues::matches(outputValues, {{ width if slots else 0 }}) || !polyglue::wasm::Values::readToken(subscription, token) || !polyglue::wasm::Values::valid(header, 3 * sizeof(std::uint32_t)) || !polyglue::wasm::Values::valid(result, {{ width }} * sizeof(std::uint64_t))) {
         return ::polyglue::Status::InvalidArgument;
     }
 
@@ -443,7 +443,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ stream.str
     }
 
     const std::unique_ptr<{{ stream.stream }}_event, void (*)({{ stream.stream }}_event*)> cleared(&event, {{ stream.stream }}_event_clear);
-    const std::array<std::uint32_t, 2> kind{event.kind, static_cast<std::uint32_t>(event.status)};
+    // A failed end hands JavaScript the details its producer published, which JavaScript adopts.
+    const auto details = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(std::exchange(event.details, nullptr)));
+    const std::array<std::uint32_t, 3> kind{event.kind, static_cast<std::uint32_t>(event.status), details};
     std::memcpy(reinterpret_cast<void*>(static_cast<std::uintptr_t>(header)), kind.data(), sizeof(kind));
 
 {% set nested = element.captures_tokens and not element.owner_token %}

@@ -4,6 +4,7 @@
 #include <polyglue/runtime-error.hpp>
 #include <polyglue/service-registry.hpp>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "cpp-receipt.hpp"
@@ -122,7 +123,7 @@ std::string CppBakery::named(std::shared_ptr<objc_tasks::Oven> oven) {
     return joined;
 }
 
-// An Objective-C producer that delivers an error ends the stream with the status of that error.
+// An Objective-C producer that delivers an error ends the stream with the status of that error, or -1 when its description did not reach C++.
 int32_t CppBakery::spoiled(std::shared_ptr<objc_tasks::Oven> oven) {
     auto items = oven->spoiled().subscribe();
 
@@ -130,7 +131,8 @@ int32_t CppBakery::spoiled(std::shared_ptr<objc_tasks::Oven> oven) {
         while (items.next()) {
         }
     } catch (const polyglue::RuntimeError& failure) {
-        return static_cast<int32_t>(failure.status());
+        const auto explained = std::string_view(failure.what()) == "The dough spoiled" && failure.details().phase() == "provider";
+        return explained ? static_cast<int32_t>(failure.status()) : -1;
     }
 
     return 0;
@@ -492,7 +494,7 @@ bool CppBakery::crumbsStopped() {
 
 Burnt CppBakery::burnt() {
     auto [producer, source] = Burnt::create();
-    (void)producer.end(polyglue::Status::ProviderFailed);
+    (void)producer.fail(polyglue::Status::ProviderFailed, "The bread burnt");
     return std::move(source);
 }
 

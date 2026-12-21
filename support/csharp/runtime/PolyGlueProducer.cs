@@ -34,6 +34,7 @@ internal static class PolyGlueProducer<T>
     private static async Task Pump(nint producer, IAsyncEnumerable<T> items, PolyGlueOffer<T> offer)
     {
         var status = PolyGlueStatus.Ok;
+        string? failure = null;
         var stopped = false;
 
         try
@@ -76,14 +77,16 @@ internal static class PolyGlueProducer<T>
         catch (PolyGlueException error)
         {
             status = error.ProviderStatus;
+            failure = error.Explanation ?? error.Message;
         }
-        catch (Exception)
+        catch (Exception error)
         {
             status = PolyGlueStatus.ProviderFailed;
+            failure = error.Message;
         }
         finally
         {
-            Finish(producer, stopped ? null : status);
+            Finish(producer, stopped ? null : status, failure);
         }
     }
 
@@ -107,11 +110,21 @@ internal static class PolyGlueProducer<T>
         return offer((PolyGlueToken*)producer, item);
     }
 
-    private static unsafe void Finish(nint producer, PolyGlueStatus? status)
+    // A failed producer passes the message of its exception to the reader.
+    private static unsafe void Finish(nint producer, PolyGlueStatus? status, string? failure)
     {
         var token = (PolyGlueToken*)producer;
 
-        if (status is { } ended)
+        if (status is { } failed && failure is not null)
+        {
+            var message = System.Text.Encoding.UTF8.GetBytes(failure);
+
+            fixed (byte* bytes = message)
+            {
+                _ = PolyGlueBridge.StreamFail(token, (uint)failed, bytes, (nuint)message.Length);
+            }
+        }
+        else if (status is { } ended)
         {
             _ = PolyGlueBridge.StreamEnd(token, (uint)ended);
         }

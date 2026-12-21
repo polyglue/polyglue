@@ -78,6 +78,13 @@ class CppArchive final : public Archive::Provider {
         return spotter->crowds(std::move(crowd));
     }
 
+    // Ending a stream needs no demand, so the producer fails it at once.
+    decltype(std::declval<Archive&>().broken()) broken() override {
+        auto [producer, source] = decltype(std::declval<Archive&>().broken())::create();
+        (void)producer.fail(polyglue::Status::ProviderFailed, "The archive is flooded");
+        return std::move(source);
+    }
+
    private:
     static Errand relay(std::shared_ptr<Spotter> spotter, polyglue::WeakRef<Journal> lead, Crowd crowd, polyglue::Completion<Crowd> completion) {
         try {

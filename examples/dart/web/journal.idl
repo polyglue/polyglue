@@ -424,4 +424,6 @@ interface Archive +cpp {
     relayMembers(spotter: Spotter, crowd: Crowd): Stream<WeakRef<Journal>>;
     /// Returns the stream of crowds a Dart spotter produces.
     relayCrowds(spotter: Spotter, crowd: Crowd): Stream<Crowd>;
+    /// Fails before any shelf, so the reader receives the failure with its message.
+    broken(): Stream<int64>;
 }

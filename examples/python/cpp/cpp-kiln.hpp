@@ -130,7 +130,7 @@ class CppKiln final : public Kiln::Provider {
     // The kiln cracked, so the stream ends with a failure before any piece.
     Cracked cracked() override {
         auto [producer, source] = Cracked::create();
-        (void)producer.end(polyglue::Status::ProviderFailed);
+        (void)producer.fail(polyglue::Status::ProviderFailed, "The kiln cracked");
         return std::move(source);
     }
 

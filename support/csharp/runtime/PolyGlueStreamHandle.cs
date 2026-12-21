@@ -67,18 +67,21 @@ internal sealed unsafe class PolyGlueStreamHandle : SafeHandle
     }
 
     // Takes the next event and decodes its item while the event lives.
-    internal uint Take<T>(PolyGlueStreamTake take, PolyGlueStreamItem<T> item, out uint kind, out uint terminal)
+    // A failed end also hands over the details its producer published, which the caller releases.
+    internal uint Take<T>(PolyGlueStreamTake take, PolyGlueStreamItem<T> item, out uint kind, out uint terminal, out nint details)
     {
         var receiver = GCHandle.Alloc(item);
         var token = Enter();
         uint takenKind = 0;
         uint takenTerminal = 0;
+        nint takenDetails = 0;
 
         try
         {
-            var status = take(token, GCHandle.ToIntPtr(receiver), &takenKind, &takenTerminal);
+            var status = take(token, GCHandle.ToIntPtr(receiver), &takenKind, &takenTerminal, &takenDetails);
             kind = takenKind;
             terminal = takenTerminal;
+            details = takenDetails;
             return status;
         }
         finally

@@ -129,6 +129,8 @@ interface Timer +cpp {
     relayMembers(retoucher: Retoucher, crowd: Crowd): Stream<WeakRef<Darkroom>>;
     /// Returns the stream of crowds a JavaScript retoucher produces.
     relayCrowds(retoucher: Retoucher, crowd: Crowd): Stream<Crowd>;
+    /// Fails before any tick, so the reader receives the failure with its message.
+    broken(): Stream<int64>;
 }
 
 interface Keeper +cpp {

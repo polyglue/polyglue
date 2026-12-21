@@ -8,6 +8,7 @@
 #include <polyglue/data-ref.hpp>
 #include <span>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -80,7 +81,7 @@ class CppKennel final : public Kennel {
     // The kennel is closed, so the stream ends with a failure before any item.
     Closures closures() override {
         auto [producer, source] = Closures::create();
-        (void)producer.end(polyglue::Status::ProviderFailed);
+        (void)producer.fail(polyglue::Status::ProviderFailed, "The kennel is closed");
         return std::move(source);
     }
 
@@ -199,7 +200,7 @@ class CppKennel final : public Kennel {
         return followed;
     }
 
-    // Returns the status of a Java publisher that fails after one item.
+    // Returns the status of a Java publisher that fails after one item, or -1 when its message did not reach C++.
     std::int32_t trip(std::shared_ptr<Breeder> breeder) override {
         auto failing = breeder->failing().subscribe();
 
@@ -209,7 +210,8 @@ class CppKennel final : public Kennel {
 
             return 0;
         } catch (const polyglue::RuntimeError& error) {
-            return static_cast<std::int32_t>(error.status());
+            const auto explained = std::string_view(error.what()) == "The breeder tripped" && error.details().phase() == "provider";
+            return explained ? static_cast<std::int32_t>(error.status()) : -1;
         }
     }
 

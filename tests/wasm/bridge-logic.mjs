@@ -58,6 +58,8 @@ const cancelObservers = new Map();
 const finished = [];
 const providerReleases = [];
 const reports = [];
+const destroyedDetails = [];
+const detailsPart = (details, part) => (part === 0 ? "" : part === 1 ? reports[details - 1].phase : reports[details - 1].message);
 
 const module = {
     HEAPU8: heap,
@@ -130,6 +132,19 @@ const module = {
         signal(stream, "consumerWatch");
         return 0;
     },
+    // The fake details are the 1-based index of a report, which the failed end hands to the reader.
+    _polyglue_wasm_stream_fail: (low, high, context, ticket, status, details) => {
+        const stream = streams.get(ticket);
+
+        if (stream.cancelled) {
+            return cancelledCode;
+        }
+
+        stream.ended = status;
+        stream.details = details;
+        signal(stream, "consumerWatch");
+        return 0;
+    },
     _polyglue_wasm_stream_watch: (ticket, key, producer) => {
         const stream = streams.get(ticketAt(ticket));
         const side = producer ? "producerWatch" : "consumerWatch";
@@ -159,6 +174,7 @@ const module = {
             stream.delivered = true;
             view().setUint32(header, 2, true);
             view().setUint32(header + 4, stream.ended, true);
+            view().setUint32(header + 8, stream.details ?? 0, true);
             return 0;
         }
 
@@ -212,7 +228,16 @@ const module = {
     _polyglue_wasm_error_details_report: (details, status, phase, phaseSize, message, messageSize) => {
         const text = new TextDecoder();
         reports.push({ status, phase: text.decode(heap.subarray(phase, phase + phaseSize)), message: text.decode(heap.subarray(message, message + messageSize)) });
+        view().setUint32(details, reports.length, true);
     },
+    _polyglue_wasm_error_details_size: (details, part) => new TextEncoder().encode(detailsPart(details, part)).length,
+    _polyglue_wasm_error_details_data: (details, part) => {
+        const bytes = new TextEncoder().encode(detailsPart(details, part));
+        const address = module._malloc(bytes.length);
+        heap.set(bytes, address);
+        return address;
+    },
+    _polyglue_wasm_error_details_destroy: (details) => destroyedDetails.push(details),
 };
 
 const bridge = await WasmBridge.load(
@@ -291,7 +316,8 @@ const broken = await failure(async () => {
         check(value === 1n, "The item before the failure arrives");
     }
 });
-check(broken instanceof PolyGlueError && broken.status === PolyGlueStatus.ProviderFailed, "A producer failure reaches the consumer");
+check(broken instanceof PolyGlueError && broken.status === PolyGlueStatus.ProviderFailed && broken.details?.message === "broken" && broken.details?.phase === "provider", "A producer failure reaches the consumer with its message");
+check(destroyedDetails.length === 1, "The consumer releases the details of a failed end");
 const mistyped = await failure(async () => {
     for await (const value of bridge.stream(bridge.produce(wrong(), "_offer", 1, false, rejected), "_take", 1, false, decode)) {
         check(value === null, "No item of the wrong type arrives");

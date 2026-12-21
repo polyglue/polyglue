@@ -216,6 +216,28 @@ async function verifyStreams(api, keeper) {
     }
 
     check(relayed.join(",") === "10,11,12" && returned, "A JavaScript stream reaches C++ and comes back in order");
+    const dry = {
+        ...feed,
+        async *values() {
+            yield 1n;
+            throw new Error("The feed ran dry");
+        },
+    };
+    const failure = async (read) => {
+        try {
+            for await (const value of read()) {
+                check(value === 1n, "Only the item before the failure arrives");
+            }
+        } catch (error) {
+            return error;
+        }
+
+        return null;
+    };
+    const dried = await failure(() => keeper.relay(dry));
+    check(dried instanceof api.PolyGlueError && dried.status === api.PolyGlueStatus.ProviderFailed && dried.details?.message === "The feed ran dry" && dried.details?.phase === "provider", "A JavaScript stream that throws ends with its message, which comes back through C++");
+    const broken = await failure(() => api.Timer.shared().broken());
+    check(broken instanceof api.PolyGlueError && broken.status === api.PolyGlueStatus.ProviderFailed && broken.details?.message === "The timer is broken", "A C++ stream that fails reaches JavaScript with its message");
     const names = [];
 
     for await (const name of keeper.relayNames(feed)) {

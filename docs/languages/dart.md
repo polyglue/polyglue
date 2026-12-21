@@ -1390,7 +1390,7 @@ await for (final walk in kennel.walks(5)) {
 - The stream can be listened to once. A second `listen` throws a `StateError`.
 - Walks arrive in order. Dart asks for the next walk only while the listener is not paused, so a slow listener never builds up a queue.
 - Stopping early, with `take`, `break` or `cancel`, cancels the stream, and the next `send` of the C++ producer fails.
-- A stream that the producer ends with a failure throws a `PolyGlueError` with that status.
+- A stream that the producer ends with a failure throws a `PolyGlueError` with that status, and its `details.message` is the message the producer gave.
 - A stream nobody listens to is released when the collector frees it.
 - A stream of interface references or `DataRef` items hands Dart a reference it owns, like the result of a call, so each object stays valid after the next item arrives.
 - An async operation returns a `Future<Stream<T>>`. Await it, then listen to the stream.
@@ -1438,7 +1438,7 @@ final frames = await kennel.frames(2).toList();
 
 This comes from [streams_check.dart](../../examples/dart/streams/streams_check.dart).
 
-A Dart implementation returns any Dart `Stream<T>`, such as an `async*` function. PolyGlue listens to it on the isolate and pauses it after each item until the reader asks for more. When the reader cancels, PolyGlue cancels the subscription, so the `finally` block of an `async*` function runs. A stream that fails with a `PolyGlueError` ends with its status, and any other error ends it with `providerFailed`.
+A Dart implementation returns any Dart `Stream<T>`, such as an `async*` function. PolyGlue listens to it on the isolate and pauses it after each item until the reader asks for more. When the reader cancels, PolyGlue cancels the subscription, so the `finally` block of an `async*` function runs. A stream that fails with a `PolyGlueError` ends with its status, and any other error ends it with `providerFailed`. Either way the reader receives the error's message.
 
 📄 **IDL · Describe a Walker That Dart Implements**
 

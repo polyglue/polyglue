@@ -2,6 +2,7 @@
 #define POLYGLUE_STREAM_H
 
 #include <polyglue/async.h>
+#include <polyglue/error-details.h>
 #include <polyglue/notification.h>
 
 #ifdef __cplusplus
@@ -28,6 +29,8 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_cancel(polyglue_token
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_offer(polyglue_token producer, polyglue_async_payload* item);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_producer_watch(polyglue_token producer, polyglue_notification* notification);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_end(polyglue_token producer, polyglue_status status);
+/* Ends a stream with owned error details whose code is the failure status. The call takes the details in every case, including when it fails. The end event's item points to them until the event is cleared. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_fail(polyglue_token producer, polyglue_error_details* details);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_stream_release(polyglue_token ticket);
 
 /* A stream source returned by a call moves to the caller, because a source ticket cannot be retained. */

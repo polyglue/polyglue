@@ -70,7 +70,7 @@
     }
 
     if (ended || status != polyglue::Status::Ok) {
-        [PolyGlueObjcStream deliver:completion item:nil status:status];
+        [PolyGlueObjcStream deliver:completion item:nil status:status details:nullptr];
         return;
     }
 
@@ -101,7 +101,7 @@
     }
 
     if (pending != nil) {
-        [PolyGlueObjcStream deliver:pending item:nil status:polyglue::Status::Cancelled];
+        [PolyGlueObjcStream deliver:pending item:nil status:polyglue::Status::Cancelled details:nullptr];
     }
 }
 
@@ -123,7 +123,7 @@
     }
 
     if (ended || status != polyglue::Status::Ok) {
-        [PolyGlueObjcStream deliver:completion item:nil status:status];
+        [PolyGlueObjcStream deliver:completion item:nil status:status details:nullptr];
         return;
     }
 
@@ -173,13 +173,14 @@
     void (^completion)(id _Nullable, NSError *_Nullable) = nil;
     id item = nil;
     auto status = polyglue::Status::Ok;
+    polyglue::abi::ErrorDetails *details = nullptr;
 
     @synchronized(self) {
         if (storedPending == nil) {
             return;
         }
 
-        if (!storedTake(storedSubscription, &item, &status)) {
+        if (!storedTake(storedSubscription, &item, &status, &details)) {
             void *cookie = (__bridge_retained void *)self;
             polyglue::abi::Notification notification{cookie, [](void *data) { [PolyGlueObjcStream signal:data]; }, [](void *data) { [PolyGlueObjcStream destroy:data]; }};
             status = static_cast<polyglue::Status>(polyglue_stream_watch(storedSubscription, &notification));
@@ -197,12 +198,13 @@
         storedFinished = item == nil;
     }
 
-    [PolyGlueObjcStream deliver:completion item:item status:status];
+    [PolyGlueObjcStream deliver:completion item:item status:status details:details];
 }
 
-+ (void)deliver:(void (^)(id _Nullable, NSError *_Nullable))completion item:(id _Nullable)item status:(polyglue::Status)status {
+// A failed end carries the details its producer published into the NSError, which releases them.
++ (void)deliver:(void (^)(id _Nullable, NSError *_Nullable))completion item:(id _Nullable)item status:(polyglue::Status)status details:(polyglue::abi::ErrorDetails *_Nullable)details {
     NSError *error = nil;
-    polyglue::ObjcBridge::check(static_cast<polyglue::abi::Status>(status), &error);
+    polyglue::ObjcBridge::check(static_cast<polyglue::abi::Status>(status), details, &error);
 
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
       completion(item, error);

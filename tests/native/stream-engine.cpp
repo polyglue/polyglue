@@ -1,3 +1,4 @@
+#include <polyglue/error-details.h>
 #include <polyglue/stream.h>
 
 #include <atomic>
@@ -5,6 +6,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <mutex>
 #include <thread>
 
@@ -151,6 +153,45 @@ class StreamEngineTest {
         cancelled.finish();
     }
 
+    static abi::ErrorDetails* details(Status code, const char* message) {
+        const auto* text = reinterpret_cast<const std::uint8_t*>(message);
+        abi::ErrorDetails* created = nullptr;
+        CHECK(polyglue_error_details_create(code, {text, std::strlen(message)}, {text, 0}, {text, std::strlen(message)}, &created) == Status::Ok);
+        return created;
+    }
+
+    // A failed end hands its details to the end event, rejects details that name no failure and releases them when the reader cancels first.
+    static void testAFailedEndCarriesItsDetails() {
+        Stream failing(4);
+        abi::StreamEvent event{};
+        CHECK(polyglue_stream_subscribe(failing.source, &failing.subscription) == Status::Ok);
+        CHECK(polyglue_stream_fail(failing.producer, nullptr) == Status::InvalidArgument);
+        CHECK(polyglue_stream_fail(failing.producer, details(Status::NotReady, "later")) == Status::InvalidArgument);
+        CHECK(polyglue_stream_fail(failing.producer, details(Status::ProviderFailed, "the sensor is gone")) == Status::Ok);
+        CHECK(polyglue_stream_fail(failing.producer, details(Status::ProviderFailed, "again")) == Status::InvalidState);
+        CHECK(polyglue_stream_take(failing.subscription, &event) == Status::Ok && event.kind == abi::streamEnd && event.status == Status::ProviderFailed && event.item.data != nullptr);
+        const auto message = polyglue_error_details_message(static_cast<const abi::ErrorDetails*>(event.item.data));
+        CHECK(message.size == 18 && std::memcmp(message.data, "the sensor is gone", 18) == 0);
+        event.item.destroy(event.item.data);
+        failing.finish();
+
+        Stream plain(4);
+        CHECK(polyglue_stream_subscribe(plain.source, &plain.subscription) == Status::Ok);
+        CHECK(polyglue_stream_end(plain.producer, Status::ProviderFailed) == Status::Ok);
+        CHECK(polyglue_stream_take(plain.subscription, &event) == Status::Ok && event.status == Status::ProviderFailed && event.item.data == nullptr && event.item.destroy == nullptr);
+        plain.finish();
+
+        Stream cancelled(4);
+        CHECK(polyglue_stream_subscribe(cancelled.source, &cancelled.subscription) == Status::Ok);
+        CHECK(polyglue_stream_fail(cancelled.producer, details(Status::Cancelled, "stopped")) == Status::Ok);
+        CHECK(polyglue_stream_cancel(cancelled.subscription) == Status::Ok);
+        cancelled.finish();
+
+        Stream unread(4);
+        CHECK(polyglue_stream_fail(unread.producer, details(Status::InternalError, "never read")) == Status::Ok);
+        unread.finish();
+    }
+
     static void testReleasedTicketsAbandonCancelAndFailTheStream() {
         Stream abandoned(4);
         auto offered = item(1);
@@ -257,6 +298,7 @@ int main() {
     StreamEngineTest::testAnEmptyStreamCompletesBeforeItsFirstItem();
     StreamEngineTest::testDemandAndCapacityBoundALosslessProducer();
     StreamEngineTest::testFailureAndCancellationReleasePendingItems();
+    StreamEngineTest::testAFailedEndCarriesItsDetails();
     StreamEngineTest::testReleasedTicketsAbandonCancelAndFailTheStream();
     StreamEngineTest::testThreadsKeepOrderUnderBackpressure();
 }

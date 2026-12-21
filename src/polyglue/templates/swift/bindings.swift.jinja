@@ -325,7 +325,7 @@ package func polyglueTake_{{ stream.stream }}(_ subscription: polyglue_token) th
 
     // A cancelled subscription has no more events, so it ends the way the stream's own cancellation does.
     if status == POLYGLUE_CANCELLED {
-        return .end(.cancelled)
+        return .end(.cancelled, nil)
     }
 
     try PolyGlueSupport.Provider.check(status)
@@ -334,7 +334,10 @@ package func polyglueTake_{{ stream.stream }}(_ subscription: polyglue_token) th
         return .item({{ from_c(element, "event.value", retained=true) }})
     }
 
-    return .end(PolyGlueRuntimeError(code: event.status).status)
+    // A failed end hands over the details its producer published, so clearing the event no longer destroys them.
+    let details = PolyGlueSupport.ErrorDetails.adopt(event.details)
+    event.details = nil
+    return .end(PolyGlueRuntimeError(code: event.status).status, details)
 }
 
 package func polyglueOffer_{{ stream.stream }}(_ producer: polyglue_token, _ value: {{ element | swift_type }}) throws -> polyglue_status {

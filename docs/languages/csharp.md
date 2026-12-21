@@ -818,7 +818,7 @@ await foreach (var item in await ticker.ReplayAsync(3))
 }
 ```
 
-Leaving the loop with `break` stops the producer. To stop from outside the loop, pass a token with `WithCancellation`, and the loop throws `OperationCanceledException` when you cancel it. A stream that C++ ends with a failure throws `PolyGlueException` with that status. You can read a stream once. If you never read it, call `Dispose()` to release it at once, or the collector releases it later.
+Leaving the loop with `break` stops the producer. To stop from outside the loop, pass a token with `WithCancellation`, and the loop throws `OperationCanceledException` when you cancel it. A stream that C++ ends with a failure throws `PolyGlueException` with that status and the message the producer gave. You can read a stream once. If you never read it, call `Dispose()` to release it at once, or the collector releases it later.
 
 🟪 **C# · Stop Reading When a Token Is Cancelled**
 
@@ -911,7 +911,7 @@ await foreach (var print in ticker.Prints())
 }
 ```
 
-An async operation returns a `Task<IAsyncEnumerable<T>>`. When the reader stops early, PolyGlue disposes your iterator, so its `finally` blocks run. An iterator that throws `PolyGlueException` ends the stream with that status, and any other exception ends it with `ProviderFailed`.
+An async operation returns a `Task<IAsyncEnumerable<T>>`. When the reader stops early, PolyGlue disposes your iterator, so its `finally` blocks run. An iterator that throws `PolyGlueException` ends the stream with that status, and any other exception ends it with `ProviderFailed`. Either way the reader receives the exception's message.
 
 ## 🧱 Share Buffers
 

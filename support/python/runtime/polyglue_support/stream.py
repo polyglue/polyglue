@@ -10,7 +10,7 @@ from polyglue_support.status import PolyGlueStatus
 
 ITEM = 1
 
-type Take[T] = Callable[[Token], tuple[int, int, int, T | None]]
+type Take[T] = Callable[[Token], tuple[int, int, int, T | None, str | None]]
 
 
 # A native stream as an async iterator. It owns the source until the first iteration subscribes, then the subscription, and it requests one item at a time, so the producer never runs ahead of the loop. Each event is taken on the loop's thread, and a watch notification from any thread wakes it when no event is ready.
@@ -39,7 +39,7 @@ class PolyGlueStream[T]:
                 self.check(native.stream_request(subscription, 1))
                 self.requested = True
 
-            status, kind, terminal, item = self.take(subscription)
+            status, kind, terminal, item, message = self.take(subscription)
 
             if status == PolyGlueStatus.NOT_READY:
                 await self.ready(subscription)
@@ -54,7 +54,7 @@ class PolyGlueStream[T]:
             self.release()
 
             if terminal != PolyGlueStatus.OK:
-                raise PolyGlueError(PolyGlueStatus.of(terminal))
+                raise PolyGlueError(PolyGlueStatus.of(terminal), message)
 
             raise StopAsyncIteration
 

@@ -299,6 +299,16 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stre
     return producer == nullptr ? polyglue::Status::InvalidArgument : polyglue_stream_end(*producer, status);
 }
 
+// Ends a stream with the details a failed Dart producer reported, which this call takes. Without details it ends with the status alone.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_stream_fail(const polyglue_token* producer, polyglue_status status, polyglue_error_details* details) {
+    if (producer == nullptr) {
+        polyglue_error_details_destroy(details);
+        return polyglue::Status::InvalidArgument;
+    }
+
+    return details == nullptr ? polyglue_stream_end(*producer, status) : polyglue_stream_fail(*producer, details);
+}
+
 // A NativeFinalizer calls this when the collector drops a stream that Dart never listened to, so its producer stops. The releaser thread releases the source and frees its token.
 extern "C" POLYGLUE_DART_EXPORT void POLYGLUE_CALL polyglue_dart_stream_finalize(void* token) {
     dart::Releaser::defer(dart::Finalized::stream, token);

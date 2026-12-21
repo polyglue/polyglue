@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "abi-boundary.hpp"
+#include "async-status.hpp"
+#include "failure-details.hpp"
 
 using polyglue::AbiBoundary;
 using polyglue::Runtime;
@@ -336,11 +338,36 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_producer_watch(polyglue
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_end(polyglue_token producer, polyglue_status status) {
-    if (status > polyglue::Status::MissingBinary || status == polyglue::Status::NotReady || status == polyglue::Status::DrainPending) {
+    polyglue::abi::AsyncPayload failure{};
+
+    if (!polyglue::AsyncStatus::validOutcome(status)) {
         return polyglue::Status::InvalidArgument;
     }
 
-    return AbiBoundary::withStream(producer, TicketKind::streamProducer, [status](polyglue::Stream& stream) { return stream.end(static_cast<polyglue::Status>(status)); });
+    return AbiBoundary::withStream(producer, TicketKind::streamProducer, [status, &failure](polyglue::Stream& stream) { return stream.end(static_cast<polyglue::Status>(status), failure); });
+}
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_fail(polyglue_token producer, polyglue_error_details* details) {
+    polyglue::abi::AsyncPayload failure{details, polyglue::FailureDetails::destroy};
+
+    if (details == nullptr) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    const auto status = polyglue_error_details_code(details);
+
+    if (status == polyglue::Status::Ok || !polyglue::AsyncStatus::validOutcome(status)) {
+        polyglue::FailureDetails::destroy(details);
+        return polyglue::Status::InvalidArgument;
+    }
+
+    const auto ended = AbiBoundary::withStream(producer, TicketKind::streamProducer, [status, &failure](polyglue::Stream& stream) { return stream.end(static_cast<polyglue::Status>(status), failure); });
+
+    if (failure.data != nullptr) {
+        polyglue::FailureDetails::destroy(failure.data);
+    }
+
+    return ended;
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_stream_release(polyglue_token ticket) {
