@@ -521,10 +521,11 @@ class DartProfile:
     # The adapter needs PolyGlueError and PolyGlueStatus when it dispatches to a Dart implementation or validates values.
     # A proxy only reads the text an operation returns, which needs no status, while every text it writes is checked.
     def uses_errors(self, interface: NativeInterface) -> bool:
-        types = DartProfile.operation_types(interface)
         dispatches = interface.implementable_in("dart")
         checked = [native_type for operation in (*interface.operations, *interface.statics) for native_type in (*operation.result.result_arguments, *([] if operation.result.value_kind == "POLYGLUE_VALUE_UTF8" else [operation.result]), *(argument.type for argument in operation.arguments))]
-        return dispatches or bool(DartProfile.result_imports(interface)) or any(native_type.optional_payload for native_type in types) or DartProfile.checks_values(checked)
+        # A proxy reads an optional result through a checked presence word, while it writes an optional argument without one.
+        returned = [native_type for operation in (*interface.operations, *interface.statics) for native_type in (operation.result.result_arguments or (operation.result,))]
+        return dispatches or bool(DartProfile.result_imports(interface)) or any(native_type.optional_payload for native_type in returned) or DartProfile.checks_values(checked)
 
     # The adapter function behind a static operation, called from the static method on the interface type.
     @staticmethod

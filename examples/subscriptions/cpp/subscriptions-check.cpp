@@ -1,8 +1,8 @@
-#include <subscriptions.hpp>
-
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <subscriptions.hpp>
+#include <vector>
 
 namespace app::subscriptions::check {
 
@@ -55,6 +55,37 @@ class SubscriptionsCheck {
         require(returned.topic == "comics");
         returned.reader->read("again");
     }
+
+    // The slot keeps only the last listener, each subscription is independent and closing the monitor ends them all.
+    static void listenAndSubscribe() {
+        const auto monitor = BatteryMonitor::create();
+        std::vector<int32_t> first;
+        std::vector<int32_t> second;
+        monitor->setListener([&first](int32_t level) { first.push_back(level); });
+        require(monitor->report(10) == 1);
+        monitor->setListener([&second](int32_t level) { second.push_back(level); });
+        require(monitor->report(20) == 1);
+        require(first == std::vector<int32_t>{10} && second == std::vector<int32_t>{20});
+        monitor->setListener(std::nullopt);
+        monitor->setListener(std::nullopt);
+        require(monitor->report(30) == 0);
+
+        std::vector<int32_t> alpha;
+        std::vector<int32_t> beta;
+        const auto one = monitor->subscribe([&alpha](int32_t level) { alpha.push_back(level); });
+        const auto two = monitor->subscribe([&beta](int32_t level) { beta.push_back(level); });
+        require(monitor->report(40) == 2);
+        one->cancel();
+        one->cancel();
+        require(!one->active() && two->active());
+        require(monitor->report(50) == 1);
+        require(alpha == std::vector<int32_t>{40} && beta == std::vector<int32_t>{40, 50});
+
+        monitor->close();
+        require(!two->active());
+        require(monitor->report(60) == 0);
+        require(beta == std::vector<int32_t>{40, 50});
+    }
 };
 
 }  // namespace app::subscriptions::check
@@ -62,5 +93,6 @@ class SubscriptionsCheck {
 int main() {
     app::subscriptions::check::SubscriptionsCheck::subscribeAndPublish();
     app::subscriptions::check::SubscriptionsCheck::lendSubscription();
+    app::subscriptions::check::SubscriptionsCheck::listenAndSubscribe();
     return 0;
 }

@@ -9,3 +9,5 @@ targets:
   objc: {}
   kotlin:
     package: polyglue.example.subscriptions
+  dart: {}
+  wasm: {}

@@ -148,7 +148,7 @@ jobs:
           cmake -S examples/subscriptions/cpp -B "$work/subscriptions-native" -DPOLYGLUE_GENERATED_DIR="$work/subscriptions-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/subscriptions-native" --parallel --target subscriptions-core
           sh examples/apple/swift-module.sh "$subscriptions" "$work/modules"
-          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$subscriptions/native-abi" -I "$work/modules" -Xcc "-I$subscriptions/support/c/include" examples/subscriptions/swift/SubscriptionsCheck.swift "$work/modules/libSubscriptions.a" "$work/modules/libPolyGlue.a" "$work/subscriptions-native/libsubscriptions-core.a" "$work/subscriptions-native/support/libpolyglue-runtime.a" -lc++ -o "$work/subscriptions"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$subscriptions/native-abi" -I "$work/modules" -Xcc "-I$subscriptions/support/c/include" examples/subscriptions/swift/SubscriptionsCheck.swift examples/subscriptions/swift/LevelRecorder.swift "$work/modules/libSubscriptions.a" "$work/modules/libPolyGlue.a" "$work/subscriptions-native/libsubscriptions-core.a" "$work/subscriptions-native/support/libpolyglue-runtime.a" -lc++ -o "$work/subscriptions"
           "$work/subscriptions" | grep -Fq "Swift nested references passed"
           mailbox="$work/mailbox-swift"
           uv run --locked polyglue generate --target swift --config examples/mailbox/module.yaml --output "$mailbox"

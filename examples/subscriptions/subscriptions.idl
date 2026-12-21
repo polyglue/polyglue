@@ -22,3 +22,29 @@ interface NewsFeed +cpp {
     latest(): optional<Reader>;
     lend(neighbor: Neighbor, topic: string): Subscription;
 }
+
+/// Receives each battery level a monitor reports.
+callback BatteryListener(level: int32): void;
+
+/// One subscription to battery levels. Cancelling it twice is harmless.
+interface BatterySubscription +cpp {
+    cancel(): void;
+    active(): bool;
+}
+
+/// A battery monitor with one listener slot and any number of subscriptions, implemented in C++.
+interface BatteryMonitor +cpp {
+    static create(): BatteryMonitor;
+
+    /// Replaces the one listener slot. An absent listener clears it.
+    setListener(@ownership("retained") listener: optional<BatteryListener>): void;
+
+    /// Adds a listener with its own subscription, independent of the slot and of every other subscription.
+    subscribe(@ownership("retained") listener: BatteryListener): BatterySubscription;
+
+    /// Delivers a level to the slot and to every active subscription, and returns how many listeners received it.
+    report(level: int32): int32;
+
+    /// Clears the slot and ends every subscription.
+    close(): void;
+}

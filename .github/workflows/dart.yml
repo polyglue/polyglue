@@ -53,7 +53,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/wasm/fixture.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          dart format --page-width=320 examples/dart support/dart/runtime && git diff --exit-code -- examples/dart support/dart/runtime
+          dart format --page-width=320 examples/dart examples/subscriptions/dart support/dart/runtime && git diff --exit-code -- examples/dart examples/subscriptions/dart support/dart/runtime
           dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/pubspec.yaml examples/dart/pubspec.lock "$work/app/"
@@ -584,6 +584,27 @@ jobs:
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
           dart run bin/greetings_check.dart | tee greetings.log
           grep -q "Dart direct calls passed" greetings.log
+      - name: Listeners and subscriptions
+        shell: bash
+        run: |
+          work="$PWD/build/dart-subscriptions"
+          mkdir -p "$work/app/bin"
+          uv run --locked polyglue generate --target dart --config examples/subscriptions/module.yaml --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config examples/subscriptions/module.yaml --output "$work/cpp"
+          cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_SUBSCRIPTIONS_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cp examples/subscriptions/dart/pubspec.yaml examples/subscriptions/dart/pubspec.lock "$work/app/"
+          cp examples/subscriptions/dart/*.dart "$work/app/bin/"
+          cd "$work/app"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          dart run bin/subscriptions_check.dart | tee subscriptions.log
+          grep -q "Dart listeners and subscriptions passed" subscriptions.log
       - name: Async references and shared instances
         shell: bash
         run: |
