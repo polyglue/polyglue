@@ -6,6 +6,7 @@ plugins {
 val ledgerJavaBundle = file(providers.gradleProperty("polyglueLedgerJavaBundle").get())
 val pantryJavaBundle = file(providers.gradleProperty("polygluePantryJavaBundle").get())
 val cameraJavaBundle = file(providers.gradleProperty("polyglueCameraJavaBundle").get())
+val subscriptionsJavaBundle = file(providers.gradleProperty("polyglueSubscriptionsJavaBundle").get())
 val libraryPath = file(providers.gradleProperty("polyglueLibraryPath").get())
 
 java {
@@ -16,7 +17,7 @@ java {
 
 sourceSets {
     main {
-        java.srcDirs(ledgerJavaBundle.resolve("java"), pantryJavaBundle.resolve("java"), cameraJavaBundle.resolve("java"), ledgerJavaBundle.resolve("support/jvm"), ledgerJavaBundle.resolve("support/java"), "../camera/java")
+        java.srcDirs(ledgerJavaBundle.resolve("java"), pantryJavaBundle.resolve("java"), cameraJavaBundle.resolve("java"), subscriptionsJavaBundle.resolve("java"), ledgerJavaBundle.resolve("support/jvm"), ledgerJavaBundle.resolve("support/java"), "../camera/java", "../subscriptions/java")
     }
 }
 

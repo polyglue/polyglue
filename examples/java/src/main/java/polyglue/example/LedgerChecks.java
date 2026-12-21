@@ -125,6 +125,7 @@ public final class LedgerChecks {
             verifyServices();
             verifyFactories();
             CameraChecks.verify();
+            SubscriptionsChecks.verify();
         } finally {
             ServiceRegistry.drainDeferredReleases();
         }

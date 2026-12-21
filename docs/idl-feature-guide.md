@@ -40,6 +40,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Date, time and uuid](#-date-time-and-uuid) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Constants](#-constants) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Callbacks](#-callbacks) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Listeners and subscriptions](#-listeners-and-subscriptions) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Inheritance](#-inheritance) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Generic records](#-generic-records) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Cancellation](#-cancellation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -2788,6 +2789,240 @@ Add `@ownership("retained")` above a callback parameter when C++ may keep the ca
 An `async` operation takes callbacks too, in every language. It keeps a plain callback until the implementation finishes the operation, so the implementation may call it from another thread or after an await. Each language guide shows it under Callbacks in Async Operations.
 
 A record, a list, an optional value or a `Result` can hold callbacks too, also in async operations in every language. Whoever reads the value owns its callbacks and may keep them. A variant case and a map value hold callbacks too. Each language guide shows it under Callbacks in Values.
+
+### 🔔 Listeners and Subscriptions
+
+A listener is an ordinary callback that an implementation keeps. Two patterns cover most apps. A single listener slot holds one callback, and setting another replaces it. A subscription is an interface the implementation returns for each listener, so many listeners stay independent and each one is cancelled on its own.
+
+📄 **IDL · Describe the Battery Monitor**
+
+```idl
+callback BatteryListener(level: int32): void;
+
+interface BatterySubscription +cpp {
+    cancel(): void;
+    active(): bool;
+}
+
+interface BatteryMonitor +cpp {
+    static create(): BatteryMonitor;
+    setListener(@ownership("retained") listener: optional<BatteryListener>): void;
+    subscribe(@ownership("retained") listener: BatteryListener): BatterySubscription;
+    report(level: int32): int32;
+    close(): void;
+}
+```
+
+🟦 **C++ · Implement the Battery Monitor**
+
+```cpp
+class CppBatteryMonitor final : public shop::BatteryMonitor {
+   public:
+    void setListener(std::optional<shop::BatteryListener> listener) override {
+        std::optional<shop::BatteryListener> replaced;
+
+        {
+            const std::lock_guard lock(storedMutex);
+            replaced = std::exchange(storedListener, std::move(listener));
+        }
+    }
+
+    std::shared_ptr<shop::BatterySubscription> subscribe(shop::BatteryListener listener) override {
+        auto subscription = std::make_shared<CppBatterySubscription>(std::move(listener));
+        const std::lock_guard lock(storedMutex);
+        storedSubscriptions.push_back(subscription);
+        return subscription;
+    }
+
+    int32_t report(int32_t level) override {
+        std::vector<shop::BatteryListener> recipients;
+
+        {
+            const std::lock_guard lock(storedMutex);
+
+            if (storedListener) {
+                recipients.push_back(*storedListener);
+            }
+
+            for (const auto& subscription : storedSubscriptions) {
+                if (auto listener = subscription->listener()) {
+                    recipients.push_back(std::move(*listener));
+                }
+            }
+        }
+
+        for (const auto& recipient : recipients) {
+            recipient(level);
+        }
+
+        return static_cast<int32_t>(recipients.size());
+    }
+
+    void close() override {
+        std::optional<shop::BatteryListener> cleared;
+        std::vector<std::shared_ptr<CppBatterySubscription>> ended;
+
+        {
+            const std::lock_guard lock(storedMutex);
+            cleared = std::exchange(storedListener, std::nullopt);
+            ended = std::exchange(storedSubscriptions, {});
+        }
+
+        for (const auto& subscription : ended) {
+            subscription->cancel();
+        }
+    }
+
+   private:
+    std::mutex storedMutex;
+    std::optional<shop::BatteryListener> storedListener;
+    std::vector<std::shared_ptr<CppBatterySubscription>> storedSubscriptions;
+};
+```
+
+The monitor copies its listeners under the lock and calls them after it lets the lock go, so a listener can call the monitor back. `CppBatterySubscription` keeps its listener behind its own mutex, and its `cancel()` drops it, so a second cancel does nothing.
+
+⚙️ **C · Listen and Subscribe**
+
+```c
+static polyglue_status POLYGLUE_CALL record_level(void* cookie, int32_t level, polyglue_error_details** details) {
+    (void)details;
+    level_recorder* recorder = cookie;
+    recorder->levels[recorder->count++] = level;
+    return POLYGLUE_OK;
+}
+
+static const shop_battery_listener_table table = {{POLYGLUE_ABI_VERSION, sizeof(shop_battery_listener_table)}, record_level};
+polyglue_token listener = POLYGLUE_TOKEN_INIT;
+polyglue_token subscription = POLYGLUE_TOKEN_INIT;
+int32_t delivered = 0;
+shop_battery_listener_bind(context, &table, &recorder, destroy_recorder, &listener);
+shop_battery_monitor_set_listener(monitor, shop_optional_battery_listener_some(listener), NULL);
+shop_battery_monitor_set_listener(monitor, shop_optional_battery_listener_none(), NULL);
+shop_battery_monitor_subscribe(monitor, listener, &subscription, NULL);
+shop_battery_monitor_report(monitor, 40, &delivered, NULL);
+shop_battery_subscription_cancel(subscription, NULL);
+shop_battery_monitor_close(monitor, NULL);
+polyglue_provider_release(subscription);
+polyglue_provider_release(listener);
+```
+
+The monitor releases each C listener it kept, and `destroy_recorder` runs once when the last reference goes.
+
+🟦 **C++ · Listen and Subscribe**
+
+```cpp
+auto monitor = shop::BatteryMonitor::create();
+monitor->setListener([](int32_t level) { std::cout << "Battery " << level << "\n"; });
+monitor->setListener(std::nullopt);
+auto subscription = monitor->subscribe([](int32_t level) { std::cout << "Battery " << level << "\n"; });
+monitor->report(40);
+subscription->cancel();
+monitor->close();
+```
+
+🍎 **Swift · Listen and Subscribe**
+
+```swift
+let monitor = try BatteryMonitor.create()
+try monitor.setListener(listener: { level in print("Battery \(level)") })
+try monitor.setListener(listener: nil)
+let subscription = try monitor.subscribe(listener: { level in print("Battery \(level)") })
+_ = try monitor.report(level: 40)
+try subscription.cancel()
+try monitor.close()
+```
+
+🅾️ **Objective-C · Listen and Subscribe**
+
+```objc
+ShopBatteryListener listener = ^BOOL(int32_t level, NSError **failure) {
+    NSLog(@"Battery %d", level);
+    return YES;
+};
+ShopBatteryMonitor *monitor = [ShopBatteryMonitor createWithError:&error];
+[monitor setListener:listener error:&error];
+[monitor setListener:nil error:&error];
+ShopBatterySubscription *subscription = [monitor subscribe:listener error:&error];
+int32_t delivered = 0;
+[monitor report:40 result:&delivered error:&error];
+[subscription cancelWithError:&error];
+[monitor closeWithError:&error];
+```
+
+🤖 **Kotlin · Listen and Subscribe**
+
+```kotlin
+val monitor = BatteryMonitor.create()
+monitor.setListener { level -> println("Battery $level") }
+monitor.setListener(null)
+val subscription = monitor.subscribe { level -> println("Battery $level") }
+monitor.report(40)
+subscription.cancel()
+monitor.close()
+```
+
+☕ **Java · Listen and Subscribe**
+
+```java
+BatteryMonitor monitor = BatteryMonitor.create();
+monitor.setListener(level -> System.out.println("Battery " + level));
+monitor.setListener(null);
+BatterySubscription subscription = monitor.subscribe(level -> System.out.println("Battery " + level));
+monitor.report(40);
+subscription.cancel();
+monitor.close();
+```
+
+🎯 **Dart · Listen and Subscribe**
+
+```dart
+final monitor = BatteryMonitor.create();
+monitor.setListener((level) => print('Battery $level'));
+monitor.setListener(null);
+final subscription = monitor.subscribe((level) => print('Battery $level'));
+monitor.report(40);
+subscription.cancel();
+monitor.close();
+```
+
+🟨 **TypeScript · Listen and Subscribe**
+
+```ts
+const monitor = BatteryMonitor.create();
+monitor.setListener((level: number) => console.log(`Battery ${level}`));
+monitor.setListener(null);
+const subscription = monitor.subscribe((level: number) => console.log(`Battery ${level}`));
+monitor.report(40);
+subscription.cancel();
+monitor.close();
+```
+
+🐍 **Python · Listen and Subscribe**
+
+```python
+monitor = BatteryMonitor.create()
+monitor.set_listener(lambda level: print(f"Battery {level}"))
+monitor.set_listener(None)
+subscription = monitor.subscribe(lambda level: print(f"Battery {level}"))
+monitor.report(40)
+subscription.cancel()
+monitor.close()
+```
+
+🟪 **C# · Listen and Subscribe**
+
+```csharp
+var monitor = BatteryMonitor.Create();
+monitor.SetListener(level => Console.WriteLine($"Battery {level}"));
+monitor.SetListener(null);
+var subscription = monitor.Subscribe(level => Console.WriteLine($"Battery {level}"));
+monitor.Report(40);
+subscription.Cancel();
+monitor.Close();
+```
+
+Setting the slot again replaces its listener, and setting `null` clears it. Cancelling one subscription leaves the others, and closing the monitor ends every subscription. A listener that keeps its monitor alive forms a cycle, so cancel the subscription or close the monitor when you are done. In Kotlin, Java, Dart, TypeScript, Python and C# the collector releases the monitor and its subscriptions, and `release()` (`Dispose()` in C#) releases them at once.
 
 ## 🧬 Inheritance
 

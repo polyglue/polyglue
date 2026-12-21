@@ -3261,6 +3261,8 @@ interface BatteryEvents {
 - Service slots, callbacks and subscriptions are independent. Replacing or clearing a service does not cancel its subscriptions.
 - A listener retaining its provider forms a cycle needing explicit cancellation or weak references. Dropping a variable is not cancellation.
 
+Status: `examples/subscriptions` runs both patterns with synchronous operations on a C++ `BatteryMonitor` from C, C++, Swift, Objective-C, Kotlin on Android, Java, Dart, JS/TS in Node and Chromium, Python and C#. A replaced listener stops receiving levels, clearing the slot twice is harmless, cancelling one of two subscriptions twice leaves the other active and closing the monitor ends every subscription. The C check also proves the monitor releases each C listener it retained exactly once. The async setter, admission generations and the lossless serialized example above are planned.
+
 ### 13.7 Shutdown and scheduler rejection
 
 1. **Revoke.** Atomically block new admission, discovery and delivery, signal cancellation and reject unadmitted queued work.

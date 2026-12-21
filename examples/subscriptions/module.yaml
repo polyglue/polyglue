@@ -9,6 +9,10 @@ targets:
   objc: {}
   kotlin:
     package: polyglue.example.subscriptions
+    # Java and Kotlin run in separate apps here, so each owns its models in its own package.
+    model_source: kotlin
+  java:
+    package: sample.subscriptions
   dart: {}
   python:
     package: subscriptions

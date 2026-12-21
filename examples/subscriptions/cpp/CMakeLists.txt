@@ -16,3 +16,9 @@ set_target_properties(subscriptions-check PROPERTIES CXX_STANDARD 20 CXX_STANDAR
 target_compile_options(subscriptions-check PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(subscriptions-check PRIVATE subscriptions-core)
 add_test(NAME subscriptions-check COMMAND subscriptions-check)
+
+add_executable(subscriptions-check-c subscriptions-check.c)
+set_target_properties(subscriptions-check-c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON LINKER_LANGUAGE CXX)
+target_compile_options(subscriptions-check-c PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(subscriptions-check-c PRIVATE subscriptions-core)
+add_test(NAME subscriptions-check-c COMMAND subscriptions-check-c)
