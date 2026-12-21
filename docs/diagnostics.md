@@ -62,6 +62,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `INVALID_VALUE_REFERENCE` | error | A value reference names something that is not a value. | Reference a constant or an enum member. |
 | `INVALID_WEAK_TARGET` | error | A weak reference points at a type that cannot be weak. | Use WeakRef only with interfaces. |
 | `JAVA_NAME_COLLISION` | error | A generated Java name collides or is a Java keyword. | Rename the declaration or give it a name with @java.name. |
+| `JVM_PACKAGE_CONFLICT` | error | Java and Kotlin bindings of one module would declare classes in the same package. | Leave targets.kotlin.package out to use the Java package plus .kotlin, or give it another package. |
 | `KOTLIN_BRIDGE_LIMIT` | error | A value crossing the Kotlin bridge has more than 256 scalar fields. | Split the record or pass part of it separately. |
 | `KOTLIN_NAME_COLLISION` | error | Two generated Kotlin names collide. | Rename one declaration or give it an explicit target name. |
 | `KOTLIN_PARAMETER_LIMIT` | error | An operation has more parameters than the Kotlin bridge allows. | Group parameters into a record. |

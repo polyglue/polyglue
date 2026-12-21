@@ -59,6 +59,7 @@ SETTINGS = (
     ConfigSetting("targets.objc.prefix", "target", "string", "Objective-C identifier prefix or empty", None, "The module name in PascalCase", False, "replace"),
     ConfigSetting("targets.java.package", "target", "string", "dotted Java identifiers, not starting with java or kotlin", None, "The module name in snake_case", False, "replace"),
     ConfigSetting("targets.kotlin.package", "target", "string", "dotted Java identifiers, not starting with java or kotlin", None, "The module name in snake_case, or the Java package plus `.kotlin` when the module also declares Java", False, "replace"),
+    ConfigSetting("targets.kotlin.model_source", "target", "string", "`java` or `kotlin`", None, "`java` when the module also declares Java, otherwise `kotlin`", False, "replace"),
     ConfigSetting("targets.kotlin.min_sdk", "target", "integer", "Android API level of at least 21", 26, "`26`", False, "replace"),
     ConfigSetting("targets.dart.package", "target", "string", "lowercase Dart package name", None, "The module name in snake_case, with `.` replaced by `_`", False, "replace"),
     ConfigSetting("targets.objc.swift_names", "target", "mapping", "enabled, remove_prefix and remove_suffix", None, "All `true`", False, "merge"),

@@ -1,8 +1,9 @@
 {% include "java/package.java.jinja" %}
 
-// Reads and writes the records and optionals of this package as the words and byte slots that cross JNI.
+// Reads and writes the records and optionals of this package as the words and byte slots that cross JNI. The Kotlin bindings of the module call them when Java owns its models.
+{% set access = "public " if profile.shared else "" %}
 @SuppressWarnings({"unused", "deprecation"})
-final class PolyGlueCodecs {
+{{ access }}final class PolyGlueCodecs {
     private PolyGlueCodecs() {}
 {% for record in plan.records %}
 {% set has_bytes = profile.layout.byte_slots(record.type) %}
@@ -10,7 +11,7 @@ final class PolyGlueCodecs {
 {% if record.type.variant %}
 
     // A variant crosses as the index of its case followed by the case's value.
-    static {{ profile.type(record.type) }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
+    {{ access }}static {{ profile.type(record.type) }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
         switch ((int) words[offset]) {
 {% for case in record.fields %}
             case {{ loop.index0 }}:
@@ -25,7 +26,7 @@ final class PolyGlueCodecs {
         }
     }
 
-    static void {{ profile.codec("write", record.type) }}({{ profile.type(record.type) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{{ exchange }}) {
+    {{ access }}static void {{ profile.codec("write", record.type) }}({{ profile.type(record.type) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{{ exchange }}) {
 {% for case in record.fields %}
 {% if case.type.c_name == "void" %}
         if (value instanceof {{ profile.type(record.type) }}.{{ case.cpp_name }}) {
@@ -45,11 +46,11 @@ final class PolyGlueCodecs {
     }
 {% else %}
 
-    static {{ profile.type(record.type) }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
+    {{ access }}static {{ profile.type(record.type) }} {{ profile.codec("read", record.type) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
         return new {{ profile.type(record.type) }}({% for field, offset in profile.layout.fields(record.fields) %}{{ profile.decode_field(field.type, "words", "offset + " ~ offset, "references") }}{% if not loop.last %}, {% endif %}{% endfor %});
     }
 
-    static void {{ profile.codec("write", record.type) }}({{ profile.type(record.type) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{{ exchange }}) {
+    {{ access }}static void {{ profile.codec("write", record.type) }}({{ profile.type(record.type) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(record.type) %}, int failure{% endif %}{{ exchange }}) {
         polyglue.support.Values.require(value);
 {% for field, offset in profile.layout.fields(record.fields) %}
         {{ profile.encode_field(field.type, "value." ~ field.cpp_name ~ "()", "words", "offset + " ~ offset, "references", "failure") }}
@@ -64,7 +65,7 @@ final class PolyGlueCodecs {
 {% set failed = ("java.lang.Void" if success.c_name == "void" else profile.boxed(success)) ~ ", " ~ profile.boxed(error) %}
 
     // A business result is a tag word, 0 for success and 1 for failure, followed by the value or error.
-    static {{ profile.type(result) }} {{ profile.codec("read", result) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
+    {{ access }}static {{ profile.type(result) }} {{ profile.codec("read", result) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{{ exchange }}) {
         switch ((int) words[offset]) {
             case 0:
                 return polyglue.support.PolyGlueResult.success({{ "null" if success.c_name == "void" else profile.decode_field(success, "words", "offset + 1", "references") }});
@@ -75,7 +76,7 @@ final class PolyGlueCodecs {
         }
     }
 
-    static void {{ profile.codec("write", result) }}({{ profile.type(result) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(result) %}, int failure{% endif %}{{ exchange }}) {
+    {{ access }}static void {{ profile.codec("write", result) }}({{ profile.type(result) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(result) %}, int failure{% endif %}{{ exchange }}) {
 {% if success.c_name == "void" %}
         if (value instanceof polyglue.support.PolyGlueResult.Success) {
             words[offset] = 0L;
@@ -101,7 +102,7 @@ final class PolyGlueCodecs {
 {% set listed = array.identity[0] == "list" %}
 
     // A scalar array crosses as its elements in native byte order. An element outside its range or declared values fails with a typed error.
-    static byte[] {{ profile.codec("write", array) }}({{ profile.type(array) }} value, int failure) {
+    {{ access }}static byte[] {{ profile.codec("write", array) }}({{ profile.type(array) }} value, int failure) {
         {{ profile.type(array) }} items = polyglue.support.Values.require(value);
         java.nio.ByteBuffer buffer = polyglue.support.ValueLists.allocateScalarArray({{ "items.size()" if listed else "items.length" }}, {{ width }});
 
@@ -118,7 +119,7 @@ final class PolyGlueCodecs {
         return buffer.array();
     }
 
-    static {{ profile.type(array) }} {{ profile.codec("read", array) }}(byte[] value) {
+    {{ access }}static {{ profile.type(array) }} {{ profile.codec("read", array) }}(byte[] value) {
         java.nio.ByteBuffer buffer = polyglue.support.ValueLists.decodeScalarArray(value, {{ width }});
         int count = buffer.remaining() / {{ width }};
 {% if listed %}
@@ -148,7 +149,7 @@ final class PolyGlueCodecs {
 {% set exchange = ", polyglue.support.PolyGlueExchange polyglueExchange" if profile.exchanges(list) else "" %}
 
     // A list of records, nested lists or interfaces packs each element's words and byte slots into one byte slot.
-    static byte[] {{ profile.codec("write", list) }}({{ profile.type(list) }} value, int failure{{ exchange }}) {
+    {{ access }}static byte[] {{ profile.codec("write", list) }}({{ profile.type(list) }} value, int failure{{ exchange }}) {
         {{ profile.type(list) }} items = polyglue.support.Values.require(value);
         polyglue.support.RecordListWriter writer = new polyglue.support.RecordListWriter(items.size(), {{ slot_array }});
 
@@ -169,7 +170,7 @@ final class PolyGlueCodecs {
     }
 
     // An element that fails to decode drops the references already adopted, and the collector releases them.
-    static {{ profile.type(list) }} {{ profile.codec("read", list) }}(byte[] value{{ exchange }}) {
+    {{ access }}static {{ profile.type(list) }} {{ profile.codec("read", list) }}(byte[] value{{ exchange }}) {
         polyglue.support.RecordListReader reader = new polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }});
         java.util.List<{{ profile.boxed(element) }}> items = new java.util.ArrayList<>(reader.count());
 
@@ -194,7 +195,7 @@ final class PolyGlueCodecs {
 {% if value %}
 
     // A map crosses as a packed list of entries, each its key followed by its value.
-    static byte[] {{ profile.codec("write", keyed) }}({{ profile.type(keyed) }} value, int failure{{ exchange }}) {
+    {{ access }}static byte[] {{ profile.codec("write", keyed) }}({{ profile.type(keyed) }} value, int failure{{ exchange }}) {
         {{ profile.type(keyed) }} entries = polyglue.support.Values.require(value);
         polyglue.support.RecordListWriter writer = new polyglue.support.RecordListWriter(entries.size(), {{ slot_array }});
 
@@ -214,7 +215,7 @@ final class PolyGlueCodecs {
     }
 
     // Native code may send the same key twice, which a Java map cannot hold, so a repeated key fails instead of replacing the earlier entry.
-    static {{ profile.type(keyed) }} {{ profile.codec("read", keyed) }}(byte[] value{{ exchange }}) {
+    {{ access }}static {{ profile.type(keyed) }} {{ profile.codec("read", keyed) }}(byte[] value{{ exchange }}) {
         polyglue.support.RecordListReader reader = new polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }});
         java.util.Map<{{ profile.boxed(key) }}, {{ profile.boxed(value) }}> entries = new java.util.LinkedHashMap<>();
 
@@ -236,7 +237,7 @@ final class PolyGlueCodecs {
 {% else %}
 
     // A set crosses as a packed list of its keys.
-    static byte[] {{ profile.codec("write", keyed) }}({{ profile.type(keyed) }} value, int failure) {
+    {{ access }}static byte[] {{ profile.codec("write", keyed) }}({{ profile.type(keyed) }} value, int failure) {
         {{ profile.type(keyed) }} items = polyglue.support.Values.require(value);
         polyglue.support.RecordListWriter writer = new polyglue.support.RecordListWriter(items.size(), {{ slot_array }});
 
@@ -255,7 +256,7 @@ final class PolyGlueCodecs {
     }
 
     // Native code may send the same key twice, which a Java set cannot hold, so a repeated key fails instead of merging.
-    static {{ profile.type(keyed) }} {{ profile.codec("read", keyed) }}(byte[] value) {
+    {{ access }}static {{ profile.type(keyed) }} {{ profile.codec("read", keyed) }}(byte[] value) {
         polyglue.support.RecordListReader reader = new polyglue.support.RecordListReader(value, {{ width }}, {{ slot_array }});
         java.util.Set<{{ profile.boxed(key) }}> items = new java.util.LinkedHashSet<>();
 
@@ -277,7 +278,7 @@ final class PolyGlueCodecs {
 {% set payload = optional.optional_payload %}
 {% set has_bytes = profile.layout.byte_slots(optional) %}
 
-    static {{ profile.type(optional) }} {{ profile.codec("read", optional) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.exchanges(optional) %}, polyglue.support.PolyGlueExchange polyglueExchange{% endif %}) {
+    {{ access }}static {{ profile.type(optional) }} {{ profile.codec("read", optional) }}(long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.exchanges(optional) %}, polyglue.support.PolyGlueExchange polyglueExchange{% endif %}) {
         if (words[offset] == 0L) {
             return null;
         }
@@ -289,7 +290,7 @@ final class PolyGlueCodecs {
         return {{ profile.decode_field(payload, "words", "offset + 1", "references") }};
     }
 
-    static void {{ profile.codec("write", optional) }}({{ profile.type(optional) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(optional) %}, int failure{% endif %}{% if profile.exchanges(optional) %}, polyglue.support.PolyGlueExchange polyglueExchange{% endif %}) {
+    {{ access }}static void {{ profile.codec("write", optional) }}({{ profile.type(optional) }} value, long[] words, int offset{% if has_bytes %}, byte[][] references{% endif %}{% if profile.needs_failure_status(optional) %}, int failure{% endif %}{% if profile.exchanges(optional) %}, polyglue.support.PolyGlueExchange polyglueExchange{% endif %}) {
         if (value == null) {
             words[offset] = 0L;
             return;

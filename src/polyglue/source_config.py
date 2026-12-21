@@ -39,6 +39,7 @@ DEFAULT_MIN_SDK = 26
 MIN_SDK_FLOOR = 21
 # Dart maps int64 to BigInt by default so the API is the same on every platform. The native profile is an explicit opt-in for native-only packages.
 DART_INTEGER_PROFILES = frozenset({"portable", "native"})
+MODEL_SOURCES = frozenset({"java", "kotlin"})
 
 TARGET_KEYS = {
     "c": {"file_header", "include_prefix", "prefix"},
@@ -46,7 +47,7 @@ TARGET_KEYS = {
     "swift": {"argument_labels", "file_header", "module", "naming"},
     "objc": {"file_header", "include_prefix", "module", "naming", "prefix", "swift_names"},
     "java": {"file_header", "include_prefix", "naming", "package"},
-    "kotlin": {"file_header", "include_prefix", "min_sdk", "naming", "package"},
+    "kotlin": {"file_header", "include_prefix", "min_sdk", "model_source", "naming", "package"},
     "dart": {"file_header", "implementations", "include_prefix", "integer_profile", "naming", "package", "web"},
     "wasm": {"file_header", "implementations", "include_prefix", "module", "naming"},
     "python": {"file_header", "naming", "package"},
@@ -183,6 +184,7 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     java_package = setting(document, blocks, "java", "package", valid_kotlin_package)
     kotlin_package = setting(document, blocks, "kotlin", "package", valid_kotlin_package)
     kotlin_min_sdk = parse_min_sdk(document, blocks.get("kotlin", {}))
+    kotlin_model_source = parse_model_source(document, blocks)
     dart_package = setting(document, blocks, "dart", "package", valid_dart_package)
     dart_integer_profile = setting(document, blocks, "dart", "integer_profile", DART_INTEGER_PROFILES.__contains__) or "portable"
     dart_web = parse_dart_web(document, blocks.get("dart", {}), dart_integer_profile)
@@ -229,6 +231,7 @@ def read_module(document: ConfigDocument) -> SourceManifest:
         file_headers=file_headers,
         python_package=python_package,
         java_package=java_package,
+        kotlin_model_source=kotlin_model_source,
         csharp_namespace=csharp_namespace,
         dart_integer_profile=dart_integer_profile,
         objc_swift_names=objc_swift_names,
@@ -382,6 +385,19 @@ def merged_naming(module: dict[str, NamingRule], target: dict[str, NamingRule], 
         rules[category] = NamingRule(override.case if override.case is not None else base.case, override.prefix if override.prefix is not None else base.prefix, override.suffix if override.suffix is not None else base.suffix)
 
     return NamingPolicy(rules, defaults=defaults)
+
+
+# The JVM target that owns the records, enums, flags and variants. When Java is declared it owns them by default, so a Java and a Kotlin module share one model class each (section 9.5).
+def parse_model_source(document: ConfigDocument, blocks: dict[str, dict[str, ConfigValue]]) -> str:
+    source = setting(document, blocks, "kotlin", "model_source", MODEL_SOURCES.__contains__)
+
+    if source == "java" and "java" not in blocks:
+        raise document.error("CONFIG_VALUE", "targets.kotlin.model_source is java, but the module declares no java target", "targets.kotlin.model_source")
+
+    if source is not None:
+        return source
+
+    return "java" if "java" in blocks and "kotlin" in blocks else "kotlin"
 
 
 # The Android API level the generated Kotlin must run on, which decides whether java.time is available.

@@ -63,6 +63,7 @@ DIAGNOSTICS = (
     Diagnostic("INVALID_VALUE_REFERENCE", ERROR, "A value reference names something that is not a value", "Reference a constant or an enum member."),
     Diagnostic("INVALID_WEAK_TARGET", ERROR, "A weak reference points at a type that cannot be weak", "Use WeakRef only with interfaces."),
     Diagnostic("JAVA_NAME_COLLISION", ERROR, "A generated Java name collides or is a Java keyword", "Rename the declaration or give it a name with @java.name."),
+    Diagnostic("JVM_PACKAGE_CONFLICT", ERROR, "Java and Kotlin bindings of one module would declare classes in the same package", "Leave targets.kotlin.package out to use the Java package plus .kotlin, or give it another package."),
     Diagnostic("KOTLIN_BRIDGE_LIMIT", ERROR, "A value crossing the Kotlin bridge has more than 256 scalar fields", "Split the record or pass part of it separately."),
     Diagnostic("KOTLIN_NAME_COLLISION", ERROR, "Two generated Kotlin names collide", "Rename one declaration or give it an explicit target name."),
     Diagnostic("KOTLIN_PARAMETER_LIMIT", ERROR, "An operation has more parameters than the Kotlin bridge allows", "Group parameters into a record."),

@@ -59,7 +59,9 @@ RESERVED_MEMBERS = {"clone", "equals", "finalize", "getClass", "hashCode", "noti
 class JavaProfile(KotlinProfile):
     language = "java"
 
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: "Mapping[tuple[str, ...], JavaProfile] | None" = None, header: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, imports: "Mapping[tuple[str, ...], JavaProfile] | None" = None, header: str | None = None, shared: bool = False) -> None:
+        # The Kotlin bindings of the same module use these models when Java owns them, so its codecs are public.
+        self.shared = shared
         self.aliases = InstanceNaming.alias_names(plan, "Java", span)
         plan = InstanceNaming.plan(plan, self.aliases)
         self.check_names(plan, span)

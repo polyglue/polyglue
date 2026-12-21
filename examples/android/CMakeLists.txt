@@ -87,6 +87,11 @@ target_include_directories(shelter-fixture PRIVATE "${POLYGLUE_SHELTER_CPP_BUNDL
 target_link_libraries(shelter-fixture PRIVATE polyglue::cpp)
 target_compile_options(shelter-fixture PRIVATE -Wall -Wextra -Werror)
 
+add_library(shop-fixture OBJECT ../paired/cpp/cart.cpp "${POLYGLUE_SHOP_CPP_BUNDLE}/shop.cpp")
+target_include_directories(shop-fixture PRIVATE "${POLYGLUE_SHOP_CPP_BUNDLE}" ../paired/cpp)
+target_link_libraries(shop-fixture PRIVATE polyglue::cpp)
+target_compile_options(shop-fixture PRIVATE -Wall -Wextra -Werror)
+
 # The kitchen header includes the pantry header through the pantry bundle's include prefix.
 set_source_files_properties("${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/kitchen-kotlin.cpp" PROPERTIES INCLUDE_DIRECTORIES "${POLYGLUE_PANTRY_KOTLIN_BUNDLE}/include")
 
@@ -111,6 +116,8 @@ add_library(android_checks SHARED
     "${POLYGLUE_KITCHEN_KOTLIN_BUNDLE}/kitchen-kotlin.cpp"
     "${POLYGLUE_METER_KOTLIN_BUNDLE}/meter-kotlin.cpp"
     "${POLYGLUE_SHELTER_KOTLIN_BUNDLE}/shelter-kotlin.cpp"
+    "${POLYGLUE_SHOP_KOTLIN_BUNDLE}/shop-kotlin.cpp"
+    "${POLYGLUE_SHOP_JAVA_BUNDLE}/shop-java.cpp"
     ../native/calculator-interop.cpp
     calculator-fixture.cpp
     nominal-fixture.cpp
@@ -120,5 +127,5 @@ target_include_directories(android_checks PRIVATE
     "${POLYGLUE_CPP_BUNDLE}"
     ../native
 )
-target_link_libraries(android_checks PRIVATE polyglue::cpp polyglue::jni nominal-fixture values-fixture audio-fixture async-fixture result-fixture optional-fixture array-fixture registry-fixture player-fixture greetings-fixture subscriptions-fixture collections-fixture schedule-fixture inventory-fixture kitchen-fixture meter-fixture shelter-fixture)
+target_link_libraries(android_checks PRIVATE polyglue::cpp polyglue::jni nominal-fixture values-fixture audio-fixture async-fixture result-fixture optional-fixture array-fixture registry-fixture player-fixture greetings-fixture subscriptions-fixture collections-fixture schedule-fixture inventory-fixture kitchen-fixture meter-fixture shelter-fixture shop-fixture)
 target_compile_options(android_checks PRIVATE -Wall -Wextra -Werror)

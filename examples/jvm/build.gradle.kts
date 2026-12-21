@@ -8,6 +8,8 @@ val greetingsKotlinBundle = file(providers.gradleProperty("polyglueGreetingsKotl
 val cameraKotlinBundle = file(providers.gradleProperty("polyglueCameraKotlinBundle").get())
 val transportKotlinBundle = file(providers.gradleProperty("polyglueTransportKotlinBundle").get())
 val blockingKotlinBundle = file(providers.gradleProperty("polyglueBlockingKotlinBundle").get())
+val shopKotlinBundle = file(providers.gradleProperty("polyglueShopKotlinBundle").get())
+val shopJavaBundle = file(providers.gradleProperty("polyglueShopJavaBundle").get())
 val libraryPath = file(providers.gradleProperty("polyglueLibraryPath").get())
 
 dependencies {
@@ -21,12 +23,17 @@ dependencyLocking {
 kotlin {
     jvmToolchain(17)
     sourceSets.named("main") {
-        kotlin.srcDirs("../shelter/app", "../shelter/android", "../greetings/android", "../camera/kotlin", "../http/transport/kotlin", "../http/blocking/kotlin")
+        kotlin.srcDirs("../shelter/app", "../shelter/android", "../greetings/android", "../camera/kotlin", "../http/transport/kotlin", "../http/blocking/kotlin", "../paired/kotlin")
     }
 }
 
+// The shop module declares Java and Kotlin, so its Java bundle adds the models both use, the Java bindings and the Java adapters of the runtime.
+sourceSets.named("main") {
+    java.srcDirs(shopJavaBundle.resolve("java"), shopJavaBundle.resolve("support/java"), "../paired/java")
+}
+
 // Each generated Kotlin bundle adds its sources, and the first one adds the PolyGlue Kotlin support, through its generated Gradle snippet.
-listOf(shelterKotlinBundle, greetingsKotlinBundle, cameraKotlinBundle, transportKotlinBundle, blockingKotlinBundle).forEach { bundle -> apply(from = bundle.resolve("polyglue-integration.gradle")) }
+listOf(shelterKotlinBundle, greetingsKotlinBundle, cameraKotlinBundle, transportKotlinBundle, blockingKotlinBundle, shopKotlinBundle).forEach { bundle -> apply(from = bundle.resolve("polyglue-integration.gradle")) }
 
 application {
     mainClass = "polyglue.example.JvmChecksKt"

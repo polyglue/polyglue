@@ -5,10 +5,10 @@ import java.net.http.HttpClient
 import java.net.http.HttpResponse
 import java.time.Duration
 import kotlinx.coroutines.future.await
-import sample.transport.HttpHeader
-import sample.transport.HttpReply
-import sample.transport.HttpRequest
-import sample.transport.HttpTransport
+import sample.transport.kotlin.HttpHeader
+import sample.transport.kotlin.HttpReply
+import sample.transport.kotlin.HttpRequest
+import sample.transport.kotlin.HttpTransport
 
 /** The Kotlin HttpTransport. HttpClient sends and reads on its own selector, and the fetch suspends on its future without holding a thread. */
 class KotlinHttpTransport : HttpTransport {

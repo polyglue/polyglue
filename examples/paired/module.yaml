@@ -1,0 +1,10 @@
+# Java and Kotlin bindings of one module in one app: Java owns the records, enums, flags and variants, and Kotlin uses them.
+module:
+  name: shop
+sources: [shop.idl]
+targets:
+  cpp:
+    namespace: app::shop
+  java:
+    package: polyglue.example.shop
+  kotlin: {}

@@ -95,13 +95,13 @@ def test_python_weak_references_lend_adopt_retain_and_transfer_weak_tickets(tmp_
 # Inside a value, a managed caller lends its weak ticket and adopts the one a call returns, an implementation retains the one it receives and transfers a new one, and the word glue retains, releases and forgets weak tickets, skipping an empty one.
 def test_word_targets_pass_weak_references_inside_records_and_optionals(tmp_path):
     source = "interface Listener +cpp { hear(): int32; } record Watch { target: WeakRef<Listener>; backup: optional<WeakRef<Listener>>; } interface Hub +cpp +kotlin +java +python { watch(watch: Watch): Watch; }"
-    targets = "cpp: {namespace: app::hub}, kotlin: {package: app.hub}, java: {package: app.hub}, python: {}"
+    targets = "cpp: {namespace: app::hub}, kotlin: {package: app.hub.kotlin, model_source: kotlin}, java: {package: app.hub}, python: {}"
     compiler = Compiler.from_file(module(tmp_path / "hub", source, targets))
 
     for target in ("kotlin", "java", "python"):
         compiler.generate(target, tmp_path / target)
 
-    kotlin = (tmp_path / "kotlin/kotlin/app/hub/Watch.kt").read_text(encoding="utf-8")
+    kotlin = (tmp_path / "kotlin/kotlin/app/hub/kotlin/Watch.kt").read_text(encoding="utf-8")
     java = (tmp_path / "java/java/app/hub/PolyGlueCodecs.java").read_text(encoding="utf-8")
     python = (tmp_path / "python/python/hub/bindings.py").read_text(encoding="utf-8")
     glue = (tmp_path / "python/hub-python.cpp").read_text(encoding="utf-8")

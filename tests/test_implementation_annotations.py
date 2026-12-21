@@ -16,7 +16,7 @@ interface Clock +kotlin +java +cpp {
 def generate(tmp_path, source: str, target: str):
     tmp_path.mkdir(parents=True, exist_ok=True)
     config = tmp_path / "module.yaml"
-    config.write_text("module: {name: shop}\nsources: [shop.idl]\ntargets:\n  cpp: {}\n  kotlin: {package: app.shop}\n  java: {package: app.shop}\n  swift: {}\n  objc: {prefix: Shop}\n  dart: {package: shop}\n", encoding="utf-8")
+    config.write_text("module: {name: shop}\nsources: [shop.idl]\ntargets:\n  cpp: {}\n  kotlin: {package: app.shop.kotlin, model_source: kotlin}\n  java: {package: app.shop}\n  swift: {}\n  objc: {prefix: Shop}\n  dart: {package: shop}\n", encoding="utf-8")
     (tmp_path / "shop.idl").write_text(source, encoding="utf-8")
     output = tmp_path / target
     Compiler.from_file(config).generate(target, output)
@@ -33,7 +33,7 @@ def test_kotlin_and_java_bindings_create_the_named_class_and_declare_it_in_the_j
     binding = text(kotlin, "ClockBinding.kt")
     glue = text(kotlin, "shop-kotlin.cpp")
     assert "    @JvmStatic\n    fun createImplementation() {\n        val implementation = app.KotlinClock()\n        set(implementation, implementation)\n" in binding
-    assert 'const polyglue::jni::Creators::Declaration shopClockCreator{shop_clock_service_key(), ::polyglue::abi::serviceLanguageKotlin, "app.KotlinClock", "app/shop/ClockBinding"};' in glue
+    assert 'const polyglue::jni::Creators::Declaration shopClockCreator{shop_clock_service_key(), ::polyglue::abi::serviceLanguageKotlin, "app.KotlinClock", "app/shop/kotlin/ClockBinding"};' in glue
 
     source = SOURCE.replace('@kotlin.implementation("app.KotlinClock")\n', "").replace("    async later(by: int64): int64;\n", "")
     java = generate(tmp_path / "java", source, "java")

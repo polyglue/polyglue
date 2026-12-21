@@ -1007,6 +1007,20 @@ String receipt = InstantPayout.cast(payout).receipt().get();
 
 C++ casts a Java instant payout passed as a payout down to an instant payout. [LedgerChecks.java](../../examples/java/src/main/java/polyglue/example/LedgerChecks.java) also checks a C++ instant payout and a `Donor` that inherits the synchronous `Visitor`.
 
+## 🟣 Share Models With Kotlin
+
+A module that declares both the `java` and the `kotlin` target gives its records, enums, flags and variants to Java. The Kotlin bindings use these Java classes, so one app passes the same `Item` between Java, Kotlin and C++.
+
+☕ **Java · Add an Item to a Cart Kotlin Also Uses**
+
+```java
+Cart cart = Cart.create();
+Item ice = new Item("ice", 7, Size.Large);
+Basket basket = cart.add(ice);
+```
+
+The [Kotlin guide](kotlin.md#-share-models-with-java) shows the Kotlin side, the build and the `targets.kotlin.model_source` setting.
+
 ## 🪶 Weak References
 
 `WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/java](../../examples/java).

@@ -133,16 +133,17 @@ def test_java_generates_models_interfaces_bindings_and_shares_the_jni_glue(tmp_p
 
 
 def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(tmp_path):
-    output, _ = generate(tmp_path, "record Point { x: int32; }", "java: {package: app.ledger}\n  kotlin: {}", "kotlin")
+    source = "interface Point +cpp { x(): int32; }"
+    output, _ = generate(tmp_path, source, "java: {package: app.ledger}\n  kotlin: {}", "kotlin")
     assert (output / "kotlin/app/ledger/kotlin/Point.kt").is_file()
 
-    default, _ = generate(tmp_path / "derived", "record Point { x: int32; }", "java: {}\n  kotlin: {}", "kotlin")
+    default, _ = generate(tmp_path / "derived", source, "java: {}\n  kotlin: {}", "kotlin")
     assert (default / "kotlin/ledger/kotlin/Point.kt").is_file()
 
-    chosen, _ = generate(tmp_path / "chosen", "record Point { x: int32; }", "java: {}\n  kotlin: {package: app.kotlin.points}", "kotlin")
+    chosen, _ = generate(tmp_path / "chosen", source, "java: {}\n  kotlin: {package: app.kotlin.points}", "kotlin")
     assert (chosen / "kotlin/app/kotlin/points/Point.kt").is_file()
 
-    alone, _ = generate(tmp_path / "alone", "record Point { x: int32; }", "kotlin: {}", "kotlin")
+    alone, _ = generate(tmp_path / "alone", source, "kotlin: {}", "kotlin")
     assert (alone / "kotlin/ledger/Point.kt").is_file()
 
 

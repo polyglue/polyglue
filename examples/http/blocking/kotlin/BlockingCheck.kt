@@ -8,8 +8,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
-import sample.blocking.BlockingHttpClient
-import sample.blocking.NativeThread
+import sample.blocking.kotlin.BlockingHttpClient
+import sample.blocking.kotlin.NativeThread
 
 /** Calls the blocking client inside withContext on an injected single-thread dispatcher while a heartbeat coroutine runs on the main event loop. The fixture delays its reply by 0.3 seconds, so the heartbeat proves the loop never waited on the request. */
 fun main(arguments: Array<String>) {

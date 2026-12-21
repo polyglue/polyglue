@@ -8,9 +8,11 @@ fun main() {
         GreetingsChecks.verify()
         ShelterChecks.verify()
         CameraChecks.verify()
+        PairedChecks.verify()
     } finally {
         ServiceRegistry.drainDeferredReleases()
     }
 
     println("JVM direct calls, inheritance, generics, cancellation and streams passed")
+    println("Java and Kotlin bindings of one module share their models passed")
 }

@@ -3,10 +3,10 @@ package polyglue.example
 import polyglue.support.PolyGlueData
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
-import sample.camera.CameraFrame
-import sample.camera.FrameLayout
-import sample.camera.ImageProcessor
-import sample.camera.PixelFormat
+import sample.camera.kotlin.CameraFrame
+import sample.camera.kotlin.FrameLayout
+import sample.camera.kotlin.ImageProcessor
+import sample.camera.kotlin.PixelFormat
 
 // Kotlin lends native DataRef storage to the C++ grayscale as a read view, a write view and a frame field. A ByteArray enters and leaves only through an explicit copy, so every PolyGlue copy is counted.
 object CameraChecks {

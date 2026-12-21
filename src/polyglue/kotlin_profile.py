@@ -32,10 +32,14 @@ class KotlinProfile:
     # The JVM language whose implementations the shared JNI glue binds.
     language = "kotlin"
 
-    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: "Mapping[tuple[str, ...], KotlinProfile] | None" = None, header: str | None = None) -> None:
+    def __init__(self, plan: NativePlan, span: SourceSpan, *, package: str | None = None, min_sdk: int, imports: "Mapping[tuple[str, ...], KotlinProfile] | None" = None, header: str | None = None, models: "KotlinProfile | None" = None) -> None:
         plan = InstanceNaming.plan(plan, self.instance_names())
+        # The Java profile of the same module when Java owns its records, enums, flags and variants, so the Kotlin bindings use those classes and their codecs (section 9.5).
+        self.models = models
         self.package = package if package is not None else plan.namespace.replace("::", ".")
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
+        # Kotlin code names this package with each part quoted, also when the profile names a Java package.
+        self.kotlin_package = self.package_declaration
         self.jni_prefix = "Java_" + self.package.replace("_", "_1").replace(".", "_")
         self.module = plan.module
         self.imports = dict(imports or {})
@@ -114,17 +118,20 @@ class KotlinProfile:
         members = plan.enum_member_names
         weak_targets = plan.weak_targets
 
-        for definition in plan.enums:
+        # When Java owns the models, Kotlin declares none of them, nor the constants built from them, and uses the Java classes.
+        owned = self.models is None
+
+        for definition in plan.enums if owned else ():
             template = environment.get_template("kotlin/flags.kt.jinja" if definition.flags else "kotlin/enum.kt.jinja")
             files[f"{directory}/{definition.type.cpp_name}.kt"] = template.render(definition=definition, profile=self).encode("utf-8")
 
         if plan.streams:
             files[f"{directory}/_polyglue-streams.kt"] = environment.get_template("kotlin/streams.kt.jinja").render(plan=plan, profile=self).encode("utf-8")
 
-        for alias in plan.aliases:
+        for alias in plan.aliases if owned else ():
             files[f"{directory}/{alias.cpp_name}.kt"] = environment.get_template("kotlin/alias.kt.jinja").render(alias=alias, profile=self).encode("utf-8")
 
-        for record in plan.records:
+        for record in plan.records if owned else ():
             template = environment.get_template("kotlin/variant.kt.jinja") if record.type.variant else record_template
             files[f"{directory}/{record.type.cpp_name}.kt"] = template.render(record=record, profile=self, members=members).encode("utf-8")
 
@@ -144,7 +151,7 @@ class KotlinProfile:
             template = environment.get_template("kotlin/keyed.kt.jinja")
             files[f"{directory}/_polyglue-keyed.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
 
-        if plan.constants:
+        if plan.constants and owned:
             template = environment.get_template("kotlin/constants.kt.jinja")
             files[f"{directory}/{module_file_stem(plan.module)}-constants.kt"] = template.render(plan=plan, profile=self, members=members).encode("utf-8")
 
@@ -405,6 +412,9 @@ class KotlinProfile:
         if native_type.value_kind:
             return "kotlin.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "kotlin.ByteArray"
 
+        if self.java_model(native_type):
+            return self.java_name(native_type)
+
         if native_type.record or native_type.nominal or native_type.interface:
             return self.qualified(native_type, native_type.cpp_name)
 
@@ -466,7 +476,8 @@ class KotlinProfile:
 
         if native_type.record:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
-            return f"{self.qualified(native_type, f'polyglueRead{native_type.cpp_name}')}({words}, {offset}{payload}{handles})"
+            reader = self.java_codec("read", native_type) if self.java_model(native_type) else self.qualified(native_type, f"polyglueRead{native_type.cpp_name}")
+            return f"{reader}({words}, {offset}{payload}{handles})"
 
         # A closure inside a value follows the exchange like an interface reference.
         if native_type.callback and native_type.lifetime == "stored":
@@ -504,9 +515,7 @@ class KotlinProfile:
             return f"java.util.UUID({words}[{offset}], {words}[{offset} + 1])"
 
         if native_type.nominal:
-            conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
-            raw = "UInt" if native_type.nominal == "flags" else "Int"
-            return f"{self.type(native_type)}.{conversion}({words}[{offset}].to{raw}())"
+            return self.nominal_from(native_type, f"{words}[{offset}]", word=True)
 
         return f"{words}[{offset}].to{self.type(native_type).removeprefix('kotlin.')}()"
 
@@ -613,6 +622,12 @@ class KotlinProfile:
         if native_type.record:
             payload = f", {references}" if self.layout.byte_slots(native_type) else ""
 
+            if self.java_model(native_type):
+                models = self.java_owner(native_type)
+                assert models is not None
+                failures = f", {failure}" if models.needs_failure_status(native_type) else ""
+                return f"{self.java_codec('write', native_type)}({value}, {words}, {offset}{payload}{failures}{handles})"
+
             if self.needs_failure_status(native_type):
                 payload += f", {failure}"
 
@@ -649,9 +664,47 @@ class KotlinProfile:
             return f"{value}.let {{ polyglueUuid -> {words}[{offset}] = polyglueUuid.mostSignificantBits; {words}[{offset} + 1] = polyglueUuid.leastSignificantBits }}"
 
         if native_type.nominal:
-            return f"{words}[{offset}] = {value}.rawValue.toUInt().toLong()"
+            return f"{words}[{offset}] = {self.nominal_raw(native_type, value)}.toUInt().toLong()"
 
         return f"{words}[{offset}] = {value}.toLong()"
+
+    # The Java profile of the module that declares a type, when Java owns the models of that module.
+    def java_owner(self, native_type: NativeType) -> "KotlinProfile | None":
+        return (self.owner(native_type) or self).models
+
+    # A record, variant, enum or flags value of a module whose models Java owns is the Java class.
+    def java_model(self, native_type: NativeType) -> bool:
+        return bool(native_type.record or native_type.nominal) and self.java_owner(native_type) is not None
+
+    def java_name(self, native_type: NativeType) -> str:
+        models = self.java_owner(native_type)
+        assert models is not None
+        return f"{models.kotlin_package}.{models.type(native_type)}"
+
+    # The Java codecs of the module that declares a model read and write it, so Kotlin calls them instead of declaring its own.
+    def java_codec(self, prefix: str, native_type: NativeType) -> str:
+        models = self.java_owner(native_type)
+        assert models is not None
+        return f"{models.kotlin_package}.PolyGlueCodecs.{models.codec(prefix, native_type)}"
+
+    # The raw value of an enum or flags value: an Int for an enum and a UInt for Kotlin flags, which Kotlin reads as a property, and an Int a Java model returns from rawValue().
+    def nominal_raw(self, native_type: NativeType, value: str) -> str:
+        return f"{value}.rawValue()" if self.java_model(native_type) else f"{value}.rawValue"
+
+    # The raw value as the Int a scalar array holds.
+    def nominal_int(self, native_type: NativeType, value: str) -> str:
+        raw = self.nominal_raw(native_type, value)
+        return f"{raw}.toInt()" if native_type.nominal == "flags" and not self.java_model(native_type) else raw
+
+    # The enum or flags value of a Long word or of an Int. Kotlin flags take a UInt, and every other conversion takes an Int.
+    def nominal_from(self, native_type: NativeType, value: str, *, word: bool = False) -> str:
+        conversion = "fromBits" if native_type.nominal == "flags" else "fromRawValue"
+        unsigned = native_type.nominal == "flags" and not self.java_model(native_type)
+
+        if unsigned:
+            return f"{self.type(native_type)}.{conversion}({value}.toUInt())"
+
+        return f"{self.type(native_type)}.{conversion}({value}.toInt())" if word else f"{self.type(native_type)}.{conversion}({value})"
 
     @staticmethod
     def array_element(array: NativeType) -> str:

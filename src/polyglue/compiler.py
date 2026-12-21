@@ -242,23 +242,9 @@ class Compiler:
                 implementations_path=Path(relpath(manifest.dart_implementations.root, folder / "dart")).as_posix() if manifest.dart_implementations is not None else "",
             )
 
-        if target == "kotlin":
-            imports: dict[tuple[str, ...], KotlinProfile] = {}
-
-            # Every dependency is generated on its own, so its profile allocates the same Kotlin names its bundle declares. The cache holds a dependency before the modules that import it.
-            for name, item in cache.items():
-                imports[name] = KotlinProfile(item.plan, span, package=kotlin_package(manifests[name], item.plan), min_sdk=manifests[name].kotlin_min_sdk, imports=dict(imports))
-
-            profile = KotlinProfile(plan, span, package=kotlin_package(manifest, plan), min_sdk=manifest.kotlin_min_sdk, imports=imports, header=self.native_header(manifest, target))
-
-        if target == "java":
-            java_imports: dict[tuple[str, ...], JavaProfile] = {}
-
-            # Every dependency is generated on its own, so its profile allocates the same Java names its bundle declares. The cache holds a dependency before the modules that import it.
-            for name, item in cache.items():
-                java_imports[name] = JavaProfile(item.plan, span, package=manifests[name].java_package, imports=dict(java_imports))
-
-            profile = JavaProfile(plan, span, package=manifest.java_package, imports=java_imports, header=self.native_header(manifest, target))
+        if target in ("java", "kotlin"):
+            check_jvm_packages(manifest, plan, span)
+            profile = self.jvm_profiles(target, plan, tuple(cache), manifests, manifest, analysis, c_prefixes, span)
 
         if target == "objc":
             objc_imports: dict[tuple[str, ...], ObjcProfile] = {}
@@ -368,6 +354,41 @@ class Compiler:
             return False
 
         return inputs.fingerprint(dict(sorted(loader.selected.items()))) == current["input_fingerprint"]
+
+    # Java and Kotlin share one set of model classes when Java owns them, so both profiles of a module are built and validated together, each from the plan of its own target. Generating either target then checks the same names and erasures, and Kotlin names the classes and codecs the Java bundle declares, also for a dependency whose models Java owns.
+    def jvm_profiles(self, target: str, plan: NativePlan, names: tuple[tuple[str, ...], ...], manifests: dict[tuple[str, ...], SourceManifest], manifest: SourceManifest, analysis: SourceAnalysis, c_prefixes: dict[tuple[str, ...], str | None], span: SourceSpan) -> KotlinProfile:
+        def lowered(language: str, name: tuple[str, ...]) -> NativePlan:
+            if language == target and name == manifest.name:
+                return plan
+
+            naming = {module: dependency.naming[language] for module, dependency in manifests.items()}
+            return lower_native(analysis, span, language, name, c_prefixes, naming, dart_web=manifests[name].dart_web)
+
+        # Every dependency is generated on its own, so its profile allocates the same names its bundle declares. The names come in dependency order, before the modules that import them.
+        uses_java = target == "java" or "java" in manifest.targets
+        uses_kotlin = target == "kotlin" or "kotlin" in manifest.targets
+        java_profiles: dict[tuple[str, ...], JavaProfile] = {}
+
+        for name in names:
+            if target == "java" or "java" in manifests[name].targets:
+                java_profiles[name] = JavaProfile(lowered("java", name), span, package=manifests[name].java_package, imports=dict(java_profiles), shared=shares_models(manifests[name]))
+
+        java = JavaProfile(lowered("java", manifest.name), span, package=manifest.java_package, imports=java_profiles, header=self.native_header(manifest, "java"), shared=shares_models(manifest)) if uses_java else None
+        kotlin = None
+
+        if uses_kotlin:
+            kotlin_imports: dict[tuple[str, ...], KotlinProfile] = {}
+
+            for name in names:
+                dependency_plan = lowered("kotlin", name)
+                models = java_profiles.get(name) if shares_models(manifests[name]) else None
+                kotlin_imports[name] = KotlinProfile(dependency_plan, span, package=kotlin_package(manifests[name], dependency_plan), min_sdk=manifests[name].kotlin_min_sdk, imports=dict(kotlin_imports), models=models)
+
+            kotlin = KotlinProfile(lowered("kotlin", manifest.name), span, package=kotlin_package(manifest, plan), min_sdk=manifest.kotlin_min_sdk, imports=kotlin_imports, header=self.native_header(manifest, "kotlin"), models=java if shares_models(manifest) else None)
+
+        profile = java if target == "java" else kotlin
+        assert profile is not None
+        return profile
 
     # An include prefix publishes the module's umbrella headers under include/<prefix>.
     @staticmethod
@@ -506,6 +527,24 @@ class Compiler:
             files["polyglue-integration.gradle"] = environment.get_template("kotlin/integration.gradle.jinja").render(module=module, identity=f"polyglue {version('polyglue')} for the app binary {manifest.binary}").encode("utf-8")
 
         return files
+
+
+# Java owns the records, enums, flags and variants of a module that declares both JVM targets, unless its YAML gives them to Kotlin (section 9.5).
+def shares_models(manifest: SourceManifest) -> bool:
+    return "kotlin" in manifest.targets and manifest.kotlin_model_source == "java"
+
+
+# Java and Kotlin declare different classes for the same interface, a CompletableFuture one and a suspend one, so a module with both needs two packages. The check reads the declared targets, so it does not depend on the target an invocation selects.
+def check_jvm_packages(manifest: SourceManifest, plan: NativePlan, span: SourceSpan) -> None:
+    if "java" not in manifest.targets or "kotlin" not in manifest.targets:
+        return
+
+    java_package = manifest.java_package or plan.namespace.replace("::", ".")
+
+    if kotlin_package(manifest, plan) != java_package:
+        return
+
+    raise SemanticError("JVM_PACKAGE_CONFLICT", f"Java and Kotlin bindings would both declare their classes in {java_package}. Leave targets.kotlin.package out to use {java_package}.kotlin, or give it another package", span)
 
 
 # When a module also declares Java, the Java bindings own the JVM package, so the Kotlin bindings default to its `kotlin` subpackage and both can live in one app.

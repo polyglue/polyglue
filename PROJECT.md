@@ -1332,7 +1332,7 @@ targets:
 | `targets.java.package` | The module segments in snake_case, joined by `.` | Accepted |
 | `targets.kotlin.package` | The module segments in snake_case, joined by `.`. When Java is also declared, the Java package plus `.kotlin` (section 9.5) | Accepted, including the paired default |
 | `targets.kotlin.min_sdk` | `26` | Accepted. At least 21 |
-| `targets.kotlin.model_source` | `java` when `java` is also declared, otherwise `kotlin` | Planned |
+| `targets.kotlin.model_source` | `java` when `java` is also declared, otherwise `kotlin` | Accepted. `java` needs a `java` target |
 | `targets.dart.package` | The module segments in snake_case, joined by `_` | Accepted |
 | `targets.dart.integer_profile` | `portable`, which maps `int64` and `uint64` to `BigInt` | Accepted. `native` maps `int64` to `int` for a native-only package (section 5.6) |
 | `targets.dart.web` | `false` | Accepted. `true` also generates Dart Web over the JavaScript bundle |
@@ -2098,12 +2098,12 @@ When paired targets are declared together, the plan assigns exactly one owner to
 
 | Combination | Default | Explicit alternative |
 | --- | --- | --- |
-| Java and Kotlin | Java owns shared models and the `CompletableFuture` interface. Kotlin owns a `suspend` interface with the same simple name in its own package | Distinct explicit packages, a proven compatible single owner, or `kotlin.model_source: kotlin` |
+| Java and Kotlin | Java owns shared models and the `CompletableFuture` interface. Kotlin owns a `suspend` interface with the same simple name in its own package | Another explicit Kotlin package, or `targets.kotlin.model_source: kotlin`, which gives each target its own models for bindings that run in separate apps |
 | Objective-C and Swift | Two separate frameworks with the same default module name. Each one owns all of its models and callables | `targets.objc.module` or `targets.swift.module` gives either framework another name |
 | JavaScript and TypeScript | JavaScript owns the ESM implementation and package metadata. TypeScript contributes declarations | Separate packages with an explicit implementation source |
 | Dart and Flutter | Dart owns models and API. Flutter owns plugin metadata and re-exports the Dart API | A separate Dart package dependency |
 
-**JVM.** A Kotlin-only module owns its models and uses short names in its own package. In a paired module, `CompletableFuture` and `suspend` contracts cannot share one JVM binary name. Java keeps its package and the Kotlin callable package defaults to the Java package plus `.kotlin`. This scope applies to every callable in the module, so adding an async method or filtering a target never moves a type. Kotlin imports the Java-owned models directly. Explicitly configured equal packages that need incompatible classes fail with both binary identities. A language prefix is never added silently. Java methods never pretend to support Kotlin named arguments. Typed adapters bridge both contracts through one canonical descriptor and one JNI bridge. Tests cover erasure, mangling, mixed consumers and filter-independent naming.
+**JVM.** A Kotlin-only module owns its models and uses short names in its own package. In a paired module, `CompletableFuture` and `suspend` contracts cannot share one JVM binary name. Java keeps its package and the Kotlin callable package defaults to the Java package plus `.kotlin`. This scope applies to every callable in the module, so adding an async method or filtering a target never moves a type. Kotlin imports the Java-owned models directly. Equal Java and Kotlin packages fail with `JVM_PACKAGE_CONFLICT`, and generating either target checks the names of both. A language prefix is never added silently. Java methods never pretend to support Kotlin named arguments. Kotlin reads and writes the Java-owned models through the public Java codecs, each target keeps its JNI glue in its own C++ namespace, and both glues link into one app binary over the one JVM runtime in `support/jvm`. Tests cover erasure, mangling, mixed consumers and filter-independent naming.
 
 **Apple.** Swift and Objective-C generate separate frameworks, and each one owns all of its models, interfaces and adapters. Both default to the module name in PascalCase, because an app uses one of them. Swift code imports the Swift framework and Objective-C code imports the Objective-C framework. `targets.objc.module` or `targets.swift.module` gives either one another name, for example when one app links both.
 

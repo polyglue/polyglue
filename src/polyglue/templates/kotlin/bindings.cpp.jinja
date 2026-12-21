@@ -208,7 +208,7 @@ static ::polyglue::abi::Status POLYGLUE_CALL {{ name }}(void* cookie{% for arg i
 #include <polyglue/jni-async-consumer.hpp>
 {% endif %}
 
-namespace {{ plan.namespace }}::detail {
+namespace {{ plan.namespace }}::detail::{{ profile.language }} {
 
 {% if profile.element_layouts or profile.nested_keyed %}
 // The in-memory codecs of the records, optionals, results, sets and maps inside list elements and map entries, which cross as words and byte slots unpacked from one byte array.
@@ -477,9 +477,9 @@ const polyglue::jni::Creators::Declaration {{ (interface.c_name ~ "_creator") | 
 {% endfor %}
 {% endif %}
 
-}  // namespace {{ plan.namespace }}::detail
+}  // namespace {{ plan.namespace }}::detail::{{ profile.language }}
 
-using ::{{ plan.namespace }}::detail::JniBridge;
+using ::{{ plan.namespace }}::detail::{{ profile.language }}::JniBridge;
 
 {% for interface in plan.interfaces %}
 {% if interface.implementable_in(profile.language) %}

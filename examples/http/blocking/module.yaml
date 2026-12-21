@@ -11,7 +11,8 @@ targets:
     module: BlockingObjc
     prefix: Blk
   kotlin:
-    package: sample.blocking
+    # Java and Kotlin run in separate apps here, so each owns its models in its own package.
+    model_source: kotlin
   java:
     package: sample.blocking
   python:

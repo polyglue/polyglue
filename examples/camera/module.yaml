@@ -11,7 +11,8 @@ targets:
     module: CameraObjc
     prefix: Cam
   kotlin:
-    package: sample.camera
+    # Java and Kotlin run in separate apps here, so each owns its models in its own package.
+    model_source: kotlin
   java:
     package: sample.camera
   python:

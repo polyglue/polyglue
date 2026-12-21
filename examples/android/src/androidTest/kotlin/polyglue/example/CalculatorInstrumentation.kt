@@ -34,7 +34,7 @@ public class CalculatorInstrumentation : Instrumentation() {
             // The checks call fixture functions of their own in the app binary before their first PolyGlue call, so they open it first.
             PolyGlueBinary.load()
             verifyCalls()
-            result.putString("stream", "\nAndroid calculator interop passed\nAndroid enum and flags interop passed\nAndroid text and bytes interop passed\nAndroid async playback passed\nAndroid async consumer passed\nAndroid business results passed\nAndroid optional values passed\nAndroid scalar arrays passed\nAndroid scalar lists passed\nAndroid service slots passed\nAndroid media player passed\nAndroid custom templates passed\nAndroid direct calls passed\nAndroid nested references passed\nAndroid collections passed\nAndroid variants and time passed\nAndroid sets, maps and overloads passed\nAndroid linked modules passed\nAndroid callbacks passed\nAndroid inheritance, generics, cancellation and streams passed\n")
+            result.putString("stream", "\nAndroid calculator interop passed\nAndroid enum and flags interop passed\nAndroid text and bytes interop passed\nAndroid async playback passed\nAndroid async consumer passed\nAndroid business results passed\nAndroid optional values passed\nAndroid scalar arrays passed\nAndroid scalar lists passed\nAndroid service slots passed\nAndroid media player passed\nAndroid custom templates passed\nAndroid direct calls passed\nAndroid nested references passed\nAndroid collections passed\nAndroid variants and time passed\nAndroid sets, maps and overloads passed\nAndroid linked modules passed\nAndroid callbacks passed\nAndroid inheritance, generics, cancellation and streams passed\nAndroid Java and Kotlin bindings of one module passed\n")
             finish(Activity.RESULT_OK, result)
         } catch (failure: Throwable) {
             result.putString("stream", "\n${failure.stackTraceToString()}\n")
@@ -63,6 +63,7 @@ public class CalculatorInstrumentation : Instrumentation() {
             LinkedModulesChecks.verify()
             MeterChecks.verify()
             ShelterChecks.verify()
+            PairedChecks.verify()
         } finally {
             ServiceRegistry.drainDeferredReleases()
         }

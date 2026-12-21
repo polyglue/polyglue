@@ -985,6 +985,69 @@ interface Kitchen +cpp {
 
 The generated Kotlin of `kitchen` uses `Item` and `Scale` from the package of the `pantry` module, so both modules share one Kotlin type. Generate each module on its own and compile both into the same Gradle module. Set `targets.kotlin.include_prefix` in the imported module, so the native code of the importing module can include its header from `include/<prefix>`. A runnable example is in [examples/linked-modules](../../examples/linked-modules).
 
+### ☕ Share Models With Java
+
+One module can declare both the `java` and the `kotlin` target, and one app can use both bindings. Java then declares the records, enums, flags and variants, and the Kotlin bindings use those Java classes, so a value made in Java passes to Kotlin as it is. Kotlin still declares its own interfaces, in the Java package plus `.kotlin`.
+
+📄 **IDL · Describe a Cart Shared by Java and Kotlin**
+
+```idl
+enum Size {
+    Small = 1,
+    Large = 2,
+}
+
+record Item {
+    name: string;
+    count: uint32;
+    size: Size;
+}
+
+record Basket {
+    items: list<Item>;
+}
+
+interface Cart +cpp {
+    static create(): Cart;
+    add(item: Item): Basket;
+    async checkout(): Item;
+}
+```
+
+⚙️ **YAML · Declare Both JVM Targets**
+
+```yaml
+targets:
+  cpp: {namespace: app::shop}
+  java: {package: polyglue.example.shop}
+  kotlin: {}
+```
+
+☕ **Java · Add an Item**
+
+```java
+Cart cart = Cart.create();
+Item ice = new Item("ice", 7, Size.Large);
+Basket basket = cart.add(ice);
+```
+
+🟣 **Kotlin · Add the Same Kind of Item**
+
+```kotlin
+import polyglue.example.shop.Basket
+import polyglue.example.shop.Item
+import polyglue.example.shop.Size
+import polyglue.example.shop.kotlin.Cart
+
+val cart = Cart.create()
+val basket: Basket = cart.add(Item("bread", 2, Size.Small))
+val largest: Item = cart.checkout()
+```
+
+In Kotlin, `Item` is the Java record, so its fields read as `item.name()` and its unsigned fields are `int` values. Enums and flags are the Java types, whose numbers come from `rawValue()`. Compile the generated `java` folder, the `support/java` folder of the Java bundle and the Kotlin bundle into the same Gradle module, and link both glue files into the app binary. A runnable example is in [examples/paired](../../examples/paired).
+
+Set `targets.kotlin.model_source: kotlin` when the Java and Kotlin bindings of a module run in separate apps, so each declares its own models. The Java and Kotlin packages must differ, and generation fails with `JVM_PACKAGE_CONFLICT` when they are the same.
+
 ### 🧬 Inheritance
 
 A derived IDL interface is a Kotlin interface that extends its base, so a `Dog` is also an `Animal` and a `Resident`. Kotlin calls every inherited operation on a C++ object, and C++ calls them on a Kotlin object.
