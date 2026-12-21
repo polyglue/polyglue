@@ -1114,6 +1114,7 @@ const auto firstGoesOn = boards.at(1)(2, 3);
 ```idl
 interface Sensor {
     readings(count: int32): Stream<float64>;
+    broken(): Stream<float64>;
 }
 ```
 

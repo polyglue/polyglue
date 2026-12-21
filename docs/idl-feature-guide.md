@@ -47,6 +47,7 @@ When a language does not generate a feature yet, a 🚫 line says so. A module t
 | [Buffers](#-buffers) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Weak references](#-weak-references) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Custom names](#-custom-names) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [Overloads](#-overloads) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Documentation and deprecation](#-documentation-and-deprecation) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ## 🧱 The Model in One Minute
@@ -3655,6 +3656,139 @@ var label = Aisle.Create().LabelAt(0);
 ```
 
 `@csharp.name` also renames C# records, fields, enums, enum members, variant cases, interfaces and parameters. C and C++ keep the IDL name, and `@c.name` and `@cpp.name` rename them.
+
+## 🔁 Overloads
+
+Two operations can share a name when their parameter types differ. C++, Swift, Kotlin, Java and C# keep both under the same name. C adds the parameter types to each name. Objective-C, Dart, JavaScript and Python have no overloads, so each overload needs its own name there, and generation fails when one is missing.
+
+📄 **IDL · Find a Product by Id or by Name**
+
+```idl
+/// A store shelf implemented in C++.
+interface Shelf +cpp {
+    static create(): Shelf;
+
+    /// Finds the name of a product by its id.
+    @objc.name("findById")
+    @dart.name("findById")
+    @javascript.name("findById")
+    @python.name("find_by_id")
+    find(id: int32): string;
+
+    /// Finds the price of a product by its name.
+    @objc.name("findByName")
+    @dart.name("findByName")
+    @javascript.name("findByName")
+    @python.name("find_by_name")
+    find(name: string): int32;
+}
+```
+
+🟦 **C++ · Implement Both Finds**
+
+```cpp
+class CppShelf final : public shop::Shelf {
+   public:
+    std::string find(int32_t id) override { return id == 7 ? "Rice" : "Unknown"; }
+
+    int32_t find(std::string name) override { return name == "Rice" ? 499 : 0; }
+};
+```
+
+⚙️ **C · Find by Id and by Name**
+
+```c
+const polyglue_bytes_view rice = {(const uint8_t *)"Rice", 4};
+polyglue_token shelf = POLYGLUE_TOKEN_INIT;
+polyglue_token name = POLYGLUE_TOKEN_INIT;
+int32_t price = 0;
+shop_shelf_create(&shelf, NULL);
+
+if (shop_shelf_find_int32(shelf, 7, &name, NULL) == POLYGLUE_OK) {
+    polyglue_value_read(name, POLYGLUE_VALUE_UTF8, print_label, NULL);
+}
+
+shop_shelf_find_string(shelf, rice, &price, NULL);
+polyglue_value_clear(&name);
+polyglue_provider_release(shelf);
+```
+
+The `print_label` reader is the one from [Custom Names](#-custom-names). A C implementation fills the table members `findInt32` and `findString`, and an overload without parameters ends in `_void`.
+
+🟦 **C++ · Find by Id and by Name**
+
+```cpp
+auto shelf = shop::Shelf::create();
+std::string name = shelf->find(7);
+int32_t price = shelf->find(std::string("Rice"));
+```
+
+🍎 **Swift · Find by Id and by Name**
+
+```swift
+let shelf = try Shelf.create()
+let name = try shelf.find(id: 7)
+let price = try shelf.find(name: "Rice")
+```
+
+🅾️ **Objective-C · Find by Id and by Name**
+
+```objc
+ShopShelf *shelf = [ShopShelf createWithError:&error];
+NSString *name = [shelf findById:7 error:&error];
+int32_t price = 0;
+[shelf findByName:@"Rice" result:&price error:&error];
+```
+
+🤖 **Kotlin · Find by Id and by Name**
+
+```kotlin
+val shelf = Shelf.create()
+val name = shelf.find(7)
+val price = shelf.find("Rice")
+```
+
+☕ **Java · Find by Id and by Name**
+
+```java
+Shelf shelf = Shelf.create();
+String name = shelf.find(7);
+int price = shelf.find("Rice");
+```
+
+🎯 **Dart · Find by Id and by Name**
+
+```dart
+final shelf = Shelf.create();
+final name = shelf.findById(7);
+final price = shelf.findByName('Rice');
+```
+
+🟨 **TypeScript · Find by Id and by Name**
+
+```ts
+const shelf = Shelf.create();
+const name: string = shelf.findById(7);
+const price: number = shelf.findByName("Rice");
+```
+
+🐍 **Python · Find by Id and by Name**
+
+```python
+shelf = Shelf.create()
+name = shelf.find_by_id(7)
+price = shelf.find_by_name("Rice")
+```
+
+🟪 **C# · Find by Id and by Name**
+
+```csharp
+var shelf = Shelf.Create();
+var name = shelf.Find(7);
+var price = shelf.Find("Rice");
+```
+
+Kotlin, Java and C# fail generation when two overloads would get the same parameter types in that language, such as `list<int32>` and `list<string>` on the JVM, or `string` and `optional<string>` in C#. A derived interface can overload an operation it inherits. The inherited operation keeps its name, and only the new one needs a name in the languages without overloads.
 
 ## 📝 Documentation and Deprecation
 
