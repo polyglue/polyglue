@@ -257,6 +257,28 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_weak_release(polyglue_token we
     return AbiBoundary::callRuntime(&Runtime::forget, weak);
 }
 
+extern "C" polyglue_status POLYGLUE_CALL polyglue_transfer_create(polyglue_token owner, polyglue_token destination, polyglue_token* transfer) {
+    if (!AbiBoundary::aligned(transfer)) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    *transfer = {};
+    return AbiBoundary::callRuntime(&Runtime::createTransfer, owner, destination, *transfer);
+}
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_transfer_claim(polyglue_token transfer, polyglue_token destination, polyglue_token* owner) {
+    if (!AbiBoundary::aligned(owner)) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    *owner = {};
+    return AbiBoundary::callRuntime(&Runtime::claimTransfer, transfer, destination, *owner);
+}
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_transfer_abandon(polyglue_token transfer) {
+    return AbiBoundary::callRuntime(&Runtime::abandonTransfer, transfer);
+}
+
 extern "C" polyglue_status POLYGLUE_CALL polyglue_provider_lease(polyglue_token owner, uint32_t flags, polyglue_token* lease) {
     if (!AbiBoundary::aligned(lease) || flags > polyglue::abi::leaseOneShot) {
         return polyglue::Status::InvalidArgument;

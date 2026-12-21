@@ -30,6 +30,7 @@
 #include "ticket-kind.hpp"
 #include "ticket.hpp"
 #include "token-output.hpp"
+#include "transfer-ticket.hpp"
 #include "value-capture.hpp"
 #include "value-ticket.hpp"
 #include "weak-ticket.hpp"
@@ -73,6 +74,9 @@ class Runtime {
     Status upgrade(detail::Token weak, detail::Token& owner, std::uint32_t& present);
     Status forget(detail::Token weak);
     Status copyWeak(detail::Token weak, detail::Token& copy);
+    Status createTransfer(detail::Token owner, detail::Token destination, detail::Token& transfer);
+    Status claimTransfer(detail::Token transfer, detail::Token destination, detail::Token& owner);
+    Status abandonTransfer(detail::Token transfer);
     Status enter(detail::Token owner, abi::ContractId contract, std::uint32_t tableSize, abi::ProviderCall& call, abi::ErrorDetails** details);
     Status supports(detail::Token owner, abi::ContractId contract, std::uint32_t tableSize);
     Status retire(detail::Token ticket, TicketKind kind);
@@ -130,6 +134,8 @@ class Runtime {
     Status findCallable(detail::Token token, std::shared_ptr<Provider>& provider) const;
     Status findScope(detail::Token scope, std::shared_ptr<Context>& context, std::shared_ptr<Attachment>& attachment) const;
     Status findService(detail::Token token, ServiceTicket& ticket) const;
+    Status findTransfer(detail::Token transfer, detail::Token destination, std::shared_ptr<Attachment>& target) const;
+    void revokeTransfers(std::uint64_t context, const Attachment* attachment, std::vector<std::shared_ptr<Provider>>& revoked);
     Status openProcessContext();
     bool isProcessContext(std::uint64_t context) const noexcept;
     void signal(std::vector<std::shared_ptr<ServiceObserver>>& observers);
@@ -159,6 +165,7 @@ class Runtime {
     std::unordered_map<std::uint64_t, DataTicket> storedData;
     std::unordered_map<std::uint64_t, ServiceTicket> serviceTickets;
     std::unordered_map<std::uint64_t, WeakTicket> weakTickets;
+    std::unordered_map<std::uint64_t, TransferTicket> transferTickets;
     std::unordered_map<std::uint64_t, std::shared_ptr<ServiceObserver>> observationTickets;
     ServiceSlots services;
     detail::Token processControl{};

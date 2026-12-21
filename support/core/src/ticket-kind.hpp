@@ -28,6 +28,7 @@ enum class TicketKind : std::uint64_t {
     service = 20,
     serviceObservation = 21,
     weakProvider = 22,
+    transfer = 23,
 };
 
 }  // namespace polyglue

@@ -143,6 +143,11 @@ set_target_properties(context-trace PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQU
 target_link_libraries(context-trace PRIVATE polyglue::runtime)
 add_test(NAME context-trace COMMAND context-trace)
 
+add_executable(capability-transfer capability-transfer.cpp)
+set_target_properties(capability-transfer PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(capability-transfer PRIVATE polyglue::runtime Threads::Threads)
+add_test(NAME capability-transfer COMMAND capability-transfer)
+
 add_executable(fault-sweep fault-sweep.cpp)
 set_target_properties(fault-sweep PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(fault-sweep PRIVATE polyglue::runtime)

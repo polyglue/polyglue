@@ -122,6 +122,9 @@
     STATUS(polyglue_list_read_packed, listReadPacked, (polyglue_token owner, polyglue_list_kind kind, polyglue_value_reader reader, void* cookie), (owner, kind, reader, cookie)) \
     STATUS(polyglue_context_counts_read, contextCountsRead, (polyglue_token control, polyglue_context_counts* counts), (control, counts)) \
     STATUS(polyglue_stream_fail, streamFail, (polyglue_token producer, polyglue_error_details* details), (producer, details)) \
-    STATUS(polyglue_context_trace_read, contextTraceRead, (polyglue_token control, polyglue_trace_event* events, uint32_t capacity, uint32_t* count, uint64_t* dropped), (control, events, capacity, count, dropped))
+    STATUS(polyglue_context_trace_read, contextTraceRead, (polyglue_token control, polyglue_trace_event* events, uint32_t capacity, uint32_t* count, uint64_t* dropped), (control, events, capacity, count, dropped)) \
+    STATUS(polyglue_transfer_create, transferCreate, (polyglue_token owner, polyglue_token destination, polyglue_token* transfer), (owner, destination, transfer)) \
+    STATUS(polyglue_transfer_claim, transferClaim, (polyglue_token transfer, polyglue_token destination, polyglue_token* owner), (transfer, destination, owner)) \
+    STATUS(polyglue_transfer_abandon, transferAbandon, (polyglue_token transfer), (transfer))
 
 #endif

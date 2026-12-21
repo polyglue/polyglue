@@ -274,6 +274,10 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_upgrade(polyglue_token 
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_retain(polyglue_token weak, polyglue_token* retained);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_weak_release(polyglue_token weak);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_provider_revoke(polyglue_token lease);
+/* A transfer hands a provider owner to another attachment of the same context. It holds its own owner until the destination claims it once on its executor or its holder abandons it, and closing either attachment or the context revokes it, after which a claim fails and the holder still abandons it. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_transfer_create(polyglue_token owner, polyglue_token destination, polyglue_token* transfer);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_transfer_claim(polyglue_token transfer, polyglue_token destination, polyglue_token* owner);
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_transfer_abandon(polyglue_token transfer);
 /* Owned details of a failed call. polyglue/error-details.h declares the functions that read and destroy them. */
 typedef struct polyglue_error_details polyglue_error_details;
 

@@ -28,6 +28,7 @@ set(POLYGLUE_CORE_SOURCES
     core/src/service-slots.cpp
     core/src/status.cpp
     core/src/stream-runtime.cpp
+    core/src/transfer-runtime.cpp
     core/src/utf8.cpp
     core/src/value-abi.cpp
     core/src/value-buffer.cpp

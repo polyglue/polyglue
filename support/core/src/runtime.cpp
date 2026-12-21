@@ -287,9 +287,10 @@ Status Runtime::closeAttachment(detail::Token token) {
 
         attachment->closing = true;
         services.removeHost(*attachment, displaced, signaled, released);
+        revokeTransfers(token.context, attachment.get(), displaced);
     }
 
-    // Services the attachment hosts release their providers and observations outside the runtime lock.
+    // Services the attachment hosts and the transfers it sends or receives release their providers and observations outside the runtime lock.
     displaced.clear();
     released.clear();
     signal(signaled);

@@ -118,6 +118,27 @@ polyglue_context_counts counts = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_context
 polyglue_status status = polyglue_context_counts_read(context, &counts);
 ```
 
+To see what happened in a context, open it with `traceEnabled` set to 1. The context then keeps the last 1024 transitions: context opened and closing, attachment opened and closing, provider created, and async operation started, cancelling and completed. Each event has the context, attachment and operation IDs, the elapsed time since the context opened in nanoseconds and the completion status. It never holds a value or a handle. `polyglue_context_trace_read` moves the oldest events out and reports how many events the full log could not keep. Tracing is off by default.
+
+⚙️ **C · Read the Trace of a Context**
+
+```c
+polyglue_context_options options = {{POLYGLUE_ABI_VERSION, sizeof(polyglue_context_options)}};
+options.traceEnabled = 1;
+
+polyglue_token context = POLYGLUE_TOKEN_INIT;
+polyglue_status status = polyglue_context_open(&options, &context);
+
+polyglue_trace_event events[64];
+uint32_t count = 0;
+uint64_t dropped = 0;
+status = polyglue_context_trace_read(context, events, 64, &count, &dropped);
+
+for (uint32_t index = 0; index < count; ++index) {
+    printf("%llu %u %u\n", (unsigned long long)events[index].elapsedNanoseconds, events[index].transition, events[index].status);
+}
+```
+
 This complete program implements the calculator above in C and calls it from C. It is a short version of [examples/native/calculator-fixture.c](../../examples/native/calculator-fixture.c) and [examples/native/calculator-c.c](../../examples/native/calculator-c.c).
 
 ⚙️ **C · Implement the Calculator and Call It**

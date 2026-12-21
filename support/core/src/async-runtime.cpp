@@ -1,6 +1,7 @@
 #include <array>
 #include <cstring>
 #include <utility>
+#include <vector>
 
 #include "async-status.hpp"
 #include "runtime.hpp"
@@ -202,6 +203,7 @@ Status Runtime::start(detail::Token prepared, const detail::Token* token, TokenO
 
 Status Runtime::close(detail::Token control) {
     std::shared_ptr<Context> context;
+    std::vector<std::shared_ptr<Provider>> revoked;
 
     {
         const std::lock_guard lock(storedMutex);
@@ -229,7 +231,12 @@ Status Runtime::close(detail::Token control) {
                 attachment->closing = true;
             }
         }
+
+        revokeTransfers(control.context, nullptr, revoked);
     }
+
+    // Pending transfers release their providers outside the runtime lock, because a last owner runs the provider's destroy.
+    revoked.clear();
 
     for (;;) {
         std::shared_ptr<AsyncOperation> state;
