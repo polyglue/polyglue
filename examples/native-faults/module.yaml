@@ -9,3 +9,4 @@ targets:
   objc: {}
   swift:
     module: VaultKit
+  python: {}
