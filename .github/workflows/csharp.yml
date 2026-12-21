@@ -82,6 +82,17 @@ jobs:
           cmake --build "$work/native" --config Release --parallel --target blocking_native
           dotnet build examples/http/blocking/csharp/BlockingChecks.csproj --configuration Release
           uv run --locked python examples/http/run-check.py dotnet examples/http/blocking/csharp/bin/Release/net11.0/BlockingChecks.dll | grep -F "C# blocking worker passed"
+      - name: Generated glue fault sweep and baseline
+        run: |
+          work="$PWD/build/csharp-faults"
+          mkdir -p "$work" build/evidence
+          uv run --locked polyglue generate --config examples/native-faults/module.yaml --target cpp --output "$work/cpp"
+          uv run --locked polyglue generate --config examples/native-faults/module.yaml --target csharp --output "$work/csharp"
+          cmake -S examples/native-faults/csharp -B "$work/native" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_CSHARP_BUNDLE="$work/csharp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dotnet build examples/native-faults/csharp/VaultChecks.csproj --configuration Release
+          dotnet examples/native-faults/csharp/bin/Release/net11.0/VaultChecks.dll sweep | grep -F "Generated C# glue fault sweep passed"
+          dotnet examples/native-faults/csharp/bin/Release/net11.0/VaultChecks.dll bench "$(pwd -W 2>/dev/null || pwd)/build/evidence/bench-csharp.json" | grep -F "Generated C# glue benchmark recorded"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "dotnet=dotnet --version"

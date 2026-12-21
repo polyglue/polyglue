@@ -49,10 +49,12 @@ __pycache__/
 /examples/dart/web/atlas/generated/
 /examples/dart/web/app/.dart_tool/
 
-# .NET build output of the C# example.
+# .NET build output of the C# examples.
 /examples/csharp/app/bin/
 /examples/csharp/app/obj/
 /examples/http/transport/csharp/bin/
 /examples/http/transport/csharp/obj/
 /examples/http/blocking/csharp/bin/
 /examples/http/blocking/csharp/obj/
+/examples/native-faults/csharp/bin/
+/examples/native-faults/csharp/obj/

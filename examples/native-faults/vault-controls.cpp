@@ -13,7 +13,7 @@
 
 using vault::sample::FaultInjector;
 
-// The Python sweep and benchmark reach the vault's service slot and the fault injector through ctypes, on the extension module the generated Python imports.
+// The Python and C# sweeps and benchmarks reach the vault's service slot and the fault injector through ctypes and P/Invoke, on the app binary their generated glue loads.
 extern "C" VAULT_FAULTS_EXPORT void vault_faults_install() {
     polyglue::ServiceRegistry::set<vault::Vault>(std::make_shared<vault::sample::CppVault>("main"));
 }

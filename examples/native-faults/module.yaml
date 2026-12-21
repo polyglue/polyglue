@@ -10,3 +10,5 @@ targets:
   swift:
     module: VaultKit
   python: {}
+  csharp:
+    namespace: VaultKit

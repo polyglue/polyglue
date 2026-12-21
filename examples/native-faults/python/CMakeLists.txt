@@ -12,7 +12,7 @@ find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
 include("${POLYGLUE_PYTHON_BUNDLE}/polyglue-integration.cmake")
 
 # The app binary is the extension module the generated Python imports: the C++ vault, the fault injector, its allocation operators and the controls the sweep reaches through ctypes.
-Python3_add_library(vault_native MODULE WITH_SOABI vault-faults.cpp ../fault-operators.cpp)
+Python3_add_library(vault_native MODULE WITH_SOABI ../vault-controls.cpp ../fault-operators.cpp)
 polyglue_attach_vault(vault_native)
 target_include_directories(vault_native PRIVATE "${POLYGLUE_CPP_BUNDLE}" ..)
 set_target_properties(vault_native PROPERTIES LIBRARY_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}/modules>")
