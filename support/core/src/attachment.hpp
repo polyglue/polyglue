@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "context.hpp"
+#include "correlation-ids.hpp"
 #include "executor-binding.hpp"
 
 namespace polyglue {
@@ -21,6 +22,7 @@ struct Attachment {
     }
 
     std::shared_ptr<Context> context;
+    const std::uint64_t correlation = CorrelationIds::next();
     const std::shared_ptr<ExecutorBinding> owner;
     const bool anyThread;
     std::map<std::string, std::shared_ptr<ExecutorBinding>> named;

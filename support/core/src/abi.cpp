@@ -24,13 +24,14 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_context_open(const polyglue_co
 
     *control = {};
     polyglue::ContextLimits limits;
-    const auto checked = AbiBoundary::contextLimits(options, limits);
+    bool tracing = false;
+    const auto checked = AbiBoundary::contextLimits(options, limits, tracing);
 
     if (checked != polyglue::Status::Ok) {
         return checked;
     }
 
-    return AbiBoundary::callRuntime(&Runtime::open, limits, *control);
+    return AbiBoundary::callRuntime(&Runtime::open, limits, tracing, *control);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_context_close(polyglue_token control) {
@@ -66,6 +67,16 @@ extern "C" polyglue_status POLYGLUE_CALL polyglue_context_counts_read(polyglue_t
     }
 
     return AbiBoundary::callRuntime(&Runtime::countContext, control, *counts);
+}
+
+extern "C" polyglue_status POLYGLUE_CALL polyglue_context_trace_read(polyglue_token control, polyglue_trace_event* events, uint32_t capacity, uint32_t* count, uint64_t* dropped) {
+    if (!AbiBoundary::aligned(count) || !AbiBoundary::aligned(dropped) || (capacity > 0 && !AbiBoundary::aligned(events))) {
+        return polyglue::Status::InvalidArgument;
+    }
+
+    *count = 0;
+    *dropped = 0;
+    return AbiBoundary::callRuntime(&Runtime::readTrace, control, events, capacity, *count, *dropped);
 }
 
 extern "C" polyglue_status POLYGLUE_CALL polyglue_context_attach(polyglue_token scope, const polyglue_executor* owner, polyglue_entry entry, polyglue_token* attachment) {

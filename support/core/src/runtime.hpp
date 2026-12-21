@@ -40,7 +40,7 @@ class Runtime {
    public:
     static Runtime& instance();
 
-    Status open(const ContextLimits& limits, detail::Token& control);
+    Status open(const ContextLimits& limits, bool tracing, detail::Token& control);
     Status close(detail::Token control);
     Status releaseContext(detail::Token control);
     Status create(detail::Token scope, const abi::ProviderDescriptor& descriptor, detail::Token& owner);
@@ -66,6 +66,7 @@ class Runtime {
     Status releaseAttachment(detail::Token attachment);
     Status awaitContext(detail::Token control, std::uint64_t timeoutMilliseconds);
     Status countContext(detail::Token control, abi::ContextCounts& counts);
+    Status readTrace(detail::Token control, abi::TraceEvent* events, std::uint32_t capacity, std::uint32_t& count, std::uint64_t& dropped);
     Status retain(detail::Token owner, detail::Token& retained);
     Status lease(detail::Token owner, std::uint32_t flags, detail::Token& lease);
     Status weaken(detail::Token owner, detail::Token& weak);

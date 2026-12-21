@@ -72,7 +72,7 @@ class AbiBoundary {
         return counts->header.abiVersion == abi::abiVersion ? Status::Ok : Status::IncompatibleAbi;
     }
 
-    static Status contextLimits(const abi::ContextOptions* options, ContextLimits& limits) noexcept {
+    static Status contextLimits(const abi::ContextOptions* options, ContextLimits& limits, bool& tracing) noexcept {
         if (options == nullptr) {
             return Status::Ok;
         }
@@ -83,6 +83,10 @@ class AbiBoundary {
 
         if (options->header.abiVersion != abi::abiVersion) {
             return Status::IncompatibleAbi;
+        }
+
+        if (options->traceEnabled > 1 || options->reserved != 0) {
+            return Status::InvalidDescriptor;
         }
 
         const abi::Limit* const entries[] = {&options->providers, &options->operations, &options->cancellations, &options->values, &options->references, &options->attachments, &options->streams, &options->data};
@@ -99,6 +103,7 @@ class AbiBoundary {
             }
         }
 
+        tracing = options->traceEnabled == 1;
         return Status::Ok;
     }
 

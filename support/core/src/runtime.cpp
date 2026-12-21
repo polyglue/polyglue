@@ -23,7 +23,7 @@ Runtime& Runtime::instance() {
     return *runtime;
 }
 
-Status Runtime::open(const ContextLimits& limits, detail::Token& control) {
+Status Runtime::open(const ContextLimits& limits, bool tracing, detail::Token& control) {
     const std::lock_guard lock(storedMutex);
     auto token = issue(0, TicketKind::context);
 
@@ -32,7 +32,9 @@ Status Runtime::open(const ContextLimits& limits, detail::Token& control) {
     }
 
     token.context = token.ticket;
-    contexts.emplace(token.context, std::make_shared<Context>(limits));
+    const auto context = std::make_shared<Context>(limits, tracing);
+    contexts.emplace(token.context, context);
+    context->traced(abi::traceContextOpened);
     control = token;
     return Status::Ok;
 }
@@ -95,6 +97,7 @@ Status Runtime::create(detail::Token scope, const abi::ProviderDescriptor& descr
         return Status::ResourceExhausted;
     }
 
+    context->traced(abi::traceProviderCreated, attachment ? attachment->correlation : 0);
     owner = token;
     return Status::Ok;
 }
@@ -199,7 +202,8 @@ Status Runtime::attach(detail::Token scope, const abi::Executor& owner, bool any
 
     // Allocation and insertion finish before the counter, the executor ownership and the output change, so a failure publishes nothing.
     auto binding = std::make_shared<ExecutorBinding>(owner);
-    attachments.emplace(token.ticket, std::make_shared<Attachment>(context, binding, anyThread));
+    const auto created = std::make_shared<Attachment>(context, binding, anyThread);
+    attachments.emplace(token.ticket, created);
 
     if (!context->reserve(ContextCounter::attachments)) {
         attachments.erase(token.ticket);
@@ -207,6 +211,7 @@ Status Runtime::attach(detail::Token scope, const abi::Executor& owner, bool any
     }
 
     binding->accept();
+    context->traced(abi::traceAttachmentOpened, created->correlation);
     attachment = token;
     return Status::Ok;
 }
@@ -274,6 +279,10 @@ Status Runtime::closeAttachment(detail::Token token) {
 
         if (status != Status::Ok) {
             return status;
+        }
+
+        if (!attachment->closing) {
+            attachment->context->traced(abi::traceAttachmentClosing, attachment->correlation);
         }
 
         attachment->closing = true;
@@ -376,6 +385,23 @@ Status Runtime::countContext(detail::Token control, abi::ContextCounts& counts) 
     counts.attachments = context->liveAttachments.load(std::memory_order_acquire);
     counts.streams = context->liveStreams.load(std::memory_order_acquire);
     counts.data = context->liveData.load(std::memory_order_acquire);
+    return Status::Ok;
+}
+
+// The reader moves the events out after it leaves the runtime lock, so reading never holds up a call, a release or a close.
+Status Runtime::readTrace(detail::Token control, abi::TraceEvent* events, std::uint32_t capacity, std::uint32_t& count, std::uint64_t& dropped) {
+    std::shared_ptr<Context> context;
+
+    {
+        const std::lock_guard lock(storedMutex);
+        const auto status = findContext(control, context);
+
+        if (status != Status::Ok) {
+            return status;
+        }
+    }
+
+    context->trace.read(events, capacity, count, dropped);
     return Status::Ok;
 }
 

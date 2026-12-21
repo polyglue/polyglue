@@ -173,6 +173,7 @@ Status Runtime::start(detail::Token prepared, const detail::Token* token, TokenO
         state->work = work;
         state->delivery = owners[3];
         state->track();
+        state->context->traced(abi::traceOperationStarted, 0, state->correlation);
         invocation = {owners[1].abi(), owners[2].abi(), work->table, work->provider->descriptor().cookie, work->arguments.data()};
         operation.publish(owners[0]);
     }
@@ -215,10 +216,16 @@ Status Runtime::close(detail::Token control) {
             return Status::InvalidState;
         }
 
+        // Concurrent close requests converge on one transition, so only the first one traces.
+        if (!context->closing) {
+            context->traced(abi::traceContextClosing);
+        }
+
         context->closing = true;
 
         for (auto& [ticket, attachment] : attachments) {
-            if (attachment->context == context) {
+            if (attachment->context == context && !attachment->closing) {
+                context->traced(abi::traceAttachmentClosing, attachment->correlation);
                 attachment->closing = true;
             }
         }
@@ -317,6 +324,7 @@ Status Runtime::cancel(detail::Token operation) {
     }
 
     if (!state->terminal) {
+        state->context->traced(abi::traceOperationCancelling, 0, state->correlation);
         state->settle(Status::Cancelled);
         discardUnclaimed(*state, discarded);
         state->notification.swap(ready);
@@ -406,6 +414,7 @@ Status Runtime::complete(detail::Token completion, abi::ContractId operationCont
     }
 
     state->canonical = status;
+    state->context->traced(abi::traceOperationCompleted, 0, state->correlation, status);
     state->payload.swap(incoming);
     state->notification.swap(ready);
     lock.unlock();

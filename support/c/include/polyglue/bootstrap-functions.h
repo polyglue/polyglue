@@ -121,6 +121,7 @@
     STATUS(polyglue_list_unpack, listUnpack, (polyglue_list_kind kind, polyglue_bytes_view bytes, polyglue_list_reader reader, void* cookie), (kind, bytes, reader, cookie)) \
     STATUS(polyglue_list_read_packed, listReadPacked, (polyglue_token owner, polyglue_list_kind kind, polyglue_value_reader reader, void* cookie), (owner, kind, reader, cookie)) \
     STATUS(polyglue_context_counts_read, contextCountsRead, (polyglue_token control, polyglue_context_counts* counts), (control, counts)) \
-    STATUS(polyglue_stream_fail, streamFail, (polyglue_token producer, polyglue_error_details* details), (producer, details))
+    STATUS(polyglue_stream_fail, streamFail, (polyglue_token producer, polyglue_error_details* details), (producer, details)) \
+    STATUS(polyglue_context_trace_read, contextTraceRead, (polyglue_token control, polyglue_trace_event* events, uint32_t capacity, uint32_t* count, uint64_t* dropped), (control, events, capacity, count, dropped))
 
 #endif

@@ -10,6 +10,7 @@
 #include "async-work.hpp"
 #include "cancellation-state.hpp"
 #include "context.hpp"
+#include "correlation-ids.hpp"
 #include "notification.hpp"
 
 namespace polyglue {
@@ -28,6 +29,7 @@ class AsyncOperation : public std::enable_shared_from_this<AsyncOperation> {
     bool stop_requested() const noexcept;
 
     const std::shared_ptr<Context> context;
+    const std::uint64_t correlation = CorrelationIds::next();
     const abi::ContractId contract;
     std::shared_ptr<AsyncWork> work;
     std::shared_ptr<CancellationState> cancellation;

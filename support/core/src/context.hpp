@@ -11,17 +11,26 @@
 
 #include "context-counter.hpp"
 #include "context-limits.hpp"
+#include "correlation-ids.hpp"
+#include "trace-log.hpp"
 
 namespace polyglue {
 
 class AsyncOperation;
 
 struct Context {
-    Context() noexcept = default;
+    Context() : trace(false) {}
 
-    explicit Context(ContextLimits configured) noexcept : limits(std::move(configured)) {}
+    Context(ContextLimits configured, bool tracing) : limits(std::move(configured)), trace(tracing) {}
+
+    // Records one transition of this context in its trace log, which does nothing unless the context traces.
+    void traced(abi::TraceTransition transition, std::uint64_t attachment = 0, std::uint64_t operation = 0, Status status = Status::Ok) noexcept {
+        trace.record(correlation, transition, attachment, operation, status);
+    }
 
     const ContextLimits limits;
+    const std::uint64_t correlation = CorrelationIds::next();
+    TraceLog trace;
     std::atomic<std::uint64_t> liveProviders{0};
     std::atomic<std::uint64_t> liveOperations{0};
     std::atomic<std::uint64_t> liveCancellations{0};

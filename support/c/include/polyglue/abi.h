@@ -209,6 +209,9 @@ typedef struct polyglue_context_options {
     polyglue_limit attachments;
     polyglue_limit streams;
     polyglue_limit data;
+    /* 1 records the context's transitions in its bounded trace log, and 0, the default, records nothing. */
+    uint32_t traceEnabled;
+    uint32_t reserved;
 } polyglue_context_options;
 
 // The live objects of each kind in a context, so a conformance check can prove that every kind returns to its baseline. The caller sets the header and the core fills every count.
@@ -224,6 +227,27 @@ typedef struct polyglue_context_counts {
     uint64_t data;
 } polyglue_context_counts;
 
+/* The transitions a context traces. Each event names the runtime-generated IDs of its context, attachment and async operation, never a handle, value or pointer. */
+typedef uint32_t polyglue_trace_transition;
+#define POLYGLUE_TRACE_CONTEXT_OPENED 1u
+#define POLYGLUE_TRACE_CONTEXT_CLOSING 2u
+#define POLYGLUE_TRACE_ATTACHMENT_OPENED 3u
+#define POLYGLUE_TRACE_ATTACHMENT_CLOSING 4u
+#define POLYGLUE_TRACE_PROVIDER_CREATED 5u
+#define POLYGLUE_TRACE_OPERATION_STARTED 6u
+#define POLYGLUE_TRACE_OPERATION_CANCELLING 7u
+#define POLYGLUE_TRACE_OPERATION_COMPLETED 8u
+
+/* One traced transition. An ID is 0 when the transition has no attachment or operation, the status is the outcome a completion publishes, and the time is monotonic nanoseconds since the context opened. */
+typedef struct polyglue_trace_event {
+    uint64_t context;
+    uint64_t attachment;
+    uint64_t operation;
+    uint64_t elapsedNanoseconds;
+    polyglue_trace_transition transition;
+    polyglue_status status;
+} polyglue_trace_event;
+
 POLYGLUE_API const char* POLYGLUE_CALL polyglue_status_name(polyglue_status status);
 
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_open(const polyglue_context_options* options, polyglue_token* control);
@@ -232,6 +256,8 @@ POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_release(polyglue_tok
 
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_await_closed(polyglue_token control, uint64_t timeoutMilliseconds);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_counts_read(polyglue_token control, polyglue_context_counts* counts);
+/* Moves up to capacity of the oldest traced events into events, in the order they happened, and reports the events the full or busy log could not keep since the last read. */
+POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_context_trace_read(polyglue_token control, polyglue_trace_event* events, uint32_t capacity, uint32_t* count, uint64_t* dropped);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_close(polyglue_token attachment);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_await_closed(polyglue_token attachment, uint64_t timeoutMilliseconds);
 POLYGLUE_API polyglue_status POLYGLUE_CALL polyglue_attachment_release(polyglue_token attachment);
@@ -296,12 +322,22 @@ using ProviderCall = polyglue_provider_call;
 using Limit = polyglue_limit;
 using ContextOptions = polyglue_context_options;
 using ContextCounts = polyglue_context_counts;
+using TraceTransition = polyglue_trace_transition;
+using TraceEvent = polyglue_trace_event;
 using DestroyProvider = polyglue_destroy_provider;
 using ErrorDetails = polyglue_error_details;
 inline constexpr auto abiVersion = POLYGLUE_ABI_VERSION;
 inline constexpr auto leaseScoped = POLYGLUE_LEASE_SCOPED;
 inline constexpr auto leaseOneShot = POLYGLUE_LEASE_ONE_SHOT;
 inline constexpr auto providerMaxViews = POLYGLUE_PROVIDER_MAX_VIEWS;
+inline constexpr auto traceContextOpened = POLYGLUE_TRACE_CONTEXT_OPENED;
+inline constexpr auto traceContextClosing = POLYGLUE_TRACE_CONTEXT_CLOSING;
+inline constexpr auto traceAttachmentOpened = POLYGLUE_TRACE_ATTACHMENT_OPENED;
+inline constexpr auto traceAttachmentClosing = POLYGLUE_TRACE_ATTACHMENT_CLOSING;
+inline constexpr auto traceProviderCreated = POLYGLUE_TRACE_PROVIDER_CREATED;
+inline constexpr auto traceOperationStarted = POLYGLUE_TRACE_OPERATION_STARTED;
+inline constexpr auto traceOperationCancelling = POLYGLUE_TRACE_OPERATION_CANCELLING;
+inline constexpr auto traceOperationCompleted = POLYGLUE_TRACE_OPERATION_COMPLETED;
 
 }  // namespace polyglue::abi
 #endif
