@@ -1184,7 +1184,8 @@ A view is valid only during the call. A `DataRef` is shared and can be kept.
 ```idl
 @cpp.name("AccountStore")
 interface Store {
-    @cpp.name("fetchAccount") find(id: uint64): string;
+    @cpp.name("fetchAccount")
+    find(id: uint64): string;
 }
 ```
 

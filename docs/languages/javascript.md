@@ -1627,8 +1627,10 @@ JavaScript has no overloading, so every overload needs its own JavaScript name w
 
 ```idl
 interface Bookshelf {
-    @javascript.name("findByCode") find(code: int32): string;
-    @javascript.name("findByTitle") find(title: string): int32;
+    @javascript.name("findByCode")
+    find(code: int32): string;
+    @javascript.name("findByTitle")
+    find(title: string): int32;
 }
 ```
 

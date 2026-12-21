@@ -1553,7 +1553,8 @@ record UserRecord {
 }
 
 interface Store {
-    @c.name("fetch") find(id: uint64): UserRecord;
+    @c.name("fetch")
+    find(id: uint64): UserRecord;
 }
 
 @c.name("limit")
