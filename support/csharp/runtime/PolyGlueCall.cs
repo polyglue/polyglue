@@ -17,10 +17,20 @@ internal sealed unsafe class PolyGlueCall : IDisposable
     internal PolyGlueCall(int inputWidth, bool inputValues, int outputWidth, bool outputValues)
     {
         PolyGlueHost.EnsureReady();
-        Input = (ulong*)NativeMemory.AllocZeroed((nuint)Math.Max(inputWidth, 1), sizeof(ulong));
-        Output = (ulong*)NativeMemory.AllocZeroed((nuint)Math.Max(outputWidth, 1), sizeof(ulong));
-        InputValues = inputValues ? Values((uint)inputWidth) : 0;
-        OutputValues = outputValues ? Values((uint)outputWidth) : 0;
+
+        // A constructor that throws gives the caller no object to dispose, so it releases what it already allocated before the failure leaves.
+        try
+        {
+            Input = (ulong*)NativeMemory.AllocZeroed((nuint)Math.Max(inputWidth, 1), sizeof(ulong));
+            Output = (ulong*)NativeMemory.AllocZeroed((nuint)Math.Max(outputWidth, 1), sizeof(ulong));
+            InputValues = inputValues ? Values((uint)inputWidth) : 0;
+            OutputValues = outputValues ? Values((uint)outputWidth) : 0;
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     internal ulong* Input { get; }
