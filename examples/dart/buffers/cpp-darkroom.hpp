@@ -23,6 +23,9 @@ namespace darkroom {
 // Reads and writes the bytes Dart lends in place, keeps a shared reference to a photo and hands out new zero-filled photos. It is a provider because it completes an async operation.
 class CppDarkroom final : public Darkroom::Provider {
    public:
+    using Members = decltype(std::declval<Darkroom&>().members(std::declval<Crowd>()));
+    using Crowds = decltype(std::declval<Darkroom&>().crowds(std::declval<Crowd>()));
+
     uint32_t checksum(std::span<const std::uint8_t> photo) override {
         uint32_t sum = 0;
 
@@ -75,6 +78,51 @@ class CppDarkroom final : public Darkroom::Provider {
             (void)completion.complete(regrouped.get());
         });
         // clang-format on
+    }
+
+    // A worker thread sends each member and waits while the reader has no room, so the stream works whichever side reads it.
+    Members members(Crowd crowd) override {
+        auto [producer, source] = Members::create(2);
+
+        // clang-format off
+        startWorker([members = std::move(crowd.members), producer = std::move(producer)]() mutable {
+            for (const auto& member : members) {
+                if (producer.send(member) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+        // clang-format on
+
+        return std::move(source);
+    }
+
+    Crowds crowds(Crowd crowd) override {
+        auto [producer, source] = Crowds::create(2);
+
+        // clang-format off
+        startWorker([crowd = std::move(crowd), producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < 2; ++index) {
+                if (producer.send(crowd) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+        // clang-format on
+
+        return std::move(source);
+    }
+
+    Members relayMembers(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override {
+        return retoucher->members(std::move(crowd));
+    }
+
+    Crowds relayCrowds(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override {
+        return retoucher->crowds(std::move(crowd));
     }
 
     // Hands the Dart lab proofs that hold shared photos to mount. The isolate runs it after this call returns, so the darkroom keeps the pending result until mounted() reads it.

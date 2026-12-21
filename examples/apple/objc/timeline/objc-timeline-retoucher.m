@@ -134,6 +134,24 @@
 }
 
 // Answers on a global queue with the last host C++ passed.
+- (nullable PolyGlueObjcStream<PolyGlueObjcWeakRef<TimelineHost *> *> *)members:(TimelineCrowd *)crowd error:(NSError *_Nullable *_Nullable)error {
+    __block NSUInteger index = 0;
+
+    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(PolyGlueObjcWeakRef<TimelineHost *> *_Nullable, NSError *_Nullable)) {
+      deliver(index < crowd.members.count ? crowd.members[index++] : nil, nil);
+    }];
+}
+
+- (nullable PolyGlueObjcStream<TimelineCrowd *> *)crowds:(TimelineCrowd *)crowd error:(NSError *_Nullable *_Nullable)error {
+    __block BOOL sent = NO;
+    TimelineCrowd *reversed = [[TimelineCrowd alloc] initWithMembers:crowd.members.reverseObjectEnumerator.allObjects rooms:crowd.rooms lead:crowd.lead];
+
+    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(TimelineCrowd *_Nullable, NSError *_Nullable)) {
+      deliver(sent ? nil : reversed, nil);
+      sent = YES;
+    }];
+}
+
 - (void)regroupLater:(PolyGlueObjcWeakRef<TimelineHost *> *)lead crowd:(TimelineCrowd *)crowd completion:(void (^)(TimelineCrowd *_Nullable result, NSError *_Nullable error))completion {
     // clang-format off
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{

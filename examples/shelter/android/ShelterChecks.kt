@@ -214,13 +214,18 @@ internal object ShelterChecks {
         val clinic = Clinic.create()
         val noticed = runBlocking { clinic.noticeLater(weak) }
         val later = runBlocking { listOf(clinic.regroupLater(weak, crowd), clinic.relayLater(retoucher, weak, crowd)) }
+        // Weak references cross streams directly and inside records, from C++ and from the flows of the Kotlin retoucher.
+        val streamed = runBlocking { shelter.members(crowd).toList() }
+        val streamedCrowds = runBlocking { shelter.crowds(crowd).toList() }
+        val relayedMembers = shelter.relayMembers(retoucher, crowd)
+        check(streamed.map { lockedName(it) } == listOf("rex", "ivy") && streamedCrowds.size == 2 && streamedCrowds.all { item -> item.members.map { lockedName(it) } == listOf("rex", "ivy") && item.rooms["attic"]?.let { lockedName(it) } == "rex" } && relayedMembers.map { lockedName(it) } == listOf("rex", "ivy", "ivy", "rex")) { "Weak references cross streams both ways" }
         check(lockedName(noticed) == "rex" && later.all { regrouped -> regrouped.members.map { lockedName(it) } == listOf("ivy", "rex") && regrouped.rooms["attic"]?.let { lockedName(it) } == "rex" && (regrouped.lead as? PolyGlueResult.Success)?.value?.let { lockedName(it) } == "rex" }) { "Weak references cross async operations both ways" }
 
         other.release()
         check(shelter.roster(retoucher, listOf(weak, backup), emptyMap()).map { lockedName(it) } == listOf("rex", "rex")) { "A released resident drops out of the roster" }
         resident.release()
         check(roster.all { lockedName(it) == null } && (occupant as PolyGlueResult.Success).value.let { lockedName(it) } == null) { "Weak references in lists and results lock to null once the last owner is released" }
-        check((crowds + later).all { regrouped -> regrouped.members.all { lockedName(it) == null } && regrouped.rooms.values.all { lockedName(it) == null } } && lockedName(noticed) == null) { "Weak references a record holds lock to null once the last owner is released" }
+        check((crowds + later + streamedCrowds).all { regrouped -> regrouped.members.all { lockedName(it) == null } && regrouped.rooms.values.all { lockedName(it) == null } } && lockedName(noticed) == null && (streamed + relayedMembers).all { lockedName(it) == null }) { "Weak references a record holds lock to null once the last owner is released" }
         check(lockedName(weak) == null && lockedName(shelter.recall()) == null && lockedName(sighted.target) == null && lockedName(relayed.target) == null) { "Every weak copy locks to null once the last owner is released" }
         check(retoucher.noticed?.let { lockedName(it) } == null && shelter.recognize(retoucher, weak) == "gone") { "A weak reference a Kotlin implementation kept locks to null too" }
         check(status { KotlinResident("ace").toWeakRef() } == PolyGlueStatus.InvalidArgument) { "A Kotlin implementation has no native owner to weaken" }

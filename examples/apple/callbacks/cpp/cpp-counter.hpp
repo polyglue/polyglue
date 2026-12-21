@@ -18,6 +18,9 @@ namespace app::callbacks::example {
 // Counts on its own worker threads, so the Swift closure of a count is called after the call that started it returned.
 class CppCounter final : public app::callbacks::Counter::Provider {
    public:
+    using Members = decltype(std::declval<app::callbacks::Counter&>().members(std::declval<app::callbacks::Crowd>()));
+    using Crowds = decltype(std::declval<app::callbacks::Counter&>().crowds(std::declval<app::callbacks::Crowd>()));
+
     CppCounter() = default;
     CppCounter(const CppCounter&) = delete;
     CppCounter& operator=(const CppCounter&) = delete;
@@ -57,6 +60,47 @@ class CppCounter final : public app::callbacks::Counter::Provider {
         workers.emplace_back([regrouped = std::move(regrouped), completion = std::move(completion)]() mutable {
             (void)completion.complete(regrouped.get());
         });
+    }
+
+    // A worker thread sends each member and waits while the reader has no room, so the stream works whichever side reads it.
+    Members members(app::callbacks::Crowd crowd) override {
+        auto [producer, source] = Members::create(2);
+
+        workers.emplace_back([members = std::move(crowd.members), producer = std::move(producer)]() mutable {
+            for (const auto& member : members) {
+                if (producer.send(member) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    Crowds crowds(app::callbacks::Crowd crowd) override {
+        auto [producer, source] = Crowds::create(2);
+
+        workers.emplace_back([crowd = std::move(crowd), producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < 2; ++index) {
+                if (producer.send(crowd) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    Members relayMembers(std::shared_ptr<app::callbacks::Uploader> uploader, app::callbacks::Crowd crowd) override {
+        return uploader->members(std::move(crowd));
+    }
+
+    Crowds relayCrowds(std::shared_ptr<app::callbacks::Uploader> uploader, app::callbacks::Crowd crowd) override {
+        return uploader->crowds(std::move(crowd));
     }
 
     void pacing(int64_t step, polyglue::Completion<app::callbacks::Progress> completion) override {

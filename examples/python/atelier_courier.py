@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import AsyncIterator
 from typing import ClassVar
 
 from atelier.api import Caption, Courier, Crowd, Darkroom, Progress, Proof, Shelf, Tool
@@ -75,6 +76,13 @@ class PythonCourier(Courier):
             done += 1
 
         return done
+
+    async def members(self, crowd: Crowd) -> AsyncIterator[PolyGlueWeakRef[Darkroom]]:
+        for member in crowd.members:
+            yield member
+
+    async def crowds(self, crowd: Crowd) -> AsyncIterator[Crowd]:
+        yield Crowd(list(reversed(crowd.members)), crowd.rooms, crowd.lead)
 
     async def regroup_later(self, lead: PolyGlueWeakRef[Darkroom], crowd: Crowd) -> Crowd:
         await asyncio.sleep(0)

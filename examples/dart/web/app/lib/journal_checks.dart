@@ -230,6 +230,12 @@ final class DartSpotter implements Spotter {
   Crowd regroup(Crowd crowd) => Crowd(crowd.members.reversed.toList(), crowd.rooms, crowd.lead);
 
   @override
+  Stream<PolyGlueWeakRef<Journal>> members(Crowd crowd) => Stream<PolyGlueWeakRef<Journal>>.fromIterable(crowd.members);
+
+  @override
+  Stream<Crowd> crowds(Crowd crowd) => Stream<Crowd>.value(Crowd(crowd.members.reversed.toList(), crowd.rooms, crowd.lead));
+
+  @override
   Future<Crowd> regroupLater(PolyGlueWeakRef<Journal> lead, Crowd crowd) async {
     await Future<void>.delayed(Duration.zero);
     return Crowd(crowd.members.reversed.toList(), crowd.rooms, Result.success(lead));
@@ -284,13 +290,17 @@ Future<void> verifyWeakReferences() async {
   final archive = Archive.create();
   final noticedLater = await archive.noticeLater(weak);
   final later = [await archive.regroupLater(weak, crowd), await archive.relayLater(spotter, weak, crowd)];
+  // Weak references cross streams directly and inside records, from C++ and from the streams of the Dart spotter through C++.
+  final streamed = [...await archive.members(crowd).toList(), ...await archive.relayMembers(spotter, crowd).toList()];
+  final streamedCrowds = [...await archive.crowds(crowd).toList(), ...await archive.relayCrowds(spotter, crowd).toList()];
+  check(streamed.map(ownerOf).join(' ') == 'Ana Bo Ana Bo' && streamedCrowds.map((item) => item.members.map(ownerOf).join(',')).join(' ') == 'Ana,Bo Ana,Bo Bo,Ana', 'Weak references cross streams both ways');
   check(ownerOf(noticedLater) == 'Ana' && later.every((regrouped) => regrouped.members.map(ownerOf).join(' ') == 'Bo Ana' && ownerOf(regrouped.rooms['attic']!) == 'Ana' && regrouped.lead.isSuccess && ownerOf(regrouped.lead.value) == 'Ana'), 'Weak references cross async operations both ways');
 
   other.release();
   check(keeper.roster(spotter, [weak, backup], {}).map(ownerOf).join(' ') == 'Ana Ana', 'A released journal drops out of the roster');
   room.release();
   check(roster.every((journal) => ownerOf(journal) == 'gone') && ownerOf(occupant.value) == 'gone', 'Weak references in lists and results lock to null once the last owner is released');
-  check([...crowds, ...later].every((regrouped) => regrouped.members.every((journal) => ownerOf(journal) == 'gone') && regrouped.rooms.values.every((journal) => ownerOf(journal) == 'gone')) && ownerOf(noticedLater) == 'gone', 'Weak references a record holds lock to null once the last owner is released');
+  check([...crowds, ...later, ...streamedCrowds].every((regrouped) => regrouped.members.every((journal) => ownerOf(journal) == 'gone') && regrouped.rooms.values.every((journal) => ownerOf(journal) == 'gone')) && ownerOf(noticedLater) == 'gone' && streamed.every((journal) => ownerOf(journal) == 'gone'), 'Weak references a record holds lock to null once the last owner is released');
   check(ownerOf(weak) == 'gone' && ownerOf(keeper.recall()) == 'gone' && ownerOf(sighted.target) == 'gone' && ownerOf(relayed.target) == 'gone', 'Every weak copy locks to null once the last owner is released');
   final noticed = spotter.noticed;
   check(noticed != null && ownerOf(noticed) == 'gone' && keeper.recognize(spotter, weak) == 'gone', 'A weak reference a Dart implementation kept locks to null too');

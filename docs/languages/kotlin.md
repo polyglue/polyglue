@@ -1387,6 +1387,32 @@ val noticed = clinic.noticeLater(weak)
 val regrouped = clinic.regroupLater(weak, crowd)
 ```
 
+Streams pass weak references the same way, as items and inside the records they stream, in both directions.
+
+📄 **IDL · Stream Weak Residents**
+
+```idl
+interface Clinic +cpp {
+    members(crowd: Crowd): Stream<WeakRef<Resident>>;
+}
+
+interface Retoucher +kotlin {
+    members(crowd: Crowd): Stream<WeakRef<Resident>>;
+}
+```
+
+🤖 **Kotlin · Stream the Members**
+
+```kotlin
+override fun members(crowd: Crowd): Flow<PolyGlueWeakRef<Resident>> = crowd.members.asFlow()
+```
+
+🤖 **Kotlin · Read Weak Residents**
+
+```kotlin
+val members = clinic.members(crowd).toList()
+```
+
 ## 🧱 Buffers
 
 A `DataRef` is a `polyglue.support.PolyGlueData`, which owns shared native bytes. A `DataView` or `MutableDataView` parameter also takes a `PolyGlueData`. The JNI glue lends its storage to native code under a scoped lease for the call, so native code reads or writes the bytes in place and nothing is copied. A `ByteArray` lives on the movable JVM heap, so it enters only through `PolyGlueData.copyOf(bytes)` and leaves only through `toByteArray()`, and the runtime counts each copy.
@@ -1501,12 +1527,6 @@ override suspend fun mount(proofs: List<Proof>): Proof? {
 ```kotlin
 val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"))
 ```
-
-## 🚧 Not Available Yet
-
-These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
-
-- `WeakRef` inside a stream
 
 ## 🚀 Next Steps
 

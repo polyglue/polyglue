@@ -1,10 +1,6 @@
-import re
 from pathlib import Path
 
-import pytest
-
 from polyglue.compiler import Compiler
-from polyglue.semantic_error import SemanticError
 
 
 def module(root: Path, source: str, targets: str = "cpp: {namespace: app::hub}") -> Path:
@@ -235,15 +231,20 @@ def test_async_operations_retain_the_weak_tickets_they_lend(tmp_path):
     assert "value = polyglue::ObjcWeak::adopt(*result, polyglue::ObjcWeak::opener<hub_listener_table>());" in objc
 
 
-@pytest.mark.parametrize(
-    ("source", "targets", "message"),
-    [
-        ("interface Listener { hear(): int32; } variant Pick { Some: WeakRef<Listener>; } interface Hub { picks(): Stream<Pick>; }", "dart: {}", "WeakRef does not cross streams in dart yet"),
-        ("interface Listener { hear(): int32; } interface Hub { listeners(): Stream<WeakRef<Listener>>; }", "kotlin: {}", "WeakRef does not cross streams in kotlin yet"),
-    ],
-)
-def test_weak_references_reject_positions_that_are_not_implemented(tmp_path, source, targets, message):
-    target = targets.split(":")[0]
+# A stream event owns its item only until it is cleared, so every target retains each weak ticket it reads and lends each one it offers.
+def test_streams_retain_the_weak_tickets_their_events_hold(tmp_path):
+    source = "interface Listener +cpp { hear(): int32; } record Group { members: list<WeakRef<Listener>>; } interface Ear +cpp +kotlin +swift +dart +js +python { listeners(): Stream<WeakRef<Listener>>; groups(): Stream<Group>; }"
+    targets = "kotlin: {package: app.hub}, swift: {}, dart: {}, wasm: {}, python: {}"
+    compiler = Compiler.from_file(module(tmp_path / "hub", source, targets))
 
-    with pytest.raises(SemanticError, match=re.escape(message)):
-        Compiler.from_file(module(tmp_path / "hub", source, targets)).validate(target)
+    for target in ("kotlin", "swift", "dart", "wasm", "python"):
+        compiler.generate(target, tmp_path / target)
+
+    swift = (tmp_path / "swift/hub.swift").read_text(encoding="utf-8")
+    adapter = (tmp_path / "dart/dart/lib/src/hub_ear_adapter.dart").read_text(encoding="utf-8")
+    glue = {target: (tmp_path / f"{target}/hub-{target}.cpp").read_text(encoding="utf-8") for target in ("kotlin", "dart", "wasm", "python")}
+
+    assert all("polyglue_weak_retain(taken.value, &retained)" in text for target, text in glue.items() if target != "wasm")
+    assert "polyglue_weak_retain(event.value, &retained)" in glue["wasm"]
+    assert "hub_stream_weak_listener_offer(producer, value.borrow())" in swift
+    assert "scalar_values.dart" not in adapter

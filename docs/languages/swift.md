@@ -1190,7 +1190,43 @@ let noticed = try await counter.noticeLater(receipt: weak)
 let regrouped = try await counter.regroupLater(lead: weak, crowd: crowd)
 ```
 
-Streams of weak references are not available yet.
+Streams pass weak references the same way, as items and inside the records they stream, in both directions.
+
+📄 **IDL · Stream Weak Receipts**
+
+```idl
+interface Counter +cpp {
+    members(crowd: Crowd): Stream<WeakRef<Receipt>>;
+}
+
+interface Uploader +swift {
+    members(crowd: Crowd): Stream<WeakRef<Receipt>>;
+}
+```
+
+🍎 **Swift · Stream the Members**
+
+```swift
+func members(crowd: Crowd) throws -> PolyGlueStream<PolyGlueWeakRef<Receipt>> {
+    PolyGlueStream(AsyncStream { continuation in
+        for member in crowd.members {
+            continuation.yield(member)
+        }
+
+        continuation.finish()
+    })
+}
+```
+
+🍎 **Swift · Read Weak Receipts**
+
+```swift
+var members: [PolyGlueWeakRef<Receipt>] = []
+
+for try await member in try counter.members(crowd: crowd) {
+    members.append(member)
+}
+```
 
 ### 🧬 Inheritance
 

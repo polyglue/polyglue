@@ -1197,6 +1197,44 @@ var noticed = await ticker.NoticeLaterAsync(weak);
 var regrouped = await ticker.RegroupLaterAsync(weak, crowd);
 ```
 
+Streams pass weak references the same way, as items and inside the records they stream, in both directions.
+
+📄 **IDL · Stream Weak Scanners**
+
+```idl
+interface Ticker +cpp {
+    members(crowd: Crowd): Stream<WeakRef<Scanner>>;
+}
+
+interface Spotter +csharp {
+    members(crowd: Crowd): Stream<WeakRef<Scanner>>;
+}
+```
+
+🟪 **C# · Stream the Members**
+
+```csharp
+public async IAsyncEnumerable<PolyGlueWeakRef<Scanner>> Members(Crowd crowd)
+{
+    foreach (var member in crowd.Members)
+    {
+        await Task.Yield();
+        yield return member;
+    }
+}
+```
+
+🟪 **C# · Read Weak Scanners**
+
+```csharp
+var members = new List<PolyGlueWeakRef<Scanner>>();
+
+await foreach (var member in ticker.Members(crowd))
+{
+    members.Add(member);
+}
+```
+
 Each interface that a `WeakRef` names gets a static `Weaken()`, which weakens a reference that another language implements, such as the scanner C++ created. A C# implementation has no native owner, so weakening one fails with `PolyGlueStatus.InvalidArgument`. The object `Lock()` returns is a strong reference, so the implementation stays alive until you dispose it or the collector frees it. The weak reference has its own `Dispose()`, which frees the weak ticket at once and never affects the implementation.
 
 🟪 **C# · Dispose a Weak Reference With `using`**
@@ -1340,9 +1378,3 @@ A failure arrives as `PolyGlueException`. Its `Status` is a `PolyGlueStatus`, su
 ## 📌 Constants
 
 Constants are members of a generated class named after the module, such as `ShopConstants` for the module `shop`, with their exact values, including the `long.MinValue` extreme and the bits of every float. A list constant is an `IReadOnlyList<T>`, an optional one is nullable, and an array or bytes constant is a `ReadOnlySpan<T>`, so no code can change it.
-
-## 🚧 Not Available Yet
-
-The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
-
-- `WeakRef` inside a stream.

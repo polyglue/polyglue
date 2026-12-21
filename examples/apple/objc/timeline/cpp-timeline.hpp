@@ -17,6 +17,9 @@ namespace objc_timeline::fixture {
 // The C++ timeline that Objective-C creates through Timeline.create(). It is a provider because it completes an async operation.
 class CppTimeline final : public Timeline::Provider {
    public:
+    using Members = decltype(std::declval<Timeline&>().members(std::declval<Crowd>()));
+    using Crowds = decltype(std::declval<Timeline&>().crowds(std::declval<Crowd>()));
+
     CppTimeline() = default;
     CppTimeline(const CppTimeline&) = delete;
     CppTimeline& operator=(const CppTimeline&) = delete;
@@ -65,6 +68,10 @@ class CppTimeline final : public Timeline::Provider {
     void noticeLater(::polyglue::WeakRef<Host> host, ::polyglue::Completion<::polyglue::WeakRef<Host>> completion) override;
     void regroupLater(::polyglue::WeakRef<Host> lead, Crowd crowd, ::polyglue::Completion<Crowd> completion) override;
     void relayLater(std::shared_ptr<Retoucher> retoucher, ::polyglue::WeakRef<Host> lead, Crowd crowd, ::polyglue::Completion<Crowd> completion) override;
+    Members members(Crowd crowd) override;
+    Crowds crowds(Crowd crowd) override;
+    Members relayMembers(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override;
+    Crowds relayCrowds(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override;
 
    private:
     ::polyglue::WeakRef<Host> storedRemembered;

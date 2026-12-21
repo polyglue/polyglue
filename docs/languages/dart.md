@@ -2096,6 +2096,33 @@ final noticed = await keeper.noticeLater(weak);
 final regrouped = await keeper.regroupLater(weak, crowd);
 ```
 
+Streams pass weak references the same way, as items and inside the records they stream, in both directions.
+
+📄 **IDL · Stream Weak Darkrooms**
+
+```idl
+interface Darkroom +cpp {
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+}
+
+interface Retoucher +dart {
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+}
+```
+
+🎯 **Dart · Stream the Members**
+
+```dart
+@override
+Stream<PolyGlueWeakRef<Darkroom>> members(Crowd crowd) => Stream<PolyGlueWeakRef<Darkroom>>.fromIterable(crowd.members);
+```
+
+🎯 **Dart · Read Weak Darkrooms**
+
+```dart
+final members = await keeper.members(crowd).toList();
+```
+
 ### ✏️ Names
 
 `@c.name` changes the name used in the shared C symbols of every target. The Dart names stay the IDL names.
@@ -2122,7 +2149,6 @@ In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@c
 
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
-- `WeakRef` inside a stream.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 
 ## 🚀 Next Steps

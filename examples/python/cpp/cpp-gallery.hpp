@@ -22,6 +22,9 @@ namespace atelier {
 // Answers prices at once and holds one request until resume() completes it or its caller cancels it, so Python awaits work that finishes on a later call.
 class CppGallery final : public Gallery::Provider {
    public:
+    using Members = decltype(std::declval<Gallery&>().members(std::declval<Crowd>()));
+    using Crowds = decltype(std::declval<Gallery&>().crowds(std::declval<Crowd>()));
+
     CppGallery() = default;
     CppGallery(const CppGallery&) = delete;
     CppGallery& operator=(const CppGallery&) = delete;
@@ -128,6 +131,49 @@ class CppGallery final : public Gallery::Provider {
         workers.emplace_back([regrouped = std::move(regrouped), completion = std::move(completion)]() mutable {
             (void)completion.complete(regrouped.get());
         });
+    }
+
+    // A worker thread sends each member and waits while the reader has no room, so the stream works whichever side reads it.
+    Members members(Crowd crowd) override {
+        auto [producer, source] = Members::create(2);
+        const std::scoped_lock lock(storedMutex);
+
+        workers.emplace_back([members = std::move(crowd.members), producer = std::move(producer)]() mutable {
+            for (const auto& member : members) {
+                if (producer.send(member) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    Crowds crowds(Crowd crowd) override {
+        auto [producer, source] = Crowds::create(2);
+        const std::scoped_lock lock(storedMutex);
+
+        workers.emplace_back([crowd = std::move(crowd), producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < 2; ++index) {
+                if (producer.send(crowd) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    Members relayMembers(std::shared_ptr<Courier> courier, Crowd crowd) override {
+        return courier->members(std::move(crowd));
+    }
+
+    Crowds relayCrowds(std::shared_ptr<Courier> courier, Crowd crowd) override {
+        return courier->crowds(std::move(crowd));
     }
 
     void album(Proof proof, polyglue::Completion<std::vector<Proof>> completion) override {

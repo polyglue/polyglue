@@ -178,7 +178,7 @@ class Module {
 
 {{ write_value(element, "item", "words.data()", 0, "values.get()" if slots else "nullptr", owned=true, jni=false) | trim | indent(16, first=true) }}
 {% else %}
-{{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false, retain=element.interface or element.data_ref) | trim | indent(16, first=true) }}
+{{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false, retain=element.interface or element.data_ref or element.weak_target) | trim | indent(16, first=true) }}
 {% endif %}
                 return ::polyglue::Status::Ok;
             };

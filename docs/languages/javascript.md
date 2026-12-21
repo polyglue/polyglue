@@ -1606,6 +1606,40 @@ const noticed = await timer.noticeLater(weak);
 const regrouped = await timer.regroupLater(weak, crowd);
 ```
 
+Streams pass weak references the same way, as items and inside the records they stream, in both directions.
+
+📄 **IDL · Stream Weak Darkrooms**
+
+```idl
+interface Timer +cpp {
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+}
+
+interface Retoucher +js {
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+}
+```
+
+🟨 **JavaScript · Stream the Members**
+
+```javascript
+const retoucher = {
+    async *members(crowd) {
+        yield* crowd.members;
+    },
+};
+```
+
+🟨 **JavaScript · Read Weak Darkrooms**
+
+```javascript
+const members = [];
+
+for await (const member of timer.members(crowd)) {
+    members.push(member);
+}
+```
+
 ### 📥 Modules
 
 A module can use the types of another module. Both modules share one WebAssembly instance: build their two `<module>-wasm.cpp` files, here `domain-wasm.cpp` and `accounts-wasm.cpp`, into one Emscripten module, with the support folder of one bundle.
@@ -1727,12 +1761,6 @@ const length: number = bookshelf.findByTitle("Emma");
 ```
 
 Your types may use the names of JavaScript globals, such as `Object`, `Map` or `Error`, because the generated code reaches the globals through `globalThis`. Only the names the module exports itself are taken: `PolyGlue`, `ServiceRegistry`, `ServiceType`, `ImplementableServiceType`, `ServiceObservation`, `PolyGlueError`, `PolyGlueStatus`, `PolyGlueDate` and `PolyGlueTimestamp`.
-
-## 🚧 Not Available Yet
-
-The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
-
-- `WeakRef` inside a stream.
 
 ## 🚀 Next Steps
 

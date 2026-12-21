@@ -296,7 +296,7 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_take
 
 {{ write_value(element, "item", "words.data()", 0, "values.get()" if slots else "nullptr", owned=true, jni=false) | trim | indent(8, first=true) }}
 {% else %}
-{{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false, retain=element.interface or element.data_ref) | trim | indent(8, first=true) }}
+{{ write_value(element, "taken.value", "words.data()", 0, "values.get()" if slots else "nullptr", jni=false, retain=element.interface or element.data_ref or element.weak_target) | trim | indent(8, first=true) }}
 {% endif %}
         return ::polyglue::Status::Ok;
     };

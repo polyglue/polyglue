@@ -404,6 +404,49 @@ void CppTimeline::relayLater(std::shared_ptr<Retoucher> retoucher, ::polyglue::W
     });
 }
 
+// A worker thread sends each member and waits while the reader has no room, so the stream works whichever side reads it.
+CppTimeline::Members CppTimeline::members(Crowd crowd) {
+    auto [producer, source] = Members::create(2);
+    const std::scoped_lock lock(storedMutex);
+
+    storedWorkers.emplace_back([members = std::move(crowd.members), producer = std::move(producer)]() mutable {
+        for (const auto& member : members) {
+            if (producer.send(member) != polyglue::Status::Ok) {
+                return;
+            }
+        }
+
+        (void)producer.end();
+    });
+
+    return std::move(source);
+}
+
+CppTimeline::Crowds CppTimeline::crowds(Crowd crowd) {
+    auto [producer, source] = Crowds::create(2);
+    const std::scoped_lock lock(storedMutex);
+
+    storedWorkers.emplace_back([crowd = std::move(crowd), producer = std::move(producer)]() mutable {
+        for (std::int32_t index = 0; index < 2; ++index) {
+            if (producer.send(crowd) != polyglue::Status::Ok) {
+                return;
+            }
+        }
+
+        (void)producer.end();
+    });
+
+    return std::move(source);
+}
+
+CppTimeline::Members CppTimeline::relayMembers(std::shared_ptr<Retoucher> retoucher, Crowd crowd) {
+    return retoucher->members(std::move(crowd));
+}
+
+CppTimeline::Crowds CppTimeline::relayCrowds(std::shared_ptr<Retoucher> retoucher, Crowd crowd) {
+    return retoucher->crowds(std::move(crowd));
+}
+
 // Hands an Objective-C retoucher a list of C++ hosts, awaits the host it picks and names it.
 std::string CppTimeline::greetWith(std::shared_ptr<Retoucher> retoucher) {
     const std::vector<std::shared_ptr<Host>> hosts{std::make_shared<CppHost>("Ivo"), std::make_shared<CppHost>("Noa")};

@@ -351,6 +351,12 @@ async function verifyBuffers(api) {
         first: (darkrooms) => (darkrooms.length > 0 ? { ok: true, value: darkrooms[0] } : { ok: false, error: "nobody" }),
         regroup: (crowd) => new api.Crowd([...crowd.members].reverse(), crowd.rooms, crowd.lead),
         regroupLater: async (lead, crowd) => new api.Crowd([...crowd.members].reverse(), crowd.rooms, { ok: true, value: lead }),
+        async *members(crowd) {
+            yield* crowd.members;
+        },
+        async *crowds(crowd) {
+            yield new api.Crowd([...crowd.members].reverse(), crowd.rooms, crowd.lead);
+        },
     };
     check(api.Darkroom.retouch(retoucher) === "6:111213:78", "A JavaScript implementation reads and writes lent views and hands C++ a DataRef");
     check(pinned !== null && pinned.toBytes().join(",") === "11,12,13", "A JavaScript implementation keeps a DataRef after its call");
@@ -440,13 +446,30 @@ async function verifyWeakReferences(api, retoucher, noticed) {
     const timer = api.Timer.shared();
     const noticedLater = await timer.noticeLater(weak);
     const later = [await timer.regroupLater(weak, crowd), await timer.relayLater(retoucher, weak, crowd)];
+    // Weak references cross streams directly and inside records, from C++ and from the async generators of the JavaScript retoucher through C++.
+    const streamed = [];
+    const streamedCrowds = [];
+
+    for (const stream of [timer.members(crowd), timer.relayMembers(retoucher, crowd)]) {
+        for await (const member of stream) {
+            streamed.push(member);
+        }
+    }
+
+    for (const stream of [timer.crowds(crowd), timer.relayCrowds(retoucher, crowd)]) {
+        for await (const item of stream) {
+            streamedCrowds.push(item);
+        }
+    }
+
+    check(streamed.map(keptBy).join(" ") === "1 2 1 2" && streamedCrowds.map((item) => item.members.map(keptBy).join(",")).join(" ") === "1,2 1,2 2,1", "Weak references cross streams both ways");
     check(keptBy(noticedLater) === 1 && later.every((regrouped) => regrouped.members.map(keptBy).join(" ") === "2 1" && keptBy(regrouped.rooms.get("attic")) === 1 && regrouped.lead.ok && keptBy(regrouped.lead.value) === 1), "Weak references cross async operations both ways");
 
     other.release();
     check(keeper.roster(retoucher, [weak, backup], new Map()).map(keptBy).join(" ") === "1 1", "A released darkroom drops out of the roster");
     room.release();
     check(!roster.some(live) && !live(occupant.value), "Weak references in lists and results lock to null once the last owner is released");
-    check([...crowds, ...later].every((regrouped) => !regrouped.members.some(live) && ![...regrouped.rooms.values()].some(live)) && !live(noticedLater), "Weak references a record holds lock to null once the last owner is released");
+    check([...crowds, ...later, ...streamedCrowds].every((regrouped) => !regrouped.members.some(live) && ![...regrouped.rooms.values()].some(live)) && !live(noticedLater) && !streamed.some(live), "Weak references a record holds lock to null once the last owner is released");
     check(!live(weak) && !live(keeper.recall()) && !live(sighted.target) && !live(relayed.target), "Every weak copy locks to null once the last owner is released");
     check(noticed() !== null && !live(noticed()) && keeper.recognize(retoucher, weak) === "gone", "A weak reference a JavaScript implementation kept locks to null too");
     let rejected = false;

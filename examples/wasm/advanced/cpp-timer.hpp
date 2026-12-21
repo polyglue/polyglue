@@ -10,6 +10,7 @@
 
 #include "advanced.hpp"
 #include "cpp-errand.hpp"
+#include "stream-pump.hpp"
 
 namespace app::advanced::fixture {
 
@@ -43,6 +44,23 @@ class CppTimer final : public Timer::Provider {
     // WebAssembly has no worker threads, so a coroutine awaits the JavaScript retoucher and completes when its promise settles.
     void relayLater(std::shared_ptr<Retoucher> retoucher, polyglue::WeakRef<Darkroom> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
         CppTimer::relay(std::move(retoucher), std::move(lead), std::move(crowd), std::move(completion));
+    }
+
+    // The pump offers each member as the reader asks for it, so the stream needs no thread in WebAssembly.
+    polyglue::StreamSource<polyglue::WeakRef<Darkroom>, detail::StreamWeakRefAdvancedDarkroomCodec> members(Crowd crowd) override {
+        return StreamPump<polyglue::WeakRef<Darkroom>, detail::StreamWeakRefAdvancedDarkroomCodec>::start(std::move(crowd.members));
+    }
+
+    polyglue::StreamSource<Crowd, detail::StreamAdvancedCrowdCodec> crowds(Crowd crowd) override {
+        return StreamPump<Crowd, detail::StreamAdvancedCrowdCodec>::start({crowd, crowd});
+    }
+
+    polyglue::StreamSource<polyglue::WeakRef<Darkroom>, detail::StreamWeakRefAdvancedDarkroomCodec> relayMembers(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override {
+        return retoucher->members(std::move(crowd));
+    }
+
+    polyglue::StreamSource<Crowd, detail::StreamAdvancedCrowdCodec> relayCrowds(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override {
+        return retoucher->crowds(std::move(crowd));
     }
 
     void linger(int32_t size, polyglue::Completion<int32_t> completion) override {

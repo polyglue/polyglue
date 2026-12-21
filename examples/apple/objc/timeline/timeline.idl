@@ -146,6 +146,14 @@ interface Timeline +cpp {
     async regroupLater(lead: WeakRef<Host>, crowd: Crowd): Crowd;
     /// Hands a crowd to the async operation of an Objective-C retoucher and completes with what it answers.
     async relayLater(retoucher: Retoucher, lead: WeakRef<Host>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order from a worker thread.
+    members(crowd: Crowd): Stream<WeakRef<Host>>;
+    /// Streams the crowd twice from a worker thread, so records that hold weak references cross as stream items.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Returns the stream of members an Objective-C retoucher produces, so its items cross into C++ and back.
+    relayMembers(retoucher: Retoucher, crowd: Crowd): Stream<WeakRef<Host>>;
+    /// Returns the stream of crowds an Objective-C retoucher produces.
+    relayCrowds(retoucher: Retoucher, crowd: Crowd): Stream<Crowd>;
 }
 
 /// Tints a photo in place, given a shared negative, and returns a shared print.
@@ -175,6 +183,10 @@ interface Retoucher +objc {
     async greet(hosts: list<Host>): optional<Host>;
     /// Answers later with the crowd, its members in reverse order and led by the given host.
     async regroupLater(lead: WeakRef<Host>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Host>>;
+    /// Streams the crowd once, its members in reverse order.
+    crowds(crowd: Crowd): Stream<Crowd>;
     proofs(): Stream<Proof>;
     /// Answers with the backup of a watch, or its target when it has none.
     pickWatched(watch: Watch): WeakRef<Host>;

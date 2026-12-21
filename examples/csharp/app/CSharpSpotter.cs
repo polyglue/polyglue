@@ -49,6 +49,21 @@ public sealed class CSharpSpotter : Spotter
         return new Crowd(Line(crowd.Members), crowd.Rooms, crowd.Lead);
     }
 
+    public async IAsyncEnumerable<PolyGlueWeakRef<Scanner>> Members(Crowd crowd)
+    {
+        foreach (var member in crowd.Members)
+        {
+            await Task.Yield();
+            yield return member;
+        }
+    }
+
+    public async IAsyncEnumerable<Crowd> Crowds(Crowd crowd)
+    {
+        await Task.Yield();
+        yield return new Crowd(Line(crowd.Members), crowd.Rooms, crowd.Lead);
+    }
+
     public async Task<Crowd> RegroupLaterAsync(PolyGlueWeakRef<Scanner> lead, Crowd crowd, CancellationToken cancellationToken)
     {
         await Task.Yield();

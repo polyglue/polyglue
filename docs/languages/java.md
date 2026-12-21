@@ -1019,7 +1019,7 @@ Item ice = new Item("ice", 7, Size.Large);
 Basket basket = cart.add(ice);
 ```
 
-The [Kotlin guide](kotlin.md#-share-models-with-java) shows the Kotlin side, the build and the `targets.kotlin.model_source` setting.
+When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. Java then declares the records, enums, flags and variants, and the Kotlin bindings use those Java classes, so one app uses both bindings. The [Kotlin guide](kotlin.md#-share-models-with-java) shows the Kotlin side, the build and the `targets.kotlin.model_source` setting.
 
 ## 🪶 Weak References
 
@@ -1208,14 +1208,37 @@ PolyGlueWeakRef<Darkroom> noticed = bank.noticeLater(weak).get(5, TimeUnit.SECON
 Crowd regrouped = bank.regroupLater(weak, crowd).get(5, TimeUnit.SECONDS);
 ```
 
+Streams pass weak references the same way, as items and inside the records they stream, in both directions.
+
+📄 **IDL · Stream Weak Darkrooms**
+
+```idl
+interface Bank +cpp {
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+}
+
+interface Retoucher +java {
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+}
+```
+
+☕ **Java · Stream the Members**
+
+```java
+@Override
+public Flow.Publisher<PolyGlueWeakRef<Darkroom>> members(Crowd crowd) {
+    return new CountingPublisher<>(crowd.members().size(), index -> crowd.members().get((int) index), null);
+}
+```
+
+☕ **Java · Read Weak Darkrooms**
+
+```java
+Collector<PolyGlueWeakRef<Darkroom>> collector = new Collector<>(Integer.MAX_VALUE);
+bank.members(crowd).subscribe(collector);
+List<PolyGlueWeakRef<Darkroom>> members = collector.await().items();
+```
+
 ## 🚨 Errors
 
 A failed call throws `PolyGlueRuntimeError`, whose `getStatus()` returns a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `getDetails()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
-
-## 🚧 Not Available Yet
-
-These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
-
-- `WeakRef` inside a stream.
-
-When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

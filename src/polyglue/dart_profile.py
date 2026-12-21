@@ -613,6 +613,11 @@ class DartProfile:
                 pending.append(item.optional_payload or item.record_element)
                 continue
 
+            # A stream converts each item through the item's own codec.
+            if item.stream_element is not None:
+                pending.append(item.stream_element)
+                continue
+
             if item.set_key is not None:
                 pending.extend(nested for nested in (item.set_key, item.map_value) if nested is not None)
                 continue

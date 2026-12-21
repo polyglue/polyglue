@@ -5843,6 +5843,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-21: Swift passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds`, also under ASan. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Swift passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Swift records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Swift passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, checked by `Checker.roster` and `Downloader.occupant` with the `line`, `rooms` and `first` of a Swift uploader in `examples/apple/callbacks`, also under ASan. Weak references in async operations and streams remain.
@@ -5883,6 +5884,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-21: Objective-C passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds`, also under ASan. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Objective-C passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Objective-C records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Objective-C passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, with result classes named after the interface such as `TimelineHostWeakStringResult`, checked by `Timeline.roster` and `Timeline.occupant` with the `line`, `rooms` and `first` of an Objective-C retoucher in `examples/apple/objc/timeline`, also under ASan. Weak references in async operations and streams remain.
@@ -5920,6 +5922,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-21: Kotlin passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on the JVM with CheckJNI. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Kotlin passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Kotlin records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Kotlin passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, checked by `Shelter.roster` and `Shelter.occupant` with the `line`, `rooms` and `first` of a Kotlin retoucher in `examples/shelter` on the JVM with CheckJNI. Weak references in async operations and streams remain.
@@ -5948,7 +5951,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 #### Acceptance criteria
 
-- [ ] The "Not available yet" section of the Kotlin guide is empty and removed.
+- [x] The "Not available yet" section of the Kotlin guide is empty and removed.
 - [ ] Every feature is proven by the Kotlin workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the Kotlin implementation and usage of every feature.
 
@@ -5967,6 +5970,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-21: Java passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on the JVM with CheckJNI. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Java passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Java records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Java passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, checked by `Darkroom.roster` and `Darkroom.occupant` with the `line`, `rooms` and `first` of a Java retoucher in `examples/java` on the JVM with CheckJNI. Weak references in async operations and streams remain.
@@ -6010,7 +6014,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 #### Acceptance criteria
 
-- [ ] The "Not available yet" section of the Java guide is empty and removed.
+- [x] The "Not available yet" section of the Java guide is empty and removed.
 - [ ] Every feature is proven by the Java workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the Java implementation and usage of every feature.
 
@@ -6025,6 +6029,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-21: Dart passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` natively and in Chromium for Dart Web. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Dart passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Dart records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Dart passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, on native platforms and on the Web, checked by `Darkroom.roster` and `Darkroom.occupant` with the `line`, `rooms` and `first` of a Dart retoucher in `examples/dart/buffers` and by `Journal.roster` and `Journal.occupant` in the journal checks natively and in Chromium. Weak references in async operations and streams remain.
@@ -6074,7 +6079,8 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-21: JavaScript and TypeScript passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
+- **Progress:** 2026-12-21: JavaScript and TypeScript pass `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on Node and Chromium. Weak references now cross every position on this target.
+- **Progress:** 2026-12-21: JavaScript and TypeScript pass `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: JavaScript and TypeScript records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: JavaScript and TypeScript pass `WeakRef` as an array element, a map value and a `Result` value of synchronous operations in both directions, checked by `Darkroom.roster` and `Darkroom.occupant` with the `line`, `rooms` and `first` of a JavaScript retoucher in `examples/wasm/advanced` on Node and Chromium. Weak references in async operations and streams remain.
 - **Progress:** 2026-12-15: JavaScript and TypeScript pass `WeakRef<T>` as `PolyGlueWeakRef<T>` in parameters, results, record fields and optional values of synchronous operations in both directions, with `weaken()` on each weak target and `release()` for the weak ticket, checked by `Darkroom.remember`, `recall`, `recognize`, `resight` and `relaySighting` with a JavaScript `Retoucher` in `examples/wasm/advanced` on Node and Chromium.
@@ -6098,7 +6104,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 #### Acceptance criteria
 
-- [ ] The "Not available yet" section of the JavaScript and TypeScript guide is empty and removed.
+- [x] The "Not available yet" section of the JavaScript and TypeScript guide is empty and removed.
 - [ ] Every feature is proven by the JavaScript and TypeScript workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the JavaScript and TypeScript implementation and usage of every feature.
 
@@ -6118,6 +6124,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-21: Python passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on CPython 3.15. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Python passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Python records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Python passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, checked by `Darkroom.roster` and `Darkroom.occupant` with the `line`, `rooms` and `first` of a Python retoucher in `examples/python` on CPython 3.15. Weak references in async operations and streams remain.
@@ -6162,7 +6169,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 
 #### Acceptance criteria
 
-- [ ] The "Not available yet" section of the Python guide is empty and removed.
+- [x] The "Not available yet" section of the Python guide is empty and removed.
 - [ ] Every feature is proven by the Python workflow in hosted CI on its real host platforms.
 - [ ] The IDL feature guide shows the Python implementation and usage of every feature.
 
@@ -6177,6 +6184,7 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
+- **Progress:** 2026-12-21: C# passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` in the native library build, with the managed run left to the C# workflow. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: C# passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: C# records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: C# passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, checked by `Scanner.roster` and `Scanner.occupant` with the `Line`, `Rooms` and `First` of a C# spotter in `examples/csharp`. Weak references in async operations and streams remain.

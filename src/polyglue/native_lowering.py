@@ -49,8 +49,6 @@ from polyglue.variant_body import VariantBody
 REFERENCE_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
-# The targets whose glue passes weak references inside collections and results, through async operations and through streams.
-WEAK_STREAM_TARGETS = {"c", "cpp"}
 # The targets whose generated code creates an implementation named in the IDL.
 # Each target that creates an implementation the IDL names, with the annotation namespace of its language.
 CREATOR_TARGETS = {"kotlin": "kotlin", "java": "java", "objc": "objc", "swift": "swift", "csharp": "csharp", "python": "python", "dart": "dart", "wasm": "javascript"}
@@ -730,19 +728,6 @@ def holds_callbacks(native_type: NativeType) -> bool:
     return any(item.callback or item.holds_callbacks for item in NativePlan.nested(native_type))
 
 
-# A weak reference at any depth of the type, including the fields of the records it holds.
-def holds_weak(native_type: NativeType) -> bool:
-    return any(item.captures_weak for item in NativePlan.nested(native_type))
-
-
-# A weak reference crosses directly and inside optionals, records, collections and results, in synchronous and async operations, on every target. Some targets also pass it through streams.
-def check_weak_position(native_type: NativeType, target: str, span: SourceSpan) -> None:
-    payload = native_type.optional_payload or native_type
-
-    if target not in WEAK_STREAM_TARGETS and payload.stream_element is not None and holds_weak(payload.stream_element):
-        raise unsupported(f"WeakRef does not cross streams in {target} yet", span)
-
-
 def collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[str, NativeType], lists: dict[str, NativeType], candidates: Iterable[NativeType]) -> None:
     for candidate in candidates:
         payload = candidate.optional_payload or candidate
@@ -859,9 +844,6 @@ def lower_interface(
         result = lower_return_type(method.return_type, scope, types, prefix, results)
         function = f"{c_interface}_{c_method}"
         async_prefix = function if method.asynchronous else ""
-
-        for item in (result, *(argument.type for argument in arguments)):
-            check_weak_position(item, target, method.metadata.span)
 
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
 

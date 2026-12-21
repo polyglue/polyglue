@@ -706,9 +706,9 @@ extern "C" JNIEXPORT jint JNICALL {{ profile.jni_prefix }}_PolyGlueStreams_nativ
     }
 
 {% endif %}
-    // The event holds a view of its item until it is cleared, so text, bytes and lists are copied from views, and a reference or DataRef is retained for the reader.
+    // The event holds a view of its item until it is cleared, so text, bytes and lists are copied from views, and a reference, a weak reference or a DataRef is retained for the reader.
     const auto write = [&]() noexcept -> ::polyglue::Status {
-{{ write_value(element, "item" if nested else "taken.value", "output.data()", 0, "outputValues", retain=element.interface or element.data_ref) | trim | indent(8, first=true) }}
+{{ write_value(element, "item" if nested else "taken.value", "output.data()", 0, "outputValues", retain=element.interface or element.data_ref or element.weak_target) | trim | indent(8, first=true) }}
         return ::polyglue::Status::Ok;
     };
     const auto written = write();

@@ -930,9 +930,15 @@ class AtelierChecks:
         later = [await gallery.regroup_later(weak, crowd), await gallery.relay_later(ServiceRegistry.get(Courier), weak, crowd)]
         regrouped_both = all([AtelierChecks.kept_by(item) for item in regrouped.members] == [b"other", b"room"] and AtelierChecks.kept_by(regrouped.rooms["attic"]) == b"room" and isinstance(regrouped.lead, Success) and AtelierChecks.kept_by(regrouped.lead.value) == b"room" for regrouped in later)
         Check.require(AtelierChecks.kept_by(noticed) == b"room" and regrouped_both, "Weak references cross async operations both ways")
+        courier = ServiceRegistry.get(Courier)
+        streamed = [member async for member in gallery.members(crowd)] + [member async for member in gallery.relay_members(courier, crowd)]
+        streamed_crowds = [item async for item in gallery.crowds(crowd)] + [item async for item in gallery.relay_crowds(courier, crowd)]
+        crowd_members = [[AtelierChecks.kept_by(member) for member in item.members] for item in streamed_crowds]
+        Check.require([AtelierChecks.kept_by(member) for member in streamed] == [b"room", b"other", b"room", b"other"] and crowd_members == [[b"room", b"other"], [b"room", b"other"], [b"other", b"room"]], "Weak references cross streams both ways")
         room.release()
         other.release()
-        Check.require(not AtelierChecks.live(noticed) and not any(AtelierChecks.live(item) for regrouped in later for item in [*regrouped.members, *regrouped.rooms.values()]), "Weak references from async operations lock to None once the last owner is released")
+        held = [noticed, *streamed, *(item for regrouped in [*later, *streamed_crowds] for item in [*regrouped.members, *regrouped.rooms.values()])]
+        Check.require(not any(AtelierChecks.live(item) for item in held), "Weak references from async operations and streams lock to None once the last owner is released")
         ServiceRegistry.clear(Courier)
 
     # Locks a weak darkroom and reads the photo it keeps, which tells the darkrooms apart, releasing the strong reference at once.

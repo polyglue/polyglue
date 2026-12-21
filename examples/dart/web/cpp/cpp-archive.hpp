@@ -61,6 +61,23 @@ class CppArchive final : public Archive::Provider {
         CppArchive::relay(std::move(spotter), std::move(lead), std::move(crowd), std::move(completion));
     }
 
+    // The pump offers each member as the reader asks for it, so the stream needs no thread on the Web.
+    polyglue::StreamSource<polyglue::WeakRef<Journal>, detail::StreamWeakRefJournalJournalCodec> members(Crowd crowd) override {
+        return StreamPump<polyglue::WeakRef<Journal>, detail::StreamWeakRefJournalJournalCodec>::start(std::move(crowd.members));
+    }
+
+    polyglue::StreamSource<Crowd, detail::StreamJournalCrowdCodec> crowds(Crowd crowd) override {
+        return StreamPump<Crowd, detail::StreamJournalCrowdCodec>::start({crowd, crowd});
+    }
+
+    polyglue::StreamSource<polyglue::WeakRef<Journal>, detail::StreamWeakRefJournalJournalCodec> relayMembers(std::shared_ptr<Spotter> spotter, Crowd crowd) override {
+        return spotter->members(std::move(crowd));
+    }
+
+    polyglue::StreamSource<Crowd, detail::StreamJournalCrowdCodec> relayCrowds(std::shared_ptr<Spotter> spotter, Crowd crowd) override {
+        return spotter->crowds(std::move(crowd));
+    }
+
    private:
     static Errand relay(std::shared_ptr<Spotter> spotter, polyglue::WeakRef<Journal> lead, Crowd crowd, polyglue::Completion<Crowd> completion) {
         try {

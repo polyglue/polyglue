@@ -73,6 +73,8 @@ class CppShelter final : public Shelter {
     using Refusals = decltype(std::declval<Shelter&>().refusals());
     using Tags = decltype(std::declval<Shelter&>().tags(0));
     using Photos = decltype(std::declval<Shelter&>().photos(0));
+    using Members = decltype(std::declval<Shelter&>().members(std::declval<Crowd>()));
+    using Crowds = decltype(std::declval<Shelter&>().crowds(std::declval<Crowd>()));
 
     CppShelter() noexcept {
         ++storedAlive;
@@ -603,6 +605,55 @@ class CppShelter final : public Shelter {
 
     Crowd relayCrowd(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override {
         return retoucher->regroup(std::move(crowd));
+    }
+
+    Members members(Crowd crowd) override {
+        auto [producer, source] = Members::create(2);
+
+        workers.emplace_back([members = std::move(crowd.members), producer = std::move(producer)]() mutable {
+            for (auto& member : members) {
+                if (producer.send(std::move(member)) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    Crowds crowds(Crowd crowd) override {
+        auto [producer, source] = Crowds::create(2);
+
+        workers.emplace_back([crowd = std::move(crowd), producer = std::move(producer)]() mutable {
+            for (int32_t index = 0; index < 2; ++index) {
+                if (producer.send(crowd) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    std::vector<polyglue::WeakRef<Resident>> relayMembers(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override {
+        std::vector<polyglue::WeakRef<Resident>> members;
+        auto streamed = retoucher->members(crowd).subscribe();
+
+        while (auto member = streamed.next()) {
+            members.push_back(std::move(*member));
+        }
+
+        auto crowds = retoucher->crowds(std::move(crowd)).subscribe();
+
+        while (auto item = crowds.next()) {
+            members.insert(members.end(), item->members.begin(), item->members.end());
+        }
+
+        return members;
     }
 
     // The Kotlin retoucher reverses the line, keeps the rooms that start with a vowel and names the first resident, and C++ answers with the ones it still reaches.

@@ -468,7 +468,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ stream.str
 
 {{ write_value(element, "item", "output.data()", 0, "outputValues", owned=true, jni=false) | trim | indent(8, first=true) }}
 {% else %}
-{{ write_value(element, "event.value", "output.data()", 0, "outputValues", jni=false, retain=element.interface or element.data_ref) | trim | indent(8, first=true) }}
+{{ write_value(element, "event.value", "output.data()", 0, "outputValues", jni=false, retain=element.interface or element.data_ref or element.weak_target) | trim | indent(8, first=true) }}
 {% endif %}
 {% if slots %}
 

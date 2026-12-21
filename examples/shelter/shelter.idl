@@ -165,6 +165,10 @@ interface Retoucher +kotlin {
     regroup(crowd: Crowd): Crowd;
     /// Answers later with the crowd, its members in reverse order and led by the given resident.
     async regroupLater(lead: WeakRef<Resident>, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order.
+    members(crowd: Crowd): Stream<WeakRef<Resident>>;
+    /// Streams the crowd once, its members in reverse order.
+    crowds(crowd: Crowd): Stream<Crowd>;
 }
 
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
@@ -267,6 +271,12 @@ interface Shelter +cpp {
     regroup(crowd: Crowd): Crowd;
     /// Hands a crowd to a Kotlin retoucher and returns what it answers.
     relayCrowd(retoucher: Retoucher, crowd: Crowd): Crowd;
+    /// Streams the members of the crowd in order from a worker thread.
+    members(crowd: Crowd): Stream<WeakRef<Resident>>;
+    /// Streams the crowd twice from a worker thread, so records that hold weak references cross as stream items.
+    crowds(crowd: Crowd): Stream<Crowd>;
+    /// Reads the members and crowds a Kotlin retoucher streams, and answers with every member in the order it arrived.
+    relayMembers(retoucher: Retoucher, crowd: Crowd): list<WeakRef<Resident>>;
 }
 
 interface Watch {

@@ -107,6 +107,12 @@ final class DartRetoucher implements Retoucher {
   Crowd regroup(Crowd crowd) => Crowd(crowd.members.reversed.toList(), crowd.rooms, crowd.lead);
 
   @override
+  Stream<PolyGlueWeakRef<Darkroom>> members(Crowd crowd) => Stream<PolyGlueWeakRef<Darkroom>>.fromIterable(crowd.members);
+
+  @override
+  Stream<Crowd> crowds(Crowd crowd) => Stream<Crowd>.value(Crowd(crowd.members.reversed.toList(), crowd.rooms, crowd.lead));
+
+  @override
   Future<Crowd> regroupLater(PolyGlueWeakRef<Darkroom> lead, Crowd crowd) async {
     await Future<void>.delayed(Duration.zero);
     return Crowd(crowd.members.reversed.toList(), crowd.rooms, Result.success(lead));
@@ -214,13 +220,17 @@ Future<void> verifyWeakReferences(DartRetoucher retoucher) async {
   // Weak references cross async operations directly and inside records, into C++ and into the async operation of the Dart retoucher.
   final noticedLater = await keeper.noticeLater(weak);
   final later = [await keeper.regroupLater(weak, crowd), await keeper.relayLater(retoucher, weak, crowd)];
+  // Weak references cross streams directly and inside records, from C++ and from the streams of the Dart retoucher through C++.
+  final streamed = [...await keeper.members(crowd).toList(), ...await keeper.relayMembers(retoucher, crowd).toList()];
+  final streamedCrowds = [...await keeper.crowds(crowd).toList(), ...await keeper.relayCrowds(retoucher, crowd).toList()];
+  check(streamed.map(keptBy).join(' ') == '1 2 1 2' && streamedCrowds.map((item) => item.members.map(keptBy).join(',')).join(' ') == '1,2 1,2 2,1', 'Weak references cross streams both ways');
   check(keptBy(noticedLater) == 1 && later.every((regrouped) => regrouped.members.map(keptBy).join(' ') == '2 1' && keptBy(regrouped.rooms['attic']!) == 1 && regrouped.lead.isSuccess && keptBy(regrouped.lead.value) == 1), 'Weak references cross async operations both ways');
 
   other.release();
   check(keeper.roster(retoucher, [weak, backup], {}).map(keptBy).join(' ') == '1 1', 'A released darkroom drops out of the roster');
   room.release();
   check(!roster.any(live) && !live(occupant.value), 'Weak references in lists and results lock to null once the last owner is released');
-  check([...crowds, ...later].every((regrouped) => !regrouped.members.any(live) && !regrouped.rooms.values.any(live)) && !live(noticedLater), 'Weak references a record holds lock to null once the last owner is released');
+  check([...crowds, ...later, ...streamedCrowds].every((regrouped) => !regrouped.members.any(live) && !regrouped.rooms.values.any(live)) && !live(noticedLater) && !streamed.any(live), 'Weak references a record holds lock to null once the last owner is released');
   check(!live(weak) && !live(keeper.recall()) && !live(sighted.target) && !live(relayed.target), 'Every weak copy locks to null once the last owner is released');
   final noticed = retoucher.noticed;
   check(noticed != null && !live(noticed) && keeper.recognize(retoucher, weak) == 'gone', 'A weak reference a Dart implementation kept locks to null too');

@@ -605,12 +605,16 @@ public static class Program
         var noticed = await ticker.NoticeLaterAsync(weak);
         Crowd[] later = [await ticker.RegroupLaterAsync(weak, crowd), await ticker.RelayLaterAsync(spotter, weak, crowd)];
         Expect.True(KeptBy(noticed) == 1 && later.All(regrouped => regrouped.Members.Select(KeptBy).SequenceEqual([2, 1]) && KeptBy(regrouped.Rooms["attic"]) == 1 && regrouped.Lead.IsSuccess && KeptBy(regrouped.Lead.Value) == 1), "Weak references cross async operations both ways");
+        // Weak references cross streams directly and inside records, from C++ and from the streams of the C# spotter through C++.
+        List<PolyGlueWeakRef<Scanner>> streamed = [.. await ticker.Members(crowd).ToListAsync(), .. await ticker.RelayMembers(spotter, crowd).ToListAsync()];
+        List<Crowd> streamedCrowds = [.. await ticker.Crowds(crowd).ToListAsync(), .. await ticker.RelayCrowds(spotter, crowd).ToListAsync()];
+        Expect.True(streamed.Select(KeptBy).SequenceEqual([1, 2, 1, 2]) && streamedCrowds.Select(item => string.Join(",", item.Members.Select(KeptBy))).SequenceEqual(["1,2", "1,2", "2,1"]), "Weak references cross streams both ways");
 
         other.Dispose();
         Expect.True(keeper.Roster(spotter, [weak, backup], new Dictionary<string, PolyGlueWeakRef<Scanner>>()).Select(KeptBy).SequenceEqual([1, 1]), "A disposed scanner drops out of the roster");
         scanner.Dispose();
         Expect.True(!roster.Any(Live) && !Live(occupant.Value), "Weak references in lists and results lock to null once the last owner is disposed");
-        Expect.True(crowds.Concat(later).All(regrouped => !regrouped.Members.Any(Live) && !regrouped.Rooms.Values.Any(Live)) && !Live(noticed), "Weak references a record holds lock to null once the last owner is disposed");
+        Expect.True(crowds.Concat(later).Concat(streamedCrowds).All(regrouped => !regrouped.Members.Any(Live) && !regrouped.Rooms.Values.Any(Live)) && !Live(noticed) && !streamed.Any(Live), "Weak references a record holds lock to null once the last owner is disposed");
         Expect.True(!Live(weak) && !Live(keeper.Recall()) && !Live(sighted.Target) && !Live(relayed.Target), "Every weak copy locks to null once the last owner is disposed");
         Expect.True(spotter.Noticed is not null && !Live(spotter.Noticed) && keeper.Recognize(spotter, weak) == "gone", "A weak reference a C# implementation kept locks to null too");
     }

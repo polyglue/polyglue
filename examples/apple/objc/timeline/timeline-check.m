@@ -347,6 +347,8 @@ static void checkWeakReferences(TimelineTimeline *timeline) {
     NSArray<TimelineCrowd *> *crowds = nil;
     __block PolyGlueObjcWeakRef<TimelineHost *> *noticed = nil;
     NSMutableArray<TimelineCrowd *> *later = [NSMutableArray array];
+    NSMutableArray<PolyGlueObjcWeakRef<TimelineHost *> *> *streamed = [NSMutableArray array];
+    NSMutableArray<TimelineCrowd *> *streamedCrowds = [NSMutableArray array];
 
     @autoreleasepool {
         TimelineHost *ana = [timeline invite:@"Ana" error:&error];
@@ -414,11 +416,39 @@ static void checkWeakReferences(TimelineTimeline *timeline) {
         for (TimelineCrowd *regrouped in later) {
             CHECK([lockedName(regrouped.members[0]) isEqualToString:@"Bia"] && [lockedName(regrouped.members[1]) isEqualToString:@"Ana"] && [lockedName(regrouped.rooms[@"attic"]) isEqualToString:@"Ana"] && regrouped.lead.isSuccess && [lockedName(regrouped.lead.value) isEqualToString:@"Ana"]);
         }
+
+        // Weak references cross streams directly and inside records, from C++ and from the streams of the Objective-C retoucher through C++.
+        for (PolyGlueObjcStream *stream in @[[timeline members:crowd error:&error], [timeline relayMembers:[ObjcTimelineRetoucher new] crowd:crowd error:&error], [timeline crowds:crowd error:&error], [timeline relayCrowds:[ObjcTimelineRetoucher new] crowd:crowd error:&error]]) {
+            for (id item = nextItem(stream, &error); item != nil; item = nextItem(stream, &error)) {
+                if ([item isKindOfClass:[TimelineCrowd class]]) {
+                    [streamedCrowds addObject:item];
+                    continue;
+                }
+
+                [streamed addObject:item];
+            }
+        }
+
+        NSMutableArray<NSString *> *streamedNames = [NSMutableArray array];
+
+        for (PolyGlueObjcWeakRef<TimelineHost *> *member in streamed) {
+            [streamedNames addObject:lockedName(member) ?: @""];
+        }
+
+        for (TimelineCrowd *item in streamedCrowds) {
+            [streamedNames addObject:[NSString stringWithFormat:@"%@+%@", lockedName(item.members[0]), lockedName(item.members[1])]];
+        }
+
+        CHECK(error == nil && [streamedNames isEqualToArray:@[@"Ana", @"Bia", @"Ana", @"Bia", @"Ana+Bia", @"Ana+Bia", @"Bia+Ana"]]);
     }
 
     // Once the last strong owner has gone, every weak copy locks to nil, including the one C++ keeps.
     CHECK(lockedName(weak) == nil && lockedName(other) == nil);
-    for (TimelineCrowd *regrouped in [crowds arrayByAddingObjectsFromArray:later]) {
+    for (PolyGlueObjcWeakRef<TimelineHost *> *member in streamed) {
+        CHECK(lockedName(member) == nil);
+    }
+
+    for (TimelineCrowd *regrouped in [[crowds arrayByAddingObjectsFromArray:later] arrayByAddingObjectsFromArray:streamedCrowds]) {
         CHECK(lockedName(regrouped.members[0]) == nil && lockedName(regrouped.members[1]) == nil && lockedName(regrouped.rooms[@"attic"]) == nil);
     }
 

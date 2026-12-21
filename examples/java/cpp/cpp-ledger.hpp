@@ -195,6 +195,9 @@ class CppLedger final : public Ledger {
 // Completes its async operations inline, so Java receives one result and one failure.
 class CppBank final : public Bank::Provider {
    public:
+    using Members = decltype(std::declval<Bank&>().members(std::declval<Crowd>()));
+    using Crowds = decltype(std::declval<Bank&>().crowds(std::declval<Crowd>()));
+
     CppBank() noexcept {
         ++storedOpened;
     }
@@ -309,6 +312,47 @@ class CppBank final : public Bank::Provider {
     }
 
     std::string restack(std::string text) override { return storedParcel ? storedParcel->label(text) : ""; }
+
+    // A worker thread sends each member and waits while the reader has no room, so the stream works whichever side reads it.
+    Members members(Crowd crowd) override {
+        auto [producer, source] = Members::create(2);
+
+        workers.emplace_back([members = std::move(crowd.members), producer = std::move(producer)]() mutable {
+            for (const auto& member : members) {
+                if (producer.send(member) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    Crowds crowds(Crowd crowd) override {
+        auto [producer, source] = Crowds::create(2);
+
+        workers.emplace_back([crowd = std::move(crowd), producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < 2; ++index) {
+                if (producer.send(crowd) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+
+        return std::move(source);
+    }
+
+    Members relayMembers(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override {
+        return retoucher->members(std::move(crowd));
+    }
+
+    Crowds relayCrowds(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override {
+        return retoucher->crowds(std::move(crowd));
+    }
 
    private:
     static inline std::atomic<std::int32_t> storedOpened{0};

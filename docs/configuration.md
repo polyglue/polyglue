@@ -92,7 +92,7 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 
 ## ⚙️ Target Settings
 
-Each block under `targets` turns on one language. An empty block such as `swift: {}` uses all defaults. The target names are `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart` and `wasm`. The `wasm` target also writes the JavaScript module and TypeScript declarations.
+Each block under `targets` turns on one language. An empty block such as `swift: {}` uses all defaults. The target names are `c`, `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `wasm`, `python` and `csharp`. The `wasm` target also writes the JavaScript module and TypeScript declarations.
 
 | Key | Default | Meaning |
 | --- | --- | --- |

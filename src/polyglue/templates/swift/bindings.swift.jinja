@@ -338,7 +338,7 @@ package func polyglueTake_{{ stream.stream }}(_ subscription: polyglue_token) th
 }
 
 package func polyglueOffer_{{ stream.stream }}(_ producer: polyglue_token, _ value: {{ element | swift_type }}) throws -> polyglue_status {
-{% if element.owned_name and not element.data_ref %}
+{% if element.owned_name and not element.data_ref and not element.weak_target %}
     {{ "try " if element.captures_list or element.captures_providers else "" }}{{ with_view(element, "value") }} { native in
         {{ stream.stream }}_offer(producer, native)
     }

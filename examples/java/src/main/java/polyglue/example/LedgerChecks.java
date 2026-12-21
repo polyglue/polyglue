@@ -4,6 +4,7 @@ import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
@@ -782,13 +784,30 @@ public final class LedgerChecks {
         Bank bank = Bank.create();
         PolyGlueWeakRef<Darkroom> noticed = bank.noticeLater(weak).get(5, TimeUnit.SECONDS);
         List<Crowd> later = List.of(bank.regroupLater(weak, crowd).get(5, TimeUnit.SECONDS), bank.relayLater(retoucher, weak, crowd).get(5, TimeUnit.SECONDS));
+        // Weak references cross streams directly and inside records, from C++ and from the publishers of the Java retoucher through C++.
+        List<PolyGlueWeakRef<Darkroom>> streamed = new ArrayList<>();
+        List<Crowd> streamedCrowds = new ArrayList<>();
+
+        for (Flow.Publisher<PolyGlueWeakRef<Darkroom>> publisher : List.of(bank.members(crowd), bank.relayMembers(retoucher, crowd))) {
+            Collector<PolyGlueWeakRef<Darkroom>> collector = new Collector<PolyGlueWeakRef<Darkroom>>(Integer.MAX_VALUE);
+            publisher.subscribe(collector);
+            streamed.addAll(collector.await().items());
+        }
+
+        for (Flow.Publisher<Crowd> publisher : List.of(bank.crowds(crowd), bank.relayCrowds(retoucher, crowd))) {
+            Collector<Crowd> collector = new Collector<Crowd>(Integer.MAX_VALUE);
+            publisher.subscribe(collector);
+            streamedCrowds.addAll(collector.await().items());
+        }
+
+        check(streamed.stream().map(LedgerChecks::keptBy).collect(Collectors.toList()).equals(List.of(1, 2, 1, 2)) && streamedCrowds.stream().map(item -> item.members().stream().map(LedgerChecks::keptBy).collect(Collectors.toList())).collect(Collectors.toList()).equals(List.of(List.of(1, 2), List.of(1, 2), List.of(2, 1))), "Weak references cross streams both ways");
         check(keptBy(noticed) == 1 && later.stream().allMatch(regrouped -> regrouped.members().stream().map(LedgerChecks::keptBy).collect(Collectors.toList()).equals(List.of(2, 1)) && keptBy(regrouped.rooms().get("attic")) == 1 && regrouped.lead() instanceof PolyGlueResult.Success<PolyGlueWeakRef<Darkroom>, String> lead && keptBy(lead.value()) == 1), "Weak references cross async operations both ways");
 
         other.release();
         check(keeper.roster(retoucher, List.of(weak, backup), Map.of()).stream().map(LedgerChecks::keptBy).collect(Collectors.toList()).equals(List.of(1, 1)), "A released darkroom drops out of the roster");
         room.release();
         check(roster.stream().noneMatch(LedgerChecks::live) && occupant instanceof PolyGlueResult.Success<PolyGlueWeakRef<Darkroom>, String> kept && !live(kept.value()), "Weak references in lists and results lock to null once the last owner is released");
-        check(Stream.concat(crowds.stream(), later.stream()).allMatch(regrouped -> regrouped.members().stream().noneMatch(LedgerChecks::live) && regrouped.rooms().values().stream().noneMatch(LedgerChecks::live)) && !live(noticed), "Weak references a record holds lock to null once the last owner is released");
+        check(streamed.stream().noneMatch(LedgerChecks::live) && Stream.concat(Stream.concat(crowds.stream(), later.stream()), streamedCrowds.stream()).allMatch(regrouped -> regrouped.members().stream().noneMatch(LedgerChecks::live) && regrouped.rooms().values().stream().noneMatch(LedgerChecks::live)) && !live(noticed), "Weak references a record holds lock to null once the last owner is released");
         check(!live(weak) && !live(keeper.recall()) && !live(sighted.target()) && !live(relayed.target()), "Every weak copy locks to null once the last owner is released");
         check(!live(retoucher.noticed()) && "gone".equals(keeper.recognize(retoucher, weak)), "A weak reference a Java implementation kept locks to null too");
         check(status(() -> PolyGlueWeakRef.weaken(new JavaRetoucher(), owner -> null)) == PolyGlueStatus.InvalidArgument, "A Java implementation has no native owner to weaken");

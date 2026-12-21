@@ -27,6 +27,8 @@ class CppTicker final : public Ticker::Provider {
     using Accounts = decltype(std::declval<Ticker::Provider&>().accounts());
     using Scans = decltype(std::declval<Ticker::Provider&>().scans());
     using Prints = decltype(std::declval<Ticker::Provider&>().prints());
+    using Members = decltype(std::declval<Ticker::Provider&>().members(std::declval<Crowd>()));
+    using Crowds = decltype(std::declval<Ticker::Provider&>().crowds(std::declval<Crowd>()));
 
     CppTicker() = default;
     CppTicker(const CppTicker&) = delete;
@@ -145,6 +147,51 @@ class CppTicker final : public Ticker::Provider {
             (void)completion.complete(regrouped.get());
         });
         // clang-format on
+    }
+
+    // A worker thread sends each member and waits while the reader has no room, so the stream works whichever side reads it.
+    Members members(Crowd crowd) override {
+        auto [producer, source] = Members::create(2);
+
+        // clang-format off
+        start([members = std::move(crowd.members), producer = std::move(producer)]() mutable {
+            for (const auto& member : members) {
+                if (producer.send(member) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+        // clang-format on
+
+        return std::move(source);
+    }
+
+    Crowds crowds(Crowd crowd) override {
+        auto [producer, source] = Crowds::create(2);
+
+        // clang-format off
+        start([crowd = std::move(crowd), producer = std::move(producer)]() mutable {
+            for (std::int32_t index = 0; index < 2; ++index) {
+                if (producer.send(crowd) != polyglue::Status::Ok) {
+                    return;
+                }
+            }
+
+            (void)producer.end();
+        });
+        // clang-format on
+
+        return std::move(source);
+    }
+
+    Members relayMembers(std::shared_ptr<Spotter> spotter, Crowd crowd) override {
+        return spotter->members(std::move(crowd));
+    }
+
+    Crowds relayCrowds(std::shared_ptr<Spotter> spotter, Crowd crowd) override {
+        return spotter->crowds(std::move(crowd));
     }
 
     void album(Attachment attachment, polyglue::Completion<std::vector<Attachment>> completion) override {

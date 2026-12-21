@@ -28,6 +28,23 @@ final class SwiftUploader: Uploader, Sendable {
         Crowd(members: crowd.members.reversed(), rooms: crowd.rooms, lead: crowd.lead)
     }
 
+    func members(crowd: Crowd) throws -> PolyGlueStream<PolyGlueWeakRef<Receipt>> {
+        PolyGlueStream(AsyncStream { continuation in
+            for member in crowd.members {
+                continuation.yield(member)
+            }
+
+            continuation.finish()
+        })
+    }
+
+    func crowds(crowd: Crowd) throws -> PolyGlueStream<Crowd> {
+        PolyGlueStream(AsyncStream { continuation in
+            continuation.yield(Crowd(members: crowd.members.reversed(), rooms: crowd.rooms, lead: crowd.lead))
+            continuation.finish()
+        })
+    }
+
     func regroupLater(lead: PolyGlueWeakRef<Receipt>, crowd: Crowd) async throws -> Crowd {
         await Task.yield()
         return Crowd(members: crowd.members.reversed(), rooms: crowd.rooms, lead: .success(lead))
@@ -236,7 +253,23 @@ struct CallbacksCheck {
             let lead: PolyGlueWeakRef<Receipt>? = if case .success(let value) = regrouped.lead { value } else { nil }
             expect(try regrouped.members.map { try $0.lock()?.total() ?? -1 } == [9, 7] && regrouped.rooms["attic"]?.lock()?.total() == 7 && lead?.lock()?.total() == 7, "Weak references cross async operations both ways")
         }
-        return (weak, [watch, rewatched], [try downloader.remembered(), noticed] + (found.map { [$0] } ?? []) + roster + (crowds + later).flatMap { $0.members + Array($0.rooms.values) })
+        // Weak references cross streams directly and inside records, from C++ and from the streams of the Swift uploader through C++.
+        var streamed: [PolyGlueWeakRef<Receipt>] = []
+        for try await member in try counter.members(crowd: crowd) {
+            streamed.append(member)
+        }
+        for try await member in try counter.relayMembers(uploader: uploader, crowd: crowd) {
+            streamed.append(member)
+        }
+        var streamedCrowds: [Crowd] = []
+        for try await item in try counter.crowds(crowd: crowd) {
+            streamedCrowds.append(item)
+        }
+        for try await item in try counter.relayCrowds(uploader: uploader, crowd: crowd) {
+            streamedCrowds.append(item)
+        }
+        expect(try streamed.map { try $0.lock()?.total() ?? -1 } == [7, 9, 7, 9] && streamedCrowds.map { try $0.members.map { try $0.lock()?.total() ?? -1 } } == [[7, 9], [7, 9], [9, 7]], "Weak references cross streams both ways")
+        return (weak, [watch, rewatched], [try downloader.remembered(), noticed] + (found.map { [$0] } ?? []) + roster + streamed + (crowds + later + streamedCrowds).flatMap { $0.members + Array($0.rooms.values) })
     }
 
     static func weakReferences(_ downloader: Downloader) async throws {

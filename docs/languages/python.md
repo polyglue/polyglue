@@ -1215,11 +1215,33 @@ noticed = await gallery.notice_later(weak)
 regrouped = await gallery.regroup_later(weak, crowd)
 ```
 
-## 🚧 Not Available Yet
+Streams pass weak references the same way, as items and inside the records they stream, in both directions.
 
-These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
+📄 **IDL · Stream Weak Darkrooms**
 
-- Weak references inside streams.
+```idl
+interface Gallery +cpp {
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+}
+
+interface Courier +python {
+    members(crowd: Crowd): Stream<WeakRef<Darkroom>>;
+}
+```
+
+🐍 **Python · Stream the Members**
+
+```python
+async def members(self, crowd: Crowd) -> AsyncIterator[PolyGlueWeakRef[Darkroom]]:
+    for member in crowd.members:
+        yield member
+```
+
+🐍 **Python · Read Weak Darkrooms**
+
+```python
+members = [member async for member in gallery.members(crowd)]
+```
 
 ## 🚀 Next Steps
 

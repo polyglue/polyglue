@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Flow;
 import polyglue.example.ledger.Crowd;
 import polyglue.example.ledger.Darkroom;
 import polyglue.example.ledger.Retoucher;
@@ -91,6 +92,16 @@ final class JavaRetoucher implements Retoucher {
     @Override
     public Crowd regroup(Crowd crowd) {
         return new Crowd(line(crowd.members()), crowd.rooms(), crowd.lead());
+    }
+
+    @Override
+    public Flow.Publisher<PolyGlueWeakRef<Darkroom>> members(Crowd crowd) {
+        return new CountingPublisher<>(crowd.members().size(), index -> crowd.members().get((int) index), null);
+    }
+
+    @Override
+    public Flow.Publisher<Crowd> crowds(Crowd crowd) {
+        return new CountingPublisher<>(1, index -> new Crowd(line(crowd.members()), crowd.rooms(), crowd.lead()), null);
     }
 
     // Answers on another thread with the crowd reversed and led by the given darkroom.

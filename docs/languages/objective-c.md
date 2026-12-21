@@ -1609,7 +1609,40 @@ interface Retoucher +objc {
 }];
 ```
 
-Streams of weak references are not available yet.
+Streams pass weak references the same way, as items and inside the records they stream, in both directions.
+
+📄 **IDL · Stream Weak Hosts**
+
+```idl
+interface Timeline +cpp {
+    members(crowd: Crowd): Stream<WeakRef<Host>>;
+}
+
+interface Retoucher +objc {
+    members(crowd: Crowd): Stream<WeakRef<Host>>;
+}
+```
+
+🅾️ **Objective-C · Stream the Members**
+
+```objc
+- (nullable PolyGlueObjcStream<PolyGlueObjcWeakRef<TimelineHost *> *> *)members:(TimelineCrowd *)crowd error:(NSError *_Nullable *_Nullable)error {
+    __block NSUInteger index = 0;
+
+    return [PolyGlueObjcStream streamWithProducer:^(void (^deliver)(PolyGlueObjcWeakRef<TimelineHost *> *_Nullable, NSError *_Nullable)) {
+      deliver(index < crowd.members.count ? crowd.members[index++] : nil, nil);
+    }];
+}
+```
+
+🅾️ **Objective-C · Read Weak Hosts**
+
+```objc
+PolyGlueObjcStream<PolyGlueObjcWeakRef<TimelineHost *> *> *members = [timeline members:crowd error:&error];
+[members nextWithCompletion:^(PolyGlueObjcWeakRef<TimelineHost *> *_Nullable member, NSError *_Nullable nextError) {
+    NSLog(@"%@", [[member lockWithError:nil] nameWithError:nil]);
+}];
+```
 
 ### 🧬 Inheritance
 
