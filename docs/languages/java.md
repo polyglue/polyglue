@@ -1102,7 +1102,7 @@ public Sighting redirect(PolyGlueWeakRef<Darkroom> room, Sighting sighting) {
 
 ## 🚨 Errors
 
-A failed call throws `PolyGlueRuntimeError`, whose `status()` is a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `details()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
+A failed call throws `PolyGlueRuntimeError`, whose `getStatus()` returns a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `getDetails()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
 
 ## 🚧 Not Available Yet
 

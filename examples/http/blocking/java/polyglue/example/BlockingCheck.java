@@ -49,7 +49,7 @@ public final class BlockingCheck {
             client.requestBlocking("http://127.0.0.1:1/delay");
             throw new AssertionError("Java blocking worker failed: a refused connection returned");
         } catch (PolyGlueRuntimeError error) {
-            if (error.status() != PolyGlueStatus.ProviderFailed || !"The connection was refused".equals(error.details().message())) {
+            if (error.getStatus() != PolyGlueStatus.ProviderFailed || !"The connection was refused".equals(error.getDetails().message())) {
                 throw new AssertionError("Java blocking worker failed: " + error.getMessage(), error);
             }
         }

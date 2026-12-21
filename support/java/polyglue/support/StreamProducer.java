@@ -65,7 +65,7 @@ public final class StreamProducer<T> implements Flow.Subscriber<T> {
     // A publisher may complete while the last item still waits for room, so the end follows that item.
     @Override
     public synchronized void onError(Throwable failure) {
-        complete(failure instanceof PolyGlueRuntimeError error ? error.status().code() : PROVIDER_FAILED);
+        complete(failure instanceof PolyGlueRuntimeError error ? error.getStatus().getCode() : PROVIDER_FAILED);
     }
 
     @Override
@@ -91,7 +91,7 @@ public final class StreamProducer<T> implements Flow.Subscriber<T> {
         try {
             offered = storedOffer.offer(storedProducer, item);
         } catch (PolyGlueRuntimeError error) {
-            offered = error.status().code();
+            offered = error.getStatus().getCode();
         } catch (RuntimeException error) {
             offered = PROVIDER_FAILED;
         }

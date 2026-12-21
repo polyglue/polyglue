@@ -35,10 +35,10 @@ public final class {{ profile.binding(interface) }} {
                 return 0;
             } catch (polyglue.support.PolyGlueRuntimeError polyglueError) {
                 polyglueError.record(polyglueFailure);
-                return polyglueError.status().code();
+                return polyglueError.getStatus().getCode();
             } catch (java.lang.Exception polyglueError) {
                 polyglue.support.PolyGlueRuntimeError.record(polyglueFailure, polyglueError);
-                return polyglue.support.PolyGlueStatus.ProviderFailed.code();
+                return polyglue.support.PolyGlueStatus.ProviderFailed.getCode();
             }
         };
         return polyglue.support.PolyGlueProvider.acquire(polyglueOwner -> nativeBind(polyglueContext.token(), polyglueCallback, polyglueOwner));

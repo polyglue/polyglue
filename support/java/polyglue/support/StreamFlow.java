@@ -40,7 +40,7 @@ public final class StreamFlow<T> implements Flow.Publisher<T> {
         try {
             status = nativeSubscribe(storedSource.transfer(), subscription);
         } catch (PolyGlueRuntimeError error) {
-            status = error.status().code();
+            status = error.getStatus().getCode();
         }
 
         if (status != 0) {
@@ -149,7 +149,7 @@ public final class StreamFlow<T> implements Flow.Publisher<T> {
                     return;
                 }
 
-                if (event.storedStatus == PolyGlueStatus.NotReady.code()) {
+                if (event.storedStatus == PolyGlueStatus.NotReady.getCode()) {
                     storedWatching = true;
                     int watched = nativeWatch(storedSubscription, this);
 

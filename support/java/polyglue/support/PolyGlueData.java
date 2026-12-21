@@ -37,7 +37,7 @@ public final class PolyGlueData {
     }
 
     /** The number of bytes. */
-    public long size() {
+    public long getSize() {
         long[] output = new long[1];
         PolyGlueRuntimeError.check(nativeSize(borrow(), output));
         return output[0];

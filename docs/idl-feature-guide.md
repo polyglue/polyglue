@@ -1812,7 +1812,7 @@ A failure in another language arrives as your language's own error, with a typed
 | 🍎 Swift | `PolyGlueRuntimeError` with `status` and `details` |
 | 🅾️ Objective-C | `NSError` in `PolyGlueObjcErrorDomain` with a `PolyGlueStatus` code |
 | 🤖 Kotlin | `PolyGlueRuntimeError` with `status` and `details` |
-| ☕ Java | `PolyGlueRuntimeError` with `status()` and `details()` |
+| ☕ Java | `PolyGlueRuntimeError` with `getStatus()` and `getDetails()` |
 | 🎯 Dart | `PolyGlueError` with `status` and `details` |
 | 🟨 JS/TS | `PolyGlueError` with `status` and `details` |
 | 🐍 Python | `PolyGlueError` with `status` and `message` |
@@ -1882,7 +1882,7 @@ try {
 try {
     cart.add(product);
 } catch (PolyGlueRuntimeError error) {
-    System.out.println(error.status());
+    System.out.println(error.getStatus());
 }
 ```
 

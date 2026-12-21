@@ -92,11 +92,11 @@ public final class AsyncConsumer<T> {
             storedMaterialized = true;
             return 0;
         } catch (PolyGlueRuntimeError error) {
-            return error.status().code();
+            return error.getStatus().getCode();
         } catch (OutOfMemoryError error) {
-            return PolyGlueStatus.ResourceExhausted.code();
+            return PolyGlueStatus.ResourceExhausted.getCode();
         } catch (RuntimeException error) {
-            return PolyGlueStatus.InvalidDescriptor.code();
+            return PolyGlueStatus.InvalidDescriptor.getCode();
         }
     }
 

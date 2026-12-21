@@ -95,7 +95,7 @@ public final class JavaClock implements Clock {
                 label.invoke(text);
                 return "invoked twice";
             } catch (PolyGlueRuntimeError failure) {
-                return failure.status() == PolyGlueStatus.InvalidState ? first : "unexpected status";
+                return failure.getStatus() == PolyGlueStatus.InvalidState ? first : "unexpected status";
             }
         });
     }

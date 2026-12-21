@@ -18,7 +18,7 @@ public final class AsyncProvider {
 
     public static <T> int dispatch(long[] execution, Supplier<CompletableFuture<T>> start, Encoder<T> encode, IntConsumer finish) {
         if (nativeCancelled(execution)) {
-            finish.accept(PolyGlueStatus.Cancelled.code());
+            finish.accept(PolyGlueStatus.Cancelled.getCode());
             return 0;
         }
 
@@ -32,7 +32,7 @@ public final class AsyncProvider {
         }
 
         if (future == null) {
-            finish.accept(PolyGlueStatus.ProviderFailed.code());
+            finish.accept(PolyGlueStatus.ProviderFailed.getCode());
             return 0;
         }
 
@@ -54,18 +54,18 @@ public final class AsyncProvider {
         Throwable cause = failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
 
         if (cause instanceof PolyGlueRuntimeError) {
-            return ((PolyGlueRuntimeError) cause).status().code();
+            return ((PolyGlueRuntimeError) cause).getStatus().getCode();
         }
 
         if (cause instanceof CancellationException) {
-            return PolyGlueStatus.Cancelled.code();
+            return PolyGlueStatus.Cancelled.getCode();
         }
 
         if (cause instanceof OutOfMemoryError) {
-            return PolyGlueStatus.ResourceExhausted.code();
+            return PolyGlueStatus.ResourceExhausted.getCode();
         }
 
-        return PolyGlueStatus.ProviderFailed.code();
+        return PolyGlueStatus.ProviderFailed.getCode();
     }
 
     private static native boolean nativeCancelled(long[] execution);

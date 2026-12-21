@@ -14,7 +14,7 @@ public final class PolyGlueRuntimeError extends RuntimeException {
     }
 
     public PolyGlueRuntimeError(PolyGlueStatus status, PolyGlueErrorDetails details) {
-        super(details != null && !details.message().isEmpty() ? details.message() : "PolyGlue status " + status + " (" + status.code() + ")");
+        super(details != null && !details.message().isEmpty() ? details.message() : "PolyGlue status " + status + " (" + status.getCode() + ")");
 
         if (status == PolyGlueStatus.Ok) {
             throw new IllegalArgumentException("A PolyGlue error never carries the Ok status");
@@ -24,12 +24,12 @@ public final class PolyGlueRuntimeError extends RuntimeException {
         storedDetails = details;
     }
 
-    public PolyGlueStatus status() {
+    public PolyGlueStatus getStatus() {
         return storedStatus;
     }
 
     /** The details the failing side published, or null when it published none. */
-    public PolyGlueErrorDetails details() {
+    public PolyGlueErrorDetails getDetails() {
         return storedDetails;
     }
 

@@ -181,10 +181,10 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
                 }
             } catch (polyglue.support.PolyGlueRuntimeError polyglueError) {
                 polyglueError.record(polyglueFailure);
-                return polyglueError.status().code();
+                return polyglueError.getStatus().getCode();
             } catch (java.lang.Exception polyglueError) {
                 polyglue.support.PolyGlueRuntimeError.record(polyglueFailure, polyglueError);
-                return polyglue.support.PolyGlueStatus.ProviderFailed.code();
+                return polyglue.support.PolyGlueStatus.ProviderFailed.getCode();
             }
         };
         return polyglue.support.PolyGlueProvider.acquire(polyglueOwner -> nativeBind(polyglueContext.token(), polyglueCallback, polyglueOwner));
@@ -254,7 +254,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
         long[] borrowed = reference.owner().borrow();
         int status = nativeSupports(borrowed);
 
-        if (status == polyglue.support.PolyGlueStatus.IncompatibleContract.code()) {
+        if (status == polyglue.support.PolyGlueStatus.IncompatibleContract.getCode()) {
             return null;
         }
 

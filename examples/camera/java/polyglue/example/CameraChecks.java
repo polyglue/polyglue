@@ -77,7 +77,7 @@ public final class CameraChecks {
 
     // The slice is made in its own frame, so nothing on the caller's stack keeps it reachable.
     private static void dropSlice(PolyGlueData owner) {
-        check(owner.slice(0, 4).size() == 4L, "a slice keeps its length");
+        check(owner.slice(0, 4).getSize() == 4L, "a slice keeps its length");
     }
 
     // The collector runs when the runtime decides, so the check asks for it until the condition holds or the time runs out.
@@ -96,7 +96,7 @@ public final class CameraChecks {
             action.run();
             return null;
         } catch (PolyGlueRuntimeError error) {
-            return error.status();
+            return error.getStatus();
         }
     }
 

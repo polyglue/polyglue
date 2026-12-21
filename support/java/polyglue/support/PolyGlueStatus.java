@@ -41,7 +41,7 @@ public enum PolyGlueStatus {
     }
 
     /** The numeric code of this status in the C ABI. */
-    public int code() {
+    public int getCode() {
         return storedCode;
     }
 

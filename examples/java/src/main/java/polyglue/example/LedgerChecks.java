@@ -350,7 +350,7 @@ public final class LedgerChecks {
             slow.get(10, TimeUnit.SECONDS);
             throw new IllegalStateException("Expected the slow treatment to be cancelled");
         } catch (ExecutionException error) {
-            check(error.getCause() instanceof PolyGlueRuntimeError failure && failure.status() == PolyGlueStatus.Cancelled, "Cancelling the declared token ends the slow treatment");
+            check(error.getCause() instanceof PolyGlueRuntimeError failure && failure.getStatus() == PolyGlueStatus.Cancelled, "Cancelling the declared token ends the slow treatment");
         }
 
         clinic.drop();
@@ -387,7 +387,7 @@ public final class LedgerChecks {
 
         Collector<Integer> closures = new Collector<Integer>(Integer.MAX_VALUE);
         kennel.closures().subscribe(closures);
-        check(closures.await().items().isEmpty() && closures.failure() instanceof PolyGlueRuntimeError failure && failure.status() == PolyGlueStatus.ProviderFailed, "A failed stream reaches onError");
+        check(closures.await().items().isEmpty() && closures.failure() instanceof PolyGlueRuntimeError failure && failure.getStatus() == PolyGlueStatus.ProviderFailed, "A failed stream reaches onError");
 
         java.util.concurrent.Flow.Publisher<Walk> endless = kennel.walks(1000);
         Collector<Walk> early = new Collector<Walk>(2);
@@ -404,12 +404,12 @@ public final class LedgerChecks {
 
         Collector<Walk> again = new Collector<Walk>(Integer.MAX_VALUE);
         endless.subscribe(again);
-        check(again.await().failure() instanceof PolyGlueRuntimeError stale && stale.status() == PolyGlueStatus.StaleHandle, "A publisher accepts one subscriber");
+        check(again.await().failure() instanceof PolyGlueRuntimeError stale && stale.getStatus() == PolyGlueStatus.StaleHandle, "A publisher accepts one subscriber");
 
         JavaBreeder breeder = new JavaBreeder();
         String followed = kennel.follow(breeder);
         check(followed.equals("pup 0:0,pup 1:1,pup 2:2,[Rex][][\u00c9t\u00e9]"), "C++ reads the items of Java publishers in order, not " + followed);
-        check(kennel.trip(breeder) == PolyGlueStatus.InvalidState.code(), "A publisher that fails ends the stream with its status");
+        check(kennel.trip(breeder) == PolyGlueStatus.InvalidState.getCode(), "A publisher that fails ends the stream with its status");
 
         Collector<String> rounds = new Collector<String>(Integer.MAX_VALUE);
         Clinic.create().rounds(3).get(10, TimeUnit.SECONDS).subscribe(rounds);
@@ -463,22 +463,22 @@ public final class LedgerChecks {
         check(status(() -> darkroom.invert(photo)) == PolyGlueStatus.InvalidState, "A write to shared storage reports an invalid state");
         photo.release();
         photo.release();
-        check(status(photo::size) == PolyGlueStatus.StaleHandle, "A released PolyGlueData is stale");
+        check(status(photo::getSize) == PolyGlueStatus.StaleHandle, "A released PolyGlueData is stale");
 
         PolyGlueData kept = darkroom.kept();
-        check(kept.size() == 4 && kept.toByteArray()[3] == 5, "C++ keeps the storage after Java releases its reference");
+        check(kept.getSize() == 4 && kept.toByteArray()[3] == 5, "C++ keeps the storage after Java releases its reference");
 
         PolyGlueData blank = darkroom.blank(3);
         check(Arrays.equals(blank.toByteArray(), new byte[3]), "C++ returns new zero-filled storage");
         check(darkroom.measure(new Snapshot("cat", PolyGlueData.allocate(5))) == 8, "A record lends its DataRef");
 
         Snapshot developed = darkroom.develop("dog");
-        check("dog".equals(developed.label()) && developed.photo().size() == 4, "A record result adopts its DataRef");
+        check("dog".equals(developed.label()) && developed.photo().getSize() == 4, "A record result adopts its DataRef");
 
         JavaRetoucher retoucher = new JavaRetoucher();
         check("6:111213:78".equals(Darkroom.retouch(retoucher)), "A Java implementation reads and writes lent views and hands C++ a DataRef");
         check(Arrays.equals(retoucher.pinned().toByteArray(), new byte[] {11, 12, 13}), "A Java implementation keeps a DataRef after its call");
-        check(status(retoucher.measured()::size) == PolyGlueStatus.StaleHandle, "A view lent to a Java implementation ends with its call");
+        check(status(retoucher.measured()::getSize) == PolyGlueStatus.StaleHandle, "A view lent to a Java implementation ends with its call");
 
         PolyGlueData[] negatives = new PolyGlueData[1];
         String tinted = Darkroom.tint((tinting, negative) -> {
@@ -607,10 +607,10 @@ public final class LedgerChecks {
         check(Checks.verifyClerk(desk -> new Desk(List.of(new JavaNotifier(), desk.notifiers().get(0)), desk.notifiers(), PolyGlueResult.success(desk.notifiers()))) == 1, "A Java clerk receives C++ notifiers and returns them with its own inside a record, an optional and a result");
 
         PolyGlueRuntimeError empty = error(() -> ledger.find(""));
-        check(empty.status() == PolyGlueStatus.ProviderFailed && "ledger.Ledger.find".equals(empty.details().operation()) && "A member name is required".equals(empty.details().message()), "A C++ failure reaches Java with the operation and safe message it published");
+        check(empty.getStatus() == PolyGlueStatus.ProviderFailed && "ledger.Ledger.find".equals(empty.getDetails().operation()) && "A member name is required".equals(empty.getDetails().message()), "A C++ failure reaches Java with the operation and safe message it published");
 
         PolyGlueRuntimeError refused = error(() -> ledger.announce(new RefusingNotifier(), "hi"));
-        check(refused.status() == PolyGlueStatus.ProviderFailed && "ledger.Notifier.deliver".equals(refused.details().operation()) && "The notifier refused".equals(refused.details().message()), "A Java failure crosses into C++ and comes back with its operation and message");
+        check(refused.getStatus() == PolyGlueStatus.ProviderFailed && "ledger.Notifier.deliver".equals(refused.getDetails().operation()) && "The notifier refused".equals(refused.getDetails().message()), "A Java failure crosses into C++ and comes back with its operation and message");
     }
 
     // The collector releases a ledger nothing refers to anymore, and release() releases one at once. The earlier checks dropped their ledgers, so the collector releases those first.
@@ -651,10 +651,10 @@ public final class LedgerChecks {
         check("a!".equals(bank.stack(new Parcel("java", text -> text + "!", null)).get(5, TimeUnit.SECONDS)) && "z!".equals(bank.restack("z")), "C++ keeps a Java label inside a parcel an async operation passed");
         check("250 EUR".equals(Bank.convert(250, "EUR").get(5, TimeUnit.SECONDS)), "Java awaits a static async C++ operation");
         PolyGlueRuntimeError negative = error(Bank.convert(-1, "EUR"));
-        check(negative.status() == PolyGlueStatus.InvalidArgument && negative.details() != null && "cents must not be negative".equals(negative.details().message()), "A failed static async operation keeps its status and message");
+        check(negative.getStatus() == PolyGlueStatus.InvalidArgument && negative.getDetails() != null && "cents must not be negative".equals(negative.getDetails().message()), "A failed static async operation keeps its status and message");
         PolyGlueRuntimeError refused = error(bank.fail());
-        check(refused.status() == PolyGlueStatus.ProviderFailed, "An async C++ failure fails the Java future with its status");
-        check(refused.details() != null && "The bank is offline".equals(refused.details().message()), "An async C++ failure carries its message to Java");
+        check(refused.getStatus() == PolyGlueStatus.ProviderFailed, "An async C++ failure fails the Java future with its status");
+        check(refused.getDetails() != null && "The bank is offline".equals(refused.getDetails().message()), "An async C++ failure carries its message to Java");
 
         check(!ServiceRegistry.contains(Clock.class) && JavaClock.created() == 0, "Nothing creates the named clock before a call reaches its slot");
         check(Checks.verifyClock() == 1, "The first C++ call creates the Java clock the IDL names and waits for its async answer");
@@ -685,7 +685,7 @@ public final class LedgerChecks {
         }
 
         idle.cancel();
-        check(error(idling).status() == PolyGlueStatus.Cancelled, "Cancelling a declared token cancels the call to a Java implementation");
+        check(error(idling).getStatus() == PolyGlueStatus.Cancelled, "Cancelling a declared token cancels the call to a Java implementation");
 
         while (!JavaClock.idled()) {
             Thread.onSpinWait();
@@ -707,10 +707,10 @@ public final class LedgerChecks {
 
         Vault vault = ServiceRegistry.get(Vault.class);
         PolyGlueRuntimeError sealed = error(vault::open);
-        check(sealed.status() == PolyGlueStatus.ProviderFailed && "ledger.Vault".equals(sealed.details().operation()) && "create".equals(sealed.details().phase()), "A failed creation names the service and the create phase");
-        check(sealed.details().message().contains("Creating polyglue.example.ClosedVault for ledger.Vault failed: java.lang.IllegalStateException: The vault is sealed"), "A failed creation carries the constructor's message");
+        check(sealed.getStatus() == PolyGlueStatus.ProviderFailed && "ledger.Vault".equals(sealed.getDetails().operation()) && "create".equals(sealed.getDetails().phase()), "A failed creation names the service and the create phase");
+        check(sealed.getDetails().message().contains("Creating polyglue.example.ClosedVault for ledger.Vault failed: java.lang.IllegalStateException: The vault is sealed"), "A failed creation carries the constructor's message");
         PolyGlueRuntimeError retried = error(vault::open);
-        check(retried.status() == PolyGlueStatus.MissingService && retried.details().message().contains("A failed creation is not retried"), "A later call explains that the creation is not retried");
+        check(retried.getStatus() == PolyGlueStatus.MissingService && retried.getDetails().message().contains("A failed creation is not retried"), "A later call explains that the creation is not retried");
     }
 
     // create() opens a new C++ bank each time, and shared() always returns the one shared bank, whose async operations Java awaits.
@@ -803,7 +803,7 @@ public final class LedgerChecks {
             call.run();
             return PolyGlueStatus.Ok;
         } catch (PolyGlueRuntimeError error) {
-            return error.status();
+            return error.getStatus();
         }
     }
 

@@ -11,14 +11,14 @@ public final class MissingBinaryCheck {
     public static void main(String[] arguments) {
         PolyGlueRuntimeError first = failure();
         PolyGlueRuntimeError second = failure();
-        String message = first.details().message();
+        String message = first.getDetails().message();
 
-        if (first.status() != PolyGlueStatus.MissingBinary || !message.contains(System.mapLibraryName("ledger_native"))) {
-            throw new IllegalStateException("Unexpected failure: " + first.status() + ": " + message);
+        if (first.getStatus() != PolyGlueStatus.MissingBinary || !message.contains(System.mapLibraryName("ledger_native"))) {
+            throw new IllegalStateException("Unexpected failure: " + first.getStatus() + ": " + message);
         }
 
-        if (second.status() != PolyGlueStatus.MissingBinary) {
-            throw new IllegalStateException("A later call reported " + second.status());
+        if (second.getStatus() != PolyGlueStatus.MissingBinary) {
+            throw new IllegalStateException("A later call reported " + second.getStatus());
         }
 
         System.out.println("Missing app binary reported: " + message);
