@@ -148,6 +148,12 @@ interface Retoucher +kotlin {
     pickSighted(sighting: Sighting): WeakRef<Resident>;
     /// Returns a sighting that names the given resident first and keeps the old target as its backup.
     redirect(resident: WeakRef<Resident>, sighting: Sighting): Sighting;
+    /// Answers with the residents in reverse order.
+    line(residents: list<WeakRef<Resident>>): list<WeakRef<Resident>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Resident>>): map<string, WeakRef<Resident>>;
+    /// Answers with the first resident, or a failure when there is none.
+    first(residents: list<WeakRef<Resident>>): Result<WeakRef<Resident>, string>;
 }
 
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
@@ -242,6 +248,10 @@ interface Shelter +cpp {
     resight(sighting: Sighting): Sighting;
     /// Hands a sighting to a Kotlin retoucher and returns what it answers, so a Kotlin implementation receives and returns weak references inside values.
     relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
+    /// Hands weak residents to a Kotlin retoucher in a list, a map and a result, and returns the residents C++ still reaches in that order.
+    roster(retoucher: Retoucher, residents: list<WeakRef<Resident>>, rooms: map<string, WeakRef<Resident>>): list<WeakRef<Resident>>;
+    /// Answers with the resident of a room, or a failure when the room is empty or its resident is gone.
+    occupant(rooms: map<string, WeakRef<Resident>>, room: string): Result<WeakRef<Resident>, string>;
 }
 
 interface Watch {

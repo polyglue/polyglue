@@ -1023,7 +1023,7 @@ The [Kotlin guide](kotlin.md#-share-models-with-java) shows the Kotlin side, the
 
 ## 🪶 Weak References
 
-`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/java](../../examples/java).
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field, an optional value, a list element, a map value and a `Result` value of a synchronous operation, in both directions. This code comes from [examples/java](../../examples/java).
 
 📄 **IDL · Remember a Darkroom Weakly**
 
@@ -1115,6 +1115,47 @@ public Sighting redirect(PolyGlueWeakRef<Darkroom> room, Sighting sighting) {
 }
 ```
 
+Lists, maps and results hold weak references too, and each one stays weak.
+
+📄 **IDL · Line Up Darkrooms Weakly**
+
+```idl
+interface Retoucher +java {
+    line(rooms: list<WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    first(rooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
+}
+
+interface Darkroom +cpp {
+    occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
+}
+```
+
+☕ **Java · Find the Darkroom of a Name**
+
+```java
+PolyGlueResult<PolyGlueWeakRef<Darkroom>, String> occupant = keeper.occupant(Map.of("attic", weak), "attic");
+
+if (occupant instanceof PolyGlueResult.Success<PolyGlueWeakRef<Darkroom>, String> found) {
+    Darkroom locked = found.value().lock();
+}
+```
+
+☕ **Java · Receive and Return Lists and Results of Weak References**
+
+```java
+@Override
+public List<PolyGlueWeakRef<Darkroom>> line(List<PolyGlueWeakRef<Darkroom>> rooms) {
+    List<PolyGlueWeakRef<Darkroom>> reversed = new ArrayList<>(rooms);
+    Collections.reverse(reversed);
+    return reversed;
+}
+
+@Override
+public PolyGlueResult<PolyGlueWeakRef<Darkroom>, String> first(List<PolyGlueWeakRef<Darkroom>> rooms) {
+    return rooms.isEmpty() ? PolyGlueResult.failure("nobody") : PolyGlueResult.success(rooms.get(0));
+}
+```
+
 ## 🚨 Errors
 
 A failed call throws `PolyGlueRuntimeError`, whose `getStatus()` returns a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `getDetails()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
@@ -1123,6 +1164,6 @@ A failed call throws `PolyGlueRuntimeError`, whose `getStatus()` returns a `Poly
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- `WeakRef` inside a collection, a result or a stream, and in async operations.
+- `WeakRef` inside a stream, and in async operations.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

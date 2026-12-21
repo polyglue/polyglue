@@ -766,8 +766,17 @@ public final class LedgerChecks {
         Sighting relayed = keeper.relaySighting(retoucher, new Sighting("hall", weak, backup));
         check("hall redirected".equals(relayed.name()) && keptBy(relayed.target()) == 2 && relayed.backup() != null && keptBy(relayed.backup()) == 1, "A Java implementation receives and returns weak references inside values");
 
+        // A list, a map and a result of weak references cross into C++ and into the Java retoucher, and every copy stays weak.
+        List<PolyGlueWeakRef<Darkroom>> roster = keeper.roster(retoucher, List.of(weak, backup), Map.of("attic", weak, "barn", backup, "oak", backup));
+        check(roster.stream().map(LedgerChecks::keptBy).collect(Collectors.toList()).equals(List.of(1, 2, 1, 1, 2)), "Lists, maps and results of weak references cross both ways");
+        PolyGlueResult<PolyGlueWeakRef<Darkroom>, String> occupant = keeper.occupant(Map.of("attic", weak), "attic");
+        check(occupant instanceof PolyGlueResult.Success<PolyGlueWeakRef<Darkroom>, String> found && keptBy(found.value()) == 1, "A result holds a weak reference");
+        check(keeper.occupant(Map.of("attic", weak), "cellar") instanceof PolyGlueResult.Failure<PolyGlueWeakRef<Darkroom>, String> empty && "cellar is empty".equals(empty.error()), "A result fails without a weak reference");
+
         other.release();
+        check(keeper.roster(retoucher, List.of(weak, backup), Map.of()).stream().map(LedgerChecks::keptBy).collect(Collectors.toList()).equals(List.of(1, 1)), "A released darkroom drops out of the roster");
         room.release();
+        check(roster.stream().noneMatch(LedgerChecks::live) && occupant instanceof PolyGlueResult.Success<PolyGlueWeakRef<Darkroom>, String> kept && !live(kept.value()), "Weak references in lists and results lock to null once the last owner is released");
         check(!live(weak) && !live(keeper.recall()) && !live(sighted.target()) && !live(relayed.target()), "Every weak copy locks to null once the last owner is released");
         check(!live(retoucher.noticed()) && "gone".equals(keeper.recognize(retoucher, weak)), "A weak reference a Java implementation kept locks to null too");
         check(status(() -> PolyGlueWeakRef.weaken(new JavaRetoucher(), owner -> null)) == PolyGlueStatus.InvalidArgument, "A Java implementation has no native owner to weaken");

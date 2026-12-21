@@ -809,6 +809,15 @@ class AtelierChecks:
             def redirect(self, room: PolyGlueWeakRef[Darkroom], sighting: Sighting) -> Sighting:
                 return Sighting(f"{sighting.name} redirected", room, sighting.target)
 
+            def line(self, rooms: list[PolyGlueWeakRef[Darkroom]]) -> list[PolyGlueWeakRef[Darkroom]]:
+                return list(reversed(rooms))
+
+            def rooms(self, rooms: dict[str, PolyGlueWeakRef[Darkroom]]) -> dict[str, PolyGlueWeakRef[Darkroom]]:
+                return {name: room for name, room in rooms.items() if name[0] in "aeiou"}
+
+            def first(self, rooms: list[PolyGlueWeakRef[Darkroom]]) -> Success[PolyGlueWeakRef[Darkroom]] | Failure[str]:
+                return Success(rooms[0]) if rooms else Failure("nobody")
+
             def measure(self, photo: PolyGlueData) -> int:
                 self.views.append(photo)
                 return sum(photo.to_bytes())
@@ -882,8 +891,16 @@ class AtelierChecks:
         Check.require(keeper.resight(Sighting("gate", weak, None)).backup is None, "An absent optional weak reference crosses as None")
         relayed = keeper.relay_sighting(retoucher, Sighting("hall", weak, backup))
         Check.require(relayed.name == "hall redirected" and AtelierChecks.kept_by(relayed.target) == b"other" and relayed.backup is not None and AtelierChecks.kept_by(relayed.backup) == b"room", "A Python implementation receives and returns weak references inside values")
+        # A list, a map and a result of weak references cross into C++ and into the Python retoucher, and every copy stays weak.
+        roster = keeper.roster(retoucher, [weak, backup], {"attic": weak, "barn": backup, "oak": backup})
+        Check.require([AtelierChecks.kept_by(item) for item in roster] == [b"room", b"other", b"room", b"room", b"other"], "Lists, maps and results of weak references cross both ways")
+        occupant = keeper.occupant({"attic": weak}, "attic")
+        Check.require(isinstance(occupant, Success) and AtelierChecks.kept_by(occupant.value) == b"room", "A result holds a weak reference")
+        Check.require(keeper.occupant({"attic": weak}, "cellar") == Failure("cellar is empty"), "A result fails without a weak reference")
         other.release()
+        Check.require([AtelierChecks.kept_by(item) for item in keeper.roster(retoucher, [weak, backup], {})] == [b"room", b"room"], "A released darkroom drops out of the roster")
         room.release()
+        Check.require(not any(AtelierChecks.live(item) for item in roster) and isinstance(occupant, Success) and not AtelierChecks.live(occupant.value), "Weak references in lists and results lock to None once the last owner is released")
         Check.require(not AtelierChecks.live(weak) and not AtelierChecks.live(keeper.recall()) and not AtelierChecks.live(sighted.target) and not AtelierChecks.live(relayed.target), "Every weak copy locks to None once the last owner is released")
         Check.require(retoucher.noticed is not None and not AtelierChecks.live(retoucher.noticed) and keeper.recognize(retoucher, weak) == "gone", "A weak reference a Python implementation kept locks to None too")
         Check.fails(PolyGlueStatus.INVALID_ARGUMENT, lambda: Darkroom.weaken(retoucher), "A Python implementation has no native owner to weaken")

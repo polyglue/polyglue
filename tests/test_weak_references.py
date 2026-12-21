@@ -178,15 +178,30 @@ def test_native_targets_hold_weak_references_in_collections_results_and_async_op
     assert "static inline void POLYGLUE_CALL hub_stream_weak_listener_destroy(void *data) {\n    polyglue_weak_clear((polyglue_token *)data);" in header
 
 
+# Kotlin and Java type lists, maps and results of weak references with their own weak wrapper.
+def test_jvm_targets_pass_weak_references_in_collections_and_results(tmp_path):
+    source = "interface Listener +cpp { hear(): int32; } interface Hub +cpp { crowd(listeners: list<WeakRef<Listener>>): map<string, WeakRef<Listener>>; find(): Result<WeakRef<Listener>, string>; }"
+    compiler = Compiler.from_file(module(tmp_path / "hub", source, "kotlin: {package: app.hub.kotlin, model_source: kotlin}, java: {package: app.hub}"))
+    compiler.generate("kotlin", tmp_path / "kotlin")
+    compiler.generate("java", tmp_path / "java")
+    kotlin = (tmp_path / "kotlin/kotlin/app/hub/kotlin/Hub.kt").read_text(encoding="utf-8")
+    java = (tmp_path / "java/java/app/hub/Hub.java").read_text(encoding="utf-8")
+
+    assert "fun `crowd`(`listeners`: kotlin.collections.List<polyglue.support.PolyGlueWeakRef<Listener>>): kotlin.collections.Map<kotlin.String, polyglue.support.PolyGlueWeakRef<Listener>>" in kotlin
+    assert "fun `find`(): polyglue.support.kotlin.PolyGlueResult<polyglue.support.PolyGlueWeakRef<Listener>, kotlin.String>" in kotlin
+    assert "public abstract java.util.Map<java.lang.String, polyglue.support.PolyGlueWeakRef<Listener>> crowd(java.util.List<polyglue.support.PolyGlueWeakRef<Listener>> listeners);" in java
+    assert "public abstract polyglue.support.PolyGlueResult<polyglue.support.PolyGlueWeakRef<Listener>, java.lang.String> find();" in java
+
+
 @pytest.mark.parametrize(
     ("source", "targets", "message"),
     [
-        ("interface Listener { hear(): int32; } record Watch { targets: map<string, WeakRef<Listener>>; }", "kotlin: {}", "Collections and results of WeakRef are implemented only in C and C++"),
-        ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "swift: {}", "WeakRef crosses async operations only in C and C++"),
-        ("enum Fault { Missing = 1 } interface Listener { hear(): int32; } interface Hub { find(): Result<WeakRef<Listener>, Fault>; }", "python: {}", "Collections and results of WeakRef are implemented only in C and C++"),
-        ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub { async keep(watches: list<Watch>): void; }", "java: {}", "WeakRef crosses async operations only in C and C++"),
-        ("interface Listener { hear(): int32; } variant Pick { Some: WeakRef<Listener>; } interface Hub { picks(): Stream<Pick>; }", "dart: {}", "WeakRef crosses streams only in C and C++"),
-        ("interface Listener { hear(): int32; } interface Hub { listeners(): Stream<WeakRef<Listener>>; }", "wasm: {}", "WeakRef crosses streams only in C and C++"),
+        ("interface Listener { hear(): int32; } record Watch { targets: map<string, WeakRef<Listener>>; }", "swift: {}", "Collections and results of WeakRef are not implemented in swift yet"),
+        ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "kotlin: {}", "WeakRef does not cross async operations in kotlin yet"),
+        ("enum Fault { Missing = 1 } interface Listener { hear(): int32; } interface Hub { find(): Result<WeakRef<Listener>, Fault>; }", "csharp: {}", "Collections and results of WeakRef are not implemented in csharp yet"),
+        ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub { async keep(watches: list<Watch>): void; }", "java: {}", "WeakRef does not cross async operations in java yet"),
+        ("interface Listener { hear(): int32; } variant Pick { Some: WeakRef<Listener>; } interface Hub { picks(): Stream<Pick>; }", "dart: {}", "WeakRef does not cross streams in dart yet"),
+        ("interface Listener { hear(): int32; } interface Hub { listeners(): Stream<WeakRef<Listener>>; }", "kotlin: {}", "WeakRef does not cross streams in kotlin yet"),
     ],
 )
 def test_weak_references_reject_positions_that_are_not_implemented(tmp_path, source, targets, message):

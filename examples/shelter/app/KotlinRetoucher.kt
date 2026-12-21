@@ -75,4 +75,10 @@ internal class KotlinRetoucher : Retoucher {
     override fun pickSighted(sighting: Sighting): PolyGlueWeakRef<Resident> = sighting.backup ?: sighting.target
 
     override fun redirect(resident: PolyGlueWeakRef<Resident>, sighting: Sighting): Sighting = Sighting("${sighting.name} redirected", resident, sighting.target)
+
+    override fun line(residents: List<PolyGlueWeakRef<Resident>>): List<PolyGlueWeakRef<Resident>> = residents.reversed()
+
+    override fun rooms(rooms: Map<String, PolyGlueWeakRef<Resident>>): Map<String, PolyGlueWeakRef<Resident>> = rooms.filterKeys { it.first() in "aeiou" }
+
+    override fun first(residents: List<PolyGlueWeakRef<Resident>>): PolyGlueResult<PolyGlueWeakRef<Resident>, String> = residents.firstOrNull()?.let { PolyGlueResult.Success(it) } ?: PolyGlueResult.Failure("nobody")
 }

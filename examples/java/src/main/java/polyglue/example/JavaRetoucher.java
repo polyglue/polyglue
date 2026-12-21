@@ -1,6 +1,7 @@
 package polyglue.example;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,31 @@ final class JavaRetoucher implements Retoucher {
     @Override
     public Sighting redirect(PolyGlueWeakRef<Darkroom> room, Sighting sighting) {
         return new Sighting(sighting.name() + " redirected", room, sighting.target());
+    }
+
+    @Override
+    public List<PolyGlueWeakRef<Darkroom>> line(List<PolyGlueWeakRef<Darkroom>> rooms) {
+        List<PolyGlueWeakRef<Darkroom>> reversed = new ArrayList<>(rooms);
+        Collections.reverse(reversed);
+        return reversed;
+    }
+
+    @Override
+    public Map<String, PolyGlueWeakRef<Darkroom>> rooms(Map<String, PolyGlueWeakRef<Darkroom>> rooms) {
+        Map<String, PolyGlueWeakRef<Darkroom>> kept = new HashMap<>();
+
+        for (Map.Entry<String, PolyGlueWeakRef<Darkroom>> entry : rooms.entrySet()) {
+            if ("aeiou".indexOf(entry.getKey().charAt(0)) >= 0) {
+                kept.put(entry.getKey(), entry.getValue());
+            }
+        }
+
+        return kept;
+    }
+
+    @Override
+    public PolyGlueResult<PolyGlueWeakRef<Darkroom>, String> first(List<PolyGlueWeakRef<Darkroom>> rooms) {
+        return rooms.isEmpty() ? PolyGlueResult.failure("nobody") : PolyGlueResult.success(rooms.get(0));
     }
 
     @Override

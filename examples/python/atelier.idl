@@ -171,6 +171,12 @@ interface Retoucher +python {
     pickSighted(sighting: Sighting): WeakRef<Darkroom>;
     /// Returns a sighting that names the given darkroom first and keeps the old target as its backup.
     redirect(room: WeakRef<Darkroom>, sighting: Sighting): Sighting;
+    /// Answers with the darkrooms in reverse order.
+    line(rooms: list<WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the rooms whose name starts with a vowel.
+    rooms(rooms: map<string, WeakRef<Darkroom>>): map<string, WeakRef<Darkroom>>;
+    /// Answers with the first darkroom, or a failure when there is none.
+    first(rooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
 }
 
 /// A darkroom implemented in C++. It reads and writes the shared bytes Python lends in place and keeps a shared photo.
@@ -197,6 +203,10 @@ interface Darkroom +cpp {
     resight(sighting: Sighting): Sighting;
     /// Hands a sighting to a Python retoucher and returns what it answers, so a Python implementation receives and returns weak references inside values.
     relaySighting(retoucher: Retoucher, sighting: Sighting): Sighting;
+    /// Hands weak darkrooms to a Python retoucher in a list, a map and a result, and returns the darkrooms C++ still reaches in that order.
+    roster(retoucher: Retoucher, rooms: list<WeakRef<Darkroom>>, named: map<string, WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    /// Answers with the darkroom of a name, or a failure when there is none or it is gone.
+    occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
 }
 
 /// A postman created the first time a call reaches its empty service slot. Its coroutines run on the event loop of the thread that made that call.

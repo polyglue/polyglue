@@ -49,8 +49,10 @@ from polyglue.variant_body import VariantBody
 REFERENCE_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
-# Targets whose glue passes weak references inside collections and results, through async operations and through streams.
-WEAK_HOLDER_TARGETS = {"c", "cpp"}
+# The targets whose glue passes weak references inside collections and results, through async operations and through streams.
+WEAK_COLLECTION_TARGETS = {"c", "cpp", "java", "kotlin", "python"}
+WEAK_ASYNC_TARGETS = {"c", "cpp"}
+WEAK_STREAM_TARGETS = {"c", "cpp"}
 # The targets whose generated code creates an implementation named in the IDL.
 # Each target that creates an implementation the IDL names, with the annotation namespace of its language.
 CREATOR_TARGETS = {"kotlin": "kotlin", "java": "java", "objc": "objc", "swift": "swift", "csharp": "csharp", "python": "python", "dart": "dart", "wasm": "javascript"}
@@ -738,23 +740,20 @@ def holds_weak(native_type: NativeType) -> bool:
     return any(item.captures_weak for item in NativePlan.nested(native_type))
 
 
-# A weak reference crosses directly, inside an optional or as a record field on every target. C and C++ also pass it inside collections and results, through async operations and through streams.
+# A weak reference crosses directly, inside an optional or as a record field on every target. Some targets also pass it inside collections and results, through async operations and through streams.
 def check_weak_position(native_type: NativeType, asynchronous: bool, target: str, span: SourceSpan) -> None:
     payload = native_type.optional_payload or native_type
 
-    if target in WEAK_HOLDER_TARGETS:
-        return
-
-    if payload.stream_element is not None and holds_weak(payload.stream_element):
-        raise unsupported("WeakRef crosses streams only in C and C++", span)
+    if target not in WEAK_STREAM_TARGETS and payload.stream_element is not None and holds_weak(payload.stream_element):
+        raise unsupported(f"WeakRef does not cross streams in {target} yet", span)
 
     held = (payload.array_element, payload.list_element, payload.record_element, payload.set_key, payload.map_value, *payload.result_arguments)
 
-    if any(item is not None and (item.optional_payload or item).weak_target is not None for item in held):
-        raise unsupported("Collections and results of WeakRef are implemented only in C and C++", span)
+    if target not in WEAK_COLLECTION_TARGETS and any(item is not None and (item.optional_payload or item).weak_target is not None for item in held):
+        raise unsupported(f"Collections and results of WeakRef are not implemented in {target} yet", span)
 
-    if asynchronous and holds_weak(native_type):
-        raise unsupported("WeakRef crosses async operations only in C and C++", span)
+    if target not in WEAK_ASYNC_TARGETS and asynchronous and holds_weak(native_type):
+        raise unsupported(f"WeakRef does not cross async operations in {target} yet", span)
 
 
 def collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[str, NativeType], lists: dict[str, NativeType], candidates: Iterable[NativeType]) -> None:

@@ -1214,7 +1214,7 @@ Your types can reuse the names of PolyGlue support types, such as `ServiceRegist
 
 ### 🪶 Weak References
 
-`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/shelter](../../examples/shelter).
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef<T>`, and `lock()` returns the implementation while some owner still holds it, or `null` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field, an optional value, a list element, a map value and a `Result` value of a synchronous operation, in both directions. This code comes from [examples/shelter](../../examples/shelter).
 
 📄 **IDL · Remember a Resident Weakly**
 
@@ -1297,6 +1297,42 @@ val name = sighted.target.lock()?.name()
 override fun pickSighted(sighting: Sighting): PolyGlueWeakRef<Resident> = sighting.backup ?: sighting.target
 
 override fun redirect(resident: PolyGlueWeakRef<Resident>, sighting: Sighting): Sighting = Sighting("${sighting.name} redirected", resident, sighting.target)
+```
+
+Lists, maps and results hold weak references too, and each one stays weak.
+
+📄 **IDL · Line Up Residents Weakly**
+
+```idl
+interface Retoucher +kotlin {
+    line(residents: list<WeakRef<Resident>>): list<WeakRef<Resident>>;
+    rooms(rooms: map<string, WeakRef<Resident>>): map<string, WeakRef<Resident>>;
+    first(residents: list<WeakRef<Resident>>): Result<WeakRef<Resident>, string>;
+}
+
+interface Shelter +cpp {
+    occupant(rooms: map<string, WeakRef<Resident>>, room: string): Result<WeakRef<Resident>, string>;
+}
+```
+
+🤖 **Kotlin · Find the Resident of a Room**
+
+```kotlin
+val occupant = shelter.occupant(mapOf("attic" to weak), "attic")
+
+if (occupant is PolyGlueResult.Success) {
+    val name = occupant.value.lock()?.name()
+}
+```
+
+🤖 **Kotlin · Receive and Return Lists, Maps and Results of Weak References**
+
+```kotlin
+override fun line(residents: List<PolyGlueWeakRef<Resident>>): List<PolyGlueWeakRef<Resident>> = residents.reversed()
+
+override fun rooms(rooms: Map<String, PolyGlueWeakRef<Resident>>): Map<String, PolyGlueWeakRef<Resident>> = rooms.filterKeys { it.first() in "aeiou" }
+
+override fun first(residents: List<PolyGlueWeakRef<Resident>>): PolyGlueResult<PolyGlueWeakRef<Resident>, String> = residents.firstOrNull()?.let { PolyGlueResult.Success(it) } ?: PolyGlueResult.Failure("nobody")
 ```
 
 ## 🧱 Buffers
@@ -1418,7 +1454,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- `WeakRef` inside a collection, a result or a stream, and in async operations
+- `WeakRef` inside a stream, and in async operations
 
 ## 🚀 Next Steps
 

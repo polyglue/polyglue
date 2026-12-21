@@ -596,6 +596,42 @@ class CppShelter final : public Shelter {
         return retoucher->redirect(std::move(picked), std::move(sighting));
     }
 
+    // The Kotlin retoucher reverses the line, keeps the rooms that start with a vowel and names the first resident, and C++ answers with the ones it still reaches.
+    std::vector<polyglue::WeakRef<Resident>> roster(std::shared_ptr<Retoucher> retoucher, std::vector<polyglue::WeakRef<Resident>> residents, std::map<std::string, polyglue::WeakRef<Resident>> rooms) override {
+        auto lined = retoucher->line(residents);
+        const auto kept = retoucher->rooms(std::move(rooms));
+        const auto first = retoucher->first(std::move(residents));
+        std::vector<polyglue::WeakRef<Resident>> reached;
+
+        if (first.isSuccess() && first.value().lock()) {
+            reached.push_back(first.value());
+        }
+
+        for (auto& resident : lined) {
+            if (resident.lock()) {
+                reached.push_back(std::move(resident));
+            }
+        }
+
+        for (const auto& [room, resident] : kept) {
+            if (resident.lock()) {
+                reached.push_back(resident);
+            }
+        }
+
+        return reached;
+    }
+
+    polyglue::Result<polyglue::WeakRef<Resident>, std::string> occupant(std::map<std::string, polyglue::WeakRef<Resident>> rooms, std::string room) override {
+        const auto found = rooms.find(room);
+
+        if (found == rooms.end() || !found->second.lock()) {
+            return polyglue::Result<polyglue::WeakRef<Resident>, std::string>::failure(room + " is empty");
+        }
+
+        return polyglue::Result<polyglue::WeakRef<Resident>, std::string>::success(found->second);
+    }
+
    private:
     // The caption of a proof followed by the bytes of its photo.
     static std::string describe(const Proof& proof) {

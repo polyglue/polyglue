@@ -1042,7 +1042,7 @@ class PythonCourier(Courier):
 
 ## 🪶 Weak References
 
-`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef[T]`, and `lock()` returns the implementation while some owner still holds it, or `None` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field and an optional value of a synchronous operation, in both directions. This code comes from [examples/python](../../examples/python).
+`WeakRef<T>` names an implementation without keeping it alive. It becomes `PolyGlueWeakRef[T]`, and `lock()` returns the implementation while some owner still holds it, or `None` after the last owner has gone. A weak reference crosses as a parameter, a result, a record field, an optional value, a list element, a map value and a `Result` value of a synchronous operation, in both directions. This code comes from [examples/python](../../examples/python).
 
 📄 **IDL · Remember a Darkroom Weakly**
 
@@ -1129,11 +1129,46 @@ def redirect(self, room: PolyGlueWeakRef[Darkroom], sighting: Sighting) -> Sight
     return Sighting(f"{sighting.name} redirected", room, sighting.target)
 ```
 
+Lists, dicts and results hold weak references too, and each one stays weak.
+
+📄 **IDL · Line Up Darkrooms Weakly**
+
+```idl
+interface Retoucher +python {
+    line(rooms: list<WeakRef<Darkroom>>): list<WeakRef<Darkroom>>;
+    first(rooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
+}
+
+interface Darkroom +cpp {
+    occupant(named: map<string, WeakRef<Darkroom>>, name: string): Result<WeakRef<Darkroom>, string>;
+}
+```
+
+🐍 **Python · Find the Darkroom of a Name**
+
+```python
+occupant = keeper.occupant({"attic": weak}, "attic")
+
+if isinstance(occupant, Success):
+    locked = occupant.value.lock()
+```
+
+🐍 **Python · Receive and Return Lists and Results of Weak References**
+
+```python
+def line(self, rooms: list[PolyGlueWeakRef[Darkroom]]) -> list[PolyGlueWeakRef[Darkroom]]:
+    return list(reversed(rooms))
+
+
+def first(self, rooms: list[PolyGlueWeakRef[Darkroom]]) -> Success[PolyGlueWeakRef[Darkroom]] | Failure[str]:
+    return Success(rooms[0]) if rooms else Failure("nobody")
+```
+
 ## 🚧 Not Available Yet
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Weak references inside collections, results or streams, and in async operations.
+- Weak references inside streams, and in async operations.
 
 ## 🚀 Next Steps
 
