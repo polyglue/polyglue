@@ -380,6 +380,8 @@ interface Spotter +dart {
     first(journals: list<WeakRef<Journal>>): Result<WeakRef<Journal>, string>;
     /// Answers with the crowd, its members in reverse order.
     regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given journal.
+    async regroupLater(lead: WeakRef<Journal>, crowd: Crowd): Crowd;
 }
 
 /// A travel plan whose days and budget have defaults.
@@ -404,4 +406,10 @@ interface Archive +cpp {
     async total(): uint64;
     /// Streams the shelf numbers from one to a count, or fails for a negative count.
     async shelves(count: int32): Stream<int64>;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(journal: WeakRef<Journal>): WeakRef<Journal>;
+    /// Answers later with the crowd, its members in reverse order and led by the given journal.
+    async regroupLater(lead: WeakRef<Journal>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a Dart spotter and completes with what it answers.
+    async relayLater(spotter: Spotter, lead: WeakRef<Journal>, crowd: Crowd): Crowd;
 }

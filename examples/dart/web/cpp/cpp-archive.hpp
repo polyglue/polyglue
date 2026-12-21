@@ -1,12 +1,16 @@
 #ifndef JOURNAL_CPP_ARCHIVE_HPP
 #define JOURNAL_CPP_ARCHIVE_HPP
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <journal.hpp>
+#include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "cpp-errand.hpp"
 #include "stream-pump.hpp"
 
 namespace app::journal {
@@ -42,7 +46,31 @@ class CppArchive final : public Archive::Provider {
         (void)completion.complete(StreamPump<int64_t, detail::StreamInt64Codec>::start(std::move(numbers)));
     }
 
+    void noticeLater(polyglue::WeakRef<Journal> journal, polyglue::Completion<polyglue::WeakRef<Journal>> completion) override {
+        (void)completion.complete(std::move(journal));
+    }
+
+    void regroupLater(polyglue::WeakRef<Journal> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        std::reverse(crowd.members.begin(), crowd.members.end());
+        crowd.lead = polyglue::Result<polyglue::WeakRef<Journal>, std::string>::success(std::move(lead));
+        (void)completion.complete(std::move(crowd));
+    }
+
+    // A coroutine awaits the Dart spotter and completes when its future settles, so it needs no thread on the Web and never blocks the isolate.
+    void relayLater(std::shared_ptr<Spotter> spotter, polyglue::WeakRef<Journal> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        CppArchive::relay(std::move(spotter), std::move(lead), std::move(crowd), std::move(completion));
+    }
+
    private:
+    static Errand relay(std::shared_ptr<Spotter> spotter, polyglue::WeakRef<Journal> lead, Crowd crowd, polyglue::Completion<Crowd> completion) {
+        try {
+            auto regrouped = co_await spotter->regroupLater(std::move(lead), std::move(crowd));
+            (void)completion.complete(std::move(regrouped));
+        } catch (const polyglue::RuntimeError& error) {
+            (void)completion.fail(error.status());
+        }
+    }
+
     static inline std::atomic<int32_t> storedOpened{0};
 };
 

@@ -1575,6 +1575,37 @@ const regrouped = keeper.regroup(crowd);
 const first = regrouped.members[0].lock();
 ```
 
+Async operations pass weak references the same way, directly and inside records, in both directions.
+
+📄 **IDL · Await Weak Darkrooms**
+
+```idl
+interface Timer +cpp {
+    async noticeLater(darkroom: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+}
+
+interface Retoucher +js {
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+}
+```
+
+🟨 **JavaScript · Regroup a Crowd Later**
+
+```javascript
+const retoucher = {
+    regroupLater: async (lead, crowd) => new api.Crowd([...crowd.members].reverse(), crowd.rooms, { ok: true, value: lead }),
+};
+```
+
+🟨 **JavaScript · Await Weak Darkrooms**
+
+```javascript
+const timer = api.Timer.shared();
+const noticed = await timer.noticeLater(weak);
+const regrouped = await timer.regroupLater(weak, crowd);
+```
+
 ### 📥 Modules
 
 A module can use the types of another module. Both modules share one WebAssembly instance: build their two `<module>-wasm.cpp` files, here `domain-wasm.cpp` and `accounts-wasm.cpp`, into one Emscripten module, with the support folder of one bundle.
@@ -1701,7 +1732,7 @@ Your types may use the names of JavaScript globals, such as `Object`, `Map` or `
 
 The `wasm` target does not generate these features yet. If your IDL uses one of them, generation for `wasm` stops with a `NATIVE_UNSUPPORTED` error and writes nothing.
 
-- `WeakRef` inside a stream, and in async operations.
+- `WeakRef` inside a stream.
 
 ## 🚀 Next Steps
 

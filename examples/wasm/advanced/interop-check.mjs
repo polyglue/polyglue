@@ -267,7 +267,7 @@ async function verifyStreams(api, keeper) {
 }
 
 // A PolyGlueData lends its bytes to C++ without a copy. C++ keeps its own reference, and a released reference fails as a stale handle.
-function verifyBuffers(api) {
+async function verifyBuffers(api) {
     const darkroom = api.Darkroom.create();
     const photo = api.PolyGlueData.copyOf(new Uint8Array([1, 2, 3, 250]));
     const before = api.PolyGlueData.copyCount();
@@ -350,6 +350,7 @@ function verifyBuffers(api) {
         rooms: (rooms) => new Map([...rooms].filter(([name]) => "aeiou".includes(name[0]))),
         first: (darkrooms) => (darkrooms.length > 0 ? { ok: true, value: darkrooms[0] } : { ok: false, error: "nobody" }),
         regroup: (crowd) => new api.Crowd([...crowd.members].reverse(), crowd.rooms, crowd.lead),
+        regroupLater: async (lead, crowd) => new api.Crowd([...crowd.members].reverse(), crowd.rooms, { ok: true, value: lead }),
     };
     check(api.Darkroom.retouch(retoucher) === "6:111213:78", "A JavaScript implementation reads and writes lent views and hands C++ a DataRef");
     check(pinned !== null && pinned.toBytes().join(",") === "11,12,13", "A JavaScript implementation keeps a DataRef after its call");
@@ -381,7 +382,7 @@ function verifyBuffers(api) {
     });
     check(tinted === "101112:42", "A JavaScript function writes a lent view and hands C++ a DataRef");
     check(negative !== null && negative.toBytes().join(",") === "9", "A JavaScript function keeps a DataRef after its call");
-    verifyWeakReferences(api, retoucher, () => noticed);
+    await verifyWeakReferences(api, retoucher, () => noticed);
 }
 
 // Locks a weak darkroom and releases the strong reference at once, so the check never keeps the darkroom alive.
@@ -405,7 +406,7 @@ function keptBy(weak) {
 }
 
 // A weak reference never keeps its darkroom alive. C++ keeps one, a JavaScript implementation receives and returns one, directly and inside a record and an optional, and every copy locks to null once the last owner is released.
-function verifyWeakReferences(api, retoucher, noticed) {
+async function verifyWeakReferences(api, retoucher, noticed) {
     const room = api.Darkroom.create();
     const keeper = api.Darkroom.create();
     const other = api.Darkroom.create();
@@ -435,12 +436,17 @@ function verifyWeakReferences(api, retoucher, noticed) {
     const crowd = new api.Crowd([weak, backup], new Map([["attic", weak]]), { ok: true, value: backup });
     const crowds = [keeper.regroup(crowd), keeper.relayCrowd(retoucher, crowd)];
     check(crowds.every((regrouped) => regrouped.members.map(keptBy).join(" ") === "2 1" && keptBy(regrouped.rooms.get("attic")) === 1 && regrouped.lead.ok && keptBy(regrouped.lead.value) === 2), "A record holds weak references in a list, a map and a result");
+    // Weak references cross async operations directly and inside records, into C++ and into the async operation of the JavaScript retoucher.
+    const timer = api.Timer.shared();
+    const noticedLater = await timer.noticeLater(weak);
+    const later = [await timer.regroupLater(weak, crowd), await timer.relayLater(retoucher, weak, crowd)];
+    check(keptBy(noticedLater) === 1 && later.every((regrouped) => regrouped.members.map(keptBy).join(" ") === "2 1" && keptBy(regrouped.rooms.get("attic")) === 1 && regrouped.lead.ok && keptBy(regrouped.lead.value) === 1), "Weak references cross async operations both ways");
 
     other.release();
     check(keeper.roster(retoucher, [weak, backup], new Map()).map(keptBy).join(" ") === "1 1", "A released darkroom drops out of the roster");
     room.release();
     check(!roster.some(live) && !live(occupant.value), "Weak references in lists and results lock to null once the last owner is released");
-    check(crowds.every((regrouped) => !regrouped.members.some(live) && ![...regrouped.rooms.values()].some(live)), "Weak references a record holds lock to null once the last owner is released");
+    check([...crowds, ...later].every((regrouped) => !regrouped.members.some(live) && ![...regrouped.rooms.values()].some(live)) && !live(noticedLater), "Weak references a record holds lock to null once the last owner is released");
     check(!live(weak) && !live(keeper.recall()) && !live(sighted.target) && !live(relayed.target), "Every weak copy locks to null once the last owner is released");
     check(noticed() !== null && !live(noticed()) && keeper.recognize(retoucher, weak) === "gone", "A weak reference a JavaScript implementation kept locks to null too");
     let rejected = false;
@@ -461,6 +467,6 @@ export async function verifyInterop(api) {
     verifyPacks(api, keeper);
     verifyGenerics(api, keeper);
     await verifyCancellation(api);
-    verifyBuffers(api);
+    await verifyBuffers(api);
     await verifyStreams(api, keeper);
 }

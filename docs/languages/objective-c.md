@@ -1576,7 +1576,40 @@ TimelineCrowd *regrouped = [timeline regroup:crowd error:&error];
 TimelineHost *first = [regrouped.members.firstObject lockWithError:&error];
 ```
 
-Streams of weak references and weak references in async operations are not available yet.
+Async operations pass weak references the same way, directly and inside records, in both directions.
+
+📄 **IDL · Await Weak Hosts**
+
+```idl
+interface Timeline +cpp {
+    async noticeLater(host: WeakRef<Host>): WeakRef<Host>;
+    async regroupLater(lead: WeakRef<Host>, crowd: Crowd): Crowd;
+}
+
+interface Retoucher +objc {
+    async regroupLater(lead: WeakRef<Host>, crowd: Crowd): Crowd;
+}
+```
+
+🅾️ **Objective-C · Regroup a Crowd Later**
+
+```objc
+- (void)regroupLater:(PolyGlueObjcWeakRef<TimelineHost *> *)lead crowd:(TimelineCrowd *)crowd completion:(void (^)(TimelineCrowd *_Nullable result, NSError *_Nullable error))completion {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        completion([[TimelineCrowd alloc] initWithMembers:crowd.members.reverseObjectEnumerator.allObjects rooms:crowd.rooms lead:[TimelineHostWeakStringResult successWithValue:lead]], nil);
+    });
+}
+```
+
+🅾️ **Objective-C · Await Weak Hosts**
+
+```objc
+[timeline noticeLater:weak completion:^(PolyGlueObjcWeakRef<TimelineHost *> *_Nullable noticed, NSError *_Nullable error) {
+    NSLog(@"%@", [[noticed lockWithError:nil] nameWithError:nil]);
+}];
+```
+
+Streams of weak references are not available yet.
 
 ### 🧬 Inheritance
 

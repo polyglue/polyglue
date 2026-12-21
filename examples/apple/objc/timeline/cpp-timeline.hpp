@@ -4,9 +4,11 @@
 
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -15,6 +17,11 @@ namespace objc_timeline::fixture {
 // The C++ timeline that Objective-C creates through Timeline.create(). It is a provider because it completes an async operation.
 class CppTimeline final : public Timeline::Provider {
    public:
+    CppTimeline() = default;
+    CppTimeline(const CppTimeline&) = delete;
+    CppTimeline& operator=(const CppTimeline&) = delete;
+    ~CppTimeline() override;
+
     std::shared_ptr<Host> invite(std::string name) override;
     Admission admit(Admission admission) override;
     Entry echo(Entry entry) override;
@@ -55,9 +62,14 @@ class CppTimeline final : public Timeline::Provider {
     ::polyglue::Result<::polyglue::WeakRef<Host>, std::string> occupant(std::map<std::string, ::polyglue::WeakRef<Host>> named, std::string name) override;
     Crowd regroup(Crowd crowd) override;
     Crowd relayCrowd(std::shared_ptr<Retoucher> retoucher, Crowd crowd) override;
+    void noticeLater(::polyglue::WeakRef<Host> host, ::polyglue::Completion<::polyglue::WeakRef<Host>> completion) override;
+    void regroupLater(::polyglue::WeakRef<Host> lead, Crowd crowd, ::polyglue::Completion<Crowd> completion) override;
+    void relayLater(std::shared_ptr<Retoucher> retoucher, ::polyglue::WeakRef<Host> lead, Crowd crowd, ::polyglue::Completion<Crowd> completion) override;
 
    private:
     ::polyglue::WeakRef<Host> storedRemembered;
+    std::mutex storedMutex;
+    std::vector<std::thread> storedWorkers;
 };
 
 }  // namespace objc_timeline::fixture

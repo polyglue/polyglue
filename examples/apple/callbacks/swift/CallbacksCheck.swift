@@ -28,6 +28,11 @@ final class SwiftUploader: Uploader, Sendable {
         Crowd(members: crowd.members.reversed(), rooms: crowd.rooms, lead: crowd.lead)
     }
 
+    func regroupLater(lead: PolyGlueWeakRef<Receipt>, crowd: Crowd) async throws -> Crowd {
+        await Task.yield()
+        return Crowd(members: crowd.members.reversed(), rooms: crowd.rooms, lead: .success(lead))
+    }
+
     private let kept = Mutex<(@Sendable (Int64, Int64) throws -> Bool)?>(nil)
     // The parcel the last wrap call kept, whose C++ label works after that call.
     private let wrapped = Mutex<Parcel?>(nil)
@@ -198,7 +203,7 @@ final class SwiftUploader: Uploader, Sendable {
 @main
 struct CallbacksCheck {
     // Issues a receipt and hands C++ weak references to it. The receipt lives only in this function, so every weak reference is empty after it returns.
-    static func lend(_ downloader: Downloader, _ uploader: SwiftUploader) throws -> (PolyGlueWeakRef<Receipt>, [Watch], [PolyGlueWeakRef<Receipt>]) {
+    static func lend(_ downloader: Downloader, _ uploader: SwiftUploader) async throws -> (PolyGlueWeakRef<Receipt>, [Watch], [PolyGlueWeakRef<Receipt>]) {
         let receipt = try downloader.issue(total: 7)
         let weak = try PolyGlueWeakRef(receipt)
         try downloader.remember(receipt: weak)
@@ -223,12 +228,20 @@ struct CallbacksCheck {
             let lead: PolyGlueWeakRef<Receipt>? = if case .success(let value) = regrouped.lead { value } else { nil }
             expect(try regrouped.members.map { try $0.lock()?.total() ?? -1 } == [9, 7] && regrouped.rooms["attic"]?.lock()?.total() == 7 && lead?.lock()?.total() == 9, "A record holds weak references in a list, a map and a result")
         }
-        return (weak, [watch, rewatched], [try downloader.remembered()] + (found.map { [$0] } ?? []) + roster + crowds.flatMap { $0.members + Array($0.rooms.values) })
+        let counter = try Counter.create()
+        let noticed = try await counter.noticeLater(receipt: weak)
+        let later = [try await counter.regroupLater(lead: weak, crowd: crowd), try await counter.relayLater(uploader: uploader, lead: weak, crowd: crowd)]
+        expect(try noticed.lock()?.total() == 7, "A weak reference crosses an async operation directly")
+        for regrouped in later {
+            let lead: PolyGlueWeakRef<Receipt>? = if case .success(let value) = regrouped.lead { value } else { nil }
+            expect(try regrouped.members.map { try $0.lock()?.total() ?? -1 } == [9, 7] && regrouped.rooms["attic"]?.lock()?.total() == 7 && lead?.lock()?.total() == 7, "Weak references cross async operations both ways")
+        }
+        return (weak, [watch, rewatched], [try downloader.remembered(), noticed] + (found.map { [$0] } ?? []) + roster + (crowds + later).flatMap { $0.members + Array($0.rooms.values) })
     }
 
-    static func weakReferences(_ downloader: Downloader) throws {
+    static func weakReferences(_ downloader: Downloader) async throws {
         let uploader = SwiftUploader()
-        let (weak, watches, remembered) = try lend(downloader, uploader)
+        let (weak, watches, remembered) = try await lend(downloader, uploader)
         expect(try downloader.recall() == -1 && Checker.weigh(uploader: uploader, receipt: weak) == -1, "C++ and Swift never keep a receipt alive through a weak reference")
         expect(try weak.lock() == nil && remembered.allSatisfy { try $0.lock() == nil } && watches.allSatisfy { try $0.target.lock() == nil && $0.backup?.lock() == nil }, "Swift weak references never keep a receipt alive")
     }
@@ -329,7 +342,7 @@ struct CallbacksCheck {
         let stacked = try await counter.stack(parcel: Parcel(name: "swift", label: { $0 + "!" }, spare: nil))
         expect(try stacked == "a!" && counter.restack(text: "z") == "z!", "C++ keeps a Swift closure inside a parcel an async operation passed")
 
-        try weakReferences(downloader)
+        try await weakReferences(downloader)
 
         let report = try Checker.verify(uploader: SwiftUploader())
         expect(report == "ok", "C++ drives a Swift uploader with lambdas: \(report)")

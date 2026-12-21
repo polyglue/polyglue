@@ -23,7 +23,7 @@ static ::polyglue::abi::Status deliver_{{ operation.function }}(polyglue::jni::A
 {% endif %}
         const auto copy = [&]([[maybe_unused]] polyglue::jni::ByteArrays& bytes) noexcept -> ::polyglue::Status {
 {% if output_width %}
-{{ write_value(operation.result, "owned" if nested else "value", "words.data()", 0, "bytes", retain=operation.result.interface or operation.result.data_ref) | trim | indent(12, first=true) }}
+{{ write_value(operation.result, "owned" if nested else "value", "words.data()", 0, "bytes", retain=operation.result.interface or operation.result.data_ref or operation.result.weak_target) | trim | indent(12, first=true) }}
 {% endif %}
             return ::polyglue::Status::Ok;
         };
@@ -31,7 +31,7 @@ static ::polyglue::abi::Status deliver_{{ operation.function }}(polyglue::jni::A
         const auto delivered = target.consumer.materialize(target.env, words, {{ output_refs }}, copy);
         {{ operation.result.owned_name }}_clear(&owned);
         return delivered;
-{% elif operation.result.interface %}
+{% elif operation.result.interface or operation.result.weak_target %}
         const auto delivered = target.consumer.materialize(target.env, words, {{ output_refs }}, copy);
 
         // The operation keeps its own result, so Kotlin adopts a retained reference, which is released here when it never reaches Kotlin.

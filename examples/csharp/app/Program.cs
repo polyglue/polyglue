@@ -33,7 +33,7 @@ public static class Program
         VerifyImports();
         VerifyCallbacks();
         VerifyBuffers();
-        VerifyWeakReferences();
+        await VerifyWeakReferencesAsync();
         await VerifyStreams();
         CameraChecks.Verify();
         Console.WriteLine("C# ledger checks passed");
@@ -568,7 +568,7 @@ public static class Program
     }
 
     // A weak reference never keeps its scanner alive. C++ keeps one, a C# implementation receives and returns one, directly and inside a record and an optional, and every copy locks to null once the last owner is disposed.
-    private static void VerifyWeakReferences()
+    private static async Task VerifyWeakReferencesAsync()
     {
         var scanner = Scanner.Create();
         var keeper = Scanner.Create();
@@ -600,12 +600,17 @@ public static class Program
         var crowd = new Crowd([weak, backup], named, PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Success(backup));
         Crowd[] crowds = [keeper.Regroup(crowd), keeper.RelayCrowd(spotter, crowd)];
         Expect.True(crowds.All(regrouped => regrouped.Members.Select(KeptBy).SequenceEqual([2, 1]) && KeptBy(regrouped.Rooms["attic"]) == 1 && regrouped.Lead.IsSuccess && KeptBy(regrouped.Lead.Value) == 2), "A record holds weak references in a list, a map and a result");
+        // Weak references cross async operations directly and inside records, into C++ and into the async operation of the C# spotter.
+        var ticker = Ticker.Create();
+        var noticed = await ticker.NoticeLaterAsync(weak);
+        Crowd[] later = [await ticker.RegroupLaterAsync(weak, crowd), await ticker.RelayLaterAsync(spotter, weak, crowd)];
+        Expect.True(KeptBy(noticed) == 1 && later.All(regrouped => regrouped.Members.Select(KeptBy).SequenceEqual([2, 1]) && KeptBy(regrouped.Rooms["attic"]) == 1 && regrouped.Lead.IsSuccess && KeptBy(regrouped.Lead.Value) == 1), "Weak references cross async operations both ways");
 
         other.Dispose();
         Expect.True(keeper.Roster(spotter, [weak, backup], new Dictionary<string, PolyGlueWeakRef<Scanner>>()).Select(KeptBy).SequenceEqual([1, 1]), "A disposed scanner drops out of the roster");
         scanner.Dispose();
         Expect.True(!roster.Any(Live) && !Live(occupant.Value), "Weak references in lists and results lock to null once the last owner is disposed");
-        Expect.True(crowds.All(regrouped => !regrouped.Members.Any(Live) && !regrouped.Rooms.Values.Any(Live)), "Weak references a record holds lock to null once the last owner is disposed");
+        Expect.True(crowds.Concat(later).All(regrouped => !regrouped.Members.Any(Live) && !regrouped.Rooms.Values.Any(Live)) && !Live(noticed), "Weak references a record holds lock to null once the last owner is disposed");
         Expect.True(!Live(weak) && !Live(keeper.Recall()) && !Live(sighted.Target) && !Live(relayed.Target), "Every weak copy locks to null once the last owner is disposed");
         Expect.True(spotter.Noticed is not null && !Live(spotter.Noticed) && keeper.Recognize(spotter, weak) == "gone", "A weak reference a C# implementation kept locks to null too");
     }

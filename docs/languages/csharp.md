@@ -1164,6 +1164,39 @@ var regrouped = keeper.Regroup(crowd);
 var first = regrouped.Members[0].Lock();
 ```
 
+Async operations pass weak references the same way, directly and inside records, in both directions.
+
+📄 **IDL · Await Weak Scanners**
+
+```idl
+interface Ticker +cpp {
+    async noticeLater(scanner: WeakRef<Scanner>): WeakRef<Scanner>;
+    async regroupLater(lead: WeakRef<Scanner>, crowd: Crowd): Crowd;
+}
+
+interface Spotter +csharp {
+    async regroupLater(lead: WeakRef<Scanner>, crowd: Crowd): Crowd;
+}
+```
+
+🟪 **C# · Regroup a Crowd Later**
+
+```csharp
+public async Task<Crowd> RegroupLaterAsync(PolyGlueWeakRef<Scanner> lead, Crowd crowd, CancellationToken cancellationToken)
+{
+    await Task.Yield();
+    return new Crowd(Line(crowd.Members), crowd.Rooms, PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Success(lead));
+}
+```
+
+🟪 **C# · Await Weak Scanners**
+
+```csharp
+var ticker = Ticker.Create();
+var noticed = await ticker.NoticeLaterAsync(weak);
+var regrouped = await ticker.RegroupLaterAsync(weak, crowd);
+```
+
 Each interface that a `WeakRef` names gets a static `Weaken()`, which weakens a reference that another language implements, such as the scanner C++ created. A C# implementation has no native owner, so weakening one fails with `PolyGlueStatus.InvalidArgument`. The object `Lock()` returns is a strong reference, so the implementation stays alive until you dispose it or the collector frees it. The weak reference has its own `Dispose()`, which frees the weak ticket at once and never affects the implementation.
 
 🟪 **C# · Dispose a Weak Reference With `using`**
@@ -1312,4 +1345,4 @@ Constants are members of a generated class named after the module, such as `Shop
 
 The `csharp` target rejects these IDL features today with `NATIVE_UNSUPPORTED`, and the diagnostic names the file, the line and the reason.
 
-- `WeakRef` inside a stream, and in async operations.
+- `WeakRef` inside a stream.

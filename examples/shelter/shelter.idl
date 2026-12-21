@@ -163,6 +163,8 @@ interface Retoucher +kotlin {
     first(residents: list<WeakRef<Resident>>): Result<WeakRef<Resident>, string>;
     /// Answers with the crowd, its members in reverse order.
     regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given resident.
+    async regroupLater(lead: WeakRef<Resident>, crowd: Crowd): Crowd;
 }
 
 /// Kotlin implements the walker, and C++ reads the flows it returns as streams.
@@ -294,6 +296,12 @@ interface Clinic +cpp {
     async prints(count: int32): Stream<Proof>;
     /// Walks on a worker thread and reports each lap, so the lap callback works until the walk completes.
     async walk(laps: int32, lap: Lap): int32;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(resident: WeakRef<Resident>): WeakRef<Resident>;
+    /// Answers later with the crowd, its members in reverse order and led by the given resident.
+    async regroupLater(lead: WeakRef<Resident>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a Kotlin retoucher and completes with what it answers.
+    async relayLater(retoucher: Retoucher, lead: WeakRef<Resident>, crowd: Crowd): Crowd;
     /// Hands a C++ dog to the inspect callback.
     examine(name: string, inspect: Inspect): bool;
     /// Asks the fetch callback for a dog and names it formally.

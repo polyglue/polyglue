@@ -1,6 +1,7 @@
 #ifndef APP_LEDGER_CPP_TICKER_HPP
 #define APP_LEDGER_CPP_TICKER_HPP
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <ledger.hpp>
@@ -123,6 +124,27 @@ class CppTicker final : public Ticker::Provider {
 
     void seat(std::vector<Booth> booths, polyglue::Completion<std::optional<Booth>> completion) override {
         (void)completion.complete(booths.empty() ? std::optional<Booth>() : std::optional<Booth>(booths.back()));
+    }
+
+    void noticeLater(polyglue::WeakRef<Scanner> scanner, polyglue::Completion<polyglue::WeakRef<Scanner>> completion) override {
+        (void)completion.complete(std::move(scanner));
+    }
+
+    void regroupLater(polyglue::WeakRef<Scanner> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        std::reverse(crowd.members.begin(), crowd.members.end());
+        crowd.lead = polyglue::Result<polyglue::WeakRef<Scanner>, std::string>::success(std::move(lead));
+        (void)completion.complete(std::move(crowd));
+    }
+
+    // Starts the async operation of the C# spotter here, and a worker thread waits for its answer, so the caller's thread stays free.
+    void relayLater(std::shared_ptr<Spotter> spotter, polyglue::WeakRef<Scanner> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        auto regrouped = spotter->regroupLater(std::move(lead), std::move(crowd));
+
+        // clang-format off
+        start([regrouped = std::move(regrouped), completion = std::move(completion)]() mutable {
+            (void)completion.complete(regrouped.get());
+        });
+        // clang-format on
     }
 
     void album(Attachment attachment, polyglue::Completion<std::vector<Attachment>> completion) override {

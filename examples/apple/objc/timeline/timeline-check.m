@@ -345,6 +345,8 @@ static void checkWeakReferences(TimelineTimeline *timeline) {
     NSArray<PolyGlueObjcWeakRef<TimelineHost *> *> *roster = nil;
     TimelineHostWeakStringResult *occupant = nil;
     NSArray<TimelineCrowd *> *crowds = nil;
+    __block PolyGlueObjcWeakRef<TimelineHost *> *noticed = nil;
+    NSMutableArray<TimelineCrowd *> *later = [NSMutableArray array];
 
     @autoreleasepool {
         TimelineHost *ana = [timeline invite:@"Ana" error:&error];
@@ -388,14 +390,39 @@ static void checkWeakReferences(TimelineTimeline *timeline) {
         for (TimelineCrowd *regrouped in crowds) {
             CHECK([lockedName(regrouped.members[0]) isEqualToString:@"Bia"] && [lockedName(regrouped.members[1]) isEqualToString:@"Ana"] && [lockedName(regrouped.rooms[@"attic"]) isEqualToString:@"Ana"] && regrouped.lead.isSuccess && [lockedName(regrouped.lead.value) isEqualToString:@"Bia"]);
         }
+
+        // Weak references cross async operations directly and inside records, into C++ and into the async operation of the Objective-C retoucher.
+        dispatch_semaphore_t noticedDone = dispatch_semaphore_create(0);
+        [timeline noticeLater:weak completion:^(PolyGlueObjcWeakRef<TimelineHost *> *_Nullable result, NSError *_Nullable laterError) {
+            noticed = laterError == nil ? result : nil;
+            dispatch_semaphore_signal(noticedDone);
+        }];
+        CHECK(dispatch_semaphore_wait(noticedDone, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0 && [lockedName(noticed) isEqualToString:@"Ana"]);
+        dispatch_semaphore_t regroupedDone = dispatch_semaphore_create(0);
+        void (^collect)(TimelineCrowd *_Nullable, NSError *_Nullable) = ^(TimelineCrowd *_Nullable result, NSError *_Nullable laterError) {
+            if (laterError == nil && result != nil) {
+                [later addObject:result];
+            }
+
+            dispatch_semaphore_signal(regroupedDone);
+        };
+        [timeline regroupLater:weak crowd:crowd completion:collect];
+        CHECK(dispatch_semaphore_wait(regroupedDone, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0);
+        [timeline relayLater:[ObjcTimelineRetoucher new] lead:weak crowd:crowd completion:collect];
+        CHECK(dispatch_semaphore_wait(regroupedDone, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC)) == 0 && later.count == 2);
+
+        for (TimelineCrowd *regrouped in later) {
+            CHECK([lockedName(regrouped.members[0]) isEqualToString:@"Bia"] && [lockedName(regrouped.members[1]) isEqualToString:@"Ana"] && [lockedName(regrouped.rooms[@"attic"]) isEqualToString:@"Ana"] && regrouped.lead.isSuccess && [lockedName(regrouped.lead.value) isEqualToString:@"Ana"]);
+        }
     }
 
     // Once the last strong owner has gone, every weak copy locks to nil, including the one C++ keeps.
     CHECK(lockedName(weak) == nil && lockedName(other) == nil);
-    for (TimelineCrowd *regrouped in crowds) {
+    for (TimelineCrowd *regrouped in [crowds arrayByAddingObjectsFromArray:later]) {
         CHECK(lockedName(regrouped.members[0]) == nil && lockedName(regrouped.members[1]) == nil && lockedName(regrouped.rooms[@"attic"]) == nil);
     }
 
+    CHECK(lockedName(noticed) == nil);
     CHECK(roster.count == 5 && lockedName(roster[0]) == nil && lockedName(roster[1]) == nil && lockedName(occupant.value) == nil);
     CHECK(lockedName([timeline recallWithError:&error]) == nil && error == nil);
 

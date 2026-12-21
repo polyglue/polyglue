@@ -143,7 +143,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE polyglue_status polyglue_wasm_take_{{ operation.
 {% if output_width %}
         std::array<std::uint64_t, {{ output_width }}> output{};
         [[maybe_unused]] auto* outputValues = target->values;
-{{ write_value(operation.result, "value", "output.data()", 0, "outputValues" if output_slots else "nullptr", jni=false, retain=operation.result.interface or operation.result.data_ref) | trim | indent(8, first=true) }}
+{{ write_value(operation.result, "value", "output.data()", 0, "outputValues" if output_slots else "nullptr", jni=false, retain=operation.result.interface or operation.result.data_ref or operation.result.weak_target) | trim | indent(8, first=true) }}
         polyglue::wasm::Values::write(target->result, output);
 {% endif %}
         return ::polyglue::Status::Ok;

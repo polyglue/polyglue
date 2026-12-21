@@ -547,6 +547,7 @@ class AtelierChecks:
     def asynchronous() -> None:
         asyncio.run(AtelierChecks.awaited(Gallery.create()))
         asyncio.run(AtelierChecks.implemented())
+        asyncio.run(AtelierChecks.weakly_awaited(Gallery.create()))
         asyncio.run(AtelierChecks.streamed())
         asyncio.run(AtelierChecks.produced())
         early = Studio.mail("early")
@@ -914,6 +915,25 @@ class AtelierChecks:
         Check.require(not AtelierChecks.live(weak) and not AtelierChecks.live(keeper.recall()) and not AtelierChecks.live(sighted.target) and not AtelierChecks.live(relayed.target), "Every weak copy locks to None once the last owner is released")
         Check.require(retoucher.noticed is not None and not AtelierChecks.live(retoucher.noticed) and keeper.recognize(retoucher, weak) == "gone", "A weak reference a Python implementation kept locks to None too")
         Check.fails(PolyGlueStatus.INVALID_ARGUMENT, lambda: Darkroom.weaken(retoucher), "A Python implementation has no native owner to weaken")
+
+    # Weak references cross async operations directly and inside records, into C++ and into the coroutine of the Python courier, and each one stays weak.
+    @staticmethod
+    async def weakly_awaited(gallery: Gallery) -> None:
+        ServiceRegistry.set(Courier, PythonCourier())
+        room = Darkroom.create()
+        other = Darkroom.create()
+        room.keep(PolyGlueData.copy(b"room"))
+        other.keep(PolyGlueData.copy(b"other"))
+        weak = Darkroom.weaken(room)
+        crowd = Crowd([weak, Darkroom.weaken(other)], {"attic": weak}, Failure("nobody"))
+        noticed = await gallery.notice_later(weak)
+        later = [await gallery.regroup_later(weak, crowd), await gallery.relay_later(ServiceRegistry.get(Courier), weak, crowd)]
+        regrouped_both = all([AtelierChecks.kept_by(item) for item in regrouped.members] == [b"other", b"room"] and AtelierChecks.kept_by(regrouped.rooms["attic"]) == b"room" and isinstance(regrouped.lead, Success) and AtelierChecks.kept_by(regrouped.lead.value) == b"room" for regrouped in later)
+        Check.require(AtelierChecks.kept_by(noticed) == b"room" and regrouped_both, "Weak references cross async operations both ways")
+        room.release()
+        other.release()
+        Check.require(not AtelierChecks.live(noticed) and not any(AtelierChecks.live(item) for regrouped in later for item in [*regrouped.members, *regrouped.rooms.values()]), "Weak references from async operations lock to None once the last owner is released")
+        ServiceRegistry.clear(Courier)
 
     # Locks a weak darkroom and reads the photo it keeps, which tells the darkrooms apart, releasing the strong reference at once.
     @staticmethod

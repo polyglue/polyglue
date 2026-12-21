@@ -1,12 +1,14 @@
 import asyncio
 from typing import ClassVar
 
-from atelier.api import Caption, Courier, Progress, Proof, Shelf, Tool
+from atelier.api import Caption, Courier, Crowd, Darkroom, Progress, Proof, Shelf, Tool
 from atelier_pencil import PythonPencil
 from polyglue_support.cancellation_token import CancellationToken
 from polyglue_support.data import PolyGlueData
 from polyglue_support.error import PolyGlueError
 from polyglue_support.status import PolyGlueStatus
+from polyglue_support.success import Success
+from polyglue_support.weak_ref import PolyGlueWeakRef
 
 
 # The app's courier. Its coroutines run on the event loop that was running when it was set, whichever thread starts them.
@@ -73,6 +75,10 @@ class PythonCourier(Courier):
             done += 1
 
         return done
+
+    async def regroup_later(self, lead: PolyGlueWeakRef[Darkroom], crowd: Crowd) -> Crowd:
+        await asyncio.sleep(0)
+        return Crowd(list(reversed(crowd.members)), crowd.rooms, Success(lead))
 
     async def mount(self, proofs: list[Proof]) -> Proof | None:
         PythonCourier.mounted = [proof.photo for proof in proofs]

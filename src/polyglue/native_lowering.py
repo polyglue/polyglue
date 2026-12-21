@@ -50,7 +50,6 @@ REFERENCE_TARGETS = {"c", "cpp"}
 # These targets accept an overload only with an explicit target name on it.
 NAMED_OVERLOAD_TARGETS = {"dart", "objc", "python", "wasm"}
 # The targets whose glue passes weak references inside collections and results, through async operations and through streams.
-WEAK_ASYNC_TARGETS = {"c", "cpp"}
 WEAK_STREAM_TARGETS = {"c", "cpp"}
 # The targets whose generated code creates an implementation named in the IDL.
 # Each target that creates an implementation the IDL names, with the annotation namespace of its language.
@@ -736,15 +735,12 @@ def holds_weak(native_type: NativeType) -> bool:
     return any(item.captures_weak for item in NativePlan.nested(native_type))
 
 
-# A weak reference crosses directly and inside optionals, records, collections and results on every target. Some targets also pass it through async operations and through streams.
-def check_weak_position(native_type: NativeType, asynchronous: bool, target: str, span: SourceSpan) -> None:
+# A weak reference crosses directly and inside optionals, records, collections and results, in synchronous and async operations, on every target. Some targets also pass it through streams.
+def check_weak_position(native_type: NativeType, target: str, span: SourceSpan) -> None:
     payload = native_type.optional_payload or native_type
 
     if target not in WEAK_STREAM_TARGETS and payload.stream_element is not None and holds_weak(payload.stream_element):
         raise unsupported(f"WeakRef does not cross streams in {target} yet", span)
-
-    if target not in WEAK_ASYNC_TARGETS and asynchronous and holds_weak(native_type):
-        raise unsupported(f"WeakRef does not cross async operations in {target} yet", span)
 
 
 def collect_layouts(layouts: dict[str, NativeRecord | NativeType], arrays: dict[str, NativeType], lists: dict[str, NativeType], candidates: Iterable[NativeType]) -> None:
@@ -865,7 +861,7 @@ def lower_interface(
         async_prefix = function if method.asynchronous else ""
 
         for item in (result, *(argument.type for argument in arguments)):
-            check_weak_position(item, method.asynchronous, target, method.metadata.span)
+            check_weak_position(item, target, method.metadata.span)
 
         tokens = sum(1 for argument in arguments if argument.type.cancellation)
 

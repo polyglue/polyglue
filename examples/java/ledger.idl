@@ -115,6 +115,12 @@ interface Bank +cpp {
     async stack(parcel: Parcel): string;
     /// Names a text with the label of the parcel the last stack kept.
     restack(text: string): string;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a Java retoucher and completes with what it answers.
+    async relayLater(retoucher: Retoucher, lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
 }
 
 /// Java implements the clock. The first call through its empty service slot creates the class named here, so C++ reaches it there without any setup.
@@ -592,6 +598,8 @@ interface Retoucher +java {
     first(rooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
     /// Answers with the crowd, its members in reverse order.
     regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
 }
 
 /// C++ edits photos in place. Java lends the bytes of a PolyGlueData for each call, so they are never copied.

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Books;
 using PolyGlue;
 
@@ -45,5 +47,11 @@ public sealed class CSharpSpotter : Spotter
     public Crowd Regroup(Crowd crowd)
     {
         return new Crowd(Line(crowd.Members), crowd.Rooms, crowd.Lead);
+    }
+
+    public async Task<Crowd> RegroupLaterAsync(PolyGlueWeakRef<Scanner> lead, Crowd crowd, CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        return new Crowd(Line(crowd.Members), crowd.Rooms, PolyGlueResult<PolyGlueWeakRef<Scanner>, string>.Success(lead));
     }
 }

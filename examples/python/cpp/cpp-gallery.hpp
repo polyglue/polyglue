@@ -1,6 +1,7 @@
 #ifndef ATELIER_CPP_GALLERY_HPP
 #define ATELIER_CPP_GALLERY_HPP
 
+#include <algorithm>
 #include <cstdint>
 #include <atelier.hpp>
 #include <memory>
@@ -107,6 +108,26 @@ class CppGallery final : public Gallery::Provider {
         const std::scoped_lock lock(storedMutex);
         storedToken.emplace(std::move(token));
         storedHeld.emplace(std::move(completion));
+    }
+
+    void noticeLater(polyglue::WeakRef<Darkroom> room, polyglue::Completion<polyglue::WeakRef<Darkroom>> completion) override {
+        (void)completion.complete(std::move(room));
+    }
+
+    void regroupLater(polyglue::WeakRef<Darkroom> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        std::reverse(crowd.members.begin(), crowd.members.end());
+        crowd.lead = polyglue::Result<polyglue::WeakRef<Darkroom>, std::string>::success(std::move(lead));
+        (void)completion.complete(std::move(crowd));
+    }
+
+    // Starts the coroutine of the Python courier here, and a worker thread waits for its answer, so the event loop stays free to run it.
+    void relayLater(std::shared_ptr<Courier> courier, polyglue::WeakRef<Darkroom> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        auto regrouped = courier->regroupLater(std::move(lead), std::move(crowd));
+        const std::scoped_lock lock(storedMutex);
+
+        workers.emplace_back([regrouped = std::move(regrouped), completion = std::move(completion)]() mutable {
+            (void)completion.complete(regrouped.get());
+        });
     }
 
     void album(Proof proof, polyglue::Completion<std::vector<Proof>> completion) override {

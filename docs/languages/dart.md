@@ -2064,6 +2064,38 @@ final regrouped = keeper.regroup(crowd);
 final first = regrouped.members.first.lock();
 ```
 
+Async operations pass weak references the same way, directly and inside records, in both directions.
+
+📄 **IDL · Await Weak Darkrooms**
+
+```idl
+interface Darkroom +cpp {
+    async noticeLater(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+}
+
+interface Retoucher +dart {
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+}
+```
+
+🎯 **Dart · Regroup a Crowd Later**
+
+```dart
+@override
+Future<Crowd> regroupLater(PolyGlueWeakRef<Darkroom> lead, Crowd crowd) async {
+  await Future<void>.delayed(Duration.zero);
+  return Crowd(crowd.members.reversed.toList(), crowd.rooms, Result.success(lead));
+}
+```
+
+🎯 **Dart · Await Weak Darkrooms**
+
+```dart
+final noticed = await keeper.noticeLater(weak);
+final regrouped = await keeper.regroupLater(weak, crowd);
+```
+
 ### ✏️ Names
 
 `@c.name` changes the name used in the shared C symbols of every target. The Dart names stay the IDL names.
@@ -2090,7 +2122,7 @@ In a module named `shop`, the C bind function becomes `shop_key_store_bind`. `@c
 
 These features are not generated for Dart yet. Using them with the `dart` target fails at generation time.
 
-- `WeakRef` inside a stream, and in async operations.
+- `WeakRef` inside a stream.
 - Dependencies that do not share one root module, when a module is generated on its own. Generate them from one project file, which gives every module the same `polyglue_support` package.
 
 ## 🚀 Next Steps

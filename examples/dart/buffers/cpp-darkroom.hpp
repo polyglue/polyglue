@@ -56,6 +56,27 @@ class CppDarkroom final : public Darkroom::Provider {
         (void)completion.complete(std::vector<Proof>{std::move(proof), std::move(copy)});
     }
 
+    void noticeLater(polyglue::WeakRef<Darkroom> room, polyglue::Completion<polyglue::WeakRef<Darkroom>> completion) override {
+        (void)completion.complete(std::move(room));
+    }
+
+    void regroupLater(polyglue::WeakRef<Darkroom> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        std::reverse(crowd.members.begin(), crowd.members.end());
+        crowd.lead = polyglue::Result<polyglue::WeakRef<Darkroom>, std::string>::success(std::move(lead));
+        (void)completion.complete(std::move(crowd));
+    }
+
+    // Starts the async operation of the Dart retoucher here, and a worker thread waits for its answer, so the isolate stays free to run it.
+    void relayLater(std::shared_ptr<Retoucher> retoucher, polyglue::WeakRef<Darkroom> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        auto regrouped = retoucher->regroupLater(std::move(lead), std::move(crowd));
+
+        // clang-format off
+        startWorker([regrouped = std::move(regrouped), completion = std::move(completion)]() mutable {
+            (void)completion.complete(regrouped.get());
+        });
+        // clang-format on
+    }
+
     // Hands the Dart lab proofs that hold shared photos to mount. The isolate runs it after this call returns, so the darkroom keeps the pending result until mounted() reads it.
     void orderMount() override {
         const std::vector<std::uint8_t> dawn{7};

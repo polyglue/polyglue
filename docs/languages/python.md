@@ -1184,11 +1184,42 @@ regrouped = keeper.regroup(crowd)
 first = regrouped.members[0].lock()
 ```
 
+Async operations pass weak references the same way, directly and inside records, in both directions.
+
+📄 **IDL · Await Weak Darkrooms**
+
+```idl
+interface Gallery +cpp {
+    async noticeLater(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+}
+
+interface Courier +python {
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+}
+```
+
+🐍 **Python · Regroup a Crowd Later**
+
+```python
+async def regroup_later(self, lead: PolyGlueWeakRef[Darkroom], crowd: Crowd) -> Crowd:
+    await asyncio.sleep(0)
+    return Crowd(list(reversed(crowd.members)), crowd.rooms, Success(lead))
+```
+
+🐍 **Python · Await Weak Darkrooms**
+
+```python
+gallery = Gallery.create()
+noticed = await gallery.notice_later(weak)
+regrouped = await gallery.regroup_later(weak, crowd)
+```
+
 ## 🚧 Not Available Yet
 
 These fail with `NATIVE_UNSUPPORTED` instead of generating partial bindings:
 
-- Weak references inside streams, and in async operations.
+- Weak references inside streams.
 
 ## 🚀 Next Steps
 

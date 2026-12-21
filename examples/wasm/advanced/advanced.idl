@@ -115,6 +115,12 @@ interface Timer +cpp {
     async wait(size: int32, cancellation: CancellationToken): int32;
     /// Declares no token, so JavaScript cancels it through its cancellable start.
     async linger(size: int32): int32;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(darkroom: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a JavaScript retoucher and completes with what it answers.
+    async relayLater(retoucher: Retoucher, lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
 }
 
 interface Keeper +cpp {
@@ -196,6 +202,8 @@ interface Retoucher +js {
     first(darkrooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
     /// Answers with the crowd, its members in reverse order.
     regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
 }
 
 /// C++ edits photos in place. JavaScript lends the bytes of a PolyGlueData for each call, so they are never copied.

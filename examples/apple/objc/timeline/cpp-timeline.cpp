@@ -377,6 +377,33 @@ void CppTimeline::seat(std::vector<Pass> passes, ::polyglue::Completion<std::opt
     (void)completion.complete(passes.empty() ? std::optional<Pass>() : std::optional<Pass>(passes.back()));
 }
 
+// Joins the worker threads that wait for the async answers of Objective-C retouchers.
+CppTimeline::~CppTimeline() {
+    for (auto& worker : storedWorkers) {
+        worker.join();
+    }
+}
+
+void CppTimeline::noticeLater(::polyglue::WeakRef<Host> host, ::polyglue::Completion<::polyglue::WeakRef<Host>> completion) {
+    (void)completion.complete(std::move(host));
+}
+
+void CppTimeline::regroupLater(::polyglue::WeakRef<Host> lead, Crowd crowd, ::polyglue::Completion<Crowd> completion) {
+    std::reverse(crowd.members.begin(), crowd.members.end());
+    crowd.lead = ::polyglue::Result<::polyglue::WeakRef<Host>, std::string>::success(std::move(lead));
+    (void)completion.complete(std::move(crowd));
+}
+
+// Starts the async operation of the Objective-C retoucher here, and a worker thread waits for its answer, so the caller's thread stays free.
+void CppTimeline::relayLater(std::shared_ptr<Retoucher> retoucher, ::polyglue::WeakRef<Host> lead, Crowd crowd, ::polyglue::Completion<Crowd> completion) {
+    auto regrouped = retoucher->regroupLater(std::move(lead), std::move(crowd));
+    const std::scoped_lock lock(storedMutex);
+
+    storedWorkers.emplace_back([regrouped = std::move(regrouped), completion = std::move(completion)]() mutable {
+        (void)completion.complete(regrouped.get());
+    });
+}
+
 // Hands an Objective-C retoucher a list of C++ hosts, awaits the host it picks and names it.
 std::string CppTimeline::greetWith(std::shared_ptr<Retoucher> retoucher) {
     const std::vector<std::shared_ptr<Host>> hosts{std::make_shared<CppHost>("Ivo"), std::make_shared<CppHost>("Noa")};

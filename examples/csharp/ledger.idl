@@ -108,6 +108,12 @@ interface Ticker +cpp {
     async seat(booths: list<Booth>): optional<Booth>;
     /// Answers with the attachment and a copy that shares a slice of its image, so DataRef values cross inside async values.
     async album(attachment: Attachment): list<Attachment>;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(scanner: WeakRef<Scanner>): WeakRef<Scanner>;
+    /// Answers later with the crowd, its members in reverse order and led by the given scanner.
+    async regroupLater(lead: WeakRef<Scanner>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a C# spotter and completes with what it answers.
+    async relayLater(spotter: Spotter, lead: WeakRef<Scanner>, crowd: Crowd): Crowd;
     /// Settles a payment on a worker thread and reports each step, so the progress callback works until the settlement completes.
     async settle(steps: int32, progress: Progress): int32;
     /// Completes with a progress callback that goes on while a step fits the total, which the caller owns.
@@ -158,6 +164,8 @@ interface Spotter +csharp {
     first(scanners: list<WeakRef<Scanner>>): Result<WeakRef<Scanner>, string>;
     /// Answers with the crowd, its members in reverse order.
     regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given scanner.
+    async regroupLater(lead: WeakRef<Scanner>, crowd: Crowd): Crowd;
 }
 
 /// Tints a receipt image in place, given a shared stamp, and returns a shared print.

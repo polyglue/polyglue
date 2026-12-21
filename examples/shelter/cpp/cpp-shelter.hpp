@@ -726,6 +726,25 @@ class CppClinic final : public Clinic::Provider {
         return watch->stopped(cancellation);
     }
 
+    void noticeLater(polyglue::WeakRef<Resident> resident, polyglue::Completion<polyglue::WeakRef<Resident>> completion) override {
+        (void)completion.complete(std::move(resident));
+    }
+
+    void regroupLater(polyglue::WeakRef<Resident> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        std::reverse(crowd.members.begin(), crowd.members.end());
+        crowd.lead = polyglue::Result<polyglue::WeakRef<Resident>, std::string>::success(std::move(lead));
+        (void)completion.complete(std::move(crowd));
+    }
+
+    // Starts the async operation of the Kotlin retoucher here, and a worker thread waits for its answer, so the caller's thread stays free to run it.
+    void relayLater(std::shared_ptr<Retoucher> retoucher, polyglue::WeakRef<Resident> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        auto regrouped = retoucher->regroupLater(std::move(lead), std::move(crowd));
+
+        workers.emplace_back([regrouped = std::move(regrouped), completion = std::move(completion)]() mutable {
+            (void)completion.complete(regrouped.get());
+        });
+    }
+
     // Completes with a stream whose rounds a worker thread sends as Kotlin asks for them.
     // The ranking puts the verdict's points first and the scores after them in reverse order.
     void leash(std::vector<Collar> collars, polyglue::Completion<std::optional<Collar>> completion) override {

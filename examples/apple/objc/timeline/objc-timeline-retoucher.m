@@ -134,6 +134,14 @@
 }
 
 // Answers on a global queue with the last host C++ passed.
+- (void)regroupLater:(PolyGlueObjcWeakRef<TimelineHost *> *)lead crowd:(TimelineCrowd *)crowd completion:(void (^)(TimelineCrowd *_Nullable result, NSError *_Nullable error))completion {
+    // clang-format off
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        completion([[TimelineCrowd alloc] initWithMembers:crowd.members.reverseObjectEnumerator.allObjects rooms:crowd.rooms lead:[TimelineHostWeakStringResult successWithValue:lead]], nil);
+    });
+    // clang-format on
+}
+
 - (void)greet:(NSArray<TimelineHost *> *)hosts completion:(void (^)(TimelineHost *_Nullable result, NSError *_Nullable error))completion {
     // clang-format off
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{

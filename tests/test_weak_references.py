@@ -216,11 +216,28 @@ def test_jvm_targets_pass_weak_references_in_collections_and_results(tmp_path):
     assert "public abstract polyglue.support.PolyGlueResult<polyglue.support.PolyGlueWeakRef<Listener>, java.lang.String> find();" in java
 
 
+# An async delivery lends its result and an async implementation is lent its arguments, so every target retains the weak tickets it keeps from them.
+def test_async_operations_retain_the_weak_tickets_they_lend(tmp_path):
+    source = "interface Listener +cpp { hear(): int32; } interface Hub +cpp { async keep(listener: WeakRef<Listener>): WeakRef<Listener>; } interface Ear +cpp +kotlin +swift +objc +dart +js +python +csharp { async hold(listener: WeakRef<Listener>): WeakRef<Listener>; }"
+    targets = "kotlin: {package: app.hub}, swift: {}, objc: {}, dart: {}, wasm: {}, python: {}, csharp: {namespace: App.Desk}"
+    compiler = Compiler.from_file(module(tmp_path / "hub", source, targets))
+
+    for target in ("kotlin", "swift", "objc", "dart", "wasm", "python", "csharp"):
+        compiler.generate(target, tmp_path / target)
+
+    swift = (tmp_path / "swift/hub.swift").read_text(encoding="utf-8")
+    objc = (tmp_path / "objc/objc/hub-hub.mm").read_text(encoding="utf-8")
+    glue = {target: (tmp_path / f"{target}/hub-{target}.cpp").read_text(encoding="utf-8") for target in ("kotlin", "dart", "wasm", "python", "csharp")}
+
+    assert all(text.count("polyglue_weak_retain(value, &retained)") == 2 for text in glue.values())
+    assert "let input1 = try polyglueWeak_hub_listener(retaining: arg1)" in swift
+    assert swift.count("materialize(cookie) { try polyglueWeak_hub_listener(retaining: value) }") == 2
+    assert "value = polyglue::ObjcWeak::adopt(*result, polyglue::ObjcWeak::opener<hub_listener_table>());" in objc
+
+
 @pytest.mark.parametrize(
     ("source", "targets", "message"),
     [
-        ("interface Listener { hear(): int32; } interface Hub { async keep(listener: WeakRef<Listener>): void; }", "kotlin: {}", "WeakRef does not cross async operations in kotlin yet"),
-        ("interface Listener { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub { async keep(watches: list<Watch>): void; }", "java: {}", "WeakRef does not cross async operations in java yet"),
         ("interface Listener { hear(): int32; } variant Pick { Some: WeakRef<Listener>; } interface Hub { picks(): Stream<Pick>; }", "dart: {}", "WeakRef does not cross streams in dart yet"),
         ("interface Listener { hear(): int32; } interface Hub { listeners(): Stream<WeakRef<Listener>>; }", "kotlin: {}", "WeakRef does not cross streams in kotlin yet"),
     ],

@@ -1,7 +1,9 @@
 #ifndef POLYGLUE_EXAMPLE_CPP_COUNTER_HPP
 #define POLYGLUE_EXAMPLE_CPP_COUNTER_HPP
 
+#include <algorithm>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -35,6 +37,25 @@ class CppCounter final : public app::callbacks::Counter::Provider {
             }
 
             (void)completion.complete(done);
+        });
+    }
+
+    void noticeLater(polyglue::WeakRef<app::callbacks::Receipt> receipt, polyglue::Completion<polyglue::WeakRef<app::callbacks::Receipt>> completion) override {
+        (void)completion.complete(std::move(receipt));
+    }
+
+    void regroupLater(polyglue::WeakRef<app::callbacks::Receipt> lead, app::callbacks::Crowd crowd, polyglue::Completion<app::callbacks::Crowd> completion) override {
+        std::reverse(crowd.members.begin(), crowd.members.end());
+        crowd.lead = polyglue::Result<polyglue::WeakRef<app::callbacks::Receipt>, std::string>::success(std::move(lead));
+        (void)completion.complete(std::move(crowd));
+    }
+
+    // Starts the async operation of the Swift uploader here, and a worker thread waits for its answer, so the caller's task stays free.
+    void relayLater(std::shared_ptr<app::callbacks::Uploader> uploader, polyglue::WeakRef<app::callbacks::Receipt> lead, app::callbacks::Crowd crowd, polyglue::Completion<app::callbacks::Crowd> completion) override {
+        auto regrouped = uploader->regroupLater(std::move(lead), std::move(crowd));
+
+        workers.emplace_back([regrouped = std::move(regrouped), completion = std::move(completion)]() mutable {
+            (void)completion.complete(regrouped.get());
         });
     }
 

@@ -15,7 +15,7 @@ package func polyglue_swift_{{ thunk_owner ~ "_" if thunk_owner is defined else 
 {% set indent = 8 if throwing_input else 4 %}
 {% filter indent(indent, first=true) %}
 {% for arg in op.arguments %}
-let input{{ loop.index }} = {{ from_c(arg.type, "arg" ~ loop.index, retained=arg.type.interface or arg.type.data_ref) }}
+let input{{ loop.index }} = {{ from_c(arg.type, "arg" ~ loop.index, retained=arg.type.interface or arg.type.data_ref or arg.type.weak_target) }}
 {% endfor %}
 Swift.Task {
     defer {

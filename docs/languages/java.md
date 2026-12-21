@@ -1176,6 +1176,38 @@ Crowd regrouped = keeper.regroup(crowd);
 Darkroom first = regrouped.members().get(0).lock();
 ```
 
+Async operations pass weak references the same way, directly and inside records, in both directions.
+
+📄 **IDL · Await Weak Darkrooms**
+
+```idl
+interface Bank +cpp {
+    async noticeLater(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+}
+
+interface Retoucher +java {
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+}
+```
+
+☕ **Java · Regroup a Crowd Later**
+
+```java
+@Override
+public CompletableFuture<Crowd> regroupLater(PolyGlueWeakRef<Darkroom> lead, Crowd crowd) {
+    return CompletableFuture.supplyAsync(() -> new Crowd(line(crowd.members()), crowd.rooms(), PolyGlueResult.success(lead)));
+}
+```
+
+☕ **Java · Await Weak Darkrooms**
+
+```java
+Bank bank = Bank.create();
+PolyGlueWeakRef<Darkroom> noticed = bank.noticeLater(weak).get(5, TimeUnit.SECONDS);
+Crowd regrouped = bank.regroupLater(weak, crowd).get(5, TimeUnit.SECONDS);
+```
+
 ## 🚨 Errors
 
 A failed call throws `PolyGlueRuntimeError`, whose `getStatus()` returns a `PolyGlueStatus` such as `PolyGlueStatus.InvalidArgument`. A Java implementation that throws `PolyGlueRuntimeError` reports its status to the caller, and any other exception becomes `PolyGlueStatus.ProviderFailed`. `getDetails()` returns the failing operation, the phase and the safe message the other side published, and `getMessage()` is that message. A Java implementation's exception message reaches the caller the same way.
@@ -1184,6 +1216,6 @@ A failed call throws `PolyGlueRuntimeError`, whose `getStatus()` returns a `Poly
 
 These IDL features fail generation with `NATIVE_UNSUPPORTED` for Java:
 
-- `WeakRef` inside a stream, and in async operations.
+- `WeakRef` inside a stream.
 
 When a module declares both Java and Kotlin, the Kotlin package defaults to the Java package plus `.kotlin`, so the generated types do not collide. The Java and Kotlin support runtimes still use the same `polyglue.support` class names, so one app uses either Java or Kotlin bindings today. Sharing one support runtime and the Java models from Kotlin is planned.

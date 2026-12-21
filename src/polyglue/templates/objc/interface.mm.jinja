@@ -135,6 +135,8 @@ struct ObjcAsync<{{ async_table }}> {
                 value = polyglue::ObjcCallback<{{ result.interface }}_table>::adopt(*result);
 {% elif result.interface %}
                 value = polyglue::ObjcInterface<{{ result.interface }}_table>::adopt(*result);
+{% elif result.weak_target %}
+                value = polyglue::ObjcWeak::adopt(*result, polyglue::ObjcWeak::opener<{{ result.weak_target.interface }}_table>());
 {% elif result.stream %}
                 value = {{ to_objc(result, "*result", profile) }};
 {% else %}

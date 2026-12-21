@@ -1158,7 +1158,39 @@ let regrouped = try downloader.regroup(crowd: crowd)
 let total = try regrouped.members.first?.lock()?.total()
 ```
 
-Streams of weak references and weak references in async operations are not available yet.
+Async operations pass weak references the same way, directly and inside records, in both directions.
+
+📄 **IDL · Await Weak Receipts**
+
+```idl
+interface Counter +cpp {
+    async noticeLater(receipt: WeakRef<Receipt>): WeakRef<Receipt>;
+    async regroupLater(lead: WeakRef<Receipt>, crowd: Crowd): Crowd;
+}
+
+interface Uploader +swift {
+    async regroupLater(lead: WeakRef<Receipt>, crowd: Crowd): Crowd;
+}
+```
+
+🍎 **Swift · Regroup a Crowd Later**
+
+```swift
+func regroupLater(lead: PolyGlueWeakRef<Receipt>, crowd: Crowd) async throws -> Crowd {
+    await Task.yield()
+    return Crowd(members: crowd.members.reversed(), rooms: crowd.rooms, lead: .success(lead))
+}
+```
+
+🍎 **Swift · Await Weak Receipts**
+
+```swift
+let counter = try Counter.create()
+let noticed = try await counter.noticeLater(receipt: weak)
+let regrouped = try await counter.regroupLater(lead: weak, crowd: crowd)
+```
+
+Streams of weak references are not available yet.
 
 ### 🧬 Inheritance
 

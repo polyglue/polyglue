@@ -1,5 +1,6 @@
 package polyglue.example
 
+import kotlinx.coroutines.delay
 import polyglue.example.shelter.Crowd
 import polyglue.example.shelter.Proof
 import polyglue.example.shelter.Resident
@@ -84,4 +85,9 @@ internal class KotlinRetoucher : Retoucher {
     override fun first(residents: List<PolyGlueWeakRef<Resident>>): PolyGlueResult<PolyGlueWeakRef<Resident>, String> = residents.firstOrNull()?.let { PolyGlueResult.Success(it) } ?: PolyGlueResult.Failure("nobody")
 
     override fun regroup(crowd: Crowd): Crowd = crowd.copy(members = crowd.members.reversed())
+
+    override suspend fun regroupLater(lead: PolyGlueWeakRef<Resident>, crowd: Crowd): Crowd {
+        delay(1)
+        return crowd.copy(members = crowd.members.reversed(), lead = PolyGlueResult.Success(lead))
+    }
 }

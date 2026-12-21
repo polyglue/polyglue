@@ -220,6 +220,25 @@ class CppBank final : public Bank::Provider {
     // Completes with a slice of the photo Java passed, which shares its bytes.
     void develop(polyglue::DataRef photo, polyglue::Completion<polyglue::DataRef> completion) override { (void)completion.complete(photo.slice(1, photo.size() - 1)); }
 
+    void noticeLater(polyglue::WeakRef<Darkroom> room, polyglue::Completion<polyglue::WeakRef<Darkroom>> completion) override {
+        (void)completion.complete(std::move(room));
+    }
+
+    void regroupLater(polyglue::WeakRef<Darkroom> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        std::reverse(crowd.members.begin(), crowd.members.end());
+        crowd.lead = polyglue::Result<polyglue::WeakRef<Darkroom>, std::string>::success(std::move(lead));
+        (void)completion.complete(std::move(crowd));
+    }
+
+    // Starts the async operation of the Java retoucher here, and a worker thread waits for its answer, so the caller's thread stays free.
+    void relayLater(std::shared_ptr<Retoucher> retoucher, polyglue::WeakRef<Darkroom> lead, Crowd crowd, polyglue::Completion<Crowd> completion) override {
+        auto regrouped = retoucher->regroupLater(std::move(lead), std::move(crowd));
+
+        workers.emplace_back([regrouped = std::move(regrouped), completion = std::move(completion)]() mutable {
+            (void)completion.complete(regrouped.get());
+        });
+    }
+
     void seat(std::vector<Seat> seats, polyglue::Completion<std::optional<Seat>> completion) override {
         (void)completion.complete(seats.empty() ? std::optional<Seat>() : std::optional<Seat>(seats.back()));
     }

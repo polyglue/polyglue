@@ -1355,6 +1355,38 @@ val regrouped = shelter.regroup(crowd)
 val first = regrouped.members.first().lock()?.name()
 ```
 
+Async operations pass weak references the same way, directly and inside records, in both directions.
+
+📄 **IDL · Await Weak Residents**
+
+```idl
+interface Clinic +cpp {
+    async noticeLater(resident: WeakRef<Resident>): WeakRef<Resident>;
+    async regroupLater(lead: WeakRef<Resident>, crowd: Crowd): Crowd;
+}
+
+interface Retoucher +kotlin {
+    async regroupLater(lead: WeakRef<Resident>, crowd: Crowd): Crowd;
+}
+```
+
+🤖 **Kotlin · Regroup a Crowd Later**
+
+```kotlin
+override suspend fun regroupLater(lead: PolyGlueWeakRef<Resident>, crowd: Crowd): Crowd {
+    delay(1)
+    return crowd.copy(members = crowd.members.reversed(), lead = PolyGlueResult.Success(lead))
+}
+```
+
+🤖 **Kotlin · Await Weak Residents**
+
+```kotlin
+val clinic = Clinic.create()
+val noticed = clinic.noticeLater(weak)
+val regrouped = clinic.regroupLater(weak, crowd)
+```
+
 ## 🧱 Buffers
 
 A `DataRef` is a `polyglue.support.PolyGlueData`, which owns shared native bytes. A `DataView` or `MutableDataView` parameter also takes a `PolyGlueData`. The JNI glue lends its storage to native code under a scoped lease for the call, so native code reads or writes the bytes in place and nothing is copied. A `ByteArray` lives on the movable JVM heap, so it enters only through `PolyGlueData.copyOf(bytes)` and leaves only through `toByteArray()`, and the runtime counts each copy.
@@ -1474,7 +1506,7 @@ val album = clinic.album(Proof(PolyGlueData.copyOf(byteArrayOf(4, 5, 6)), "noon"
 
 These IDL features stop Kotlin generation with `NATIVE_UNSUPPORTED`:
 
-- `WeakRef` inside a stream, and in async operations
+- `WeakRef` inside a stream
 
 ## 🚀 Next Steps
 

@@ -48,6 +48,8 @@ interface Retoucher +dart {
     first(darkrooms: list<WeakRef<Darkroom>>): Result<WeakRef<Darkroom>, string>;
     /// Answers with the crowd, its members in reverse order.
     regroup(crowd: Crowd): Crowd;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
 }
 
 /// A Dart photo lab in a service slot. C++ hands it shared photos to develop asynchronously.
@@ -77,6 +79,12 @@ interface Darkroom +cpp {
     async develop(photo: DataRef): DataRef;
     /// Answers with the proof and a copy that shares a slice of its photo, so DataRef values cross inside async values.
     async album(proof: Proof): list<Proof>;
+    /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
+    async noticeLater(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
+    /// Answers later with the crowd, its members in reverse order and led by the given darkroom.
+    async regroupLater(lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
+    /// Hands a crowd to the async operation of a Dart retoucher and completes with what it answers.
+    async relayLater(retoucher: Retoucher, lead: WeakRef<Darkroom>, crowd: Crowd): Crowd;
     order(): void;
     developed(): string;
     orderMount(): void;
