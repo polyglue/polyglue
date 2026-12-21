@@ -1,0 +1,34 @@
+/// The kind of a vault entry.
+enum Kind {
+    Deposit = 0,
+    Withdrawal = 1,
+}
+
+/// Why the vault refuses an amount.
+enum Refusal {
+    Overdrawn = 1,
+}
+
+/// One vault entry, with every owned value kind the sweep fails in turn.
+record Entry {
+    label: string;
+    cents: int64;
+    kind: Kind;
+    receipt: bytes;
+    tags: list<string>;
+    memo: optional<string>;
+}
+
+/// Formats an entry for the audit trail.
+callback Audit(entry: Entry): string;
+
+/// A vault implemented in C++ and called from C++ through the C ABI.
+interface Vault +cpp {
+    store(entry: Entry): Entry;
+    labels(prefix: string): list<string>;
+    totals(entries: list<Entry>): map<string, int64>;
+    find(label: optional<string>): optional<Entry>;
+    withdraw(cents: int64): Result<int64, Refusal>;
+    review(audit: Audit): string;
+    branch(name: string): Vault;
+}

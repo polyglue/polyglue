@@ -339,6 +339,13 @@ jobs:
           cmake --build build/value-consumer --parallel
           ctest --test-dir build/value-consumer --output-on-failure --output-junit junit.xml
 
+      - name: Allocation failures in the generated glue
+        run: |
+          uv run --locked polyglue generate --config examples/native-faults/module.yaml --target cpp --output build/generated-faults
+          cmake -S examples/native-faults -B build/fault-consumer -DPOLYGLUE_GENERATED_DIR="$PWD/build/generated-faults" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/fault-consumer --parallel
+          ctest --test-dir build/fault-consumer --output-on-failure --output-junit junit.xml
+
       - name: Results
         run: |
           uv run --locked polyglue generate --config examples/native-result/module.yaml --target cpp --output build/generated-result

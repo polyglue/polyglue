@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.25)
+project(PolyGlueNativeFaults LANGUAGES C CXX)
+
+enable_testing()
+option(POLYGLUE_CPP_SAMPLE "Build the C++ fault sweep" OFF)
+set(POLYGLUE_GENERATED_DIR "" CACHE PATH "Directory containing generated native bindings")
+add_subdirectory("${POLYGLUE_GENERATED_DIR}/support" support)
+
+if(POLYGLUE_CPP_SAMPLE)
+    add_executable(vault-sweep vault-sweep.cpp)
+    set_target_properties(vault-sweep PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    target_include_directories(vault-sweep PRIVATE "${POLYGLUE_GENERATED_DIR}")
+    target_link_libraries(vault-sweep PRIVATE polyglue::runtime polyglue::cpp)
+    add_test(NAME vault-sweep COMMAND vault-sweep)
+endif()

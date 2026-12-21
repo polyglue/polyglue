@@ -1,0 +1,3 @@
+module:
+  name: vault
+sources: [vault.idl]

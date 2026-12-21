@@ -3962,7 +3962,7 @@ Run CheckJNI, Swift strict concurrency, Dart isolate restart and browser WASM ch
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** A fault sweep fails every allocation of 21 fallible ABI operations in turn and proves each returns `RESOURCE_EXHAUSTED` with no ticket, no touched cookie and live allocations back at baseline, which found and fixed a double destroy in provider creation. Host roots in the generated glue are not swept yet. Hosted CI on `150a5dd` passed every workflow for what is implemented. Still open: Host roots in the generated glue are not swept yet.
+- **Progress:** A fault sweep fails every allocation of 21 fallible ABI operations in turn and proves each returns `RESOURCE_EXHAUSTED` with no ticket, no touched cookie and live allocations back at baseline, which found and fixed a double destroy in provider creation. Hosted CI on `150a5dd` passed every workflow for that sweep. `examples/native-faults` now also fails each C++ allocation of seven calls through the generated C++ proxy, the C ABI and the generated provider glue, 122 points over records, lists, maps, optionals, a `Result`, a callback and a returned interface, with exact results or typed failures and live allocations back at baseline, locally in release and under ASan, UBSan and TSan. Still open: the host roots of the generated JNI, ARC, Dart and JS glue.
 
 #### Description
 
