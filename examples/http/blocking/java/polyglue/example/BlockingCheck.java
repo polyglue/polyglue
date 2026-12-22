@@ -77,8 +77,11 @@ public final class BlockingCheck {
             throw new AssertionError("Java close during a blocked call failed: " + closing + ", " + blocked + ", " + closed + ", " + reports);
         }
 
-        if (!client.requestReporting(server + "/hello", status -> status == 200)) {
-            throw new AssertionError("Java did not attach again after the close");
+        // The next lambda attaches Java again. It closes Java from inside its own call, which ends at the time limit instead of waiting for itself.
+        boolean pending = client.requestReporting(server + "/hello", reply -> reply == 200 && status(() -> ServiceRegistry.close(50)) == PolyGlueStatus.DrainPending);
+
+        if (!pending || status(() -> ServiceRegistry.close(5000)) != PolyGlueStatus.Ok) {
+            throw new AssertionError("Java close inside a callback failed: " + pending);
         }
     }
 

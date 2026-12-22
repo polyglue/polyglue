@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:transport/transport.dart';
 
 import 'dart_http_transport.dart';
@@ -14,6 +16,15 @@ Future<void> main(List<String> arguments) async {
     ServiceRegistry.set<HttpTransport>(transport);
     final port = int.parse(arguments[0]);
     final cases = await TransportFixture.verify(port);
+
+    // The call copies its arguments before it returns, so a later change of the list never reaches the transport.
+    final body = Uint8List.fromList([1, 2, 3]);
+    final echoed = ServiceRegistry.get<HttpTransport>().fetch(HttpRequest('http://127.0.0.1:$port/echo', 'POST', []), body);
+    body.fillRange(0, 3, 9);
+
+    if ((await echoed).body.join(',') != '1,2,3') {
+      throw StateError('Dart changed the body of a fetch that already started');
+    }
 
     // The C++ transport that takes the slot answers while a Dart fetch is in flight, and the fetch still ends with its reply.
     await TransportFixture.replaceDuringFetch(port);

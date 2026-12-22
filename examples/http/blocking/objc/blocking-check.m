@@ -39,17 +39,19 @@ static void verifyClose(BlkBlockingHttpClient *client, NSString *server) {
     CHECK(blocked == PolyGlueStatusClosedAttachment && reports == 0);
     CHECK([PolyGlueObjcHost closeWithTimeoutMilliseconds:5000 error:&error]);
 
-    // The next block attaches Objective-C again.
+    // The next block attaches Objective-C again. It closes Objective-C from inside its own call, which ends at the time limit instead of waiting for itself.
     BOOL accepted = NO;
     CHECK([client requestReporting:[server stringByAppendingString:@"/hello"]
                             report:^BOOL(int32_t status, BOOL *result, NSError **failure) {
                               (void)failure;
-                              *result = status == 200;
+                              NSError *closing = nil;
+                              *result = status == 200 && ![PolyGlueObjcHost closeWithTimeoutMilliseconds:50 error:&closing] && closing.code == PolyGlueStatusDrainPending;
                               return YES;
                             }
                             result:&accepted
                              error:&error] &&
           accepted);
+    CHECK([PolyGlueObjcHost closeWithTimeoutMilliseconds:5000 error:&error]);
 }
 
 /* Calls the blocking client from an application-owned NSThread while the main thread keeps a heartbeat. The fixture delays its reply by 0.3 seconds, so the heartbeat proves the main thread never waited on the request. */

@@ -111,6 +111,26 @@ class HostAttachmentTest {
         CHECK(host.close(0) == Status::Ok);
     }
 
+    static void testClosingInsideAnAdmittedCallNeverWaitsForItself() {
+        detail::HostAttachment host(anyThread);
+        abi::Token scope{};
+        abi::Token owner{};
+        CHECK(host.scope(nullptr, scope) == Status::Ok && bind(scope, owner) == Status::Ok);
+        const auto before = destroys;
+        abi::ProviderCall call{};
+        abi::ProviderCall rejected{};
+        CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &call, nullptr) == Status::Ok);
+
+        // The call that closes is the work the close waits for, so the close ends at its time limit and the call keeps its provider.
+        CHECK(host.close(20) == Status::DrainPending);
+        CHECK(polyglue_provider_enter(owner, contract, sizeof(table), &rejected, nullptr) == Status::ClosedAttachment);
+        CHECK(polyglue_provider_release(owner, nullptr) == Status::Ok && destroys == before);
+        CHECK(host.close(0) == Status::DrainPending);
+
+        CHECK(polyglue_provider_leave(call.pin, nullptr) == Status::Ok && destroys == before + 1);
+        CHECK(host.close(0) == Status::Ok);
+    }
+
     static void testThreadsCloseTheSameHostTogether() {
         for (int round = 0; round < 200; ++round) {
             detail::HostAttachment host(anyThread);
@@ -135,5 +155,6 @@ int main() {
     using polyglue::test::HostAttachmentTest;
     HostAttachmentTest::testClosingOneHostLeavesTheOther();
     HostAttachmentTest::testHeldObjectKeepsTheHostClosingUntilItsRelease();
+    HostAttachmentTest::testClosingInsideAnAdmittedCallNeverWaitsForItself();
     HostAttachmentTest::testThreadsCloseTheSameHostTogether();
 }

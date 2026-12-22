@@ -10,6 +10,26 @@ static void await(dispatch_semaphore_t finished) {
     CHECK(dispatch_semaphore_wait(finished, dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_SEC)) == 0);
 }
 
+/* The call copies its arguments before it returns, so a later change of the data never reaches the transport. */
+static void verifyCapture(int32_t port) {
+    dispatch_semaphore_t finished = dispatch_semaphore_create(0);
+    __block NSData *echoed = nil;
+    NSError *error = nil;
+    NSMutableData *body = [NSMutableData dataWithBytes:"abc" length:3];
+    TptHttpRequest *request = [[TptHttpRequest alloc] initWithUrl:[NSString stringWithFormat:@"http://127.0.0.1:%d/echo", port] method:@"POST" headers:@[]];
+    id<TptHttpTransport> transport = [TptHttpTransportService getWithError:&error];
+    CHECK(transport != nil);
+
+    [transport fetch:request body:body completion:^(TptHttpReply *result, NSError *failure) {
+        (void)failure;
+        echoed = result.body;
+        dispatch_semaphore_signal(finished);
+    }];
+    [body resetBytesInRange:NSMakeRange(0, 3)];
+    await(finished);
+    CHECK([echoed isEqualToData:[@"abc" dataUsingEncoding:NSUTF8StringEncoding]]);
+}
+
 /* Objective-C closes while one of its fetches is in flight. The C++ transport that took its place answers meanwhile, and the fetch still ends with its reply. */
 static void verifyReplacement(ObjcHttpTransport *transport, int32_t port) {
     dispatch_semaphore_t finished = dispatch_semaphore_create(0);
@@ -71,6 +91,7 @@ int main(int argc, char **argv) {
         }
 
         CHECK(failure == nil && cases != nil);
+        verifyCapture(port);
         verifyReplacement(transport, port);
         printf("Objective-C HTTP transport passed: %s\n", cases.UTF8String);
     }

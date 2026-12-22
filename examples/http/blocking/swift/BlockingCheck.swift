@@ -82,8 +82,13 @@ struct BlockingCheck {
             fatalError("Swift close during a blocked call failed: \(closing), \(outcome), \(closed)")
         }
 
-        guard try client.requestReporting(url: "\(server)/hello", report: { $0 == 200 }) else {
-            fatalError("Swift did not attach again after the close")
+        // The next closure attaches Swift again. It closes Swift from inside its own call, which ends at the time limit instead of waiting for itself.
+        let pending = try client.requestReporting(url: "\(server)/hello") { reply in
+            reply == 200 && status { try ServiceRegistry.close(timeoutMilliseconds: 50) } == .drainPending
+        }
+
+        guard pending, status({ try ServiceRegistry.close(timeoutMilliseconds: 5_000) }) == .ok else {
+            fatalError("Swift close inside a callback failed: \(pending)")
         }
     }
 

@@ -60,7 +60,10 @@ private fun verifyClose(client: BlockingHttpClient, server: String) {
     val outcome = blocked.get()
     val closed = status { ServiceRegistry.close(5000) }
     check(closing == PolyGlueStatus.DrainPending && outcome == PolyGlueStatus.ClosedAttachment && closed == PolyGlueStatus.Ok && reports.get() == 0) { "Kotlin close during a blocked call failed: $closing, $outcome, $closed, $reports" }
-    check(client.requestReporting("$server/hello") { it == 200 }) { "Kotlin did not attach again after the close" }
+
+    // The next lambda attaches Kotlin again. It closes Kotlin from inside its own call, which ends at the time limit instead of waiting for itself.
+    val pending = client.requestReporting("$server/hello") { reply -> reply == 200 && status { ServiceRegistry.close(50) } == PolyGlueStatus.DrainPending }
+    check(pending && status { ServiceRegistry.close(5000) } == PolyGlueStatus.Ok) { "Kotlin close inside a callback failed: $pending" }
 }
 
 private fun status(action: () -> Unit): PolyGlueStatus = try {

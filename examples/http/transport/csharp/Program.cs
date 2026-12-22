@@ -22,6 +22,17 @@ public static class Program
         ServiceRegistry.Set<HttpTransport>(transport);
         var cases = await TransportFixture.VerifyAsync(port);
 
+        // The call copies its arguments before it returns, so a later change of the array never reaches the transport.
+        byte[] body = [1, 2, 3];
+        var echoed = ServiceRegistry.Get<HttpTransport>().FetchAsync(new HttpRequest($"http://127.0.0.1:{port}/echo", "POST", []), body);
+        Array.Fill(body, (byte)9);
+
+        if (!(await echoed).Body.AsSpan().SequenceEqual<byte>([1, 2, 3]))
+        {
+            Console.Error.WriteLine("C# changed the body of a fetch that already started");
+            return 1;
+        }
+
         // The C++ transport that takes the slot answers while a C# fetch is in flight, and the fetch still ends with its reply.
         await TransportFixture.ReplaceDuringFetchAsync(port);
         var replaced = await TransportFixture.FetchTextAsync("replacement");
