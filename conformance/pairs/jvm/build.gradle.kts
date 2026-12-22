@@ -30,5 +30,6 @@ apply(from = kotlinBundle.resolve("polyglue-integration.gradle"))
 
 application {
     mainClass = "conformance.pairs.kotlin.PairsCheckKt"
-    applicationDefaultJvmArgs = listOf("-Xcheck:jni", "-Djava.library.path=${libraryPath.absolutePath}")
+    // The time zone is fourteen hours ahead of UTC, so a date that passes through a local time would change.
+    applicationDefaultJvmArgs = listOf("-Xcheck:jni", "-Duser.timezone=Pacific/Kiritimati", "-Djava.library.path=${libraryPath.absolutePath}")
 }

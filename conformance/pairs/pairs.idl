@@ -37,6 +37,8 @@ interface Partner {
 interface Roster +cpp {
     static join(host: string, partner: Partner): void;
     static find(host: string): Partner;
+    static joinStamps(host: string, partner: StampPartner): void;
+    static findStamps(host: string): StampPartner;
     static passed(caseId: string, usage: string, consumer: string, provider: string): void;
     /// Adds the partners that C and C++ implement.
     static joinNative(): void;
@@ -44,4 +46,49 @@ interface Roster +cpp {
     static verifyNative(provider: string): void;
     /// Writes one line for every passed case.
     static save(path: string): void;
+}
+
+/// The level of a badge.
+enum Level {
+    Low = -5,
+    Middle = 0,
+    High = 70000,
+}
+
+/// The doors a badge opens.
+flags Access {
+    Front = 1,
+    Back = 2,
+    Roof = 2147483648,
+}
+
+/// Holds an enum and flags as fields.
+record Badge {
+    level: Level;
+    access: Access;
+}
+
+/// The partner of a host for dates, times, identifiers, enums and flags. It follows the rules of Partner.
+interface StampPartner {
+    nextDate(value: date): date;
+    nextTimestamp(value: timestamp): timestamp;
+    nextDuration(value: duration): duration;
+    nextUuid(value: uuid): uuid;
+    nextLevel(value: Level): Level;
+    nextAccess(value: Access): Access;
+    nextBadge(value: Badge): Badge;
+    /// Returns the badges in reverse order.
+    reversedBadges(value: list<Badge>): list<Badge>;
+
+    echoDate(value: date): date;
+    echoTimestamp(value: timestamp): timestamp;
+    echoDuration(value: duration): duration;
+    echoUuid(value: uuid): uuid;
+    echoLevel(value: Level): Level;
+    echoAccess(value: Access): Access;
+
+    /// These return a value that the type does not allow, so the call must fail.
+    distantDate(): date;
+    unknownLevel(): Level;
+    unknownAccess(): Access;
 }

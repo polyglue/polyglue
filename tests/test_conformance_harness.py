@@ -126,7 +126,13 @@ def test_scope_requires_only_the_selected_part_and_rejects_the_rest():
     assert any("not in the inventory" in problem for problem in harness.verify(inventory, evidence, "abc", scope)[0])
 
 
-@pytest.mark.parametrize("scope", [{"categories": frozenset({"scalar"})}, {"hosts": frozenset({"cobol"})}, {"platforms": frozenset({"beos"})}])
+def test_scope_selects_one_type_of_a_category():
+    required = harness.required_results(harness.derive_inventory(PROFILE))
+
+    assert {item.case for item in harness.Scope(categories=frozenset({"scalars.bool"})).select(required)} == {"scalars.bool.true"}
+
+
+@pytest.mark.parametrize("scope", [{"categories": frozenset({"scalar"})}, {"categories": frozenset({"scalars.text"})}, {"hosts": frozenset({"cobol"})}, {"platforms": frozenset({"beos"})}])
 def test_scope_with_an_unknown_name_never_selects_nothing(scope):
     with pytest.raises(ValueError, match="Unknown"):
         harness.verify(harness.derive_inventory(PROFILE), [], "abc", harness.Scope(**scope))

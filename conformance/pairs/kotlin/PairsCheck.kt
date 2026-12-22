@@ -7,6 +7,7 @@ public fun main(arguments: Array<String>) {
     Roster.joinNative()
     JavaHost.join()
     Roster.join("kotlin", KotlinPartner())
+    Roster.joinStamps("kotlin", KotlinStampPartner())
     val hosts = listOf("c", "cpp", "java", "kotlin")
 
     for (provider in hosts) {
@@ -18,6 +19,7 @@ public fun main(arguments: Array<String>) {
 
         if (provider != "kotlin") {
             KotlinConsumer(Roster.find(provider), provider).verify()
+            KotlinStampConsumer(Roster.findStamps(provider), provider).verify()
         }
     }
 

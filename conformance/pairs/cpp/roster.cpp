@@ -1,10 +1,11 @@
-#include <array>
 #include <fstream>
 #include <stdexcept>
 
-#include "../c/c-host.h"
 #include "cpp-consumer.hpp"
 #include "cpp-partner.hpp"
+#include "cpp-stamp-consumer.hpp"
+#include "cpp-stamp-partner.hpp"
+#include "native-c.hpp"
 #include "pairs.hpp"
 #include "roster-book.hpp"
 
@@ -22,43 +23,30 @@ void Roster::passed(std::string caseId, std::string usage, std::string consumer,
     RosterBook::shared().passed(caseId + " " + usage + " " + consumer + " " + provider);
 }
 
+void Roster::joinStamps(std::string host, std::shared_ptr<StampPartner> partner) {
+    RosterBook::shared().joinStamps(host, std::move(partner));
+}
+
+std::shared_ptr<StampPartner> Roster::findStamps(std::string host) {
+    return RosterBook::shared().findStamps(host);
+}
+
 void Roster::joinNative() {
     join("cpp", std::make_shared<CppPartner>());
-    polyglue_token partner{};
-    const auto created = c_host_partner(&partner);
-
-    if (created != polyglue::Status::Ok) {
-        throw std::runtime_error("C could not create its partner");
-    }
-
-    const auto joined = pairs_roster_join(polyglue_error_text("c"), partner, nullptr);
-    polyglue_provider_release(partner, nullptr);
-
-    if (joined != polyglue::Status::Ok) {
-        throw std::runtime_error("The partner of C could not join");
-    }
+    joinStamps("cpp", std::make_shared<CppStampPartner>());
+    NativeC::join(c_host_partner, pairs_roster_join);
+    NativeC::join(c_host_stamp_partner, pairs_roster_join_stamps);
 }
 
 void Roster::verifyNative(std::string provider) {
     if (provider != "cpp") {
         CppConsumer(find(provider), provider).verify();
+        CppStampConsumer(findStamps(provider), provider).verify();
     }
 
-    if (provider == "c") {
-        return;
-    }
-
-    polyglue_token partner{};
-    std::array<char, 256> message{};
-    auto status = pairs_roster_find(polyglue_error_text(provider.c_str()), &partner, nullptr);
-
-    if (status == polyglue::Status::Ok) {
-        status = c_host_verify(partner, provider.c_str(), message.data(), message.size());
-        polyglue_provider_release(partner, nullptr);
-    }
-
-    if (status != polyglue::Status::Ok) {
-        throw std::runtime_error(message.data());
+    if (provider != "c") {
+        NativeC::verify(provider, pairs_roster_find, c_host_verify);
+        NativeC::verify(provider, pairs_roster_find_stamps, c_host_verify_stamps);
     }
 }
 

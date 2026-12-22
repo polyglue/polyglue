@@ -313,9 +313,7 @@
     {
       "id": "named-types.enum.unknown-value",
       "usages": [
-        "input-output",
-        "record-and-collection",
-        "round-trip"
+        "invalid-values"
       ]
     },
     {
@@ -329,9 +327,7 @@
     {
       "id": "named-types.flags.unknown-bits",
       "usages": [
-        "input-output",
-        "record-and-collection",
-        "round-trip"
+        "invalid-values"
       ]
     },
     {
@@ -793,15 +789,19 @@
       "id": "time-uuid.date.calendar",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
+      ]
+    },
+    {
+      "id": "time-uuid.date.out-of-range",
+      "usages": [
+        "invalid-values"
       ]
     },
     {
       "id": "time-uuid.date.timezone-independence",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     },
@@ -809,7 +809,6 @@
       "id": "time-uuid.duration.negative",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     },
@@ -817,7 +816,6 @@
       "id": "time-uuid.duration.precision",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     },
@@ -825,7 +823,6 @@
       "id": "time-uuid.timestamp.precision",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     },
@@ -833,7 +830,6 @@
       "id": "time-uuid.timestamp.utc-instant",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     },
@@ -841,7 +837,6 @@
       "id": "time-uuid.uuid.canonical-bytes",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     }

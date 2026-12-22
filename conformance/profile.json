@@ -283,12 +283,10 @@
           "defaults"
         ],
         "enum": [
-          "members",
-          "unknown-value"
+          "members"
         ],
         "flags": [
-          "combined",
-          "unknown-bits"
+          "combined"
         ],
         "variant": [
           "payload",
@@ -299,6 +297,20 @@
         ],
         "generic": [
           "instantiation"
+        ]
+      }
+    },
+    {
+      "name": "named-types",
+      "usages": [
+        "invalid-values"
+      ],
+      "types": {
+        "enum": [
+          "unknown-value"
+        ],
+        "flags": [
+          "unknown-bits"
         ]
       }
     },
@@ -326,8 +338,7 @@
       "name": "time-uuid",
       "usages": [
         "input-output",
-        "round-trip",
-        "invalid-values"
+        "round-trip"
       ],
       "types": {
         "date": [
@@ -344,6 +355,17 @@
         ],
         "uuid": [
           "canonical-bytes"
+        ]
+      }
+    },
+    {
+      "name": "time-uuid",
+      "usages": [
+        "invalid-values"
+      ],
+      "types": {
+        "date": [
+          "out-of-range"
         ]
       }
     },

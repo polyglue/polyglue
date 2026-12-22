@@ -9,7 +9,7 @@ add_subdirectory("${POLYGLUE_KOTLIN_BUNDLE}/support" support)
 include("${POLYGLUE_KOTLIN_BUNDLE}/support/jni/jni-target.cmake")
 
 # The app binary takes its default name from the module. The $<0:> expression keeps multi-config generators from adding a configuration folder.
-add_library(pairs_native SHARED ../c/c-consumer.c ../c/c-partner.c ../cpp/roster.cpp "${POLYGLUE_CPP_BUNDLE}/pairs.cpp" "${POLYGLUE_JAVA_BUNDLE}/pairs-java.cpp" "${POLYGLUE_KOTLIN_BUNDLE}/pairs-kotlin.cpp")
+add_library(pairs_native SHARED ../c/c-consumer.c ../c/c-partner.c ../c/c-stamp-consumer.c ../c/c-stamp-partner.c ../cpp/roster.cpp "${POLYGLUE_CPP_BUNDLE}/pairs.cpp" "${POLYGLUE_JAVA_BUNDLE}/pairs-java.cpp" "${POLYGLUE_KOTLIN_BUNDLE}/pairs-kotlin.cpp")
 target_include_directories(pairs_native PRIVATE "${POLYGLUE_CPP_BUNDLE}")
 target_link_libraries(pairs_native PRIVATE polyglue::cpp polyglue::jni)
 set_target_properties(pairs_native PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>")

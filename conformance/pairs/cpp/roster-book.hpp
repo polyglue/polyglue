@@ -5,7 +5,9 @@
 #include <memory>
 #include <mutex>
 #include <set>
+#include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "pairs.hpp"
 
@@ -29,6 +31,16 @@ class RosterBook {
         return storedPartners.at(host);
     }
 
+    void joinStamps(const std::string& host, std::shared_ptr<StampPartner> partner) {
+        const std::lock_guard lock(storedMutex);
+        storedStampPartners[host] = std::move(partner);
+    }
+
+    std::shared_ptr<StampPartner> findStamps(const std::string& host) {
+        const std::lock_guard lock(storedMutex);
+        return storedStampPartners.at(host);
+    }
+
     // A case passes once per pair, so a second report means that a consumer ran twice.
     void passed(const std::string& line) {
         const std::lock_guard lock(storedMutex);
@@ -48,6 +60,7 @@ class RosterBook {
 
     std::mutex storedMutex;
     std::map<std::string, std::shared_ptr<Partner>> storedPartners;
+    std::map<std::string, std::shared_ptr<StampPartner>> storedStampPartners;
     std::set<std::string> storedLines;
 };
 

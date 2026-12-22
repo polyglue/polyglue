@@ -1,21 +1,8 @@
 #include <stdlib.h>
 
 #include "c-host.h"
+#include "c-operations.h"
 #include "c-tables.h"
-
-#define C_SCALAR_OPERATIONS(name, type)                                                                                          \
-    static polyglue_status POLYGLUE_CALL next_##name(void* cookie, type value, type* result, polyglue_error_details** details) { \
-        (void)cookie;                                                                                                            \
-        (void)details;                                                                                                           \
-        return c_##name##_follow(value, result) ? POLYGLUE_OK : POLYGLUE_PROVIDER_FAILED;                                        \
-    }                                                                                                                            \
-                                                                                                                                 \
-    static polyglue_status POLYGLUE_CALL echo_##name(void* cookie, type value, type* result, polyglue_error_details** details) { \
-        (void)cookie;                                                                                                            \
-        (void)details;                                                                                                           \
-        *result = value;                                                                                                         \
-        return POLYGLUE_OK;                                                                                                      \
-    }
 
 C_SCALAR_OPERATIONS(bool, uint8_t)
 C_SCALAR_OPERATIONS(int8, int8_t)

@@ -1453,7 +1453,7 @@ Freeze layouts, handle encoding, status values and table sizes after the represe
 - **Type:** test
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** `conformance/pairs` runs the 12 ordered pairs of C, C++, Java and Kotlin in one JVM with CheckJNI and records the 85 scalar and string results of each pair. All 1020 passed on macOS. `interop.yml` requires them on Linux and Windows, where they have not run yet. That is a small part of the 86,996 results of the inventory. Next are the remaining categories for these four hosts, then Python, C#, Dart, Swift, Objective-C, JavaScript and TypeScript, and the other platforms.
+- **Progress:** `conformance/pairs` runs the 12 ordered pairs of C, C++, Java and Kotlin in one JVM with CheckJNI and records 108 results of each pair: scalars, text, bytes, dates, timestamps, durations, uuids, enums and flags, also as record fields and list elements, and the rejection of invalid values. All 1296 passed on macOS. `interop.yml` requires them on Linux and Windows, where they have not run yet. The inventory now requires 83,356 results instead of 86,996, because the profile paired valid values with the invalid-values usage and invalid values with the exchange usages. Next for these four hosts are collections, the other named types, optional values, results, interfaces, async operations, callbacks, streams, buffers and services. Then come Python, C#, Dart, Swift, Objective-C, JavaScript and TypeScript, and the other platforms.
 
 #### Description
 

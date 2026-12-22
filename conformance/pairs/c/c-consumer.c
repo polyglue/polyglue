@@ -1,66 +1,20 @@
-#include <stdio.h>
 #include <stdlib.h>
 
+#include "c-checks.h"
 #include "c-host.h"
 #include "c-tables.h"
 
-typedef struct c_run {
-    polyglue_token partner;
-    const char* provider;
-    char* message;
-    size_t size;
-} c_run;
-
-static polyglue_status fail(const c_run* run, const char* name, const char* usage, polyglue_status status) {
-    snprintf(run->message, run->size, "%s %s c->%s ended with %s", name, usage, run->provider, polyglue_status_name(status));
-    return status == POLYGLUE_OK ? POLYGLUE_PROVIDER_FAILED : status;
-}
-
-static polyglue_status passed(const c_run* run, const char* name, const char* usage) {
-    return pairs_roster_passed(polyglue_error_text(name), polyglue_error_text(usage), polyglue_error_text("c"), polyglue_error_text(run->provider), NULL);
-}
-
-#define C_SCALAR_CHECK(name, function, type)                                                              \
-    static polyglue_status verify_##name(const c_run* run) {                                              \
-        for (size_t index = 0; index < C_COUNT(c_##name##_values); ++index) {                             \
-            const type value = c_##name##_values[index];                                                  \
-            type expected = 0;                                                                            \
-            type answer = 0;                                                                              \
-            c_##name##_follow(value, &expected);                                                          \
-            polyglue_status status = pairs_partner_next_##function(run->partner, value, &answer, NULL);   \
-                                                                                                          \
-            if (status != POLYGLUE_OK || !C_SAME(answer, expected)) {                                     \
-                return fail(run, c_##name##_names[index], "input-output", status);                        \
-            }                                                                                             \
-                                                                                                          \
-            status = pairs_partner_echo_##function(run->partner, value, &answer, NULL);                   \
-                                                                                                          \
-            if (status != POLYGLUE_OK || !C_SAME(answer, value)) {                                        \
-                return fail(run, c_##name##_names[index], "round-trip", status);                          \
-            }                                                                                             \
-                                                                                                          \
-            status = passed(run, c_##name##_names[index], "input-output");                                \
-            status = status == POLYGLUE_OK ? passed(run, c_##name##_names[index], "round-trip") : status; \
-                                                                                                          \
-            if (status != POLYGLUE_OK) {                                                                  \
-                return fail(run, c_##name##_names[index], "record", status);                              \
-            }                                                                                             \
-        }                                                                                                 \
-                                                                                                          \
-        return POLYGLUE_OK;                                                                               \
-    }
-
-C_SCALAR_CHECK(bool, bool, uint8_t)
-C_SCALAR_CHECK(int8, int_8, int8_t)
-C_SCALAR_CHECK(int16, int_16, int16_t)
-C_SCALAR_CHECK(int32, int_32, int32_t)
-C_SCALAR_CHECK(int64, int_64, int64_t)
-C_SCALAR_CHECK(uint8, uint_8, uint8_t)
-C_SCALAR_CHECK(uint16, uint_16, uint16_t)
-C_SCALAR_CHECK(uint32, uint_32, uint32_t)
-C_SCALAR_CHECK(uint64, uint_64, uint64_t)
-C_SCALAR_CHECK(float32, float_32, float)
-C_SCALAR_CHECK(float64, float_64, double)
+C_TABLE_CHECK(bool, partner, bool, uint8_t, C_SAME_NUMBER)
+C_TABLE_CHECK(int8, partner, int_8, int8_t, C_SAME_NUMBER)
+C_TABLE_CHECK(int16, partner, int_16, int16_t, C_SAME_NUMBER)
+C_TABLE_CHECK(int32, partner, int_32, int32_t, C_SAME_NUMBER)
+C_TABLE_CHECK(int64, partner, int_64, int64_t, C_SAME_NUMBER)
+C_TABLE_CHECK(uint8, partner, uint_8, uint8_t, C_SAME_NUMBER)
+C_TABLE_CHECK(uint16, partner, uint_16, uint16_t, C_SAME_NUMBER)
+C_TABLE_CHECK(uint32, partner, uint_32, uint32_t, C_SAME_NUMBER)
+C_TABLE_CHECK(uint64, partner, uint_64, uint64_t, C_SAME_NUMBER)
+C_TABLE_CHECK(float32, partner, float_32, float, C_SAME_NUMBER)
+C_TABLE_CHECK(float64, partner, float_64, double, C_SAME_NUMBER)
 
 static polyglue_status POLYGLUE_CALL compare(void* cookie, polyglue_bytes_view view) {
     return c_view_is(view, *(const polyglue_bytes_view*)cookie) ? POLYGLUE_OK : POLYGLUE_PROVIDER_FAILED;
@@ -136,17 +90,7 @@ static polyglue_status verify_text(const c_run* run) {
 }
 
 polyglue_status c_host_verify(polyglue_token partner, const char* provider, char* message, size_t size) {
-    typedef polyglue_status (*check)(const c_run* run);
-    static const check checks[] = {verify_bool, verify_int8, verify_int16, verify_int32, verify_int64, verify_uint8, verify_uint16, verify_uint32, verify_uint64, verify_float32, verify_float64, verify_text, verify_bytes, verify_malformed};
+    static const c_check checks[] = {verify_bool, verify_int8, verify_int16, verify_int32, verify_int64, verify_uint8, verify_uint16, verify_uint32, verify_uint64, verify_float32, verify_float64, verify_text, verify_bytes, verify_malformed};
     const c_run run = {partner, provider, message, size};
-
-    for (size_t index = 0; index < C_COUNT(checks); ++index) {
-        const polyglue_status status = checks[index](&run);
-
-        if (status != POLYGLUE_OK) {
-            return status;
-        }
-    }
-
-    return POLYGLUE_OK;
+    return run_checks(&run, checks, C_COUNT(checks));
 }

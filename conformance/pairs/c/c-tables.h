@@ -11,17 +11,15 @@
 
 #define C_COUNT(table) (sizeof(table) / sizeof((table)[0]))
 
-/* Two values are the same when their bits are equal. Every NaN is the same value. */
-#define C_SAME(left, right) (((left) != (left) && (right) != (right)) || memcmp(&(left), &(right), sizeof(left)) == 0)
+/* Two numbers are the same when their bits are equal. Every NaN is the same value. */
+#define C_SAME_NUMBER(left, right) (((left) != (left) && (right) != (right)) || memcmp(&(left), &(right), sizeof(left)) == 0)
+#define C_SAME_BYTES(left, right) (memcmp(&(left), &(right), sizeof(left)) == 0)
 
-/* Defines the table of a scalar type, its names and the function that returns the value after a known one. The first match counts, because the minimum of an unsigned type is zero. */
-#define C_SCALAR_TABLE(name, type, names, ...)                               \
-    static const char* const name##_names[] = names;                         \
-    static const type name##_values[] = {__VA_ARGS__};                       \
-                                                                             \
+/* Defines the function that returns the value after a known one of a table. The first match counts, because the minimum of an unsigned type is zero. */
+#define C_FOLLOW(name, type, same)                                           \
     static inline int name##_follow(type value, type* next) {                \
         for (size_t index = 0; index < C_COUNT(name##_values); ++index) {    \
-            if (C_SAME(name##_values[index], value)) {                       \
+            if (same(name##_values[index], value)) {                         \
                 *next = name##_values[(index + 1) % C_COUNT(name##_values)]; \
                 return 1;                                                    \
             }                                                                \
@@ -29,6 +27,11 @@
                                                                              \
         return 0;                                                            \
     }
+
+#define C_SCALAR_TABLE(name, type, names, ...)         \
+    static const char* const name##_names[] = names;   \
+    static const type name##_values[] = {__VA_ARGS__}; \
+    C_FOLLOW(name, type, C_SAME_NUMBER)
 
 #define C_BOOL_NAMES {"scalars.bool.false", "scalars.bool.true"}
 #define C_INTEGER_NAMES(type) {"scalars." type ".minimum", "scalars." type ".maximum", "scalars." type ".zero"}

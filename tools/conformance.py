@@ -72,23 +72,28 @@ def required_results(inventory: dict) -> dict[RequiredResult, str]:
 
 @dataclass(frozen=True, slots=True)
 class Scope:
-    """The part of the inventory a run must prove. An empty selection means everything."""
+    """The part of the inventory a run must prove. A category is a name such as named-types or one of its types such as named-types.enum. An empty selection means everything."""
 
     categories: frozenset[str] = frozenset()
     hosts: frozenset[str] = frozenset()
     platforms: frozenset[str] = frozenset()
 
     def select(self, required: dict[RequiredResult, str]) -> dict[RequiredResult, str]:
-        self.reject_unknown("category", self.categories, {item.case.partition(".")[0] for item in required})
+        self.reject_unknown("category", self.categories, {name for item in required for name in self.categories_of(item)})
         self.reject_unknown("host", self.hosts, {host for item in required for host in (item.consumer, item.provider)})
         self.reject_unknown("platform", self.platforms, {item.platform for item in required})
         return {item: runtime for item, runtime in required.items() if self.includes(item)}
 
     def includes(self, item: RequiredResult) -> bool:
-        in_category = not self.categories or item.case.partition(".")[0] in self.categories
+        in_category = not self.categories or not self.categories.isdisjoint(self.categories_of(item))
         in_hosts = not self.hosts or {item.consumer, item.provider} <= self.hosts
         in_platform = not self.platforms or item.platform in self.platforms
         return in_category and in_hosts and in_platform
+
+    @staticmethod
+    def categories_of(item: RequiredResult) -> tuple[str, str]:
+        category, type_name, _ = item.case.split(".")
+        return category, f"{category}.{type_name}"
 
     @staticmethod
     def reject_unknown(label: str, selected: frozenset[str], known: set[str]) -> None:
@@ -190,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     verify_command.add_argument("--inventory", type=Path, default=Path("conformance/inventory.json"))
     verify_command.add_argument("--revision", required=True)
     verify_command.add_argument("results", type=Path, nargs="+", help="JSON files, each holding a list of results")
-    verify_command.add_argument("--category", action="append", default=[], help="Require only this category. Repeat for more.")
+    verify_command.add_argument("--category", action="append", default=[], help="Require only this category, or one type of it such as named-types.enum. Repeat for more.")
     verify_command.add_argument("--host", action="append", default=[], help="Require only pairs of these hosts. Repeat for more.")
     verify_command.add_argument("--platform", action="append", default=[], help="Require only this platform. Repeat for more.")
     collect_command = commands.add_parser("collect", help="Turn the passed cases of one run into results")
