@@ -6,6 +6,9 @@
 {% for item in plan.imports %}
 import type { {{ item.types | map(attribute="cpp_name") | sort | join(", ") }} } from "{{ profile.imports[item.module].specifier }}";
 {% endfor %}
+{% for name, specifier in profile.host_imports %}
+import type { {{ name }} } from "{{ specifier }}";
+{% endfor %}
 declare const serviceBrand: unique symbol;
 declare const implementableBrand: unique symbol;
 

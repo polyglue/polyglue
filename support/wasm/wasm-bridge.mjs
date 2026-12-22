@@ -10,6 +10,7 @@ const dataRelease = "_polyglue_wasm_data_release";
 const weakRelease = "_polyglue_wasm_weak_release";
 const wordBytes = 8;
 const providerFailed = codeOf(PolyGlueStatus.ProviderFailed);
+const conversionFailed = codeOf(PolyGlueStatus.ConversionFailed);
 const statusLast = codeOf(PolyGlueStatus.MissingBinary);
 const notTerminal = new Set([codeOf(PolyGlueStatus.DrainPending), codeOf(PolyGlueStatus.NotReady)]);
 const notReady = codeOf(PolyGlueStatus.NotReady);
@@ -1099,7 +1100,8 @@ export class WasmBridge {
             return inputHandle !== 0 || outputHandle !== 0 ? this.#withWords(1, call) : call(0);
         } catch (error) {
             const reported = error instanceof PolyGlueError ? codeOf(error.status) : providerFailed;
-            const status = Number.isInteger(reported) && reported > 0 && reported <= providerFailed ? reported : providerFailed;
+            // A JavaScript adapter that rejects a value of the call fails it as a conversion.
+            const status = Number.isInteger(reported) && ((reported > 0 && reported <= providerFailed) || reported === conversionFailed) ? reported : providerFailed;
             this.#reportFailure(details, status, error);
             return status;
         } finally {

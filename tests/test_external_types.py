@@ -353,7 +353,7 @@ def test_a_cpp_adapter_inside_a_value_needs_a_representation_it_can_hold(tmp_pat
     assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.source_name.endswith("geo.idl")
 
 
-def test_every_target_follows_the_cpp_adapter_and_a_wasm_adapter_is_not_generated(tmp_path):
+def test_every_target_follows_the_cpp_adapter_and_a_python_adapter_is_not_generated(tmp_path):
     exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
     config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
     (tmp_path / "field/geo.idl").write_text(IDL + "\ncallback Located(point: GeoPoint): void;\n", encoding="utf-8")
@@ -361,12 +361,12 @@ def test_every_target_follows_the_cpp_adapter_and_a_wasm_adapter_is_not_generate
     with pytest.raises(SemanticError, match="A cpp adapter converts an external type in operation arguments and results"):
         Compiler.from_file(config).generate("kotlin", tmp_path / "out")
 
-    wasm = DESCRIPTOR + "  wasm:\n    type: GeoPoint\n    imports: [./geo-point.js]\n    adapter: {type: GeoPointAdapter, imports: [./geo-point-adapter.js], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
-    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": wasm}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  wasm: {}\n")
+    python = DESCRIPTOR + "  python:\n    type: maps.GeoPoint\n    imports: [maps]\n    adapter: {type: maps.GeoPointAdapter, imports: [maps], to_representation: to_representation, from_representation: from_representation}\n"
+    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": python}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  python: {}\n")
     (tmp_path / "managed/geo.idl").write_text(IDL + ADAPTED_USE, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A wasm adapter is not generated yet") as raised:
-        Compiler.from_file(config).generate("wasm", tmp_path / "out")
+    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A python adapter is not generated yet") as raised:
+        Compiler.from_file(config).generate("python", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
 
@@ -507,6 +507,44 @@ def test_a_dart_adapter_comes_from_the_app_package_and_is_not_generated_for_the_
         Compiler.from_file(config).generate("dart", tmp_path / "out")
 
     assert raised.value.code == code
+
+
+WASM_TARGET = "  wasm:\n    type: GeoPoint\n    imports: [./geo-point.mjs]\n    adapter: {type: GeoPointAdapter, imports: [./geo-point-adapter.mjs], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
+WASM_BLOCK = "targets:\n  cpp: {}\n  kotlin: {}\n  wasm: {}\n"
+
+
+def test_javascript_converts_external_types_and_its_declarations_name_the_host_type(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + WASM_TARGET}, targets=WASM_BLOCK)
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("wasm", output)
+    script = (output / "geo.mjs").read_text(encoding="utf-8")
+    types = (output / "geo.d.mts").read_text(encoding="utf-8")
+
+    assert 'import { GeoPointAdapter } from "./geo-point-adapter.mjs";' in script and 'from "./geo-point.mjs"' not in script
+    assert 'import type { GeoPoint } from "./geo-point.mjs";' in types and "GeoPointAdapter" not in types
+    assert "trail(points: globalThis.ReadonlyArray<GeoPoint>): GeoPoint | null;" in types
+    assert "polyglueWriteGeoPointValue(convertExternal(() => GeoPointAdapter.toRepresentation(value.point)), words, offset + 0" in script
+    assert "convertExternal(() => GeoPointAdapter.fromRepresentation(polyglueReadGeoPointValue(words, offset + 0)))" in script
+    assert (output / "support/wasm/external-conversion.mjs").is_file()
+
+
+DOTTED_HOST = ("type: GeoPoint\n", "type: maps.GeoPoint\n", "WASM_EXTERNAL_IMPORT", "must name maps.GeoPoint as an export of exactly one ES module")
+TWO_MODULES = ("imports: [./geo-point.mjs]\n", "imports: [./geo-point.mjs, ./other.mjs]\n", "WASM_EXTERNAL_IMPORT", "must name GeoPoint as an export of exactly one ES module")
+TAKEN_HOST = ("type: GeoPoint\n", "type: Visit\n", "WASM_NAME_COLLISION", "imports a JavaScript name that is already used: Visit")
+
+
+@pytest.mark.parametrize(("old", "new", "code", "message"), [DOTTED_HOST, TWO_MODULES, TAKEN_HOST])
+def test_a_javascript_mapping_names_one_free_export_of_one_module(tmp_path, old, new, code, message):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + WASM_TARGET.replace(old, new)}, targets=WASM_BLOCK)
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+
+    with pytest.raises(SemanticError, match=message) as raised:
+        Compiler.from_file(config).generate("wasm", tmp_path / "out")
+
+    assert raised.value.code == code
+    assert not (tmp_path / "out").exists()
 
 
 def test_a_kotlin_adapter_cannot_convert_the_elements_of_a_list_of_numbers(tmp_path):

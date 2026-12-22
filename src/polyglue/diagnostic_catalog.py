@@ -50,7 +50,7 @@ DIAGNOSTICS = (
     Diagnostic("IDL_SYNTAX", ERROR, "The IDL source does not follow the grammar", "Fix the syntax at the reported location."),
     Diagnostic("IMPLEMENTATION_CONFLICT", ERROR, "An interface names implementations in two languages that share one host", "Keep one of the two `@<language>.implementation` annotations."),
     Diagnostic("IMPLEMENTATION_LANGUAGE", ERROR, "An interface names an implementation in a language its markers exclude", "Add the language's marker to the interface or remove the annotation."),
-    Diagnostic("IMPLEMENTATION_LIBRARY", ERROR, "An interface names a JavaScript or Dart implementation, and the module YAML does not name the library that defines it", "Set `targets.wasm.implementations` or `targets.dart.implementations`."),
+    Diagnostic("IMPLEMENTATION_LIBRARY", ERROR, "An interface names a JavaScript or Dart implementation, or an external type has a Dart adapter, and the module YAML does not name the library or app package that defines it", "Set `targets.wasm.implementations` or `targets.dart.implementations`."),
     Diagnostic("IMPORT_CONFLICT", ERROR, "An import conflicts with a local declaration or another import", "Use an alias for the import."),
     Diagnostic("INHERITANCE_CYCLE", ERROR, "Interfaces inherit from each other in a cycle", "Remove one of the base declarations."),
     Diagnostic("INHERITED_OPERATION_CONFLICT", ERROR, "A derived interface redeclares an inherited operation differently", "Match the inherited signature or rename the operation."),
@@ -122,6 +122,7 @@ DIAGNOSTICS = (
     Diagnostic("UNKNOWN_MODULE", ERROR, "A module name is not known", "Check the module name and the dependencies."),
     Diagnostic("UNKNOWN_SYMBOL", ERROR, "A name refers to no declaration", "Check the spelling and the imports."),
     Diagnostic("WASM_BRIDGE_LIMIT", ERROR, "A value crossing the WASM bridge has more than 256 scalar fields", "Split the record or pass part of it separately."),
+    Diagnostic("WASM_EXTERNAL_IMPORT", ERROR, "The `wasm` mapping of an external type does not name its host type and adapter as exports of one ES module each", "Name an exported identifier in `type` and one ES module in `imports`."),
     Diagnostic("WASM_NAME_COLLISION", ERROR, "Two generated JS names collide", "Rename one declaration or give it an explicit target name."),
 )
 

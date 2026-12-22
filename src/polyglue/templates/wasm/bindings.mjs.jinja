@@ -15,6 +15,12 @@ import { PolyGlue, ServiceRegistry, {% if created %}declareCreator, implementati
 {% if created %}
 import * as polyglueImplementations from "{{ profile.implementations }}";
 {% endif %}
+{% if profile.adapter_imports %}
+import { convertExternal } from "./support/wasm/external-conversion.mjs";
+{% endif %}
+{% for name, specifier in profile.adapter_imports %}
+import { {{ name }} } from "{{ specifier }}";
+{% endfor %}
 {% for specifier, names, entry in profile.dependency_imports(plan) %}
 import { {{ names | join(", ") }} } from "{{ specifier }}";
 {% endfor %}

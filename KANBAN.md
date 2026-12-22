@@ -2203,7 +2203,7 @@ Convert external types through explicit C and C++ host adapters (section 5). Dep
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
-- **Progress:** Kotlin, Java, Swift, Objective-C and Dart convert external types through their adapters in operations, records, variants, optionals, lists of records, results and map values, in callers and in implementations native code calls. `examples/native-external-types/jvm` passed locally with Kotlin and Java and joins the Desktop JVM job, `examples/native-external-types/swift` passed in the Swift workflow, `examples/native-external-types/objc` passed in the Objective-C workflow, and `examples/native-external-types/dart` passed locally on macOS and joins the Dart workflow. The generated `Package.swift` does not compile a Swift adapter yet, and Dart Web does not convert external types yet. JS/TS, Python and C# remain.
+- **Progress:** Kotlin, Java, Swift, Objective-C, Dart and JS/TS convert external types through their adapters in operations, records, variants, optionals, lists of records, results and map values, in callers and in implementations native code calls. `examples/native-external-types/jvm` passed locally with Kotlin and Java and joins the Desktop JVM job, `examples/native-external-types/swift` passed in the Swift workflow, `examples/native-external-types/objc` passed in the Objective-C workflow, and `examples/native-external-types/dart` passed locally on macOS and joins the Dart workflow. `examples/native-external-types/wasm` passed locally in Node and Chromium with strict TypeScript and joins the WASM workflow. The generated `Package.swift` does not compile a Swift adapter yet, and Dart Web does not convert external types yet. Python and C# remain.
 
 #### Description
 
@@ -2211,8 +2211,8 @@ Convert external types through explicit adapters on Swift, Objective-C, Kotlin, 
 
 #### Acceptance criteria
 
-- [ ] Each managed target uses a user adapter in both directions with a real toolchain. Kotlin and Java pass on the desktop JVM, Swift and Objective-C on macOS, and Dart locally on macOS.
-- [ ] Conversion failures surface as typed runtime errors. Kotlin, Java and Swift raise `PolyGlueRuntimeError` with `ConversionFailed`, Objective-C returns an `NSError` with `PolyGlueStatusConversionFailed`, and Dart throws `PolyGlueError` with `conversionFailed`.
+- [ ] Each managed target uses a user adapter in both directions with a real toolchain. Kotlin and Java pass on the desktop JVM, Swift and Objective-C on macOS, Dart locally on macOS, and JS/TS locally in Node and Chromium.
+- [ ] Conversion failures surface as typed runtime errors. Kotlin, Java and Swift raise `PolyGlueRuntimeError` with `ConversionFailed`, Objective-C returns an `NSError` with `PolyGlueStatusConversionFailed`, and Dart and JS/TS throw `PolyGlueError` with `conversionFailed`.
 
 #### Attachments
 

@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import replace
 
@@ -17,6 +18,7 @@ from polyglue.native_record import NativeRecord
 from polyglue.native_type import NativeType
 from polyglue.packed_list_layout import PackedListLayout
 from polyglue.semantic_error import SemanticError
+from polyglue.source_config import valid_esm_specifier
 from polyglue.source_span import SourceSpan
 
 TYPES = {f"{prefix}int{width}_t": (width, signed) for prefix, signed in (("", "true"), ("u", "false")) for width in (8, 16, 32, 64)}
@@ -85,6 +87,8 @@ class WasmProfile:
     def __init__(self, plan: NativePlan, span: SourceSpan, *, imports: "Mapping[tuple[str, ...], WasmProfile] | None" = None, header: str | None = None, specifier: str | None = None, implementations: str | None = None) -> None:
         self.imports = dict(imports or {})
         self.implementations = implementations
+        # The external types whose JS/TS mapping names a host type and adapter, which the public API uses in place of the representation.
+        self.adapters = plan.adapters
         self.header = header or f'"{module_file_stem(plan.module)}.h"'
         self.specifier = specifier or module_file_stem(plan.module)
         self.glue = WasmProfile.merge(plan, self.imports)
@@ -97,6 +101,9 @@ class WasmProfile:
 
         if conflicts:
             raise SemanticError("WASM_NAME_COLLISION", f"WebAssembly bindings reserve the JavaScript type name: {min(conflicts)}", span)
+
+        taken_names = names | RESERVED_TYPES | {constant.cpp_name for constant in plan.constants} | {alias.cpp_name for alias in plan.aliases} | {native_type.cpp_name for item in plan.imports for native_type in item.types}
+        self.host_imports, self.adapter_imports = self.external_imports(taken_names, span)
 
         for interface in plan.interfaces:
             if interface.statics_of:
@@ -134,6 +141,29 @@ class WasmProfile:
 
         if reserved:
             raise SemanticError("WASM_NAME_COLLISION", f"TypeScript declarations cannot name a parameter with the reserved JavaScript word: {reserved[0]}", span)
+
+    # The app's ES modules that export the host types and the adapters, as exported name and specifier. JavaScript imports a name from one module, and every imported name shares the scope of the generated declarations.
+    def external_imports(self, taken: set[str], span: SourceSpan) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+        hosts: set[tuple[str, str]] = set()
+        adapters: set[tuple[str, str]] = set()
+
+        for identity, mapping in self.adapters.items():
+            adapter = mapping.adapter
+            assert adapter is not None and mapping.type is not None
+
+            for imported, name, references in ((hosts, mapping.type, mapping.references), (adapters, adapter.type, adapter.references or mapping.references)):
+                if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", name) is None or len(references) != 1 or not valid_esm_specifier(references[0]):
+                    raise SemanticError("WASM_EXTERNAL_IMPORT", f"The wasm mapping of external type {'.'.join(identity)} must name {name} as an export of exactly one ES module in imports", span)
+
+                imported.add((name, references[0]))
+
+        names = [name for name, _ in sorted(hosts | adapters)]
+        conflicts = sorted({name for name in names if name in taken or names.count(name) > 1})
+
+        if conflicts:
+            raise SemanticError("WASM_NAME_COLLISION", f"An external type mapping imports a JavaScript name that is already used: {conflicts[0]}", span)
+
+        return sorted(hosts), sorted(adapters)
 
     # The glue of an importing module carries its own codecs for the composite values of its dependencies, so it sees the layouts of every dependency before its own. C names carry their module prefix, so only a dependency reached twice repeats a layout.
     @staticmethod
@@ -248,22 +278,24 @@ class WasmProfile:
     def script_plan(plan: NativePlan) -> NativePlan:
         return InstanceNaming.plan(plan)
 
-    @staticmethod
-    def js_type(native_type: NativeType) -> str:
+    def js_type(self, native_type: NativeType) -> str:
+        if native_type.external in self.adapters:
+            return self.adapters[native_type.external].type
+
         if native_type.optional_payload is not None:
-            return f"{WasmProfile.js_type(native_type.optional_payload)} | null"
+            return f"{self.js_type(native_type.optional_payload)} | null"
 
         if native_type.cancellation:
             return "globalThis.AbortSignal"
 
         if native_type.stream_element is not None:
-            return f"globalThis.AsyncIterable<{WasmProfile.js_type(native_type.stream_element)}>"
+            return f"globalThis.AsyncIterable<{self.js_type(native_type.stream_element)}>"
 
         if native_type.buffer:
             return "PolyGlueData"
 
         if native_type.weak_target is not None:
-            return f"PolyGlueWeakRef<{WasmProfile.js_type(native_type.weak_target)}>"
+            return f"PolyGlueWeakRef<{self.js_type(native_type.weak_target)}>"
 
         if native_type.boolean:
             return "boolean"
@@ -273,26 +305,26 @@ class WasmProfile:
 
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
-            value = "" if success.c_name == "void" else f"; readonly value: {WasmProfile.js_type(success)}"
-            return f"{{ readonly ok: true{value} }} | {{ readonly ok: false; readonly error: {WasmProfile.js_type(failure)} }}"
+            value = "" if success.c_name == "void" else f"; readonly value: {self.js_type(success)}"
+            return f"{{ readonly ok: true{value} }} | {{ readonly ok: false; readonly error: {self.js_type(failure)} }}"
 
         if native_type.record_element is not None:
-            return f"globalThis.ReadonlyArray<{WasmProfile.js_type(native_type.record_element)}>"
+            return f"globalThis.ReadonlyArray<{self.js_type(native_type.record_element)}>"
 
         if native_type.set_key is not None:
             if native_type.map_value is not None:
-                return f"globalThis.ReadonlyMap<{WasmProfile.js_type(native_type.set_key)}, {WasmProfile.js_type(native_type.map_value)}>"
+                return f"globalThis.ReadonlyMap<{self.js_type(native_type.set_key)}, {self.js_type(native_type.map_value)}>"
 
-            return f"globalThis.ReadonlySet<{WasmProfile.js_type(native_type.set_key)}>"
+            return f"globalThis.ReadonlySet<{self.js_type(native_type.set_key)}>"
 
         if native_type.array_element is not None:
             if native_type.identity[0] == "list":
-                return f"globalThis.ReadonlyArray<{WasmProfile.js_type(native_type.array_element)}>"
+                return f"globalThis.ReadonlyArray<{self.js_type(native_type.array_element)}>"
 
             return f"globalThis.{WASM_ARRAY_TYPES[native_type.array_element.identity[0]]}"
 
         if native_type.list_element is not None:
-            return f"globalThis.ReadonlyArray<{WasmProfile.js_type(native_type.list_element)}>"
+            return f"globalThis.ReadonlyArray<{self.js_type(native_type.list_element)}>"
 
         if native_type.value_kind:
             return "string" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "globalThis.Uint8Array"
@@ -313,18 +345,23 @@ class WasmProfile:
         return "bigint" if TYPES[native_type.c_name][0] == 64 else "number"
 
     # A returned interface reference is a proxy that the caller may release before the garbage collector does.
-    @staticmethod
-    def js_result_type(native_type: NativeType) -> str:
+    def js_result_type(self, native_type: NativeType) -> str:
         if native_type.interface:
             return f"{native_type.cpp_name} & {{ release(): void }}"
 
-        return WasmProfile.js_type(native_type)
+        return self.js_type(native_type)
 
     # An async operation answers with a promise of its result.
-    @staticmethod
-    def js_operation_type(operation: NativeOperation) -> str:
-        result = WasmProfile.js_result_type(operation.result)
+    def js_operation_type(self, operation: NativeOperation) -> str:
+        result = self.js_result_type(operation.result)
         return f"globalThis.Promise<{result}>" if operation.async_contract else result
+
+    # The adapter converts a value of an adapted external type, and a failure it throws becomes a PolyGlueError with the conversionFailed status.
+    def adapt(self, native_type: NativeType, value: str, *, to_representation: bool) -> str:
+        adapter = self.adapters[native_type.external].adapter
+        assert adapter is not None
+        function = adapter.to_representation if to_representation else adapter.from_representation
+        return f"convertExternal(() => {adapter.type}.{function}({value}))"
 
     # The private helpers of a stream are named after its C stream name, which is unique in the module.
     @staticmethod
@@ -384,16 +421,19 @@ class WasmProfile:
     def holds(operation: NativeOperation) -> bool:
         return any(argument.type.cancellation or (argument.type.callback and argument.type.lifetime != "retained") for argument in operation.arguments)
 
-    @staticmethod
-    def validate(native_type: NativeType, value: str) -> str:
+    def validate(self, native_type: NativeType, value: str) -> str:
+        # The adapter checks a host value when it converts it.
+        if native_type.external in self.adapters:
+            return value
+
         if native_type.optional_payload is not None:
-            present = WasmProfile.validate(native_type.optional_payload, value)
+            present = self.validate(native_type.optional_payload, value)
             return f"{value} === null ? null : {present}"
 
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
-            succeeded = "null" if success.c_name == "void" else f"(item) => {WasmProfile.validate(success, 'item')}"
-            return f"snapshotResult({value}, {succeeded}, (item) => {WasmProfile.validate(failure, 'item')})"
+            succeeded = "null" if success.c_name == "void" else f"(item) => {self.validate(success, 'item')}"
+            return f"snapshotResult({value}, {succeeded}, (item) => {self.validate(failure, 'item')})"
 
         if native_type.boolean:
             return f"requireBoolean({value})"
@@ -402,19 +442,19 @@ class WasmProfile:
             return f"requireFloat({value}, {native_type.float_width})"
 
         if native_type.record_element is not None:
-            return f"requireList({value}, (item) => {WasmProfile.validate(native_type.record_element, 'item')})"
+            return f"requireList({value}, (item) => {self.validate(native_type.record_element, 'item')})"
 
         if native_type.set_key is not None:
-            key = WasmProfile.validate(native_type.set_key, "key")
+            key = self.validate(native_type.set_key, "key")
 
             if native_type.map_value is not None:
-                return f"requireEntries({value}, (key) => {key}, (item) => {WasmProfile.validate(native_type.map_value, 'item')})"
+                return f"requireEntries({value}, (key) => {key}, (item) => {self.validate(native_type.map_value, 'item')})"
 
             return f"requireKeys({value}, (key) => {key})"
 
         if native_type.array_element is not None:
             if native_type.identity[0] == "list":
-                kind, check = WasmProfile.scalar_list_codec(native_type)
+                kind, check = self.scalar_list_codec(native_type)
                 return f"snapshotScalarList({value}, {kind}, {check})"
 
             return f"snapshotArray({value}, {WasmProfile.array_kind(native_type)})"
@@ -489,6 +529,9 @@ class WasmProfile:
         return self.encode_value(native_type, value, words, offset, references, invalid, exchange) + ";"
 
     def encode_value(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
+        if native_type.external in self.adapters:
+            return self.encode_value(replace(native_type, external=()), self.adapt(native_type, value, to_representation=True), words, offset, references, invalid, exchange)
+
         # A JavaScript implementation transfers an owner for the function it returns.
         if native_type.callback and native_type.lifetime == "returned":
             return f"{words}.set(polyglueTransfer{native_type.cpp_name}({exchange}.bridge, {value}), {offset})"
@@ -567,6 +610,9 @@ class WasmProfile:
         return f"{words}[{offset}] = globalThis.BigInt.asUintN(64, globalThis.BigInt({self.validate(native_type, value)}))"
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
+        if native_type.external in self.adapters:
+            return self.adapt(native_type, self.decode(replace(native_type, external=()), words, offset, references, exchange), to_representation=False)
+
         if native_type.result_arguments:
             return self.decode_result(native_type, words, offset, references, exchange)
 
@@ -737,18 +783,17 @@ class WasmProfile:
 
         return str(payload)
 
-    @staticmethod
-    def constant_type(native_type: NativeType) -> str:
+    def constant_type(self, native_type: NativeType) -> str:
         element = native_type.array_element or native_type.list_element
         single = native_type.optional_payload or native_type
 
         if element is not None and native_type.identity[0] != "list":
-            return f"globalThis.ReadonlyArray<{WasmProfile.js_type(element)}>"
+            return f"globalThis.ReadonlyArray<{self.js_type(element)}>"
 
         if single.value_kind == "POLYGLUE_VALUE_BYTES":
             return f"globalThis.ReadonlyArray<number>{' | null' if native_type.optional_payload is not None else ''}"
 
-        return WasmProfile.js_type(native_type)
+        return self.js_type(native_type)
 
     @staticmethod
     def array_kind(native_type: NativeType) -> str:
@@ -761,28 +806,26 @@ class WasmProfile:
 
         return '"bool"' if element.boolean else f'"{WASM_ARRAY_TYPES[element.identity[0]]}"'
 
-    @staticmethod
-    def scalar_list_codec(native_type: NativeType) -> tuple[str, str]:
+    def scalar_list_codec(self, native_type: NativeType) -> tuple[str, str]:
         element = native_type.array_element
         assert element is not None
-        return WasmProfile.array_kind(native_type), f"(item) => {WasmProfile.validate(element, 'item')}"
+        return WasmProfile.array_kind(native_type), f"(item) => {self.validate(element, 'item')}"
 
     # A record keeps its mutable members private and hands out copies, so no caller mutates a frozen record through shared storage.
-    @staticmethod
-    def copy_value(native_type: NativeType, value: str) -> str:
+    def copy_value(self, native_type: NativeType, value: str) -> str:
         if native_type.optional_payload is not None:
-            present = WasmProfile.copy_value(native_type.optional_payload, value)
+            present = self.copy_value(native_type.optional_payload, value)
             return value if present == value else f"{value} === null ? null : {present}"
 
         if native_type.record_element is not None:
-            item = WasmProfile.copy_value(native_type.record_element, "item")
+            item = self.copy_value(native_type.record_element, "item")
             return f"{value}.slice()" if item == "item" else f"{value}.map((item) => {item})"
 
         if native_type.set_key is not None:
             if native_type.map_value is None:
                 return f"new globalThis.Set({value})"
 
-            item = WasmProfile.copy_value(native_type.map_value, "item")
+            item = self.copy_value(native_type.map_value, "item")
             return f"new globalThis.Map({value})" if item == "item" else f"new globalThis.Map(globalThis.Array.from({value}, ([key, item]) => [key, {item}]))"
 
         if native_type.value_kind == "POLYGLUE_VALUE_BYTES":
@@ -795,7 +838,7 @@ class WasmProfile:
             return f"{value}.slice()"
 
         if native_type.array_element is not None:
-            return f"new {WasmProfile.js_type(native_type)}({value})"
+            return f"new {self.js_type(native_type)}({value})"
 
         return value
 
@@ -803,6 +846,5 @@ class WasmProfile:
     def is_text_list(native_type: NativeType) -> str:
         return "true" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "false"
 
-    @staticmethod
-    def copies_member(native_type: NativeType) -> bool:
-        return WasmProfile.copy_value(native_type, "value") != "value"
+    def copies_member(self, native_type: NativeType) -> bool:
+        return self.copy_value(native_type, "value") != "value"

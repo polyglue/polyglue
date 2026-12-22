@@ -52,3 +52,11 @@ targets:
       imports: [package:maps/geo_point_adapter.dart]
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  wasm:
+    type: GeoPoint
+    imports: [./geo-point.mjs]
+    adapter:
+      type: GeoPointAdapter
+      imports: [./geo-point-adapter.mjs]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
