@@ -39,3 +39,10 @@ tasks.register<JavaExec>("checkMissingBinary") {
     jvmArgs("-Djava.library.path=${emptyLibraryPath.get().asFile.absolutePath}")
     doFirst { emptyLibraryPath.get().asFile.mkdirs() }
 }
+
+// Loads and unloads the app in a class loader of its own.
+tasks.register<JavaExec>("checkUnload") {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "polyglue.example.UnloadCheck"
+    jvmArgs("-Xcheck:jni", "-Djava.library.path=${libraryPath.absolutePath}")
+}

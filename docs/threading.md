@@ -184,6 +184,8 @@ ServiceRegistry.close(5_000)
 ServiceRegistry.close(5_000);
 ```
 
+A plugin host that loads the app in a class loader of its own calls it before it drops that class loader. The JVM can then unload the classes of the app once nothing else refers to them, and a new class loader can load the app again. An Android activity does not detach anything: when Android recreates it, the services of the app stay, and the activity sets and clears only its own.
+
 🎯 **Dart · Detach the Isolate**
 
 ```dart

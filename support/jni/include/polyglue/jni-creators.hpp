@@ -28,7 +28,9 @@ class Creators {
         std::string implementation;
         std::string binding;
         std::uint32_t language = 0;
-        jclass type = nullptr;
+        abi::ServiceKey key{};
+        // Weak, because a global reference to a class keeps its class loader loaded forever. The loader keeps the class as long as the app can run.
+        jweak type = nullptr;
         jmethodID create = nullptr;
     };
 

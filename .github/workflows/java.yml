@@ -70,11 +70,12 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/subscriptions/module.yaml --output "$work/subscriptions-cpp"
           cmake -S examples/java -B "$work/native" -DPOLYGLUE_LEDGER_JAVA_BUNDLE="$work/java" -DPOLYGLUE_LEDGER_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_PANTRY_JAVA_BUNDLE="$work/pantry-java" -DPOLYGLUE_PANTRY_CPP_BUNDLE="$work/pantry-cpp" -DPOLYGLUE_CAMERA_JAVA_BUNDLE="$work/camera-java" -DPOLYGLUE_CAMERA_CPP_BUNDLE="$work/camera-cpp" -DPOLYGLUE_SUBSCRIPTIONS_JAVA_BUNDLE="$work/subscriptions-java" -DPOLYGLUE_SUBSCRIPTIONS_CPP_BUNDLE="$work/subscriptions-cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          result=$(examples/java/gradlew --no-daemon --project-dir examples/java -PpolyglueLedgerJavaBundle="$work/java" -PpolygluePantryJavaBundle="$work/pantry-java" -PpolyglueCameraJavaBundle="$work/camera-java" -PpolyglueSubscriptionsJavaBundle="$work/subscriptions-java" -PpolyglueLibraryPath="$work/native/lib" run checkMissingBinary)
+          result=$(examples/java/gradlew --no-daemon --project-dir examples/java -PpolyglueLedgerJavaBundle="$work/java" -PpolygluePantryJavaBundle="$work/pantry-java" -PpolyglueCameraJavaBundle="$work/camera-java" -PpolyglueSubscriptionsJavaBundle="$work/subscriptions-java" -PpolyglueLibraryPath="$work/native/lib" run checkMissingBinary checkUnload)
           printf '%s\n' "$result"
           printf '%s\n' "$result" | grep -Fq 'Java values, collections, interfaces, statics, services and async passed'
           printf '%s\n' "$result" | grep -Fq 'Java camera passed'
           printf '%s\n' "$result" | grep -Fq 'Java listeners and subscriptions passed'
+          printf '%s\n' "$result" | grep -Fq 'Java app unloaded with its class loader and loaded again'
           printf '%s\n' "$result" | grep -Eq 'Missing app binary reported: PolyGlue could not load the app binary (libledger_native\.(so|dylib)|ledger_native\.dll)'
       - name: Signature inventory with CheckJNI
         run: |

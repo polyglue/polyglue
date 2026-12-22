@@ -16,7 +16,7 @@ Creators::Declaration::Declaration(abi::ServiceKey key, std::uint32_t language, 
 
     try {
         const std::lock_guard lock(mutex());
-        entries().push_back(Entry{std::string(reinterpret_cast<const char*>(key.identity.data), static_cast<std::size_t>(key.identity.size)), std::string(name), binding, language, nullptr, nullptr});
+        entries().push_back(Entry{std::string(reinterpret_cast<const char*>(key.identity.data), static_cast<std::size_t>(key.identity.size)), std::string(name), binding, language, key, nullptr, nullptr});
     } catch (const std::bad_alloc&) {
         return;
     }
@@ -36,12 +36,18 @@ jint Creators::load(JavaVM* vm, JNIEnv* env) noexcept {
             }
 
             const auto method = env->GetStaticMethodID(local, "createImplementation", "()V");
-            const auto global = method == nullptr ? nullptr : static_cast<jclass>(env->NewGlobalRef(local));
+            const auto type = method == nullptr ? nullptr : env->NewWeakGlobalRef(local);
             env->ExceptionClear();
             env->DeleteLocalRef(local);
 
-            if (global != nullptr) {
-                entry.type = global;
+            // The app binary loads again after the JVM unloaded the class loader it served. Its classes and what they created are gone, so the first call creates the service again.
+            if (type != nullptr) {
+                if (entry.type != nullptr) {
+                    env->DeleteWeakGlobalRef(entry.type);
+                    (void)polyglue_service_reset_creation(entry.key, nullptr);
+                }
+
+                entry.type = type;
                 entry.create = method;
             }
         }
@@ -58,24 +64,6 @@ abi::Status POLYGLUE_CALL Creators::createImplementation(void* host, abi::Servic
     try {
         const std::string identity(reinterpret_cast<const char*>(key.identity.data), static_cast<std::size_t>(key.identity.size));
         const std::string name(reinterpret_cast<const char*>(implementation.data), static_cast<std::size_t>(implementation.size));
-        jclass type = nullptr;
-        jmethodID create = nullptr;
-
-        {
-            const std::lock_guard lock(mutex());
-
-            for (const auto& entry : entries()) {
-                if (entry.identity == identity && entry.implementation == name) {
-                    type = entry.type;
-                    create = entry.create;
-                }
-            }
-        }
-
-        if (type == nullptr) {
-            return fail(Status::MissingService, identity, "The class " + name + " named for " + identity + " is not in the app, or its binding was not found when the app binary loaded", details);
-        }
-
         // A thread without a JVM is attached for the creation and detached afterwards.
         const Thread thread(static_cast<JavaVM*>(host));
         const auto env = thread.environment();
@@ -84,7 +72,26 @@ abi::Status POLYGLUE_CALL Creators::createImplementation(void* host, abi::Servic
             return fail(Status::NotReady, identity, "The JVM could not attach this thread to create " + name, details);
         }
 
+        jclass type = nullptr;
+        jmethodID create = nullptr;
+
+        {
+            const std::lock_guard lock(mutex());
+
+            for (const auto& entry : entries()) {
+                if (entry.type != nullptr && entry.identity == identity && entry.implementation == name) {
+                    type = static_cast<jclass>(env->NewLocalRef(entry.type));
+                    create = entry.create;
+                }
+            }
+        }
+
+        if (type == nullptr) {
+            return fail(Status::MissingService, identity, "The class " + name + " named for " + identity + " is not in the app, its binding was not found when the app binary loaded, or the JVM unloaded it", details);
+        }
+
         env->CallStaticVoidMethod(type, create);
+        env->DeleteLocalRef(type);
         const auto error = env->ExceptionOccurred();
 
         if (error == nullptr) {

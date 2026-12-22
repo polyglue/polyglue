@@ -1,15 +1,21 @@
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:arithmetic/arithmetic.dart';
 
 import 'checking_provider.dart';
 
-// Runs in its own isolate group, sets a Dart probe and ends without closing PolyGlue, as an isolate does in a Flutter hot restart.
+// Runs in its own isolate group, sets a Dart probe and ends without closing PolyGlue once it is told to, as an isolate does in a Flutter hot restart.
 Future<Never> main(List<String> arguments, SendPort ready) async {
   await PolyGlue.load();
   final highBit = BigInt.one << 63;
-  ServiceRegistry.set<Probe>(CheckingProvider(-highBit, highBit - BigInt.one, (BigInt.one << 64) - BigInt.one, highBit));
-  // The open attachment keeps the isolate alive, so it ends at once with its answer, as a hot restart ends it.
-  ready.send(ServiceRegistry.contains<Probe>());
+  final provider = CheckingProvider(-highBit, highBit - BigInt.one, (BigInt.one << 64) - BigInt.one, highBit);
+  ServiceRegistry.set<Probe>(provider);
+  final end = ReceivePort();
+  ready.send(end.sendPort);
+  final answer = await end.first as SendPort;
+  answer.send(provider.resets);
+  // The event loop stands still here, so a call that arrives now is still queued when the isolate ends. The open attachment keeps the isolate alive, so it ends at once, as a hot restart ends it.
+  sleep(const Duration(seconds: 2));
   Isolate.exit();
 }
