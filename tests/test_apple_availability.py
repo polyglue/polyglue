@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -49,7 +50,7 @@ def test_objective_c_declarations_carry_api_available(tmp_path):
 
 
 def test_other_targets_ignore_apple_availability(tmp_path):
-    header = (generate(tmp_path, "cpp") / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(generate(tmp_path, "cpp") / "demo.hpp")
 
     assert "available" not in header.lower()
 
@@ -106,7 +107,7 @@ def test_a_record_cannot_claim_wider_availability_than_its_fields(tmp_path):
 # A record that lists itself ends the walk at its own declaration instead of looping.
 def test_a_record_that_lists_itself_resolves_its_availability(tmp_path):
     source = '@platform.apple(ios: "18.0")\nrecord Branch { name: string; children: list<Branch>; }\nrecord Tree { root: Branch; }\n'
-    header = (generate(tmp_path, "cpp", source) / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(generate(tmp_path, "cpp", source) / "demo.hpp")
 
     assert "struct Tree" in header
 

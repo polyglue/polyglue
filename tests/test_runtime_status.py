@@ -1,11 +1,13 @@
 import re
 from pathlib import Path
 
+from native_headers import read_header
+
 SUPPORT = Path(__file__).resolve().parents[1] / "support"
 
 
 def defined_statuses() -> list[str]:
-    header = (SUPPORT / "c/include/polyglue/abi.h").read_text(encoding="utf-8")
+    header = read_header(SUPPORT / "c/include/polyglue/abi.h")
     c = header[header.index("#define POLYGLUE_OK 0u") :]
     block = c[: c.index("#define POLYGLUE_STATUS_LAST")]
     values = {int(value): name for name, value in re.findall(r"#define POLYGLUE_([A-Z_]+) (\d+)u", block)}

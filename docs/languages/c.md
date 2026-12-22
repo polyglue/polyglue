@@ -1,6 +1,6 @@
 # ⚙️ PolyGlue for C
 
-PolyGlue reads your IDL files and writes one C11 header, `calculator.h`, plus a small runtime library in a `support` folder. The header gives you plain C structs for your records, a table of function pointers for each interface, and one call function for each operation. You implement an interface by filling a table with your own functions. You call an interface by passing a handle to the generated call function. Any other language that PolyGlue supports can implement or call the same interface in the same process.
+PolyGlue reads your IDL files and writes the C11 header of your module, `calculator.h`, plus a small runtime library in a `support` folder. The header gives you plain C structs for your records, a table of function pointers for each interface, and one call function for each operation. You implement an interface by filling a table with your own functions. You call an interface by passing a handle to the generated call function. Any other language that PolyGlue supports can implement or call the same interface in the same process.
 
 ## 🛠️ Generate and Build
 
@@ -50,9 +50,18 @@ The output folder contains these files.
 | Path | What it is |
 | --- | --- |
 | `calculator.h` | Your bindings. Include this header in your C code. |
+| `calculator/` | One header for each record, enum, interface, callback and collection type, which `calculator.h` includes. |
 | `support/` | The PolyGlue runtime sources and headers, with a `CMakeLists.txt` that builds them. |
 | `polyglue-abi.json` | The size, alignment and field offsets of every generated C type. |
 | `polyglue-manifest.json` | The list of generated files with their hashes. PolyGlue uses it to update the folder safely. |
+
+A source file that needs one type can include only the header of that type. Each header includes what it needs, and its name is the IDL name in lowercase with hyphens. All constants of a module are in `calculator/constants.h`. Put only the output folder on the include path, never the `calculator` folder itself, because a record named `Time` creates `calculator/time.h`, which would hide the `time.h` of the system.
+
+⚙️ **C · Include One Record**
+
+```c
+#include "calculator/operands.h"
+```
 
 Generated names start with the module name, such as `calculator_operands` and `calculator_calculator_add`. Names that start with `polyglue_` belong to the PolyGlue support library. Set `targets.c.prefix` in `module.yaml` to use another prefix, and `targets.c.include_prefix` to publish the header as `include/<prefix>/<module>.h`. See [configuration](../configuration.md) for every setting.
 

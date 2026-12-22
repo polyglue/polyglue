@@ -41,6 +41,8 @@ class NativePlan:
     cpp_adapters: Mapping[tuple[str, ...], ExternalTarget] = field(default_factory=dict)
     # The adapters of the target this plan generates, which its own language calls at the boundary.
     adapters: Mapping[tuple[str, ...], ExternalTarget] = field(default_factory=dict)
+    # Set on the part of a module that one header declares, because an operation or stream in another header retains the values it declares.
+    retains_values: bool = False
 
     # The headers of every host type the C++ signatures name, in a stable order.
     @property
@@ -111,7 +113,7 @@ class NativePlan:
 
             stored.add(name)
             invoke = callbacks[name].operations[0]
-            pending.extend(item.interface for native_type in (invoke.result, *(argument.type for argument in invoke.arguments)) for item in NativePlan.nested(native_type) if item.callback)
+            pending.extend(item.interface for native_type in (invoke.result, *(argument.type for argument in invoke.arguments)) for item in NativePlan.nested(native_type) if item.callback and item.interface in callbacks)
 
         return tuple(interface for interface in self.interfaces if interface.c_name in stored)
 
@@ -169,7 +171,7 @@ class NativePlan:
     # Async operations and stream items retain in place the references and DataRef owners their captured values name.
     @property
     def holds_values(self) -> bool:
-        return self.has_async or bool(self.streams)
+        return self.retains_values or self.has_async or bool(self.streams)
 
     @property
     def uses_buffers(self) -> bool:

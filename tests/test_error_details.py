@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from native_headers import read_header
+
 from polyglue.compiler import Compiler
 
 SOURCE = """
@@ -27,12 +29,8 @@ def generate(root: Path, target: str) -> Path:
     return output
 
 
-def text(path: Path) -> str:
-    return path.read_text(encoding="utf-8")
-
-
 def test_every_c_call_and_provider_entry_carries_optional_details_named_by_idl_identity(tmp_path):
-    header = text(generate(tmp_path, "c") / "greetings.h")
+    header = read_header(generate(tmp_path, "c") / "greetings.h")
 
     assert "#include <polyglue/error-details.h>" in header
     assert "polyglue_status (POLYGLUE_CALL *onGreeting)(void *cookie, greetings_greeting greeting, polyglue_error_details **details);" in header
@@ -44,7 +42,7 @@ def test_every_c_call_and_provider_entry_carries_optional_details_named_by_idl_i
 
 
 def test_cpp_publishes_provider_failures_and_raises_the_details_it_receives(tmp_path):
-    bindings = text(generate(tmp_path, "cpp") / "greetings.hpp")
+    bindings = read_header(generate(tmp_path, "cpp") / "greetings.hpp")
 
     assert 'return ::polyglue::detail::ErrorDetailsAbi::fail(details, "greetings.Greeter.greet", ::std::current_exception());' in bindings
     assert "throw ::polyglue::RuntimeError(polyglueStatus, ::polyglue::detail::ErrorDetailsAbi::adopt(polyglueDetails));" in bindings
@@ -52,25 +50,25 @@ def test_cpp_publishes_provider_failures_and_raises_the_details_it_receives(tmp_
 
 def test_managed_targets_carry_details_in_both_directions(tmp_path):
     kotlin = generate(tmp_path, "kotlin")
-    jni = text(kotlin / "greetings-kotlin.cpp")
-    binding = "\n".join(text(path) for path in (kotlin / "kotlin").rglob("*Binding.kt"))
+    jni = read_header(kotlin / "greetings-kotlin.cpp")
+    binding = "\n".join(read_header(path) for path in (kotlin / "kotlin").rglob("*Binding.kt"))
     assert "polyglue::jni::Errors::raise(env, status, details);" in jni
     assert 'send, receive, nullptr, nullptr, details, "greetings.Listener.onGreeting");' in jni
     assert "error.record(failure)" in binding and "polyglue.support.PolyGlueRuntimeError.record(failure, error)" in binding
 
-    swift = text(generate(tmp_path, "swift") / "greetings.swift")
+    swift = read_header(generate(tmp_path, "swift") / "greetings.swift")
     assert "try PolyGlueSupport.Provider.check(status, details: polyglueDetails)" in swift
     assert 'return PolyGlueSupport.ErrorDetails.fail(details, operation: "greetings.Listener.onGreeting", error: error)' in swift
     assert "public typealias PolyGlueErrorDetails = PolyGlue.PolyGlueErrorDetails" in swift
 
-    objc = "\n".join(text(path) for path in (generate(tmp_path, "objc") / "objc").glob("*.mm"))
+    objc = "\n".join(read_header(path) for path in (generate(tmp_path, "objc") / "objc").glob("*.mm"))
     assert "polyglue::ObjcBridge::check(invoked, details, error)" in objc
     assert 'polyglue::ObjcBridge::providerFailure(error, details, "greetings.Listener.onGreeting")' in objc
 
-    dart = text(generate(tmp_path, "dart") / "greetings-dart.cpp")
+    dart = read_header(generate(tmp_path, "dart") / "greetings-dart.cpp")
     assert "polyglue::detail::ByteValues* outputValues, polyglue_error_details** details) {" in dart
     assert 'details, "greetings.Listener.onGreeting");' in dart
 
     wasm = generate(tmp_path, "wasm")
-    assert 'details, "greetings.Listener.onGreeting");' in text(wasm / "greetings-wasm.cpp")
-    assert "readonly details: PolyGlueErrorDetails | null;" in text(wasm / "greetings.d.mts")
+    assert 'details, "greetings.Listener.onGreeting");' in read_header(wasm / "greetings-wasm.cpp")
+    assert "readonly details: PolyGlueErrorDetails | null;" in read_header(wasm / "greetings.d.mts")

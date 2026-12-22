@@ -3,6 +3,8 @@ import json
 import re
 from pathlib import Path
 
+from native_headers import read_header
+
 from polyglue.compiler import Compiler
 
 SOURCE = """
@@ -30,7 +32,7 @@ def generated_inventory(tmp_path):
     (tmp_path / "main.idl").write_text(SOURCE, encoding="utf-8")
     output = tmp_path / "generated"
     Compiler.from_file(config).generate("cpp", output)
-    return json.loads((output / "polyglue-abi.json").read_text(encoding="utf-8")), (output / "demo.h").read_text(encoding="utf-8")
+    return json.loads((output / "polyglue-abi.json").read_text(encoding="utf-8")), read_header(output / "demo.h")
 
 
 def test_inventory_records_width_alignment_offset_ownership_and_tags(tmp_path):
@@ -88,8 +90,8 @@ def test_host_ffi_layouts_match_the_inventory(tmp_path):
 def test_inventory_uses_the_frozen_support_layouts_of_the_abi_header(tmp_path):
     inventory, _ = generated_inventory(tmp_path)
     include = Path(__file__).resolve().parents[1] / "support" / "c" / "include" / "polyglue"
-    version = int(re.search(r"#define POLYGLUE_ABI_VERSION (\d+)u", (include / "abi.h").read_text(encoding="utf-8")).group(1))
-    p64, _, p32 = (include / "abi-layout.h").read_text(encoding="utf-8").partition("#elif UINTPTR_MAX == UINT32_MAX")
+    version = int(re.search(r"#define POLYGLUE_ABI_VERSION (\d+)u", read_header(include / "abi.h")).group(1))
+    p64, _, p32 = read_header(include / "abi-layout.h").partition("#elif UINTPTR_MAX == UINT32_MAX")
     frozen = {profile: {name: (int(size), int(alignment)) for name, size, alignment in re.findall(r"sizeof\((\w+)\) == (\d+) && POLYGLUE_ALIGNOF\(\w+\) == (\d+)", block)} for profile, block in (("p64", p64), ("p32", p32))}
     support = [(profile, field) for entry in inventory["types"] for profile, layout in entry["layouts"].items() for field in layout["fields"] if field["type"] in frozen[profile]]
 

@@ -100,7 +100,7 @@ Each block under `targets` turns on one language. An empty block such as `swift:
 | `targets.<target>` | Not generated | Turns on one target. `{}` uses every default. |
 | `targets.<target>.output` | `generated/<target>` | Output folder, relative to `module.yaml` and inside its folder. `--output` overrides it. |
 | `targets.c.prefix` | The module name in snake_case, with `.` replaced by `_` | Prefix of every C symbol. All languages share the C layer, so this prefix applies to every target. It cannot be `polyglue` or start with `polyglue_`, because the support library owns those names. |
-| `targets.c.include_prefix`, `targets.cpp.include_prefix` | None | Writes the headers as `include/<prefix>/<module>.h` and `.hpp`, so you include them as `<prefix>/<module>.hpp`. Required when another module imports this one in C or C++. |
+| `targets.c.include_prefix`, `targets.cpp.include_prefix` | None | Writes the headers as `include/<prefix>/<module>.h` and `.hpp`, so you include them as `<prefix>/<module>.hpp`, with the header of each declaration in `include/<prefix>/<module>/`. Required when another module imports this one in C or C++. |
 | `targets.cpp.namespace` | The module name, with `.` replaced by `::` | C++ namespace. |
 | `targets.<named>.naming.<category>` | The module `naming`, see [Naming](#-naming) | Case style and affixes of one target's public names. `<named>` is `cpp`, `swift`, `objc`, `kotlin`, `dart` or `wasm`. |
 | `targets.swift.argument_labels` | None | Swift argument label settings. |

@@ -1,4 +1,5 @@
 import pytest
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -80,7 +81,7 @@ def test_cpp_overloads_on_sets_and_maps_differ_by_their_key_and_value_types(tmp_
     source = "interface Service { find(values: set<int32>): int32; find(values: set<string>): int32; find(values: map<int32, string>): int32; }"
     output = tmp_path / "bundle"
     module(tmp_path, source).generate("cpp", output)
-    header = (output / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "demo.hpp")
 
     assert "virtual int32_t find(::std::set<int32_t> values) = 0;" in header
     assert "virtual int32_t find(::std::set<::std::string> values) = 0;" in header

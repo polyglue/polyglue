@@ -21,7 +21,7 @@ Every job uploads an evidence record with `tools/ci-evidence.py`. It names the c
 | `python.yml` | Linux | Host | The generator tests with exact 100% statement and branch coverage on every supported CPython, and a wheel installed from the source distribution. |
 | `docs.yml` | Linux | Host | Links, anchors, code fences and the documented commands of every Markdown page. |
 | `c.yml` | Linux, Windows | Host | Every C example, including async operations, streams, modules and the accounts fixture. Windows links the runtime as a DLL. |
-| `cxx.yml` | Linux | Host | Every C++ example, the signature inventory, the HTTP and camera fixtures and allocation failures injected into the generated glue. |
+| `cxx.yml` | Linux | Host | Every C++ example, each generated header compiled on its own, the signature inventory, the HTTP and camera fixtures and allocation failures injected into the generated glue. |
 | `compilers.yml` | Linux, Windows | Host | The C and C++ examples with GCC, Clang and MSVC. |
 | `swift.yml` | macOS | Host, Simulator | Every Swift example, strict concurrency checks, the fault sweep, and the audio, registry and player checks on an iOS simulator. |
 | `objective-c.yml` | macOS | Host, Simulator | Every Objective-C example, its Swift import names, the fault sweep and checks on an iOS simulator. |

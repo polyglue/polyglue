@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from native_headers import read_header
+
 from polyglue.compiler import Compiler
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/native-result-parameters/module.yaml"
@@ -15,8 +17,8 @@ def write_module(tmp_path: Path, source: str) -> Path:
 def test_c_and_cpp_pass_business_results_as_arguments(tmp_path):
     bundle = tmp_path / "cpp"
     Compiler.from_file(EXAMPLE).generate("cpp", bundle)
-    header = (bundle / "outcomes.h").read_text(encoding="utf-8")
-    cpp = (bundle / "outcomes.hpp").read_text(encoding="utf-8")
+    header = read_header(bundle / "outcomes.h")
+    cpp = read_header(bundle / "outcomes.hpp")
 
     assert "outcomes_result_5_int32_fault arg1, outcomes_result_4_note_fault arg2, outcomes_result_4_void_fault arg3, int32_t *result" in header
     assert "polyglue_private_check_outcomes_result_4_note_fault(arg2, &inputSize)" in header
@@ -27,8 +29,8 @@ def test_c_and_cpp_pass_business_results_as_arguments(tmp_path):
 def test_c_and_cpp_records_hold_business_results_as_fields(tmp_path):
     bundle = tmp_path / "cpp"
     Compiler.from_file(EXAMPLE).generate("cpp", bundle)
-    header = (bundle / "outcomes.h").read_text(encoding="utf-8")
-    cpp = (bundle / "outcomes.hpp").read_text(encoding="utf-8")
+    header = read_header(bundle / "outcomes.h")
+    cpp = read_header(bundle / "outcomes.hpp")
 
     assert header.index("} outcomes_result_4_note_fault_owned;") < header.index("typedef struct outcomes_verdict {")
     assert header.count("typedef struct outcomes_result_4_note_fault {") == 1
@@ -42,7 +44,7 @@ def test_c_and_cpp_records_hold_business_results_as_fields(tmp_path):
 def test_c_and_cpp_async_operations_take_and_complete_with_results(tmp_path):
     bundle = tmp_path / "cpp"
     Compiler.from_file(EXAMPLE).generate("cpp", bundle)
-    cpp = (bundle / "outcomes.hpp").read_text(encoding="utf-8")
+    cpp = read_header(bundle / "outcomes.hpp")
 
     assert "virtual ::polyglue::Future<::std::optional<::polyglue::Result<int32_t, ::outcomes::Fault>>> decide(::polyglue::Result<::outcomes::Note, ::outcomes::Fault> note, ::std::vector<::polyglue::Result<::outcomes::Note, ::outcomes::Fault>> appeals) = 0;" in cpp
 
@@ -51,8 +53,8 @@ def test_c_and_cpp_async_operations_take_and_complete_with_results(tmp_path):
 def test_c_and_cpp_optionals_and_lists_hold_business_results(tmp_path):
     bundle = tmp_path / "cpp"
     Compiler.from_file(EXAMPLE).generate("cpp", bundle)
-    header = (bundle / "outcomes.h").read_text(encoding="utf-8")
-    cpp = (bundle / "outcomes.hpp").read_text(encoding="utf-8")
+    header = read_header(bundle / "outcomes.h")
+    cpp = read_header(bundle / "outcomes.hpp")
 
     assert header.index("} outcomes_result_5_int32_fault_owned;") < header.index("typedef struct outcomes_optional_result_5_int32_fault {")
     assert header.index("} outcomes_result_5_int32_fault_owned;") < header.index("typedef struct outcomes_list_result_5_int32_fault {")

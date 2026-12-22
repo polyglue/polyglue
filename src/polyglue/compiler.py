@@ -15,6 +15,8 @@ from polyglue.file_header import FileHeader
 from polyglue.formatting import Formatting
 from polyglue.generated_output import publish_native, reusable_manifest
 from polyglue.generation_inputs import GenerationInputs
+from polyglue.header_unit import HeaderUnit
+from polyglue.header_units import HeaderUnits
 from polyglue.java_profile import JavaProfile
 from polyglue.kotlin_profile import KotlinProfile
 from polyglue.native_constants import c_scalar, c_string, cpp_scalar
@@ -234,6 +236,11 @@ class Compiler:
         c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
         naming = {name: dependency.naming[target] for name, dependency in manifests.items()} if target != "c" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming, dart_web=manifest.dart_web)
+
+        # The folder of the declaration headers would otherwise mix with the headers of the support library or the system.
+        if target in {"c", "cpp"} and header in {"polyglue", "sys"}:
+            raise SemanticError("NATIVE_NAME", f"Module {header} writes its declaration headers to the folder {header}, which holds other headers on the include path. Rename the module or set targets.{target}.include_prefix.", span)
+
         self.check_adapted_types(analysis, plan, manifest, target)
 
         cache: dict[tuple[str, ...], NativeDependency] = {}
@@ -515,6 +522,24 @@ class Compiler:
 
         return "" if header.parent == PurePosixPath(".") else f"/{header.parent}"
 
+    # The headers of one declaration live in a folder named after the module, so a declaration named like a standard header never hides it. They include each other by relative path.
+    @staticmethod
+    def declaration_headers(target: str, unit: HeaderUnit, headers: HeaderUnits, folder: str, abi: AbiInventory, context: dict[str, object], environment: Environment) -> dict[str, bytes]:
+        path = f"{folder}/{unit.name}"
+        extensions = ("h", "hpp") if target == "cpp" else ("h",)
+
+        if unit.plan is None:
+            template = environment.get_template("native/forward.h.jinja")
+            return {f"{path}.{extension}": template.render(guard=f"{unit.guard}_{extension.upper()}", target_header=f"{unit.includes[0]}.{extension}").encode("utf-8") for extension in extensions}
+
+        modules = headers.modules(unit.plan)
+        dependencies = [dependency for dependency in context["dependencies"] if dependency.plan.module in modules]
+        public = replace(unit.plan, interfaces=tuple(interface for interface in unit.plan.interfaces if not interface.statics_of))
+        statics = tuple(interface for interface in unit.plan.interfaces if interface.statics_of)
+        scope = {**context, "guard": unit.guard, "includes": unit.includes, "dependencies": dependencies, "abi": AbiInventory(unit.plan, (abi,))}
+        plans = {"h": unit.plan, "hpp": public}
+        return {f"{path}.{extension}": environment.get_template(f"native/declarations.{extension}.jinja").render({**scope, "plan": plans[extension]}, c_header=f'"{unit.name}.h"', statics=statics).encode("utf-8") for extension in extensions}
+
     def render(self, target: str, plan: NativePlan, profile: CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, manifest: SourceManifest, dependencies: tuple[NativeDependency, ...], environment: Environment) -> dict[str, bytes]:
         abi = AbiInventory(plan, (dependency.inventory for dependency in dependencies))
         checked_types = plan.checked_types(frozenset().union(*(dependency.checked_types for dependency in dependencies)))
@@ -531,6 +556,10 @@ class Compiler:
         note_style = {"wasm": "typescript"}.get(target, target)
         environment.globals.update(c_notes=NoteRenderer(plan.notes, "c"), notes=NoteRenderer(plan.notes, note_style))
         environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.enums for member in definition.members})
+        headers = HeaderUnits(plan, self.config_span()) if target in {"c", "cpp"} else None
+        units = headers.units() if headers is not None else ()
+        folder = PurePosixPath(header).name
+        context.update(units=[f"{folder}/{unit.name}" for unit in units if unit.plan is not None], module=plan, guard=plan.guard, includes=())
         files = {f"{header}.h": environment.get_template("native/bindings.h.jinja").render(context).encode("utf-8"), "polyglue-abi.json": abi.document()}
 
         # The hidden statics contracts exist only in the C header and the C++ statics bridge. Every other template sees the public interfaces.
@@ -538,9 +567,14 @@ class Compiler:
         plan = replace(plan, interfaces=tuple(interface for interface in plan.interfaces if not interface.statics_of))
         context["plan"] = plan
 
-        if target == "cpp":
+        if headers is not None:
             environment.filters["cpp_default"] = cpp_default
-            files[f"{header}.hpp"] = environment.get_template("native/bindings.hpp.jinja").render(context, c_header=c_header, statics=statics).encode("utf-8")
+
+            for unit in units:
+                files.update(self.declaration_headers(target, unit, headers, header, abi, context, environment))
+
+        if target == "cpp":
+            files[f"{header}.hpp"] = environment.get_template("native/bindings.hpp.jinja").render(context, c_header=c_header).encode("utf-8")
 
             # The C functions that reach the C++ static operations need one definition, so they live in a source file the application compiles.
             if statics:
@@ -612,7 +646,7 @@ class Compiler:
         # Every bundle that compiles native sources gets one integration file, so a consumer attaches it to its target instead of listing support files.
         if components is not None:
             sources = sorted(name for name in files if name.endswith((".c", ".cpp", ".mm")))
-            folders = sorted({Compiler.include_folder(PurePosixPath(name)) for name in files if name.endswith(".h")} | {""})
+            folders = sorted({Compiler.include_folder(PurePosixPath(name)) for name in files if name.endswith(".h") and not name.startswith(f"{header}/")} | {""})
             module = "_".join(manifest.name).replace("-", "_")
             binary_source = "support/python/polyglue-binary.cpp" if target == "python" else None
             files["polyglue-integration.cmake"] = environment.get_template("native/integration.cmake.jinja").render(module=module, components=components, sources=sources, include_dirs=folders, arc=target == "objc", binary=manifest.binary, binary_source=binary_source).encode("utf-8")

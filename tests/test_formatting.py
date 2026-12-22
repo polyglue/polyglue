@@ -36,8 +36,8 @@ def test_unset_formatting_keeps_the_output_byte_identical(tmp_path):
 def test_indentation_line_endings_and_final_newline_follow_the_settings(tmp_path):
     plain = rendered(generate(tmp_path / "plain", "cpp", ""))
     two = rendered(generate(tmp_path / "two", "cpp", "formatting: {indent: 2, line_endings: crlf, final_newline: false}\n"))
-    header = plain["demo.hpp"].decode("utf-8")
-    reformatted = two["demo.hpp"].decode("utf-8")
+    header = plain["demo/store.hpp"].decode("utf-8")
+    reformatted = two["demo/store.hpp"].decode("utf-8")
 
     assert "\n        " in header
     assert rescaled(header.removesuffix("\n"), reformatted.replace("\r\n", "\n"), 4, 2)

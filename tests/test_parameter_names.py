@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from native_headers import read_header
+
 from polyglue.compiler import Compiler
 
 SOURCE = """
@@ -24,7 +26,7 @@ def generate(tmp_path: Path, target: str, settings: str = "") -> Path:
 
 # A public C declaration shows the IDL names, and a name the declaration already uses takes a Value suffix until it is unique.
 def test_c_declarations_use_idl_parameter_names_and_rename_only_collisions(tmp_path):
-    header = (generate(tmp_path, "c") / "demo.h").read_text(encoding="utf-8")
+    header = read_header(generate(tmp_path, "c") / "demo.h")
 
     assert "static inline polyglue_status demo_counter_tally(polyglue_token owner, int32_t statusValue, int32_t statusValueValue, int32_t resultValue, int32_t *result, polyglue_error_details **details) {" in header
     assert "static inline polyglue_status demo_counter_locate(polyglue_token owner, int32_t row, int32_t column, int32_t *result, polyglue_error_details **details) {" in header

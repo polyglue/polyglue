@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -22,8 +23,8 @@ def test_records_that_list_themselves_are_owned_and_declared_before_their_helper
     plan = compiler.validate("cpp")
     compiler.generate("c", tmp_path / "c")
     compiler.generate("cpp", tmp_path / "cpp")
-    header = (tmp_path / "c" / "tree.h").read_text(encoding="utf-8")
-    cpp = (tmp_path / "cpp" / "tree.hpp").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "c" / "tree.h")
+    cpp = read_header(tmp_path / "cpp" / "tree.hpp")
     records = {record.type.cpp_name: record.type for record in plan.records}
 
     assert plan.recursive == frozenset({"tree_node", "tree_forest", "tree_tree"})
@@ -31,7 +32,7 @@ def test_records_that_list_themselves_are_owned_and_declared_before_their_helper
     assert header.index("typedef struct tree_node tree_node;") < header.index("typedef struct tree_list_node {") < header.index("typedef struct tree_node {")
     assert header.index("static inline polyglue_status polyglue_private_check_tree_list_node(tree_list_node value, uint64_t *total);") < header.index("typedef struct tree_node {")
     assert header.index("typedef struct tree_node {") < header.index("static inline polyglue_status polyglue_private_check_tree_list_node(tree_list_node value, uint64_t *total) {")
-    assert cpp.index("struct Forest;\nstruct Node;\nstruct Tree;") < cpp.index("struct Node {")
+    assert cpp.index("struct Node;") < cpp.index("struct Node {") < cpp.index("struct Forest;\nstruct Tree;") < cpp.index("struct Forest {")
     assert "    static tree_node toNative(const ::tree::Node& value, ::polyglue::detail::ListValue& listValues);" in cpp
     assert "inline ::tree::Node Conversion<tree_node>::fromOwned(const tree_node_owned& value) {" in cpp
     assert "inline ::std::vector<::tree::Node> Conversion<tree_list_node>::fromNative(const tree_list_node& value) {\n    ::std::vector<::tree::Node> result;" in cpp

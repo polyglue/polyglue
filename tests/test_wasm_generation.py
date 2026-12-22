@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from native_headers import header_declarations
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -19,7 +20,7 @@ def test_wasm_emits_shared_abi_bindings_with_exact_scalar_and_record_adapters(tm
     assert compiler.generate("wasm", bundle) == ("demo.h", "polyglue-abi.json", "demo-wasm.cpp", "demo.mjs", "demo.d.mts", "polyglue-integration.cmake")
     compiler.generate("c", native)
 
-    assert (bundle / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(bundle / "demo.h") == header_declarations(native / "demo.h")
     js = (bundle / "demo.mjs").read_text(encoding="utf-8")
     assert "requireInteger(polyglueField1, 64, false)" in js
     assert "decodeInteger(words[offset + 1], 16, true)" in js
@@ -58,7 +59,7 @@ def test_wasm_generates_checked_nominal_values_and_type_brands(tmp_path):
     compiler.generate("wasm", wasm)
     compiler.generate("c", tmp_path / "c")
 
-    assert (wasm / "demo.h").read_bytes() == (tmp_path / "c/demo.h").read_bytes()
+    assert header_declarations(wasm / "demo.h") == header_declarations(tmp_path / "c/demo.h")
     js = (wasm / "demo.mjs").read_text(encoding="utf-8")
     assert "export const Mode = globalThis.Object.freeze" in js
     assert "Low: -2147483648" in js
@@ -111,7 +112,7 @@ def test_wasm_values_use_typed_accessors_and_shared_c_descriptors(tmp_path):
     compiler.generate("wasm", wasm)
     compiler.generate("c", tmp_path / "c")
 
-    assert (wasm / "demo.h").read_bytes() == (tmp_path / "c/demo.h").read_bytes()
+    assert header_declarations(wasm / "demo.h") == header_declarations(tmp_path / "c/demo.h")
     types = (wasm / "demo.d.mts").read_text(encoding="utf-8")
     assert "readonly content: globalThis.Uint8Array;" in types
     assert "readonly label: string;" in types
@@ -134,7 +135,7 @@ def test_wasm_optional_values_distinguish_null_omission_and_undefined(tmp_path):
     native = tmp_path / "c"
     compiler.generate("wasm", output)
     compiler.generate("c", native)
-    assert (output / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(output / "demo.h") == header_declarations(native / "demo.h")
     types = (output / "demo.d.mts").read_text(encoding="utf-8")
     assert "constructor(label: string);" in types
     assert "options: { attachment?: globalThis.Uint8Array | null; enabled?: boolean | null }" in types
@@ -157,7 +158,7 @@ def test_wasm_generates_scalar_arrays_with_typed_defaults_and_shared_c_descripto
     compiler.generate("wasm", output)
     compiler.generate("c", native)
 
-    assert (output / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(output / "demo.h") == header_declarations(native / "demo.h")
     types = (output / "demo.d.mts").read_text(encoding="utf-8")
     assert "readonly switches: globalThis.Uint8Array;" in types
     assert "readonly samples: globalThis.Float32Array | null;" in types

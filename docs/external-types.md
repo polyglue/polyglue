@@ -167,6 +167,8 @@ class DistanceAdapter {
 }  // namespace app::maps
 ```
 
+The generated headers declare the representation before they include the adapter, so an adapter for a record needs no include for it. When the adapter also uses another generated type, include the header of that type, such as `geo/leg.hpp`, and never `geo.hpp`.
+
 🟦 **C++ · Implement the Service**
 
 ```cpp

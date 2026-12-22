@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (15 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (2 tasks) | TESTING (0 tasks) | DONE (214 tasks, 30 days) |
+| TODO (14 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (2 tasks) | TESTING (0 tasks) | DONE (215 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
@@ -14,11 +14,12 @@
 | **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 |
-| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 |
-| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 |
+| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 |
+| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 |
+| — | — | — | — | — | **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 |
@@ -4596,11 +4597,12 @@ Only `targets.cpp.naming` is accepted. Add module-level `naming` with per-target
 ### KB-497
 
 - **Title:** Split C and C++ output into per-declaration headers
-- **Status:** todo
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** Not started.
+- **Finished:** 2026-12-22
+- **Progress:** C and C++ bundles write one header per declaration in a folder named after the module, such as `shop/cart.hpp`, and `shop.h` and `shop.hpp` include them in dependency order. Declarations that need each other share one header, and the others forward to it. On macOS every header of every example module compiled on its own with warnings as errors, the preprocessed API of all 123 bundles kept the lines it had before, and every step of `cxx.yml` passed. The steps of `c.yml` passed except three that read Linux `.so` files or a Windows DLL. Both workflows now run `tools/check-headers.py` on their bundles.
 
 #### Description
 
@@ -4608,8 +4610,8 @@ Each module's C and C++ API is one umbrella header. Plan one self-contained head
 
 #### Acceptance criteria
 
-- [ ] Every record, enum, interface and callback has its own header that compiles on its own.
-- [ ] The umbrella header includes them in dependency order, and generation stays deterministic.
+- [x] Every record, enum, interface and callback has its own header that compiles on its own.
+- [x] The umbrella header includes them in dependency order, and generation stays deterministic.
 
 #### Attachments
 

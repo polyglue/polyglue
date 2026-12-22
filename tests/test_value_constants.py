@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -29,8 +30,8 @@ def project(root: Path, source: str) -> Path:
 def test_optional_and_bytes_constants_keep_exact_values_in_c_and_cpp(tmp_path):
     compiler = Compiler.from_file(project(tmp_path / "input", SOURCE))
     compiler.generate("cpp", tmp_path / "out")
-    header = (tmp_path / "out" / "demo.h").read_text(encoding="utf-8")
-    cpp = (tmp_path / "out" / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "out" / "demo.h")
+    cpp = read_header(tmp_path / "out" / "demo.hpp")
 
     assert 'static const polyglue_bytes_view DEMO_BLOB = { (const uint8_t *)"a\\000\\377", UINT64_C(3) };' in header
     assert "static const demo_optional_int32 DEMO_NOTHING = DEMO_NATIVE_ZERO;" in header

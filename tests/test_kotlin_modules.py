@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from generated_files import body
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 
@@ -25,7 +26,7 @@ def test_kotlin_refers_to_dependency_declarations_through_their_own_package_and_
     binding = (output / "kotlin/app/kitchen/KitchenBinding.kt").read_text(encoding="utf-8")
     lists = (output / "kotlin/app/kitchen/polyglue-record-lists.kt").read_text(encoding="utf-8")
     glue = (output / "kitchen-kotlin.cpp").read_text(encoding="utf-8")
-    header = (output / "kitchen.h").read_text(encoding="utf-8")
+    header = read_header(output / "kitchen.h")
 
     assert "val `item`: `app`.`pantry`.Item," in portion
     assert "`app`.`pantry`.Measure.fromRawValue(words[offset + 2].toInt())" in portion

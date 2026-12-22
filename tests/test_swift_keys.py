@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from native_headers import read_header
+
 from polyglue.compiler import Compiler
 
 
@@ -33,7 +35,7 @@ def test_an_optional_set_follows_the_set_layout_it_embeds(tmp_path):
     config.write_text("module: {name: demo}\nsources: [demo.idl]\n", encoding="utf-8")
     (tmp_path / "demo.idl").write_text("interface Keys { maybe(input: optional<set<int16>>): optional<map<string, list<int32>>>; }", encoding="utf-8")
     plan = Compiler.from_file(config).generate("c", tmp_path / "c")
-    header = (tmp_path / "c/demo.h").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "c/demo.h")
 
     assert plan
     assert header.index("} demo_set_int16;") < header.index("} demo_optional_set_int16;")

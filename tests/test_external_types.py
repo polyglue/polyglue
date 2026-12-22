@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -238,7 +239,7 @@ def test_an_exposed_external_type_generates_as_its_representation_in_every_posit
     output = tmp_path / "out"
 
     Compiler.from_file(config).generate("cpp", output)
-    header = (output / "geo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "geo.hpp")
 
     assert "virtual GeoPointValue current() = 0;" in header
     assert "::std::vector<GeoPointValue> history()" in header
@@ -256,7 +257,7 @@ def test_another_module_imports_an_external_type_with_an_alias_and_names_it_qual
     output = tmp_path / "out"
 
     Compiler.from_file(config).generate("cpp", output)
-    header = (output / "app.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "app.hpp")
 
     assert "::geo::GeoPointValue start;" in header and "::geo::GeoPointValue end;" in header and "GeoPoint note;" in header
 
@@ -277,13 +278,14 @@ def test_a_cpp_adapter_converts_direct_arguments_and_results(tmp_path):
     output = tmp_path / "out"
 
     Compiler.from_file(config).generate("cpp", output)
-    header = (output / "geo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "geo.hpp")
 
     assert "virtual ::app::maps::GeoPoint move(::app::maps::GeoPoint point, double meters) = 0;" in header
     assert "virtual ::polyglue::Future<::app::maps::GeoPoint> last() = 0;" in header
     assert "::polyglue::detail::ExternalConversion::run([&] { return ::app::maps::GeoPointAdapter::fromRepresentation(Conversion<geo_geo_point_value>::fromNative(arg1)); })" in header
     assert "::polyglue::detail::ExternalConversion::run([&] { return ::app::maps::GeoPointAdapter::toRepresentation(value); })" in header
-    assert header.index("#include <app/maps/geo-point.hpp>") < header.index("struct GeoPointValue {") < header.index("#include <geo-point-adapter.hpp>") < header.index("class Locations {")
+    assert "#include <app/maps/geo-point.hpp>" in header
+    assert header.index("struct GeoPointValue {") < header.index("#include <geo-point-adapter.hpp>") < header.index("class Locations {")
 
 
 @pytest.mark.parametrize(("use", "line", "where"), [("callback Located(point: GeoPoint): void;\n", 15, "in a callback"), ("callback Track(points: list<GeoPoint>): void;\n", 15, "in a callback"), ("record Boxed {\n    box: Box<optional<GeoPoint>>;\n}\n", 16, "as a type argument of a generic record")])
@@ -307,7 +309,7 @@ def test_a_cpp_adapter_converts_record_fields_and_variant_cases_without_derived_
     output = tmp_path / "out"
 
     Compiler.from_file(config).generate("cpp", output)
-    header = (output / "geo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "geo.hpp")
     visit = header[header.index("struct Visit {") : header.index("};", header.index("struct Visit {"))]
     plain = header[header.index("struct Plain {") : header.index("};", header.index("struct Plain {"))]
 
@@ -323,7 +325,7 @@ def test_a_cpp_adapter_converts_optionals_lists_results_and_map_values(tmp_path)
     output = tmp_path / "out"
 
     Compiler.from_file(config).generate("cpp", output)
-    header = (output / "geo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "geo.hpp")
 
     assert "virtual ::std::vector<::app::maps::GeoPoint> maybe(::std::optional<::app::maps::GeoPoint> point) = 0;" in header
     assert "virtual ::polyglue::Result<::app::maps::GeoPoint, ::std::string> check(::std::map<::std::string, ::app::maps::GeoPoint> points) = 0;" in header
@@ -759,10 +761,10 @@ def test_swift_calls_carry_a_host_type_over_a_scalar_as_its_c_value(tmp_path):
 
 def test_objc_holds_a_host_type_over_a_scalar_as_an_object_its_adapter_reads_from_a_number(tmp_path):
     output = generate_scalars(tmp_path, "objc", data="int32") / "objc"
-    header = (output / "geo-leg.h").read_text(encoding="utf-8")
+    header = read_header(output / "geo-leg.h")
     leg = (output / "geo-leg.mm").read_text(encoding="utf-8")
     conversions = (output / "records-private.h").read_text(encoding="utf-8")
-    calls = (output / "geo-meter.h").read_text(encoding="utf-8")
+    calls = read_header(output / "geo-meter.h")
 
     assert "nullable, strong) APPCelsius *detour" in header and "NSNumber" not in header
     assert "doubleValue" not in leg and "!= 0" not in leg

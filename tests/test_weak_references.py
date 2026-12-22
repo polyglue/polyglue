@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from native_headers import read_header
+
 from polyglue.compiler import Compiler
 
 
@@ -13,8 +15,8 @@ def module(root: Path, source: str, targets: str = "cpp: {namespace: app::hub}")
 def test_weak_references_cross_as_weak_tickets_that_c_copies_and_cpp_locks(tmp_path):
     source = "interface Listener { hear(text: string): int32; } record Watch { target: WeakRef<Listener>; backup: optional<WeakRef<Listener>>; } interface Hub { keep(listener: WeakRef<Listener>): void; current(): WeakRef<Listener>; watch(watch: Watch): Watch; }"
     Compiler.from_file(module(tmp_path / "hub", source)).generate("cpp", tmp_path / "out")
-    header = (tmp_path / "out/hub.h").read_text(encoding="utf-8")
-    cpp = (tmp_path / "out/hub.hpp").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "out/hub.h")
+    cpp = read_header(tmp_path / "out/hub.hpp")
 
     assert "polyglue_token target;" in header and "polyglue_weak_retain(" in header and "polyglue_weak_clear(" in header
     assert "virtual void keep(::polyglue::WeakRef<Listener> listener) = 0;" in cpp
@@ -180,8 +182,8 @@ def test_native_targets_hold_weak_references_in_collections_results_and_async_op
     source = "enum Fault { Missing = 1 } interface Listener +cpp { hear(): int32; } record Watch { target: WeakRef<Listener>; } interface Hub +cpp { crowd(listeners: list<WeakRef<Listener>>): map<string, WeakRef<Listener>>; find(): Result<WeakRef<Listener>, Fault>; async keep(listener: WeakRef<Listener>, watches: list<Watch>): WeakRef<Listener>; async watch(): Watch; listeners(): Stream<WeakRef<Listener>>; }"
     compiler = Compiler.from_file(module(tmp_path / "hub", source, "cpp: {namespace: app::hub}"))
     compiler.generate("cpp", tmp_path / "out")
-    header = (tmp_path / "out/hub.h").read_text(encoding="utf-8")
-    cpp = (tmp_path / "out/hub.hpp").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "out/hub.h")
+    cpp = read_header(tmp_path / "out/hub.hpp")
 
     assert "virtual ::std::map<::std::string, ::polyglue::WeakRef<::app::hub::Listener>> crowd(::std::vector<::polyglue::WeakRef<::app::hub::Listener>> listeners) = 0;" in cpp
     assert "virtual ::polyglue::Result<::polyglue::WeakRef<::app::hub::Listener>, ::app::hub::Fault> find() = 0;" in cpp

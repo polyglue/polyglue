@@ -1324,7 +1324,7 @@ targets:
 | `targets.<id>` presence | No declared targets | Accepted for `c`, `cpp`, `swift`, `objc`, `java`, `kotlin`, `dart`, `wasm`, `python` and `csharp`. `flutter`, `javascript` and `typescript` blocks are planned |
 | `targets.<id>.output` | `generated/<target>` relative to the manifest. Plain directory names inside the module directory only. The CLI `--output` overrides it | Accepted |
 | `targets.c.prefix` | The module segments in snake_case, joined by `_`. It prefixes every C ABI symbol, so it applies to every target of the module. `polyglue` and every prefix that starts with `polyglue_` are reserved for the support library | Accepted |
-| `targets.c.include_prefix`, `targets.cpp.include_prefix` | Files at the output root | Accepted. Publishes `include/<prefix>/<module>.h` and `.hpp` umbrella headers |
+| `targets.c.include_prefix`, `targets.cpp.include_prefix` | Files at the output root | Accepted. Publishes `include/<prefix>/<module>.h` and `.hpp` umbrella headers, with the declaration headers in `include/<prefix>/<module>/` |
 | `targets.cpp.namespace` | Module segments in snake_case joined by `::` | Accepted |
 | `targets.objc.module` | Module name in PascalCase | Accepted |
 | `targets.objc.prefix` | The module name in PascalCase. An empty string emits unprefixed names | Accepted |
@@ -1511,8 +1511,8 @@ These are PolyGlue's defaults, not claims that every language enforces them. Var
 
 | Target | Source files | Default public scope for a module |
 | --- | --- | --- |
-| C | kebab-case `.h`, `.c` named after the module, such as `shop.h` | Symbol prefix `<module>_` with snake_case segments, such as `shop_book` |
-| C++ | kebab-case `.hpp`, `.cpp` named after the module, such as `shop.hpp` | Module-derived snake_case namespace |
+| C | kebab-case `.h` named after the module and its declarations, such as `shop.h` and `shop/cart.h` | Symbol prefix `<module>_` with snake_case segments, such as `shop_book` |
+| C++ | kebab-case `.hpp`, `.cpp` named after the module and its declarations, such as `shop.hpp` and `shop/cart.hpp` | Module-derived snake_case namespace |
 | Objective-C | PascalCase `.h`, `.mm` | PascalCase Clang module and prefix, both `<Module>` |
 | Swift | One `.swift` source named after the module, such as `shop.swift` | Module-derived PascalCase Swift module |
 | Java, Kotlin | PascalCase `.java`, `.kt` | Package `<module>` in snake_case |
@@ -1537,7 +1537,7 @@ naming:
   directories: kebab-case
 ```
 
-Status: C, C++, Swift, Python and JS/TS emit a fixed set of files per module, named after the module, for example `shop.h` and `shop.hpp` for the module `shop`. Objective-C, Kotlin, Java, Dart and C# emit one file per declaration, such as `objc-timeline-agenda.h`, `HttpReply.kt` and `transport_http_reply.dart`. Per-declaration C and C++ headers and configurable file naming are planned.
+Status: Swift, Python and JS/TS emit a fixed set of files per module, named after the module, for example `shop.swift` for the module `shop`. C and C++ emit the umbrella headers `shop.h` and `shop.hpp`, which include one self-contained header per declaration in dependency order, such as `shop/cart.h` and `shop/cart.hpp`, and `shop/constants.h` and `.hpp` with every public constant. Each header includes the headers it needs and the umbrella header of another module only when it names a declaration of that module. Declarations that need each other's complete definition, such as two interfaces that name each other or an interface and the ones that extend it, share the header of one of them, and the headers of the others forward to it. The folder keeps a declaration such as `Time` from hiding a system header, so it is never an include path itself. Two declarations that give one file name, and a module named `polyglue` or `sys` without an include prefix, fail with `NATIVE_NAME`. The other targets keep the C declarations in one header, because only generated code includes it. Objective-C, Kotlin, Java, Dart and C# emit one file per declaration, such as `objc-timeline-agenda.h`, `HttpReply.kt` and `transport_http_reply.dart`. Configurable file naming is planned.
 
 Rules for scopes:
 
@@ -2251,6 +2251,7 @@ templates/
 ├── native/
 │   ├── bindings.h.jinja
 │   ├── bindings.hpp.jinja
+│   ├── declarations.h.jinja
 │   └── enums.h.jinja
 ├── swift/
 │   └── bindings.swift.jinja

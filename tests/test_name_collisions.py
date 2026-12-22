@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 
 import pytest
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -109,7 +110,7 @@ def test_a_bundle_header_never_hides_a_standard_header(tmp_path, module, target,
 def test_operations_named_like_the_cpp_glue_helpers_keep_their_own_names(tmp_path):
     source = "callback Tick(step: int32): void;\n\ninterface Store +cpp {\n    holder(): string;\n    destroy(): void;\n    watch(tick: Tick): void;\n}\n"
     Compiler.from_file(project(tmp_path, source)).generate("cpp", tmp_path / "out")
-    header = (tmp_path / "out/demo.hpp").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "out/demo.hpp")
 
     assert "struct polyglue_holder_demo_store {" in header and "polyglue_destroy_demo_store(void* cookie)" in header
     assert "struct polyglue_holder_demo_tick {" in header and "polyglue_destroy_demo_tick(void* cookie)" in header

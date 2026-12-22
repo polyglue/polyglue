@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 import pytest
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -62,7 +63,7 @@ def test_regeneration_never_writes_through_a_hard_linked_owned_file(tmp_path):
     compiler.generate("c", root)
 
     assert outside.read_bytes() == original
-    assert b"int64_t x" in header.read_bytes()
+    assert "int64_t x" in read_header(header)
 
 
 @pytest.mark.parametrize("name", ["../escape.h", "/absolute.h", "nested/../../escape.h", "CON.h", ".hidden/file.h", "a\\b.h"])

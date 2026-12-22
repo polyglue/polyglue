@@ -25,7 +25,8 @@ polyglue generate --config module.yaml --target cpp --output generated/cpp
 
 The output folder contains:
 
-- `demo.hpp`: the C++ types and interfaces. Include this one.
+- `demo.hpp`: the C++ types and interfaces of the whole module. Include this one.
+- `demo/`: one header for each record, enum, interface, callback and collection type, which `demo.hpp` includes.
 - `demo.h`: the C layer that every language shares. The C++ header includes it.
 - `support/`: the PolyGlue runtime and C++ helpers, with a `CMakeLists.txt`.
 
@@ -42,6 +43,22 @@ set_target_properties(app-core PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED 
 ```
 
 Each app links the runtime once, even when it uses several modules.
+
+### 📄 Include Only What You Use
+
+A large module takes time to compile. When a source file needs one type, include the header of that type. Each header compiles on its own, because it includes what it needs. Its name is the IDL name in lowercase with hyphens, so `HttpReply` in the module `demo` is in `demo/http-reply.hpp`.
+
+🟦 **C++ · Include One Interface**
+
+```cpp
+#include "demo/store.hpp"
+```
+
+- All constants of a module are in `demo/constants.hpp`.
+- Two interfaces that use each other share one header. The file of the other one still exists and leads to it, so you never need to know which one holds the code.
+- With `targets.cpp.include_prefix: app`, the header is `<app/demo/store.hpp>`.
+
+Put only the output folder on the include path, never the `demo` folder itself. A record named `Time` creates `demo/time.h`, which would hide the `time.h` of the system.
 
 ### 🛠️ Use the Integration File
 

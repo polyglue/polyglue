@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -21,7 +22,7 @@ def modules(root: Path, domain_swift: str = "{module: AppDomain}") -> Path:
 def test_a_swift_module_imports_its_dependency_and_names_its_types_through_it(tmp_path):
     files = Compiler.from_file(modules(tmp_path)).generate("swift", tmp_path / "out")
     source = (tmp_path / "out/repository.swift").read_text(encoding="utf-8")
-    header = (tmp_path / "out/native-abi/RepositoryNativeABI.h").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "out/native-abi/RepositoryNativeABI.h")
 
     assert "native-abi/RepositoryNativeABI.h" in files
     assert "import RepositoryNativeABI\nimport AppDomain\n" in source
@@ -51,7 +52,7 @@ def test_renaming_the_dependency_swift_module_updates_the_import(tmp_path):
     source = (tmp_path / "out/repository.swift").read_text(encoding="utf-8")
 
     assert "import Domain\n" in source and "public let owner: Domain.User" in source
-    assert "#include <DomainNativeABI.h>" in (tmp_path / "out/native-abi/RepositoryNativeABI.h").read_text(encoding="utf-8")
+    assert "#include <DomainNativeABI.h>" in read_header(tmp_path / "out/native-abi/RepositoryNativeABI.h")
 
 
 def test_a_swift_module_name_must_be_an_identifier(tmp_path):

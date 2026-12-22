@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from native_headers import header_declarations
 
 from polyglue.compiler import Compiler
 from polyglue.native_contract import contract_words
@@ -20,7 +21,7 @@ def test_dart_emits_native_package_with_exact_types_and_shared_abi(tmp_path):
     paths = compiler.generate("dart", dart)
     compiler.generate("c", native)
 
-    assert (dart / "sample-tools.h").read_bytes() == (native / "sample-tools.h").read_bytes()
+    assert header_declarations(dart / "sample-tools.h") == header_declarations(native / "sample-tools.h")
     assert "dart/pubspec.yaml" in paths
     assert "name: sample_tools" in (dart / "dart/pubspec.yaml").read_text(encoding="utf-8")
     config.write_text("module: {name: sample_tools}\nsources: [demo.idl]\ntargets: {dart: {package: sample_bindings}}\n", encoding="utf-8")
@@ -59,7 +60,7 @@ def test_dart_generates_nominal_values_and_canonical_ffi_words(tmp_path):
     compiler.generate("dart", dart)
     compiler.generate("c", native)
 
-    assert (dart / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(dart / "demo.h") == header_declarations(native / "demo.h")
     paths = dart / "dart/lib/src"
     assert "Low(-2147483648)" in (paths / "demo_mode.dart").read_text(encoding="utf-8")
     assert "Access._(2147483648)" in (paths / "demo_access.dart").read_text(encoding="utf-8")
@@ -113,7 +114,7 @@ def test_dart_values_share_the_c_abi_and_keep_binary_fields_independent(tmp_path
     compiler.generate("dart", result)
     compiler.generate("c", native)
 
-    assert (result / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(result / "demo.h") == header_declarations(native / "demo.h")
     src = result / "dart/lib/src"
     record = (src / "demo_blob.dart").read_text(encoding="utf-8")
     interface = (src / "demo_store.dart").read_text(encoding="utf-8")
@@ -138,7 +139,7 @@ def test_dart_async_consumers_use_the_shared_native_contract(tmp_path):
     compiler.generate("dart", dart)
     compiler.generate("c", native)
 
-    assert (dart / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(dart / "demo.h") == header_declarations(native / "demo.h")
     bindings = dart / "dart/lib/src"
     interface = (bindings / "demo_probe.dart").read_text(encoding="utf-8")
     library = (bindings / "service_registry.dart").read_text(encoding="utf-8")
@@ -166,7 +167,7 @@ def test_dart_result_preserves_native_tags_for_both_binding_directions(tmp_path)
     compiler.generate("dart", dart)
     compiler.generate("c", native)
 
-    assert (dart / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(dart / "demo.h") == header_declarations(native / "demo.h")
     src = dart / "dart/lib/src"
     interface = (src / "demo_login.dart").read_text(encoding="utf-8")
     adapter = (src / "demo_proof_adapter.dart").read_text(encoding="utf-8")
@@ -204,7 +205,7 @@ def test_dart_optional_values_use_nullable_types_and_validate_active_payloads(tm
     compiler.generate("dart", output)
     compiler.generate("c", native)
 
-    assert (output / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(output / "demo.h") == header_declarations(native / "demo.h")
     paths = output / "dart/lib/src"
     record = (paths / "demo_filter.dart").read_text(encoding="utf-8")
     assert "Filter(String name, {Uint8List? payload, Mode? mode, double? score})" in record

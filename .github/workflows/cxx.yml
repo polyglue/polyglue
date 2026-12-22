@@ -18,7 +18,7 @@ jobs:
   test:
     name: CXX
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -428,6 +428,10 @@ jobs:
             exit 1
           fi
           grep -q "conflicts with the support already attached" build/integration-conflict.log
+      - name: Headers on their own
+        run: |
+          uv run --locked python tools/check-headers.py $(ls -d build/generated-* | grep -v generated-repository)
+          uv run --locked python tools/check-headers.py build/generated-repository --dependency build/generated-domain
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "c++=c++ --version"

@@ -1,4 +1,5 @@
 import pytest
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -47,7 +48,7 @@ def test_cpp_variants_bind_interface_payloads_through_the_provider_scope(tmp_pat
     source = "interface Reminder { remind(): int32; } variant Slot { Free; Bell: Reminder; } interface Planner { echo(slot: Slot): Slot; }"
     output = tmp_path / "bundle"
     module(tmp_path, source).generate("cpp", output)
-    header = (output / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "demo.hpp")
 
     assert "toNative(const ::demo::Slot& value, ::polyglue::detail::ProviderScope& providers)" in header
 

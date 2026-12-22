@@ -2,6 +2,7 @@ import json
 
 import pytest
 from generated_files import body
+from native_headers import header_declarations
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -20,7 +21,7 @@ def test_objc_emits_importable_record_headers_and_uses_the_c_abi(tmp_path):
     paths = compiler.generate("objc", objc)
     compiler.generate("c", c)
 
-    assert (objc / "device-tools.h").read_bytes() == (c / "device-tools.h").read_bytes()
+    assert header_declarations(objc / "device-tools.h") == header_declarations(c / "device-tools.h")
     assert "objc/module.modulemap" in paths
     umbrella = (objc / "objc/device-tools-objc.h").read_text(encoding="utf-8")
     assert '"device-tools-item.h"' in umbrella
@@ -52,7 +53,7 @@ def test_objc_emits_typed_nominal_declarations_and_boundary_conversions(tmp_path
     compiler.generate("objc", output)
     compiler.generate("c", tmp_path / "native")
 
-    assert (output / "demo.h").read_bytes() == (tmp_path / "native/demo.h").read_bytes()
+    assert header_declarations(output / "demo.h") == header_declarations(tmp_path / "native/demo.h")
     objc = output / "objc"
     assert "NS_CLOSED_ENUM(int32_t, DemoMode)" in (objc / "demo-mode.h").read_text(encoding="utf-8")
     assert "DemoAccessHigh NS_SWIFT_NAME(High) = 2147483648u" in (objc / "demo-access.h").read_text(encoding="utf-8")
@@ -76,7 +77,7 @@ def test_objc_module_and_prefix_are_independent(tmp_path, option, expected_modul
     compiler.generate("objc", output)
     compiler.generate("c", tmp_path / "native")
 
-    assert (output / "demo.h").read_bytes() == (tmp_path / "native/demo.h").read_bytes()
+    assert header_declarations(output / "demo.h") == header_declarations(tmp_path / "native/demo.h")
     assert body((output / "objc/module.modulemap").read_text(encoding="utf-8")).startswith(f"module {expected_module} {{")
     assert f"@interface {expected_prefix}Item : NSObject" in (output / "objc/demo-item.h").read_text(encoding="utf-8")
     reader = (output / "objc/demo-reader.h").read_text(encoding="utf-8")
@@ -124,7 +125,7 @@ def test_objc_values_use_foundation_types_and_own_their_results(tmp_path):
     compiler.generate("objc", bundle)
     compiler.generate("c", native)
 
-    assert (bundle / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(bundle / "demo.h") == header_declarations(native / "demo.h")
     model = (bundle / "objc/demo-packet.h").read_text(encoding="utf-8")
     implementation = (bundle / "objc/demo-reader.mm").read_text(encoding="utf-8")
     interface = (bundle / "objc/demo-reader.h").read_text(encoding="utf-8")
@@ -156,7 +157,7 @@ def test_objc_optionals_use_nullable_objects_and_distinct_status_outputs(tmp_pat
     compiler.generate("objc", output)
     compiler.generate("c", native)
 
-    assert (output / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(output / "demo.h") == header_declarations(native / "demo.h")
     objc = output / "objc"
     interface = (objc / "demo-store.h").read_text(encoding="utf-8")
     assert "- (BOOL)echo:(NSString * _Nullable)text result:(NSString * _Nullable * _Nonnull)result" in interface
@@ -182,7 +183,7 @@ def test_objc_arrays_use_immutable_typed_owners_and_the_same_c_abi(tmp_path):
     compiler.generate("objc", output)
     compiler.generate("c", native)
 
-    assert (output / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(output / "demo.h") == header_declarations(native / "demo.h")
     objc = output / "objc"
     header = (objc / "demo-array-uint64.h").read_text(encoding="utf-8")
     assert "NS_SWIFT_NAME(UInt64Array)" in header

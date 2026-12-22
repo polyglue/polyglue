@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from filelock import FileLock
+from native_headers import header_declarations, read_header
 
 from polyglue import generated_output
 from polyglue.abi_inventory import AbiInventory
@@ -23,6 +24,10 @@ interface Store { load(input: Outer, count: int16): Outer; reset(): void; }
 
 
 # A Swift bundle keeps its C header next to its Clang module map, named after the Swift module. Every other bundle keeps it at the root.
+# The header of each declaration of the shared source, after the declarations it needs.
+DECLARATIONS = {"c": ("demo/inner.h", "demo/outer.h", "demo/store.h"), "cpp": ("demo/inner.h", "demo/inner.hpp", "demo/outer.h", "demo/outer.hpp", "demo/store.h", "demo/store.hpp")}
+
+
 def native_header(bundle: Path) -> Path:
     swift = sorted((bundle / "native-abi").glob("*.h"))
     return swift[0] if swift else bundle / "demo.h"
@@ -41,23 +46,22 @@ def test_native_bindings_emit_same_c_abi_for_both_targets_and_are_reproducible(t
     left = tmp_path / "c"
     right = tmp_path / "cpp"
 
-    assert compiler.generate("c", left) == ("demo.h", "polyglue-abi.json", "polyglue-integration.cmake")
-    assert compiler.generate("cpp", right) == ("demo.h", "polyglue-abi.json", "demo.hpp", "polyglue-integration.cmake")
+    assert compiler.generate("c", left) == ("demo.h", "polyglue-abi.json", *DECLARATIONS["c"], "polyglue-integration.cmake")
+    assert compiler.generate("cpp", right) == ("demo.h", "polyglue-abi.json", *DECLARATIONS["cpp"], "demo.hpp", "polyglue-integration.cmake")
+    assert all((left / name).read_bytes() == (right / name).read_bytes() for name in ("demo.h", *DECLARATIONS["c"]))
 
-    header = (left / "demo.h").read_bytes()
-    assert header == (right / "demo.h").read_bytes()
-    assert b"uint64_t accountId;" in header
-    assert header.index(b"struct demo_inner") < header.index(b"struct demo_outer")
-    assert b"demo_outer arg1, int16_t arg2" in header
+    header = read_header(left / "demo.h")
+    assert "uint64_t accountId;" in header
+    assert header.index("struct demo_inner") < header.index("struct demo_outer")
+    assert "demo_outer arg1, int16_t arg2" in header
 
-    cpp = (right / "demo.hpp").read_bytes()
-    assert b"uint64_t accountId;" in cpp
-    assert b"virtual Outer load(Outer input, int16_t count)" in cpp
-    assert b"virtual void reset()" in cpp
+    cpp = read_header(right / "demo.hpp")
+    assert "uint64_t accountId;" in cpp
+    assert "virtual Outer load(Outer input, int16_t count)" in cpp
+    assert "virtual void reset()" in cpp
 
     manifest = json.loads((right / "polyglue-manifest.json").read_text(encoding="utf-8"))
-    assert manifest["files"]["demo.h"] == sha256(header).hexdigest()
-    assert manifest["files"]["demo.hpp"] == sha256(cpp).hexdigest()
+    assert all(manifest["files"][name] == sha256((right / name).read_bytes()).hexdigest() for name in ("demo.h", "demo.hpp", *DECLARATIONS["cpp"]))
     assert manifest["files"]["support/CMakeLists.txt"] == sha256((right / "support/CMakeLists.txt").read_bytes()).hexdigest()
     assert manifest["module"] == ["demo"]
     assert manifest["target"] == "cpp"
@@ -83,8 +87,8 @@ def test_cpp_namespace_override_keeps_the_c_contract_and_other_target_defaults(t
     compiler.generate("cpp", custom)
 
     assert plan.module == ("demo",) and plan.namespace == "app::std"
-    assert (custom / "demo.h").read_bytes() == (tmp_path / "original/demo.h").read_bytes()
-    header = (custom / "demo.hpp").read_text(encoding="utf-8")
+    assert header_declarations(custom / "demo.h") == header_declarations(tmp_path / "original/demo.h")
+    header = read_header(custom / "demo.hpp")
     assert "namespace app::std {" in header
     assert "::app::std::Outer" in header
     assert "::std::unique_ptr" in header
@@ -101,7 +105,7 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     assert load_count.async_contract is None
     output = tmp_path / "generated"
     compiler.generate("c", output)
-    header = (output / "demo.h").read_text(encoding="utf-8")
+    header = read_header(output / "demo.h")
     assert "demo_store_load_take(polyglue_token operation, demo_value *result, polyglue_error_details **details)" in header
     assert "demo_store_load_fail_details(polyglue_token completion, polyglue_error_details *details)" in header
     assert "polyglue_error_details_copy((const polyglue_error_details *)delivery.data, details);" in header
@@ -111,8 +115,8 @@ def test_c_async_operation_identity_and_target_selection(tmp_path):
     assert "demo_store_reset_destroy" not in header
     cpp_output = tmp_path / "generated-cpp"
     compiler.generate("cpp", cpp_output)
-    assert (cpp_output / "demo.h").read_text(encoding="utf-8") == header
-    cpp_header = (cpp_output / "demo.hpp").read_text(encoding="utf-8")
+    assert read_header(cpp_output / "demo.h") == header
+    cpp_header = read_header(cpp_output / "demo.hpp")
     assert "::polyglue::Future<::demo::Value> load(::demo::Value input)" in cpp_header
     assert "virtual void load(::demo::Value input, ::polyglue::Completion<::demo::Value>)" in cpp_header
     assert "::polyglue::detail::AsyncAbi::start<::demo::Value>(start, take)" in cpp_header and "connect(" not in cpp_header
@@ -136,11 +140,11 @@ def test_nominal_members_are_emitted_and_part_of_the_contract(tmp_path):
 
     destination = tmp_path / "generated"
     compiler.generate("cpp", destination)
-    header = (destination / "demo.h").read_text(encoding="utf-8")
+    header = read_header(destination / "demo.h")
     assert "typedef int32_t demo_state;" in header
     assert "typedef uint32_t demo_rights;" in header
     assert "DEMO_STATE_DEFAULT ((demo_state)-2147483648LL)" in header
-    cpp = (destination / "demo.hpp").read_text(encoding="utf-8")
+    cpp = read_header(destination / "demo.hpp")
     assert "enum class State : int32_t" in cpp
     assert "fromBits(uint32_t bits)" in cpp
 
@@ -155,7 +159,7 @@ def test_cli_validates_without_writing_and_generates_native_headers(tmp_path, ca
     assert json.loads(capsys.readouterr().out) == {"modules": [{"module": "demo", "targets": ["c"]}]}
     assert set(tmp_path.iterdir()) == initial
     assert main(["generate", *arguments, "--output", str(destination)]) == 0
-    assert json.loads(capsys.readouterr().out) == {"outputs": [{"module": "demo", "target": "c", "output": str(destination), "files": ["demo.h", "polyglue-abi.json", "polyglue-integration.cmake"]}]}
+    assert json.loads(capsys.readouterr().out) == {"outputs": [{"module": "demo", "target": "c", "output": str(destination), "files": ["demo.h", "polyglue-abi.json", *DECLARATIONS["c"], "polyglue-integration.cmake"]}]}
 
 
 def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path, capsys):
@@ -172,8 +176,8 @@ def test_cli_generates_every_declared_target_into_its_configured_output(tmp_path
     assert main(["generate", *no_targets, "--output", str(tmp_path / "out")]) == 1
     assert "Choose --target when --output is used" in capsys.readouterr().err
     assert main(["generate", *no_targets]) == 0
-    assert capsys.readouterr().out == f"Generated 3 c files for demo in {tmp_path / 'build/native/c'}.\nGenerated 4 cpp files for demo in {tmp_path / 'generated/cpp'}.\n"
-    assert "struct app_demo_outer" in (tmp_path / "build/native/c/demo.h").read_text(encoding="utf-8")
+    assert capsys.readouterr().out == f"Generated 6 c files for demo in {tmp_path / 'build/native/c'}.\nGenerated 10 cpp files for demo in {tmp_path / 'generated/cpp'}.\n"
+    assert "struct app_demo_outer" in read_header(tmp_path / "build/native/c/demo.h")
     assert (tmp_path / "generated/cpp/demo.hpp").is_file()
 
     (tmp_path / "elsewhere").mkdir()
@@ -255,13 +259,13 @@ interface Store { load(input: Settings): Settings; }
 """
     compiler = Compiler.from_file(project(tmp_path / "input", source))
     compiler.generate("c", tmp_path / "c")
-    baseline = (tmp_path / "c/demo.h").read_bytes()
+    baseline = header_declarations(tmp_path / "c/demo.h")
 
     for target in ("cpp", "dart", "objc", "swift", "kotlin", "wasm"):
         compiler.generate(target, tmp_path / target)
-        assert native_header(tmp_path / target).read_bytes() == baseline
+        assert header_declarations(native_header(tmp_path / target)) == baseline
 
-    cpp = (tmp_path / "cpp/demo.hpp").read_text(encoding="utf-8")
+    cpp = read_header(tmp_path / "cpp/demo.hpp")
     assert 'initialLabel = ::std::string("\\x00\\xf0\\x9f\\x92\\xa1\\x22\\x24", 7)' in cpp
     assert "initialSignedMin = INT64_MIN" in cpp
     assert "initialMaximum = UINT64_C(18446744073709551615)" in cpp
@@ -334,15 +338,13 @@ interface Store {
     compiler.generate("swift", tmp_path / "swift")
     compiler.generate("kotlin", tmp_path / "kotlin")
     compiler.generate("dart", tmp_path / "dart")
-    header = (tmp_path / "cpp/demo.h").read_text(encoding="utf-8")
-    cpp = (tmp_path / "cpp/demo.hpp").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "cpp/demo.h")
+    cpp = read_header(tmp_path / "cpp/demo.hpp")
     swift = (tmp_path / "swift/demo.swift").read_text(encoding="utf-8")
     kotlin = tmp_path / "kotlin/kotlin/demo"
 
-    assert header == (tmp_path / "c/demo.h").read_text(encoding="utf-8")
-    assert header == native_header(tmp_path / "swift").read_text(encoding="utf-8")
-    assert header == (tmp_path / "kotlin/demo.h").read_text(encoding="utf-8")
-    assert header == (tmp_path / "dart/demo.h").read_text(encoding="utf-8")
+    assert header == read_header(tmp_path / "c/demo.h")
+    assert all(header_declarations(path) == header_declarations(tmp_path / "c/demo.h") for path in (native_header(tmp_path / "swift"), tmp_path / "kotlin/demo.h", tmp_path / "dart/demo.h"))
     assert "typedef struct demo_array_float64 {\n    const double *data;" in header
     assert "typedef struct demo_array_uint16 {\n    const uint16_t *data;" in header
     assert "polyglue_array_capture(POLYGLUE_SCALAR_F64" in header
@@ -392,10 +394,10 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     compiler = Compiler.from_file(fixture)
     compiler.generate("c", tmp_path / "c")
     compiler.generate("cpp", tmp_path / "cpp")
-    c = (tmp_path / "c/lists.h").read_text(encoding="utf-8")
-    cpp = (tmp_path / "cpp/lists.hpp").read_text(encoding="utf-8")
+    c = read_header(tmp_path / "c/lists.h")
+    cpp = read_header(tmp_path / "cpp/lists.hpp")
 
-    assert c == (tmp_path / "cpp/lists.h").read_text(encoding="utf-8")
+    assert c == read_header(tmp_path / "cpp/lists.h")
     assert "typedef struct lists_list_string" in c
     assert "typedef struct lists_list_bytes" in c
     assert "polyglue_list_measure(POLYGLUE_LIST_UTF8," in c
@@ -417,7 +419,7 @@ def test_lists_share_a_c_contract_and_preserve_cpp_ownership(tmp_path):
     swift_output = tmp_path / "swift"
     compiler.generate("swift", swift_output)
 
-    assert c == native_header(swift_output).read_text(encoding="utf-8")
+    assert header_declarations(tmp_path / "c/lists.h") == header_declarations(native_header(swift_output))
     swift = (swift_output / "lists.swift").read_text(encoding="utf-8")
     assert "Swift.Array<Swift.String>" in swift
     assert "Swift.Array<Foundation.Data>?" in swift
@@ -433,11 +435,11 @@ def test_scalar_only_lists_preserve_boolean_capture_and_foundation_boxing(tmp_pa
     output = tmp_path / "cpp"
     compiler.generate("cpp", output)
 
-    assert "#include <polyglue/list-value.hpp>" in (output / "demo.hpp").read_text(encoding="utf-8")
+    assert "#include <polyglue/list-value.hpp>" in read_header(output / "demo.hpp")
 
     objc = tmp_path / "objc"
     compiler.generate("objc", objc)
-    assert (objc / "demo.h").read_bytes() == (output / "demo.h").read_bytes()
+    assert header_declarations(objc / "demo.h") == header_declarations(output / "demo.h")
     header = (objc / "objc/demo-probe.h").read_text(encoding="utf-8")
     assert "NSArray<NSNumber *> *)bits:(NSArray<NSNumber *> *)" in header
     assert not (objc / "objc/demo-list-bool.h").exists()
@@ -449,11 +451,11 @@ def test_native_nominal_lists_check_elements_and_specialize_the_contract(tmp_pat
     compiler.generate("c", tmp_path / "c")
     compiler.generate("cpp", tmp_path / "cpp")
 
-    native = (tmp_path / "c/nominal-lists.h").read_text(encoding="utf-8")
-    assert native == (tmp_path / "cpp/nominal-lists.h").read_text(encoding="utf-8")
+    native = read_header(tmp_path / "c/nominal-lists.h")
+    assert native == read_header(tmp_path / "cpp/nominal-lists.h")
     assert "const nominal_lists_availability *data;" in native
     assert "polyglue_private_valid_nominal_lists_sharing(value.data[index])" in native
-    cpp = (tmp_path / "cpp/nominal-lists.hpp").read_text(encoding="utf-8")
+    cpp = read_header(tmp_path / "cpp/nominal-lists.hpp")
     assert "::std::vector<Availability> availabilities;" in cpp
     assert "::std::optional<::std::vector<Sharing>> grants;" in cpp
     assert "::std::vector<Availability>{static_cast<Availability>(-7), static_cast<Availability>(5), static_cast<Availability>(-7)}" in cpp
@@ -475,7 +477,7 @@ def test_objc_value_lists_use_foundation_types_and_scoped_native_storage(tmp_pat
     output = tmp_path / "objc"
     compiler.generate("objc", output)
 
-    assert (output / "objc-options.h").read_bytes() == (tmp_path / "cpp/objc-options.h").read_bytes()
+    assert header_declarations(output / "objc-options.h") == header_declarations(tmp_path / "cpp/objc-options.h")
     sources = output / "objc"
     header = (sources / "objc-options-batch.h").read_text(encoding="utf-8")
     assert "NSArray<NSString *> *names" in header
@@ -500,7 +502,7 @@ def test_kotlin_lists_use_collection_types_and_jni_byte_transport(tmp_path):
     output = tmp_path / "kotlin"
     compiler.generate("kotlin", output)
 
-    assert (output / "arrays.h").read_bytes() == (tmp_path / "cpp/arrays.h").read_bytes()
+    assert header_declarations(output / "arrays.h") == header_declarations(tmp_path / "cpp/arrays.h")
     package = output / "kotlin/arrays"
     model = (package / "Series.kt").read_text(encoding="utf-8")
     assert "`exact`: kotlin.collections.List<kotlin.ULong> = kotlin.collections.listOf(18446744073709551615uL" in model
@@ -527,7 +529,7 @@ def test_wasm_lists_keep_their_public_type_and_share_native_transport(tmp_path):
     output = tmp_path / "wasm"
     compiler.generate("wasm", output)
 
-    assert (output / "web-preferences.h").read_bytes() == (tmp_path / "cpp/web-preferences.h").read_bytes()
+    assert header_declarations(output / "web-preferences.h") == header_declarations(tmp_path / "cpp/web-preferences.h")
     types = (output / "web-preferences.d.mts").read_text(encoding="utf-8")
     assert "sequence(input: globalThis.ReadonlyArray<bigint>): globalThis.ReadonlyArray<bigint>;" in types
     assert "wide(input: globalThis.BigUint64Array): globalThis.BigUint64Array;" in types
@@ -556,7 +558,7 @@ def test_dart_lists_use_native_types_in_records_calls_and_results(tmp_path):
     output = tmp_path / "dart"
     compiler.generate("dart", output)
 
-    assert (output / "arrays.h").read_bytes() == (tmp_path / "cpp/arrays.h").read_bytes()
+    assert header_declarations(output / "arrays.h") == header_declarations(tmp_path / "cpp/arrays.h")
     sources = output / "dart/lib/src"
     model = (sources / "arrays_list_recording.dart").read_text(encoding="utf-8")
     assert 'static final List<String> _polyglueDefaultNames = ["first", "", "first"];' in model
@@ -579,7 +581,7 @@ def test_swift_scalar_lists_use_native_arrays_and_preserve_distinct_scalar_kinds
     output = tmp_path / "swift"
     compiler.generate("swift", output)
 
-    assert native_header(output).read_bytes() == (tmp_path / "c/scalar-lists.h").read_bytes()
+    assert header_declarations(native_header(output)) == header_declarations(tmp_path / "c/scalar-lists.h")
     swift = (output / "scalar-lists.swift").read_text(encoding="utf-8")
     assert "Swift.Array<Swift.UInt64>([18446744073709551615, 9007199254740993])" in swift
     assert "Swift.Array<Swift.Bool>([true, false, true])" in swift
@@ -596,7 +598,7 @@ def test_async_value_generation_captures_arguments_and_materializes_results(tmp_
 
     compiler = Compiler.from_file(project(tmp_path, source))
     compiler.generate("cpp", tmp_path / "generated")
-    header = (tmp_path / "generated" / "demo.h").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "generated" / "demo.h")
 
     if method.startswith("read"):
         assert "_take(polyglue_token operation, polyglue_token *result, polyglue_error_details **details)" in header
@@ -685,12 +687,12 @@ def test_project_generates_every_module_like_separate_generation(tmp_path, capsy
 
     assert main(["generate", "--config", str(together)]) == 0
     output = capsys.readouterr().out.splitlines()
-    assert output[0] == f"Generated 3 c files for domain in {tmp_path / 'together/domain/generated/c'}."
+    assert output[0] == f"Generated 6 c files for domain in {tmp_path / 'together/domain/generated/c'}."
     assert len(output) == 4
     assert main(["generate", "--config", str(together), "--target", "c", "--output", str(tmp_path / "out")]) == 1
     assert "MODULE_REQUIRED: Choose --module or use a module YAML when --output is used" in capsys.readouterr().err
     assert main(["generate", "--config", str(together), "--module", "repository", "--target", "c", "--output", str(tmp_path / "out")]) == 0
-    assert capsys.readouterr().out == f"Generated 3 c files for repository in {tmp_path / 'out'}.\n"
+    assert capsys.readouterr().out == f"Generated 5 c files for repository in {tmp_path / 'out'}.\n"
     assert main(["validate", "--config", str(together), "--module", "domain"]) == 0
     assert "repository" not in capsys.readouterr().out
 
@@ -867,7 +869,7 @@ def test_recovers_complete_previous_bundle_after_failed_publication(tmp_path, mo
     backup = tmp_path / ".generated.polyglue-previous"
     assert (backup / header_name).read_bytes() == previous
     compiler.generate("c", root)
-    assert b"uint32_t accountId" in (root / header_name).read_bytes()
+    assert "uint32_t accountId" in read_header(root / header_name)
     assert not backup.exists()
 
 
@@ -899,11 +901,11 @@ def test_result_specializations_share_one_c_type_and_track_payload_shape(tmp_pat
     native = tmp_path / "c"
     compiler.generate("cpp", cpp)
     compiler.generate("c", native)
-    assert (cpp / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
-    header = (cpp / "demo.hpp").read_text(encoding="utf-8")
+    assert header_declarations(cpp / "demo.h") == header_declarations(native / "demo.h")
+    header = read_header(cpp / "demo.hpp")
     assert "::polyglue::Future<::polyglue::Result<::demo::Session, ::demo::Fault>> start()" in header
     assert "::polyglue::Result<void, ::demo::Fault> end()" in header
-    assert "typedef struct demo_result_7_session_fault" in (cpp / "demo.h").read_text(encoding="utf-8")
+    assert "typedef struct demo_result_7_session_fault" in read_header(cpp / "demo.h")
 
     other = tmp_path / "other"
     other.mkdir()
@@ -926,13 +928,13 @@ def test_optional_layout_orders_dependencies_and_shares_native_abi(tmp_path):
 
     options = {option.c_name: option.optional_payload for option in plan.optionals}
     assert options["demo_optional_reading"] == next(record.type for record in plan.records if record.type.cpp_name == "Reading")
-    header = (c / "demo.h").read_bytes()
-    assert header == (cpp / "demo.h").read_bytes() == native_header(swift).read_bytes()
-    assert header.index(b"typedef struct demo_optional_string") < header.index(b"typedef struct demo_reading")
-    assert header.index(b"typedef struct demo_reading") < header.index(b"typedef struct demo_optional_reading")
-    assert header.index(b"typedef struct demo_optional_reading") < header.index(b"typedef struct demo_filter")
+    header = read_header(c / "demo.h")
+    assert header_declarations(c / "demo.h") == header_declarations(cpp / "demo.h") == header_declarations(native_header(swift))
+    assert header.index("typedef struct demo_optional_string") < header.index("typedef struct demo_reading")
+    assert header.index("typedef struct demo_reading") < header.index("typedef struct demo_optional_reading")
+    assert header.index("typedef struct demo_optional_reading") < header.index("typedef struct demo_filter")
     assert "public init(value: Reading? = nil)" in (swift / "demo.swift").read_text(encoding="utf-8")
-    assert "::std::optional<Reading> value;" in (cpp / "demo.hpp").read_text(encoding="utf-8")
+    assert "::std::optional<Reading> value;" in read_header(cpp / "demo.hpp")
 
 
 def test_optional_record_operation_fingerprint_tracks_payload_layout(tmp_path):
@@ -988,8 +990,8 @@ def test_cpp_naming_changes_public_names_and_keeps_the_c_abi(tmp_path):
 
     plain.generate("cpp", tmp_path / "plain-cpp")
     named.generate("cpp", tmp_path / "named-cpp")
-    assert (tmp_path / "plain-cpp/demo.h").read_bytes() == (tmp_path / "named-cpp/demo.h").read_bytes()
-    assert "virtual ::polyglue::Future<int32_t> LoadAllAsync()" in (tmp_path / "named-cpp/demo.hpp").read_text(encoding="utf-8")
+    assert header_declarations(tmp_path / "plain-cpp/demo.h") == header_declarations(tmp_path / "named-cpp/demo.h")
+    assert "virtual ::polyglue::Future<int32_t> LoadAllAsync()" in read_header(tmp_path / "named-cpp/demo.hpp")
 
 
 @pytest.mark.parametrize(
@@ -1031,10 +1033,10 @@ def test_include_prefix_publishes_umbrella_headers_under_include(tmp_path):
     config.write_text(config.read_text(encoding="utf-8") + "targets:\n  c: {include_prefix: app/store}\n  cpp: {include_prefix: app/store}\n", encoding="utf-8")
     compiler = Compiler.from_file(config)
 
-    assert compiler.generate("c", tmp_path / "c") == ("include/app/store/async-store.h", "polyglue-abi.json", "polyglue-integration.cmake")
-    assert compiler.generate("cpp", tmp_path / "cpp") == ("include/app/store/async-store.h", "polyglue-abi.json", "include/app/store/async-store.hpp", "polyglue-integration.cmake")
-    assert "#include <app/store/async-store.h>\n" in (tmp_path / "cpp/include/app/store/async-store.hpp").read_text(encoding="utf-8")
-    assert (tmp_path / "c/include/app/store/async-store.h").read_bytes() == (tmp_path / "cpp/include/app/store/async-store.h").read_bytes()
+    assert compiler.generate("c", tmp_path / "c") == ("include/app/store/async-store.h", "polyglue-abi.json", *(f"include/app/store/{name.replace('demo', 'async-store')}" for name in DECLARATIONS["c"]), "polyglue-integration.cmake")
+    assert compiler.generate("cpp", tmp_path / "cpp") == ("include/app/store/async-store.h", "polyglue-abi.json", *(f"include/app/store/{name.replace('demo', 'async-store')}" for name in DECLARATIONS["cpp"]), "include/app/store/async-store.hpp", "polyglue-integration.cmake")
+    assert "#include <app/store/async-store.h>\n" in read_header(tmp_path / "cpp/include/app/store/async-store.hpp")
+    assert header_declarations(tmp_path / "c/include/app/store/async-store.h") == header_declarations(tmp_path / "cpp/include/app/store/async-store.h")
 
 
 @pytest.mark.parametrize("prefix", ["../app", "App/store", "app//store", "/app", "app/store/", "a/b/c/d/e/f/g/h/i", "''"])
@@ -1056,8 +1058,8 @@ def test_importing_modules_include_dependency_headers_and_namespaces(tmp_path):
     (root / "repository/module.yaml").write_text("module: {name: repository}\nsources: [main.idl]\ndependencies: {domain: {path: ../domain/module.yaml}}\ntargets:\n  c: {include_prefix: app/repository}\n  cpp: {include_prefix: app/repository}\n", encoding="utf-8")
     compiler = Compiler.from_file(config)
     compiler.generate("cpp", tmp_path / "out", module=("repository",))
-    header = (tmp_path / "out/include/app/repository/repository.h").read_text(encoding="utf-8")
-    cpp = (tmp_path / "out/include/app/repository/repository.hpp").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "out/include/app/repository/repository.h")
+    cpp = read_header(tmp_path / "out/include/app/repository/repository.hpp")
 
     assert "#include <app/domain/domain.h>\n" in header and "dom_user owner;" in header
     assert "typedef struct dom_user" not in header and "polyglue_private_check_dom_user(value.owner, total)" in header
@@ -1066,9 +1068,9 @@ def test_importing_modules_include_dependency_headers_and_namespaces(tmp_path):
 
     (root / "domain/module.yaml").write_text("module: {name: domain}\nsources: [main.idl]\ntargets:\n  c: {prefix: identity, include_prefix: core/identity}\n  cpp: {namespace: core::identity, include_prefix: core/identity}\n", encoding="utf-8")
     compiler.generate("cpp", tmp_path / "moved", module=("repository",))
-    moved = (tmp_path / "moved/include/app/repository/repository.hpp").read_text(encoding="utf-8")
-    assert "#include <core/identity/domain.h>\n" in (tmp_path / "moved/include/app/repository/repository.h").read_text(encoding="utf-8")
-    assert "identity_user owner;" in (tmp_path / "moved/include/app/repository/repository.h").read_text(encoding="utf-8")
+    moved = read_header(tmp_path / "moved/include/app/repository/repository.hpp")
+    assert "#include <core/identity/domain.h>\n" in read_header(tmp_path / "moved/include/app/repository/repository.h")
+    assert "identity_user owner;" in read_header(tmp_path / "moved/include/app/repository/repository.h")
     assert "#include <core/identity/domain.hpp>\n" in moved and "::core::identity::User owner;" in moved
 
 
@@ -1081,7 +1083,7 @@ def test_lists_of_imported_enums_and_flags_name_the_defining_namespace(tmp_path)
     (root / "domain/module.yaml").write_text("module: {name: domain}\nsources: [main.idl]\ntargets:\n  cpp: {namespace: app::domain, include_prefix: app/domain}\n", encoding="utf-8")
     (root / "repository/module.yaml").write_text("module: {name: repository}\nsources: [main.idl]\ndependencies: {domain: {path: ../domain/module.yaml}}\ntargets:\n  cpp: {namespace: app::repository, include_prefix: app/repository}\n", encoding="utf-8")
     Compiler.from_file(config).generate("cpp", tmp_path / "out", module=("repository",))
-    cpp = (tmp_path / "out/include/app/repository/repository.hpp").read_text(encoding="utf-8")
+    cpp = read_header(tmp_path / "out/include/app/repository/repository.hpp")
 
     assert "::std::vector<::app::domain::Role> roles(::std::vector<::app::domain::Role> values)" in cpp
     assert "static ::app::domain::Role decode(" in cpp and "return ::app::domain::Access::fromBits(value);" in cpp
@@ -1097,7 +1099,7 @@ def test_diamond_dependencies_are_lowered_once_and_included_through_each_path(tm
         (tmp_path / name / "module.yaml").write_text(f"module: {{name: {name}}}\nsources: [main.idl]\n" + (f"dependencies:\n{edges}" if edges else "") + f"targets: {{c: {{include_prefix: app/{name}}}}}\n", encoding="utf-8")
 
     Compiler.from_file(tmp_path / "top/module.yaml").generate("c", tmp_path / "out")
-    header = (tmp_path / "out/include/app/top/top.h").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "out/include/app/top/top.h")
 
     assert "#include <app/left/left.h>\n#include <app/right/right.h>\n" in header
     assert "left_left arg1, right_right arg2" in header
@@ -1208,8 +1210,8 @@ def test_public_constants_render_exact_c_and_cpp_values(tmp_path):
     """
     output = tmp_path / "out"
     Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
-    header = (output / "demo.h").read_text(encoding="utf-8")
-    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "demo.h")
+    cpp = read_header(output / "demo.hpp")
 
     assert "#define DEMO_LOW INT64_MIN\n" in header
     assert "#define DEMO_HIGH UINT64_C(18446744073709551615)\n" in header and "#define DEMO_COUNT INT16_C(-3)\n" in header and "#define DEMO_ENABLED UINT8_C(0)\n" in header
@@ -1258,8 +1260,8 @@ def test_interface_inheritance_orders_bases_and_advertises_views(tmp_path):
 
     output = tmp_path / "out"
     Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
-    header = (output / "demo.h").read_text(encoding="utf-8")
-    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "demo.h")
+    cpp = read_header(output / "demo.hpp")
     assert "{ demo_named_contract(), table ? &table->base.base.header : NULL }," in header and "destroy, 0u, NULL," in header
     assert "class Dog : public Animal {" in cpp and "static ::std::shared_ptr<Dog> cast(const ::std::shared_ptr<Named>& value);" in cpp
     assert "if (call.table == &Bridge<demo_dog_table>::table().base.base.header) {" in cpp
@@ -1270,7 +1272,7 @@ def test_cpp_async_interfaces_inherit_through_their_providers_and_base_views(tmp
     source = "interface Worker { async run(n: int32): int32; } interface Foreman : Worker { crewSize(): int32; } interface Shift { hours(): int32; } interface NightShift : Shift { async clockIn(): string; }"
     output = tmp_path / "cpp"
     Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
-    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+    cpp = read_header(output / "demo.hpp")
 
     assert "class Provider : public Worker::Provider {" in cpp and "class Provider : public Shift {" in cpp
     assert "virtual ::polyglue::Future<int32_t> run(int32_t n) = 0;" in cpp and "static ::std::shared_ptr<Foreman> wrap(::std::shared_ptr<Provider> provider);" in cpp
@@ -1283,8 +1285,8 @@ def test_cpp_async_interfaces_inherit_through_their_providers_and_base_views(tmp
 def test_async_static_operations_start_on_the_statics_provider_in_the_process_runtime(tmp_path):
     compiler = Compiler.from_file(project(tmp_path / "input", "interface Weather +cpp { static async forecast(days: int32): string; }"))
     compiler.generate("cpp", tmp_path / "cpp")
-    header = (tmp_path / "cpp" / "demo.h").read_text(encoding="utf-8")
-    cpp = (tmp_path / "cpp" / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "cpp" / "demo.h")
+    cpp = read_header(tmp_path / "cpp" / "demo.hpp")
     statics = (tmp_path / "cpp" / "demo.cpp").read_text(encoding="utf-8")
 
     assert "static inline polyglue_status demo_weather_forecast(int32_t days, polyglue_token *operation) {" in header
@@ -1329,8 +1331,8 @@ def test_generic_records_lower_concrete_instances_and_aliases(tmp_path):
 
     output = tmp_path / "out"
     Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
-    header = (output / "demo.h").read_text(encoding="utf-8")
-    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "demo.h")
+    cpp = read_header(output / "demo.hpp")
     assert "typedef demo_page_user demo_user_page;" in header and "demo_hidden" not in header
     assert "template <typename A, typename B>\nstruct Pair;" in cpp and "template <>\nstruct Page<::demo::User> {" in cpp and "using UserPage = Page<::demo::User>;" in cpp and "    explicit Page(" in cpp
 
@@ -1374,13 +1376,13 @@ def test_a_module_specializes_a_generic_record_of_another_module_in_its_namespac
     (root / "consumer" / "module.yaml").write_text("module: {name: consumer}\nsources: [main.idl]\ndependencies: {base: {path: ../base/module.yaml}}\ntargets: {cpp: {namespace: app::consumer}}\n", encoding="utf-8")
     Compiler.from_file(root / "base" / "module.yaml").generate("cpp", tmp_path / "base")
     Compiler.from_file(root / "consumer" / "module.yaml").generate("cpp", tmp_path / "consumer")
-    base = (tmp_path / "base/include/app/base/base.hpp").read_text(encoding="utf-8")
-    consumer = (tmp_path / "consumer/consumer.hpp").read_text(encoding="utf-8")
+    base = read_header(tmp_path / "base/include/app/base/base.hpp")
+    consumer = read_header(tmp_path / "consumer/consumer.hpp")
 
     # The defining module declares its template although it owns no instance, and the consumer specializes it in the template's own namespace.
     assert "template <typename T>\nstruct Box;" in base
     assert "#include <app/base/base.hpp>" in consumer and "}  // namespace app::consumer\n\nnamespace app::base {\n\ntemplate <>\nstruct Box<::app::consumer::User> {\n    ::app::consumer::User item;" in consumer
-    assert "using UserBox = ::app::base::Box<::app::consumer::User>;" in consumer and "typedef consumer_box_user consumer_user_box;" in (tmp_path / "consumer/consumer.h").read_text(encoding="utf-8")
+    assert "using UserBox = ::app::base::Box<::app::consumer::User>;" in consumer and "typedef consumer_box_user consumer_user_box;" in read_header(tmp_path / "consumer/consumer.h")
 
 
 def test_a_c_name_replaces_a_keyword_on_the_c_target(tmp_path):
@@ -1441,7 +1443,7 @@ def test_an_inherited_overload_gets_its_own_c_name_and_keeps_the_base_in_scope(t
     compiler.generate("cpp", output)
     plan = compiler.validate("cpp")
     dog = next(interface for interface in plan.interfaces if interface.cpp_name == "Dog")
-    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+    cpp = read_header(output / "demo.hpp")
 
     assert [operation.function for operation in (*dog.operations, *dog.ancestors[0].operations)] == ["demo_dog_name_bool", "demo_animal_name"]
     assert "    using Animal::name;\n" in cpp and "        using Lantern::Provider::light;\n" in cpp and dog.ancestors[0].inherited_overloads == ()
@@ -1470,8 +1472,8 @@ def test_cancellation_tokens_are_checked_retained_and_observed(tmp_path):
     compiler = Compiler.from_file(project(tmp_path / "input", source))
     plan = compiler.validate("cpp")
     compiler.generate("cpp", output)
-    header = (output / "demo.h").read_text(encoding="utf-8")
-    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "demo.h")
+    cpp = read_header(output / "demo.hpp")
 
     assert plan.uses_cancellation and [argument.type.cpp_name for argument in plan.interfaces[0].operations[1].arguments] == ["int32_t", "::polyglue::CancellationToken"]
     assert "#include <polyglue/cancellation.h>" in header and "    if (requested1) {\n        return POLYGLUE_CANCELLED;" in header
@@ -1516,7 +1518,7 @@ def test_data_refs_cross_optionals_results_lists_and_async_operations(tmp_path):
     compiler = Compiler.from_file(project(tmp_path / "input", source))
     plan = compiler.validate("cpp")
     compiler.generate("cpp", output)
-    header = (output / "demo.h").read_text(encoding="utf-8")
+    header = read_header(output / "demo.h")
     archive = next(interface for interface in plan.interfaces if interface.cpp_name == "Archive")
 
     assert [operation.result.c_name for operation in archive.operations] == ["demo_optional_data_ref", "demo_result_8_data_ref_failure", "demo_list_data_ref"]
@@ -1571,8 +1573,8 @@ def test_async_operations_retain_direct_interface_references(tmp_path):
     output = tmp_path / "out"
     compiler = Compiler.from_file(project(tmp_path / "input", source))
     compiler.generate("cpp", output)
-    header = (output / "demo.h").read_text(encoding="utf-8")
-    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "demo.h")
+    cpp = read_header(output / "demo.hpp")
 
     assert "polyglue_provider_retain(arg1, &retained1)" in header and "polyglue_provider_clear(&arguments->arg1);" in header
     assert "demo_broker_hire_result_destroy" in header and "status = polyglue_provider_retain(result, &retained);" in header
@@ -1601,7 +1603,7 @@ def test_values_hold_callbacks_that_their_reader_retains_in_c_and_cpp(tmp_path):
     source = "callback Step(index: int32): int32; record Job { step: Step; later: optional<Step>; } interface Maker { run(job: Job): int32; steps(count: int32): list<Step>; }"
     output = tmp_path / "generated"
     Compiler.from_file(project(tmp_path, source)).generate("cpp", output)
-    header = next(output.glob("*.hpp")).read_text(encoding="utf-8")
+    header = read_header(output / "demo.hpp")
 
     # A record names the callback it holds, so the alias comes first, and a value read from native code retains its callbacks.
     assert header.index("using Step = ::std::function<int32_t(int32_t)>;") < header.index("struct Job {")
@@ -1649,7 +1651,7 @@ def test_a_javascript_implementation_takes_no_one_shot_callback_in_an_async_oper
 def test_an_async_start_leases_a_one_shot_callback_until_execution_ends(tmp_path):
     output = tmp_path / "out"
     Compiler.from_file(project(tmp_path / "input", 'callback Step(): void; interface Maker { async name(@ownership("one-shot") step: Step): void; }')).generate("c", output)
-    header = (output / "demo.h").read_text(encoding="utf-8")
+    header = read_header(output / "demo.h")
 
     # The provider receives a one-shot lease of the retained owner, so a second call fails, and execution end revokes it before releasing the owner.
     assert "polyglue_provider_lease(retained1, POLYGLUE_LEASE_ONE_SHOT, &lease1)" in header
@@ -1661,7 +1663,7 @@ def test_async_values_hold_the_interface_references_inside_them_in_c_and_cpp(tmp
     source = "interface Agent { name(): int32; } record Team { lead: Agent; } interface Crew { async gather(agents: list<Agent>, team: Team): optional<Agent>; }"
     output = tmp_path / "out"
     Compiler.from_file(project(tmp_path / "input", source)).generate("c", output)
-    header = (output / "demo.h").read_text(encoding="utf-8")
+    header = read_header(output / "demo.h")
 
     # The start retains each captured reference in place and the destroy releases them, and a failed hold also releases the earlier arguments.
     assert "const polyglue_status holdStatus2 = polyglue_private_hold_demo_team(&arguments->arg2, &held2);" in header
@@ -1676,8 +1678,8 @@ def test_async_streams_move_sources_and_retain_reference_items(tmp_path):
     compiler = Compiler.from_file(project(tmp_path / "input", source))
     plan = compiler.validate("cpp")
     compiler.generate("cpp", output)
-    header = (output / "demo.h").read_text(encoding="utf-8")
-    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "demo.h")
+    cpp = read_header(output / "demo.hpp")
 
     assert plan.uses_buffers and "demo_ticker_quotes_result_destroy" in header and "*(polyglue_token *)(uintptr_t)delivery.data = moved;" in header
     assert "polyglue_data_retain(value, &*data)" in header and "polyglue_provider_retain(value, &*data)" in header
@@ -1688,8 +1690,8 @@ def test_service_keys_use_the_logical_interface_identity(tmp_path):
     source = '@cpp.name("Sensor") @c.name("probe") interface Device { name(): int32; } interface Loader { async load(): int32; }'
     output = tmp_path / "out"
     Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", output)
-    header = (output / "demo.h").read_text(encoding="utf-8")
-    cpp = (output / "demo.hpp").read_text(encoding="utf-8")
+    header = read_header(output / "demo.h")
+    cpp = read_header(output / "demo.hpp")
 
     assert 'identity[] = "demo.Device";' in header and 'identity[] = "demo.Loader";' in header
     assert "struct ServiceTraits<::demo::Sensor>" in cpp and "using Implementation = ::demo::Loader::Provider;" in cpp
@@ -1700,7 +1702,7 @@ def test_service_keys_use_the_logical_interface_identity(tmp_path):
 def test_only_records_without_capabilities_get_cpp_equality(tmp_path):
     source = "interface Painter { paint(): void; } record Point { x: float64; } record Canvas { painter: optional<Painter>; } record Node { children: list<Node>; painter: Painter; } record Frame { data: DataRef; }"
     Compiler.from_file(project(tmp_path / "input", source)).generate("cpp", tmp_path / "cpp")
-    cpp = (tmp_path / "cpp" / "demo.hpp").read_text(encoding="utf-8")
+    cpp = read_header(tmp_path / "cpp" / "demo.hpp")
 
     assert "#include <polyglue/value-equality.hpp>" in cpp
     assert "friend bool operator==(const Point& left, const Point& right) noexcept {\n        return ::polyglue::ValueEquality::same(left.x, right.x);" in cpp

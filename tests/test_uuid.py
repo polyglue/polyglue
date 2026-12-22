@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from native_headers import read_header
+
 from polyglue.compiler import Compiler
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/native-uuid/module.yaml"
@@ -11,14 +13,10 @@ def generate(tmp_path: Path, target: str) -> Path:
     return bundle
 
 
-def read(path: Path) -> str:
-    return path.read_text(encoding="utf-8")
-
-
 def test_c_and_cpp_carry_a_uuid_as_sixteen_network_order_bytes(tmp_path):
     bundle = generate(tmp_path, "cpp")
-    header = read(bundle / "ledger.h")
-    cpp = read(bundle / "ledger.hpp")
+    header = read_header(bundle / "ledger.h")
+    cpp = read_header(bundle / "ledger.hpp")
 
     assert "#include <polyglue/uuid.h>" in header
     assert "    polyglue_status (POLYGLUE_CALL *echo)(void *cookie, polyglue_uuid id, polyglue_uuid *result, polyglue_error_details **details);" in header
@@ -33,12 +31,12 @@ def test_managed_bridges_carry_a_uuid_as_two_words(tmp_path):
     kotlin = generate(tmp_path, "kotlin")
     dart = generate(tmp_path, "dart")
     wasm = generate(tmp_path, "wasm")
-    kotlin_sources = "".join(read(path) for path in sorted((kotlin / "kotlin").rglob("*.kt")))
-    dart_sources = "".join(read(path) for path in sorted((dart / "dart/lib").rglob("*.dart")))
-    js = read(wasm / "ledger.mjs")
-    types = read(wasm / "ledger.d.mts")
+    kotlin_sources = "".join(read_header(path) for path in sorted((kotlin / "kotlin").rglob("*.kt")))
+    dart_sources = "".join(read_header(path) for path in sorted((dart / "dart/lib").rglob("*.dart")))
+    js = read_header(wasm / "ledger.mjs")
+    types = read_header(wasm / "ledger.d.mts")
 
-    for glue in (read(kotlin / "ledger-kotlin.cpp"), read(dart / "ledger-dart.cpp"), read(wasm / "ledger-wasm.cpp")):
+    for glue in (read_header(kotlin / "ledger-kotlin.cpp"), read_header(dart / "ledger-dart.cpp"), read_header(wasm / "ledger-wasm.cpp")):
         assert "#include <polyglue/uuid-abi.hpp>" in glue
         assert "polyglue::detail::UuidAbi::fromWords(" in glue
         assert "polyglue::detail::UuidAbi::high(" in glue and "polyglue::detail::UuidAbi::low(" in glue
@@ -49,16 +47,16 @@ def test_managed_bridges_carry_a_uuid_as_two_words(tmp_path):
     assert "PolyGlueUuid echo(PolyGlueUuid id);" in dart_sources
     assert "PolyGlueUuid.decode(output[0], output[0 + 1])" in dart_sources
     assert "import 'package:polyglue_support/polyglue_uuid.dart';" in dart_sources
-    assert "export 'package:polyglue_support/polyglue_uuid.dart';" in read(dart / "dart/lib/ledger.dart")
+    assert "export 'package:polyglue_support/polyglue_uuid.dart';" in read_header(dart / "dart/lib/ledger.dart")
     assert "decodeUuid, encodeFloat, encodeUuid" in js and ", requireUuid }" in js
     assert "{ const polyglueUuid = encodeUuid(polyglueArg1); input[0] = polyglueUuid[0]; input[0 + 1] = polyglueUuid[1]; }" in js
     assert "echo(id: string): string;" in types
 
 
 def test_apple_targets_map_a_uuid_to_foundation(tmp_path):
-    swift = read(generate(tmp_path, "swift") / "ledger.swift")
+    swift = read_header(generate(tmp_path, "swift") / "ledger.swift")
     objc = generate(tmp_path, "objc")
-    objc_sources = "".join(read(path) for path in sorted((objc / "objc").glob("*")) if path.is_file())
+    objc_sources = "".join(read_header(path) for path in sorted((objc / "objc").glob("*")) if path.is_file())
 
     assert "    func echo(id: Foundation.UUID) throws -> Foundation.UUID\n" in swift
     assert "polyglue_uuid(bytes: " in swift
@@ -74,4 +72,4 @@ def test_a_bundle_without_uuid_imports_no_uuid_helpers(tmp_path):
     bundle = tmp_path / "plain"
     Compiler.from_file(other).generate("wasm", bundle)
 
-    assert "Uuid" not in read(bundle / "arithmetic.mjs")
+    assert "Uuid" not in read_header(bundle / "arithmetic.mjs")

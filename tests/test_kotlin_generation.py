@@ -2,6 +2,7 @@ import json
 
 import pytest
 from generated_files import body
+from native_headers import header_declarations
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -20,7 +21,7 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
     paths = compiler.generate("kotlin", result)
     compiler.generate("c", native)
 
-    assert (result / "demo-tools.h").read_bytes() == (native / "demo-tools.h").read_bytes()
+    assert header_declarations(result / "demo-tools.h") == header_declarations(native / "demo-tools.h")
     kotlin = result / "kotlin/demo_tools"
     assert set(paths) == {"demo-tools.h", "polyglue-abi.json", "demo-tools-kotlin.cpp", "polyglue-integration.cmake", "polyglue-integration.gradle", *(f"kotlin/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry"))}
     assert "val `id`: kotlin.ULong" in (kotlin / "Part.kt").read_text(encoding="utf-8")
@@ -72,7 +73,7 @@ def test_kotlin_generates_closed_nominal_values_and_checks_jni_word_widths(tmp_p
     compiler.generate("kotlin", output)
     compiler.generate("c", tmp_path / "native")
 
-    assert (output / "demo.h").read_bytes() == (tmp_path / "native/demo.h").read_bytes()
+    assert header_declarations(output / "demo.h") == header_declarations(tmp_path / "native/demo.h")
     kotlin = output / "kotlin/demo"
     assert "`DEFAULT`(-2147483648)" in (kotlin / "Mode.kt").read_text(encoding="utf-8")
     assert "public val `HIGH`: Rights = Rights(2147483648u)" in (kotlin / "Rights.kt").read_text(encoding="utf-8")
@@ -105,7 +106,7 @@ def test_kotlin_package_override_keeps_the_logical_module_and_c_contract(tmp_pat
     assert "kotlin/com/example/store_bindings/Request.kt" in paths
     assert body((output / "kotlin/com/example/store_bindings/Store.kt").read_text(encoding="utf-8")).startswith("package `com`.`example`.`store_bindings`\n")
     assert "Java_com_example_store_1bindings_StoreBinding_nativeBind" in (output / "demo-tools-kotlin.cpp").read_text(encoding="utf-8")
-    assert (output / "demo-tools.h").read_bytes() == (tmp_path / "default/demo-tools.h").read_bytes()
+    assert header_declarations(output / "demo-tools.h") == header_declarations(tmp_path / "default/demo-tools.h")
     assert compiler.validate("kotlin").module == ("demo_tools",)
 
 
@@ -148,7 +149,7 @@ def test_kotlin_values_share_the_c_contract_and_snapshot_record_arrays(tmp_path)
     compiler.generate("kotlin", kotlin)
     compiler.generate("c", native)
 
-    assert (kotlin / "data-store.h").read_bytes() == (native / "data-store.h").read_bytes()
+    assert header_declarations(kotlin / "data-store.h") == header_declarations(native / "data-store.h")
     package = kotlin / "kotlin/data_store"
     model = (package / "Binary.kt").read_text(encoding="utf-8")
     binding = (package / "StoreBinding.kt").read_text(encoding="utf-8")
@@ -172,7 +173,7 @@ def test_kotlin_async_bindings_export_suspend_methods_and_share_native_abi(tmp_p
     compiler.generate("kotlin", kotlin)
     compiler.generate("c", native)
 
-    assert (kotlin / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(kotlin / "demo.h") == header_declarations(native / "demo.h")
     source_dir = kotlin / "kotlin/demo"
     interface = (source_dir / "Player.kt").read_text(encoding="utf-8")
     binding = (source_dir / "PlayerBinding.kt").read_text(encoding="utf-8")
@@ -205,7 +206,7 @@ def test_kotlin_business_results_export_typed_branches_in_both_directions(tmp_pa
     compiler.generate("kotlin", kotlin)
     compiler.generate("c", native)
 
-    assert (kotlin / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(kotlin / "demo.h") == header_declarations(native / "demo.h")
     source_dir = kotlin / "kotlin/demo"
     interface = (source_dir / "Service.kt").read_text(encoding="utf-8")
     results = (source_dir / "polyglue-results.kt").read_text(encoding="utf-8")
@@ -230,7 +231,7 @@ def test_kotlin_optionals_preserve_presence_in_records_calls_and_results(tmp_pat
     compiler.generate("kotlin", kotlin)
     compiler.generate("c", native)
 
-    assert (kotlin / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
+    assert header_declarations(kotlin / "demo.h") == header_declarations(native / "demo.h")
     directory = kotlin / "kotlin/demo"
     assert "suspend fun `load`(`id`: kotlin.Int?): Asset?" in (directory / "Store.kt").read_text(encoding="utf-8")
     record = (directory / "Asset.kt").read_text(encoding="utf-8")

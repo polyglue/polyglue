@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.native_type import NativeType
@@ -36,8 +37,8 @@ def compiler(root: Path, source: str = GREETINGS) -> Compiler:
 
 def test_cpp_declares_static_operations_and_keeps_other_languages_call_only(tmp_path):
     files = compiler(tmp_path).generate("cpp", tmp_path / "cpp")
-    header = (tmp_path / "cpp/greetings.h").read_text(encoding="utf-8")
-    bindings = (tmp_path / "cpp/greetings.hpp").read_text(encoding="utf-8")
+    header = read_header(tmp_path / "cpp/greetings.h")
+    bindings = read_header(tmp_path / "cpp/greetings.hpp")
     source = (tmp_path / "cpp/greetings.cpp").read_text(encoding="utf-8")
 
     assert "greetings.cpp" in files
@@ -59,7 +60,7 @@ def test_cpp_proxy_is_the_only_derivation_of_an_interface_cpp_does_not_implement
     config.write_text("module: {name: family}\nsources: [family.idl]\n", encoding="utf-8")
     (tmp_path / "family.idl").write_text(source, encoding="utf-8")
     Compiler.from_file(config).generate("cpp", tmp_path / "cpp")
-    bindings = (tmp_path / "cpp/family.hpp").read_text(encoding="utf-8")
+    bindings = read_header(tmp_path / "cpp/family.hpp")
 
     assert "friend class detail::ParentProxy;" in bindings
     assert "    friend class Child;" in bindings
@@ -444,7 +445,7 @@ def test_pure_static_interfaces_have_no_service_slot_proxy_or_provider(tmp_path,
     config.write_text("module: {name: fix}\nsources: [fix.idl]\ntargets:\n  c: {}\n  cpp: {namespace: app}\n  swift: {}\n  objc: {}\n  kotlin: {package: app.fix}\n  dart: {package: app_fix}\n  wasm: {}\n", encoding="utf-8")
     (tmp_path / "fix.idl").write_text(PURE_STATIC, encoding="utf-8")
     Compiler.from_file(config).generate(target, tmp_path / "out")
-    source = (tmp_path / "out" / path).read_text(encoding="utf-8")
+    source = read_header(tmp_path / "out" / path)
 
     for line in expected:
         assert line in source

@@ -247,6 +247,10 @@ jobs:
           ! nm -D --defined-only build/core-modes-borrowed/libcore-mode-first.so | grep -q ' polyglue_'
           nm -D --defined-only build/core-modes-shared/polyglue-support/libpolyglue-runtime.so | grep -q ' polyglue_bootstrap$'
 
+      - name: Headers on their own
+        run: |
+          uv run --locked python tools/check-headers.py $(ls -d build/generated-* | grep -v generated-repository)
+          uv run --locked python tools/check-headers.py build/generated-repository --dependency build/generated-domain
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "cc=cc --version" --tool "c++=c++ --version"

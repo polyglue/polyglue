@@ -3,6 +3,7 @@ from hashlib import sha256
 from pathlib import Path
 
 import pytest
+from native_headers import read_header
 
 from polyglue.cli import main
 from polyglue.compiler import Compiler
@@ -102,7 +103,7 @@ def test_unchanged_inputs_reuse_the_output_and_any_input_change_renders_again(tm
     compiler.generate("cpp", root)
 
     assert manifest(root)["input_fingerprint"] != customized["input_fingerprint"]
-    assert b"Changed enums" in header.read_bytes() or b"Changed enums" in (root / "demo.h").read_bytes()
+    assert "Changed enums" in read_header(root / "demo.h")
 
 
 def test_a_manifest_without_a_usable_fingerprint_renders_again(tmp_path):

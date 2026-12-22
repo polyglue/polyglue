@@ -45,6 +45,7 @@ def test_the_formatter_runs_on_staged_sources_only(tmp_path):
 
     assert (tmp_path / "out/demo.hpp").read_text(encoding="utf-8").endswith("// formatted tidy\n")
     assert (tmp_path / "out/demo.h").read_text(encoding="utf-8").endswith("// formatted tidy\n")
+    assert (tmp_path / "out/demo/store.hpp").read_text(encoding="utf-8").endswith("// formatted tidy\n")
     assert "formatted" not in (tmp_path / "out/polyglue-abi.json").read_text(encoding="utf-8")
     assert not any("formatted" in path.read_text(encoding="utf-8", errors="ignore") for path in (tmp_path / "out/support").rglob("*") if path.is_file())
 

@@ -285,7 +285,7 @@ def test_c_prefixes_leave_the_support_library_namespace_alone(tmp_path, module, 
     with pytest.raises(SemanticError, match="Invalid targets.c.prefix"):
         Compiler.from_file(root / "module.yaml").validate("c")
 
-    (root / "module.yaml").write_text(f"module: {{name: {module}}}\nsources: [main.idl]\ntargets: {{c: {{prefix: tools}}}}\n", encoding="utf-8")
+    (root / "module.yaml").write_text(f"module: {{name: {module}}}\nsources: [main.idl]\ntargets: {{c: {{prefix: tools, include_prefix: app}}}}\n", encoding="utf-8")
 
     assert Compiler.from_file(root / "module.yaml").validate("c").records[0].type.c_name == "tools_item"
 
