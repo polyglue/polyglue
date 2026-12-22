@@ -23,14 +23,14 @@ def test_dart_enum_and_flags_lists_convert_every_element_through_the_declared_ty
     record = (src / "catalog_selection.dart").read_text(encoding="utf-8")
     adapter = (src / "catalog_catalog_adapter.dart").read_text(encoding="utf-8")
     bridge = (tmp_path / "dart/catalog-dart.cpp").read_text(encoding="utf-8")
-    availabilities = "_polyglueArray.nominalList<Availability>(true, Availability.fromRawValue, (value) => value.rawValue)"
-    grants = "_polyglueArray.nominalList<Sharing>(false, Sharing.fromBits, (value) => value.bits)"
+    availabilities = "polyglueArray.nominalList<Availability>(true, Availability.fromRawValue, (value) => value.rawValue)"
+    grants = "polyglueArray.nominalList<Sharing>(false, Sharing.fromBits, (value) => value.bits)"
 
     assert "import 'catalog_availability.dart';" in record
     assert "import 'catalog_sharing.dart';" in record
     assert f"availabilities = {availabilities}.snapshot(availabilities)" in record
     assert f"values.readArray(offset + 1 + 1, {grants})" in record
-    assert f"inputValues.writeArray(0, {availabilities}, _arg1, PolyGlueStatus.invalidArgument);" in adapter
+    assert f"inputValues.writeArray(0, {availabilities}, polyglueArg1, PolyGlueStatus.invalidArgument);" in adapter
     assert f"outputValues.readArray(0, {grants})" in adapter
     assert "references->array<catalog_availability>(offset + 0, ::polyglue::abi::listI32, view)" in bridge
     assert "inputValues->array<catalog_sharing>(0, ::polyglue::abi::listU32, view)" in bridge

@@ -126,7 +126,7 @@ class KotlinProfile:
             files[f"{directory}/{definition.type.cpp_name}.kt"] = template.render(definition=definition, profile=self).encode("utf-8")
 
         if plan.streams:
-            files[f"{directory}/_polyglue-streams.kt"] = environment.get_template("kotlin/streams.kt.jinja").render(plan=plan, profile=self).encode("utf-8")
+            files[f"{directory}/polyglue-streams.kt"] = environment.get_template("kotlin/streams.kt.jinja").render(plan=plan, profile=self).encode("utf-8")
 
         for alias in plan.aliases if owned else ():
             files[f"{directory}/{alias.cpp_name}.kt"] = environment.get_template("kotlin/alias.kt.jinja").render(alias=alias, profile=self).encode("utf-8")
@@ -137,19 +137,19 @@ class KotlinProfile:
 
         if composites.optionals:
             template = environment.get_template("kotlin/optionals.kt.jinja")
-            files[f"{directory}/_polyglue-optionals.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
+            files[f"{directory}/polyglue-optionals.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
 
         if composites.arrays:
             template = environment.get_template("kotlin/arrays.kt.jinja")
-            files[f"{directory}/_polyglue-arrays.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
+            files[f"{directory}/polyglue-arrays.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
 
         if self.record_lists(composites):
             template = environment.get_template("kotlin/record-lists.kt.jinja")
-            files[f"{directory}/_polyglue-record-lists.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
+            files[f"{directory}/polyglue-record-lists.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
 
         if composites.keyed:
             template = environment.get_template("kotlin/keyed.kt.jinja")
-            files[f"{directory}/_polyglue-keyed.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
+            files[f"{directory}/polyglue-keyed.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
 
         if plan.constants and owned:
             template = environment.get_template("kotlin/constants.kt.jinja")
@@ -157,7 +157,7 @@ class KotlinProfile:
 
         if composites.results:
             template = environment.get_template("kotlin/results.kt.jinja")
-            files[f"{directory}/_polyglue-results.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
+            files[f"{directory}/polyglue-results.kt"] = template.render(plan=composites, profile=self).encode("utf-8")
 
         for interface in plan.interfaces:
             if interface.callback:

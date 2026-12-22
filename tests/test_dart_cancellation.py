@@ -14,7 +14,7 @@ def test_dart_passes_cancellation_tokens_to_native_implementations(tmp_path):
 
     assert "    String checkup(String name, CancellationToken cancellation);" in adapter
     assert "import 'package:polyglue_support/cancellation.dart';" in adapter
-    assert "_arg2.encode(" in adapter
+    assert "polyglueArg2.encode(" in adapter
     assert "export 'package:polyglue_support/cancellation.dart';" in barrel
 
 

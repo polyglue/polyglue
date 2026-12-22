@@ -32,7 +32,7 @@ def test_java_owns_the_models_and_kotlin_uses_them(tmp_path):
     compiler.generate("kotlin", tmp_path / "kotlin")
     kotlin = tmp_path / "kotlin/kotlin/app/shop/kotlin"
 
-    assert sorted(path.name for path in kotlin.glob("*.kt") if not path.name.startswith("_")) == ["Cart.kt", "CartBinding.kt", "CartRegistry.kt"]
+    assert sorted(path.name for path in kotlin.glob("*.kt") if not path.name.startswith("polyglue-")) == ["Cart.kt", "CartBinding.kt", "CartRegistry.kt"]
     assert (tmp_path / "java/java/app/shop/Item.java").is_file()
 
     codecs = (tmp_path / "java/java/app/shop/PolyGlueCodecs.java").read_text(encoding="utf-8")
@@ -49,7 +49,7 @@ def test_java_owns_the_models_and_kotlin_uses_them(tmp_path):
     assert "polyglueInput[0] = `size`.rawValue().toUInt().toLong()" in binding
     assert "polyglueInput[1] = `storage`.rawValue().toUInt().toLong()" in binding
 
-    arrays = (kotlin / "_polyglue-arrays.kt").read_text(encoding="utf-8")
+    arrays = (kotlin / "polyglue-arrays.kt").read_text(encoding="utf-8")
     assert "buffer.putInt(item.rawValue())" in arrays
     assert "`app`.`shop`.Size.fromRawValue(buffer.getInt())" in arrays
     assert "`app`.`shop`.Storage.fromBits(buffer.getInt())" in arrays
@@ -68,7 +68,7 @@ def test_kotlin_owns_its_models_when_the_yaml_chooses_it(tmp_path):
 
     assert (kotlin / "Item.kt").is_file()
     assert "polyglueInput[0] = `size`.rawValue.toUInt().toLong()" in (kotlin / "CartBinding.kt").read_text(encoding="utf-8")
-    assert "Storage.fromBits(buffer.getInt().toUInt())" in (kotlin / "_polyglue-arrays.kt").read_text(encoding="utf-8")
+    assert "Storage.fromBits(buffer.getInt().toUInt())" in (kotlin / "polyglue-arrays.kt").read_text(encoding="utf-8")
     assert "\nfinal class PolyGlueCodecs {" in (tmp_path / "java/java/app/shop/PolyGlueCodecs.java").read_text(encoding="utf-8")
 
 

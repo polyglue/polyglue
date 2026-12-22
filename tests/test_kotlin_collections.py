@@ -14,7 +14,7 @@ def test_kotlin_enum_and_flags_lists_validate_every_element(tmp_path):
     source = "enum Mode { Ready = 7, Busy = -3 } flags Access { Read = 1, Write = 2 } record Grants { modes: list<Mode>; access: list<Access>; } interface Service { run(input: list<Mode>, grants: Grants): list<Access>; }"
     output = tmp_path / "bundle"
     module(tmp_path, source).generate("kotlin", output)
-    arrays = (output / "kotlin/demo/_polyglue-arrays.kt").read_text(encoding="utf-8")
+    arrays = (output / "kotlin/demo/polyglue-arrays.kt").read_text(encoding="utf-8")
     shim = (output / "demo-kotlin.cpp").read_text(encoding="utf-8")
 
     assert "internal fun polyglueWrite_demo_list_mode(value: kotlin.collections.List<Mode>, failure: kotlin.Int): kotlin.ByteArray" in arrays
@@ -52,7 +52,7 @@ def test_kotlin_lists_of_records_references_and_optionals_cross_as_packed_bytes(
     output = tmp_path / "bundle"
     module(tmp_path, source).generate("kotlin", output)
     kotlin = output / "kotlin/demo"
-    lists = (kotlin / "_polyglue-record-lists.kt").read_text(encoding="utf-8")
+    lists = (kotlin / "polyglue-record-lists.kt").read_text(encoding="utf-8")
     shim = (output / "demo-kotlin.cpp").read_text(encoding="utf-8")
 
     assert "references[offset + 5] = polyglueWrite_demo_list_point(value.`points`, failure)" in (kotlin / "Shape.kt").read_text(encoding="utf-8")

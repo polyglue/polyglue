@@ -60,8 +60,8 @@ def test_the_native_profile_maps_only_signed_int64_to_int_at_both_extremes(tmp_p
     assert "final int? maybe;" in record
     assert "int count = -9223372036854775807 - 1" in record
     assert "int above = 9007199254740993" in record
-    assert "_polyglueArray.int64NativeArray" in record
-    assert "_polyglueArray.int64NativeList" in record
+    assert "polyglueArray.int64NativeArray" in record
+    assert "polyglueArray.int64NativeList" in record
     assert "BigInt.parse('18446744073709551615')" in record
     assert "const int smallest = -9223372036854775807 - 1;" in constants
     assert "const int largest = 9223372036854775807;" in constants

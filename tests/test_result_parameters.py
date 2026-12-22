@@ -75,7 +75,7 @@ def test_dart_passes_results_inside_records_optionals_and_lists(tmp_path):
     assert "if (value.points.isSuccess) { words[offset + 0] = 0; words[offset + 0 + 1] = checkedInt(value.points.value, 32, true); } else { words[offset + 0] = 1;" in record
     assert "1 => switch (output[0 + 1]) { 0 => Result<int, Denial>.success(decodeInt(output[0 + 1 + 1], 32, true))," in adapter
     assert "switch (input[1]) { 0 => VoidResult<Failure>.success(), 1 => VoidResult<Failure>.failure(readFailure(input, 2, inputValues))," in scorer
-    assert "if (_arg2.isSuccess) { input[1] = 0; } else { input[1] = 1; writeFailure(_arg2.error, input, 2, inputValues, PolyGlueStatus.invalidArgument); }" in adapter
+    assert "if (polyglueArg2.isSuccess) { input[1] = 0; } else { input[1] = 1; writeFailure(polyglueArg2.error, input, 2, inputValues, PolyGlueStatus.invalidArgument); }" in adapter
     assert glue.count("static ::polyglue::Status readRefereeResult5Int32Denial(") == 1
 
 
@@ -85,7 +85,7 @@ def test_kotlin_and_java_pass_results_inside_records_and_lists(tmp_path):
     compiler = Compiler.from_file(config)
     compiler.generate("kotlin", tmp_path / "kotlin")
     compiler.generate("java", tmp_path / "java")
-    results = (tmp_path / "kotlin/kotlin/outcomes/_polyglue-results.kt").read_text(encoding="utf-8")
+    results = (tmp_path / "kotlin/kotlin/outcomes/polyglue-results.kt").read_text(encoding="utf-8")
     glue = (tmp_path / "kotlin/outcomes-kotlin.cpp").read_text(encoding="utf-8")
     codecs = (tmp_path / "java/java/outcomes/PolyGlueCodecs.java").read_text(encoding="utf-8")
 

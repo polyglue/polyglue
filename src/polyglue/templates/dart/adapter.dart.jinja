@@ -16,7 +16,7 @@
 {% set start %}
 {{ invoke }}'polyglue_dart_start_{{ operation.function }}', 'polyglue_dart_take_{{ operation.function }}', {{ profile.layout.field_width(operation.arguments) }}, {{ "true" if profile.layout.field_byte_slots(operation.arguments) else "false" }}, (input, inputValues) {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-    {{ profile.encode(arg.type, "_arg" ~ loop.index, "input", offset, "inputValues", "PolyGlueStatus.invalidArgument") }}
+    {{ profile.encode(arg.type, "polyglueArg" ~ loop.index, "input", offset, "inputValues", "PolyGlueStatus.invalidArgument") }}
 {% endfor %}
 }, (output, outputValues) {% if operation.result.c_name == "void" %}{}{% elif operation.result.result_arguments %}=> {{ decode_result(operation.result, profile) }}{% elif operation.result.stream_element %}=> {{ profile.read_stream(operation.result, "output", bridge) }}{% else %}=> {{ profile.decode(operation.result, "output", 0, "outputValues") }}{% endif %})
 {%- endset %}
@@ -94,10 +94,10 @@ import 'package:polyglue_support/polyglue_exchange.dart';
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if profile.uses_arrays(types) %}
-import 'package:polyglue_support/scalar_arrays.dart' as _polyglueArray;
+import 'package:polyglue_support/scalar_arrays.dart' as polyglueArray;
 {% endif %}
 {% if profile.uses_value_lists(types) %}
-import 'package:polyglue_support/value_lists.dart' as _polyglueList;
+import 'package:polyglue_support/value_lists.dart' as polyglueList;
 {% endif %}
 {% if profile.needs_scalar_codec(types) %}
 import 'package:polyglue_support/scalar_values.dart';
@@ -212,7 +212,7 @@ DartStart start{{ interface.cpp_name }}({{ interface.cpp_name }} provider) {
 {% endif %}
 {% for operation in interface.statics %}
 
-{% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ profile.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}){% if operation.async_contract and profile.exchanges(operation) %} async{% endif %} {
+{% if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ profile.static_function(interface, operation) }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}){% if operation.async_contract and profile.exchanges(operation) %} async{% endif %} {
     final bridge = polyglueModuleBridge;
 {% if operation.async_contract %}
 {{ async_call(operation, "bridge", "bridge.invokeStaticAsync(") | trim | indent(4, first=true) }}
@@ -405,7 +405,7 @@ final class {{ proxy }} {{ ("with " ~ interface.cpp_name ~ " implements NativeRe
 
 {% for operation in operations %}
     @override
-    {%+ if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}){% if operation.async_contract and profile.exchanges(operation) %} async{% endif %} {
+    {%+ if operation.async_contract %}Future<{{ profile.type(operation.result) }}>{% else %}{{ profile.type(operation.result) }}{% endif %} {{ operation.cpp_name }}({% for arg in operation.arguments %}{{ profile.type(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}){% if operation.async_contract and profile.exchanges(operation) %} async{% endif %} {
 {% if operation.async_contract %}
 {{ async_call(operation, "_bridge", "_bridge.invokeAsync(_owner, ") | trim | indent(8, first=true) }}
 {% else %}

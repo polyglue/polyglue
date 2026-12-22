@@ -53,7 +53,7 @@ def test_kotlin_collects_streams_as_flows(tmp_path):
     output = tmp_path / "out"
     module(tmp_path, source).generate("kotlin", output)
     directory = output / "kotlin/app/zoo"
-    streams = (directory / "_polyglue-streams.kt").read_text(encoding="utf-8")
+    streams = (directory / "polyglue-streams.kt").read_text(encoding="utf-8")
     glue = (output / "zoo-kotlin.cpp").read_text(encoding="utf-8")
 
     assert "fun `walks`(`count`: kotlin.Int): kotlinx.coroutines.flow.Flow<Visit>" in (directory / "Shelter.kt").read_text(encoding="utf-8")
@@ -70,7 +70,7 @@ def test_kotlin_streams_carry_interface_references(tmp_path):
     source = "interface Probe { name(): string; } interface Sensor +cpp { static create(): Sensor; probes(): Stream<Probe>; } interface Feed +kotlin { probes(): Stream<Probe>; }"
     output = tmp_path / "out"
     module(tmp_path, source).generate("kotlin", output)
-    streams = (output / "kotlin/app/zoo/_polyglue-streams.kt").read_text(encoding="utf-8")
+    streams = (output / "kotlin/app/zoo/polyglue-streams.kt").read_text(encoding="utf-8")
     glue = (output / "zoo-kotlin.cpp").read_text(encoding="utf-8")
 
     assert "ProbeBinding.read(words, 0, polyglue.support.PolyGlueExchange.caller())" in streams
@@ -84,7 +84,7 @@ def test_kotlin_implementations_produce_streams_from_flows(tmp_path):
     output = tmp_path / "out"
     module(tmp_path, source).generate("kotlin", output)
     directory = output / "kotlin/app/zoo"
-    streams = (directory / "_polyglue-streams.kt").read_text(encoding="utf-8")
+    streams = (directory / "polyglue-streams.kt").read_text(encoding="utf-8")
     glue = (output / "zoo-kotlin.cpp").read_text(encoding="utf-8")
 
     assert "polyglue.support.kotlin.StreamProducer.produce(value, PolyGlueStreams::offer0).copyInto(output, 0)" in (directory / "WalkerBinding.kt").read_text(encoding="utf-8")

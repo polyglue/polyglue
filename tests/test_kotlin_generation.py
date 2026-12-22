@@ -208,7 +208,7 @@ def test_kotlin_business_results_export_typed_branches_in_both_directions(tmp_pa
     assert (kotlin / "demo.h").read_bytes() == (native / "demo.h").read_bytes()
     source_dir = kotlin / "kotlin/demo"
     interface = (source_dir / "Service.kt").read_text(encoding="utf-8")
-    results = (source_dir / "_polyglue-results.kt").read_text(encoding="utf-8")
+    results = (source_dir / "polyglue-results.kt").read_text(encoding="utf-8")
     bridge = (kotlin / "demo-kotlin.cpp").read_text(encoding="utf-8")
     assert "PolyGlueResult<Item, Rejection>" in interface
     assert "PolyGlueResult<kotlin.Unit, kotlin.String>" in interface
@@ -236,11 +236,11 @@ def test_kotlin_optionals_preserve_presence_in_records_calls_and_results(tmp_pat
     record = (directory / "Asset.kt").read_text(encoding="utf-8")
     assert "`file`: kotlin.ByteArray? = null" in record
     assert "get() = polyglueBytes1?.copyOf()" in record
-    optional = (directory / "_polyglue-optionals.kt").read_text(encoding="utf-8")
+    optional = (directory / "polyglue-optionals.kt").read_text(encoding="utf-8")
     assert "0L -> null" in optional
     assert "1L -> polyglue.support.kotlin.decodeBytes(bytes?.get(offset + 1))" in optional
     assert "else -> throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)" in optional
-    results = (directory / "_polyglue-results.kt").read_text(encoding="utf-8")
+    results = (directory / "polyglue-results.kt").read_text(encoding="utf-8")
     assert "polyglueWrite_demo_optional_int32(value.value, words, offset + 1)" in results
     bridge = (kotlin / "demo-kotlin.cpp").read_text(encoding="utf-8")
     assert "value = demo_optional_bytes_none();" in bridge

@@ -122,7 +122,36 @@ DART_KEYWORDS = {
     "with",
     "yield",
 }
-RESERVED_MEMBERS = {"assert", "async", "await", "covariant", "dynamic", "external", "factory", "get", "hashCode", "in", "is", "late", "nativeOwner", "noSuchMethod", "null", "operator", "required", "rethrow", "runtimeType", "set", "toString", "with", "yield"}
+RESERVED_MEMBERS = {
+    "assert",
+    "async",
+    "await",
+    "covariant",
+    "dynamic",
+    "external",
+    "factory",
+    "get",
+    "hashCode",
+    "in",
+    "is",
+    "late",
+    "nativeOwner",
+    "noSuchMethod",
+    "null",
+    "operator",
+    "polyglueArray",
+    "polyglueFields",
+    "polyglueList",
+    "polygluePayload",
+    "polyglueValue",
+    "required",
+    "rethrow",
+    "runtimeType",
+    "set",
+    "toString",
+    "with",
+    "yield",
+}
 
 
 class DartProfile:
@@ -658,16 +687,16 @@ class DartProfile:
         if element is not None and element.nominal:
             decode, encode = ("fromBits", "bits") if element.nominal == "flags" else ("fromRawValue", "rawValue")
             signed = "false" if element.nominal == "flags" else "true"
-            return f"_polyglueArray.nominalList<{element.cpp_name}>({signed}, {element.cpp_name}.{decode}, (value) => value.{encode})"
+            return f"polyglueArray.nominalList<{element.cpp_name}>({signed}, {element.cpp_name}.{decode}, (value) => value.{encode})"
 
         suffix = "List" if payload.identity[0] == "list" else "Array"
         native = "Native" if element is not None and self.native_int(element) else ""
-        return f"_polyglueArray.{payload.identity[1]}{native}{suffix}"
+        return f"polyglueArray.{payload.identity[1]}{native}{suffix}"
 
     @staticmethod
     def list_codec(native_type: NativeType) -> str:
         name = "textList" if native_type.value_kind == "POLYGLUE_LIST_UTF8" else "byteList"
-        return f"_polyglueList.{name}"
+        return f"polyglueList.{name}"
 
     def wraps_default(self, field: NativeField) -> bool:
         native_type = field.type.optional_payload or field.type
@@ -778,8 +807,8 @@ class DartProfile:
             return self.encode_result(native_type, value, words, offset, references, invalid, exchange)
 
         if native_type.optional_payload is not None:
-            payload = self.encode(native_type.optional_payload, "_polygluePayload", words, f"{offset} + 1", references, invalid, exchange)
-            return f"if ({value} case final _polygluePayload?) {{ {words}[{offset}] = 1; {payload} }} else {{ {words}[{offset}] = 0; }}"
+            payload = self.encode(native_type.optional_payload, "polygluePayload", words, f"{offset} + 1", references, invalid, exchange)
+            return f"if ({value} case final polygluePayload?) {{ {words}[{offset}] = 1; {payload} }} else {{ {words}[{offset}] = 0; }}"
 
         return self.encode_value(native_type, value, words, offset, references, invalid, exchange) + ";"
 

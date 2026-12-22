@@ -15,11 +15,11 @@ def test_kotlin_sets_and_maps_cross_as_packed_entries_and_reject_repeated_keys(t
     source = "enum Kind { Tool = 1, Part = 2 } record Item { name: string; count: int32; } record Shelf { labels: set<string>; stock: map<string, Item>; } interface Service { kinds(values: set<Kind>): set<Kind>; groups(values: map<string, set<uint64>>): map<string, set<uint64>>; shelf(value: Shelf): optional<set<string>>; }"
     output = tmp_path / "bundle"
     paths = module(tmp_path, source).generate("kotlin", output)
-    keyed = (output / "kotlin/demo/_polyglue-keyed.kt").read_text(encoding="utf-8")
+    keyed = (output / "kotlin/demo/polyglue-keyed.kt").read_text(encoding="utf-8")
     interface = (output / "kotlin/demo/Service.kt").read_text(encoding="utf-8")
     shim = (output / "demo-kotlin.cpp").read_text(encoding="utf-8")
 
-    assert "kotlin/demo/_polyglue-keyed.kt" in paths
+    assert "kotlin/demo/polyglue-keyed.kt" in paths
     assert "fun `groups`(`values`: kotlin.collections.Map<kotlin.String, kotlin.collections.Set<kotlin.ULong>>): kotlin.collections.Map<kotlin.String, kotlin.collections.Set<kotlin.ULong>>" in interface
     assert "fun `kinds`(`values`: kotlin.collections.Set<Kind>): kotlin.collections.Set<Kind>" in interface
     assert "if (!items.add(Kind.fromRawValue(words[0].toInt()))) throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidDescriptor)" in keyed

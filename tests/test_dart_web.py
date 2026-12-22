@@ -148,7 +148,7 @@ def test_web_records_read_defaulted_fields_as_supplied_values(tmp_path):
     Compiler.from_file(project(tmp_path / "module", source)).generate("dart", tmp_path / "dart")
     plan = (tmp_path / "dart/dart/lib/src/web/demo_plan.dart").read_text(encoding="utf-8")
 
-    assert "Plan(days: _polyglueFields.FieldValue([for (final item1 in (bridge.field(value, 'days') as JSArray<JSAny?>).toDart) (item1 as JSNumber).toDartInt]), budget: _polyglueFields.FieldValue(bridge.dartBigInt(bridge.field(value, 'budget'))));" in plan
+    assert "Plan(days: polyglueFields.FieldValue([for (final item1 in (bridge.field(value, 'days') as JSArray<JSAny?>).toDart) (item1 as JSNumber).toDartInt]), budget: polyglueFields.FieldValue(bridge.dartBigInt(bridge.field(value, 'budget'))));" in plan
 
 
 def test_web_interfaces_dart_implements_declare_the_static_operations_cpp_answers(tmp_path):

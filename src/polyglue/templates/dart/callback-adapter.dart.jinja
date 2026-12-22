@@ -32,10 +32,10 @@ import 'package:polyglue_support/polyglue_exchange.dart';
 import 'package:polyglue_support/{{ name }}.dart';
 {% endfor %}
 {% if profile.uses_arrays(types) %}
-import 'package:polyglue_support/scalar_arrays.dart' as _polyglueArray;
+import 'package:polyglue_support/scalar_arrays.dart' as polyglueArray;
 {% endif %}
 {% if profile.uses_value_lists(types) %}
-import 'package:polyglue_support/value_lists.dart' as _polyglueList;
+import 'package:polyglue_support/value_lists.dart' as polyglueList;
 {% endif %}
 {% if profile.needs_scalar_codec(types) %}
 import 'package:polyglue_support/scalar_values.dart';
@@ -97,7 +97,7 @@ void polyglueTransfer{{ interface.cpp_name }}(PolyGlueExchange exchange, {{ inte
 }
 
 {{ interface.cpp_name }} _polyglueCall{{ interface.cpp_name }}(DartBridge bridge, ProviderOwner owner) {
-    return ({% for arg in operation.arguments %}{{ profile.type(arg.type) }} _arg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
+    return ({% for arg in operation.arguments %}{{ profile.type(arg.type) }} polyglueArg{{ loop.index }}{% if not loop.last %}, {% endif %}{% endfor %}) {
 {{ body(operation, "bridge.invoke(owner, 'polyglue_dart_invoke_" ~ operation.function ~ "', ", "bridge") | trim | indent(8, first=true) }}
     };
 }

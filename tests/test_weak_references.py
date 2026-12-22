@@ -170,7 +170,7 @@ def test_dart_weak_references_cross_through_the_exchange_on_native_and_web(tmp_p
     watch = (tmp_path / "out/dart/lib/src/web/hub_watch.dart").read_text(encoding="utf-8")
 
     assert "static PolyGlueWeakRef<Listener> weaken(Listener value) => polyglueWeakenListener(value);" in adapter
-    assert "PolyGlueWeakRef.receive(polyglueExchange, output, 0, (bridge, owner) => polyglueReadListener(PolyGlueExchange.caller(bridge), owner, 0))" in hub and "_arg1.send(polyglueExchange, input, 0);" in hub
+    assert "PolyGlueWeakRef.receive(polyglueExchange, output, 0, (bridge, owner) => polyglueReadListener(PolyGlueExchange.caller(bridge), owner, 0))" in hub and "polyglueArg1.send(polyglueExchange, input, 0);" in hub
     assert "final weak = bridge.call(bridge.token('Listener'), 'weaken', [reference.webObject]) as JSObject;" in web
     assert "PolyGlueWeakRef.wrap(bridge, " in watch and ".jsWeak" in watch
 

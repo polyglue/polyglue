@@ -39,9 +39,9 @@ def test_dart_overloads_need_a_distinct_dart_name_on_each_operation(tmp_path):
     Compiler.from_file(EXAMPLES / "dart/keyed/module.yaml").generate("dart", tmp_path / "dart")
     adapter = (tmp_path / "dart/dart/lib/src/keyed_pantry_adapter.dart").read_text(encoding="utf-8")
 
-    assert "String findById(int _arg1) {" in adapter
+    assert "String findById(int polyglueArg1) {" in adapter
     assert "'polyglue_dart_invoke_keyed_pantry_find_int32'" in adapter
-    assert "int findByName(String _arg1) {" in adapter
+    assert "int findByName(String polyglueArg1) {" in adapter
     assert "'polyglue_dart_invoke_keyed_pantry_find_string'" in adapter
 
     unnamed = "interface Store { find(id: int32): int32; find(name: string): int32; }"
@@ -64,4 +64,4 @@ def test_dart_releases_names_the_generated_code_never_references(tmp_path):
     Compiler.from_file(project(tmp_path / "names", source)).generate("dart", tmp_path / "names-dart")
     adapter = (tmp_path / "names-dart/dart/lib/src/demo_store_adapter.dart").read_text(encoding="utf-8")
 
-    assert "PolyGlueToken echo(Never _arg1) {" in adapter
+    assert "PolyGlueToken echo(Never polyglueArg1) {" in adapter

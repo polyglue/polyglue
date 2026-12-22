@@ -22,7 +22,7 @@ def test_dart_lends_buffers_to_native_implementations(tmp_path):
     glue = (bundle / "darkroom-dart.cpp").read_text(encoding="utf-8")
 
     assert "    int checksum(PolyGlueData photo);" in adapter and "    void invert(PolyGlueData photo);" in adapter
-    assert "_arg1.encode(input, 0);" in adapter and "PolyGlueData.receive(polyglueExchange, output, 0)" in adapter
+    assert "polyglueArg1.encode(input, 0);" in adapter and "PolyGlueData.receive(polyglueExchange, output, 0)" in adapter
     assert "export 'package:polyglue_support/polyglue_data.dart';" in barrel
     assert "#include <polyglue/data-lease.hpp>" in glue and "::polyglue::abi::Token argument1{};" in glue
     assert "polyglue::detail::DataLease::read(argument1, [&](::polyglue::abi::BytesView view1) noexcept {" in glue

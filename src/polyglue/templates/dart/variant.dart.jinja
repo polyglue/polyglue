@@ -38,10 +38,10 @@ import 'package:polyglue_support/{{ name }}.dart';
 import 'package:polyglue_support/scalar_values.dart';
 {% endif %}
 {% if profile.uses_arrays(types) %}
-import 'package:polyglue_support/scalar_arrays.dart' as _polyglueArray;
+import 'package:polyglue_support/scalar_arrays.dart' as polyglueArray;
 {% endif %}
 {% if profile.uses_value_lists(types) %}
-import 'package:polyglue_support/value_lists.dart' as _polyglueList;
+import 'package:polyglue_support/value_lists.dart' as polyglueList;
 {% endif %}
 {% if types %}
 import 'package:polyglue_support/result_value.dart';

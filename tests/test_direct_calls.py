@@ -330,7 +330,7 @@ interface Hub +cpp {
         (
             "dart",
             "dart/lib/src/greetings_hub_adapter.dart",
-            ("writeDelivery(_arg1, input, 0, inputValues, PolyGlueStatus.invalidArgument, polyglueExchange);", "polyglueWriteListener(polyglueExchange, _polygluePayload, input, 5 + 1);", "1 => polyglueReadWatch(polyglueExchange, output, 0 + 1)", "import 'greetings_watch_adapter.dart';"),
+            ("writeDelivery(polyglueArg1, input, 0, inputValues, PolyGlueStatus.invalidArgument, polyglueExchange);", "polyglueWriteListener(polyglueExchange, polygluePayload, input, 5 + 1);", "1 => polyglueReadWatch(polyglueExchange, output, 0 + 1)", "import 'greetings_watch_adapter.dart';"),
             (),
         ),
         ("dart", "dart/lib/src/greetings_echo_adapter.dart", ("final polyglueExchange = PolyGlueExchange.implementation(polyglueModuleBridge);", "writeSubscription(value, output, 0, outputValues, PolyGlueStatus.invalidDescriptor, polyglueExchange);"), ()),
@@ -384,7 +384,7 @@ def test_dart_async_calls_keep_lent_references_until_the_operation_completes(tmp
     station = (tmp_path / "out/dart/lib/src/greetings_station_adapter.dart").read_text(encoding="utf-8")
     glue = (tmp_path / "out/greetings-dart.cpp").read_text(encoding="utf-8")
 
-    assert "Future<Watch> tune(Listener _arg1) async {" in station
+    assert "Future<Watch> tune(Listener polyglueArg1) async {" in station
     assert "return await _bridge.invokeAsync(" in station
     assert "polyglueExchange.close();" in station
     assert "const auto kept = static_cast<::polyglue::Status>(polyglue_provider_retain(value, &retained));" in glue

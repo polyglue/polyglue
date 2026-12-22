@@ -49,8 +49,8 @@ def test_dart_calls_static_operations_and_implements_only_its_marked_interfaces(
     assert "static Greeter create(String prefix) => polyglueStaticGreeterCreate(prefix);" in greeter_adapter
     assert "bridge.invokeStatic('polyglue_dart_invoke_greetings_greeter_create', 1, true, 4, false" in greeter_adapter
     assert "polyglueReadGreeter(polyglueExchange, output, 0)" in greeter_adapter
-    assert "polyglueWriteListener(polyglueExchange, _arg1, input, 0);" in greeter_adapter
-    assert "polyglueWriteGreeter(polyglueExchange, _arg1, input, 0);" in greeter_adapter
+    assert "polyglueWriteListener(polyglueExchange, polyglueArg1, input, 0);" in greeter_adapter
+    assert "polyglueWriteGreeter(polyglueExchange, polyglueArg1, input, 0);" in greeter_adapter
     assert "final class _GreeterProxy extends Greeter implements NativeReference {" in greeter_adapter
     assert "void release() => _owner.release();" in greeter_adapter
     assert "DartDispatch dispatchGreeter" not in greeter_adapter

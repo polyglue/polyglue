@@ -294,7 +294,7 @@ interface Store { load(input: Settings): Settings; }
 
     dart = (tmp_path / "dart/dart/lib/src/demo_settings.dart").read_text(encoding="utf-8")
     assert r'String? label = "\u0000\ud83d\udca1\"\$"' in dart
-    assert "FieldValue<BigInt> maximum = _polyglueFields.omittedFieldValue" in dart
+    assert "FieldValue<BigInt> maximum = polyglueFields.omittedFieldValue" in dart
     assert "BigInt.parse('18446744073709551615')" in dart
     assert "double negativeZero = -0.0" in dart
     assert "this.mode = Mode.Ready" in dart
@@ -363,7 +363,7 @@ interface Store {
     assert "kotlin.intArrayOf()" in model
     assert "kotlin.ULongArray? = null" in model
     assert "get() = polyglueBytes3?.copyOf()" in model
-    codecs = (kotlin / "_polyglue-arrays.kt").read_text(encoding="utf-8")
+    codecs = (kotlin / "polyglue-arrays.kt").read_text(encoding="utf-8")
     assert "buffer.asShortBuffer().put(value.asShortArray())" in codecs
     assert "return result.asULongArray()" in codecs
     assert "return kotlin.BooleanArray(buffer.remaining())" in codecs
@@ -379,7 +379,7 @@ interface Store {
     assert "List<bool>.of([true, false])" in model
     assert "List<BigInt>.of([BigInt.parse('18446744073709551615')])" in model
     assert "sameResultValue(samples, other.samples)" in model
-    assert "_polyglueArray.uint64Array.snapshot(_polyglueValue)" in model
+    assert "polyglueArray.uint64Array.snapshot(polyglueValue)" in model
     interface = (dart / "demo_store.dart").read_text(encoding="utf-8")
     assert "Result<List<BigInt>, Float64List?> read(Value value);" in interface
     assert "Future<Uint16List> convert(Float64List input);" in interface
@@ -510,7 +510,7 @@ def test_kotlin_lists_use_collection_types_and_jni_byte_transport(tmp_path):
     api = (package / "ListStore.kt").read_text(encoding="utf-8")
     assert "`readings`: kotlin.collections.List<kotlin.Double>" in api
     assert "`input`: kotlin.collections.List<kotlin.String>" in api
-    codecs = (package / "_polyglue-arrays.kt").read_text(encoding="utf-8")
+    codecs = (package / "polyglue-arrays.kt").read_text(encoding="utf-8")
     assert "buffer.putLong(item.toLong())" in codecs
     assert "buffer.getLong().toULong()" in codecs
     bridge = (output / "arrays-kotlin.cpp").read_text(encoding="utf-8")
@@ -561,8 +561,8 @@ def test_dart_lists_use_native_types_in_records_calls_and_results(tmp_path):
     model = (sources / "arrays_list_recording.dart").read_text(encoding="utf-8")
     assert 'static final List<String> _polyglueDefaultNames = ["first", "", "first"];' in model
     assert "final List<Uint8List>? blobs;" in model
-    assert "_polyglueArray.uint64List.snapshot(_polyglueValue)" in model
-    assert "_polyglueList.byteList.snapshot(blobs)" in model
+    assert "polyglueArray.uint64List.snapshot(polyglueValue)" in model
+    assert "polyglueList.byteList.snapshot(blobs)" in model
     api = (sources / "arrays_list_store.dart").read_text(encoding="utf-8")
     assert "List<int> numbers(List<int> input);" in api
     assert "Future<Result<ListRecording, List<Uint8List>>> transfer(String label, ListRecording? input);" in api

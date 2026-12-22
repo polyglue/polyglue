@@ -23,7 +23,7 @@ def test_kotlin_refers_to_dependency_declarations_through_their_own_package_and_
     output = tmp_path / "first/out"
     portion = (output / "kotlin/app/kitchen/Portion.kt").read_text(encoding="utf-8")
     binding = (output / "kotlin/app/kitchen/KitchenBinding.kt").read_text(encoding="utf-8")
-    lists = (output / "kotlin/app/kitchen/_polyglue-record-lists.kt").read_text(encoding="utf-8")
+    lists = (output / "kotlin/app/kitchen/polyglue-record-lists.kt").read_text(encoding="utf-8")
     glue = (output / "kitchen-kotlin.cpp").read_text(encoding="utf-8")
     header = (output / "kitchen.h").read_text(encoding="utf-8")
 
