@@ -2,28 +2,37 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (20 tasks) | DOING (10 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (199 tasks, 30 days) |
+| TODO (20 tasks) | DOING (0 tasks) | BLOCKED (0 tasks) | REVIEW (2 tasks) | TESTING (0 tasks) | DONE (208 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 |
-| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 |
-| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-561 · Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE](#kb-561)**<br>🟠 high · `fix` · 5/10 |
-| **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-560 · Use the IDL parameter names in C and Swift signatures](#kb-560)**<br>🟠 high · `fix` · 5/10 |
-| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-485 · Record Android emulator and iOS simulator smoke tests](#kb-485)**<br>🟡 medium · `test` · 4/10 |
-| **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 |
-| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 |
-| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 |
-| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 |
-| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 |
-| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 |
-| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | — | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | — | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 |
+| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 |
+| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 |
+| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 |
+| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-561 · Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE](#kb-561)**<br>🟠 high · `fix` · 5/10 |
+| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-560 · Use the IDL parameter names in C and Swift signatures](#kb-560)**<br>🟠 high · `fix` · 5/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-485 · Record Android emulator and iOS simulator smoke tests](#kb-485)**<br>🟡 medium · `test` · 4/10 |
+| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 |
+| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 |
+| — | — | — | — | — | **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 |
+| — | — | — | — | — | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 |
+| — | — | — | — | — | **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 |
+| — | — | — | — | — | **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 |
 | — | — | — | — | — | **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 |
 | — | — | — | — | — | **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 |
 | — | — | — | — | — | **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 |
@@ -5542,11 +5551,11 @@ Work paused at the owner's request. Waves 1 to 8 ran as parallel background agen
 ### KB-533
 
 - **Title:** Rewrite the documentation with every language, labeled code, emojis, create and shared, and async
-- **Status:** doing
+- **Status:** review
 - **Type:** docs
 - **Priority:** critical
 - **Complexity:** 8
-- **Progress:** `docs/idl-feature-guide.md` and `docs/cross-layer-calls.md` are rewritten with a language legend, a support table, every language's implementation and usage per feature, labeled code blocks, emoji headings, annotations one per line, `create` and thread-safe `shared`, and async through an `HttpClient.fetch` scenario. C, C++, Swift, Objective-C, Kotlin, Java, Python and TypeScript snippets were compiled or run against generated code, and Dart and C# were reviewed against it. 2026-12-20: Every heading under `docs/` now starts with an emoji and uses Title Case, each language guide is titled PolyGlue for its language, and every link to a renamed anchor was updated. The language guides and the other pages still need every-language examples where a feature spans languages. 2026-12-20: The feature guide gained compiled C blocks for cancellation, generic records, custom names, stream implementation and passing an implementation, and a Dart block for receiving its own implementation. The C guide passed no error details in its calls and provider entries, which no longer compiled, and now passes them in every one. The Python notes that async was unavailable were stale and became working coroutine code. Reading a stream in C remains prose with a link to the C guide, because it needs a wait loop on `polyglue_stream_watch`. 2026-12-21: The stream section of the feature guide reads the order updates in C with code instead of a link, through `_take` and `polyglue_stream_watch`, the same pattern `read_readings` runs in `examples/native-streams` under ASan, UBSan and TSan, and the first-use section of the cross-layer page shows the C call.
+- **Progress:** 2026-12-22: Every feature section of `docs/idl-feature-guide.md` and `docs/cross-layer-calls.md` now shows implementation and usage in C, C++, Swift, Objective-C, Kotlin, Java, Dart, JS/TS, Python and C#, the last two IDL-only sections included: deprecation shows each generated declaration and imports show a C++ implementation and a call from every language, with the C and C++ blocks compiled and the C++ one run against fresh generated output. Sections that apply to one language, such as the C basics and early release in garbage-collected languages, keep only those. A scan of README.md and every page under `docs/` finds every code block labeled and every IDL annotation on its own line. Both pages show `create`, the thread-safe `shared` and async through the `HttpClient.fetch` scenario. Dart and C# snippets were reviewed against generated code, not compiled. Waiting for the owner's review.
 
 #### Description
 
@@ -5563,9 +5572,9 @@ The rules are recorded in AGENTS.md so every later change follows them. Every sn
 
 #### Acceptance criteria
 
-- [ ] `docs/idl-feature-guide.md` and `docs/cross-layer-calls.md` show every supported language with implementation and usage for each feature, with labeled code blocks and stacked annotations.
-- [ ] Both pages show `create` and `shared`, and async on interfaces and services with an HTTP request scenario.
-- [ ] Every other page under `docs/` and the README follow the same rules.
+- [x] `docs/idl-feature-guide.md` and `docs/cross-layer-calls.md` show every supported language with implementation and usage for each feature, with labeled code blocks and stacked annotations.
+- [x] Both pages show `create` and `shared`, and async on interfaces and services with an HTTP request scenario.
+- [x] Every other page under `docs/` and the README follow the same rules.
 
 #### Attachments
 
@@ -5829,11 +5838,13 @@ The owner reviewed `docs/idl-feature-guide.md` on 2026-12-01. The separate "Impl
 ### KB-544
 
 - **Title:** Generate every IDL feature for C
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-21: The IDL feature guide reads a stream in C with `_take` and `polyglue_stream_watch`, checked by `read_readings` in `examples/native-streams/readings-c.c` under ASan, UBSan and TSan.
+- **Finished:** 2026-12-22
+- **Progress:** 2026-12-22: Done. Every IDL feature generates for C, the "Which Language Has What" table of the IDL feature guide marks each one available, and every feature section shows the C implementation and usage. Hosted CI on `7844bf7` passed C 50943710274, with every other workflow green on the same revision. The dated notes below record which example proves each feature.
+- **Earlier progress:** 2026-12-21: The IDL feature guide reads a stream in C with `_take` and `polyglue_stream_watch`, checked by `read_readings` in `examples/native-streams/readings-c.c` under ASan, UBSan and TSan.
 - **Progress:** 2026-12-21: C passes `WeakRef` in every position: list elements, map values, `Result` values and stream items, and through async operations directly and inside records and lists, each holder retaining its weak tickets in place and releasing them with itself. `examples/native-weak-references` checks `Doorbell.gather`, `rooms`, `find`, `knock`, `plan`, `visitors` and `shifts` under ASan, UBSan and TSan, with async completions and stream items sent from another thread. The "Not available yet" section of the C guide is now removed.
 - **Progress:** 2026-12-15: C async operations pass `DataRef` values inside records, optionals, lists and variants: the start retains every owner in place until execution ends, and a completed value holds its own until it is taken, checked by `Loader.keep` and `Loader.stack` in `examples/native-data-values`.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists, checked by `Lead.Board` and `Lead.Tiers` in `examples/native-async-references` under ASan and UBSan. Every other target holds them too. A `Result` case crosses too, checked by `Lead.Pick` with an agent and a gap. A `DataRef` case crosses directly, in a list and in a record, checked by `Shelf` in `examples/native-data-values`.
@@ -5849,8 +5860,8 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 #### Acceptance criteria
 
 - [x] The "Not available yet" section of the C guide is empty and removed.
-- [ ] Every feature is proven by the C workflow in hosted CI on its real host platforms.
-- [ ] The IDL feature guide shows the C implementation and usage of every feature.
+- [x] Every feature is proven by the C workflow in hosted CI on its real host platforms.
+- [x] The IDL feature guide shows the C implementation and usage of every feature.
 
 #### Attachments
 
@@ -5859,11 +5870,13 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 ### KB-545
 
 - **Title:** Generate every IDL feature for C++
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-21: C++ passes `WeakRef` in every position: list elements, map values, `Result` values and stream items, and through async operations directly and inside records and lists, each holder retaining its weak tickets in place and releasing them with itself. `examples/native-weak-references` checks `Doorbell.gather`, `rooms`, `find`, `knock`, `plan`, `visitors` and `shifts` under ASan, UBSan and TSan, with async completions and stream items sent from another thread. The "Not available yet" section of the C++ guide is now removed.
+- **Finished:** 2026-12-22
+- **Progress:** 2026-12-22: Done. Every IDL feature generates for C++, the "Which Language Has What" table of the IDL feature guide marks each one available, and every feature section shows the C++ implementation and usage. Hosted CI on `7844bf7` passed CXX 50943710491 and Compilers 50943710338, with every other workflow green on the same revision. The dated notes below record which example proves each feature.
+- **Earlier progress:** 2026-12-21: C++ passes `WeakRef` in every position: list elements, map values, `Result` values and stream items, and through async operations directly and inside records and lists, each holder retaining its weak tickets in place and releasing them with itself. `examples/native-weak-references` checks `Doorbell.gather`, `rooms`, `find`, `knock`, `plan`, `visitors` and `shifts` under ASan, UBSan and TSan, with async completions and stream items sent from another thread. The "Not available yet" section of the C++ guide is now removed.
 - **Progress:** 2026-12-15: C++ async operations pass `DataRef` values inside records, optionals, lists and variants: the start retains every owner in place until execution ends, and a completed value holds its own until it is taken, checked by `Loader.keep` and `Loader.stack` in `examples/native-data-values`.
 - **Progress:** 2026-12-15: Variant cases hold interfaces inside maps and nested lists, checked by `Lead.Board` and `Lead.Tiers` in `examples/native-async-references` under ASan and UBSan. Every other target holds them too. A `Result` case crosses too, checked by `Lead.Pick` with an agent and a gap. A `DataRef` case crosses directly, in a list and in a record, checked by `Shelf` in `examples/native-data-values`.
 - **Progress:** 2026-12-15: C++ async operations pass interface references inside lists, records, optionals, maps, results and variants: the start retains every reference in place until execution ends, and a completed value holds its own until it is taken, checked by `Crew` in `examples/native-async-references` under the sanitizers.
@@ -5878,8 +5891,8 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 #### Acceptance criteria
 
 - [x] The "Not available yet" section of the C++ guide is empty and removed.
-- [ ] Every feature is proven by the C++ workflow in hosted CI on its real host platforms.
-- [ ] The IDL feature guide shows the C++ implementation and usage of every feature.
+- [x] Every feature is proven by the C++ workflow in hosted CI on its real host platforms.
+- [x] The IDL feature guide shows the C++ implementation and usage of every feature.
 
 #### Attachments
 
@@ -5888,11 +5901,13 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 ### KB-546
 
 - **Title:** Generate every IDL feature for Swift
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-21: Swift passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds`, also under ASan. Weak references now cross every position on this target.
+- **Finished:** 2026-12-22
+- **Progress:** 2026-12-22: Done. Every IDL feature generates for Swift, the "Which Language Has What" table of the IDL feature guide marks each one available, and every feature section shows the Swift implementation and usage. Hosted CI on `7844bf7` passed Swift 50943710409 and Apple 50943710291, with every other workflow green on the same revision. The dated notes below record which example proves each feature.
+- **Earlier progress:** 2026-12-21: Swift passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds`, also under ASan. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Swift passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Swift records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Swift passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, checked by `Checker.roster` and `Downloader.occupant` with the `line`, `rooms` and `first` of a Swift uploader in `examples/apple/callbacks`, also under ASan. Weak references in async operations and streams remain.
@@ -5915,8 +5930,8 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 #### Acceptance criteria
 
 - [x] The "Not available yet" section of the Swift guide is empty and removed.
-- [ ] Every feature is proven by the Swift workflow in hosted CI on its real host platforms.
-- [ ] The IDL feature guide shows the Swift implementation and usage of every feature.
+- [x] Every feature is proven by the Swift workflow in hosted CI on its real host platforms.
+- [x] The IDL feature guide shows the Swift implementation and usage of every feature.
 
 #### Progress
 
@@ -5929,11 +5944,13 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 ### KB-547
 
 - **Title:** Generate every IDL feature for Objective-C
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-21: Objective-C passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds`, also under ASan. Weak references now cross every position on this target.
+- **Finished:** 2026-12-22
+- **Progress:** 2026-12-22: Done. Every IDL feature generates for Objective-C, the "Which Language Has What" table of the IDL feature guide marks each one available, and every feature section shows the Objective-C implementation and usage. Hosted CI on `7844bf7` passed Objective-C 50943710463, with every other workflow green on the same revision. The dated notes below record which example proves each feature.
+- **Earlier progress:** 2026-12-21: Objective-C passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds`, also under ASan. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Objective-C passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Objective-C records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Objective-C passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, with result classes named after the interface such as `TimelineHostWeakStringResult`, checked by `Timeline.roster` and `Timeline.occupant` with the `line`, `rooms` and `first` of an Objective-C retoucher in `examples/apple/objc/timeline`, also under ASan. Weak references in async operations and streams remain.
@@ -5957,8 +5974,8 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 #### Acceptance criteria
 
 - [x] The "Not available yet" section of the Objective-C guide is empty and removed.
-- [ ] Every feature is proven by the Objective-C workflow in hosted CI on its real host platforms.
-- [ ] The IDL feature guide shows the Objective-C implementation and usage of every feature.
+- [x] Every feature is proven by the Objective-C workflow in hosted CI on its real host platforms.
+- [x] The IDL feature guide shows the Objective-C implementation and usage of every feature.
 
 #### Attachments
 
@@ -5967,11 +5984,13 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 ### KB-548
 
 - **Title:** Generate every IDL feature for Kotlin
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-21: Kotlin passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on the JVM with CheckJNI. Weak references now cross every position on this target.
+- **Finished:** 2026-12-22
+- **Progress:** 2026-12-22: Done. Every IDL feature generates for Kotlin, the "Which Language Has What" table of the IDL feature guide marks each one available, and every feature section shows the Kotlin implementation and usage. Hosted CI on `7844bf7` passed Kotlin 50943710311, with every other workflow green on the same revision. The dated notes below record which example proves each feature.
+- **Earlier progress:** 2026-12-21: Kotlin passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on the JVM with CheckJNI. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Kotlin passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Kotlin records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Kotlin passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, checked by `Shelter.roster` and `Shelter.occupant` with the `line`, `rooms` and `first` of a Kotlin retoucher in `examples/shelter` on the JVM with CheckJNI. Weak references in async operations and streams remain.
@@ -6001,8 +6020,8 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 #### Acceptance criteria
 
 - [x] The "Not available yet" section of the Kotlin guide is empty and removed.
-- [ ] Every feature is proven by the Kotlin workflow in hosted CI on its real host platforms.
-- [ ] The IDL feature guide shows the Kotlin implementation and usage of every feature.
+- [x] Every feature is proven by the Kotlin workflow in hosted CI on its real host platforms.
+- [x] The IDL feature guide shows the Kotlin implementation and usage of every feature.
 
 #### Progress
 
@@ -6015,11 +6034,13 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 ### KB-549
 
 - **Title:** Generate every IDL feature for Java
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-21: Java passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on the JVM with CheckJNI. Weak references now cross every position on this target.
+- **Finished:** 2026-12-22
+- **Progress:** 2026-12-22: Done. Every IDL feature generates for Java, the "Which Language Has What" table of the IDL feature guide marks each one available, and every feature section shows the Java implementation and usage. Hosted CI on `7844bf7` passed Java 50943710462, with every other workflow green on the same revision. The dated notes below record which example proves each feature.
+- **Earlier progress:** 2026-12-21: Java passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on the JVM with CheckJNI. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Java passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Java records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Java passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, checked by `Darkroom.roster` and `Darkroom.occupant` with the `line`, `rooms` and `first` of a Java retoucher in `examples/java` on the JVM with CheckJNI. Weak references in async operations and streams remain.
@@ -6064,8 +6085,8 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 #### Acceptance criteria
 
 - [x] The "Not available yet" section of the Java guide is empty and removed.
-- [ ] Every feature is proven by the Java workflow in hosted CI on its real host platforms.
-- [ ] The IDL feature guide shows the Java implementation and usage of every feature.
+- [x] Every feature is proven by the Java workflow in hosted CI on its real host platforms.
+- [x] The IDL feature guide shows the Java implementation and usage of every feature.
 
 #### Attachments
 
@@ -6074,11 +6095,13 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 ### KB-550
 
 - **Title:** Generate every IDL feature for Dart and Dart Web
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-21: Dart passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` natively and in Chromium for Dart Web. Weak references now cross every position on this target.
+- **Finished:** 2026-12-22
+- **Progress:** 2026-12-22: Done. Every IDL feature generates for Dart and Dart Web, the "Which Language Has What" table of the IDL feature guide marks each one available, and every feature section shows the Dart and Dart Web implementation and usage. Hosted CI on `7844bf7` passed Dart 50943710394 and Flutter 50943710514, with every other workflow green on the same revision. The dated notes below record which example proves each feature.
+- **Earlier progress:** 2026-12-21: Dart passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` natively and in Chromium for Dart Web. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Dart passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Dart records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Dart passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, on native platforms and on the Web, checked by `Darkroom.roster` and `Darkroom.occupant` with the `line`, `rooms` and `first` of a Dart retoucher in `examples/dart/buffers` and by `Journal.roster` and `Journal.occupant` in the journal checks natively and in Chromium. Weak references in async operations and streams remain.
@@ -6105,8 +6128,8 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 #### Acceptance criteria
 
 - [x] The "Not available yet" section of the Dart and Dart Web guide is empty and removed.
-- [ ] Every feature is proven by the Dart and Dart Web workflow in hosted CI on its real host platforms.
-- [ ] The IDL feature guide shows the Dart and Dart Web implementation and usage of every feature.
+- [x] Every feature is proven by the Dart and Dart Web workflow in hosted CI on its real host platforms.
+- [x] The IDL feature guide shows the Dart and Dart Web implementation and usage of every feature.
 
 #### Progress
 
@@ -6124,11 +6147,13 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 ### KB-551
 
 - **Title:** Generate every IDL feature for JavaScript and TypeScript
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-21: JavaScript and TypeScript pass `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on Node and Chromium. Weak references now cross every position on this target.
+- **Finished:** 2026-12-22
+- **Progress:** 2026-12-22: Done. Every IDL feature generates for JavaScript and TypeScript, the "Which Language Has What" table of the IDL feature guide marks each one available, and every feature section shows the JavaScript and TypeScript implementation and usage. Hosted CI on `7844bf7` passed WASM 50943710410, with every other workflow green on the same revision. The dated notes below record which example proves each feature.
+- **Earlier progress:** 2026-12-21: JavaScript and TypeScript pass `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on Node and Chromium. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: JavaScript and TypeScript pass `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: JavaScript and TypeScript records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: JavaScript and TypeScript pass `WeakRef` as an array element, a map value and a `Result` value of synchronous operations in both directions, checked by `Darkroom.roster` and `Darkroom.occupant` with the `line`, `rooms` and `first` of a JavaScript retoucher in `examples/wasm/advanced` on Node and Chromium. Weak references in async operations and streams remain.
@@ -6154,8 +6179,8 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 #### Acceptance criteria
 
 - [x] The "Not available yet" section of the JavaScript and TypeScript guide is empty and removed.
-- [ ] Every feature is proven by the JavaScript and TypeScript workflow in hosted CI on its real host platforms.
-- [ ] The IDL feature guide shows the JavaScript and TypeScript implementation and usage of every feature.
+- [x] Every feature is proven by the JavaScript and TypeScript workflow in hosted CI on its real host platforms.
+- [x] The IDL feature guide shows the JavaScript and TypeScript implementation and usage of every feature.
 
 #### Progress
 
@@ -6169,11 +6194,13 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 ### KB-552
 
 - **Title:** Generate every IDL feature for Python
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** high
 - **Complexity:** 9
-- **Progress:** 2026-12-21: Python passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on CPython 3.15. Weak references now cross every position on this target.
+- **Finished:** 2026-12-22
+- **Progress:** 2026-12-22: Done. Every IDL feature generates for Python, the "Which Language Has What" table of the IDL feature guide marks each one available, and every feature section shows the Python implementation and usage. Hosted CI on `7844bf7` passed Python bindings 50943710436, with every other workflow green on the same revision. The dated notes below record which example proves each feature.
+- **Earlier progress:** 2026-12-21: Python passes `WeakRef` as a stream item and inside the records it streams, in both directions, checked by `members`, `crowds`, `relayMembers` and `relayCrowds` on CPython 3.15. Weak references now cross every position on this target.
 - **Progress:** 2026-12-21: Python passes `WeakRef` through async operations in both directions, directly and inside records that hold lists, maps and results of them, checked by `noticeLater`, `regroupLater` and `relayLater`. Weak references in streams remain.
 - **Progress:** 2026-12-21: Python records hold lists, map values and `Result` values of `WeakRef` in both directions, checked by `regroup` and `relayCrowd` with a `Crowd` record.
 - **Progress:** 2026-12-21: Python passes `WeakRef` as a list element, a map value and a `Result` value of synchronous operations in both directions, checked by `Darkroom.roster` and `Darkroom.occupant` with the `line`, `rooms` and `first` of a Python retoucher in `examples/python` on CPython 3.15. Weak references in async operations and streams remain.
@@ -6219,8 +6246,8 @@ The owner asked on 2026-12-01 for every IDL feature in every supported language.
 #### Acceptance criteria
 
 - [x] The "Not available yet" section of the Python guide is empty and removed.
-- [ ] Every feature is proven by the Python workflow in hosted CI on its real host platforms.
-- [ ] The IDL feature guide shows the Python implementation and usage of every feature.
+- [x] Every feature is proven by the Python workflow in hosted CI on its real host platforms.
+- [x] The IDL feature guide shows the Python implementation and usage of every feature.
 
 #### Attachments
 
