@@ -67,6 +67,7 @@ jobs:
       - name: External types
         run: |
           work="$PWD/build/external-types"
+          mkdir -p "$work"
           for target in c cpp swift; do
             uv run --locked polyglue generate --config examples/native-external-types/module.yaml --target "$target" --output "$work/$target"
           done
