@@ -458,7 +458,7 @@ def test_objc_converts_external_types_through_its_adapter_and_catches_a_failed_c
     assert "- (BOOL)trail:(NSArray<APPGeoPoint *> *)points result:(APPGeoPoint * _Nullable * _Nonnull)result" in header
     assert "@class APPGeoPoint;" in visit and "initWithPoint:(APPGeoPoint *)field1" in visit
     assert "#import <APPGeoPoint.h>\n#import <APPGeoPointAdapter.h>\n" in conversions
-    assert "APPGeoPoint *host = [APPGeoPointAdapter fromRepresentation:ObjcConversion<geo_geo_point_value>::toObjc(value) error:nil];" in conversions
+    assert "APPGeoPoint *host = [APPGeoPointAdapter fromRepresentation:polyglue::ObjcConversion<geo_geo_point_value>::toObjc(value) error:nil];" in conversions
     assert "GeoGeoPointValue *representation = [APPGeoPointAdapter toRepresentation:value error:nil];" in conversions
     assert "capture.requireObject(value, [APPGeoPoint class]);" in conversions
     assert "- (nullable APPGeoPoint *)visit:(GeoVisit *)arg1 error:(NSError * _Nullable * _Nullable)error {\n    try {" in calls
@@ -494,13 +494,14 @@ def test_dart_converts_external_types_through_its_adapter_and_imports_only_where
 
 
 FOREIGN_ADAPTER = ("  dart: {}\n", "IMPLEMENTATION_LIBRARY", "External type geo.GeoPoint imports package:maps/geo_point.dart, package:maps/geo_point_adapter.dart for its dart adapter")
-WEB_ADAPTER = ("  dart:\n    implementations: ../maps/lib/geo_point_adapter.dart\n    web: true\n", "NATIVE_UNSUPPORTED", "External type geo.GeoPoint has a dart adapter, which Dart Web does not generate yet")
+WEB_BLOCK = "  dart:\n    implementations: ../maps/lib/geo_point_adapter.dart\n    web: true\n"
+WEB_ADAPTER = (WEB_BLOCK + "  wasm: {}\n", "NATIVE_UNSUPPORTED", "Dart Web calls the generated JavaScript module, where external type geo.GeoPoint has a wasm adapter. Set targets.wasm.expose_representation in types/geo-point.yaml")
 
 
-@pytest.mark.parametrize(("dart_block", "code", "message"), [FOREIGN_ADAPTER, WEB_ADAPTER])
-def test_a_dart_adapter_comes_from_the_app_package_and_is_not_generated_for_the_web(tmp_path, dart_block, code, message):
+@pytest.mark.parametrize(("blocks", "code", "message"), [FOREIGN_ADAPTER, WEB_ADAPTER])
+def test_a_dart_adapter_comes_from_the_app_package_and_the_web_module_exposes_the_representation(tmp_path, blocks, code, message):
     write_dart_app(tmp_path)
-    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + DART_TARGET}, targets="targets:\n  cpp: {}\n  kotlin: {}\n" + dart_block)
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + DART_TARGET + WASM_TARGET}, targets="targets:\n  cpp: {}\n  kotlin: {}\n" + blocks)
     (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
 
     with pytest.raises(SemanticError, match=message) as raised:
@@ -663,3 +664,109 @@ def test_a_private_representation_is_rejected(tmp_path):
         analyze_source_config(config)
 
     assert raised.value.code == "EXTERNAL_TYPE_REPRESENTATION"
+
+
+def test_dart_web_converts_external_types_between_the_page_module_and_the_app_type(tmp_path):
+    write_dart_app(tmp_path)
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + DART_TARGET + "  wasm: {expose_representation: true}\n"}, targets="targets:\n  cpp: {}\n  kotlin: {}\n" + WEB_BLOCK + "  wasm: {}\n")
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+
+    Compiler.from_file(config).generate("dart", tmp_path / "out")
+    web = "".join(path.read_text(encoding="utf-8") for path in sorted((tmp_path / "out/dart/lib/src").glob("web/*.dart")))
+
+    assert "convertExternal(() => GeoPointAdapter.toRepresentation(" in web and "convertExternal(() => GeoPointAdapter.fromRepresentation(" in web
+    assert "representationValue<" in web
+    assert "import 'package:maps/geo_point_adapter.dart';" in web
+
+
+# The app compiles its Swift adapters into the generated module, against modules the generated package cannot name.
+def test_a_swift_module_with_adapters_is_not_a_package_of_its_own(tmp_path):
+    targets = "targets:\n  cpp: {}\n  kotlin: {}\n  swift: {}\n"
+    adapted = write_module(tmp_path / "adapted", {"types/geo-point.yaml": DESCRIPTOR + SWIFT_TARGET}, targets=targets)
+    exposed = write_module(tmp_path / "exposed", {"types/geo-point.yaml": DESCRIPTOR + "  swift: {expose_representation: true}\n"}, targets=targets)
+
+    for config, packaged in ((adapted, False), (exposed, True)):
+        (config.parent / "geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+        output = tmp_path / f"out-{config.parent.name}"
+        Compiler.from_file(config).generate("swift", output)
+        assert (output / "Package.swift").exists() is packaged
+
+
+SCALAR_IDL = """enum ModeValue {
+    Walk = 1,
+}
+
+record Leg {
+    length: Celsius;
+    detour: optional<Celsius>;
+    open: Open;
+    data: Data;
+}
+
+variant Found {
+    Near: Celsius;
+    Raw: Data;
+}
+
+interface Meter {
+    add(length: Celsius, detour: optional<Celsius>): Celsius;
+    check(open: Open, mode: Mode): Result<Leg, Mode>;
+}
+"""
+
+SCALAR_HOSTS = {
+    "java": "    type: app.{name}\n    adapter: {{type: app.{name}Adapter, to_representation: to, from_representation: from}}\n",
+    "kotlin": "    type: app.{name}\n    adapter: {{type: app.{name}Adapter, to_representation: to, from_representation: from}}\n",
+    "swift": "    type: App.{name}\n    imports: [App]\n    adapter: {{type: {name}Adapter, to_representation: to, from_representation: from}}\n",
+    "objc": "    type: APP{name}\n    includes: [App.h]\n    adapter: {{type: APP{name}Adapter, includes: [App.h], to_representation: to, from_representation: from}}\n",
+}
+
+
+def generate_scalars(root: Path, target: str, *, data: str) -> Path:
+    representations = {"Celsius": "float64", "Open": "bool", "Mode": "geo.ModeValue", "Data": data}
+    mapping = "  cpp: {expose_representation: true}\n" + f"  {target}:\n"
+    descriptors = {f"types/{name.lower()}.yaml": f'schema_version: 1\nname: {name}\nversion: "1.0.0"\nrepresentation: {representation}\nsemantics: value\nownership: value\ntargets:\n{mapping}{SCALAR_HOSTS[target].format(name=name)}' for name, representation in representations.items()}
+    config = write_module(root / "geo", descriptors, targets=f"targets:\n  cpp: {{}}\n  {target}: {{}}\n")
+    (root / "geo/geo.idl").write_text(SCALAR_IDL, encoding="utf-8")
+
+    Compiler.from_file(config).generate(target, root / "out")
+    return root / "out"
+
+
+# The app's own type holds the value on these targets, so the bindings compare, copy and require it as an object, whatever scalar or bytes it converts to.
+def test_jvm_records_hold_a_host_type_over_a_scalar_or_bytes_as_an_object(tmp_path):
+    java = generate_scalars(tmp_path / "java", "java", data="bytes")
+    leg = (java / "java/geo/Leg.java").read_text(encoding="utf-8")
+
+    assert "java.util.Objects.equals(storedLength, that.storedLength)" in leg and "java.util.Objects.equals(storedData, that.storedData)" in leg
+    assert 'java.util.Objects.requireNonNull(length, "length")' in leg and "doubleToLongBits" not in leg and "clone()" not in leg
+
+    kotlin = generate_scalars(tmp_path / "kotlin", "kotlin", data="bytes")
+    leg = (kotlin / "kotlin/geo/Leg.kt").read_text(encoding="utf-8")
+    found = (kotlin / "kotlin/geo/Found.kt").read_text(encoding="utf-8")
+
+    assert "public data class Leg(" in leg and "toBits" not in leg and "copyOf" not in leg
+    assert "public data class `Raw`(val value: app.Data) : Found()" in found
+
+
+def test_swift_calls_carry_a_host_type_over_a_scalar_as_its_c_value(tmp_path):
+    source = (generate_scalars(tmp_path, "swift", data="int32") / "geo.swift").read_text(encoding="utf-8")
+
+    assert "func add(length: App.Celsius, detour: App.Celsius?) throws -> App.Celsius" in source
+    assert "_ arg1: Swift.Double, _ arg2: geo_optional_external_geo_celsius" in source and "_ arg1: App.Celsius" not in source
+    assert "PolyGlueResult<Leg, App.Mode>" in source and "Swift.Result<Leg, App.Mode>" not in source
+
+
+def test_objc_holds_a_host_type_over_a_scalar_as_an_object_its_adapter_reads_from_a_number(tmp_path):
+    output = generate_scalars(tmp_path, "objc", data="int32") / "objc"
+    header = (output / "geo-leg.h").read_text(encoding="utf-8")
+    leg = (output / "geo-leg.mm").read_text(encoding="utf-8")
+    conversions = (output / "records-private.h").read_text(encoding="utf-8")
+    calls = (output / "geo-meter.h").read_text(encoding="utf-8")
+
+    assert "nullable, strong) APPCelsius *detour" in header and "NSNumber" not in header
+    assert "doubleValue" not in leg and "!= 0" not in leg
+    assert "APPCelsius *host = [APPCelsiusAdapter from:@(value) error:nil];" in conversions
+    assert "NSNumber *representation = [APPOpenAdapter to:value error:nil];" in conversions and "return capture.captureBoolean(representation);" in conversions
+    assert "capture.captureNominal<geo_mode_value>(representation, polyglue_private_valid_geo_mode_value)" in conversions
+    assert "- (nullable APPCelsius *)add:(APPCelsius *)" in calls

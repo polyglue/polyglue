@@ -1,4 +1,5 @@
 import { EastTracker } from "./east-tracker.mjs";
+import { TripOdometer } from "./trip-odometer.mjs";
 
 function check(result, description) {
   if (!result) {
@@ -47,5 +48,22 @@ export async function verifyInterop(api) {
   checkConversionFailure(api, () => service.move(point(89.5, 0), 222000), "a result outside the map");
   checkConversionFailure(api, () => service.follow(new EastTracker(GeoPoint, 200), point(0, 0)), "a tracker result outside the map");
   checkConversionFailure(api, () => service.nearest([point(-12, 2), point(0, 190)]), "a list element outside the map");
+
+  // A Distance crosses as a plain float64, directly, in a record, as an optional value and through an odometer that C++ calls.
+  const Distance = service.walked().constructor;
+  const distance = (meters) => new Distance(meters);
+  const sameDistance = (actual, meters) => actual instanceof Distance && actual.equals(distance(meters));
+
+  check(Distance.name === "Distance" && sameDistance(service.walked(), 0), "nothing walked yet");
+  const leg = service.leg(distance(1000), distance(250));
+  check(sameDistance(leg.length, 1000) && sameDistance(leg.detour, 250), "a leg holding two distances");
+  check(service.leg(distance(1000), null).detour === null, "a leg with no detour");
+  check(sameDistance(service.remaining(leg, distance(400)), 850), "the distance left");
+  check(sameDistance(service.measure(new TripOdometer(Distance, 100), distance(50)), 150), "a distance the JavaScript odometer added");
+  check(sameDistance(service.walked(), 150), "the distance walked");
+  checkConversionFailure(api, () => service.remaining(leg, distance(-1)), "a negative argument");
+  checkConversionFailure(api, () => service.remaining(leg, 400), "an argument that is not a Distance");
+  checkConversionFailure(api, () => service.remaining(leg, distance(2000)), "a negative result");
+  checkConversionFailure(api, () => service.measure(new TripOdometer(Distance, -100), distance(50)), "a negative odometer result");
   console.log("JavaScript external types passed");
 }

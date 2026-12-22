@@ -52,8 +52,25 @@ class MemoryLocationService final : public geo::LocationService::Provider {
         return storedPoint;
     }
 
+    geo::Leg leg(Distance length, std::optional<Distance> detour) override { return geo::Leg{length, detour}; }
+
+    // Walking more than the leg and its detour leaves a negative distance, which fails to convert.
+    Distance remaining(geo::Leg leg, Distance walked) override {
+        const auto detour = leg.detour ? leg.detour->meters() : 0.0;
+        return Distance(leg.length.meters() + detour - walked.meters());
+    }
+
+    Distance walked() override { return storedWalked; }
+
+    // Hands the distance to the odometer and keeps the total the odometer counts.
+    Distance measure(std::shared_ptr<geo::Odometer> odometer, Distance walked) override {
+        storedWalked = odometer->add(walked);
+        return storedWalked;
+    }
+
    private:
     GeoPoint storedPoint{-23.5, -46.6};
+    Distance storedWalked{0.0};
 };
 
 }  // namespace app::maps

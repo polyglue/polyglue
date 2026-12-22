@@ -2,24 +2,25 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (16 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (2 tasks) | TESTING (0 tasks) | DONE (213 tasks, 30 days) |
+| TODO (15 tasks) | DOING (0 tasks) | BLOCKED (1 task) | REVIEW (2 tasks) | TESTING (0 tasks) | DONE (214 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | — | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 |
-| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 |
-| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 |
-| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-565 · Convert external types on Dart Web and in the Swift package](#kb-565)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | — | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-565 · Convert external types on Dart Web, in a Swift package and over scalars](#kb-565)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | — | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 |
+| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 |
+| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 |
+| — | — | — | — | — | **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 |
+| — | — | — | — | — | **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 |
 | — | — | — | — | — | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 |
 | — | — | — | — | — | **[KB-561 · Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE](#kb-561)**<br>🟠 high · `fix` · 5/10 |
@@ -6614,12 +6615,14 @@ C++ adapters convert external types in operations, records, variants and the con
 
 ### KB-565
 
-- **Title:** Convert external types on Dart Web and in the Swift package
-- **Status:** todo
+- **Title:** Convert external types on Dart Web, in a Swift package and over scalars
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-404](#kb-404)
+- **Finished:** 2026-12-22
+- **Progress:** Dart Web converts external types through the Dart adapter while the JavaScript module carries the representation, and `examples/native-external-types` passed compiled to JavaScript in Chromium. A module with Swift adapters has no `Package.swift` of its own, and the app package of the example builds it with SwiftPM. A new `Distance` type over a plain `float64` showed that Swift, Objective-C, Kotlin, Java and Dart treated the host type as its scalar in signatures, record equality, hashing or optional values. All of them are fixed, and the example covers a direct argument and result, a record field, an optional value and an implementation native code calls in every language. It passed locally on macOS for C, Swift, Objective-C, Kotlin, Java, Dart, Dart Web, JS/TS and Python 3.12 and 3.15, and on Windows for C#. The workflows run the same checks. [The guide](docs/external-types.md) takes its adapters from the example.
 
 #### Description
 
@@ -6627,9 +6630,10 @@ Every managed target converts external types through adapters, with two gaps: a 
 
 #### Acceptance criteria
 
-- [ ] Dart Web converts external types through the Dart adapter, checked in Chromium.
-- [ ] An app that depends on the generated Swift package supplies its adapter and host type, checked with a real SwiftPM build.
-- [ ] A guide in `docs/` shows the descriptor, the adapter and the calls in every language, taken from code that CI runs.
+- [x] Dart Web converts external types through the Dart adapter, checked in Chromium.
+- [x] An app supplies its Swift adapter and host type to the generated module, checked with a real SwiftPM build. The app package declares the target, because the generated folder cannot name the app's module.
+- [x] A host type over a scalar representation converts in every language, checked by running the example.
+- [x] A guide in `docs/` shows the descriptor, the adapter and the calls in every language, taken from code that CI runs.
 
 #### Attachments
 

@@ -3,6 +3,7 @@ module:
 sources: [geo.idl]
 external_types:
   - types/geo-point.yaml
+  - types/distance.yaml
 targets:
   c: {}
   cpp: {}

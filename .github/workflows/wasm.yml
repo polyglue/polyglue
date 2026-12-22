@@ -226,8 +226,8 @@ jobs:
           work="$PWD/build/wasm-external-types"
           mkdir -p "$work"
           uv run --locked polyglue generate --target wasm --config examples/native-external-types/module.yaml --output "$work/bundle"
-          # The generated module imports the app's GeoPoint and its adapter from modules the app keeps next to it.
-          cp examples/native-external-types/wasm/geo-point.mjs examples/native-external-types/wasm/geo-point.d.mts examples/native-external-types/wasm/geo-point-adapter.mjs "$work/bundle/"
+          # The generated module imports the app's classes and their adapters from modules the app keeps next to it.
+          cp examples/native-external-types/wasm/{distance,geo-point}.{mjs,d.mts} examples/native-external-types/wasm/{distance,geo-point}-adapter.mjs "$work/bundle/"
           uv run --locked polyglue generate --target cpp --config examples/native-external-types/module.yaml --output "$work/cpp"
           emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_EXTERNAL_TYPES_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
@@ -302,6 +302,27 @@ jobs:
           dart analyze --fatal-infos "$app"
           (cd "$app" && dart compile js -O2 -o "$work/main.dart.js" web/main.dart)
           node examples/wasm/dart-web-check.mjs "$work/wasm-journal/journal.mjs" "$work/native/journal_native.wasm" "$work/main.dart.js" "$work/wasm-atlas/atlas.mjs"
+      - name: Dart Web external types
+        run: |
+          work="$PWD/build/dart-web-external-types"
+          app="$work/app"
+          mkdir -p "$app/dart"
+          # The app package holds the app's classes and their adapters, so the generated package depends on the app package where it runs.
+          cp -R examples/native-external-types/geo.idl examples/native-external-types/types examples/native-external-types/src examples/native-external-types/include "$app/"
+          cp -R examples/native-external-types/dart/lib examples/native-external-types/dart/web examples/native-external-types/dart/pubspec.yaml examples/native-external-types/dart/pubspec.lock "$app/dart/"
+          mv "$app/dart/web/module.yaml" "$app/module.yaml"
+          mv "$app/dart/web/distance.yaml" "$app/dart/web/geo-point.yaml" "$app/types/"
+          uv run --locked polyglue generate --target dart --config "$app/module.yaml" --output "$work/bundle"
+          uv run --locked polyglue generate --target wasm --config "$app/module.yaml" --output "$work/wasm"
+          uv run --locked polyglue generate --target cpp --config "$app/module.yaml" --output "$work/cpp"
+          emcmake cmake -S examples/wasm -B "$work/native" -DPOLYGLUE_WASM_BUNDLE="$work/wasm" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_EXTERNAL_TYPES_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          dart pub get --offline --enforce-lockfile --directory "$app/dart"
+          dart analyze --fatal-infos "$app/dart"
+          (cd "$app/dart" && dart compile js -O2 -o "$work/main.dart.js" web/main.dart)
+          node examples/wasm/dart-web-external-types-check.mjs "$work/wasm/geo.mjs" "$work/native/geo_native.wasm" "$work/main.dart.js"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --kind browser --tool "cmake=cmake --version" --tool "emcc=emcc --version" --tool "node=node --version"

@@ -216,7 +216,8 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
         success, failure = native_type.result_arguments
         error = swift_type(failure, call_only, callbacks, external, adapters=adapters)
 
-        if failure.nominal == "enum":
+        # Swift.Result needs an error that conforms to Error, which the app's own type may not do.
+        if failure.nominal == "enum" and failure.external not in (adapters or {}):
             value = "Swift.Void" if success.c_name == "void" else swift_type(success, call_only, callbacks, external, adapters=adapters)
             return f"Swift.Result<{value}, {error}>"
 

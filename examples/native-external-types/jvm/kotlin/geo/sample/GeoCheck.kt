@@ -1,7 +1,9 @@
 package geo.sample
 
+import app.maps.Distance
 import app.maps.GeoPoint
 import geo.Found
+import geo.Leg
 import geo.kotlin.LocationService
 import geo.Stop
 import kotlinx.coroutines.runBlocking
@@ -45,6 +47,17 @@ fun main() = runBlocking {
     expectConversionFailure("a result outside the map") { service.move(GeoPoint(89.5, 0.0), 222000.0) }
     expectConversionFailure("a tracker result outside the map") { service.follow(EastTracker(200.0), GeoPoint(0.0, 0.0)) }
     expectConversionFailure("a list element outside the map") { service.nearest(listOf(GeoPoint(-12.0, 2.0), GeoPoint(0.0, 190.0))) }
+
+    // A Distance crosses as a plain float64, directly, in a record, as an optional value and through an odometer that C++ calls.
+    val leg = service.leg(Distance(1000.0), Distance(250.0))
+    expect(leg == Leg(Distance(1000.0), Distance(250.0)), "a leg holding two distances")
+    expect(service.leg(Distance(1000.0), null).detour() == null, "a leg with no detour")
+    expect(service.remaining(leg, Distance(400.0)) == Distance(850.0), "the distance left")
+    expect(service.measure(TripOdometer(100.0), Distance(50.0)) == Distance(150.0), "a distance the Kotlin odometer added")
+    expect(service.walked() == Distance(150.0), "the distance walked")
+    expectConversionFailure("a negative argument") { service.remaining(leg, Distance(-1.0)) }
+    expectConversionFailure("a negative result") { service.remaining(leg, Distance(2000.0)) }
+    expectConversionFailure("a negative odometer result") { service.measure(TripOdometer(-100.0), Distance(50.0)) }
     println("Kotlin external types passed")
 
     JavaGeoCheck.run()

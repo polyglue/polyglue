@@ -8,7 +8,7 @@
 {% macro hash(type, field) -%}
 {% if profile.is_object(type) %}[stored{{ field }} hash]{% elif type.float_width %}static_cast<NSUInteger>(polyglue::FloatWord::comparable(stored{{ field }})){% else %}static_cast<NSUInteger>(stored{{ field }}){% endif %}
 {%- endmacro %}
-{% if success.float_width or failure.float_width %}
+{% if profile.float_width(success) or profile.float_width(failure) %}
 #include <polyglue/float-word.hpp>
 
 {% endif %}
@@ -36,7 +36,7 @@
 {% endif %}
     {{ name }} *result = [super new];
     result->storedSuccess = YES;
-    result->storedValue = {% if profile.copies_field(success) %}[value copy]{% elif success.boolean %}value != 0{% else %}value{% endif %};
+    result->storedValue = {% if profile.copies_field(success) %}[value copy]{% elif profile.is_boolean(success) %}value != 0{% else %}value{% endif %};
     return result;
 }
 {% endif %}
@@ -50,7 +50,7 @@
 {% endif %}
     {{ name }} *result = [super new];
     result->storedSuccess = NO;
-    result->storedError = {% if profile.copies_field(failure) %}[error copy]{% elif failure.boolean %}error != 0{% else %}error{% endif %};
+    result->storedError = {% if profile.copies_field(failure) %}[error copy]{% elif profile.is_boolean(failure) %}error != 0{% else %}error{% endif %};
     return result;
 }
 

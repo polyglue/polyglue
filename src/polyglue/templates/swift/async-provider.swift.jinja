@@ -42,7 +42,7 @@ Swift.Task {
         // The completion retains the shared bytes it keeps, so the Swift reference is lent.
         _ = {{ op.async_prefix }}_complete(completion, value.borrow())
 {% elif op.result.owned_name %}
-        {%+ if op.result.captures_list or op.result.captures_providers %}try {% endif %}{{ with_view(op.result, "value") }} { native in
+        {%+ if op.result.captures_list or op.result.captures_providers or op.result.c_name in adapted_types %}try {% endif %}{{ with_view(op.result, "value") }} { native in
             _ = {{ op.async_prefix }}_complete(completion, native)
         }
 {% else %}

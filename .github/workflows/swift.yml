@@ -71,9 +71,13 @@ jobs:
           for target in c cpp swift; do
             uv run --locked polyglue generate --config examples/native-external-types/module.yaml --target "$target" --output "$work/$target"
           done
-          cmake -S examples/native-external-types -B "$work/native" -DPOLYGLUE_C_BUNDLE="$work/c" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake -S examples/native-external-types -B "$work/native" -DPOLYGLUE_C_BUNDLE="$work/c" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --parallel
-          sh examples/native-external-types/swift/run-check.sh "$work/swift" "$work/native" "$work/swift-check" | grep -F "Swift external types passed"
+          # The app package compiles the generated module with the app's adapters, so the bundle sits inside it.
+          cp -R examples/native-external-types/swift "$work/app"
+          cp -R "$work/swift" "$work/app/generated"
+          swift build --package-path "$work/app" -c release -Xswiftc -warnings-as-errors -Xlinker "-L$work/native"
+          "$work/app/.build/release/GeoCheck" | grep -F "Swift external types passed"
       - name: Audio
         run: |
           work="$PWD/build/apple"

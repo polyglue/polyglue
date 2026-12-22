@@ -305,8 +305,10 @@ class ObjcProfile:
         objc_type = self.type(native_type)
         return objc_type if objc_type.endswith("*") or native_type.interface else "NSNumber *"
 
-    @staticmethod
-    def is_object(native_type: NativeType) -> bool:
+    def is_object(self, native_type: NativeType) -> bool:
+        if native_type.external in self.adapters:
+            return True
+
         boxed = native_type.optional_payload is not None or native_type.record_element is not None or native_type.set_key is not None or bool(native_type.result_arguments)
         return boxed or bool(native_type.stream) or native_type.record or bool(native_type.value_kind) or bool(native_type.interface) or bool(native_type.temporal) or native_type.uuid or native_type.cancellation or bool(native_type.buffer) or native_type.weak_target is not None
 
@@ -449,6 +451,14 @@ class ObjcProfile:
     def array_name(native_type: NativeType) -> str:
         element = native_type.identity[1].capitalize().replace("Uint", "UInt")
         return f"{element}Array"
+
+    # A BOOL that Objective-C code holds. The app's own class of an adapted external type is an object, whatever its representation is.
+    def is_boolean(self, native_type: NativeType) -> bool:
+        return native_type.boolean and native_type.external not in self.adapters
+
+    # The width of a float that compares by its bits, or 0 for any other value, which includes the app's own class.
+    def float_width(self, native_type: NativeType) -> int:
+        return 0 if native_type.external in self.adapters else native_type.float_width
 
     @staticmethod
     def copies_field(native_type: NativeType) -> bool:
@@ -615,6 +625,10 @@ class ObjcProfile:
     def converts_externally(self, operation: NativeOperation) -> bool:
         types = (*(argument.type for argument in operation.arguments), operation.result)
         return any(inner.external in self.adapters or inner.c_name in self.adapted_types for native_type in types for inner in NativePlan.nested(native_type))
+
+    # An adapter returns nil to reject a value, so a number, a boolean, an enum or a flags representation crosses it as an NSNumber.
+    def adapter_type(self, representation: NativeType) -> str:
+        return self.type(representation) if self.is_object(representation) else "NSNumber *"
 
     # The headers of the host classes and adapters of the external types, which the conversions import.
     def adapter_headers(self) -> list[str]:

@@ -639,8 +639,9 @@ class DartProfile:
         nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
         return sorted({uri for item in nested if item.external in self.adapters for uri in self.adapters[item.external].references})
 
-    # A file that converts adapted external types also imports each adapter, each representation and the conversion that reports an adapter failure.
+    # A file that converts adapted external types also imports each adapter and representation its declarations do not import already, and the conversion that reports an adapter failure.
     def conversion_imports(self, types: Iterable[NativeType]) -> list[str]:
+        types = list(types)
         nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
         adapted = [item for item in nested if item.external in self.adapters]
 
@@ -648,8 +649,8 @@ class DartProfile:
             return []
 
         adapters = {uri for item in adapted for uri in self.adapters[item.external].adapter.references}
-        representations = {self.source(item.c_name) for item in adapted}
-        return sorted(adapters | representations | {"package:polyglue_support/external_conversion.dart"})
+        representations = {self.source(item.c_name) for item in adapted if item.record or item.nominal} - {self.source(name) for name in self.model_imports(types)}
+        return sorted((adapters | representations | {"package:polyglue_support/external_conversion.dart"}) - set(self.host_imports(types)))
 
     # A scalar needs the scalar codec directly or inside an optional or a packed list element, while arrays and lists of scalars convert through their own codecs. A native int64 crosses as a plain Dart int.
     def needs_scalar_codec(self, types: Iterable[NativeType]) -> bool:
@@ -798,7 +799,11 @@ class DartProfile:
         function = adapter.to_representation if to_representation else adapter.from_representation
         return f"convertExternal(() => {adapter.type}.{function}({value}))"
 
+    # The app's own type checks its values and compares itself.
     def validate(self, native_type: NativeType, value: str) -> str:
+        if native_type.external in self.adapters:
+            return value
+
         if native_type.optional_payload is not None:
             present = self.validate(native_type.optional_payload, value)
             return value if present == value else f"{value} == null ? null : {present}"

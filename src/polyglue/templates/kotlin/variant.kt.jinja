@@ -6,7 +6,7 @@
 {% set payload = case.type.optional_payload or case.type %}
 {% if case.type.c_name == "void" %}
     public data object `{{ case.cpp_name }}` : {{ variant.type.cpp_name }}()
-{% elif payload.value_kind == "POLYGLUE_VALUE_BYTES" or (payload.array_element and payload.identity[0] != "list") %}
+{% elif payload.external not in profile.adapters and (payload.value_kind == "POLYGLUE_VALUE_BYTES" or (payload.array_element and payload.identity[0] != "list")) %}
     public class `{{ case.cpp_name }}`(value: {{ profile.type(case.type) }}) : {{ variant.type.cpp_name }}() {
         private val polyglueBytes = value{{ "?" if case.type.optional_payload }}.copyOf()
         public val value: {{ profile.type(case.type) }}

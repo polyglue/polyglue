@@ -104,6 +104,28 @@ int main(void) {
     polyglue_error_details_destroy(details);
     geo_optional_external_geo_geo_point_owned_clear(&nearest);
 
+    /* A distance crosses as a plain double, directly, in a record and as an optional value. */
+    const geo_optional_external_geo_distance detour = {1, 250.0};
+    geo_leg_owned leg = {0};
+    double meters = 0.0;
+    CHECK(geo_location_service_leg(service, 1000.0, detour, &leg, NULL) == POLYGLUE_OK);
+    CHECK(leg.length == 1000.0 && leg.detour.present == 1 && leg.detour.value == 250.0);
+    geo_leg_owned_clear(&leg);
+
+    const geo_leg route = {1000.0, detour};
+    CHECK(geo_location_service_remaining(service, route, 400.0, &meters, NULL) == POLYGLUE_OK);
+    CHECK(meters == 850.0);
+    CHECK(geo_location_service_walked(service, &meters, NULL) == POLYGLUE_OK);
+    CHECK(meters == 0.0);
+
+    /* The adapter rejects a negative argument and a negative result. */
+    details = NULL;
+    CHECK(geo_location_service_remaining(service, route, -1.0, &meters, &details) == POLYGLUE_CONVERSION_FAILED);
+    polyglue_error_details_destroy(details);
+    details = NULL;
+    CHECK(geo_location_service_remaining(service, route, 2000.0, &meters, &details) == POLYGLUE_CONVERSION_FAILED);
+    polyglue_error_details_destroy(details);
+
     CHECK(polyglue_provider_release(service) == POLYGLUE_OK);
     puts("geo external type check passed");
     return 0;

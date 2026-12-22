@@ -2,10 +2,12 @@ import asyncio
 from collections.abc import Callable
 
 from east_tracker import EastTracker
-from geo.api import Found, FoundNothing, FoundPlace, LocationService, Stop
+from geo.api import Found, FoundNothing, FoundPlace, Leg, LocationService, Stop
+from maps.distance import Distance
 from maps.geo_point import GeoPoint
 from polyglue_support.error import PolyGlueError
 from polyglue_support.status import PolyGlueStatus
+from trip_odometer import TripOdometer
 
 
 # Python calls the C++ location service with the app's own GeoPoint, which each side converts through its adapter, and lets C++ call a Python tracker the same way.
@@ -49,6 +51,17 @@ class GeoCheck:
         GeoCheck.expect_conversion_failure(lambda: service.move(GeoPoint(89.5, 0), 222000), "a result outside the map")
         GeoCheck.expect_conversion_failure(lambda: service.follow(EastTracker(200), GeoPoint(0, 0)), "a tracker result outside the map")
         GeoCheck.expect_conversion_failure(lambda: service.nearest([GeoPoint(-12, 2), GeoPoint(0, 190)]), "a list element outside the map")
+
+        # A Distance crosses as a plain float64, directly, in a record, as an optional value and through an odometer that C++ calls.
+        leg = service.leg(Distance(1000), Distance(250))
+        GeoCheck.expect(leg, Leg(length=Distance(1000), detour=Distance(250)), "a leg holding two distances")
+        GeoCheck.expect(service.leg(Distance(1000), None).detour, None, "a leg with no detour")
+        GeoCheck.expect(service.remaining(leg, Distance(400)), Distance(850), "the distance left")
+        GeoCheck.expect(service.measure(TripOdometer(100), Distance(50)), Distance(150), "a distance the Python odometer added")
+        GeoCheck.expect(service.walked(), Distance(150), "the distance walked")
+        GeoCheck.expect_conversion_failure(lambda: service.remaining(leg, Distance(-1)), "a negative argument")
+        GeoCheck.expect_conversion_failure(lambda: service.remaining(leg, Distance(2000)), "a negative result")
+        GeoCheck.expect_conversion_failure(lambda: service.measure(TripOdometer(-100), Distance(50)), "a negative odometer result")
         print("Python external types passed")
 
 

@@ -1,8 +1,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#import "MAPDistance.h"
 #import "MAPEastTracker.h"
 #import "MAPGeoPoint.h"
+#import "MAPTripOdometer.h"
 #import "geo-objc.h"
 
 static void require(BOOL condition, const char *message) {
@@ -18,6 +20,10 @@ static void requireConversionFailure(NSError *error, const char *message) {
 
 static MAPGeoPoint *point(double latitude, double longitude) {
     return [[MAPGeoPoint alloc] initWithLatitude:latitude longitude:longitude];
+}
+
+static MAPDistance *distance(double meters) {
+    return [[MAPDistance alloc] initWithMeters:meters];
 }
 
 // Objective-C calls the C++ location service with the app's own MAPGeoPoint, which each side converts through its adapter, and lets C++ call an Objective-C tracker the same way.
@@ -68,6 +74,24 @@ int main(void) {
         error = nil;
         require(![service nearest:@[ point(-12.0, 2.0), point(0.0, 190.0) ] result:&nearest error:&error], "a list element outside the map");
         requireConversionFailure(error, "a list element outside the map fails to convert");
+
+        // A MAPDistance crosses as a plain float64, directly, in a record, as an optional value and through an odometer that C++ calls.
+        GeoLeg *leg = [service leg:distance(1000.0) detour:distance(250.0) error:&error];
+        require([leg.length isEqual:distance(1000.0)] && [leg.detour isEqual:distance(250.0)], "a leg holding two distances");
+        require([leg isEqual:[[GeoLeg alloc] initWithLength:distance(1000.0) detour:distance(250.0)]], "equal legs");
+        require([service leg:distance(1000.0) detour:nil error:&error].detour == nil, "a leg with no detour");
+        require([[service remaining:leg walked:distance(400.0) error:&error] isEqual:distance(850.0)], "the distance left");
+        require([[service measure:[[MAPTripOdometer alloc] initWithMeters:100.0] walked:distance(50.0) error:&error] isEqual:distance(150.0)], "a distance the Objective-C odometer added");
+        require([[service walkedWithError:&error] isEqual:distance(150.0)], "the distance walked");
+        error = nil;
+        require([service remaining:leg walked:distance(-1.0) error:&error] == nil, "a negative argument");
+        requireConversionFailure(error, "a negative argument fails to convert");
+        error = nil;
+        require([service remaining:leg walked:distance(2000.0) error:&error] == nil, "a negative result");
+        requireConversionFailure(error, "a negative result fails to convert");
+        error = nil;
+        require([service measure:[[MAPTripOdometer alloc] initWithMeters:-100.0] walked:distance(50.0) error:&error] == nil, "a negative odometer result");
+        requireConversionFailure(error, "a negative odometer result fails to convert");
         printf("Objective-C external types passed\n");
     }
 

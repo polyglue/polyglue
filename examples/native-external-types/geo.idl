@@ -16,9 +16,20 @@ variant Found {
     Nothing;
 }
 
+// A leg of a trip. Distance is an external type over a plain float64, described in types/distance.yaml.
+record Leg {
+    length: Distance;
+    detour: optional<Distance>;
+}
+
 // Receives each point the location service follows. The JVM check implements it in Kotlin.
 interface Tracker {
     report(point: GeoPoint): GeoPoint;
+}
+
+// Counts the distance walked and returns the total so far.
+interface Odometer {
+    add(walked: Distance): Distance;
 }
 
 // Tracks where the user is. GeoPoint is an external type, described in types/geo-point.yaml.
@@ -31,4 +42,8 @@ interface LocationService +cpp {
     visit(stop: Stop): Found;
     nearest(points: list<GeoPoint>): optional<GeoPoint>;
     follow(tracker: Tracker, point: GeoPoint): GeoPoint;
+    leg(length: Distance, detour: optional<Distance>): Leg;
+    remaining(leg: Leg, walked: Distance): Distance;
+    walked(): Distance;
+    measure(odometer: Odometer, walked: Distance): Distance;
 }

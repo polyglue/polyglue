@@ -15,7 +15,7 @@ polyglue generate --config module.yaml --target cpp --output generated/cpp
 
 The Swift folder contains:
 
-- `Package.swift`: a Swift package with one library product, named after the Swift module.
+- `Package.swift`: a Swift package with one library product, named after the Swift module. A module that imports another module or has [Swift adapters](../external-types.md#-build-a-swift-module-with-adapters) has none.
 - `demo.swift`: the generated Swift API.
 - `native-abi/`: the module's C header and a Clang module map. Both are named after the Swift module's ABI module, such as `DemoNativeABI.h` and `DemoNativeABI`, so no Swift module name hides a system header.
 - `support/swift/`: the PolyGlue Swift support, such as `ServiceRegistry` and `PolyGlueRuntimeError`. It is compiled as a module named `PolyGlue`.

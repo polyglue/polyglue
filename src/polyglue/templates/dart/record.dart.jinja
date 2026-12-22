@@ -41,11 +41,9 @@ import 'dart:typed_data';
 {% for name in profile.model_imports(record.fields | map(attribute="type")) %}
 import '{{ web.source(name) if web_mode else profile.source(name) }}';
 {% endfor %}
-{% if not web_mode %}
-{% for uri in profile.host_imports(record.fields | map(attribute="type")) + profile.conversion_imports(record.fields | map(attribute="type")) %}
+{% for uri in (web.external_imports(record.fields | map(attribute="type")) if web_mode else profile.host_imports(record.fields | map(attribute="type")) + profile.conversion_imports(record.fields | map(attribute="type"))) %}
 import '{{ uri }}';
 {% endfor %}
-{% endif %}
 {% if web_mode %}
 {% for referenced in profile.record_references(record) %}
 import '{{ web.source(referenced.c_name) }}';
@@ -115,10 +113,10 @@ import 'package:polyglue_support/web_bridge.dart';
 {% endfor %}
 
     @override
-    bool operator ==(Object other) => other is {{ record.type.cpp_name }}{% for field in record.fields %} && {% if field in sequence_fields %}sameResultValue({{ field.cpp_name }}, other.{{ field.cpp_name }}){% elif field.type.value_kind == "POLYGLUE_VALUE_BYTES" %}sameBytes(_{{ field.cpp_name }}, other._{{ field.cpp_name }}){% elif field in optional_comparison %}sameResultValue({{ "_" if field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES" }}{{ field.cpp_name }}, other.{{ "_" if field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES" }}{{ field.cpp_name }}){% elif field.type.float_width %}sameFloat({{ field.cpp_name }}, other.{{ field.cpp_name }}){% else %}{{ field.cpp_name }} == other.{{ field.cpp_name }}{% endif %}{% endfor %};
+    bool operator ==(Object other) => other is {{ record.type.cpp_name }}{% for field in record.fields %} && {% if field in sequence_fields %}sameResultValue({{ field.cpp_name }}, other.{{ field.cpp_name }}){% elif field.type.value_kind == "POLYGLUE_VALUE_BYTES" %}sameBytes(_{{ field.cpp_name }}, other._{{ field.cpp_name }}){% elif field in optional_comparison %}sameResultValue({{ "_" if field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES" }}{{ field.cpp_name }}, other.{{ "_" if field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES" }}{{ field.cpp_name }}){% elif field.type.float_width and field.type.external not in profile.adapters %}sameFloat({{ field.cpp_name }}, other.{{ field.cpp_name }}){% else %}{{ field.cpp_name }} == other.{{ field.cpp_name }}{% endif %}{% endfor %};
 
     @override
-    int get hashCode => Object.hashAll([{% for field in record.fields %}{% if field in sequence_fields %}resultValueHash({{ field.cpp_name }}){% elif field.type.value_kind == "POLYGLUE_VALUE_BYTES" %}Object.hashAll(_{{ field.cpp_name }}){% elif field in optional_comparison %}resultValueHash({{ "_" if field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES" }}{{ field.cpp_name }}){% elif field.type.float_width %}floatHash({{ field.cpp_name }}){% else %}{{ field.cpp_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}]);
+    int get hashCode => Object.hashAll([{% for field in record.fields %}{% if field in sequence_fields %}resultValueHash({{ field.cpp_name }}){% elif field.type.value_kind == "POLYGLUE_VALUE_BYTES" %}Object.hashAll(_{{ field.cpp_name }}){% elif field in optional_comparison %}resultValueHash({{ "_" if field.type.optional_payload.value_kind == "POLYGLUE_VALUE_BYTES" }}{{ field.cpp_name }}){% elif field.type.float_width and field.type.external not in profile.adapters %}floatHash({{ field.cpp_name }}){% else %}{{ field.cpp_name }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}]);
 }
 
 {% if web_mode %}

@@ -3,7 +3,7 @@
 {% set captured_fields = [] %}
 {% for field in record.fields %}
 {% set payload = field.type.optional_payload or field.type %}
-{% if payload.value_kind == "POLYGLUE_VALUE_BYTES" or payload.array_element or payload.list_element %}
+{% if payload.external not in profile.adapters and (payload.value_kind == "POLYGLUE_VALUE_BYTES" or payload.array_element or payload.list_element) %}
 {% set _ = captured_fields.append(field) %}
 {% endif %}
 {% endfor %}
@@ -40,7 +40,8 @@
 {% endif %}
 {% endfor %}
 {% for field in record.fields if field not in captured_fields %}
-{% set compare = "?.toBits()" if field.type.optional_payload and field.type.optional_payload.float_width else ".toBits()" if field.type.float_width else "" %}
+{% set payload = field.type.optional_payload or field.type %}
+{% set compare = "" if payload.external in profile.adapters else "?.toBits()" if field.type.optional_payload and field.type.optional_payload.float_width else ".toBits()" if field.type.float_width else "" %}
         if (`{{ field.cpp_name }}`{{ compare }} != other.`{{ field.cpp_name }}`{{ compare }}) return false
 {% endfor %}
         return true

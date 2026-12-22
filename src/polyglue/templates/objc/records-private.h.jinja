@@ -277,7 +277,7 @@ struct ObjcConversion<{{ optional.c_name | cpp_abi }}> {
             return {{ optional.c_name }}_none();
         }
 
-{% if payload.record %}
+{% if payload.record or payload.external in profile.adapters %}
         capture.requireObject(value, [{{ profile.name(payload) }} class]);
 {% elif payload.temporal or payload.uuid or payload.data_ref %}
         capture.requireObject(value, [{{ profile.type(payload) | replace(" *", "") }} class]);
@@ -354,7 +354,7 @@ inline {{ element.c_name | cpp_abi }} ObjcConversion<{{ list.c_name | cpp_abi }}
     {{ profile.property(element, "object") }} = value;
     return {{ from_objc(element, "object") }};
 {% else %}
-{% if element.record %}
+{% if element.record or element.external in profile.adapters %}
     capture.requireObject(value, [{{ profile.name(element) }} class]);
 {% elif element.temporal or element.uuid or element.result_arguments or element.data_ref %}
     capture.requireObject(value, [{{ profile.type(element) | replace(" *", "") }} class]);
@@ -396,10 +396,10 @@ inline {{ list.c_name | cpp_abi }} ObjcConversion<{{ list.c_name | cpp_abi }}>::
 {% if profile.is_object(type) or type.list_element or type.array_element %}{{ to_objc(type, value, profile) }}{% elif type.boolean %}(({{ value }}) != 0 ? @YES : @NO){% elif type.nominal %}(polyglue_private_valid_{{ type.c_name }}({{ value }}) ? @({{ value }}) : throw RuntimeError(Status::InvalidDescriptor)){% else %}@({{ value }}){% endif %}
 {%- endmacro %}
 {% macro unboxed(type, value) -%}
-{% if type.boolean %}capture.captureBoolean({{ value }}){% elif type.nominal %}capture.captureNominal<{{ type.c_name | cpp_abi }}>({{ value }}, polyglue_private_valid_{{ type.c_name }}){% elif type.float_width or type.c_name in ("int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t") %}capture.captureNumber<{{ type.c_name | cpp_abi }}>({{ value }}){% else %}{{ from_objc(type, value) }}{% endif %}
+{% if type.external in profile.adapters %}{{ from_objc(type, value) }}{% elif type.boolean %}capture.captureBoolean({{ value }}){% elif type.nominal %}capture.captureNominal<{{ type.c_name | cpp_abi }}>({{ value }}, polyglue_private_valid_{{ type.c_name }}){% elif type.float_width or type.c_name in ("int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t") %}capture.captureNumber<{{ type.c_name | cpp_abi }}>({{ value }}){% else %}{{ from_objc(type, value) }}{% endif %}
 {%- endmacro %}
 {% macro require(type, value) -%}
-{% if type.record %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.temporal or type.uuid or type.data_ref or profile.is_array(type) %}capture.requireObject({{ value }}, [{{ profile.type(type) | replace(" *", "") }} class]);{% elif type.weak_target %}capture.requireObject({{ value }}, [PolyGlueObjcWeakRef class]);{% elif type.interface and type.cpp_name in profile.call_only %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.callback %}capture.requireObject({{ value }}, [NSObject class]);{% elif type.interface %}capture.requireObject({{ value }}, [NSObject class]);
+{% if type.record or type.external in profile.adapters %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.temporal or type.uuid or type.data_ref or profile.is_array(type) %}capture.requireObject({{ value }}, [{{ profile.type(type) | replace(" *", "") }} class]);{% elif type.weak_target %}capture.requireObject({{ value }}, [PolyGlueObjcWeakRef class]);{% elif type.interface and type.cpp_name in profile.call_only %}capture.requireObject({{ value }}, [{{ profile.name(type) }} class]);{% elif type.callback %}capture.requireObject({{ value }}, [NSObject class]);{% elif type.interface %}capture.requireObject({{ value }}, [NSObject class]);
 
     if (![{{ value }} conformsToProtocol:@protocol({{ profile.name(type) }})]) {
         throw RuntimeError(capture.invalid());
@@ -687,7 +687,7 @@ struct ObjcStreamWriter<{{ stream.stream }}_event> {
 namespace polyglue {
 
 inline {{ mapping.type }} *{{ objc_external_converter(identity) }}::toObjc({{ representation.c_name }} value) {
-    {{ mapping.type }} *host = [{{ mapping.adapter.type }} {{ mapping.adapter.from_representation }}:ObjcConversion<{{ representation.c_name }}>::toObjc(value) error:nil];
+    {{ mapping.type }} *host = [{{ mapping.adapter.type }} {{ mapping.adapter.from_representation }}:{{ boxed(representation, "value") }} error:nil];
 
     if (host == nil) {
         throw RuntimeError(Status::ConversionFailed);
@@ -697,13 +697,16 @@ inline {{ mapping.type }} *{{ objc_external_converter(identity) }}::toObjc({{ re
 }
 
 inline {{ representation.c_name }} {{ objc_external_converter(identity) }}::fromObjc({{ mapping.type }} *value) {
-    {{ profile.type(representation) }}representation = [{{ mapping.adapter.type }} {{ mapping.adapter.to_representation }}:value error:nil];
+    {{ profile.adapter_type(representation) }}representation = [{{ mapping.adapter.type }} {{ mapping.adapter.to_representation }}:value error:nil];
 
     if (representation == nil) {
         throw RuntimeError(Status::ConversionFailed);
     }
 
-    return ObjcConversion<{{ representation.c_name }}>::fromObjc(representation);
+{% if not profile.is_object(representation) %}
+    ObjcValues capture(Status::ConversionFailed);
+{% endif %}
+    return {{ unboxed(representation, "representation") }};
 }
 
 }  // namespace polyglue

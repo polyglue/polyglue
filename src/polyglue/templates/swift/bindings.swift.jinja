@@ -1,6 +1,6 @@
 {% set temporal_fields = {"date": "epochDays", "timestamp": "microseconds", "duration": "nanoseconds"} %}
 {% macro c_type(type) -%}
-{% if type.buffer == "view" %}polyglue_bytes_view{% elif type.buffer == "mutable" %}polyglue_mutable_bytes_view{% elif type.interface or type.cancellation or type.data_ref or type.weak_target %}polyglue_token{% elif type.temporal %}Swift.Int64{% elif type.uuid %}polyglue_uuid{% elif type.record or type.nominal or type.value_kind or type.optional_payload or type.record_element or type.set_key or type.result_arguments %}{{ type.c_name }}{% elif type.boolean %}Swift.UInt8{% else %}{{ type | swift_type }}{% endif %}
+{% if type.buffer == "view" %}polyglue_bytes_view{% elif type.buffer == "mutable" %}polyglue_mutable_bytes_view{% elif type.interface or type.cancellation or type.data_ref or type.weak_target %}polyglue_token{% elif type.temporal %}Swift.Int64{% elif type.uuid %}polyglue_uuid{% elif type.record or type.nominal or type.value_kind or type.optional_payload or type.record_element or type.set_key or type.result_arguments %}{{ type.c_name }}{% elif type.boolean %}Swift.UInt8{% else %}{{ plan.external_representations.get(type.external, type) | swift_type }}{% endif %}
 {%- endmacro %}
 {% macro to_c(type, value, index=0, nested=false) -%}
 {% if type.external in plan.adapters %}try polyglueToNativeExternal_{{ type.external | join("_") }}({{ value }}){% elif type.record and type.c_name in adapted_types and not type.owned_name %}try polyglueToNative({{ value }}){% elif type.data_ref or type.weak_target %}{{ value }}.borrow(){% elif type.scoped_view %}polyglueView{{ index }}{% elif type.cancellation %}{{ value }}.borrow(){% elif type.interface and not nested %}polyglueLent{{ index }}.borrow(){% elif type.owned_name %}polyglueView{{ index }}{% elif type.temporal %}{{ value }}.{{ temporal_fields[type.temporal] }}{% elif type.uuid %}polyglue_uuid(bytes: {{ value }}.uuid){% elif type.record %}polyglueToNative({{ value }}){% elif type.nominal %}{{ value }}.rawValue{% elif type.boolean %}({{ value }} ? 1 : 0){% else %}{{ value }}{% endif %}
@@ -214,7 +214,7 @@ package func {{ name }}(_ cookie: Swift.UnsafeMutableRawPointer?{% for arg in op
         // The caller retains the shared bytes or weak ticket it keeps during submit, so the Swift reference is lent.
         return submit(resultCookie, value.borrow())
 {% elif op.result.owned_name %}
-        return {% if op.result.captures_list or op.result.captures_providers %}try {% endif %}{{ with_view(op.result, "value") }} { native in
+        return {% if op.result.captures_list or op.result.captures_providers or op.result.c_name in adapted_types %}try {% endif %}{{ with_view(op.result, "value") }} { native in
             submit(resultCookie, native)
         }
 {% else %}

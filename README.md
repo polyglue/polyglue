@@ -85,6 +85,7 @@ See the [target matrix](PROJECT.md#2-supported-languages-and-platforms) for cove
 - [Diagnostics](docs/diagnostics.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Annotations](docs/annotations.md)
+- [External types](docs/external-types.md)
 - [Memory and ownership](docs/memory.md)
 - [Runtime and ABI](docs/runtime.md)
 - [Examples](docs/examples.md)

@@ -298,6 +298,9 @@ class JavaProfile(KotlinProfile):
         if self.listed(payload):
             return f"polyglue.support.ValueLists.same({first}, {second})"
 
+        if native_type.external in self.adapters:
+            return f"java.util.Objects.equals({first}, {second})"
+
         if native_type.float_width == 32:
             return f"Float.floatToIntBits({first}) == Float.floatToIntBits({second})"
 
@@ -323,31 +326,34 @@ class JavaProfile(KotlinProfile):
     def text(self, native_type: NativeType, value: str) -> str:
         return f"java.util.Arrays.toString({value})" if self.cloned(native_type.optional_payload or native_type) else value
 
-    @staticmethod
-    def cloned(payload: NativeType) -> bool:
-        return payload.value_kind == "POLYGLUE_VALUE_BYTES" or (payload.array_element is not None and payload.identity[0] == "array")
+    # The app's own type of an adapted external type copies and compares itself, whatever its representation holds.
+    def cloned(self, payload: NativeType) -> bool:
+        return payload.external not in self.adapters and (payload.value_kind == "POLYGLUE_VALUE_BYTES" or (payload.array_element is not None and payload.identity[0] == "array"))
 
-    @staticmethod
-    def listed(payload: NativeType) -> bool:
-        return payload.list_element is not None or payload.record_element is not None or payload.set_key is not None or (payload.array_element is not None and payload.identity[0] == "list")
+    def listed(self, payload: NativeType) -> bool:
+        return payload.external not in self.adapters and (payload.list_element is not None or payload.record_element is not None or payload.set_key is not None or (payload.array_element is not None and payload.identity[0] == "list"))
 
     # Whether a value holds an array that a caller could change, so a record accessor returns a copy of it.
-    @staticmethod
-    def mutable(native_type: NativeType) -> bool:
+    def mutable(self, native_type: NativeType) -> bool:
         payload = native_type.optional_payload or native_type
 
-        if JavaProfile.cloned(payload) or payload.value_kind == "POLYGLUE_LIST_BYTES":
+        if payload.external in self.adapters:
+            return False
+
+        if self.cloned(payload) or payload.value_kind == "POLYGLUE_LIST_BYTES":
             return True
 
-        return any(JavaProfile.mutable(part) for part in (payload.record_element, payload.map_value) if part is not None)
+        return any(self.mutable(part) for part in (payload.record_element, payload.map_value) if part is not None)
 
     # A field holds bytes or a value that is never null, so a record checks it once and keeps its own copy of bytes.
     @staticmethod
     def stored(name: str) -> str:
         return "stored" + name[:1].upper() + name[1:]
 
-    @staticmethod
-    def requires_value(native_type: NativeType) -> bool:
+    def requires_value(self, native_type: NativeType) -> bool:
+        if native_type.external in self.adapters:
+            return True
+
         return native_type.optional_payload is None and native_type.c_name not in SCALAR_TYPES.keys() - {"uint64_t"} and not native_type.boolean
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:

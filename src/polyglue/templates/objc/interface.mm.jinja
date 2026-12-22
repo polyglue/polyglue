@@ -147,7 +147,7 @@ struct ObjcAsync<{{ async_table }}> {
 
                 try {
                     @try {
-{% if result.boolean %}
+{% if profile.is_boolean(result) %}
                         value = *result != 0;
 {% elif result.nominal %}
                         value = {{ nominal_cast(result, "*result", profile.type(result)) }};

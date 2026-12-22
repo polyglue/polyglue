@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from dataclasses import replace
 
 from jinja2 import Environment
 
@@ -99,12 +100,13 @@ class DartWebProfile:
         related = [self.source(other.c_name) for member in members for other in (*member.ancestors[:1], *member.ancestors[-1:] * DartProfile.inherits_foreign(member), *self.profile.adopted(member))]
         related += [self.source(other.c_name) for other in derived]
         own = self.source(interface.c_name)
-        return sorted({*self.imports(self.operation_types(library)), *related} - {own})
+        types = self.operation_types(library)
+        return sorted({*self.imports(types), *self.external_imports(types), *related} - {own})
 
     # A web record imports the scalar helpers only when its class checks a range or compares floating-point values.
     def checks_scalars(self, record: NativeRecord) -> bool:
         payloads = [payload for payload in (field.type.optional_payload or field.type for field in record.fields) if not DartWebProfile.children(payload)]
-        return any(payload.float_width or self.profile.validate(payload, "value") != "value" for payload in payloads)
+        return any((payload.float_width and payload.external not in self.profile.adapters) or self.profile.validate(payload, "value") != "value" for payload in payloads)
 
     # A web record that holds a callback converts it to a JavaScript function, which reports the PolyGlueError the Dart function throws.
     @staticmethod
@@ -136,8 +138,21 @@ class DartWebProfile:
 
     def imports(self, types: Iterable[NativeType]) -> list[str]:
         payloads = [leaf for native_type in types for leaf in DartWebProfile.leaves(native_type)]
-        names = {payload.c_name for payload in payloads if payload.record or payload.nominal} | {payload.interface for payload in payloads if payload.interface}
+        names = {payload.c_name for payload in payloads if (payload.record or payload.nominal) and payload.external not in self.profile.adapters} | {payload.interface for payload in payloads if payload.interface}
         return sorted({self.source(name) for name in names})
+
+    # A file that converts adapted external types imports each host type, adapter and representation, and the conversion that reports an adapter failure.
+    def external_imports(self, types: Iterable[NativeType]) -> list[str]:
+        types = list(types)
+        adapted = [leaf for native_type in types for leaf in DartWebProfile.leaves(native_type) if leaf.external in self.profile.adapters]
+
+        if not adapted:
+            return []
+
+        mappings = [self.profile.adapters[leaf.external] for leaf in adapted]
+        libraries = {uri for mapping in mappings for uri in (*mapping.references, *mapping.adapter.references)}
+        representations = {self.source(leaf.c_name) for leaf in adapted if leaf.record or leaf.nominal} - set(self.imports(types))
+        return sorted(libraries | representations | {"package:polyglue_support/external_conversion.dart"})
 
     @staticmethod
     def binary(types: Iterable[NativeType]) -> bool:
@@ -173,6 +188,12 @@ class DartWebProfile:
         return [field for field in fields if field.omittable]
 
     def to_js(self, native_type: NativeType, value: str, depth: int = 0) -> str:
+        if native_type.external in self.profile.adapters:
+            converted = f"converted{depth + 1}"
+            representation = replace(native_type, external=())
+            adapted = self.profile.adapt(native_type, value, to_representation=True)
+            return f"switch (representationValue<{self.profile.type(representation)}>({adapted})) {{ final {converted} => {self.to_js(representation, converted, depth + 1)} }}"
+
         if native_type.optional_payload is not None:
             present = f"present{depth + 1}"
             return f"switch ({value}) {{ final {present}? => {self.to_js(native_type.optional_payload, present, depth + 1)}, null => null }}"
@@ -264,6 +285,10 @@ class DartWebProfile:
         return f"{value}.toJS"
 
     def from_js(self, native_type: NativeType, value: str, depth: int = 0) -> str:
+        if native_type.external in self.profile.adapters:
+            representation = self.from_js(replace(native_type, external=()), value, depth)
+            return self.profile.adapt(native_type, f"representationValue({representation})", to_representation=False)
+
         # A Dart implementation keeps the AbortSignal the JavaScript bundle passes as its token.
         if native_type.cancellation:
             return f"CancellationToken.received({value} as JSObject)"

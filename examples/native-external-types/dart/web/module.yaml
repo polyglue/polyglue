@@ -1,0 +1,13 @@
+# The module of an app that runs in the browser. The generated JavaScript module only serves Dart, so its mapping exposes the representation.
+module:
+  name: geo
+sources: [geo.idl]
+external_types:
+  - types/geo-point.yaml
+  - types/distance.yaml
+targets:
+  cpp: {}
+  dart:
+    web: true
+    implementations: dart/lib/geo_point_adapter.dart
+  wasm: {}

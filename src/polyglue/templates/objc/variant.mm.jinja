@@ -11,10 +11,10 @@
 stored{{ case.cpp_name }}
 {%- endmacro %}
 {% macro equal(case) -%}
-{% if profile.is_object(case.type) %}({{ stored(case) }} == other->{{ stored(case) }} || [{{ stored(case) }} isEqual:other->{{ stored(case) }}]){% elif case.type.float_width %}polyglue::FloatWord::comparable({{ stored(case) }}) == polyglue::FloatWord::comparable(other->{{ stored(case) }}){% else %}{{ stored(case) }} == other->{{ stored(case) }}{% endif %}
+{% if profile.is_object(case.type) %}({{ stored(case) }} == other->{{ stored(case) }} || [{{ stored(case) }} isEqual:other->{{ stored(case) }}]){% elif profile.float_width(case.type) %}polyglue::FloatWord::comparable({{ stored(case) }}) == polyglue::FloatWord::comparable(other->{{ stored(case) }}){% else %}{{ stored(case) }} == other->{{ stored(case) }}{% endif %}
 {%- endmacro %}
 {% macro hash(case) -%}
-{% if profile.is_object(case.type) %}[{{ stored(case) }} hash]{% elif case.type.float_width %}static_cast<NSUInteger>(polyglue::FloatWord::comparable({{ stored(case) }})){% else %}static_cast<NSUInteger>({{ stored(case) }}){% endif %}
+{% if profile.is_object(case.type) %}[{{ stored(case) }} hash]{% elif profile.float_width(case.type) %}static_cast<NSUInteger>(polyglue::FloatWord::comparable({{ stored(case) }})){% else %}static_cast<NSUInteger>({{ stored(case) }}){% endif %}
 {%- endmacro %}
 @implementation {{ name }} {
     {{ tag }} storedTag;
@@ -40,7 +40,7 @@ stored{{ case.cpp_name }}
 {% endif %}
     {{ name }} *variant = [super new];
     variant->storedTag = {{ tag }}{{ case.cpp_name }};
-    variant->{{ stored(case) }} = {% if profile.copies_field(case.type) %}[value copy]{% elif case.type.boolean %}value != 0{% else %}value{% endif %};
+    variant->{{ stored(case) }} = {% if profile.copies_field(case.type) %}[value copy]{% elif profile.is_boolean(case.type) %}value != 0{% else %}value{% endif %};
     return variant;
 }
 {% endif %}

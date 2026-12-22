@@ -32,6 +32,17 @@ internal static class Program
         ExpectConversionFailure(() => service.Move(new GeoPoint(89.5, 0), 222000), "a result outside the map");
         ExpectConversionFailure(() => service.Follow(new EastTracker(200), new GeoPoint(0, 0)), "a tracker result outside the map");
         ExpectConversionFailure(() => service.Nearest([new GeoPoint(-12, 2), new GeoPoint(0, 190)]), "a list element outside the map");
+
+        // A Distance crosses as a plain float64, directly, in a record, as an optional value and through an odometer that C++ calls.
+        var leg = service.Leg(new Distance(1000), new Distance(250));
+        Expect(leg, new Leg(new Distance(1000), new Distance(250)), "a leg holding two distances");
+        Expect(service.Leg(new Distance(1000), null).Detour, null, "a leg with no detour");
+        Expect(service.Remaining(leg, new Distance(400)), new Distance(850), "the distance left");
+        Expect(service.Measure(new TripOdometer(100), new Distance(50)), new Distance(150), "a distance the C# odometer added");
+        Expect(service.Walked(), new Distance(150), "the distance walked");
+        ExpectConversionFailure(() => service.Remaining(leg, new Distance(-1)), "a negative argument");
+        ExpectConversionFailure(() => service.Remaining(leg, new Distance(2000)), "a negative result");
+        ExpectConversionFailure(() => service.Measure(new TripOdometer(-100), new Distance(50)), "a negative odometer result");
         Console.WriteLine("C# external types passed");
     }
 

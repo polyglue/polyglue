@@ -1,0 +1,76 @@
+schema_version: 1
+name: Distance
+version: "1.0.0"
+representation: float64
+semantics: value
+ownership: value
+targets:
+  c:
+    expose_representation: true
+  cpp:
+    type: app::maps::Distance
+    includes: [app/maps/distance.hpp]
+    adapter:
+      type: app::maps::DistanceAdapter
+      includes: [app/maps/distance-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  kotlin:
+    type: app.maps.Distance
+    imports: [app.maps.Distance, app.maps.DistanceAdapter]
+    adapter:
+      type: app.maps.DistanceAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  java:
+    type: app.maps.Distance
+    imports: [app.maps.Distance, app.maps.DistanceAdapter]
+    adapter:
+      type: app.maps.DistanceAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  swift:
+    type: Maps.Distance
+    imports: [Maps]
+    adapter:
+      type: DistanceAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  objc:
+    type: MAPDistance
+    includes: [MAPDistance.h]
+    adapter:
+      type: MAPDistanceAdapter
+      includes: [MAPDistanceAdapter.h]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  dart:
+    type: Distance
+    imports: [package:maps/distance.dart]
+    adapter:
+      type: DistanceAdapter
+      imports: [package:maps/distance_adapter.dart]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  wasm:
+    type: Distance
+    imports: [./distance.mjs]
+    adapter:
+      type: DistanceAdapter
+      imports: [./distance-adapter.mjs]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  python:
+    type: Distance
+    imports: [maps.distance]
+    adapter:
+      type: DistanceAdapter
+      imports: [maps.distance_adapter]
+      to_representation: to_representation
+      from_representation: from_representation
+  csharp:
+    type: App.Maps.Distance
+    adapter:
+      type: App.Maps.DistanceAdapter
+      to_representation: ToRepresentation
+      from_representation: FromRepresentation

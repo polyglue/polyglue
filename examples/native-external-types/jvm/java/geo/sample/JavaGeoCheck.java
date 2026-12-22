@@ -1,7 +1,9 @@
 package geo.sample;
 
+import app.maps.Distance;
 import app.maps.GeoPoint;
 import geo.Found;
+import geo.Leg;
 import geo.LocationService;
 import geo.Stop;
 import java.util.List;
@@ -26,6 +28,16 @@ public final class JavaGeoCheck {
         // The Java adapter rejects an argument outside the map before the call, and a tracker that leaves the map fails the call.
         checkConversionFailure(() -> service.move(new GeoPoint(-95.0, 0.0), 1.0), "an argument outside the map");
         checkConversionFailure(() -> service.follow(point -> new GeoPoint(-95.0, 0.0), new GeoPoint(0.0, 0.0)), "a tracker result outside the map");
+
+        // A Distance crosses as a plain float64, directly, in a record, as an optional value and through an odometer that C++ calls.
+        Leg leg = service.leg(new Distance(1000.0), new Distance(250.0));
+        check(leg.equals(new Leg(new Distance(1000.0), new Distance(250.0))), "a leg holding two distances");
+        check(service.leg(new Distance(1000.0), null).detour() == null, "a leg with no detour");
+        check(service.remaining(leg, new Distance(400.0)).equals(new Distance(850.0)), "the distance left");
+        check(service.measure(walked -> new Distance(walked.getMeters() + 100.0), new Distance(50.0)).equals(new Distance(150.0)), "a distance the Java odometer added");
+        check(service.walked().equals(new Distance(150.0)), "the distance walked");
+        checkConversionFailure(() -> service.remaining(leg, new Distance(-1.0)), "a negative argument");
+        checkConversionFailure(() -> service.measure(walked -> new Distance(-1.0), new Distance(50.0)), "a negative odometer result");
     }
 
     private static void checkConversionFailure(Runnable call, String what) {

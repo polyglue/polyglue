@@ -139,15 +139,11 @@ class Compiler:
         if named and library is None:
             raise SemanticError("IMPLEMENTATION_LIBRARY", f"{', '.join(named)} name a {'JavaScript' if target == 'wasm' else 'Dart'} implementation, so set targets.{target}.implementations to the library that defines it", span)
 
-    # The generated package imports the app types and adapters of external types, and it depends only on the app package that targets.dart.implementations names, so every adapter library is a library of that package. Dart Web does not convert external types yet.
+    # The generated package imports the app types and adapters of external types, and it depends only on the app package that targets.dart.implementations names, so every adapter library is a library of that package.
     @staticmethod
-    def check_dart_adapters(plan: NativePlan, span: SourceSpan, implementations: DartImplementations | None, *, web: bool) -> None:
+    def check_dart_adapters(plan: NativePlan, span: SourceSpan, implementations: DartImplementations | None) -> None:
         for identity, mapping in plan.adapters.items():
             name = ".".join(identity)
-
-            if web:
-                raise SemanticError("NATIVE_UNSUPPORTED", f"External type {name} has a dart adapter, which Dart Web does not generate yet", span)
-
             adapter = mapping.adapter
             assert adapter is not None
             libraries = (*mapping.references, *adapter.references)
@@ -156,6 +152,19 @@ class Compiler:
 
             if foreign:
                 raise SemanticError("IMPLEMENTATION_LIBRARY", f"External type {name} imports {', '.join(foreign)} for its dart adapter, so set targets.dart.implementations to a library of the app package that defines the type and the adapter", span)
+
+    # Dart Web calls the core through the generated JavaScript module, which must carry the representation, because a JavaScript adapter would expect the page's own type.
+    @staticmethod
+    def check_dart_web_bundle(manifest: SourceManifest, span: SourceSpan) -> None:
+        if not manifest.dart_web:
+            return
+
+        for external in manifest.external_types:
+            mapping = external.targets.get("wasm")
+
+            if mapping is not None and mapping.adapter is not None:
+                name = ".".join((*manifest.name, external.name))
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Dart Web calls the generated JavaScript module, where external type {name} has a wasm adapter. Set targets.wasm.expose_representation in {external.descriptor}, and the Dart adapter converts the representation", span)
 
     # A target carries an external type through its adapter only where it generates the conversion, and everywhere as the representation the descriptor exposes on it.
     @staticmethod
@@ -303,7 +312,8 @@ class Compiler:
 
             support = Path(relpath(support_package, folder / "dart")).as_posix()
             Compiler.check_implementations(plan, span, "dart", manifest.dart_implementations)
-            Compiler.check_dart_adapters(plan, span, manifest.dart_implementations, web=manifest.dart_web)
+            Compiler.check_dart_adapters(plan, span, manifest.dart_implementations)
+            Compiler.check_dart_web_bundle(manifest, span)
             profile = DartProfile(
                 plan,
                 span,
@@ -584,7 +594,8 @@ class Compiler:
                 files[f"{implementations}.c"] = environment.get_template("swift/implementations.c.jinja").render(plan=plan, interfaces=created, swift_module=swift_module).encode("utf-8")
 
             # A module without Swift dependencies is one SwiftPM package, so a consumer depends on its folder and imports the module. Only the generated Swift source belongs to the module target.
-            if not dependencies:
+            # A module with Swift adapters compiles them beside the generated source, against the app's own modules, so the app declares that target itself.
+            if not dependencies and not plan.adapters:
                 entries = {PurePosixPath(name).parts[0] for name in files} | {"support", MANIFEST}
                 excluded = sorted(entries - {swift_file})
                 files["Package.swift"] = environment.get_template("swift/package.swift.jinja").render(swift_module=swift_module, excluded=excluded, source=swift_file, implementations=PurePosixPath(implementations).name if created else "").encode("utf-8")

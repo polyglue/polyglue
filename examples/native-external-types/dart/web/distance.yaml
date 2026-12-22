@@ -1,0 +1,25 @@
+schema_version: 1
+name: Distance
+version: "1.0.0"
+representation: float64
+semantics: value
+ownership: value
+targets:
+  cpp:
+    type: app::maps::Distance
+    includes: [app/maps/distance.hpp]
+    adapter:
+      type: app::maps::DistanceAdapter
+      includes: [app/maps/distance-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  dart:
+    type: Distance
+    imports: [package:maps/distance.dart]
+    adapter:
+      type: DistanceAdapter
+      imports: [package:maps/distance_adapter.dart]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  wasm:
+    expose_representation: true
