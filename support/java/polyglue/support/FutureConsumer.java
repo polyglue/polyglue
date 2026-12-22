@@ -30,12 +30,14 @@ public final class FutureConsumer<T> extends CompletableFuture<T> implements Asy
 
     @Override
     public boolean cancel(boolean mayInterruptIfRunning) {
-        AsyncConsumer.Call call = storedCall;
+        // The future is cancelled first, because the native operation can end inside the request and would complete it with an ordinary failure.
+        final boolean cancelled = super.cancel(mayInterruptIfRunning);
+        final AsyncConsumer.Call call = storedCall;
 
         if (call != null) {
             call.cancel();
         }
 
-        return super.cancel(mayInterruptIfRunning);
+        return cancelled;
     }
 }
