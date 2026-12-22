@@ -17,6 +17,11 @@ target_include_directories(vault_native PRIVATE "${POLYGLUE_CPP_BUNDLE}" "${POLY
 target_link_libraries(vault_native PRIVATE polyglue::csharp)
 set_target_properties(vault_native PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 
+# The .NET host loads libstdc++ into the global scope before the app binary, so on Linux the binary binds its own calls to its own allocation operators, as every Windows DLL does.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_options(vault_native PRIVATE "-Wl,-Bsymbolic-functions")
+endif()
+
 if(MSVC)
     target_compile_options(vault_native PRIVATE /W4 /WX)
 else()
