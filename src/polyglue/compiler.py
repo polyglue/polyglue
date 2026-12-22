@@ -44,9 +44,9 @@ from polyglue.wasm_profile import WasmProfile
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
 # The targets whose adapters convert a representation that owns no storage, such as numbers, enums and records of them.
 PLAIN_REPRESENTATIONS = frozenset({"swift", "objc", "dart", "wasm"})
-# The positions where a target converts an external type through the adapter its descriptor names.
+# The targets that convert an external type through the adapter its descriptor names, and the positions where they do. C has no adapter and uses the representation.
+ADAPTER_TARGETS = frozenset({"cpp", "kotlin", "java", "swift", "objc", "dart", "wasm", "python", "csharp"})
 CONVERTED_POSITIONS = frozenset({"operation", "field", "nested"})
-ADAPTER_POSITIONS = dict.fromkeys(("cpp", "kotlin", "java", "swift", "objc", "dart", "wasm", "python"), CONVERTED_POSITIONS)
 POSITION_NAMES = {"operation": "as an operation argument or result", "field": "in a record field or variant case", "callback": "in a callback", "constant": "as a constant", "nested": "inside a container", "generic": "as a type argument of a generic record"}
 # The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
 BINARY_FILES = {
@@ -167,10 +167,10 @@ class Compiler:
 
             # Every target that holds C++ implementation code converts with the C++ adapter, so its positions apply to each of them.
             for language in sorted({target, "cpp"} & external.targets.keys()):
-                converted = position in ADAPTER_POSITIONS.get(language, frozenset())
+                converted = language in ADAPTER_TARGETS and position in CONVERTED_POSITIONS
 
                 if module in reachable and external.targets[language].adapter is not None and not converted:
-                    limit = "converts an external type in operation arguments and results, records, variants and the containers they hold, but not in callbacks, constants or generic records" if language in ADAPTER_POSITIONS else "is not generated yet"
+                    limit = "converts an external type in operation arguments and results, records, variants and the containers they hold, but not in callbacks, constants or generic records" if language in ADAPTER_TARGETS else "is not generated"
                     raise SemanticError("NATIVE_UNSUPPORTED", f"Module {'.'.join(module)} uses external type {'.'.join(identity)} {POSITION_NAMES[position]}. A {language} adapter {limit}, so set targets.{language}.expose_representation in {external.descriptor} to use its representation on {language}.", span)
 
     # A held value converts into one C value that outlives the adapter's result, so a C++ adapter inside a record, a variant or a container returns a representation that owns no storage the C value could borrow. Lists of numbers or text, set keys, streams and weak references hold their elements in forms no adapter converts, on C++ or on the target.

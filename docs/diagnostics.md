@@ -24,6 +24,7 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `CONFIG_VALUE` | error | A setting has a value that is not allowed. | Use one of the values the configuration reference lists for the key. |
 | `CONSTANT_CYCLE` | error | Constants refer to each other in a cycle. | Break the cycle by giving one constant a literal value. |
 | `CSHARP_BRIDGE_LIMIT` | error | A value crossing the C# bridge has more than 256 scalar fields. | Split the record or pass part of it separately. |
+| `CSHARP_EXTERNAL_TYPE` | error | The `csharp` mapping of an external type does not give full dotted C# names. | Write the namespace in `type`, such as `App.Maps.GeoPoint`, and remove `imports`. |
 | `CSHARP_NAME_COLLISION` | error | A generated C# name collides with another type, member or namespace. | Rename the declaration, give it an explicit target name or set targets.csharp.namespace. |
 | `DART_BRIDGE_LIMIT` | error | A value crossing the Dart bridge has more than 256 scalar fields. | Split the record or pass part of it separately. |
 | `DART_NAME_COLLISION` | error | Two generated Dart names collide. | Rename one declaration or give it an explicit target name. |

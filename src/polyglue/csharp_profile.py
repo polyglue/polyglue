@@ -1,5 +1,6 @@
 import json
 from collections.abc import Mapping
+from dataclasses import replace
 from itertools import count
 
 from jinja2 import Environment
@@ -33,6 +34,7 @@ SUPPORT_TYPES = {
     "PolyGlueCancellationLink",
     "PolyGlueCancellationObserver",
     "PolyGlueCodecs",
+    "PolyGlueConversion",
     "PolyGlueDecoder",
     "PolyGlueArrays",
     "PolyGlueDispatcher",
@@ -173,6 +175,9 @@ class CsharpProfile:
         self.constants = "".join(CsharpProfile.pascal(part) for part in plan.module) + "Constants"
         self.contract_entry = f"polyglue_csharp_check_contract_{'_'.join(plan.module)}"
         self.aliases = InstanceNaming.alias_names(plan, "C#", span)
+        # The external types whose C# mapping names a host type and adapter, which the public API uses in place of the representation.
+        self.adapters = plan.adapters
+        self.check_adapters()
         self.validate(InstanceNaming.plan(plan, self.aliases))
         self.layout = PackedListLayout(self.glue, span, "CSHARP")
         self.names = count()
@@ -184,6 +189,28 @@ class CsharpProfile:
         own = [record.type for record in plan.records] + [definition.type for definition in plan.enums]
         names = {native_type.c_name: native_type.cpp_name for native_type in own} | {interface.c_name: interface.cpp_name for interface in plan.interfaces}
         return self.owners | {c_name: (self.namespace, name) for c_name, name in names.items()}
+
+    # Generated code names the app's types by their full names, so a mapping has nothing to import.
+    def check_adapters(self) -> None:
+        for identity, mapping in self.adapters.items():
+            adapter = mapping.adapter
+            assert adapter is not None and mapping.type is not None
+
+            if mapping.references or adapter.references or "::" in mapping.type or "::" in adapter.type:
+                raise SemanticError("CSHARP_EXTERNAL_TYPE", f"The csharp mapping of external type {'.'.join(identity)} must give its type and adapter as full dotted C# names, without imports", self.span)
+
+    @staticmethod
+    def global_name(name: str) -> str:
+        return "global::" + ".".join(CsharpProfile.escape(part) for part in name.split("."))
+
+    # The adapter converts a value of an adapted external type, and a failure it throws becomes a PolyGlueException with the ConversionFailed status.
+    def adapt(self, native_type: NativeType, value: str, *, to_representation: bool) -> str:
+        mapping = self.adapters[native_type.external]
+        adapter = mapping.adapter
+        assert adapter is not None and mapping.type is not None
+        host, representation = CsharpProfile.global_name(mapping.type), self.type(replace(native_type, external=()))
+        source, target, function = (host, representation, adapter.to_representation) if to_representation else (representation, host, adapter.from_representation)
+        return f"global::PolyGlue.PolyGlueConversion.Convert<{source}, {target}>({CsharpProfile.global_name(adapter.type)}.{CsharpProfile.escape(function)}, {value})"
 
     # The codecs of a record or an enum live in the module that declares it.
     def codecs(self, native_type: NativeType) -> str:
@@ -305,9 +332,14 @@ class CsharpProfile:
 
     # The erased form drops the nullable annotation of a reference type, as the CLR signature of a method does.
     def type(self, native_type: NativeType, erased: bool = False) -> str:
+        if native_type.external in self.adapters:
+            host = self.adapters[native_type.external].type
+            assert host is not None
+            return CsharpProfile.global_name(host)
+
         if native_type.optional_payload is not None:
             payload = self.type(native_type.optional_payload, erased)
-            return payload if erased and not CsharpProfile.value_type(native_type.optional_payload) else f"{payload}?"
+            return payload if erased and not self.value_type(native_type.optional_payload) else f"{payload}?"
 
         if native_type.array_element is not None:
             return f"{self.type(native_type.array_element, erased)}[]"
@@ -364,8 +396,11 @@ class CsharpProfile:
         return native_type.cpp_name
 
     # A C# struct or enum, whose optional form is a distinct Nullable type. Every other type is a class, an interface or a delegate.
-    @staticmethod
-    def value_type(native_type: NativeType) -> bool:
+    def value_type(self, native_type: NativeType) -> bool:
+        # The descriptor does not say whether a host type is a class or a struct, so overloads that only its class form would make equal are rejected.
+        if native_type.external in self.adapters:
+            return False
+
         return native_type.boolean or bool(native_type.float_width) or native_type.c_name in INTEGERS or bool(native_type.nominal) or bool(native_type.temporal) or native_type.uuid or native_type.cancellation
 
     # The declared CancellationToken parameter of an operation. On an async operation it also cancels the operation, so the operation takes no second token.
@@ -418,6 +453,11 @@ class CsharpProfile:
 
     # A caller lends the references a value holds for its call, and a C# implementation transfers those of its result. Inside a record codec the call decides, so a dynamic codec lends through its call or transfers when it has none.
     def encode(self, native_type: NativeType, value: str, words: str, offset: str, values: str, call: str = "call", transfer: bool = False, *, dynamic: bool = False) -> str:
+        if native_type.external in self.adapters:
+            converted = self.local()
+            write = self.encode(replace(native_type, external=()), converted, words, offset, values, call, transfer, dynamic=dynamic)
+            return f"var {converted} = {self.adapt(native_type, value, to_representation=True)}; {write}"
+
         if native_type.optional_payload is not None:
             present = self.local()
             payload = self.encode(native_type.optional_payload, present, words, f"{offset} + 1", values, call, transfer, dynamic=dynamic)
@@ -511,6 +551,9 @@ class CsharpProfile:
 
     # A caller adopts the references a native result holds, and a C# implementation retains those lent for its call. Inside a record codec its retain argument decides.
     def decode(self, native_type: NativeType, words: str, offset: str, values: str, retain: bool = False, *, dynamic: bool = False) -> str:
+        if native_type.external in self.adapters:
+            return self.adapt(native_type, self.decode(replace(native_type, external=()), words, offset, values, retain, dynamic=dynamic), to_representation=False)
+
         if native_type.optional_payload is not None:
             optional = self.type(native_type)
             payload = self.decode(native_type.optional_payload, words, f"{offset} + 1", values, retain, dynamic=dynamic)
@@ -598,9 +641,8 @@ class CsharpProfile:
         return f"unchecked(({INTEGERS[native_type.c_name][0]}){words}[{offset}])"
 
     # Text, bytes and collections are references the constructor of a record rejects when null.
-    @staticmethod
-    def null_checked(native_type: NativeType) -> bool:
-        return native_type.optional_payload is None and bool(native_type.value_kind or native_type.result_arguments or CsharpProfile.collection(native_type))
+    def null_checked(self, native_type: NativeType) -> bool:
+        return native_type.external not in self.adapters and native_type.optional_payload is None and bool(native_type.value_kind or native_type.result_arguments or CsharpProfile.collection(native_type))
 
     @staticmethod
     def collection(native_type: NativeType) -> bool:
@@ -609,6 +651,11 @@ class CsharpProfile:
     # A record keeps its own copy of bytes and collections, so a caller that changes its array or list later never changes the record.
     def stored(self, native_type: NativeType, value: str) -> str:
         payload = native_type.optional_payload or native_type
+
+        # The app's own type decides how its values are copied, so a record keeps the value it was given.
+        if payload.external in self.adapters:
+            return value
+
         prefix = f"{value} is null ? null : " if native_type.optional_payload is not None else ""
 
         if payload.value_kind == "POLYGLUE_VALUE_BYTES" or payload.array_element is not None:

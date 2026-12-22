@@ -14,3 +14,4 @@ targets:
     implementations: dart/lib/geo_point_adapter.dart
   wasm: {}
   python: {}
+  csharp: {}

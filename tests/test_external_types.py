@@ -353,7 +353,7 @@ def test_a_cpp_adapter_inside_a_value_needs_a_representation_it_can_hold(tmp_pat
     assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.source_name.endswith("geo.idl")
 
 
-def test_every_target_follows_the_cpp_adapter_and_a_csharp_adapter_is_not_generated(tmp_path):
+def test_every_target_follows_the_cpp_adapter_and_a_c_adapter_is_not_generated(tmp_path):
     exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
     config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
     (tmp_path / "field/geo.idl").write_text(IDL + "\ncallback Located(point: GeoPoint): void;\n", encoding="utf-8")
@@ -361,12 +361,12 @@ def test_every_target_follows_the_cpp_adapter_and_a_csharp_adapter_is_not_genera
     with pytest.raises(SemanticError, match="A cpp adapter converts an external type in operation arguments and results"):
         Compiler.from_file(config).generate("kotlin", tmp_path / "out")
 
-    csharp = DESCRIPTOR + "  csharp:\n    type: Maps.GeoPoint\n    adapter: {type: Maps.GeoPointAdapter, to_representation: ToRepresentation, from_representation: FromRepresentation}\n"
-    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": csharp}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  csharp: {}\n")
-    (tmp_path / "managed/geo.idl").write_text(IDL + ADAPTED_USE, encoding="utf-8")
+    adapted_c = DESCRIPTOR + "  c:\n    type: app_geo_point\n    adapter: {type: app_geo_point, to_representation: to_value, from_representation: from_value}\n"
+    config = write_module(tmp_path / "adapted", {"types/geo-point.yaml": adapted_c}, targets="targets:\n  c: {}\n  cpp: {}\n  kotlin: {}\n")
+    (tmp_path / "adapted/geo.idl").write_text(IDL + ADAPTED_USE, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A csharp adapter is not generated yet") as raised:
-        Compiler.from_file(config).generate("csharp", tmp_path / "out")
+    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A c adapter is not generated, so set targets.c.expose_representation") as raised:
+        Compiler.from_file(config).generate("c", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
 
@@ -578,6 +578,48 @@ def test_a_python_mapping_names_one_member_of_one_module(tmp_path, old, new):
 
     assert raised.value.code == "PYTHON_EXTERNAL_IMPORT"
     assert not (tmp_path / "out").exists()
+
+
+CSHARP_TARGET = "  csharp:\n    type: App.Maps.GeoPoint\n    adapter: {type: App.Maps.GeoPointAdapter, to_representation: ToRepresentation, from_representation: FromRepresentation}\n"
+CSHARP_BLOCK = "targets:\n  cpp: {}\n  kotlin: {}\n  csharp: {}\n"
+
+
+def test_csharp_converts_external_types_through_the_full_names_of_the_host_type_and_adapter(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + CSHARP_TARGET}, targets=CSHARP_BLOCK)
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("csharp", output)
+    trails = (output / "csharp/Trails.cs").read_text(encoding="utf-8")
+    visit = (output / "csharp/Visit.cs").read_text(encoding="utf-8")
+    codecs = (output / "csharp/PolyGlueCodecs.cs").read_text(encoding="utf-8")
+
+    assert "global::App.Maps.GeoPoint? Trail(global::System.Collections.Generic.IReadOnlyList<global::App.Maps.GeoPoint> points);" in trails
+    assert "public global::App.Maps.GeoPoint Point { get; }" in visit and "Point = point;" in visit
+    assert "PolyGlueConversion.Convert<global::App.Maps.GeoPoint, GeoPointValue>(global::App.Maps.GeoPointAdapter.ToRepresentation, value.Point);" in codecs
+    assert "new Visit(global::PolyGlue.PolyGlueConversion.Convert<GeoPointValue, global::App.Maps.GeoPoint>(global::App.Maps.GeoPointAdapter.FromRepresentation, PolyGlueCodecs.ReadGeoPointValue(words, offset + 0, values)))" in codecs
+
+
+@pytest.mark.parametrize(("old", "new"), [("type: App.Maps.GeoPoint\n", "type: App::Maps::GeoPoint\n"), ("type: App.Maps.GeoPoint\n", "type: GeoPoint\n    imports: [App.Maps]\n")])
+def test_a_csharp_mapping_gives_full_dotted_names(tmp_path, old, new):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + CSHARP_TARGET.replace(old, new)}, targets=CSHARP_BLOCK)
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="as full dotted C# names, without imports") as raised:
+        Compiler.from_file(config).generate("csharp", tmp_path / "out")
+
+    assert raised.value.code == "CSHARP_EXTERNAL_TYPE"
+    assert not (tmp_path / "out").exists()
+
+
+# A host type may be a class, whose nullable form the CLR does not tell apart, so overloads that differ only by it are one method.
+def test_csharp_overloads_on_an_optional_host_type_collide(tmp_path):
+    overloads = "\ninterface Trails {\n    trail(point: GeoPoint): void;\n    trail(point: optional<GeoPoint>): void;\n}\n"
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + CSHARP_TARGET}, targets=CSHARP_BLOCK)
+    (tmp_path / "geo/geo.idl").write_text(IDL + overloads, encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="C# overloads of Trails.Trail have the same parameter types"):
+        Compiler.from_file(config).generate("csharp", tmp_path / "out")
 
 
 def test_a_kotlin_adapter_cannot_convert_the_elements_of_a_list_of_numbers(tmp_path):

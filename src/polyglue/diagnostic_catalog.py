@@ -25,6 +25,7 @@ DIAGNOSTICS = (
     Diagnostic("CONFIG_VALUE", ERROR, "A setting has a value that is not allowed", "Use one of the values the configuration reference lists for the key."),
     Diagnostic("CONSTANT_CYCLE", ERROR, "Constants refer to each other in a cycle", "Break the cycle by giving one constant a literal value."),
     Diagnostic("CSHARP_BRIDGE_LIMIT", ERROR, "A value crossing the C# bridge has more than 256 scalar fields", "Split the record or pass part of it separately."),
+    Diagnostic("CSHARP_EXTERNAL_TYPE", ERROR, "The `csharp` mapping of an external type does not give full dotted C# names", "Write the namespace in `type`, such as `App.Maps.GeoPoint`, and remove `imports`."),
     Diagnostic("CSHARP_NAME_COLLISION", ERROR, "A generated C# name collides with another type, member or namespace", "Rename the declaration, give it an explicit target name or set targets.csharp.namespace."),
     Diagnostic("DART_BRIDGE_LIMIT", ERROR, "A value crossing the Dart bridge has more than 256 scalar fields", "Split the record or pass part of it separately."),
     Diagnostic("DART_NAME_COLLISION", ERROR, "Two generated Dart names collide", "Rename one declaration or give it an explicit target name."),

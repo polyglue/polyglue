@@ -93,6 +93,16 @@ jobs:
           cmake -S examples/accounts/csharp -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_DOMAIN_CSHARP_BUNDLE="$work/domain-csharp" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DPOLYGLUE_REPOSITORY_CSHARP_BUNDLE="$work/repository-csharp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           dotnet run --project examples/accounts/csharp/AccountsChecks.csproj --configuration Release | grep -F "C# accounts passed"
+      - name: External types
+        run: |
+          work="$PWD/build/csharp-external-types"
+          mkdir -p "$work"
+          for target in cpp csharp; do
+            uv run --locked polyglue generate --target "$target" --config examples/native-external-types/module.yaml --output "$work/$target"
+          done
+          cmake -S examples/native-external-types/csharp -B "$work/native" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_CSHARP_BUNDLE="$work/csharp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dotnet run --project examples/native-external-types/csharp/GeoChecks.csproj --configuration Release | grep -F "C# external types passed"
       - name: Generated glue fault sweep and baseline
         run: |
           work="$PWD/build/csharp-faults"

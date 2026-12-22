@@ -21,8 +21,8 @@ public sealed class PolyGlueException : Exception
     // The safe message the failing side gave, without the status prefix, which a failed C# producer passes to the reader.
     internal string? Explanation { get; }
 
-    // The status native code receives when an implementation throws this: a failure status of its own, or else a provider failure.
-    internal PolyGlueStatus ProviderStatus => Status > PolyGlueStatus.Ok && Status <= PolyGlueStatus.ProviderFailed ? Status : PolyGlueStatus.ProviderFailed;
+    // The status native code receives when an implementation throws this: a failure status of its own, a value that its adapter could not convert, or else a provider failure.
+    internal PolyGlueStatus ProviderStatus => Status > PolyGlueStatus.Ok && Status <= PolyGlueStatus.ProviderFailed || Status == PolyGlueStatus.ConversionFailed ? Status : PolyGlueStatus.ProviderFailed;
 
     // A code outside the ABI range is an internal error, because the ABI gives it no other meaning.
     internal static PolyGlueException From(uint code)

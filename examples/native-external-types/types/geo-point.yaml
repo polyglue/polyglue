@@ -68,3 +68,9 @@ targets:
       imports: [maps.geo_point_adapter]
       to_representation: to_representation
       from_representation: from_representation
+  csharp:
+    type: App.Maps.GeoPoint
+    adapter:
+      type: App.Maps.GeoPointAdapter
+      to_representation: ToRepresentation
+      from_representation: FromRepresentation
