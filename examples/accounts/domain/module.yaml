@@ -7,3 +7,5 @@ targets:
     namespace: accounts::domain
   python:
     package: accounts_domain
+  csharp:
+    namespace: Accounts.Domain

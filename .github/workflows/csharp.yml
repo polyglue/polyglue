@@ -82,6 +82,17 @@ jobs:
           cmake --build "$work/native" --config Release --parallel --target blocking_native
           dotnet build examples/http/blocking/csharp/BlockingChecks.csproj --configuration Release
           uv run --locked python examples/http/run-check.py dotnet examples/http/blocking/csharp/bin/Release/net11.0/BlockingChecks.dll | grep -F "C# blocking worker passed"
+      - name: Accounts
+        run: |
+          work="$PWD/build/csharp-accounts"
+          mkdir -p "$work"
+          for module in domain repository; do
+            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
+            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target csharp --output "$work/$module-csharp"
+          done
+          cmake -S examples/accounts/csharp -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_DOMAIN_CSHARP_BUNDLE="$work/domain-csharp" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DPOLYGLUE_REPOSITORY_CSHARP_BUNDLE="$work/repository-csharp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dotnet run --project examples/accounts/csharp/AccountsChecks.csproj --configuration Release | grep -F "C# accounts passed"
       - name: Generated glue fault sweep and baseline
         run: |
           work="$PWD/build/csharp-faults"

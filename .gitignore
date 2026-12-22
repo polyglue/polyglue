@@ -58,3 +58,5 @@ __pycache__/
 /examples/http/blocking/csharp/obj/
 /examples/native-faults/csharp/bin/
 /examples/native-faults/csharp/obj/
+/examples/accounts/csharp/bin/
+/examples/accounts/csharp/obj/

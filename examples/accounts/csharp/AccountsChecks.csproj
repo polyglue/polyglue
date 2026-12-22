@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The generated bundles of both modules and the native library this check loads. -->
+    <PolyGlueDomainBundle Condition="'$(PolyGlueDomainBundle)' == ''">$(MSBuildProjectDirectory)/../../../build/csharp-accounts/domain-csharp</PolyGlueDomainBundle>
+    <PolyGlueRepositoryBundle Condition="'$(PolyGlueRepositoryBundle)' == ''">$(MSBuildProjectDirectory)/../../../build/csharp-accounts/repository-csharp</PolyGlueRepositoryBundle>
+    <PolyGlueNative Condition="'$(PolyGlueNative)' == ''">$(MSBuildProjectDirectory)/../../../build/csharp-accounts/native</PolyGlueNative>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(PolyGlueDomainBundle)/csharp/**/*.cs" />
+    <Compile Include="$(PolyGlueRepositoryBundle)/csharp/**/*.cs" />
+    <Compile Include="$(PolyGlueRepositoryBundle)/support/csharp/runtime/*.cs" />
+    <None Include="$(PolyGlueNative)/**/libaccounts_native.so;$(PolyGlueNative)/**/libaccounts_native.dylib;$(PolyGlueNative)/**/accounts_native.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
+
+</Project>

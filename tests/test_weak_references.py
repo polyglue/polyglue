@@ -141,7 +141,7 @@ def test_csharp_weak_references_lend_adopt_retain_and_transfer_weak_tickets(tmp_
     weak = "global::PolyGlue.PolyGlueWeakRef<Listener>"
     opener = "static (owner, at) => ListenerBinding.Adopt(owner, at)"
 
-    assert f"{weak}.Lend(listener, call, call.Input, 0);" in sources["HubBinding.cs"] and f"{weak}.Adopt(call.Output, 0, {opener})" in sources["HubBinding.cs"]
+    assert f"{weak}.Lend(listener, polyglueCall, polyglueCall.Input, 0);" in sources["HubBinding.cs"] and f"{weak}.Adopt(polyglueCall.Output, 0, {opener})" in sources["HubBinding.cs"]
     assert f"{weak}.Retain(" in sources["HubDispatcher.cs"] and f"{weak}.Transfer(" in sources["HubDispatcher.cs"]
     assert f"{weak}.Decode(words, offset + 0, retain, {opener})" in sources["PolyGlueCodecs.cs"] and f"{weak}.Encode(value.Target, call, words, offset + 0);" in sources["PolyGlueCodecs.cs"]
     assert f"public static unsafe {weak} Weaken(Listener value)" in sources["Listener.cs"]

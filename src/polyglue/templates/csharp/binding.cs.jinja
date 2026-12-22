@@ -8,42 +8,42 @@
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) | length > 0 %}
 {% set output_slots = profile.layout.byte_slots(operation.result) | length > 0 %}
 {% if operation.async_contract %}
-        var operation = new PolyGlueOperation<{{ "bool" if operation.result.c_name == "void" else profile.type(operation.result) }}>(static (words, values) => {{ "true" if operation.result.c_name == "void" else profile.decode(operation.result, "words", "0", "values") }}, static (pending, state, details) => PolyGlueNative.{{ profile.native_name(operation, "Take") }}(pending, &PolyGlueHost.Deliver, state, details), {{ profile.declared_token(operation) or "cancellationToken" }});
-        uint status;
+        var polyglueOperation = new PolyGlueOperation<{{ "bool" if operation.result.c_name == "void" else profile.type(operation.result) }}>(static (polyglueWords, polyglueValues) => {{ "true" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueWords", "0", "polyglueValues") }}, static (polygluePending, polyglueState, polyglueDetails) => PolyGlueNative.{{ profile.native_name(operation, "Take") }}(polygluePending, &PolyGlueHost.Deliver, polyglueState, polyglueDetails), {{ profile.declared_token(operation) or "cancellationToken" }});
+        uint polyglueStatus;
 
-        using (var call = new PolyGlueCall({{ input_width }}, {{ "true" if input_slots else "false" }}, 0, false))
+        using (var polyglueCall = new PolyGlueCall({{ input_width }}, {{ "true" if input_slots else "false" }}, 0, false))
         {
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-            {{ profile.encode(arg.type, profile.escape(arg.cpp_name), "call.Input", offset | string, "call.InputValues") }}
+            {{ profile.encode(arg.type, profile.escape(arg.cpp_name), "polyglueCall.Input", offset | string, "polyglueCall.InputValues", "polyglueCall") }}
 {% endfor %}
-            status = PolyGlueNative.{{ profile.native_name(operation, "Start") }}({% if receiver %}call.Lease(owner), {% endif %}call.Input, call.InputValues, operation.Pending);
+            polyglueStatus = PolyGlueNative.{{ profile.native_name(operation, "Start") }}({% if receiver %}polyglueCall.Lease(polyglueOwner), {% endif %}polyglueCall.Input, polyglueCall.InputValues, polyglueOperation.Pending);
 {% if profile.declared_token(operation) %}
 
-            if (status == (uint)PolyGlueStatus.Ok)
+            if (polyglueStatus == (uint)PolyGlueStatus.Ok)
             {
-                operation.Keep(call.TakeLinks());
+                polyglueOperation.Keep(polyglueCall.TakeLinks());
             }
 {% endif %}
         }
 
-        if (status != (uint)PolyGlueStatus.Ok)
+        if (polyglueStatus != (uint)PolyGlueStatus.Ok)
         {
-            operation.Abandon();
-            throw PolyGlueException.From(status);
+            polyglueOperation.Abandon();
+            throw PolyGlueException.From(polyglueStatus);
         }
 
-        operation.Watch();
-        return operation.Task;
+        polyglueOperation.Watch();
+        return polyglueOperation.Task;
 {% else %}
-        using var call = new PolyGlueCall({{ input_width }}, {{ "true" if input_slots else "false" }}, {{ output_width }}, {{ "true" if output_slots else "false" }});
+        using var polyglueCall = new PolyGlueCall({{ input_width }}, {{ "true" if input_slots else "false" }}, {{ output_width }}, {{ "true" if output_slots else "false" }});
 {% for arg, offset in profile.layout.fields(operation.arguments) %}
-        {{ profile.encode(arg.type, profile.escape(arg.cpp_name), "call.Input", offset | string, "call.InputValues") }}
+        {{ profile.encode(arg.type, profile.escape(arg.cpp_name), "polyglueCall.Input", offset | string, "polyglueCall.InputValues", "polyglueCall") }}
 {% endfor %}
-        nint details = 0;
-        var status = PolyGlueNative.{{ profile.native_name(operation) }}({% if receiver %}call.Lease(owner), {% endif %}call.Input, call.InputValues, call.Output, call.OutputValues, &details);
-        PolyGlueException.Check(status, details);
+        nint polyglueDetails = 0;
+        var polyglueStatus = PolyGlueNative.{{ profile.native_name(operation) }}({% if receiver %}polyglueCall.Lease(polyglueOwner), {% endif %}polyglueCall.Input, polyglueCall.InputValues, polyglueCall.Output, polyglueCall.OutputValues, &polyglueDetails);
+        PolyGlueException.Check(polyglueStatus, polyglueDetails);
 {% if operation.result.c_name != "void" %}
-        return {{ profile.decode(operation.result, "call.Output", "0", "call.OutputValues") }};
+        return {{ profile.decode(operation.result, "polyglueCall.Output", "0", "polyglueCall.OutputValues") }};
 {% endif %}
 {% endif %}
 {% endmacro %}
@@ -67,7 +67,7 @@ internal static unsafe class {{ interface.cpp_name }}Binding
 
 {% endfor %}
 {% for operation in interface.operations %}
-    internal static {{ profile.result_type(operation) }} {{ operation.cpp_name }}(PolyGlueOwner owner{% if operation.arguments %}, {% endif %}{{ parameters(profile, operation, cancellable=false) }}{% if profile.trailing_token(operation) %}, global::System.Threading.CancellationToken cancellationToken{% endif %})
+    internal static {{ profile.result_type(operation) }} {{ operation.cpp_name }}(PolyGlueOwner polyglueOwner{% if operation.arguments %}, {% endif %}{{ parameters(profile, operation, cancellable=false) }}{% if profile.trailing_token(operation) %}, global::System.Threading.CancellationToken cancellationToken{% endif %})
     {
 {{ call_body(operation, true) }}    }
 

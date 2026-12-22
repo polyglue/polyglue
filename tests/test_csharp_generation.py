@@ -41,12 +41,12 @@ def test_the_ledger_example_generates_a_csharp_assembly_and_its_native_glue(tmp_
     assert "public global::PolyGlue.PolyGlueStream<Amount> Payments(int count)" in ticker
     assert 'extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_stream_take_' in glue
     scanner = (tmp_path / "csharp/ScannerBinding.cs").read_text(encoding="utf-8")
-    assert "call.Lend(receipt, call.Input, 0);" in scanner and "return global::PolyGlue.PolyGlueData.Adopt(call.Output, 0);" in scanner
+    assert "polyglueCall.Lend(receipt, polyglueCall.Input, 0);" in scanner and "return global::PolyGlue.PolyGlueData.Adopt(polyglueCall.Output, 0);" in scanner
     assert "polyglue::detail::DataLease::write(argument1, [&](::polyglue::abi::MutableBytesView view1) noexcept {" in glue
     auditor = (tmp_path / "csharp/AuditorDispatcher.cs").read_text(encoding="utf-8")
     assert "global::PolyGlue.PolyGlueData.Borrow(input, 0)" in auditor and "global::PolyGlue.PolyGlueData.Retain(input, 0)" in auditor and "global::PolyGlue.PolyGlueData.Transfer(value, output, 0);" in auditor
     assert "const polyglue::detail::DataLoan loan1(arg1);" in glue and "const auto released = polyglue_data_release(value);" in glue
-    assert "AccountantBinding.Lend(accountant, call, call.Input, 0);" in binding and "PolyGlueException.Check(status, details);" in binding
+    assert "AccountantBinding.Lend(accountant, polyglueCall, polyglueCall.Input, 0);" in binding and "PolyGlueException.Check(polyglueStatus, polyglueDetails);" in binding
     assert "Task<Amount> SettleAsync(int delay, global::System.Threading.CancellationToken cancellationToken = default)" in bank
     assert "public global::System.Threading.Tasks.Task CloseAsync(" in bank
     assert 'extern "C" POLYGLUE_CSHARP_EXPORT polyglue_status POLYGLUE_CALL polyglue_csharp_take_ledger_bank_settle(' in glue
@@ -169,6 +169,17 @@ def test_csharp_names_take_their_csharp_annotation(tmp_path):
 
     assert "public Shelf(int size)" in shelf and "public int Size { get; }" in shelf and "Glad = 0," in feeling
     assert "public static Shelf Measure(int amount, Shelf box, Feeling feeling)" in meter
+
+
+def test_csharp_binding_locals_never_shadow_parameters(tmp_path):
+    source = "interface Ledger +cpp { static open(): Ledger; note(status: int32, call: string, operation: int64, owner: string, details: bool): int32; async post(status: int32, call: string, operation: int64, owner: string, details: bool): int32; }"
+    Compiler.from_file(project(tmp_path / "locals", source)).generate("csharp", tmp_path / "out")
+    binding = (tmp_path / "out/csharp/LedgerBinding.cs").read_text(encoding="utf-8")
+
+    assert "Note(PolyGlueOwner polyglueOwner, int status, string call, long operation, string owner, bool details)" in binding
+    assert "var polyglueStatus = PolyGlueNative.InvokeDemoLedgerNote(polyglueCall.Lease(polyglueOwner)" in binding and "PolyGlueException.Check(polyglueStatus, polyglueDetails);" in binding
+    assert "PostAsync(PolyGlueOwner polyglueOwner, int status, string call, long operation, string owner, bool details, global::System.Threading.CancellationToken cancellationToken)" in binding
+    assert "polyglueStatus = PolyGlueNative.StartDemoLedgerPost(polyglueCall.Lease(polyglueOwner), polyglueCall.Input, polyglueCall.InputValues, polyglueOperation.Pending);" in binding
 
 
 @pytest.mark.parametrize(

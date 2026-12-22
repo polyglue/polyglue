@@ -3860,7 +3860,7 @@ Section 16 defines an image sample with fixtures and device capture. Depends on 
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** 2026-12-22: `examples/accounts` holds the section 4 fixture as two modules, `domain` with `User` and `UserStatus` and `repository` with the async `UserRepository` and `Auth.login` returning `Result<User, LoginError>`, implemented in C++ over an in-memory store and one fictional account that never logs a password. The C++ and Python checks sign in, get a typed refusal and run every repository operation, and pass locally. The other languages follow.
+- **Progress:** 2026-12-22: `examples/accounts` holds the section 4 fixture as two modules, `domain` with `User` and `UserStatus` and `repository` with the async `UserRepository` and `Auth.login` returning `Result<User, LoginError>`, implemented in C++ over an in-memory store and one fictional account that never logs a password. The C++, Python and C# checks sign in, get a typed refusal and run every repository operation, and pass locally. The C# check found generated binding locals that shadowed a `status` parameter, now prefixed and covered by a test. The other languages follow.
 
 #### Description
 
