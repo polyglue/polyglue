@@ -1,0 +1,59 @@
+# 🧪 Test Matrix
+
+This page lists what CI runs, on which hosts, and what kind of evidence each run gives. Every workflow checks out the commit, installs the locked generator, generates fresh bindings, builds them with the real toolchain and runs the checks. A build that compiles proves only that it compiles, so the tables keep build-only results apart from runs.
+
+## 🏷️ Kinds of Evidence
+
+| Kind | What it proves |
+| --- | --- |
+| Host | The check ran on the CI machine itself: Linux, macOS or Windows. |
+| Simulator | The check ran inside an Apple simulator that CI booted, such as an iPhone or Apple TV simulator. |
+| Emulator | The check ran inside an Android emulator that CI booted. |
+| Browser | The check ran inside a real browser, headless Chromium. |
+| Build-only | The code compiled and linked, but nothing ran. CI reports this when a platform has no simulator runtime on the host. |
+
+Every job uploads an evidence record with `tools/ci-evidence.py`. It names the commit, the kinds of evidence and the tool versions.
+
+## 🔁 Workflows That Run on Every Push
+
+| Workflow | Hosts | Evidence | What it runs |
+| --- | --- | --- | --- |
+| `python.yml` | Linux | Host | The generator tests with exact 100% statement and branch coverage on every supported CPython, and a wheel installed from the source distribution. |
+| `docs.yml` | Linux | Host | Links, anchors, code fences and the documented commands of every Markdown page. |
+| `c.yml` | Linux, Windows | Host | Every C example, including async operations, streams, modules and the accounts fixture. Windows links the runtime as a DLL. |
+| `cxx.yml` | Linux | Host | Every C++ example, the signature inventory, the HTTP and camera fixtures and allocation failures injected into the generated glue. |
+| `compilers.yml` | Linux, Windows | Host | The C and C++ examples with GCC, Clang and MSVC. |
+| `swift.yml` | macOS | Host, Simulator | Every Swift example, strict concurrency checks, the fault sweep, and the audio, registry and player checks on an iOS simulator. |
+| `objective-c.yml` | macOS | Host, Simulator | Every Objective-C example, its Swift import names, the fault sweep and checks on an iOS simulator. |
+| `apple.yml` | macOS | Simulator or Build-only | The C, C++, Objective-C and Swift checks for iPadOS, tvOS, watchOS, visionOS and Mac Catalyst. A platform without a simulator runtime on the host reports build-only. |
+| `kotlin.yml` | Linux, Windows, Android | Host, Emulator | Kotlin on the desktop JVM with CheckJNI, and Kotlin on an Android emulator with CheckJNI. |
+| `java.yml` | Linux, Windows | Host | Java on the desktop JVM with CheckJNI, the signature inventory and the fault sweep. |
+| `dart.yml` | Linux, macOS, Windows | Host | Every Dart Native example, each under a time limit that prints the native stacks of a hung check. |
+| `flutter.yml` | Android, iOS, macOS, Linux, Windows, Web | Emulator, Simulator, Host, Browser | The Flutter audio and login apps on Android, iOS and macOS, the login app on Linux and Windows, and the journal app in a browser. |
+| `wasm.yml` | Linux | Host, Browser | JavaScript and TypeScript in Node and headless Chromium, strict TypeScript checks and Dart Web. |
+| `python-bindings.yml` | Linux, Windows | Host | The Python bindings on every supported CPython, the accounts fixture and the fault sweep. |
+| `csharp.yml` | Linux, Windows | Host | The C# bindings on .NET, the HTTP fixtures, the accounts fixture and the fault sweep. |
+| `support.yml` | Linux, macOS | Host | The support library with AddressSanitizer, UndefinedBehaviorSanitizer, LeakSanitizer and ThreadSanitizer, seeded faults the sanitizers must catch, a short fuzz run and the bridge baselines. |
+
+## ▶️ Workflows You Start by Hand
+
+| Workflow | What it runs |
+| --- | --- |
+| `fuzz.yml` | Fuzzes each ABI converter for the number of seconds you choose. |
+| `http-live.yml` | Sends one request to a public HTTP service. Every other HTTP check uses a local server, so CI never depends on the network. |
+
+## 🧩 Fixtures Every Language Runs
+
+Some fixtures run in every language, so a difference between languages shows up as a failed check:
+
+| Fixture | Languages | Where |
+| --- | --- | --- |
+| Accounts: sign-in and a user repository | C, C++, C#, Dart, Java, JavaScript, Kotlin, Objective-C, Python, Swift | [examples/accounts](../examples/accounts) |
+| Camera frames and grayscale | C, C#, Dart, Java, JavaScript, Kotlin, Objective-C, Python, Swift | [examples/camera](../examples/camera) |
+| Allocation failures in the generated glue | C++, C#, Dart, Java, JavaScript, Objective-C, Python, Swift | [examples/native-faults](../examples/native-faults) |
+
+## 🚧 What CI Does Not Cover
+
+- No check needs a physical device. Apple and Android checks run on simulators and emulators.
+- A platform reported as build-only compiled but did not run. Its record says so.
+- The fuzz and live HTTP workflows run only when you start them.
