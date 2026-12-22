@@ -15,7 +15,7 @@ def test_dart_checks_import_generated_bundles_through_their_package():
 
 def test_dart_workflow_runs_every_check_from_a_resolved_package():
     workflow = (ROOT / ".github/workflows/dart.yml").read_text(encoding="utf-8")
-    runs = re.findall(r"^\s*dart run (\S+)", workflow, re.MULTILINE)
+    runs = re.findall(r"""^\s*(?:"\$\{watch\[@\]\}" )?dart run (\S+)""", workflow, re.MULTILINE)
 
     assert runs
     assert [script for script in runs if not script.startswith("bin/")] == []
