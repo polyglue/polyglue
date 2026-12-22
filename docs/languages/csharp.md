@@ -340,7 +340,7 @@ var bank = ServiceRegistry.Get<Bank>();
 var amount = await bank.SettleAsync(3);
 ```
 
-Each async method takes an optional `CancellationToken`. Cancelling asks native code to cancel the operation, and the task ends as cancelled when it settles that way. When the IDL declares a `CancellationToken` parameter, that parameter takes the place of the optional one, so the same token also reaches the provider. The task always completes on the thread pool.
+Each async method takes an optional `CancellationToken`. Cancelling asks native code to cancel the operation, and the task ends as cancelled when it settles that way. A token that is already cancelled returns a cancelled task, and the call never reaches native code. When the IDL declares a `CancellationToken` parameter, that parameter takes the place of the optional one, so the same token also reaches the provider. The task always completes on the thread pool.
 
 A static operation can return an interface with async operations that C# only calls. `Create()` returns a new C++ object, and `Shared()` returns the one object the C++ code keeps.
 

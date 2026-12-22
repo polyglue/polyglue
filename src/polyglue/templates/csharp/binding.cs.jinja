@@ -8,7 +8,14 @@
 {% set input_slots = profile.layout.field_byte_slots(operation.arguments) | length > 0 %}
 {% set output_slots = profile.layout.byte_slots(operation.result) | length > 0 %}
 {% if operation.async_contract %}
-        var polyglueOperation = new PolyGlueOperation<{{ "bool" if operation.result.c_name == "void" else profile.type(operation.result) }}>(static (polyglueWords, polyglueValues) => {{ "true" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueWords", "0", "polyglueValues") }}, static (polygluePending, polyglueState, polyglueDetails) => PolyGlueNative.{{ profile.native_name(operation, "Take") }}(polygluePending, &PolyGlueHost.Deliver, polyglueState, polyglueDetails), {{ profile.declared_token(operation) or "cancellationToken" }});
+{% set token = profile.declared_token(operation) or "cancellationToken" %}
+{% set task_type = "bool" if operation.result.c_name == "void" else profile.type(operation.result) %}
+        if ({{ token }}.IsCancellationRequested)
+        {
+            return global::System.Threading.Tasks.Task.FromCanceled<{{ task_type }}>({{ token }});
+        }
+
+        var polyglueOperation = new PolyGlueOperation<{{ task_type }}>(static (polyglueWords, polyglueValues) => {{ "true" if operation.result.c_name == "void" else profile.decode(operation.result, "polyglueWords", "0", "polyglueValues") }}, static (polygluePending, polyglueState, polyglueDetails) => PolyGlueNative.{{ profile.native_name(operation, "Take") }}(polygluePending, &PolyGlueHost.Deliver, polyglueState, polyglueDetails), {{ token }});
         uint polyglueStatus;
 
         using (var polyglueCall = new PolyGlueCall({{ input_width }}, {{ "true" if input_slots else "false" }}, 0, false))
@@ -28,8 +35,7 @@
 
         if (polyglueStatus != (uint)PolyGlueStatus.Ok)
         {
-            polyglueOperation.Abandon();
-            throw PolyGlueException.From(polyglueStatus);
+            return polyglueOperation.Refuse(polyglueStatus);
         }
 
         polyglueOperation.Watch();

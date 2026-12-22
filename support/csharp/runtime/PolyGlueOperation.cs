@@ -57,10 +57,17 @@ internal sealed unsafe class PolyGlueOperation<T> : PolyGlueReady, PolyGlueRecei
         }
     }
 
-    // The start failed, so native code never created the operation.
-    internal void Abandon()
+    // The start failed, so native code never created the operation. A token cancelled while the call was starting cancels the task, like one cancelled later.
+    internal Task<T> Refuse(uint status)
     {
         NativeMemory.Free(Pending);
+
+        if (status == (uint)PolyGlueStatus.Cancelled && cancellationToken.IsCancellationRequested)
+        {
+            return System.Threading.Tasks.Task.FromCanceled<T>(cancellationToken);
+        }
+
+        throw PolyGlueException.From(status);
     }
 
     internal override void Run()

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Books;
@@ -258,6 +259,19 @@ public static class Program
         holding.Cancel();
         Expect.True(bank.HeldCancelled(), "Cancelling the declared .NET token cancels the native token C++ holds");
         Expect.True(await Expect.ThrowsAsync<OperationCanceledException>(() => held) is not null, "Cancelling the declared token also cancels the async operation");
+
+        // The thread that started a request ends before the request does.
+        using var leaving = new CancellationTokenSource();
+        var left = Task.FromResult("");
+        var starter = new Thread(() => left = bank.HoldAsync(leaving.Token));
+        starter.Start();
+        starter.Join();
+        Expect.True(!left.IsCompleted, "A request outlives the thread that started it");
+        leaving.Cancel();
+        Expect.True(await Expect.ThrowsAsync<OperationCanceledException>(() => left) is not null, "A request ends after the thread that started it ended");
+
+        var untouched = Bank.Create();
+        Expect.True(await Expect.ThrowsAsync<OperationCanceledException>(() => untouched.HoldAsync(holding.Token)) is not null && !untouched.HeldCancelled(), "An async call whose token is already cancelled never enters C++");
     }
 
     // A derived interface extends its base in C#, a received reference becomes the most derived type its provider supports, and C# objects bind as the most derived interface they implement.
@@ -341,6 +355,7 @@ public static class Program
         var scheduler = Scheduler.Create();
         var seen = new List<int>();
         Expect.True(scheduler.Run(5, (done, total) => { seen.Add(done); return done < 3; }) == 2 && seen.SequenceEqual([1, 2, 3]), "A scoped C# function runs during the call and can stop it");
+        Expect.True(scheduler.Run(3, (_, _) => scheduler.Run(2, (_, _) => true) == 2) == 3, "A C# function calls C++ again with a function of its own");
         scheduler.Keep((done, total) => done == 7);
         Expect.True(scheduler.Fire(7) && !scheduler.Fire(1), "A retained C# function stays callable after its call");
         Expect.True(scheduler.Once(title => title.ToUpperInvariant(), "sea") == "SEA", "A one-shot C# function runs once");
@@ -377,6 +392,26 @@ public static class Program
         var stale = Expect.Throws<PolyGlueException>(() => CountingAuditor.Peeked!(1, 1));
         Expect.True(stale.Status == PolyGlueStatus.StaleHandle, "A scoped C++ function kept past its call is stale");
         ServiceRegistry.Clear<Auditor>();
+    }
+
+    // Waits until no C++ payment stream produces. A stream nobody refers to ends only when the collector runs.
+    private static async Task<bool> TickerStopped()
+    {
+        for (var attempt = 0; attempt < 1000 && Ticker.Running() != 0; attempt++)
+        {
+            GC.Collect();
+            await Task.Delay(1);
+        }
+
+        return Ticker.Running() == 0;
+    }
+
+    // The stream lives only in this method, so nothing refers to it once the method returns.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void DropPayments(Ticker ticker)
+    {
+        ticker.Payments(1000);
+        Expect.True(Ticker.Running() == 1, "A stream nobody read has a producer");
     }
 
     // C# reads C++ streams with await foreach, one item at a time, and a loop that stops early stops its producer.
@@ -478,12 +513,7 @@ public static class Program
             break;
         }
 
-        for (var attempt = 0; attempt < 1000 && Ticker.Running() != 0; attempt++)
-        {
-            await Task.Delay(1);
-        }
-
-        Expect.True(Ticker.Running() == 0, "A loop that stops early stops its producer");
+        Expect.True(await TickerStopped(), "A loop that stops early stops its producer");
         var again = Expect.Throws<PolyGlueException>(() => feed.GetAsyncEnumerator());
         Expect.True(again.Status == PolyGlueStatus.StaleHandle, "A stream is read once");
 
@@ -496,13 +526,10 @@ public static class Program
             }
         });
 
-        for (var attempt = 0; attempt < 1000 && Ticker.Running() != 0; attempt++)
-        {
-            await Task.Delay(1);
-        }
-
-        Expect.True(Ticker.Running() == 0, "Cancelling the loop's token stops its producer");
+        Expect.True(await TickerStopped(), "Cancelling the loop's token stops its producer");
         ticker.Payees().Dispose();
+        DropPayments(ticker);
+        Expect.True(await TickerStopped(), "The collector releases a stream nobody read, which stops its producer");
 
         ServiceRegistry.Set<Auditor>(new CountingAuditor());
         Expect.True(Ledger.Tallied(3) == "1EUR 2EUR 3EUR end", "C++ reads every amount a C# implementation produces into a stream");
