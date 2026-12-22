@@ -60,3 +60,11 @@ targets:
       imports: [./geo-point-adapter.mjs]
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  python:
+    type: GeoPoint
+    imports: [maps.geo_point]
+    adapter:
+      type: GeoPointAdapter
+      imports: [maps.geo_point_adapter]
+      to_representation: to_representation
+      from_representation: from_representation

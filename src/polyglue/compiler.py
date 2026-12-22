@@ -46,7 +46,7 @@ INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotli
 PLAIN_REPRESENTATIONS = frozenset({"swift", "objc", "dart", "wasm"})
 # The positions where a target converts an external type through the adapter its descriptor names.
 CONVERTED_POSITIONS = frozenset({"operation", "field", "nested"})
-ADAPTER_POSITIONS = dict.fromkeys(("cpp", "kotlin", "java", "swift", "objc", "dart", "wasm"), CONVERTED_POSITIONS)
+ADAPTER_POSITIONS = dict.fromkeys(("cpp", "kotlin", "java", "swift", "objc", "dart", "wasm", "python"), CONVERTED_POSITIONS)
 POSITION_NAMES = {"operation": "as an operation argument or result", "field": "in a record field or variant case", "callback": "in a callback", "constant": "as a constant", "nested": "inside a container", "generic": "as a type argument of a generic record"}
 # The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
 BINARY_FILES = {

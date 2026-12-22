@@ -94,6 +94,9 @@ from polyglue_support import failure as polyglue_failure
 {% endif %}
 from polyglue_support import error as polyglue_error
 from polyglue_support import exchange as polyglue_exchange
+{% if profile.adapters %}
+from polyglue_support import external_conversion as polyglue_external_conversion
+{% endif %}
 from polyglue_support import native_binary as polyglue_native_binary
 from polyglue_support import native_slot as polyglue_native_slot
 from polyglue_support import reference as polyglue_reference
@@ -120,6 +123,12 @@ from polyglue_support import words as polyglue_words
 {% endif %}
 import {{ package }}.bindings as {{ alias }}
 {% endfor %}
+{% for module, alias in profile.hosts.items() %}
+{% if loop.first %}
+
+{% endif %}
+import {{ module }} as {{ alias }}
+{% endfor %}
 
 # The contract of the module this package was generated from. The app binary must link the glue of the same generation.
 POLYGLUE_CONTRACT = ({% for word in profile.contract %}{{ word }}{% if not loop.last %}, {% endif %}{% endfor %})
@@ -132,6 +141,21 @@ def polyglue_native() -> types.ModuleType:
 
 def polyglue_token(words: list[int], offset: int) -> polyglue_reference.Token:
     return (words[offset], words[offset + 1], words[offset + 2], words[offset + 3])
+{% for name, host, module, adapter in profile.converters() %}
+
+
+# The adapter's module may import this package, so it is imported with the first conversion.
+def polyglue_to_representation_{{ name }}(value: "{{ host }}") -> object:
+    import {{ module }} as adapter
+
+    return polyglue_external_conversion.ExternalConversion.run(adapter.{{ adapter.type }}.{{ adapter.to_representation }}, value)
+
+
+def polyglue_from_representation_{{ name }}(value: object) -> "{{ host }}":
+    import {{ module }} as adapter
+
+    return polyglue_external_conversion.ExternalConversion.run(adapter.{{ adapter.type }}.{{ adapter.from_representation }}, value)
+{% endfor %}
 {% for definition in plan.enums %}
 
 

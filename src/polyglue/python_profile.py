@@ -1,8 +1,10 @@
 import keyword
 from collections.abc import Mapping
+from dataclasses import replace
 
 from jinja2 import Environment
 
+from polyglue.external_adapter import ExternalAdapter
 from polyglue.imported_layouts import ImportedLayouts
 from polyglue.instance_naming import InstanceNaming
 from polyglue.name_words import NAME_WORDS
@@ -48,6 +50,9 @@ class PythonProfile:
 
         # The glue also reads and writes the values of every module this one imports, so it holds their word layouts once each.
         self.glue = ImportedLayouts.merge(plan, [profile.glue for profile in imported])
+        # The external types whose Python mapping names a host type and adapter, which the public API uses in place of the representation.
+        self.adapters = plan.adapters
+        self.hosts = self.host_modules()
         self.members = plan.enum_member_names
         self.layout = PackedListLayout(self.glue, span, "PYTHON")
         self.contract = contract_words(plan)
@@ -62,6 +67,42 @@ class PythonProfile:
     # The packages of the dependencies, each with the name this package imports it as.
     def imported_packages(self) -> list[tuple[str, str]]:
         return [(package, PythonProfile.alias(package)) for package in sorted(set(self.owners.values()))]
+
+    # The app modules that define the host types of adapted external types, each with the name this package imports it as. An adapter's module may import this package, so it loads with the first conversion instead.
+    def host_modules(self) -> dict[str, str]:
+        modules: set[str] = set()
+
+        for identity, mapping in self.adapters.items():
+            adapter = mapping.adapter
+            assert adapter is not None and mapping.type is not None
+
+            for name, references in ((mapping.type, mapping.references), (adapter.type, adapter.references or mapping.references)):
+                if len(references) != 1 or not PythonProfile.dotted(references[0]) or not PythonProfile.dotted(name):
+                    raise SemanticError("PYTHON_EXTERNAL_IMPORT", f"The python mapping of external type {'.'.join(identity)} must name {name} as a member of exactly one Python module in imports", self.span)
+
+            modules.add(mapping.references[0])
+
+        return {module: f"polyglue_host_{index}" for index, module in enumerate(sorted(modules))}
+
+    @staticmethod
+    def dotted(name: str) -> bool:
+        return all(part.isidentifier() and not keyword.iskeyword(part) for part in name.split("."))
+
+    # The functions that convert each adapted external type: the suffix of their names, the hint of the host type, and the module, class and functions of the adapter.
+    def converters(self) -> list[tuple[str, str, str, ExternalAdapter]]:
+        rows = []
+
+        for identity, mapping in sorted(self.adapters.items()):
+            adapter = mapping.adapter
+            assert adapter is not None
+            module = (adapter.references or mapping.references)[0]
+            rows.append(("_".join(identity), self.host_hint(identity), module, adapter))
+
+        return rows
+
+    def host_hint(self, identity: tuple[str, ...]) -> str:
+        mapping = self.adapters[identity]
+        return f"{self.hosts[mapping.references[0]]}.{mapping.type}"
 
     @staticmethod
     def alias(package: str) -> str:
@@ -226,12 +267,14 @@ class PythonProfile:
         return self.quoted(native_type, f"collections.abc.AsyncIterable[{self.bare_hint(native_type.stream_element)}]")
 
     # A hint that names a generated type is quoted, so a type declared later in the module resolves.
-    @staticmethod
-    def quoted(native_type: NativeType, hint: str) -> str:
-        named = any(item.interface or item.record or item.nominal for item in PythonProfile.nested_types(native_type))
+    def quoted(self, native_type: NativeType, hint: str) -> str:
+        named = any(item.interface or item.record or item.nominal or item.external in self.adapters for item in PythonProfile.nested_types(native_type))
         return f'"{hint}"' if named else hint
 
     def bare_hint(self, native_type: NativeType) -> str:
+        if native_type.external in self.adapters:
+            return self.host_hint(native_type.external)
+
         if native_type.optional_payload is not None:
             return f"{self.bare_hint(native_type.optional_payload)} | None"
 
@@ -310,6 +353,9 @@ class PythonProfile:
 
     # The Python statement that writes one value at a word offset. Text and bytes go to the byte slot of the same index. A caller lends the references it writes, an implementation transfers them, and a record codec decides at run time through its transfer argument.
     def encode(self, native_type: NativeType, value: str, offset: str, mode: str = "lend") -> str:
+        if native_type.external in self.adapters:
+            return self.encode(replace(native_type, external=()), f"polyglue_to_representation_{'_'.join(native_type.external)}({value})", offset, mode)
+
         if native_type.optional_payload is not None:
             payload = self.encode(native_type.optional_payload, "polyglue_present", f"{offset} + 1", mode)
             lines = [f"polyglue_present = {value}", "if polyglue_present is None:", f"    words[{offset}] = 0", "else:", f"    words[{offset}] = 1", *(f"    {line}" for line in payload.splitlines())]
@@ -396,6 +442,9 @@ class PythonProfile:
 
     # The Python expression that reads one value at a word offset. A received reference is owned by a caller and borrowed by an implementation, and a record codec decides at run time through its owned argument.
     def decode(self, native_type: NativeType, offset: str, owned: bool | str = True) -> str:
+        if native_type.external in self.adapters:
+            return f"polyglue_from_representation_{'_'.join(native_type.external)}({self.decode(replace(native_type, external=()), offset, owned)})"
+
         if native_type.stream_element is not None:
             return f"polyglue_stream.PolyGlueStream(polyglue_token(words, {offset}), polyglue_take_{native_type.stream})"
 

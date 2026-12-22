@@ -90,6 +90,7 @@ DIAGNOSTICS = (
     Diagnostic("PLATFORM_AVAILABILITY", ERROR, "A declaration claims wider Apple availability than the declarations it uses", "Raise the declaration's minimum version or omit the platform to take the needed one."),
     Diagnostic("PRIVATE_SIGNATURE_TYPE", ERROR, "A public declaration exposes a private type", "Make the type public or keep the declaration private."),
     Diagnostic("PRIVATE_SYMBOL", ERROR, "An import names a private declaration of another module", "Make the declaration public or stop importing it."),
+    Diagnostic("PYTHON_EXTERNAL_IMPORT", ERROR, "The `python` mapping of an external type does not name its host type and adapter as members of one Python module each", "Name a class in `type` and one importable module in `imports`."),
     Diagnostic("PYTHON_NAME_COLLISION", ERROR, "A generated Python name is a keyword or collides with another name", "Rename the declaration or give it an explicit @python.name."),
     Diagnostic("RECURSIVE_VALUE_LAYOUT", ERROR, "Records contain each other by value in a cycle", "Break the cycle with an optional, list or interface reference."),
     Diagnostic("REFERENCE_TYPE_MISMATCH", ERROR, "A reference type does not match its declared position", "Use the reference type the position requires."),

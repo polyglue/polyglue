@@ -353,7 +353,7 @@ def test_a_cpp_adapter_inside_a_value_needs_a_representation_it_can_hold(tmp_pat
     assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.source_name.endswith("geo.idl")
 
 
-def test_every_target_follows_the_cpp_adapter_and_a_python_adapter_is_not_generated(tmp_path):
+def test_every_target_follows_the_cpp_adapter_and_a_csharp_adapter_is_not_generated(tmp_path):
     exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
     config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
     (tmp_path / "field/geo.idl").write_text(IDL + "\ncallback Located(point: GeoPoint): void;\n", encoding="utf-8")
@@ -361,12 +361,12 @@ def test_every_target_follows_the_cpp_adapter_and_a_python_adapter_is_not_genera
     with pytest.raises(SemanticError, match="A cpp adapter converts an external type in operation arguments and results"):
         Compiler.from_file(config).generate("kotlin", tmp_path / "out")
 
-    python = DESCRIPTOR + "  python:\n    type: maps.GeoPoint\n    imports: [maps]\n    adapter: {type: maps.GeoPointAdapter, imports: [maps], to_representation: to_representation, from_representation: from_representation}\n"
-    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": python}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  python: {}\n")
+    csharp = DESCRIPTOR + "  csharp:\n    type: Maps.GeoPoint\n    adapter: {type: Maps.GeoPointAdapter, to_representation: ToRepresentation, from_representation: FromRepresentation}\n"
+    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": csharp}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  csharp: {}\n")
     (tmp_path / "managed/geo.idl").write_text(IDL + ADAPTED_USE, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A python adapter is not generated yet") as raised:
-        Compiler.from_file(config).generate("python", tmp_path / "out")
+    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A csharp adapter is not generated yet") as raised:
+        Compiler.from_file(config).generate("csharp", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
 
@@ -544,6 +544,39 @@ def test_a_javascript_mapping_names_one_free_export_of_one_module(tmp_path, old,
         Compiler.from_file(config).generate("wasm", tmp_path / "out")
 
     assert raised.value.code == code
+    assert not (tmp_path / "out").exists()
+
+
+PYTHON_TARGET = "  python:\n    type: GeoPoint\n    imports: [maps.geo_point]\n    adapter: {type: GeoPointAdapter, imports: [maps.geo_point_adapter], to_representation: to_representation, from_representation: from_representation}\n"
+PYTHON_BLOCK = "targets:\n  cpp: {}\n  kotlin: {}\n  python: {}\n"
+
+
+def test_python_converts_external_types_and_loads_the_adapter_with_the_first_conversion(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + PYTHON_TARGET}, targets=PYTHON_BLOCK)
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("python", output)
+    source = (output / "python/geo/bindings.py").read_text(encoding="utf-8")
+    compile(source, "bindings.py", "exec")
+
+    assert "\nimport maps.geo_point as polyglue_host_0\n" in source
+    assert "\nimport maps.geo_point_adapter" not in source and "\n    import maps.geo_point_adapter as adapter\n" in source
+    assert 'point: "polyglue_host_0.GeoPoint"' in source
+    assert 'def trail(points: "collections.abc.Sequence[polyglue_host_0.GeoPoint]") -> "polyglue_host_0.GeoPoint | None":' in source.replace("self, ", "")
+    assert "polyglue_write_geo_geo_point_value(polyglue_to_representation_geo_GeoPoint(value.point), words, values, offset + 0)" in source
+    assert "point=polyglue_from_representation_geo_GeoPoint(polyglue_read_geo_geo_point_value(words, values, offset + 0))" in source
+
+
+@pytest.mark.parametrize(("old", "new"), [("imports: [maps.geo_point]", "imports: [./geo_point]"), ("imports: [maps.geo_point]", "imports: [maps, geo]"), ("type: GeoPoint\n", "type: maps::GeoPoint\n"), ("imports: [maps.geo_point]", "imports: [maps.class]")])
+def test_a_python_mapping_names_one_member_of_one_module(tmp_path, old, new):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + PYTHON_TARGET.replace(old, new)}, targets=PYTHON_BLOCK)
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="as a member of exactly one Python module") as raised:
+        Compiler.from_file(config).generate("python", tmp_path / "out")
+
+    assert raised.value.code == "PYTHON_EXTERNAL_IMPORT"
     assert not (tmp_path / "out").exists()
 
 
