@@ -2,6 +2,8 @@ module:
   name: domain
 sources: [user.idl]
 targets:
+  c:
+    include_prefix: accounts/domain
   cpp:
     include_prefix: accounts/domain
     namespace: accounts::domain

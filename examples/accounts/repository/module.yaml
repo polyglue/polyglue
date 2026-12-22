@@ -5,6 +5,7 @@ dependencies:
   domain:
     path: ../domain/module.yaml
 targets:
+  c: {}
   cpp:
     namespace: accounts::repository
   python:

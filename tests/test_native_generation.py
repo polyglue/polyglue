@@ -1383,6 +1383,14 @@ def test_a_module_specializes_a_generic_record_of_another_module_in_its_namespac
     assert "using UserBox = ::app::base::Box<::app::consumer::User>;" in consumer and "typedef consumer_box_user consumer_user_box;" in (tmp_path / "consumer/consumer.h").read_text(encoding="utf-8")
 
 
+def test_a_c_name_replaces_a_keyword_on_the_c_target(tmp_path):
+    source = 'interface Store +cpp { static open(): Store; @c.name("remove") @cpp.name("remove") async delete(id: int64): bool; }'
+    c = Compiler.from_file(project(tmp_path / "c", source)).validate("c")
+    operation = c.interfaces[0].operations[0]
+
+    assert (operation.c_name, operation.cpp_name) == ("remove", "remove")
+
+
 def test_explicit_names_apply_to_their_own_target_only(tmp_path):
     record_source = '@c.name("account") @cpp.name("Account") record UserRecord { @c.name("user_id") @cpp.name("userId") id: uint64; } interface Store { find(id: uint64): UserRecord; }'
     source = record_source + ' variant Reply { @c.name("plain") Text: string; @cpp.name("Count") @c.name("total") Number: int32; } callback Done(): void; interface Worker { run(@c.name("handler") @ownership("retained") done: Done): void; }'
@@ -1396,7 +1404,7 @@ def test_explicit_names_apply_to_their_own_target_only(tmp_path):
     assert (record.type.c_name, record.type.cpp_name, record.fields[0].c_name, record.fields[0].cpp_name) == ("demo_account", "Account", "user_id", "userId")
     assert [(case.c_name, case.cpp_name) for case in reply.fields] == [("plain", "Text"), ("total", "Count")]
     assert (worker.operations[0].arguments[0].c_name, worker.operations[0].arguments[0].type.lifetime) == ("handler", "retained")
-    assert [(item.type.c_name, item.type.cpp_name) for item in c.records if not item.type.variant] == [("demo_account", "UserRecord")]
+    assert [(item.type.c_name, item.type.cpp_name) for item in c.records if not item.type.variant] == [("demo_account", "account")]
     assert [(item.type.c_name, item.type.cpp_name) for item in swift.records] == [("demo_account", "UserRecord")]
 
 

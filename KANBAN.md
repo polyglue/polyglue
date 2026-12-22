@@ -3860,7 +3860,7 @@ Section 16 defines an image sample with fixtures and device capture. Depends on 
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** 2026-12-22: `examples/accounts` holds the section 4 fixture as two modules, `domain` with `User` and `UserStatus` and `repository` with the async `UserRepository` and `Auth.login` returning `Result<User, LoginError>`, implemented in C++ over an in-memory store and one fictional account that never logs a password. The C++, Python, C#, JavaScript, Java, Kotlin, Swift, Objective-C and Dart checks, with a strict TypeScript check and CheckJNI on the JVM, sign in, get a typed refusal and run every repository operation, and pass locally. The C# check found generated binding locals that shadowed a `status` parameter, now prefixed and covered by a test. The other languages follow.
+- **Progress:** 2026-12-22: `examples/accounts` holds the section 4 fixture as two modules, `domain` with `User` and `UserStatus` and `repository` with the async `UserRepository` and `Auth.login` returning `Result<User, LoginError>`, implemented in C++ over an in-memory store and one fictional account that never logs a password. Checks in all ten languages, with a strict TypeScript check and CheckJNI on the JVM, sign in, get a typed refusal and run every repository operation, and pass locally. The fixture found three generator defects, each fixed with a test: C# binding locals that shadowed a `status` parameter, a double space in the Objective-C record factory, and a C target that ignored `@c.name` when it checked a keyword such as `delete`. CI evidence on the pushed head comes next.
 
 #### Description
 
