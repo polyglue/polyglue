@@ -13,3 +13,8 @@ targets:
     namespace: Accounts.Repository
   wasm:
     include_prefix: accounts/repository
+  java:
+    include_prefix: accounts/repository
+    package: accounts.repository
+  kotlin:
+    include_prefix: accounts/repository

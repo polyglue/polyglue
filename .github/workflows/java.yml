@@ -104,6 +104,20 @@ jobs:
           # The benchmark runs without CheckJNI, so it records the release cost of the generated glue as evidence.
           mkdir -p "$root/build/evidence"
           java -Djava.library.path="$work/native/lib" -cp "$work/classes" polyglue.example.VaultBench "$root/build/evidence/bench-java.json" | grep -F "Generated Java glue benchmark recorded"
+      - name: Execute the accounts fixture with CheckJNI
+        run: |
+          root=$(pwd -W 2>/dev/null || pwd)
+          work="$root/build/accounts-java"
+          mkdir -p "$work"
+          for module in domain repository; do
+            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target java --output "$work/$module-java"
+            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
+          done
+          cmake -S examples/accounts/java -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_DOMAIN_JAVA_BUNDLE="$work/domain-java" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DPOLYGLUE_REPOSITORY_JAVA_BUNDLE="$work/repository-java" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          find "$work/domain-java/java" "$work/repository-java/java" "$work/repository-java/support/jvm" "$work/repository-java/support/java" examples/accounts/java -name '*.java' > "$work/sources.txt"
+          javac -Werror -Xlint:all -d "$work/classes" "@$work/sources.txt"
+          java -Xcheck:jni -Djava.library.path="$work/native/lib" -cp "$work/classes" accounts.sample.AccountsCheck | grep -F "Java accounts passed"
       - name: Execute the Java HTTP transport with CheckJNI
         run: |
           root=$(pwd -W 2>/dev/null || pwd)

@@ -25,6 +25,9 @@ __pycache__/
 /examples/jvm/.gradle/
 /examples/jvm/.kotlin/
 /examples/jvm/build/
+/examples/accounts/kotlin/.gradle/
+/examples/accounts/kotlin/.kotlin/
+/examples/accounts/kotlin/build/
 /examples/java/.gradle/
 /examples/java/build/
 /examples/wasm/node_modules/

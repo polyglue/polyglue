@@ -163,6 +163,8 @@ jobs:
             examples/jvm/*.gradle.kts
             examples/jvm/gradle.lockfile
             examples/jvm/gradle/wrapper/gradle-wrapper.properties
+            examples/accounts/kotlin/*.gradle.kts
+            examples/accounts/kotlin/gradle.lockfile
             .github/workflows/kotlin.yml
       - run: uv sync --locked
       - name: Execute Kotlin and C++ interop on the JVM with CheckJNI
@@ -187,6 +189,20 @@ jobs:
           # The fixture server's port is the last argument, so the transport check runs from the installed classpath instead of through Gradle.
           uv run --locked python examples/http/run-check.py java -Xcheck:jni -Djava.library.path="$work/native/lib" -cp "$root/examples/jvm/build/install/polyglue-jvm/lib/*" polyglue.example.TransportCheckKt | grep -F "Kotlin HTTP transport passed"
           uv run --locked python examples/http/run-check.py java -Xcheck:jni -Djava.library.path="$work/native/lib" -cp "$root/examples/jvm/build/install/polyglue-jvm/lib/*" polyglue.example.BlockingCheckKt | grep -F "Kotlin blocking worker passed"
+      - name: Execute the accounts fixture on the JVM with CheckJNI
+        run: |
+          root=$(pwd -W 2>/dev/null || pwd)
+          work="$root/build/accounts-kotlin"
+          mkdir -p "$work"
+          # Both modules declare Java and Kotlin, so Kotlin uses the models of their Java bundles.
+          for module in domain repository; do
+            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target kotlin --output "$work/$module-kotlin"
+            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target java --output "$work/$module-java"
+            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
+          done
+          cmake -S examples/accounts/kotlin -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_DOMAIN_KOTLIN_BUNDLE="$work/domain-kotlin" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DPOLYGLUE_REPOSITORY_KOTLIN_BUNDLE="$work/repository-kotlin" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          examples/jvm/gradlew --no-daemon --project-dir examples/accounts/kotlin -PpolyglueDomainJavaBundle="$work/domain-java" -PpolyglueDomainKotlinBundle="$work/domain-kotlin" -PpolyglueRepositoryJavaBundle="$work/repository-java" -PpolyglueRepositoryKotlinBundle="$work/repository-kotlin" -PpolyglueLibraryPath="$work/native/lib" run | grep -F "Kotlin accounts passed"
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version"
