@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from generated_files import body
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -52,7 +53,7 @@ def test_an_importing_dart_package_uses_its_dependency_package_and_the_shared_su
     assert '#include "bookclub.h"' in glue
     assert "polyglue_dart_check_contract_bookclub(std::uint64_t first" in glue and "polyglue_dart_check_contract_shelf" not in glue
     assert "shelf_book" in glue
-    assert "<app/shelf/shelf.h>" in read(bookclub / "bookclub.h")
+    assert "<app/shelf/shelf.h>" in read_header(bookclub / "bookclub.h")
     assert "polyglue_dart_check_contract_shelf(std::uint64_t first" in read(shelf / "shelf-dart.cpp")
 
 

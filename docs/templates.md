@@ -76,7 +76,7 @@ The `builtin/` prefix works only while `inherit_builtin` is `true`.
 
 The same works for partials: an override of a partial can `include`, `import` from or `extends` its built-in version. A template that reaches itself again through includes, imports or extends fails with `TEMPLATE_RECURSION`, and the message names every template in the cycle, such as `a.jinja -> b.jinja -> a.jinja`.
 
-In C and C++, `native/bindings.h.jinja` and `native/bindings.hpp.jinja` write the header of the module, once per module. The templates `native/declarations.h.jinja` and `native/declarations.hpp.jinja` write the header of each declaration, so text you add there appears in every one of them.
+The templates `native/bindings.h.jinja` and `native/bindings.hpp.jinja` write the header of the module, once per module. The templates `native/declarations.h.jinja` and `native/declarations.hpp.jinja` write the header of each declaration, so text you add there appears in every one of them.
 
 [examples/templates](../examples/templates) wraps one template for each target this way. Each wrapper adds one constant that a small check program in that language reads, and CI compiles and runs every check.
 
@@ -204,13 +204,13 @@ Every template can also use these helpers:
 | `native/async-delivery.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
 | `native/async-operation.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
 | `native/async-owned-result.h.jinja` | `c`, `cpp`, `swift`, `kotlin`, `dart` | Partial | The including template's variables |
-| `native/bindings.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | One file per module. In C and C++ it includes the header of each declaration, and for the other targets it holds every declaration | `abi`, `checked_types`, `dependencies`, `external`, `guard`, `includes`, `module`, `plan`, `units` |
+| `native/bindings.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | One file per module. It includes the header of each declaration, except for `swift`, where it holds every declaration | `abi`, `checked_types`, `dependencies`, `external`, `guard`, `includes`, `module`, `plan`, `units` |
 | `native/bindings.hpp.jinja` | `cpp` | One file per module, which includes the header of each declaration | `c_header`, `plan`, `units` |
 | `native/callback.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/checked-arguments.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `native/constants.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
 | `native/constants.hpp.jinja` | `cpp` | Partial | The including template's variables |
-| `native/declarations.h.jinja` | `c`, `cpp` | One file per declaration. A partial of `native/bindings.h.jinja` for the other targets | `abi`, `checked_types`, `dependencies`, `external`, `guard`, `includes`, `module`, `plan` |
+| `native/declarations.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | One file per declaration. For `swift`, a partial of `native/bindings.h.jinja` | `abi`, `checked_types`, `dependencies`, `external`, `guard`, `includes`, `module`, `plan` |
 | `native/declarations.hpp.jinja` | `cpp` | One file per declaration | `abi`, `c_header`, `checked_types`, `dependencies`, `external`, `guard`, `includes`, `module`, `plan`, `statics` |
 | `native/deprecations-pop.jinja` | `cpp` | Partial | None |
 | `native/deprecations-push.jinja` | `cpp` | Partial | None |
@@ -219,7 +219,7 @@ Every template can also use these helpers:
 | `native/cpp-async-static.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/enums.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |
 | `native/enums.hpp.jinja` | `cpp` | Partial | The including template's variables |
-| `native/forward.h.jinja` | `c`, `cpp` | One file per declaration that shares the header of another one | `guard`, `target_header` |
+| `native/forward.h.jinja` | `c`, `cpp`, `objc`, `kotlin`, `dart`, `wasm` | One file per declaration that shares the header of another one | `guard`, `target_header` |
 | `native/keyed.h.jinja` | `c`, `cpp` | Partial | The including template's variables |
 | `native/keyed.hpp.jinja` | `cpp` | Partial | The including template's variables |
 | `native/layout-assertions.h.jinja` | `c`, `cpp`, `swift`, `objc`, `kotlin`, `dart`, `wasm` | Partial | The including template's variables |

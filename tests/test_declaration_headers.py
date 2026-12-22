@@ -103,3 +103,15 @@ def test_a_stored_callback_can_name_a_callback_of_another_header(tmp_path):
 
     assert included(tmp_path / "out/shop/outer.hpp") == ["outer.h", "inner.hpp"]
     assert included(tmp_path / "out/shop/job.hpp") == ["job.h", "outer.hpp"]
+
+
+@pytest.mark.parametrize("target", ["java", "kotlin", "dart", "wasm", "objc", "python", "csharp"])
+def test_the_copies_of_a_c_header_in_one_app_agree(tmp_path, target):
+    source = "enum Size { Small = 1 } record Item { name: string; size: Size; } callback Changed(item: Item): void; interface Cart +cpp { static create(): Cart; watch(changed: Changed): void; items(): list<Item>; }"
+    compiler = Compiler.from_file(module(tmp_path / "module", source))
+    compiler.generate("cpp", tmp_path / "cpp")
+    compiler.generate(target, tmp_path / target)
+    copies = [path.relative_to(tmp_path / "cpp") for path in (tmp_path / "cpp/shop.h", *(tmp_path / "cpp/shop").glob("*.h"))]
+
+    # A source can reach one header through the C++ bundle and the next one through another bundle, so equal guards must hold equal declarations.
+    assert len(copies) > 4 and all((tmp_path / "cpp" / name).read_bytes() == (tmp_path / target / name).read_bytes() for name in copies)

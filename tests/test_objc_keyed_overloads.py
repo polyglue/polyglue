@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from native_headers import read_header
 
 from polyglue.compiler import Compiler
 from polyglue.semantic_error import SemanticError
@@ -53,7 +54,7 @@ def test_objc_overloads_need_distinct_explicit_names(tmp_path, source, code, mes
 def test_objc_names_rename_methods_and_keep_the_c_contract(tmp_path):
     objc = generate(tmp_path, 'interface Finder { @objc.name("findByNumber") find(number: int64): string; @objc.name("findByName") find(name: string): int64; @objc.name("reset") clear(): void; }')
     finder = (objc / "demo-finder.h").read_text(encoding="utf-8")
-    native = (objc.parent / "demo.h").read_text(encoding="utf-8")
+    native = read_header(objc.parent / "demo.h")
 
     assert "- (nullable NSString *)findByNumber:(int64_t)number error:" in finder
     assert "- (BOOL)findByName:(NSString *)name result:(int64_t *)result error:" in finder

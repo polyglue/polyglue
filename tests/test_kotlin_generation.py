@@ -23,7 +23,7 @@ def test_kotlin_and_jni_share_the_c_contract_and_preserve_nested_integer_widths(
 
     assert header_declarations(result / "demo-tools.h") == header_declarations(native / "demo-tools.h")
     kotlin = result / "kotlin/demo_tools"
-    assert set(paths) == {"demo-tools.h", "polyglue-abi.json", "demo-tools-kotlin.cpp", "polyglue-integration.cmake", "polyglue-integration.gradle", *(f"kotlin/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry"))}
+    assert set(paths) == {"demo-tools.h", "demo-tools/part.h", "demo-tools/box.h", "demo-tools/store.h", "polyglue-abi.json", "demo-tools-kotlin.cpp", "polyglue-integration.cmake", "polyglue-integration.gradle", *(f"kotlin/demo_tools/{name}.kt" for name in ("Part", "Box", "Store", "StoreBinding", "StoreRegistry"))}
     assert "val `id`: kotlin.ULong" in (kotlin / "Part.kt").read_text(encoding="utf-8")
     assert "val `object`: kotlin.Short" in (kotlin / "Box.kt").read_text(encoding="utf-8")
     assert "fun `roundTrip`(`item`: Box, `count`: kotlin.UInt): Box" in (kotlin / "Store.kt").read_text(encoding="utf-8")
@@ -128,7 +128,7 @@ def test_kotlin_regeneration_retires_files_it_no_longer_emits_without_losing_edi
 
     assert edited.read_text(encoding="utf-8") == "edited"
     assert (kotlin / "Kept.kt").is_file() and (kotlin / "Second.kt").is_file()
-    assert set(manifest["retired"]) == {"kotlin/demo/First.kt", "kotlin/demo/Kept.kt"}
+    assert set(manifest["retired"]) == {"demo/first.h", "demo/kept.h", "kotlin/demo/First.kt", "kotlin/demo/Kept.kt"}
 
     compiler.generate("kotlin", root, cleanup_retired=True)
     manifest = json.loads((root / "polyglue-manifest.json").read_text(encoding="utf-8"))

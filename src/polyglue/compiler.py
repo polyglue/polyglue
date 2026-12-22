@@ -238,7 +238,7 @@ class Compiler:
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming, dart_web=manifest.dart_web)
 
         # The folder of the declaration headers would otherwise mix with the headers of the support library or the system.
-        if target in {"c", "cpp"} and header in {"polyglue", "sys"}:
+        if target != "swift" and header in {"polyglue", "sys"}:
             raise SemanticError("NATIVE_NAME", f"Module {header} writes its declaration headers to the folder {header}, which holds other headers on the include path. Rename the module or set targets.{target}.include_prefix.", span)
 
         self.check_adapted_types(analysis, plan, manifest, target)
@@ -556,7 +556,8 @@ class Compiler:
         note_style = {"wasm": "typescript"}.get(target, target)
         environment.globals.update(c_notes=NoteRenderer(plan.notes, "c"), notes=NoteRenderer(plan.notes, note_style))
         environment.globals.update(c_scalar=c_scalar, cpp_scalar=cpp_scalar, c_string=c_string, members={(definition.type.c_name, member.value): member.c_name for definition in plan.enums for member in definition.members})
-        headers = HeaderUnits(plan, self.config_span()) if target in {"c", "cpp"} else None
+        # An app can hold copies of these C headers from several bundles, so every target writes the same ones and their guards agree. Only the Swift importer reads the Swift one, which has a name of its own.
+        headers = HeaderUnits(plan, self.config_span()) if target != "swift" else None
         units = headers.units() if headers is not None else ()
         folder = PurePosixPath(header).name
         context.update(units=[f"{folder}/{unit.name}" for unit in units if unit.plan is not None], module=plan, guard=plan.guard, includes=())
@@ -646,7 +647,8 @@ class Compiler:
         # Every bundle that compiles native sources gets one integration file, so a consumer attaches it to its target instead of listing support files.
         if components is not None:
             sources = sorted(name for name in files if name.endswith((".c", ".cpp", ".mm")))
-            folders = sorted({Compiler.include_folder(PurePosixPath(name)) for name in files if name.endswith(".h") and not name.startswith(f"{header}/")} | {""})
+            declared = {f"{header}/{unit.name}.h" for unit in units}
+            folders = sorted({Compiler.include_folder(PurePosixPath(name)) for name in files if name.endswith(".h") and name not in declared} | {""})
             module = "_".join(manifest.name).replace("-", "_")
             binary_source = "support/python/polyglue-binary.cpp" if target == "python" else None
             files["polyglue-integration.cmake"] = environment.get_template("native/integration.cmake.jinja").render(module=module, components=components, sources=sources, include_dirs=folders, arc=target == "objc", binary=manifest.binary, binary_source=binary_source).encode("utf-8")
