@@ -17,6 +17,10 @@ polyglue_status c_host_verify(polyglue_token partner, const char* provider, char
 polyglue_status c_host_stamp_partner(polyglue_token* partner);
 polyglue_status c_host_verify_stamps(polyglue_token partner, const char* provider, char* message, size_t size);
 
+/* The same two functions for collections, records, variants, optional values and results. */
+polyglue_status c_host_model_partner(polyglue_token* partner);
+polyglue_status c_host_verify_models(polyglue_token partner, const char* provider, char* message, size_t size);
+
 #ifdef __cplusplus
 }
 #endif

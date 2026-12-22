@@ -39,6 +39,8 @@ interface Roster +cpp {
     static find(host: string): Partner;
     static joinStamps(host: string, partner: StampPartner): void;
     static findStamps(host: string): StampPartner;
+    static joinModels(host: string, partner: ModelPartner): void;
+    static findModels(host: string): ModelPartner;
     static passed(caseId: string, usage: string, consumer: string, provider: string): void;
     /// Adds the partners that C and C++ implement.
     static joinNative(): void;
@@ -91,4 +93,93 @@ interface StampPartner {
     distantDate(): date;
     unknownLevel(): Level;
     unknownAccess(): Access;
+}
+
+/// A value both sides read from the module.
+const Limit: int32 = 1234567;
+
+/// A person who buys.
+record Buyer {
+    name: string;
+    level: Level;
+}
+
+/// A record that holds another record, collections and declared defaults.
+record Order {
+    buyer: Buyer;
+    counts: array<int32>;
+    names: list<string>;
+    rows: list<list<int32>>;
+    tags: set<string>;
+    prices: map<string, int32>;
+    groups: map<string, list<int32>>;
+    payment: Payment;
+    page: BuyerPage;
+    copies: int32 = 7;
+    note: string = "plain";
+    limit: int32 = Limit;
+}
+
+/// How a buyer pays.
+variant Payment {
+    Cash;
+    Card: string;
+}
+
+/// One page of any value.
+record Page<T> {
+    items: list<T>;
+    next: int32;
+}
+
+specialize Page<Buyer> as BuyerPage;
+
+/// The partner of a host for collections, records, variants, optional values and results. The next operations change the value by the rule in their comment, and the echo operations return it.
+interface ModelPartner {
+    /// Reverses the values and adds 9 at the end.
+    nextCounts(value: array<int32>): array<int32>;
+    /// Reverses the names and adds "end".
+    nextNames(value: list<string>): list<string>;
+    /// Reverses the rows and adds the row [9].
+    nextRows(value: list<list<int32>>): list<list<int32>>;
+    /// Adds the tag "new", which the set can already hold.
+    nextTags(value: set<string>): set<string>;
+    /// Raises every price by one.
+    nextPrices(value: map<string, int32>): map<string, int32>;
+    /// Reverses the values of every group and adds 9.
+    nextGroups(value: map<string, list<int32>>): map<string, list<int32>>;
+    /// Exchanges Cash and Card("paid") and keeps any other card.
+    nextPayment(value: Payment): Payment;
+    /// Adds the buyer "last" with the level High and raises next by one.
+    nextPage(value: BuyerPage): BuyerPage;
+    /// Applies the rule of every field that has one, keeps the buyer and builds the other fields from their defaults.
+    nextOrder(value: Order): Order;
+    reversedOrders(value: list<Order>): list<Order>;
+    /// Adds the constant of the module as this host reads it.
+    addLimit(value: int32): int32;
+    /// Exchanges a missing note and "found" and keeps any other note.
+    nextNote(value: optional<string>): optional<string>;
+    /// Reverses the buyers and adds a missing one.
+    nextBuyers(value: list<optional<Buyer>>): list<optional<Buyer>>;
+    /// Exchanges the success "fine" and the error High and keeps any other result.
+    nextOutcome(value: Result<string, Level>): Result<string, Level>;
+    /// Exchanges the success and the error "undone" and keeps any other error.
+    nextDone(value: Result<void, string>): Result<void, string>;
+    /// Applies the rule of a page to a success and keeps an error.
+    nextPages(value: Result<BuyerPage, string>): Result<BuyerPage, string>;
+
+    echoCounts(value: array<int32>): array<int32>;
+    echoNames(value: list<string>): list<string>;
+    echoRows(value: list<list<int32>>): list<list<int32>>;
+    echoTags(value: set<string>): set<string>;
+    echoPrices(value: map<string, int32>): map<string, int32>;
+    echoGroups(value: map<string, list<int32>>): map<string, list<int32>>;
+    echoPayment(value: Payment): Payment;
+    echoPage(value: BuyerPage): BuyerPage;
+    echoOrder(value: Order): Order;
+    echoNote(value: optional<string>): optional<string>;
+    echoBuyers(value: list<optional<Buyer>>): list<optional<Buyer>>;
+    echoOutcome(value: Result<string, Level>): Result<string, Level>;
+    echoDone(value: Result<void, string>): Result<void, string>;
+    echoPages(value: Result<BuyerPage, string>): Result<BuyerPage, string>;
 }

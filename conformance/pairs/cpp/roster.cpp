@@ -2,6 +2,8 @@
 #include <stdexcept>
 
 #include "cpp-consumer.hpp"
+#include "cpp-model-consumer.hpp"
+#include "cpp-model-partner.hpp"
 #include "cpp-partner.hpp"
 #include "cpp-stamp-consumer.hpp"
 #include "cpp-stamp-partner.hpp"
@@ -31,22 +33,34 @@ std::shared_ptr<StampPartner> Roster::findStamps(std::string host) {
     return RosterBook::shared().findStamps(host);
 }
 
+void Roster::joinModels(std::string host, std::shared_ptr<ModelPartner> partner) {
+    RosterBook::shared().joinModels(host, std::move(partner));
+}
+
+std::shared_ptr<ModelPartner> Roster::findModels(std::string host) {
+    return RosterBook::shared().findModels(host);
+}
+
 void Roster::joinNative() {
     join("cpp", std::make_shared<CppPartner>());
     joinStamps("cpp", std::make_shared<CppStampPartner>());
+    joinModels("cpp", std::make_shared<CppModelPartner>());
     NativeC::join(c_host_partner, pairs_roster_join);
     NativeC::join(c_host_stamp_partner, pairs_roster_join_stamps);
+    NativeC::join(c_host_model_partner, pairs_roster_join_models);
 }
 
 void Roster::verifyNative(std::string provider) {
     if (provider != "cpp") {
         CppConsumer(find(provider), provider).verify();
         CppStampConsumer(findStamps(provider), provider).verify();
+        CppModelConsumer(findModels(provider), provider).verify();
     }
 
     if (provider != "c") {
         NativeC::verify(provider, pairs_roster_find, c_host_verify);
         NativeC::verify(provider, pairs_roster_find_stamps, c_host_verify_stamps);
+        NativeC::verify(provider, pairs_roster_find_models, c_host_verify_models);
     }
 }
 
