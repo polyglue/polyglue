@@ -1500,7 +1500,7 @@ The Support workflow's Linux jobs generate every C and C++ example and run its f
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 4
-- **Progress:** Not a candidate run yet. On `149da1e` all sixteen workflows passed in hosted CI: Apple, C, C#, Compilers, CXX, Dart, Docs, Flutter, Java, Kotlin, Objective-C, Python, Python bindings, Support, Swift and WASM, with the Flutter macOS job rerun after a runner capacity cancellation. Evidence is not yet split by device, simulator, emulator, browser and build-only.
+- **Progress:** Not a candidate run yet. On `149da1e` all sixteen workflows passed in hosted CI: Apple, C, C#, Compilers, CXX, Dart, Docs, Flutter, Java, Kotlin, Objective-C, Python, Python bindings, Support, Swift and WASM, with the Flutter macOS job rerun after a runner capacity cancellation. `tools/evidence-report.py` lists the evidence of a revision by kind and fails for a missing one. It accepts `149da1e` and names every workflow of `02fab76f` that a later push or a missing macOS runner cancelled. What remains is the candidate run, with no push until its macOS jobs end.
 
 #### Description
 
@@ -1509,7 +1509,7 @@ Run every target workflow on its real host platforms for the candidate revision 
 #### Acceptance criteria
 
 - [ ] Each baseline job generates, compiles and tests on the exact revision.
-- [ ] Device, simulator, emulator, browser and build-only evidence are reported separately.
+- [x] Device, simulator, emulator, browser and build-only evidence are reported separately.
 
 #### Attachments
 

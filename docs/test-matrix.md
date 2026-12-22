@@ -12,7 +12,13 @@ This page lists what CI runs, on which hosts, and what kind of evidence each run
 | Browser | The check ran inside a real browser, headless Chromium. |
 | Build-only | The code compiled and linked, but nothing ran. CI reports this when a platform has no simulator runtime on the host. |
 
-Every job uploads an evidence record with `tools/ci-evidence.py`. It names the commit, the kinds of evidence and the tool versions.
+Every job uploads an evidence record with `tools/ci-evidence.py`. It names the commit, the kinds of evidence and the tool versions. The report below reads the records of one commit with the `gh` command, lists each kind apart and fails when a workflow did not pass or a job left no record.
+
+🛠️ **Terminal · Report the Evidence of a Commit**
+
+```bash
+uv run --locked python tools/evidence-report.py --revision "$(git rev-parse HEAD)"
+```
 
 ## 🔁 Workflows That Run on Every Push
 
