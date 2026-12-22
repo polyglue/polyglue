@@ -18,9 +18,22 @@ public static class Program
         }
 
         var port = int.Parse(arguments[0], CultureInfo.InvariantCulture);
-        ServiceRegistry.Set<HttpTransport>(new CSharpHttpTransport());
+        var transport = new CSharpHttpTransport();
+        ServiceRegistry.Set<HttpTransport>(transport);
         var cases = await TransportFixture.VerifyAsync(port);
-        ServiceRegistry.Clear<HttpTransport>();
+
+        // The C++ transport that takes the slot answers while a C# fetch is in flight, and the fetch still ends with its reply.
+        await TransportFixture.ReplaceDuringFetchAsync(port);
+        var replaced = await TransportFixture.FetchTextAsync("replacement");
+        await transport.FetchAsync(new HttpRequest($"http://127.0.0.1:{port}/release", "GET", []), null);
+        var held = await TransportFixture.FinishFetchAsync();
+
+        if (replaced != "replacement" || held != "held")
+        {
+            Console.Error.WriteLine($"C# transport replacement failed: {replaced}, {held}");
+            return 1;
+        }
+
         Console.WriteLine($"C# HTTP transport passed: {cases}");
         return 0;
     }

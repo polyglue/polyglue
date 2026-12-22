@@ -74,8 +74,9 @@ class FixtureServer:
 
     # A held request replies only after another request releases it, so a check cancels it while it is certainly in flight.
     async def hold(self, writer: asyncio.StreamWriter, method: str, body: bytes | None) -> None:
+        permission = self.permission
         self.arrival.set()
-        await self.permission.wait()
+        await permission.wait()
         await self.respond(writer, 200, [], b"held")
 
     # Replies once the held request reached the server.
@@ -83,8 +84,11 @@ class FixtureServer:
         await self.arrival.wait()
         await self.respond(writer, 200, [], b"arrived")
 
+    # Each release ends one round, so the next held request waits for a release of its own.
     async def release(self, writer: asyncio.StreamWriter, method: str, body: bytes | None) -> None:
         self.permission.set()
+        self.arrival = asyncio.Event()
+        self.permission = asyncio.Event()
         await self.respond(writer, 200, [], b"released")
 
     async def serve(self) -> None:

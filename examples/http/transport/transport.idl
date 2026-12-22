@@ -26,4 +26,13 @@ interface HttpTransport {
 /// Runs the local fixture cases against the transport in the `HttpTransport` service slot. It never blocks the caller's thread, so a transport that completes on that thread's event loop works too.
 interface TransportFixture +cpp {
     static async verify(port: int32): string;
+
+    /// Starts a fetch the server holds on the transport in the slot, then puts a C++ transport in its place.
+    static async replaceDuringFetch(port: int32): void;
+
+    /// Sends one request through the transport in the slot and returns the body of its reply.
+    static async fetchText(url: string): string;
+
+    /// Waits for the fetch that `replaceDuringFetch` left on the first transport, returns the body of its reply and clears the slot.
+    static async finishFetch(): string;
 }

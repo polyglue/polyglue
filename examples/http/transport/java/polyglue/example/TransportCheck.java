@@ -1,7 +1,11 @@
 package polyglue.example;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
+import polyglue.support.PolyGlueRuntimeError;
+import polyglue.support.PolyGlueStatus;
 import polyglue.support.ServiceRegistry;
+import sample.transport.HttpRequest;
 import sample.transport.HttpTransport;
 import sample.transport.TransportFixture;
 
@@ -15,9 +19,33 @@ public final class TransportCheck {
         }
 
         final int port = Integer.parseInt(arguments[0]);
-        ServiceRegistry.set(HttpTransport.class, new JavaHttpTransport());
+        final JavaHttpTransport transport = new JavaHttpTransport();
+        ServiceRegistry.set(HttpTransport.class, transport);
         final String cases = TransportFixture.verify(port).get(60, TimeUnit.SECONDS);
-        ServiceRegistry.clear(HttpTransport.class);
+        verifyReplacement(transport, port);
         System.out.println("Java HTTP transport passed: " + cases);
+    }
+
+    // Java closes while one of its fetches is in flight. The C++ transport that took its place answers meanwhile, and the fetch still ends with its reply.
+    private static void verifyReplacement(JavaHttpTransport transport, int port) throws Exception {
+        TransportFixture.replaceDuringFetch(port).get(30, TimeUnit.SECONDS);
+        final PolyGlueStatus closing = close(50);
+        final String replaced = TransportFixture.fetchText("replacement").get(30, TimeUnit.SECONDS);
+        transport.fetch(new HttpRequest("http://127.0.0.1:" + port + "/release", "GET", List.of()), null).get(30, TimeUnit.SECONDS);
+        final String held = TransportFixture.finishFetch().get(30, TimeUnit.SECONDS);
+        final PolyGlueStatus closed = close(5000);
+
+        if (closing != PolyGlueStatus.DrainPending || !replaced.equals("replacement") || !held.equals("held") || closed != PolyGlueStatus.Ok) {
+            throw new AssertionError("Java transport replacement failed: " + closing + ", " + replaced + ", " + held + ", " + closed);
+        }
+    }
+
+    private static PolyGlueStatus close(long timeoutMillis) {
+        try {
+            ServiceRegistry.close(timeoutMillis);
+            return PolyGlueStatus.Ok;
+        } catch (PolyGlueRuntimeError error) {
+            return error.getStatus();
+        }
     }
 }

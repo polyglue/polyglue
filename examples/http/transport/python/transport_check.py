@@ -5,15 +5,25 @@ import sys
 
 from polyglue_support.services import ServiceRegistry
 from python_http_transport import PythonHttpTransport
-from transport.api import HttpTransport, TransportFixture
+from transport.api import HttpRequest, HttpTransport, TransportFixture
 
 
 class TransportCheck:
     @staticmethod
     async def run(port: int) -> None:
-        ServiceRegistry.set(HttpTransport, PythonHttpTransport())
+        transport = PythonHttpTransport()
+        ServiceRegistry.set(HttpTransport, transport)
         cases = await TransportFixture.verify(port)
-        ServiceRegistry.clear(HttpTransport)
+
+        # The C++ transport that takes the slot answers while a Python fetch is in flight, and the fetch still ends with its reply.
+        await TransportFixture.replace_during_fetch(port)
+        replaced = await TransportFixture.fetch_text("replacement")
+        await transport.fetch(HttpRequest(url=f"http://127.0.0.1:{port}/release", method="GET", headers=[]), None)
+        held = await TransportFixture.finish_fetch()
+
+        if replaced != "replacement" or held != "held":
+            raise SystemExit(f"Python transport replacement failed: {replaced}, {held}")
+
         print(f"Python HTTP transport passed: {cases}")
 
 

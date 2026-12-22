@@ -12,8 +12,19 @@ Future<void> main(List<String> arguments) async {
 
   try {
     ServiceRegistry.set<HttpTransport>(transport);
-    final cases = await TransportFixture.verify(int.parse(arguments[0]));
-    ServiceRegistry.clear<HttpTransport>();
+    final port = int.parse(arguments[0]);
+    final cases = await TransportFixture.verify(port);
+
+    // The C++ transport that takes the slot answers while a Dart fetch is in flight, and the fetch still ends with its reply.
+    await TransportFixture.replaceDuringFetch(port);
+    final replaced = await TransportFixture.fetchText('replacement');
+    await transport.fetch(HttpRequest('http://127.0.0.1:$port/release', 'GET', []), null);
+    final held = await TransportFixture.finishFetch();
+
+    if (replaced != 'replacement' || held != 'held') {
+      throw StateError('Dart transport replacement failed: $replaced, $held');
+    }
+
     print('Dart HTTP transport passed: $cases');
   } finally {
     transport.close();

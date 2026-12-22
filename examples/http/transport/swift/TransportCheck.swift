@@ -9,9 +9,33 @@ struct TransportCheck {
             preconditionFailure("usage: TransportCheck <fixture port>")
         }
 
-        try ServiceRegistry.set(HttpTransport.self, SwiftHttpTransport())
+        let transport = SwiftHttpTransport()
+        try ServiceRegistry.set(HttpTransport.self, transport)
         let cases = try await TransportFixture.verify(port: port)
-        try ServiceRegistry.clear(HttpTransport.self)
+        try await verifyReplacement(transport: transport, port: port)
         print("Swift HTTP transport passed: \(cases)")
+    }
+
+    // Swift closes while one of its fetches is in flight. The C++ transport that took its place answers meanwhile, and the fetch still ends with its reply.
+    static func verifyReplacement(transport: SwiftHttpTransport, port: Int32) async throws {
+        try await TransportFixture.replaceDuringFetch(port: port)
+        let closing = try close(timeoutMilliseconds: 50)
+        let replaced = try await TransportFixture.fetchText(url: "replacement")
+        _ = try await transport.fetch(input: HttpRequest(url: "http://127.0.0.1:\(port)/release", method: "GET", headers: []), body: nil)
+        let held = try await TransportFixture.finishFetch()
+        let closed = try close(timeoutMilliseconds: 5_000)
+
+        guard closing == .drainPending, replaced == "replacement", held == "held", closed == .ok else {
+            fatalError("Swift transport replacement failed: \(closing), \(replaced), \(held), \(closed)")
+        }
+    }
+
+    static func close(timeoutMilliseconds: Swift.UInt64) throws -> PolyGlueStatus {
+        do {
+            try ServiceRegistry.close(timeoutMilliseconds: timeoutMilliseconds)
+            return .ok
+        } catch let error as PolyGlueRuntimeError {
+            return error.status
+        }
     }
 }
