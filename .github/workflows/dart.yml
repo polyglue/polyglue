@@ -46,6 +46,8 @@ jobs:
       - name: Generate and execute Dart Native interop
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           uv sync --locked
           work="$PWD/build/dart"
           mkdir -p "$work/app/bin"
@@ -61,23 +63,25 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          dart run bin/binary_check.dart missingBinary
+          "${watch[@]}" dart run bin/binary_check.dart missingBinary
           # An app binary of the same name built for another ABI, found first on the search path, fails every call.
           for mismatch in version token; do
-            (export LD_LIBRARY_PATH="$work/native/abi-$mismatch" DYLD_FRAMEWORK_PATH="$work/native/abi-$mismatch" PATH="$work/native/abi-$mismatch:$PATH" && dart run bin/binary_check.dart incompatibleAbi)
+            (export LD_LIBRARY_PATH="$work/native/abi-$mismatch" DYLD_FRAMEWORK_PATH="$work/native/abi-$mismatch" PATH="$work/native/abi-$mismatch:$PATH" && "${watch[@]}" dart run bin/binary_check.dart incompatibleAbi)
           done
           # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/interop_check.dart
+          "${watch[@]}" dart run bin/interop_check.dart
           dart compile exe bin/interop_check.dart -o interop-check.exe
-          ./interop-check.exe
+          "${watch[@]}" ./interop-check.exe
           # An isolate group that ends without closing PolyGlue clears its slots. spawnUri needs the JIT, so this check runs with dart run.
-          dart run bin/abandoned_check.dart
+          "${watch[@]}" dart run bin/abandoned_check.dart
       - name: Media player service
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-player"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/player/fixture.yaml --output "$work/bundle"
@@ -95,12 +99,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/player_check.dart
+          "${watch[@]}" dart run bin/player_check.dart
           dart compile exe bin/player_check.dart -o player-check.exe
-          ./player-check.exe
+          "${watch[@]}" ./player-check.exe
       - name: Enum and flags interop
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-nominal"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/nominal/fixture.yaml --output "$work/bundle"
@@ -118,12 +124,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/nominal_check.dart
+          "${watch[@]}" dart run bin/nominal_check.dart
           dart compile exe bin/nominal_check.dart -o nominal-check.exe
-          ./nominal-check.exe
+          "${watch[@]}" ./nominal-check.exe
       - name: Values
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-values"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/native-values/fixture.yaml --output "$work/bundle"
@@ -141,12 +149,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/values_check.dart
+          "${watch[@]}" dart run bin/values_check.dart
           dart compile exe bin/values_check.dart -o values-check.exe
-          ./values-check.exe
+          "${watch[@]}" ./values-check.exe
       - name: Async calls
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-async"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/native-async/module.yaml --output "$work/bundle"
@@ -164,12 +174,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/async_check.dart
+          "${watch[@]}" dart run bin/async_check.dart
           dart compile exe bin/async_check.dart -o async-check.exe
-          ./async-check.exe
+          "${watch[@]}" ./async-check.exe
       - name: Results
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-result"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/native-result/module.yaml --output "$work/bundle"
@@ -187,12 +199,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/result_check.dart
+          "${watch[@]}" dart run bin/result_check.dart
           dart compile exe bin/result_check.dart -o result-check.exe
-          ./result-check.exe
+          "${watch[@]}" ./result-check.exe
       - name: Native integer profile
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-pedometer"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/dart/pedometer/module.yaml --output "$work/bundle"
@@ -210,12 +224,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/pedometer_check.dart
+          "${watch[@]}" dart run bin/pedometer_check.dart
           dart compile exe bin/pedometer_check.dart -o pedometer-check.exe
-          ./pedometer-check.exe
+          "${watch[@]}" ./pedometer-check.exe
       - name: Results inside values
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-referee"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/dart/referee/module.yaml --output "$work/bundle"
@@ -233,12 +249,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/referee_check.dart
+          "${watch[@]}" dart run bin/referee_check.dart
           dart compile exe bin/referee_check.dart -o referee-check.exe
-          ./referee-check.exe
+          "${watch[@]}" ./referee-check.exe
       - name: Generated glue fault sweep
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-faults"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/native-faults/module.yaml --output "$work/bundle"
@@ -256,15 +274,17 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/vault_faults.dart | grep -F "Generated Dart glue fault sweep passed"
+          "${watch[@]}" dart run bin/vault_faults.dart | grep -F "Generated Dart glue fault sweep passed"
           dart compile exe bin/vault_faults.dart -o vault-faults.exe
-          ./vault-faults.exe | grep -F "Generated Dart glue fault sweep passed"
+          "${watch[@]}" ./vault-faults.exe | grep -F "Generated Dart glue fault sweep passed"
           dart compile exe bin/vault_bench.dart -o vault-bench.exe
           mkdir -p "$work/../evidence"
-          ./vault-bench.exe "$work/../evidence/bench-dart.json" | grep -F "Generated Dart glue benchmark recorded"
+          "${watch[@]}" ./vault-bench.exe "$work/../evidence/bench-dart.json" | grep -F "Generated Dart glue benchmark recorded"
       - name: Streams
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-streams"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/dart/streams/module.yaml --output "$work/bundle"
@@ -282,12 +302,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/streams_check.dart
+          "${watch[@]}" dart run bin/streams_check.dart
           dart compile exe bin/streams_check.dart -o streams-check.exe
-          ./streams-check.exe
+          "${watch[@]}" ./streams-check.exe
       - name: Cancellation
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-cancellation"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/dart/cancellation/module.yaml --output "$work/bundle"
@@ -305,12 +327,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/cancellation_check.dart
+          "${watch[@]}" dart run bin/cancellation_check.dart
           dart compile exe bin/cancellation_check.dart -o cancellation-check.exe
-          ./cancellation-check.exe
+          "${watch[@]}" ./cancellation-check.exe
       - name: Inheritance
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-inheritance"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/dart/inheritance/module.yaml --output "$work/bundle"
@@ -328,12 +352,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/inheritance_check.dart
+          "${watch[@]}" dart run bin/inheritance_check.dart
           dart compile exe bin/inheritance_check.dart -o inheritance-check.exe
-          ./inheritance-check.exe
+          "${watch[@]}" ./inheritance-check.exe
       - name: Buffers
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-buffers"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/dart/buffers/module.yaml --output "$work/bundle"
@@ -351,12 +377,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/buffers_check.dart
+          "${watch[@]}" dart run bin/buffers_check.dart
           dart compile exe bin/buffers_check.dart -o buffers-check.exe
-          ./buffers-check.exe
+          "${watch[@]}" ./buffers-check.exe
       - name: Camera
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-camera"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/camera/module.yaml --output "$work/bundle"
@@ -373,7 +401,7 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/camera_check.dart
+          "${watch[@]}" dart run bin/camera_check.dart
       - name: HTTP transport
         shell: bash
         run: |
@@ -419,6 +447,8 @@ jobs:
       - name: Optionals
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-optional"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/native-optional/record-defaults.yaml --output "$work/bundle"
@@ -436,12 +466,14 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/optional_check.dart
+          "${watch[@]}" dart run bin/optional_check.dart
           dart compile exe bin/optional_check.dart -o optional-check.exe
-          ./optional-check.exe
+          "${watch[@]}" ./optional-check.exe
       - name: Sequences
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-arrays"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/native-arrays/dart.yaml --output "$work/bundle"
@@ -459,9 +491,9 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/array_check.dart
+          "${watch[@]}" dart run bin/array_check.dart
           dart compile exe bin/array_check.dart -o array-check.exe
-          ./array-check.exe
+          "${watch[@]}" ./array-check.exe
       - name: Install libcurl
         if: runner.os == 'Linux'
         run: |
@@ -471,6 +503,8 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-login"
           mkdir -p "$work/app/bin" "$work/app/lib"
           uv run --locked polyglue generate --target dart --config examples/login/module.yaml --output "$work/bundle"
@@ -487,13 +521,15 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/login_check.dart
+          "${watch[@]}" dart run bin/login_check.dart
           dart compile exe bin/login_check.dart -o login-check
           ./login-check
 
       - name: Custom templates
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-templates"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/templates/module.yaml --output "$work/bundle"
@@ -505,10 +541,12 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          dart run bin/stamps_check.dart
+          "${watch[@]}" dart run bin/stamps_check.dart
       - name: Enum and flags lists
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-lists"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/dart/lists/module.yaml --output "$work/bundle"
@@ -526,11 +564,13 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/lists_check.dart | tee lists.log
+          "${watch[@]}" dart run bin/lists_check.dart | tee lists.log
           grep -q "Dart enum and flags lists passed" lists.log
       - name: Variants, dates and lists of records
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-studio"
           mkdir -p "$work/app/bin"
           # The app keeps its module YAML and the library of the classes the IDL names, so the generated package depends on the app package where it runs.
@@ -549,11 +589,13 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/studio_check.dart | tee studio.log
+          "${watch[@]}" dart run bin/studio_check.dart | tee studio.log
           grep -q "Dart variants, dates and lists of records passed" studio.log
       - name: Sets, maps and overloads
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-keyed"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/dart/keyed/module.yaml --output "$work/bundle"
@@ -571,11 +613,13 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/keyed_check.dart | tee keyed.log
+          "${watch[@]}" dart run bin/keyed_check.dart | tee keyed.log
           grep -q "Dart sets, maps and overloads passed" keyed.log
       - name: Constants
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-constants"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/native-constants/module.yaml --output "$work/bundle"
@@ -586,11 +630,13 @@ jobs:
           cd "$work/app"
           dart pub get --offline --enforce-lockfile
           dart analyze --fatal-infos
-          dart run bin/constants_check.dart | tee constants.log
+          "${watch[@]}" dart run bin/constants_check.dart | tee constants.log
           grep -q "Dart constants passed" constants.log
       - name: Direct calls
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-greetings"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/greetings/module.yaml --output "$work/bundle"
@@ -608,11 +654,13 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/greetings_check.dart | tee greetings.log
+          "${watch[@]}" dart run bin/greetings_check.dart | tee greetings.log
           grep -q "Dart direct calls passed" greetings.log
       - name: Listeners and subscriptions
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-subscriptions"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/subscriptions/module.yaml --output "$work/bundle"
@@ -629,11 +677,13 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/subscriptions_check.dart | tee subscriptions.log
+          "${watch[@]}" dart run bin/subscriptions_check.dart | tee subscriptions.log
           grep -q "Dart listeners and subscriptions passed" subscriptions.log
       - name: Async references and shared instances
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-mailbox"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/mailbox/module.yaml --output "$work/bundle"
@@ -651,11 +701,13 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/mailbox_check.dart | tee mailbox.log
+          "${watch[@]}" dart run bin/mailbox_check.dart | tee mailbox.log
           grep -q "Dart mailbox passed" mailbox.log
       - name: Linked modules
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-linked"
           linked="$PWD/examples/dart/linked"
           uv run --locked polyglue generate --config examples/dart/linked/polyglue.yaml --target dart
@@ -672,11 +724,13 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/linked_check.dart | tee "$work/linked.log"
+          "${watch[@]}" dart run bin/linked_check.dart | tee "$work/linked.log"
           grep -q "Dart linked modules passed" "$work/linked.log"
       - name: Journal checks on native
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-journal"
           web="$PWD/examples/dart/web"
           # The page's checks also run natively, so one Dart library proves both sides of the conditional exports.
@@ -693,11 +747,13 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/journal_check.dart | tee "$work/journal.log"
+          "${watch[@]}" dart run bin/journal_check.dart | tee "$work/journal.log"
           grep -q "Dart native journal passed" "$work/journal.log"
       - name: Async providers and callbacks
         shell: bash
         run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
           work="$PWD/build/dart-courier"
           mkdir -p "$work/app/bin"
           uv run --locked polyglue generate --target dart --config examples/courier/module.yaml --output "$work/bundle"
@@ -715,7 +771,7 @@ jobs:
           native="$work/native"
           if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
-          dart run bin/courier_check.dart | tee courier.log
+          "${watch[@]}" dart run bin/courier_check.dart | tee courier.log
           grep -q "Dart async providers and callbacks passed" courier.log
 
       - name: Record evidence

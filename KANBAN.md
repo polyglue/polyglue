@@ -3947,7 +3947,7 @@ Derive the case inventory from the canonical types and host profiles (section 17
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 8
-- **Progress:** 2026-12-20: The compiled `buffers-check.exe` of `examples/dart/buffers` hung once on the macOS runner of the Dart workflow (run 50620303543 on `6ef9b27b`), after its JIT run passed in the same job. The same code passed every other CI run, and 104 local AOT runs, 64 of them eight at a time, all passed. A Windows journal run hung once before the isolate thread fix in `39f3b221`. Give each Dart check a process timeout that prints the native stacks, so a repeat names the waiting thread.
+- **Progress:** 2026-12-20: The compiled `buffers-check.exe` of `examples/dart/buffers` hung once on the macOS runner of the Dart workflow (run 50620303543 on `6ef9b27b`), after its JIT run passed in the same job. The same code passed every other CI run, and 104 local AOT runs, 64 of them eight at a time, all passed. A Windows journal run hung once before the isolate thread fix in `39f3b221`. Every Dart check in dart.yml now runs under `tools/watchdog.py`, which kills a check after 300 seconds and first prints the native stacks of its threads with `sample` on macOS and `gdb` on Linux, so a repeat names the waiting thread. The two HTTP checks keep the time limit of their fixture runner.
 
 #### Description
 

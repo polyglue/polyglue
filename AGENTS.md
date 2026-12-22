@@ -50,6 +50,7 @@ The pipeline is: module YAML → source discovery → parsing → source analysi
 - tools/check-coverage.py: exact coverage verification.
 - tools/ci-evidence.py: the per-job CI evidence record that every workflow uploads.
 - tools/check-docs.py: the Markdown link, anchor, code fence and documented command checks that docs.yml runs.
+- tools/watchdog.py: runs a check under a time limit and prints the native stacks of a hung process before it fails, which dart.yml uses for every Dart check.
 - conformance/ and tools/conformance.py: the conformance case inventory derived from the profile and the evidence harness. See PROJECT.md section 17.4.
 - conformance/signatures/ and tools/signatures.py: the hand-written public signature inventory and the tool that compares it with compiled C, C++, Swift, JVM and JavaScript artifacts. See PROJECT.md section 17.3.
 - extras/images/: logo, language and platform images and the README overview image.
