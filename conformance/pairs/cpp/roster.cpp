@@ -1,16 +1,22 @@
 #include <fstream>
 #include <stdexcept>
 
+#include "cpp-buffer-consumer.hpp"
+#include "cpp-buffer-partner.hpp"
 #include "cpp-consumer.hpp"
 #include "cpp-flow-consumer.hpp"
 #include "cpp-flow-partner.hpp"
+#include "cpp-host.hpp"
 #include "cpp-model-consumer.hpp"
 #include "cpp-model-partner.hpp"
 #include "cpp-object-consumer.hpp"
 #include "cpp-object-partner.hpp"
 #include "cpp-partner.hpp"
+#include "cpp-slot-consumer.hpp"
+#include "cpp-slot-partner.hpp"
 #include "cpp-stamp-consumer.hpp"
 #include "cpp-stamp-partner.hpp"
+#include "cpp-tracked-data.hpp"
 #include "native-c.hpp"
 #include "pairs.hpp"
 #include "roster-book.hpp"
@@ -61,17 +67,85 @@ std::shared_ptr<FlowPartner> Roster::findFlows(std::string host) {
     return RosterBook::shared().findFlows(host);
 }
 
+void Roster::joinBuffers(std::string host, std::shared_ptr<BufferPartner> partner) {
+    RosterBook::shared().joinBuffers(host, std::move(partner));
+}
+
+std::shared_ptr<BufferPartner> Roster::findBuffers(std::string host) {
+    return RosterBook::shared().findBuffers(host);
+}
+
+void Roster::joinSlots(std::string host, std::shared_ptr<SlotPartner> partner) {
+    RosterBook::shared().joinSlots(host, std::move(partner));
+}
+
+std::shared_ptr<SlotPartner> Roster::findSlots(std::string host) {
+    return RosterBook::shared().findSlots(host);
+}
+
+polyglue::DataRef Roster::trackedData() {
+    return CppTrackedData::create();
+}
+
+int32_t Roster::freedCount() {
+    return CppTrackedData::freed();
+}
+
+void Roster::attachNative(std::string host) {
+    if (host == "c") {
+        NativeC::expect(c_host_attach(), "C could not attach");
+    } else {
+        CppHost::attach();
+    }
+}
+
+void Roster::detachNative(std::string host) {
+    if (host == "c") {
+        NativeC::expect(c_host_detach(), "C could not detach");
+    } else {
+        CppHost::detach();
+    }
+}
+
+void Roster::meetClerk(std::string provider) {
+    if (provider != "cpp") {
+        CppHost::meet(provider);
+    }
+
+    if (provider != "c") {
+        NativeC::meet(provider);
+    }
+}
+
+void Roster::missClerk(std::string provider) {
+    if (provider != "cpp") {
+        CppHost::miss(provider);
+    }
+
+    if (provider != "c") {
+        NativeC::miss(provider);
+    }
+}
+
+void Roster::leave(std::string host) {
+    RosterBook::shared().leave(host);
+}
+
 void Roster::joinNative() {
     join("cpp", std::make_shared<CppPartner>());
     joinStamps("cpp", std::make_shared<CppStampPartner>());
     joinModels("cpp", std::make_shared<CppModelPartner>());
     joinObjects("cpp", std::make_shared<CppObjectPartner>());
     joinFlows("cpp", FlowPartner::wrap(std::make_shared<CppFlowPartner>()));
+    joinBuffers("cpp", BufferPartner::wrap(std::make_shared<CppBufferPartner>()));
+    joinSlots("cpp", std::make_shared<CppSlotPartner>());
     NativeC::join(c_host_partner, pairs_roster_join);
     NativeC::join(c_host_stamp_partner, pairs_roster_join_stamps);
     NativeC::join(c_host_model_partner, pairs_roster_join_models);
     NativeC::join(c_host_object_partner, pairs_roster_join_objects);
     NativeC::join(c_host_flow_partner, pairs_roster_join_flows);
+    NativeC::join(c_host_buffer_partner, pairs_roster_join_buffers);
+    NativeC::join(c_host_slot_partner, pairs_roster_join_slots);
 }
 
 void Roster::verifyNative(std::string provider) {
@@ -81,6 +155,8 @@ void Roster::verifyNative(std::string provider) {
         CppModelConsumer(findModels(provider), provider).verify();
         CppObjectConsumer(findObjects(provider), provider).verify();
         CppFlowConsumer(findFlows(provider), provider).verify();
+        CppBufferConsumer(findBuffers(provider), provider).verify();
+        CppSlotConsumer(findSlots(provider), provider).verify();
     }
 
     if (provider != "c") {
@@ -89,6 +165,8 @@ void Roster::verifyNative(std::string provider) {
         NativeC::verify(provider, pairs_roster_find_models, c_host_verify_models);
         NativeC::verify(provider, pairs_roster_find_objects, c_host_verify_objects);
         NativeC::verify(provider, pairs_roster_find_flows, c_host_verify_flows);
+        NativeC::verify(provider, pairs_roster_find_buffers, c_host_verify_buffers);
+        NativeC::verify(provider, pairs_roster_find_slots, c_host_verify_slots);
     }
 }
 

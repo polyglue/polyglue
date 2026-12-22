@@ -45,11 +45,27 @@ interface Roster +cpp {
     static findObjects(host: string): ObjectPartner;
     static joinFlows(host: string, partner: FlowPartner): void;
     static findFlows(host: string): FlowPartner;
+    static joinBuffers(host: string, partner: BufferPartner): void;
+    static findBuffers(host: string): BufferPartner;
+    static joinSlots(host: string, partner: SlotPartner): void;
+    static findSlots(host: string): SlotPartner;
     static passed(caseId: string, usage: string, consumer: string, provider: string): void;
     /// Adds the partners that C and C++ implement.
     static joinNative(): void;
     /// Runs the C and C++ consumers against the partner of a host.
     static verifyNative(provider: string): void;
+    /// Returns bytes whose memory reports when it is freed.
+    static trackedData(): DataRef;
+    /// Returns how many of those memories were freed.
+    static freedCount(): int32;
+    /// Puts a clerk of C or C++ in its slot through an attachment of that host alone, which detachNative closes.
+    static attachNative(host: string): void;
+    static detachNative(host: string): void;
+    /// Makes C and C++ call the clerk of a host before it detaches, and find the slot empty after that.
+    static meetClerk(provider: string): void;
+    static missClerk(provider: string): void;
+    /// Forgets the partners of a host, so it can detach.
+    static leave(host: string): void;
     /// Writes one line for every passed case.
     static save(path: string): void;
 }
@@ -270,4 +286,42 @@ interface FlowPartner {
     producedCount(): int32;
     /// Streams zero and one and then fails. The failure drops the numbers that the reader has not taken yet.
     streamAndFail(): Stream<int32>;
+}
+
+/// Lends, changes and shares bytes with the host that implements it.
+interface BufferPartner {
+    /// Returns the sum of the bytes, and holds on to the view after the call.
+    checksum(data: DataView): uint32;
+    /// Reports whether the view of the last checksum can still be read. It never can.
+    readsOldView(): bool;
+    /// Adds one to every byte in place.
+    advance(data: MutableDataView): void;
+    /// Keeps a reference to the shared bytes, instead of the ones it kept before.
+    keep(data: DataRef): void;
+    /// Keeps a part of the shared bytes, instead of the ones it kept before.
+    keepSlice(data: DataRef, offset: int32, length: int32): void;
+    /// Returns the bytes that it keeps.
+    kept(): DataRef;
+    /// Releases the bytes that it keeps.
+    drop(): void;
+    /// Returns new bytes that count up from the first one, and keeps them too.
+    create(first: int32, size: int32): DataRef;
+    /// Answers with the sum of the bytes after one call of open, which can also come first.
+    async sumWhenOpen(data: DataRef): uint32;
+    open(): void;
+}
+
+/// A service that every host implements for the same slot.
+interface Clerk {
+    /// Returns the host and the number of this clerk, such as "java:1".
+    name(): string;
+}
+
+/// Uses the service slot of Clerk from the host that implements it.
+interface SlotPartner {
+    /// Puts a new clerk of this host in the slot.
+    setClerk(number: int32): void;
+    clearClerk(): void;
+    /// Tells the observers of the slot that the data of the clerk changed.
+    notifyClerk(): void;
 }

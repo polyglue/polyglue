@@ -34,57 +34,49 @@
     {
       "id": "buffers.data-ref.async-retention",
       "usages": [
-        "borrowed-data",
         "owned-data"
       ]
     },
     {
       "id": "buffers.data-ref.copy-count",
       "usages": [
-        "borrowed-data",
         "owned-data"
       ]
     },
     {
       "id": "buffers.data-ref.owner-release",
       "usages": [
-        "borrowed-data",
         "owned-data"
       ]
     },
     {
       "id": "buffers.data-ref.retained-slice",
       "usages": [
-        "borrowed-data",
         "owned-data"
       ]
     },
     {
       "id": "buffers.data-ref.teardown",
       "usages": [
-        "borrowed-data",
         "owned-data"
       ]
     },
     {
       "id": "buffers.data-view.rejected-escape",
       "usages": [
-        "borrowed-data",
-        "owned-data"
+        "borrowed-data"
       ]
     },
     {
       "id": "buffers.data-view.scoped-view",
       "usages": [
-        "borrowed-data",
-        "owned-data"
+        "borrowed-data"
       ]
     },
     {
       "id": "buffers.mutable-data-view.mutation-exclusivity",
       "usages": [
-        "borrowed-data",
-        "owned-data"
+        "borrowed-data"
       ]
     },
     {

@@ -71,6 +71,37 @@ class RosterBook {
         return storedFlowPartners.at(host);
     }
 
+    void joinBuffers(const std::string& host, std::shared_ptr<BufferPartner> partner) {
+        const std::lock_guard lock(storedMutex);
+        storedBufferPartners[host] = std::move(partner);
+    }
+
+    std::shared_ptr<BufferPartner> findBuffers(const std::string& host) {
+        const std::lock_guard lock(storedMutex);
+        return storedBufferPartners.at(host);
+    }
+
+    void joinSlots(const std::string& host, std::shared_ptr<SlotPartner> partner) {
+        const std::lock_guard lock(storedMutex);
+        storedSlotPartners[host] = std::move(partner);
+    }
+
+    std::shared_ptr<SlotPartner> findSlots(const std::string& host) {
+        const std::lock_guard lock(storedMutex);
+        return storedSlotPartners.at(host);
+    }
+
+    void leave(const std::string& host) {
+        const std::lock_guard lock(storedMutex);
+        storedPartners.erase(host);
+        storedStampPartners.erase(host);
+        storedModelPartners.erase(host);
+        storedObjectPartners.erase(host);
+        storedFlowPartners.erase(host);
+        storedBufferPartners.erase(host);
+        storedSlotPartners.erase(host);
+    }
+
     // A case passes once per pair, so a second report means that a consumer ran twice.
     void passed(const std::string& line) {
         const std::lock_guard lock(storedMutex);
@@ -94,6 +125,8 @@ class RosterBook {
     std::map<std::string, std::shared_ptr<ModelPartner>> storedModelPartners;
     std::map<std::string, std::shared_ptr<ObjectPartner>> storedObjectPartners;
     std::map<std::string, std::shared_ptr<FlowPartner>> storedFlowPartners;
+    std::map<std::string, std::shared_ptr<BufferPartner>> storedBufferPartners;
+    std::map<std::string, std::shared_ptr<SlotPartner>> storedSlotPartners;
     std::set<std::string> storedLines;
 };
 

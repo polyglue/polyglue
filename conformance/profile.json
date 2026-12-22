@@ -462,8 +462,7 @@
     {
       "name": "buffers",
       "usages": [
-        "borrowed-data",
-        "owned-data"
+        "borrowed-data"
       ],
       "types": {
         "data-view": [
@@ -472,7 +471,15 @@
         ],
         "mutable-data-view": [
           "mutation-exclusivity"
-        ],
+        ]
+      }
+    },
+    {
+      "name": "buffers",
+      "usages": [
+        "owned-data"
+      ],
+      "types": {
         "data-ref": [
           "async-retention",
           "retained-slice",

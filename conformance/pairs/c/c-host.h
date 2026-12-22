@@ -29,6 +29,22 @@ polyglue_status c_host_verify_objects(polyglue_token partner, const char* provid
 polyglue_status c_host_flow_partner(polyglue_token* partner);
 polyglue_status c_host_verify_flows(polyglue_token partner, const char* provider, char* message, size_t size);
 
+/* The same two functions for views and shared bytes. */
+polyglue_status c_host_buffer_partner(polyglue_token* partner);
+polyglue_status c_host_verify_buffers(polyglue_token partner, const char* provider, char* message, size_t size);
+
+/* The same two functions for the service slot of Clerk. */
+polyglue_status c_host_slot_partner(polyglue_token* partner);
+polyglue_status c_host_verify_slots(polyglue_token partner, const char* provider, char* message, size_t size);
+
+/* Puts a clerk of C in its slot through an attachment of C alone, and closes that attachment. */
+polyglue_status c_host_attach(void);
+polyglue_status c_host_detach(void);
+
+/* Calls the clerk of a host before it detaches, and finds the slot empty after that. */
+polyglue_status c_host_meet_clerk(const char* provider);
+polyglue_status c_host_miss_clerk(const char* provider, char* message, size_t size);
+
 #ifdef __cplusplus
 }
 #endif

@@ -48,6 +48,20 @@ class NativeC {
             throw std::runtime_error(failure.empty() ? "A call from c to " + provider + " ended with " + polyglue_status_name(status) : failure);
         }
     }
+
+    static void meet(const std::string& provider) { expect(c_host_meet_clerk(provider.c_str()), "The clerk of " + provider + " did not answer c"); }
+
+    static void miss(const std::string& provider) {
+        std::array<char, 256> message{};
+        const auto status = c_host_miss_clerk(provider.c_str(), message.data(), message.size());
+        expect(status, message.data());
+    }
+
+    static void expect(polyglue_status status, const std::string& message) {
+        if (status != polyglue::Status::Ok) {
+            throw std::runtime_error(message);
+        }
+    }
 };
 
 }  // namespace conformance::pairs
