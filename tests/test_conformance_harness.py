@@ -113,3 +113,36 @@ def test_command_line_checks_the_inventory_and_verifies_result_files(tmp_path, c
     evidence.write_text(json.dumps(complete[1:]), encoding="utf-8")
     assert harness.main(["verify", "--inventory", str(inventory), "--revision", "abc", str(evidence)]) == 1
     assert "Conformance failed with 1 problems." in capsys.readouterr().out
+
+
+def test_scope_requires_only_the_selected_part_and_rejects_the_rest():
+    inventory = harness.derive_inventory(PROFILE | {"platforms": [{"name": "linux", "runtime": "native", "hosts": ["c", "java", "kotlin"]}]})
+    evidence = results(inventory)
+    scope = harness.Scope(hosts=frozenset({"c", "kotlin"}))
+    selected = [result for result in evidence if "java" not in (result["consumer"], result["provider"])]
+
+    assert harness.verify(inventory, selected, "abc", scope)[0] == []
+    assert any("missing result" in problem for problem in harness.verify(inventory, selected[1:], "abc", scope)[0])
+    assert any("not in the inventory" in problem for problem in harness.verify(inventory, evidence, "abc", scope)[0])
+
+
+@pytest.mark.parametrize("scope", [{"categories": frozenset({"scalar"})}, {"hosts": frozenset({"cobol"})}, {"platforms": frozenset({"beos"})}])
+def test_scope_with_an_unknown_name_never_selects_nothing(scope):
+    with pytest.raises(ValueError, match="Unknown"):
+        harness.verify(harness.derive_inventory(PROFILE), [], "abc", harness.Scope(**scope))
+
+
+def test_collected_cases_of_a_run_verify_as_executed_results(tmp_path, capsys):
+    inventory = harness.derive_inventory(PROFILE)
+    inventory_path = tmp_path / "inventory.json"
+    inventory_path.write_text(harness.render(inventory), encoding="utf-8")
+    passed = tmp_path / "passed.txt"
+    passed.write_text("".join(f"{item.case} {item.usage} {item.consumer} {item.provider}\n" for item in harness.required_results(inventory)), encoding="utf-8")
+    output = tmp_path / "results.json"
+
+    assert harness.main(["collect", "--inventory", str(inventory_path), "--platform", "linux", "--revision", "abc", "--fixture", "pairs.idl", "--abi-profile", "p64", "--output", str(output), str(passed)]) == 0
+    assert harness.main(["verify", "--inventory", str(inventory_path), "--revision", "abc", "--category", "scalars", str(output)]) == 0
+    assert "This scope requires 4 of the 4 results of the inventory." in capsys.readouterr().out
+
+    with pytest.raises(ValueError, match="Unknown platform: beos"):
+        harness.collect(inventory, [], "beos", "abc", "pairs.idl", "p64", "passed.txt")

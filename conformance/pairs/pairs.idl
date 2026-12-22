@@ -1,0 +1,47 @@
+/// Every host implements a partner with values of its own language, and every other host calls it.
+/// The next functions know the values of a case table, reject any other input and return the value that follows it. The echo functions return the input.
+interface Partner {
+    nextBool(value: bool): bool;
+    nextInt8(value: int8): int8;
+    nextInt16(value: int16): int16;
+    nextInt32(value: int32): int32;
+    nextInt64(value: int64): int64;
+    nextUint8(value: uint8): uint8;
+    nextUint16(value: uint16): uint16;
+    nextUint32(value: uint32): uint32;
+    nextUint64(value: uint64): uint64;
+    nextFloat32(value: float32): float32;
+    nextFloat64(value: float64): float64;
+    nextText(value: string): string;
+    nextBytes(value: bytes): bytes;
+
+    echoBool(value: bool): bool;
+    echoInt8(value: int8): int8;
+    echoInt16(value: int16): int16;
+    echoInt32(value: int32): int32;
+    echoInt64(value: int64): int64;
+    echoUint8(value: uint8): uint8;
+    echoUint16(value: uint16): uint16;
+    echoUint32(value: uint32): uint32;
+    echoUint64(value: uint64): uint64;
+    echoFloat32(value: float32): float32;
+    echoFloat64(value: float64): float64;
+    echoText(value: string): string;
+    echoBytes(value: bytes): bytes;
+
+    /// Returns text that is not valid Unicode, so the call must fail.
+    malformedText(): string;
+}
+
+/// Holds the partner of every host in the process and the cases each pair passed.
+interface Roster +cpp {
+    static join(host: string, partner: Partner): void;
+    static find(host: string): Partner;
+    static passed(caseId: string, usage: string, consumer: string, provider: string): void;
+    /// Adds the partners that C and C++ implement.
+    static joinNative(): void;
+    /// Runs the C and C++ consumers against the partner of a host.
+    static verifyNative(provider: string): void;
+    /// Writes one line for every passed case.
+    static save(path: string): void;
+}

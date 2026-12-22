@@ -1,0 +1,26 @@
+package conformance.pairs.kotlin
+
+import conformance.pairs.JavaHost
+
+/** Runs every ordered pair of C, C++, Java and Kotlin in one JVM and writes the passed cases to the file named by the argument. */
+public fun main(arguments: Array<String>) {
+    Roster.joinNative()
+    JavaHost.join()
+    Roster.join("kotlin", KotlinPartner())
+    val hosts = listOf("c", "cpp", "java", "kotlin")
+
+    for (provider in hosts) {
+        Roster.verifyNative(provider)
+
+        if (provider != "java") {
+            JavaHost.verify(provider)
+        }
+
+        if (provider != "kotlin") {
+            KotlinConsumer(Roster.find(provider), provider).verify()
+        }
+    }
+
+    Roster.save(arguments.single())
+    println("Ordered pairs of ${hosts.joinToString()} passed")
+}

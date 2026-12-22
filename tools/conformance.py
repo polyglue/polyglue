@@ -70,8 +70,52 @@ def required_results(inventory: dict) -> dict[RequiredResult, str]:
     return required
 
 
-def verify(inventory: dict, results: Iterable[dict], revision: str) -> tuple[list[str], Counter]:
-    required = required_results(inventory)
+@dataclass(frozen=True, slots=True)
+class Scope:
+    """The part of the inventory a run must prove. An empty selection means everything."""
+
+    categories: frozenset[str] = frozenset()
+    hosts: frozenset[str] = frozenset()
+    platforms: frozenset[str] = frozenset()
+
+    def select(self, required: dict[RequiredResult, str]) -> dict[RequiredResult, str]:
+        self.reject_unknown("category", self.categories, {item.case.partition(".")[0] for item in required})
+        self.reject_unknown("host", self.hosts, {host for item in required for host in (item.consumer, item.provider)})
+        self.reject_unknown("platform", self.platforms, {item.platform for item in required})
+        return {item: runtime for item, runtime in required.items() if self.includes(item)}
+
+    def includes(self, item: RequiredResult) -> bool:
+        in_category = not self.categories or item.case.partition(".")[0] in self.categories
+        in_hosts = not self.hosts or {item.consumer, item.provider} <= self.hosts
+        in_platform = not self.platforms or item.platform in self.platforms
+        return in_category and in_hosts and in_platform
+
+    @staticmethod
+    def reject_unknown(label: str, selected: frozenset[str], known: set[str]) -> None:
+        unknown = sorted(selected - known)
+
+        if unknown:
+            raise ValueError(f"Unknown {label} in the scope: {unknown}")
+
+
+def collect(inventory: dict, lines: Iterable[str], platform: str, revision: str, fixture: str, abi_profile: str, log: str) -> list[dict]:
+    """Turn the passed cases a program wrote, one "case usage consumer provider" line each, into results."""
+    runtimes = {pair["platform"]: pair["runtime"] for pair in inventory["pairs"]}
+
+    if platform not in runtimes:
+        raise ValueError(f"Unknown platform: {platform}")
+
+    results = []
+
+    for line in lines:
+        case, usage, consumer, provider = line.split()
+        results.append({"case": case, "usage": usage, "consumer": consumer, "provider": provider, "platform": platform, "runtime": runtimes[platform], "stage": "executed", "disposition": "passed", "revision": revision, "fixture": fixture, "abi_profile": abi_profile, "log": log})
+
+    return results
+
+
+def verify(inventory: dict, results: Iterable[dict], revision: str, scope: Scope | None = None) -> tuple[list[str], Counter]:
+    required = (scope or Scope()).select(required_results(inventory))
     seen: set[RequiredResult] = set()
     problems = []
     summary: Counter = Counter()
@@ -146,6 +190,17 @@ def main(argv: list[str] | None = None) -> int:
     verify_command.add_argument("--inventory", type=Path, default=Path("conformance/inventory.json"))
     verify_command.add_argument("--revision", required=True)
     verify_command.add_argument("results", type=Path, nargs="+", help="JSON files, each holding a list of results")
+    verify_command.add_argument("--category", action="append", default=[], help="Require only this category. Repeat for more.")
+    verify_command.add_argument("--host", action="append", default=[], help="Require only pairs of these hosts. Repeat for more.")
+    verify_command.add_argument("--platform", action="append", default=[], help="Require only this platform. Repeat for more.")
+    collect_command = commands.add_parser("collect", help="Turn the passed cases of one run into results")
+    collect_command.add_argument("--inventory", type=Path, default=Path("conformance/inventory.json"))
+    collect_command.add_argument("--platform", required=True)
+    collect_command.add_argument("--revision", required=True)
+    collect_command.add_argument("--fixture", required=True, help="The IDL that defines the operations of the run.")
+    collect_command.add_argument("--abi-profile", required=True, help="Pointer width and byte order, such as 64-bit-little-endian.")
+    collect_command.add_argument("--output", type=Path, required=True)
+    collect_command.add_argument("passed", type=Path, help="File with one passed case per line")
     options = parser.parse_args(argv)
 
     if options.command == "inventory":
@@ -165,8 +220,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Wrote {options.output}.")
         return 0
 
+    inventory = read_json(options.inventory)
+
+    if options.command == "collect":
+        lines = options.passed.read_text(encoding="utf-8").splitlines()
+        collected = collect(inventory, lines, options.platform, options.revision, options.fixture, options.abi_profile, options.passed.name)
+        options.output.write_text(json.dumps(collected, indent=2) + "\n", encoding="utf-8")
+        print(f"Collected {len(collected)} results.")
+        return 0
+
+    scope = Scope(frozenset(options.category), frozenset(options.host), frozenset(options.platform))
     results = [result for path in options.results for result in read_json(path)]
-    problems, summary = verify(read_json(options.inventory), results, options.revision)
+    problems, summary = verify(inventory, results, options.revision, scope)
+    everything = required_results(inventory)
+    print(f"This scope requires {len(scope.select(everything))} of the {len(everything)} results of the inventory.")
 
     for (stage, disposition), count in sorted(summary.items()):
         print(f"{stage} {disposition}: {count}")

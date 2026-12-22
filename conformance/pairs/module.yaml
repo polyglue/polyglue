@@ -1,0 +1,11 @@
+# The ordered language pairs of section 17.4 of PROJECT.md. Every host of one process joins the same roster.
+module:
+  name: pairs
+sources: [pairs.idl]
+targets:
+  c: {}
+  cpp:
+    namespace: conformance::pairs
+  java:
+    package: conformance.pairs
+  kotlin: {}

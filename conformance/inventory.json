@@ -745,7 +745,6 @@
       "id": "strings.bytes.embedded-nul",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     },
@@ -753,7 +752,6 @@
       "id": "strings.bytes.empty",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     },
@@ -761,7 +759,6 @@
       "id": "strings.bytes.large",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     },
@@ -769,7 +766,6 @@
       "id": "strings.string.embedded-nul",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     },
@@ -777,23 +773,19 @@
       "id": "strings.string.empty",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     },
     {
       "id": "strings.string.invalid-encoding",
       "usages": [
-        "input-output",
-        "invalid-values",
-        "round-trip"
+        "invalid-values"
       ]
     },
     {
       "id": "strings.string.unicode",
       "usages": [
         "input-output",
-        "invalid-values",
         "round-trip"
       ]
     },

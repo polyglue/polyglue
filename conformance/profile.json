@@ -215,20 +215,29 @@
       "name": "strings",
       "usages": [
         "input-output",
-        "round-trip",
-        "invalid-values"
+        "round-trip"
       ],
       "types": {
         "string": [
           "empty",
           "unicode",
-          "embedded-nul",
-          "invalid-encoding"
+          "embedded-nul"
         ],
         "bytes": [
           "empty",
           "embedded-nul",
           "large"
+        ]
+      }
+    },
+    {
+      "name": "strings",
+      "usages": [
+        "invalid-values"
+      ],
+      "types": {
+        "string": [
+          "invalid-encoding"
         ]
       }
     },
