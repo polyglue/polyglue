@@ -1,0 +1,14 @@
+enum UserStatus {
+    Active = 1,
+    Inactive = 2,
+    Blocked = 3,
+}
+
+/// Represents a registered user.
+record User {
+    id: int64;
+    name: string;
+    email: optional<string>;
+    loggedIn: bool = false;
+    status: UserStatus = UserStatus.Active;
+}

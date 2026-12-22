@@ -79,6 +79,19 @@ jobs:
           grep -q "Python blocking worker passed" "$work/blocking.log"
           PYTHONPATH="$work/transport-python/python${separator}$work/build/modules" uv run --locked python examples/http/run-check.py "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/http/transport/python/transport_check.py | tee "$work/transport.log"
           grep -q "Python HTTP transport passed" "$work/transport.log"
+      - name: Accounts
+        run: |
+          work="$(pwd -W 2>/dev/null || pwd)/build/python-accounts"
+          mkdir -p "$work"
+          for module in domain repository; do
+            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target python --output "$work/$module-python"
+            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
+          done
+          cmake -S examples/accounts/python -B "$work/build" -DPOLYGLUE_DOMAIN_PYTHON_BUNDLE="$work/domain-python" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_REPOSITORY_PYTHON_BUNDLE="$work/repository-python" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DPython3_EXECUTABLE="${{ steps.consumer.outputs.python-path }}" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/build" --config Release --parallel
+          separator=":"
+          if [ "$RUNNER_OS" = "Windows" ]; then separator=";"; fi
+          PYTHONPATH="$work/domain-python/python${separator}$work/repository-python/python${separator}$work/build/modules" "${{ steps.consumer.outputs.python-path }}" -B -X dev examples/accounts/python/accounts_check.py | grep -F "Python accounts passed"
       - name: Generated glue fault sweep and baseline
         run: |
           work="$(pwd -W 2>/dev/null || pwd)/build/python-faults"

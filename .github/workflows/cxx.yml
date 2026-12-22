@@ -81,6 +81,13 @@ jobs:
           cmake -S examples/native-modules -B build/module-consumer -DPOLYGLUE_DOMAIN_DIR="$PWD/build/generated-domain" -DPOLYGLUE_REPOSITORY_DIR="$PWD/build/generated-repository" -DPOLYGLUE_CPP_SAMPLE=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build/module-consumer --parallel
           ctest --test-dir build/module-consumer --output-on-failure --output-junit junit.xml
+      - name: Accounts
+        run: |
+          uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module domain --target cpp --output build/accounts-domain-cpp
+          uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module repository --target cpp --output build/accounts-repository-cpp
+          cmake -S examples/accounts/cpp -B build/accounts-consumer -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$PWD/build/accounts-domain-cpp" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$PWD/build/accounts-repository-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/accounts-consumer --parallel
+          ctest --test-dir build/accounts-consumer --output-on-failure --output-junit junit.xml
 
       - name: Umbrella header
         run: |

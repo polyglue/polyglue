@@ -1,0 +1,11 @@
+module:
+  name: repository
+sources: [user-repository.idl]
+dependencies:
+  domain:
+    path: ../domain/module.yaml
+targets:
+  cpp:
+    namespace: accounts::repository
+  python:
+    package: accounts_repository
