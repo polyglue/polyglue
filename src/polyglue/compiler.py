@@ -44,8 +44,8 @@ from polyglue.wasm_profile import WasmProfile
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
 # The positions where a target converts an external type through the adapter its descriptor names.
 # The targets whose adapters convert a representation that owns no storage, such as numbers, enums and records of them.
-PLAIN_REPRESENTATIONS = frozenset({"swift"})
-ADAPTER_POSITIONS = {"cpp": frozenset({"operation", "field", "nested"}), "kotlin": frozenset({"operation", "field", "nested"}), "java": frozenset({"operation", "field", "nested"}), "swift": frozenset({"operation", "field", "nested"})}
+PLAIN_REPRESENTATIONS = frozenset({"swift", "objc"})
+ADAPTER_POSITIONS = {"cpp": frozenset({"operation", "field", "nested"}), "kotlin": frozenset({"operation", "field", "nested"}), "java": frozenset({"operation", "field", "nested"}), "swift": frozenset({"operation", "field", "nested"}), "objc": frozenset({"operation", "field", "nested"})}
 POSITION_NAMES = {"operation": "as an operation argument or result", "field": "in a record field or variant case", "callback": "in a callback", "constant": "as a constant", "nested": "inside a container", "generic": "as a type argument of a generic record"}
 # The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
 BINARY_FILES = {

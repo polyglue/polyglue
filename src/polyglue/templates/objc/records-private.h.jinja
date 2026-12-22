@@ -30,8 +30,25 @@
 {% if plan.interfaces | selectattr("callback") | list %}
 #include <polyglue/objc-callback-private.h>
 {% endif %}
+{% for header in profile.adapter_headers() %}
+#import <{{ header }}>
+{% endfor %}
 
 NS_ASSUME_NONNULL_BEGIN
+{% for identity, mapping in profile.adapters.items() %}
+{% set representation = plan.external_representations[identity] %}
+
+namespace polyglue {
+
+// Converts the app's {{ mapping.type }} through {{ mapping.adapter.type }}, which the descriptor of {{ identity | join(".") }} names. An adapter that returns nil fails the conversion with the ConversionFailed status.
+class {{ objc_external_converter(identity) }} {
+   public:
+    static {{ mapping.type }} *toObjc({{ representation.c_name }} value);
+    static {{ representation.c_name }} fromObjc({{ mapping.type }} *value);
+};
+
+}  // namespace polyglue
+{% endfor %}
 
 {% for callback in plan.interfaces | selectattr("callback") %}
 namespace polyglue {
@@ -662,5 +679,34 @@ struct ObjcStreamWriter<{{ stream.stream }}_event> {
 {% endif %}
 {% endfor %}
 }  // namespace polyglue
+
+
+{% for identity, mapping in profile.adapters.items() %}
+{% set representation = plan.external_representations[identity] %}
+
+namespace polyglue {
+
+inline {{ mapping.type }} *{{ objc_external_converter(identity) }}::toObjc({{ representation.c_name }} value) {
+    {{ mapping.type }} *host = [{{ mapping.adapter.type }} {{ mapping.adapter.from_representation }}:ObjcConversion<{{ representation.c_name }}>::toObjc(value) error:nil];
+
+    if (host == nil) {
+        throw RuntimeError(Status::ConversionFailed);
+    }
+
+    return host;
+}
+
+inline {{ representation.c_name }} {{ objc_external_converter(identity) }}::fromObjc({{ mapping.type }} *value) {
+    {{ profile.type(representation) }}representation = [{{ mapping.adapter.type }} {{ mapping.adapter.to_representation }}:value error:nil];
+
+    if (representation == nil) {
+        throw RuntimeError(Status::ConversionFailed);
+    }
+
+    return ObjcConversion<{{ representation.c_name }}>::fromObjc(representation);
+}
+
+}  // namespace polyglue
+{% endfor %}
 
 NS_ASSUME_NONNULL_END

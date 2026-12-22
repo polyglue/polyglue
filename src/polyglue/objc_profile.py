@@ -65,6 +65,9 @@ class ObjcProfile:
         self.header = header or module_file_stem(plan.module)
         self.umbrella = f"{module_file_stem(plan.module)}-objc.h"
         self.span = span
+        # The external types whose Objective-C mapping names a host class and adapter, which the public API uses in place of the representation.
+        self.adapters = plan.adapters
+        self.adapted_types = plan.adapted_types
         self.swift_names = swift_names or ObjcSwiftNames()
         self.naming = naming
         imports = imports or {}
@@ -199,6 +202,9 @@ class ObjcProfile:
             raise SemanticError("OBJC_NAME_COLLISION", f"Objective-C type conflicts with a Swift importer name or Foundation declaration: {name}", span)
 
     def type(self, native_type: NativeType) -> str:
+        if native_type.external in self.adapters:
+            return f"{self.name(native_type)} *"
+
         owner = self.external.get(native_type.identity)
 
         if owner is not None:
@@ -275,8 +281,11 @@ class ObjcProfile:
         owner = self.external.get(native_type.identity)
         return self.prefix if owner is None else owner.prefix_of(native_type)
 
-    # The bare Objective-C name of a record, interface, enum or array class, in the module that declares it.
+    # The bare Objective-C name of a record, interface, enum or array class, in the module that declares it, or the app's class of an adapted external type.
     def name(self, native_type: NativeType) -> str:
+        if native_type.external in self.adapters:
+            return self.adapters[native_type.external].type
+
         owner = self.external.get(native_type.identity)
 
         if owner is not None:
@@ -369,6 +378,7 @@ class ObjcProfile:
         nested = [inner for native_type in types for inner in self.nested_types(native_type) if inner.identity not in self.external]
         imports = {self.stem(inner.c_name) for inner in nested if inner.nominal or self.is_array(inner)} | {self.stem(inner.c_name) for inner in nested if inner.result_arguments} | {self.stem(inner.interface) for inner in nested if inner.callback}
         classes = {f"{self.prefix}{inner.cpp_name}" for inner in nested if inner.record or (inner.interface and not inner.callback and inner.cpp_name in self.call_only)}
+        classes.update(self.adapters[inner.external].type for inner in nested if inner.external in self.adapters)
         protocols = {f"{self.prefix}{inner.cpp_name}" for inner in nested if inner.interface and not inner.callback and inner.cpp_name not in self.call_only}
         return sorted(imports), sorted(classes), sorted(protocols)
 
@@ -601,6 +611,15 @@ class ObjcProfile:
         return self.forward_declarations(self.interface_types(interface))[2]
 
     # A private header named after the module lets an importing module reach this module's conversions without clashing with its own private headers.
+    # A call whose arguments or result reach an adapted external type can fail to convert, so its body catches the failure.
+    def converts_externally(self, operation: NativeOperation) -> bool:
+        types = (*(argument.type for argument in operation.arguments), operation.result)
+        return any(inner.external in self.adapters or inner.c_name in self.adapted_types for native_type in types for inner in NativePlan.nested(native_type))
+
+    # The headers of the host classes and adapters of the external types, which the conversions import.
+    def adapter_headers(self) -> list[str]:
+        return sorted({header for mapping in self.adapters.values() for header in (*mapping.references, *(mapping.adapter.references if mapping.adapter is not None else ()))})
+
     def private_header(self) -> str:
         return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", self.module).lower() + "-private.h"
 
@@ -629,8 +648,14 @@ class ObjcProfile:
     def stem(c_name: str) -> str:
         return c_name.replace("_", "-")
 
+    # The C++ class that runs the adapter of an external type, named after the type.
+    @staticmethod
+    def external_converter(identity: tuple[str, ...]) -> str:
+        return "ObjcExternal" + "".join(part[:1].upper() + part[1:] for part in identity)
+
     def render(self, environment: Environment, plan: NativePlan) -> dict[str, bytes]:
         environment.filters["objc_default"] = objc_default
+        environment.globals.update(objc_adapters=self.adapters, objc_external_converter=self.external_converter)
         plan = InstanceNaming.plan(plan)
         files: dict[str, bytes] = {}
 

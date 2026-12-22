@@ -353,7 +353,7 @@ def test_a_cpp_adapter_inside_a_value_needs_a_representation_it_can_hold(tmp_pat
     assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.source_name.endswith("geo.idl")
 
 
-def test_every_target_follows_the_cpp_adapter_and_an_objc_adapter_is_not_generated(tmp_path):
+def test_every_target_follows_the_cpp_adapter_and_a_dart_adapter_is_not_generated(tmp_path):
     exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
     config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
     (tmp_path / "field/geo.idl").write_text(IDL + "\ncallback Located(point: GeoPoint): void;\n", encoding="utf-8")
@@ -361,12 +361,12 @@ def test_every_target_follows_the_cpp_adapter_and_an_objc_adapter_is_not_generat
     with pytest.raises(SemanticError, match="A cpp adapter converts an external type in operation arguments and results"):
         Compiler.from_file(config).generate("kotlin", tmp_path / "out")
 
-    objc = DESCRIPTOR + "  objc:\n    type: APPGeoPoint\n    includes: [APPGeoPoint.h]\n    adapter: {type: APPGeoPointAdapter, includes: [APPGeoPointAdapter.h], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
-    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": objc}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  objc: {}\n")
+    dart = DESCRIPTOR + "  dart:\n    type: GeoPoint\n    imports: [package:maps/geo_point.dart]\n    adapter: {type: GeoPointAdapter, imports: [package:maps/geo_point_adapter.dart], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
+    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": dart}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  dart: {}\n")
     (tmp_path / "managed/geo.idl").write_text(IDL + ADAPTED_USE, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A objc adapter is not generated yet") as raised:
-        Compiler.from_file(config).generate("objc", tmp_path / "out")
+    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A dart adapter is not generated yet") as raised:
+        Compiler.from_file(config).generate("dart", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
 
@@ -439,6 +439,29 @@ def test_a_swift_adapter_needs_a_representation_without_storage_in_every_positio
     assert raised.value.code == "NATIVE_UNSUPPORTED"
 
     Compiler.from_file(config).generate("cpp", tmp_path / "cpp")
+
+
+OBJC_TARGET = "  objc:\n    type: APPGeoPoint\n    includes: [APPGeoPoint.h]\n    adapter: {type: APPGeoPointAdapter, includes: [APPGeoPointAdapter.h], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
+
+
+def test_objc_converts_external_types_through_its_adapter_and_catches_a_failed_conversion(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + OBJC_TARGET}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  objc: {}\n")
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("objc", output)
+    header = (output / "objc/geo-trails.h").read_text(encoding="utf-8")
+    visit = (output / "objc/geo-visit.h").read_text(encoding="utf-8")
+    conversions = (output / "objc/records-private.h").read_text(encoding="utf-8")
+    calls = (output / "objc/geo-trails.mm").read_text(encoding="utf-8")
+
+    assert "- (BOOL)trail:(NSArray<APPGeoPoint *> *)points result:(APPGeoPoint * _Nullable * _Nonnull)result" in header
+    assert "@class APPGeoPoint;" in visit and "initWithPoint:(APPGeoPoint *)field1" in visit
+    assert "#import <APPGeoPoint.h>\n#import <APPGeoPointAdapter.h>\n" in conversions
+    assert "APPGeoPoint *host = [APPGeoPointAdapter fromRepresentation:ObjcConversion<geo_geo_point_value>::toObjc(value) error:nil];" in conversions
+    assert "GeoGeoPointValue *representation = [APPGeoPointAdapter toRepresentation:value error:nil];" in conversions
+    assert "capture.requireObject(value, [APPGeoPoint class]);" in conversions
+    assert "- (nullable APPGeoPoint *)visit:(GeoVisit *)arg1 error:(NSError * _Nullable * _Nullable)error {\n    try {" in calls
 
 
 def test_a_kotlin_adapter_cannot_convert_the_elements_of_a_list_of_numbers(tmp_path):

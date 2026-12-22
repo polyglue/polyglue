@@ -119,7 +119,7 @@ return polyglue::ObjcBridge::check(invoked, details, error);
 {% endmacro %}
 {% macro call_body(operation, profile, receiver) %}
 {% set captured_args = operation.arguments | rejectattr("type.interface") | rejectattr("type.data_ref") | rejectattr("type.weak_target") | selectattr("type.owned_name") | list %}
-{% if captured_args or (operation.result.owned_name and not operation.result.interface) or operation.result.variant %}
+{% if captured_args or (operation.result.owned_name and not operation.result.interface) or operation.result.variant or profile.converts_externally(operation) %}
     try {
         @try {
 {{ invoke(operation, profile, captured_args, receiver) | trim | indent(12, first=true) }}

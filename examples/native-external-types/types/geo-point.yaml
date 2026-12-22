@@ -36,3 +36,11 @@ targets:
       type: GeoPointAdapter
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  objc:
+    type: MAPGeoPoint
+    includes: [MAPGeoPoint.h]
+    adapter:
+      type: MAPGeoPointAdapter
+      includes: [MAPGeoPointAdapter.h]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

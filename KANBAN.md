@@ -2203,7 +2203,7 @@ Convert external types through explicit C and C++ host adapters (section 5). Dep
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
-- **Progress:** Kotlin, Java and Swift convert external types through their adapters in operations, records, variants, optionals, lists of records, results and map values, in callers and in implementations native code calls. `examples/native-external-types/jvm` passed locally with Kotlin and Java and joins the Desktop JVM job, and `examples/native-external-types/swift` passed locally with `swiftc` and joins the Swift workflow. The generated `Package.swift` does not compile a Swift adapter yet. Objective-C, Dart, JS/TS, Python and C# remain.
+- **Progress:** Kotlin, Java, Swift and Objective-C convert external types through their adapters in operations, records, variants, optionals, lists of records, results and map values, in callers and in implementations native code calls. `examples/native-external-types/jvm` passed locally with Kotlin and Java and joins the Desktop JVM job, `examples/native-external-types/swift` passed in the Swift workflow, and `examples/native-external-types/objc` passed locally under AddressSanitizer and UndefinedBehaviorSanitizer and joins the Objective-C workflow. The generated `Package.swift` does not compile a Swift adapter yet. Dart, JS/TS, Python and C# remain.
 
 #### Description
 
@@ -2211,8 +2211,8 @@ Convert external types through explicit adapters on Swift, Objective-C, Kotlin, 
 
 #### Acceptance criteria
 
-- [ ] Each managed target uses a user adapter in both directions with a real toolchain. Kotlin and Java pass on the desktop JVM and Swift on macOS.
-- [ ] Conversion failures surface as typed runtime errors. Kotlin, Java and Swift raise `PolyGlueRuntimeError` with `ConversionFailed`.
+- [ ] Each managed target uses a user adapter in both directions with a real toolchain. Kotlin and Java pass on the desktop JVM, and Swift and Objective-C on macOS.
+- [ ] Conversion failures surface as typed runtime errors. Kotlin, Java and Swift raise `PolyGlueRuntimeError` with `ConversionFailed`, and Objective-C returns an `NSError` with `PolyGlueStatusConversionFailed`.
 
 #### Attachments
 

@@ -72,7 +72,7 @@ Each of these examples focuses on one feature and runs from C, C++ or both, and 
 | [native-constants](../examples/native-constants) | Public constants. | `c`, `cxx`, `dart` |
 | [native-data-values](../examples/native-data-values) | `DataRef` values in records and results. | `c`, `cxx` |
 | [native-equality](../examples/native-equality) | Structural equality of records and variants. | `cxx`, `swift`, `wasm` |
-| [native-external-types](../examples/native-external-types) | An external type: a C++ host class with an adapter, called from C through its representation, and Kotlin, Java and Swift host types with their own adapters. | `c`, `kotlin`, `swift` |
+| [native-external-types](../examples/native-external-types) | An external type: a C++ host class with an adapter, called from C through its representation, and Kotlin, Java, Swift and Objective-C host types with their own adapters. | `c`, `kotlin`, `objective-c`, `swift` |
 | [native-faults](../examples/native-faults) | Allocation failures injected into the generated glue of each language. | `csharp`, `cxx`, `dart`, `java`, `objective-c`, `python-bindings`, `swift`, `wasm` |
 | [native-generics](../examples/native-generics) | Generic records and specialization aliases. | `c`, `cxx` |
 | [native-inheritance](../examples/native-inheritance) | Single interface inheritance with base views. | `c`, `cxx` |
