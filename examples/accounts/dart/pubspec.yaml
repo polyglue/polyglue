@@ -1,0 +1,9 @@
+name: polyglue_accounts_example
+publish_to: none
+environment:
+  sdk: ">=3.14.0 <4.0.0"
+dependencies:
+  accounts_domain:
+    path: ../domain/generated/dart/dart
+  accounts_repository:
+    path: ../repository/generated/dart/dart

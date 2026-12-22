@@ -23,3 +23,5 @@ targets:
   objc:
     module: AccountsRepositoryObjc
     prefix: ACR
+  dart:
+    package: accounts_repository

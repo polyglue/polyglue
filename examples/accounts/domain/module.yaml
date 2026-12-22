@@ -23,3 +23,6 @@ targets:
     module: AccountsDomainObjc
     prefix: ACD
     include_prefix: accounts/domain
+  dart:
+    package: accounts_domain
+    include_prefix: accounts/domain
