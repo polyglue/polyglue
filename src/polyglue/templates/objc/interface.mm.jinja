@@ -26,6 +26,7 @@
 #import <polyglue/objc-data-private.h>
 {% endif %}
 {% if interface.cpp_name not in profile.call_only %}
+#import <polyglue/objc-host-private.h>
 #import <polyglue/objc-inheritance-private.h>
 {% endif %}
 #import <polyglue/objc-provider-private.h>
@@ -351,7 +352,7 @@ PolyGlueObjcProvider *ObjcInterface<{{ interface.c_name }}_table>::lend({{ objec
 
     ::polyglue::abi::Token context{};
 
-    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context, nullptr), error)) {
+    if (!polyglue::ObjcHost::scope(context, error)) {
         return nil;
     }
 

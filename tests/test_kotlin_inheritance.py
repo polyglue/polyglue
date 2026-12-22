@@ -31,7 +31,7 @@ def test_kotlin_interfaces_inherit_natively_and_reach_every_inherited_operation(
     assert "if (status == polyglue.support.PolyGlueStatus.IncompatibleContract.code) {" in binding
 
     # A base binding hands a Kotlin object to the most derived interface it implements, so its provider advertises every view.
-    assert "if (value !is polyglue.support.PolyGlueInherited) {\n            return bind(value, context)\n        }" in named and "val provider = provide(value, polyglue.support.kotlin.ServiceRegistry.context)" in named
+    assert "if (value !is polyglue.support.PolyGlueInherited) {\n            return bind(value, context)\n        }" in named and "val provider = provide(value, polyglue.support.kotlin.ServiceRegistry.host)" in named
     assert "if (value is polyglue.support.PolyGlueReference) {\n            return polyglue.support.PolyGlueProvider.retain(value.polyglueOwner().borrow(), 0).transfer()" in named
 
     # The provider table embeds each base table, and the inherited operations use their own indices after the declared ones.

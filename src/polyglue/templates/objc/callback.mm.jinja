@@ -4,6 +4,7 @@
 #import "interfaces-private.h"
 #import <polyglue/objc-bridge-private.h>
 #import <polyglue/objc-callback-private.h>
+#import <polyglue/objc-host-private.h>
 #import <polyglue/objc-provider-private.h>
 #import <polyglue/objc-table-private.h>
 
@@ -32,7 +33,7 @@ PolyGlueObjcProvider *ObjcCallback<{{ interface.c_name }}_table>::lend({{ block 
 
     ::polyglue::abi::Token context{};
 
-    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context, nullptr), error)) {
+    if (!polyglue::ObjcHost::scope(context, error)) {
         return nil;
     }
 

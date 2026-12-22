@@ -28,15 +28,15 @@ class Provider {
 
     // A failure that never reaches Dart names this operation, and a Dart failure publishes its own details through the dispatcher. A call from another thread waits until the isolate has run it on its event loop.
     Status call(std::uint32_t operation, std::span<const std::uint64_t> input, std::span<std::uint64_t> output, const detail::ByteValues* inputValues, detail::ByteValues* outputValues, abi::ErrorDetails** details, std::string_view operationName) const noexcept {
-        const auto onIsolate = Entry::admits(storedAttachment);
+        const auto entered = Entry::admits(storedAttachment);
 
-        if (!onIsolate && storedAttachment->onOwnerThread()) {
+        if (!entered && storedAttachment->onIsolate()) {
             polyglue_error_details_publish(details, Status::InvalidState, abi::BytesView{reinterpret_cast<const std::uint8_t*>(operationName.data()), operationName.size()}, polyglue_error_text("entry"), polyglue_error_text("A call on the isolate thread reaches Dart only while Dart is calling native code"));
             return Status::InvalidState;
         }
 
         abi::ErrorDetails* reported = nullptr;
-        const auto status = onIsolate ? storedAttachment->invoke(storedKey, operation, input.data(), inputValues, output.data(), outputValues, &reported) : queue(operation, input, output, inputValues, outputValues, &reported);
+        const auto status = entered ? storedAttachment->invoke(storedKey, operation, input.data(), inputValues, output.data(), outputValues, &reported) : queue(operation, input, output, inputValues, outputValues, &reported);
         const std::unique_ptr<abi::ErrorDetails, decltype(&polyglue_error_details_destroy)> owned(reported, polyglue_error_details_destroy);
 
         if (status != Status::Ok && owned) {
@@ -56,7 +56,7 @@ class Provider {
             return Status::InvalidArgument;
         }
 
-        if (!attachment->onOwnerThread()) {
+        if (!attachment->onIsolate()) {
             return Status::InvalidState;
         }
 

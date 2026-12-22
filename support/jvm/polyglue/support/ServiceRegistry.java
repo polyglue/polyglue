@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>The slot of an interface is reached through its class, as in {@code ServiceRegistry.get(Store.class)}.
  */
 public final class ServiceRegistry {
-    /** Binds an implementation as a provider in the process runtime. */
+    /** Binds an implementation as a provider in the attachment of the JVM. */
     public interface Bind {
         PolyGlueProvider bind(PolyGlueContext context);
     }
@@ -67,8 +67,26 @@ public final class ServiceRegistry {
         return new PolyGlueContext(token);
     }
 
+    /** The attachment of the JVM in the process runtime, shared by Kotlin and Java. The first implementation or observation opens it, and generated code binds every implementation in it. */
+    public static PolyGlueContext host() {
+        PolyGlueBinary.load();
+        long[] token = new long[4];
+        PolyGlueRuntimeError.check(nativeHost(token));
+        return new PolyGlueContext(token);
+    }
+
+    /**
+     * Detaches Kotlin and Java from the process runtime: clears the services they set, ends their observations and waits until native code has released every Kotlin and Java object it holds. Services that other languages set keep working.
+     *
+     * <p>It fails with DrainPending when native code still holds an object after the time limit. The JVM then stays closing, and another call goes on waiting. After a successful close, the next implementation attaches the JVM again.
+     */
+    public static void close(long timeoutMillis) {
+        drainDeferredReleases();
+        PolyGlueRuntimeError.check(nativeClose(timeoutMillis));
+    }
+
     public static void setProvider(Bind bind, NativeCall publish) {
-        PolyGlueProvider owner = bind.bind(context());
+        PolyGlueProvider owner = bind.bind(host());
 
         try {
             PolyGlueRuntimeError.check(publish.call(owner.borrow()));
@@ -122,6 +140,10 @@ public final class ServiceRegistry {
     }
 
     private static native int nativeContext(long[] output);
+
+    private static native int nativeHost(long[] output);
+
+    private static native int nativeClose(long timeoutMillis);
 
     private static native int nativeDrain();
 }

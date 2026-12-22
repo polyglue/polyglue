@@ -148,3 +148,50 @@ Cancelling an async call asks the implementation to stop and ends the caller's f
 - A thread that ends needs no cleanup. The objects it got stay valid for other threads until they are released.
 - A Dart isolate calls `await PolyGlue.close()` before it ends. It clears the services the isolate set and detaches it. A call that reaches an ended isolate fails with `ClosedContext`. See [A Dart Program Never Ends](troubleshooting.md#-a-dart-program-never-ends).
 - An implementation that holds callbacks or streams releases them when its work ends, so no thread calls into a language that already shut down.
+
+## 🚪 Detach a Language
+
+Every language that implements interfaces attaches to the process runtime when it sets its first service or passes its first object. Most apps stay attached until the process ends and never think about it. Detach a language when its part of the app ends earlier, such as a plugin that the app unloads or a test that must leave nothing behind.
+
+Detaching does three things, and only to the language that asks for it:
+
+- 🗂️ It clears the services that language set. Services of other languages keep working.
+- 👀 It ends the observations that language opened.
+- ⏳ It waits until native code has released every object and callback of that language.
+
+🍎 **Swift · Detach Swift**
+
+```swift
+try ServiceRegistry.close(timeoutMilliseconds: 5_000)
+```
+
+🅾️ **Objective-C · Detach Objective-C**
+
+```objective-c
+NSError *error = nil;
+[PolyGlueObjcHost closeWithTimeoutMilliseconds:5000 error:&error];
+```
+
+🤖 **Kotlin · Detach Kotlin and Java**
+
+```kotlin
+ServiceRegistry.close(5_000)
+```
+
+☕ **Java · Detach Java and Kotlin**
+
+```java
+ServiceRegistry.close(5_000);
+```
+
+🎯 **Dart · Detach the Isolate**
+
+```dart
+await PolyGlue.close();
+```
+
+- 🧵 **It waits on the calling thread.** In Swift, Objective-C, Kotlin and Java, the call blocks for at most the time you give, so call it from a worker thread and never from the UI thread. Dart waits without blocking its event loop.
+- ⌛ **When the time runs out.** The call fails with `DrainPending`, because native code still holds one of your objects. New services and objects of that language fail with `ClosedAttachment` until you call close again and it finishes.
+- 🔁 **Attach again.** In Swift, Objective-C, Kotlin and Java, the next service you set after a finished close attaches the language again. A Dart isolate does not attach again, so use a new isolate.
+- 🤝 **Kotlin and Java leave together**, because they share one JVM. Swift and Objective-C leave separately.
+- 📌 **The other languages stay attached.** C, C++, JavaScript, Python and C# clear their own services with `clear` when they no longer offer them.

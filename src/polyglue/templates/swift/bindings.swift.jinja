@@ -584,7 +584,7 @@ package func polyglueLend(_ value: any {{ interface.cpp_name }} & Swift.Sendable
         return backed.provider
     }
 
-    let context = try ServiceRegistry.context()
+    let context = try ServiceRegistry.host()
 
 {% if interface.ancestors %}
     let binding = PolyGlueBinding(context: context)

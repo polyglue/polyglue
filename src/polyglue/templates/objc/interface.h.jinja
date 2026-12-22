@@ -5,6 +5,7 @@
 {% if interface.ancestors and interface.cpp_name not in profile.call_only %}
 #import <polyglue/objc-inherited.h>
 {% endif %}
+#import <polyglue/objc-host.h>
 #import <polyglue/objc-service-observation.h>
 {% if profile.uses_time(profile.interface_types(interface)) %}
 #import <polyglue/objc-time.h>

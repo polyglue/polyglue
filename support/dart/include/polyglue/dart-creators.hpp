@@ -37,8 +37,6 @@ class Creators {
             return Status::InvalidArgument;
         }
 
-        // The isolate offers its classes, from whichever thread of the pool runs it now.
-        attachment->follow();
         const auto scope = attachment->scope();
         abi::Token owner{};
         const auto bound = Provider::bind(attachment, &scope, key, &owner, table, bindNative);

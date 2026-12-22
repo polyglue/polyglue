@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <mutex>
 #include <polyglue/dart-job.hpp>
+#include <polyglue/dart-vm.hpp>
 #include <thread>
 #include <unordered_map>
 
@@ -26,15 +27,16 @@ using Notify = void(POLYGLUE_CALL*)(std::uint32_t);
 
 class Attachment {
    public:
-    Attachment(Invoke invoke, Notify notify) noexcept : storedInvoke(invoke), storedNotify(notify), storedOwner(std::this_thread::get_id()) {}
+    // The isolate that attaches is the one the calling thread runs.
+    Attachment(const Vm& vm, Invoke invoke, Notify notify) noexcept : storedInvoke(invoke), storedNotify(notify), storedVm(vm), storedIsolate(vm.currentIsolate()), storedPort(vm.mainPort()) {}
 
-    // The Dart VM may resume an isolate on another thread of its pool, so the owner thread follows the isolate whenever Dart calls native code.
-    bool onOwnerThread() const noexcept {
-        return std::this_thread::get_id() == storedOwner.load(std::memory_order_acquire);
-    }
+    // Whether the calling thread runs the isolate or is the one thread the isolate is pinned to. The VM may resume an isolate on any thread of its pool, so only the VM can tell. After the isolate ended no thread runs it.
+    bool onIsolate() const noexcept {
+        if ((storedPosting.load(std::memory_order_acquire) & endedBit) != 0) {
+            return false;
+        }
 
-    void follow() const noexcept {
-        storedOwner.store(std::this_thread::get_id(), std::memory_order_release);
+        return storedVm.currentIsolate() == storedIsolate || storedVm.ownsIsolate(storedPort);
     }
 
     void addPending() noexcept {
@@ -89,7 +91,7 @@ class Attachment {
     }
 
     static std::uint8_t POLYGLUE_CALL isCurrent(void* cookie) noexcept {
-        return static_cast<const Attachment*>(cookie)->onOwnerThread() ? 1 : 0;
+        return static_cast<const Attachment*>(cookie)->onIsolate() ? 1 : 0;
     }
 
     // Native code never queues work onto a Dart isolate through the executor, so every submission is rejected.
@@ -164,7 +166,9 @@ class Attachment {
 
     Invoke storedInvoke;
     Notify storedNotify;
-    mutable std::atomic<std::thread::id> storedOwner;
+    const Vm storedVm;
+    const Vm::Isolate storedIsolate;
+    const Vm::Port storedPort;
     abi::Token storedScope{};
     std::atomic<std::uint32_t> pending{0};
     std::atomic<std::uint32_t> storedPosting{0};

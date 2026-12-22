@@ -1,4 +1,5 @@
 #import <polyglue/objc-bridge-private.h>
+#import <polyglue/objc-host-private.h>
 #import <polyglue/objc-provider-private.h>
 #import <polyglue/objc-service-observation-private.h>
 
@@ -62,7 +63,7 @@ __attribute__((objc_subclassing_restricted))
 + (instancetype)observeService:(polyglue::abi::ServiceKey)key queue:(dispatch_queue_t)queue handler:(void (^)(void))handler error:(NSError **)error {
     polyglue::abi::Token context{};
 
-    if (!polyglue::ObjcBridge::check(polyglue_runtime_context(&context, nullptr), error)) {
+    if (!polyglue::ObjcHost::scope(context, error)) {
         return nil;
     }
 

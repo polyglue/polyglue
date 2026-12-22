@@ -214,7 +214,7 @@ public final class {{ profile.binding(interface) }}{% if not interface.pure_stat
         }
 {% if implementable %}
 
-        polyglue.support.PolyGlueProvider provider = provide(value, polyglue.support.ServiceRegistry.context());
+        polyglue.support.PolyGlueProvider provider = provide(value, polyglue.support.ServiceRegistry.host());
 
         if (exchange.isImplementation()) {
             return provider.transfer();

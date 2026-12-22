@@ -19,7 +19,9 @@ extension PolyGlueSupport {
             }
             let destroy: polyglue_notify = { cookie in
                 if let cookie {
-                    Swift.Unmanaged<PolyGlueSupport.ServiceObserver>.fromOpaque(cookie).release()
+                    // The runtime drops the observer when the iteration ends or when Swift detaches, and the stream ends in both cases.
+                    let observer = Swift.Unmanaged<PolyGlueSupport.ServiceObserver>.fromOpaque(cookie).takeRetainedValue()
+                    observer.continuation.finish()
                 }
             }
             var notification = polyglue_notification(data: root.toOpaque(), notify: notify, destroy: destroy)

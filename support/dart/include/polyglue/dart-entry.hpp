@@ -8,10 +8,6 @@ namespace polyglue::dart {
 class Entry {
    public:
     explicit Entry(const Attachment* attachment) noexcept : previous(active) {
-        if (attachment != nullptr) {
-            attachment->follow();
-        }
-
         active = attachment;
     }
 

@@ -13,6 +13,10 @@ public object ServiceRegistry {
     internal val context: PolyGlueContext
         get() = polyglue.support.ServiceRegistry.context()
 
+    /** The attachment of the JVM, which generated code binds every implementation in. */
+    internal val host: PolyGlueContext
+        get() = polyglue.support.ServiceRegistry.host()
+
     internal fun setProvider(bind: (PolyGlueContext) -> PolyGlueProvider, publish: (LongArray) -> Int) {
         polyglue.support.ServiceRegistry.setProvider(bind, publish)
     }
@@ -24,5 +28,14 @@ public object ServiceRegistry {
     /** Releases the Kotlin implementations whose last native reference was dropped on a thread without a JVM. Call it from a JVM thread. */
     public fun drainDeferredReleases() {
         polyglue.support.ServiceRegistry.drainDeferredReleases()
+    }
+
+    /**
+     * Detaches Kotlin and Java from the process runtime: clears the services they set, ends their observations and waits until native code has released every Kotlin and Java object it holds. Services that other languages set keep working.
+     *
+     * It fails with DrainPending when native code still holds an object after the time limit. The JVM then stays closing, and another call goes on waiting. After a successful close, the next implementation attaches the JVM again.
+     */
+    public fun close(timeoutMillis: Long) {
+        polyglue.support.ServiceRegistry.close(timeoutMillis)
     }
 }

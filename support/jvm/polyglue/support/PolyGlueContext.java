@@ -1,6 +1,6 @@
 package polyglue.support;
 
-/** The token of the process runtime that generated code binds providers in. */
+/** The token of a scope in the process runtime: the runtime itself, or the attachment of the JVM that generated code binds implementations in. */
 public final class PolyGlueContext {
     private final long[] storedToken;
 

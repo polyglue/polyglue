@@ -191,7 +191,7 @@ internal object {{ profile.binding(interface) }} {
         }
 
 {% if implementable %}
-        return provide(value, polyglue.support.kotlin.ServiceRegistry.context{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %}).transfer()
+        return provide(value, polyglue.support.kotlin.ServiceRegistry.host{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %}).transfer()
 {% else %}
         throw polyglue.support.PolyGlueRuntimeError(polyglue.support.PolyGlueStatus.InvalidArgument)
 {% endif %}
@@ -205,7 +205,7 @@ internal object {{ profile.binding(interface) }} {
         }
 
 {% if implementable %}
-        val provider = provide(value, polyglue.support.kotlin.ServiceRegistry.context{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %})
+        val provider = provide(value, polyglue.support.kotlin.ServiceRegistry.host{% if interface.has_async %}, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default){% endif %})
         exchange.lent().add(provider)
         return provider.borrow()
 {% else %}

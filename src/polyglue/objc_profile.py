@@ -23,7 +23,7 @@ OBJECT_PROPERTIES = {"class", "debugDescription", "description", "hash", "isProx
 # Swift imports each generated type under its bare name, so a keyword, a module the importer needs or a support type in the same module would be a real collision there.
 # The parameters a generated declaration adds after the IDL ones, and the words a parameter cannot take because Objective-C gives them meaning in a method or block.
 OBJC_PARAMETER_NAMES = frozenset({"_cmd", "bycopy", "byref", "completion", "error", "id", "in", "inout", "instancetype", "nil", "oneway", "out", "result", "self", "super"})
-IMPORT_TYPES = {"Any", "AnyObject", "Foundation", "NSObject", "ObjcStatus", "ObjectiveC", "Self", "Swift", "Type"}
+IMPORT_TYPES = {"Any", "AnyObject", "Foundation", "NSObject", "ObjcStatus", "ObjectiveC", "ObjectiveCHost", "Self", "Swift", "Type"}
 TIME_IMPORTS = {"ObjcDate", "ObjcDuration", "ObjcTimestamp"}
 CANCELLATION_IMPORTS = {"ObjcAsyncCall", "ObjcCancellationSource", "ObjcCancellationToken"}
 SUPPORT_CLASSES = {
@@ -39,6 +39,7 @@ SUPPORT_CLASSES = {
     "PolyGlueObjcCancellationSource",
     "PolyGlueObjcCancellationToken",
     "PolyGlueObjcData",
+    "PolyGlueObjcHost",
     "PolyGlueObjcProvider",
     "PolyGlueObjcServiceObservation",
     "PolyGlueObjcWeakRef",

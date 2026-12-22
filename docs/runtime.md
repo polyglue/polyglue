@@ -27,7 +27,7 @@ The runtime is created on the first call that needs it and lives until the proce
 
 C is the one language that sees the runtime directly. Most C calls take a context, a `polyglue_token` that owns the handles created in it. `polyglue_runtime_context` gives the context of the process runtime, which owns the objects `create()`, `shared()` and service slots return. A handle used with another context fails with `InvalidOrigin`. The [C guide](languages/c.md#-contexts-and-providers) shows how to open your own context.
 
-Dart is the one language that attaches to the runtime once per isolate. Each isolate attaches on its first call and detaches with `await PolyGlue.close()`. [Threads and Isolates](threading.md) explains why.
+Swift, Objective-C and the JVM each attach to the runtime once, when they set their first service or pass their first object. Dart attaches once per isolate, on the first call of that isolate. A language detaches alone, and the others keep working. [Detach a Language](threading.md#-detach-a-language) shows the call of each one.
 
 ## 🔐 Compatibility Checks
 

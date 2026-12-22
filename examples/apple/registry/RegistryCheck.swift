@@ -12,6 +12,7 @@ enum RegistryCheck {
         try useCppTranslator()
         try createSwiftDeviceName()
         try await shareSwiftPlayer()
+        try await closeSwift()
         print("Swift service slots passed")
     }
 
@@ -72,6 +73,32 @@ enum RegistryCheck {
         } catch let error as PolyGlueRuntimeError {
             precondition(error.status == .missingService)
         }
+    }
+
+    // Closing takes only what Swift set. The C++ translator keeps working, a waiting observer ends, and the next implementation attaches Swift again.
+    private static func closeSwift() async throws {
+        let changes = try ServiceRegistry.observe(DeviceName.self)
+        let observed = Task {
+            var signals = 0
+
+            for await _ in changes {
+                signals += 1
+            }
+
+            return signals
+        }
+
+        let present = try ServiceRegistry.contains(DeviceName.self)
+        try await onWorker { try ServiceRegistry.close(timeoutMilliseconds: 5_000) }
+        let ended = await observed.value
+        let removed = try !ServiceRegistry.contains(DeviceName.self)
+        let greeting = try ServiceRegistry.get(Translator.self).translate(text: "hello", language: "pt")
+        precondition(present && ended >= 1 && removed && greeting == "olá")
+
+        try ServiceRegistry.set(DeviceName.self, SwiftDeviceName())
+        let name = try ServicesCore.deviceName()
+        precondition(name == "Swift device 2")
+        try ServiceRegistry.clear(DeviceName.self)
     }
 
     // C++ waits for the Swift player, which runs on the main actor, so the native call runs on a worker thread.

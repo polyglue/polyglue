@@ -5,6 +5,7 @@
 #include <polyglue/service.h>
 
 #include <cstdint>
+#include <polyglue/jni-host.hpp>
 #include <polyglue/jni-service-observer.hpp>
 #include <polyglue/jni-values.hpp>
 
@@ -67,7 +68,7 @@ class Services {
             return Status::InvalidArgument;
         }
 
-        auto status = static_cast<Status>(polyglue_runtime_context(&scope, nullptr));
+        auto status = Host::scope(env, scope);
 
         if (status != Status::Ok) {
             return status;

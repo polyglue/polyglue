@@ -93,7 +93,7 @@ package func polyglue_swift_lend_{{ interface.c_name }}(_ closure: polyglue_swif
     let storage = polyglue_swift_{{ interface.c_name }}_Storage(provider: closure, table: table)
     let cookie = Swift.Unmanaged.passRetained(storage as Swift.AnyObject)
     var owner = polyglue_token()
-    let status = {{ interface.c_name }}_bind(try ServiceRegistry.context(), storage.table, cookie.toOpaque(), polyglueDestroySwiftProvider, &owner)
+    let status = {{ interface.c_name }}_bind(try ServiceRegistry.host(), storage.table, cookie.toOpaque(), polyglueDestroySwiftProvider, &owner)
 
     guard status == POLYGLUE_OK else {
         cookie.release()

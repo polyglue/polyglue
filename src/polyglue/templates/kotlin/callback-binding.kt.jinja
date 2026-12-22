@@ -47,7 +47,7 @@ internal object {{ profile.binding(interface) }} {
             return value.polyglueOwner().borrow()
         }
 
-        val provider = bind(value, polyglue.support.kotlin.ServiceRegistry.context)
+        val provider = bind(value, polyglue.support.kotlin.ServiceRegistry.host)
         exchange.lent().add(provider)
         return provider.borrow()
     }
@@ -58,7 +58,7 @@ internal object {{ profile.binding(interface) }} {
             return polyglue.support.PolyGlueProvider.retain(value.polyglueOwner().borrow(), 0).transfer()
         }
 
-        return bind(value, polyglue.support.kotlin.ServiceRegistry.context).transfer()
+        return bind(value, polyglue.support.kotlin.ServiceRegistry.host).transfer()
     }
 
     // A returned callback is an owner token that the caller adopts.

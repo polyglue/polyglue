@@ -313,6 +313,8 @@ class CppBank final : public Bank::Provider {
 
     std::string restack(std::string text) override { return storedParcel ? storedParcel->label(text) : ""; }
 
+    void unstack() override { storedParcel.reset(); }
+
     // A worker thread sends each member and waits while the reader has no room, so the stream works whichever side reads it.
     Members members(Crowd crowd) override {
         auto [producer, source] = Members::create(2);

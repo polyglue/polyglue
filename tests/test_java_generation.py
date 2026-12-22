@@ -300,7 +300,7 @@ def test_java_generates_interface_inheritance(tmp_path):
     assert "public interface Volunteer extends Visitor, polyglue.support.PolyGlueInherited {" in volunteer and "static Volunteer cast(Visitor value) {" in volunteer
     assert "default void polyglueProvide(polyglue.support.PolyGlueBinding binding) {\n        VolunteerBinding.provide(this, binding);" in volunteer and "protected Dog() {}" in dog
     assert "int status = nativeSupports(borrowed);" in dog_binding and "public java.lang.String name() {" in dog_binding and "nativeInvoke(storedOwner.borrow(), 1, " in dog_binding
-    assert "if (!(value instanceof polyglue.support.PolyGlueInherited inherited)) {\n            return bind(value, context);\n        }" in visitor_binding and "provide(value, polyglue.support.ServiceRegistry.context())" in visitor_binding
+    assert "if (!(value instanceof polyglue.support.PolyGlueInherited inherited)) {\n            return bind(value, context);\n        }" in visitor_binding and "provide(value, polyglue.support.ServiceRegistry.host())" in visitor_binding
     assert "case 1: {\n                        final java.lang.String polyglueValue = polyglueProvider.nickname();" in volunteer_binding
 
 

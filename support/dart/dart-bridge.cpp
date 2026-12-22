@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <new>
 #include <polyglue/byte-values.hpp>
 #include <polyglue/dart-attachment.hpp>
@@ -59,32 +60,49 @@ class Finalized {
 }  // namespace polyglue::dart
 
 extern "C" POLYGLUE_DART_EXPORT std::uint32_t POLYGLUE_CALL polyglue_dart_abi() {
-    return 6;
+    return 7;
 }
 
-// Each isolate attaches to the process runtime, so closing the attachment clears the services it set.
-extern "C" POLYGLUE_DART_EXPORT dart::Attachment* POLYGLUE_CALL polyglue_dart_attach(dart::Invoke invoke, dart::Notify notify) {
-    if (invoke == nullptr || notify == nullptr) {
-        return nullptr;
+// Each isolate attaches to the process runtime, so closing the attachment clears the services it set. The api is the function table of the Dart VM that runs the isolate.
+extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_attach(const void* api, dart::Invoke invoke, dart::Notify notify, dart::Attachment** output) {
+    if (invoke == nullptr || notify == nullptr || output == nullptr) {
+        return polyglue::Status::InvalidArgument;
     }
 
-    auto* attachment = new (std::nothrow) dart::Attachment(invoke, notify);
+    dart::Vm vm;
 
-    if (attachment == nullptr) {
-        return nullptr;
+    if (!dart::Vm::resolve(api, vm)) {
+        return polyglue::Status::IncompatibleAbi;
     }
 
-    const polyglue::abi::Executor executor{{polyglue::abi::abiVersion, sizeof(polyglue::abi::Executor)}, attachment, dart::Attachment::isCurrent, dart::Attachment::submit, dart::Attachment::release};
+    if (vm.currentIsolate() == nullptr) {
+        return polyglue::Status::WrongExecutor;
+    }
+
+    std::unique_ptr<dart::Attachment> attachment(new (std::nothrow) dart::Attachment(vm, invoke, notify));
+
+    if (!attachment) {
+        return polyglue::Status::ResourceExhausted;
+    }
+
+    const polyglue::abi::Executor executor{{polyglue::abi::abiVersion, sizeof(polyglue::abi::Executor)}, attachment.get(), dart::Attachment::isCurrent, dart::Attachment::submit, dart::Attachment::release};
     polyglue::abi::Token context{};
-    polyglue::abi::Token scope{};
+    const auto opened = polyglue_runtime_context(&context, nullptr);
 
-    if (polyglue_runtime_context(&context, nullptr) != polyglue::Status::Ok || polyglue_context_attach(context, &executor, polyglue::abi::entryAnyThread, &scope, nullptr) != polyglue::Status::Ok) {
-        delete attachment;
-        return nullptr;
+    if (opened != polyglue::Status::Ok) {
+        return opened;
+    }
+
+    polyglue::abi::Token scope{};
+    const auto attached = polyglue_context_attach(context, &executor, polyglue::abi::entryAnyThread, &scope, nullptr);
+
+    if (attached != polyglue::Status::Ok) {
+        return attached;
     }
 
     attachment->adoptScope(scope);
-    return attachment;
+    *output = attachment.release();
+    return polyglue::Status::Ok;
 }
 
 extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_close_services(dart::Attachment* attachment) {
@@ -209,9 +227,6 @@ class Watch {
         if (attachment == nullptr || target == nullptr || key == 0) {
             return Status::InvalidArgument;
         }
-
-        // Only the isolate calls this function, from whichever thread of the pool runs it now.
-        attachment->follow();
 
         auto* pending = new (std::nothrow) AsyncNotification{attachment, key};
 
@@ -537,9 +552,6 @@ extern "C" POLYGLUE_DART_EXPORT polyglue_status POLYGLUE_CALL polyglue_dart_job_
     if (attachment == nullptr || view == nullptr) {
         return polyglue::Status::InvalidArgument;
     }
-
-    // Only the isolate takes its jobs, from whichever thread of the pool runs it now.
-    attachment->follow();
 
     while (auto* job = attachment->takeJob()) {
         const auto waiting = job->waiter() != nullptr;

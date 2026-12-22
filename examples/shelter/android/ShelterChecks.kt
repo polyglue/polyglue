@@ -75,7 +75,7 @@ internal object ShelterChecks {
         verifyRelease()
         verifyCancellation(Clinic.shared())
         verifyAsyncStream(Clinic.shared())
-        verifyAsyncResults(Clinic.shared())
+        verifyAsyncResults(Clinic.create())
         verifyFactories()
         verifyGroomer()
         verifyKennel()

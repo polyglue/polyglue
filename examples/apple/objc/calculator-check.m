@@ -102,6 +102,25 @@ static void verifyServiceSlot(void) {
     [observation close];
 }
 
+// Closing takes only what Objective-C bound. C++ still holds nothing of it afterwards, and the next implementation connects again.
+static void verifyHostClose(void) {
+    NSError *error = nil;
+    ObjcCalculator *provider = [[ObjcCalculator alloc] initWithRegistrationThread:pthread_self()];
+    PolyGlueObjcServiceObservation *observation = [CalcCalculatorService observeOnQueue:dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0) handler:^{} error:&error];
+    require([CalcCalculatorService set:provider error:&error] && observation != nil);
+    require([PolyGlueObjcHost closeWithTimeoutMilliseconds:5000 error:&error] && error == nil);
+    require(![CalcCalculatorService containsWithError:&error] && error == nil);
+    [observation close];
+
+    require(set_cpp_calculator_service() == POLYGLUE_OK);
+    require([PolyGlueObjcHost closeWithTimeoutMilliseconds:5000 error:&error]);
+    require([CalcCalculatorService containsWithError:&error]);
+
+    require([CalcCalculatorService set:provider error:&error]);
+    require(verify_calculator_service() == POLYGLUE_OK);
+    require([CalcCalculatorService clearWithError:&error]);
+}
+
 int main(void) {
     @autoreleasepool {
         @autoreleasepool {
@@ -111,6 +130,9 @@ int main(void) {
             verifyCppProvider();
         }
         verifyObjcProvider();
+        @autoreleasepool {
+            verifyHostClose();
+        }
         puts("Objective-C calculator interop passed");
         puts("Objective-C service slots passed");
     }

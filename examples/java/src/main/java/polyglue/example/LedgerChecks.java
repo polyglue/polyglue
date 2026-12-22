@@ -126,11 +126,41 @@ public final class LedgerChecks {
             verifyFactories();
             CameraChecks.verify();
             SubscriptionsChecks.verify();
+            verifyClose();
         } finally {
             ServiceRegistry.drainDeferredReleases();
         }
 
         System.out.println("Java values, collections, interfaces, statics, services and async passed");
+    }
+
+    // Closing takes every service and observation Java set, and it stays pending while the shared C++ bank keeps a Java label. It finishes when native code and the collector dropped every Java object, and the next implementation attaches the JVM again.
+    private static void verifyClose() throws InterruptedException, ExecutionException, TimeoutException {
+        Bank bank = Bank.shared();
+        check("k!".equals(bank.stack(new Parcel("kept", text -> "k" + "!", null)).get(5, TimeUnit.SECONDS)), "The shared bank keeps a Java label");
+        java.util.concurrent.atomic.AtomicInteger changes = new java.util.concurrent.atomic.AtomicInteger();
+        polyglue.support.ServiceChanges observation = ServiceRegistry.observe(Scale.class, changes::incrementAndGet);
+        ServiceRegistry.set(Triage.class, new JavaTriage());
+        check(status(() -> ServiceRegistry.close(-1)) == PolyGlueStatus.InvalidArgument, "A negative time limit is refused");
+        check(status(() -> ServiceRegistry.close(50)) == PolyGlueStatus.DrainPending, "Closing Java waits for the label the C++ bank keeps");
+        check(!ServiceRegistry.contains(Triage.class), "Closing Java clears the services it set at once");
+        check(status(() -> ServiceRegistry.set(Triage.class, new JavaTriage())) == PolyGlueStatus.ClosedAttachment, "A closing JVM takes no new implementation");
+        check(status(() -> bank.restack("k")) == PolyGlueStatus.ClosedAttachment, "C++ cannot enter a closing JVM");
+        bank.unstack();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        PolyGlueStatus closed = PolyGlueStatus.DrainPending;
+
+        while (closed == PolyGlueStatus.DrainPending && System.nanoTime() < deadline) {
+            System.gc();
+            closed = status(() -> ServiceRegistry.close(100));
+        }
+
+        check(closed == PolyGlueStatus.Ok, "Closing Java drains every object native code held");
+        ServiceRegistry.set(Scale.class, new JavaTareScale());
+        check(changes.get() == 1, "Closing Java ends its observations");
+        observation.close();
+        check(ServiceRegistry.contains(Scale.class), "The next implementation attaches Java again");
+        ServiceRegistry.clear(Scale.class);
     }
 
     private static void verifyValues() {

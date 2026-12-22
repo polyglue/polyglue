@@ -115,6 +115,8 @@ interface Bank +cpp {
     async stack(parcel: Parcel): string;
     /// Names a text with the label of the parcel the last stack kept.
     restack(text: string): string;
+    /// Drops the parcel the bank kept, so C++ releases its label.
+    unstack(): void;
     /// Answers later with the same weak reference, so a weak reference crosses an async operation directly.
     async noticeLater(room: WeakRef<Darkroom>): WeakRef<Darkroom>;
     /// Answers later with the crowd, its members in reverse order and led by the given darkroom.

@@ -53,7 +53,7 @@ public final class {{ profile.binding(interface) }} {
             return proxy.polyglueOwner().borrow();
         }
 
-        polyglue.support.PolyGlueProvider provider = bind(value, polyglue.support.ServiceRegistry.context());
+        polyglue.support.PolyGlueProvider provider = bind(value, polyglue.support.ServiceRegistry.host());
         exchange.lent().add(provider);
         return provider.borrow();
     }
@@ -66,7 +66,7 @@ public final class {{ profile.binding(interface) }} {
             return polyglue.support.PolyGlueProvider.retain(proxy.polyglueOwner().borrow(), 0).transfer();
         }
 
-        return bind(value, polyglue.support.ServiceRegistry.context()).transfer();
+        return bind(value, polyglue.support.ServiceRegistry.host()).transfer();
     }
 
     // A returned callback is an owner token that the caller adopts.

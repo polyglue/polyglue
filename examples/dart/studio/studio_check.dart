@@ -141,11 +141,25 @@ Future<int> createInWorker() => Isolate.run(() async {
   }
 });
 
+// The waiting main isolate gives its thread back to the VM, which runs the worker on it. The palette still belongs to the main isolate, so the call waits for the main isolate instead of being taken for its own.
+Future<int> createdOnMain() => Isolate.run(() async {
+  try {
+    return Studio.paletteCreated();
+  } finally {
+    await PolyGlue.close();
+  }
+});
+
 // C++ calls each service first, so the generated code creates the Dart class the IDL names once, and a failing constructor reports its message.
 Future<void> checkCreation() async {
   check(await createInWorker() == 2, 'C++ creates the Dart palette once on the worker isolate');
   check(!ServiceRegistry.contains<Palette>(), 'Closing the worker clears the palette it created');
   check(Studio.paletteCreated() == 1 && Studio.paletteCreated() == 1, 'C++ creates the palette again on the main isolate after the worker detached');
+
+  for (var round = 0; round < 50; round++) {
+    check(await createdOnMain() == 1, 'A worker isolate on the thread the main isolate left calls the palette of the main isolate');
+  }
+
   check(identical(Studio.palette(), Studio.palette()) && Studio.palette().created() == 1, 'The palette C++ returns is the Dart object the isolate created');
   check(Studio.frameFailure() == 'Creating DartFrame for studio.Frame failed: Bad state: the frame has no nail', 'A failing constructor reports its message');
   check(Studio.frameFailure().endsWith('A failed creation is not retried, so set the service in its slot, or fix the implementation and restart the app'), 'A failed creation is not retried');

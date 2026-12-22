@@ -37,13 +37,15 @@ typedef _DetailsReadDart = int Function(Pointer<Void>, int, Pointer<PolyGlueByte
 typedef _DetailsReportNative = Void Function(Pointer<Pointer<Void>>, Uint32, Pointer<Uint8>, Uint64, Pointer<Uint8>, Uint64, Pointer<Uint8>, Uint64);
 typedef _DetailsReportDart = void Function(Pointer<Pointer<Void>>, int, Pointer<Uint8>, int, Pointer<Uint8>, int, Pointer<Uint8>, int);
 typedef _NotifyNative = Void Function(Uint32);
+typedef _AttachNative = Uint32 Function(Pointer<Void>, Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>, Pointer<Pointer<DartAttachment>>);
+typedef _AttachDart = int Function(Pointer<Void>, Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>, Pointer<Pointer<DartAttachment>>);
 typedef DartDispatch = void Function(int, Pointer<Uint64>, DartByteValues, Pointer<Uint64>, DartByteValues);
 
 final class DartBridge {
   // The isolate attaches once to the app binary, and every module of the app checks its contracts through the same attachment.
   DartBridge(DynamicLibrary library) : _library = library {
     final abi = library.lookupFunction<Uint32 Function(), int Function()>('polyglue_dart_abi');
-    if (abi() != 6) {
+    if (abi() != 7) {
       throw const PolyGlueError(PolyGlueStatus.incompatibleAbi);
     }
 
@@ -69,17 +71,13 @@ final class DartBridge {
     _readDetails = library.lookupFunction<_DetailsReadNative, _DetailsReadDart>('polyglue_dart_error_details_read');
     _destroyDetails = library.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('polyglue_dart_error_details_destroy');
     _reportDetails = library.lookupFunction<_DetailsReportNative, _DetailsReportDart>('polyglue_dart_error_details_report');
-    final attach = library.lookupFunction<Pointer<DartAttachment> Function(Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>), Pointer<DartAttachment> Function(Pointer<NativeFunction<_InvokeNative>>, Pointer<NativeFunction<_NotifyNative>>)>('polyglue_dart_attach');
+    final attach = library.lookupFunction<_AttachNative, _AttachDart>('polyglue_dart_attach');
 
     final invoke = NativeCallable<_InvokeNative>.isolateLocal(_dispatch, exceptionalReturn: 13);
     try {
       final notify = NativeCallable<_NotifyNative>.listener(_onReleased);
       try {
-        final attachment = attach(invoke.nativeFunction, notify.nativeFunction);
-        if (attachment == nullptr) {
-          throw const PolyGlueError(PolyGlueStatus.resourceExhausted);
-        }
-
+        final attachment = _attach(attach, invoke, notify);
         _attachment = attachment;
         _invoke = invoke;
         _notify = notify;
@@ -94,6 +92,18 @@ final class DartBridge {
     } catch (_) {
       invoke.close();
       rethrow;
+    }
+  }
+
+  // The Dart VM gives native code its function table, so the attachment asks the VM which isolate a thread runs.
+  Pointer<DartAttachment> _attach(_AttachDart attach, NativeCallable<_InvokeNative> invoke, NativeCallable<_NotifyNative> notify) {
+    final output = _allocateBytes(sizeOf<Pointer<Void>>()).cast<Pointer<DartAttachment>>();
+
+    try {
+      PolyGlueError.check(attach(NativeApi.initializeApiDLData, invoke.nativeFunction, notify.nativeFunction, output));
+      return output.value;
+    } finally {
+      _free(output.cast());
     }
   }
 

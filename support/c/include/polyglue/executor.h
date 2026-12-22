@@ -11,8 +11,8 @@ extern "C" {
 
 /* How calls enter the providers of an attachment. OWNER_THREAD admits a call only on the owner executor's thread. ANY_THREAD admits it on any thread, because those providers reach their owner thread themselves. */
 typedef uint32_t polyglue_entry;
-#define POLYGLUE_ENTRY_OWNER_THREAD UINT32_C(0)
-#define POLYGLUE_ENTRY_ANY_THREAD UINT32_C(1)
+#define POLYGLUE_ENTRY_OWNER_THREAD 0u
+#define POLYGLUE_ENTRY_ANY_THREAD 1u
 
 typedef struct polyglue_task {
     void* data;
