@@ -294,6 +294,11 @@ struct CallbacksCheck {
         }
         expect(sent == 2 && calls.withLock { $0 } == 3, "C++ calls a scoped Swift closure during the call")
 
+        let nested = try downloader.run(size: 3) { _, _ in
+            try downloader.run(size: 2) { _, _ in true } == 2
+        }
+        expect(nested == 3, "A Swift closure calls C++ again with a closure of its own")
+
         try downloader.keep { done, _ in done == 7 }
         expect(try downloader.fire(done: 7), "C++ keeps a retained Swift closure after the call")
         try downloader.forget()

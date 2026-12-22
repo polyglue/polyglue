@@ -17,6 +17,12 @@ class KotlinHttpTransport : HttpTransport {
     override suspend fun fetch(input: HttpRequest, body: ByteArray?): HttpReply {
         val publisher = if (body == null) java.net.http.HttpRequest.BodyPublishers.noBody() else java.net.http.HttpRequest.BodyPublishers.ofByteArray(body)
         val builder = java.net.http.HttpRequest.newBuilder(URI.create(input.url)).timeout(Duration.ofSeconds(5)).method(input.method, publisher)
+
+        // Only GET() sends no body at all. An empty publisher still announces a body of zero bytes.
+        if (body == null && input.method == "GET") {
+            builder.GET()
+        }
+
         input.headers.forEach { field -> builder.header(field.name, field.value) }
 
         val response = client.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofByteArray()).await()

@@ -280,11 +280,29 @@ public final class LedgerChecks {
         check(statistics.countMembers(new MemberPage(List.of(member("Ana", (short) 1, NOW)), 3)) == 103, "A generic record instance takes the class name of its specialize name");
     }
 
+    // The thread that started an async call ends before the call does, so its JNI environment is gone when the call completes.
+    private static void verifyEndedThread(Clinic clinic) throws InterruptedException, ExecutionException, TimeoutException {
+        CancellationSource source = new CancellationSource();
+        CancellationToken token = source.token();
+        CompletableFuture<CompletableFuture<String>> started = new CompletableFuture<>();
+        Thread starter = new Thread(() -> started.complete(clinic.treat("slow", token)));
+        starter.start();
+        starter.join();
+
+        CompletableFuture<String> pending = started.get(10, TimeUnit.SECONDS);
+        check(clinic.waiting() && !pending.isDone(), "A treatment outlives the thread that started it");
+
+        source.cancel();
+        check(error(pending).getStatus() == PolyGlueStatus.Cancelled, "A treatment ends after the thread that started it ended");
+        clinic.drop();
+    }
+
     // Java lambdas reach C++ with each lifetime, and a Java sorter calls the scoped C++ lambdas it receives.
     private static void verifyCallbacks() {
         Packer packer = Packer.create();
         int[] seen = {0};
         check(packer.pack(5, (done, total) -> ++seen[0] < 3) == 2 && seen[0] == 3, "A scoped lambda answers every call during its operation");
+        check(packer.pack(3, (done, total) -> packer.pack(2, (inner, count) -> true) == 2) == 3, "A lambda calls C++ again with a lambda of its own");
 
         packer.keep((done, total) -> done == 7);
         check(packer.fire(7) && !packer.fire(8), "A retained lambda answers after the call that passed it");
@@ -390,6 +408,9 @@ public final class LedgerChecks {
 
         clinic.drop();
         check(token.isCancelled() && status(() -> clinic.checkup("rex", token)) == PolyGlueStatus.Cancelled, "A cancelled token stops a call before it enters C++");
+        check(error(clinic.treat("slow", token)).getStatus() == PolyGlueStatus.Cancelled && !clinic.waiting(), "A cancelled token stops an async call before it enters C++");
+
+        verifyEndedThread(clinic);
 
         CancellationSource other = new CancellationSource();
         CancellationToken kept = other.token();
@@ -403,6 +424,18 @@ public final class LedgerChecks {
         check(Checks.verifyTriage(new JavaTriage()) == 1, "A Java triage reads the tokens C++ lends it");
         token.release();
         source.release();
+    }
+
+    // Waits until no C++ walk stream produces. A publisher nobody refers to ends only when the collector runs.
+    private static boolean walksStopped() throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+
+        while (Kennel.walking() != 0 && System.nanoTime() < deadline) {
+            System.gc();
+            Thread.sleep(10);
+        }
+
+        return Kennel.walking() == 0;
     }
 
     // Java subscribes to C++ streams of records, text and scalars, a subscriber that cancels early stops the producer, and a failed stream reaches onError.
@@ -429,17 +462,23 @@ public final class LedgerChecks {
         endless.subscribe(early);
         check(early.await().items().size() == 2, "A subscriber takes two walks and cancels");
 
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-
-        while (Kennel.walking() != 0 && System.nanoTime() < deadline) {
-            Thread.sleep(10);
-        }
-
-        check(Kennel.walking() == 0, "Cancelling stops the producer");
+        check(walksStopped(), "Cancelling stops the producer");
 
         Collector<Walk> again = new Collector<Walk>(Integer.MAX_VALUE);
         endless.subscribe(again);
         check(again.await().failure() instanceof PolyGlueRuntimeError stale && stale.getStatus() == PolyGlueStatus.StaleHandle, "A publisher accepts one subscriber");
+
+        // The producer runs ahead of the subscriber, so an item without demand would arrive at once.
+        DemandSubscriber<Walk> batches = new DemandSubscriber<Walk>(List.of(1L, 3L, 2L, Long.MAX_VALUE));
+        kennel.walks(50).subscribe(batches);
+        check(batches.await().completed() && batches.items().size() == 50 && !batches.overran(), "A subscriber receives only the items it asked for");
+
+        DemandSubscriber<Walk> refused = new DemandSubscriber<Walk>(List.of(2L, 0L));
+        kennel.walks(1000).subscribe(refused);
+        check(refused.await().failure() instanceof IllegalArgumentException && refused.items().size() == 2 && walksStopped(), "A request without items fails the subscriber and stops the producer");
+
+        kennel.walks(1000);
+        check(Kennel.walking() == 1 && walksStopped(), "The collector releases a publisher nobody subscribed to, which stops its producer");
 
         JavaBreeder breeder = new JavaBreeder();
         String followed = kennel.follow(breeder);

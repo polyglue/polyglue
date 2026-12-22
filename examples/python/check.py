@@ -5,6 +5,7 @@ import gc
 import math
 import struct
 import sys
+import threading
 import time
 import types
 import uuid
@@ -477,6 +478,7 @@ class AtelierChecks:
         easel = Easel.create()
         seen: list[int] = []
         Check.require(easel.render(5, lambda done, total: seen.append(done) is None and done < 3) == 2 and seen == [1, 2, 3], "A scoped Python function runs during the call and can stop it")
+        Check.require(easel.render(3, lambda done, total: easel.render(2, lambda inner, count: True) == 2) == 3, "A Python function calls C++ again with a function of its own")
         easel.keep(lambda done, total: done == 7)
         Check.require(easel.fire(7) and not easel.fire(1), "A retained Python function stays callable after its call")
         Check.require(easel.once(lambda title: title.upper(), "sea") == "SEA", "A one-shot Python function runs once")
@@ -535,6 +537,9 @@ class AtelierChecks:
         source.cancel()
         source.release()
         Check.require(token.is_cancelled, "A token keeps observing after its source is released")
+        painted: list[int] = []
+        Check.fails(PolyGlueStatus.CANCELLED, lambda: easel.paint(2, token, lambda done, total: painted.append(done) is None), "A cancelled token stops a call")
+        Check.require(not painted, "A call with a cancelled token never enters C++")
         token.release()
         Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: token.is_cancelled, "A released token is stale")
         Check.rejects(lambda: easel.paint(1, None, lambda done, total: True), "A token is required")
@@ -655,6 +660,19 @@ class AtelierChecks:
         else:
             raise AssertionError("A request cancelled by its token raises PolyGlueError")
 
+        # The event loop of a thread ends while C++ still holds a request it started.
+        ended = threading.Thread(target=lambda: asyncio.run(AtelierChecks.leave_request(gallery)))
+        ended.start()
+        await asyncio.to_thread(ended.join)
+        Check.require(gallery.resume("late"), "C++ completes a request whose thread and event loop ended")
+
+        try:
+            await gallery.hold(token)
+        except PolyGlueError as error:
+            Check.require(error.status is PolyGlueStatus.CANCELLED and not gallery.resume("never"), "A request whose token is already cancelled never enters C++")
+        else:
+            raise AssertionError("A request whose token is already cancelled raises PolyGlueError")
+
         token.release()
         source.release()
 
@@ -726,6 +744,26 @@ class AtelierChecks:
         Check.require(await asyncio.to_thread(Studio.batched) == 1234, "C++ awaits the async iterable an async Python operation returns")
         ServiceRegistry.clear(Potter)
 
+    # Starts a request and returns without its answer, so the event loop cancels the task as it closes.
+    @staticmethod
+    async def leave_request(gallery: Gallery) -> None:
+        source = CancellationSource()
+        left = asyncio.create_task(gallery.hold(source.token()))
+        await asyncio.sleep(0)
+        Check.require(not left.done(), "C++ holds the request of the thread")
+
+    # Waits until no C++ kiln stream produces.
+    @staticmethod
+    async def kiln_stopped() -> bool:
+        for _ in range(1000):
+            if Kiln.burning() == 0:
+                return True
+
+            gc.collect()
+            await asyncio.sleep(0.001)
+
+        return False
+
     # Python iterates C++ streams with async for, one item at a time, and a stream closed early stops its producer.
     @staticmethod
     async def streamed() -> None:
@@ -755,16 +793,17 @@ class AtelierChecks:
         Check.require(await anext(pieces) == Point(0, 0), "The first item of a long stream arrives")
         await pieces.aclose()
 
-        for _ in range(1000):
-            if Kiln.burning() == 0:
-                break
-
-            await asyncio.sleep(0.001)
-
-        Check.require(Kiln.burning() == 0, "A stream closed early stops its producer")
+        Check.require(await AtelierChecks.kiln_stopped(), "A stream closed early stops its producer")
         Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: pieces.subscribe(), "A closed stream cannot subscribe again")
         unused = kiln.names()
         unused.release()
+
+        finished = kiln.fire(2)
+        Check.require(len([piece async for piece in finished]) == 2, "A stream arrives until its end")
+        Check.fails(PolyGlueStatus.STALE_HANDLE, lambda: finished.subscribe(), "A stream is read once")
+
+        kiln.fire(1000)
+        Check.require(await AtelierChecks.kiln_stopped(), "Dropping a stream nobody read releases its source, which stops its producer")
 
         Check.require([tool.name() async for tool in kiln.rulers(2)] == ["ruler", "ruler"], "A stream of interface references keeps each C++ object")
         Check.require([frame.to_bytes() async for frame in kiln.frames(3)] == [b"\x00", b"\x01\x01", b"\x02\x02\x02"], "A stream of DataRef items shares each buffer")

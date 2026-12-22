@@ -143,6 +143,20 @@ enum StreamsCheck {
         verify(try sensor.tickerCancelled(), "The C++ producer sees the cancellation")
     }
 
+    // A stream nobody reads owns its source, so dropping it stops the C++ producer.
+    static func dropping() async throws {
+        let sensor = try Sensor.create()
+        var unread: PolyGlueStream<Int64>? = try sensor.ticks()
+        verify(try unread != nil && !sensor.tickerCancelled(), "The producer of an unread stream waits for demand")
+        unread = nil
+
+        for _ in 0..<1_000 where try !sensor.tickerCancelled() {
+            try await Task.sleep(nanoseconds: 1_000_000)
+        }
+
+        verify(try sensor.tickerCancelled(), "Dropping an unread stream stops its producer")
+    }
+
     // Streams carry references to C++ objects and shared buffers in both directions.
     static func references() async throws {
         let sensor = try Sensor.create()
@@ -218,6 +232,7 @@ struct Main {
     static func main() async throws {
         try await StreamsCheck.reading()
         try await StreamsCheck.cancelling()
+        try await StreamsCheck.dropping()
         try StreamsCheck.feeding()
         try await StreamsCheck.references()
         print("Swift streams passed")

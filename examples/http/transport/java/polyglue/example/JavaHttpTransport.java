@@ -21,6 +21,11 @@ public final class JavaHttpTransport implements HttpTransport {
         final java.net.http.HttpRequest.BodyPublisher publisher = body == null ? java.net.http.HttpRequest.BodyPublishers.noBody() : java.net.http.HttpRequest.BodyPublishers.ofByteArray(body);
         final java.net.http.HttpRequest.Builder builder = java.net.http.HttpRequest.newBuilder(URI.create(input.url())).timeout(Duration.ofSeconds(5)).method(input.method(), publisher);
 
+        // Only GET() sends no body at all. An empty publisher still announces a body of zero bytes.
+        if (body == null && input.method().equals("GET")) {
+            builder.GET();
+        }
+
         for (HttpHeader field : input.headers()) {
             builder.header(field.name(), field.value());
         }

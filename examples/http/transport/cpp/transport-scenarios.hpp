@@ -42,6 +42,12 @@ class TransportScenarios {
             const auto echoed = co_await transport->fetch(request(base + "/echo", "POST"), payload);
             require(echoed.body == payload && header(echoed, "x-body") == "present" && header(echoed, "x-method") == "POST", "a sent body reaches the server and comes back unchanged");
 
+            const auto empty = co_await transport->fetch(request(base + "/echo", "POST"), std::vector<std::uint8_t>{});
+            require(empty.body.empty() && header(empty, "x-body") == "present", "an empty body is still a body");
+
+            const auto absent = co_await transport->fetch(request(base + "/echo", "GET"), std::nullopt);
+            require(absent.body.empty() && header(absent, "x-body") == "absent", "an absent body sends no body");
+
             auto failed = false;
 
             try {
@@ -51,6 +57,22 @@ class TransportScenarios {
             }
 
             require(failed, "a body cut short by a disconnect fails the fetch");
+
+            // The server holds the reply until the cancelled fetch has settled, so the late reply always reaches a call that already ended.
+            auto held = transport->fetch(request(base + "/hold", "GET"), std::nullopt);
+            (void)co_await transport->fetch(request(base + "/held", "GET"), std::nullopt);
+            require(held.cancel() == polyglue::Status::Ok, "a fetch in flight accepts a cancellation");
+            auto outcome = polyglue::Status::Ok;
+
+            try {
+                (void)co_await held;
+            } catch (const polyglue::RuntimeError& error) {
+                outcome = error.status();
+            }
+
+            require(outcome == polyglue::Status::Cancelled, "a cancelled fetch ends as cancelled");
+            const auto released = co_await transport->fetch(request(base + "/release", "GET"), std::nullopt);
+            require(text(released.body) == "released", "the transport keeps working after a cancelled fetch");
 
             const auto started = std::chrono::steady_clock::now();
             std::vector<polyglue::Future<HttpReply>> pending;
@@ -66,7 +88,7 @@ class TransportScenarios {
 
             const auto elapsed = std::chrono::steady_clock::now() - started;
             require(elapsed < overlapBudget, "delayed requests overlap instead of running one after another");
-            (void)completion.complete("plain, chunked, 404, echo, disconnect and " + std::to_string(overlapping) + " overlapping requests");
+            (void)completion.complete("plain, chunked, 404, echo, empty, disconnect, cancelled and " + std::to_string(overlapping) + " overlapping requests");
         } catch (const polyglue::RuntimeError& error) {
             (void)completion.fail(error.status(), error.what());
         } catch (const std::exception& error) {

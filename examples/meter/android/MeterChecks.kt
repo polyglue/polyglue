@@ -52,6 +52,7 @@ internal object MeterChecks {
         val meter = Meter.create()
         var calls = 0
         check(meter.run(5) { done, total -> ++calls < 3 && done <= total } == 2L && calls == 3)
+        check(meter.run(3) { _, _ -> meter.run(2) { _, _ -> true } == 2L } == 3L) { "A Kotlin lambda calls C++ again with a lambda of its own" }
 
         val baseline = nativeGlobalReferences()
         var fired = 0L

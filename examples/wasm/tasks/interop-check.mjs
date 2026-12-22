@@ -284,6 +284,7 @@ function verifyCallbacks(api, postOffice) {
         return done < 3;
     }) === 2, "C++ stops when the scoped JavaScript callback answers false");
     check(steps.join(",") === "1/5,2/5,3/5", "C++ calls the scoped callback once per step");
+    check(postOffice.count(3, () => postOffice.count(2, () => true) === 2) === 3, "A JavaScript function calls C++ again with a function of its own");
 
     postOffice.keep((done) => done % 2 === 0);
     check(postOffice.fire(4) && !postOffice.fire(3), "C++ keeps a retained JavaScript callback after the call");

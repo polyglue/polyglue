@@ -126,6 +126,28 @@ static void checkCallbacks(TasksBakery *bakery) {
                      error:&error]);
     CHECK(steps == 3 && [reports isEqualToArray:(@[ @"1/3", @"2/3", @"3/3" ])]);
 
+    // A block calls C++ again with a block of its own.
+    int32_t outer = 0;
+    CHECK([bakery progress:3
+                    report:^BOOL(int32_t done, int32_t total, NSError **failure) {
+                      (void)done;
+                      (void)total;
+                      int32_t inner = 0;
+                      return [bakery progress:2
+                                       report:^BOOL(int32_t innerDone, int32_t innerTotal, NSError **innerFailure) {
+                                         (void)innerDone;
+                                         (void)innerTotal;
+                                         (void)innerFailure;
+                                         return YES;
+                                       }
+                                       result:&inner
+                                        error:failure] &&
+                             inner == 2;
+                    }
+                    result:&outer
+                     error:&error]);
+    CHECK(outer == 3);
+
     __block int32_t fired = 0;
     CHECK([bakery
          keep:^BOOL(int32_t done, int32_t total, NSError **failure) {

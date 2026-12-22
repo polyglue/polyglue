@@ -44,6 +44,13 @@ Future<void> main() async {
       check(error.status == PolyGlueStatus.cancelled, 'A cancelled token stops the checkup');
     }
 
+    try {
+      await clinic.treat('slow', token).timeout(const Duration(seconds: 10));
+      throw StateError('Expected a cancelled treatment to fail');
+    } on PolyGlueError catch (error) {
+      check(error.status == PolyGlueStatus.cancelled && !clinic.waiting(), 'A cancelled token stops the treatment before it enters C++');
+    }
+
     // Releasing a source never cancels, and its tokens keep observing it.
     final other = CancellationSource();
     final kept = other.token();

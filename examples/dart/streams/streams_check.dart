@@ -21,6 +21,25 @@ Future<void> settle(bool Function() done) async {
   check(done(), 'The producer did not stop');
 }
 
+// Starts a stream and drops it without a listener, so only the collector can release its source.
+@pragma('vm:never-inline')
+void dropWalks(Kennel kennel) {
+  kennel.walks(100000);
+}
+
+// Allocates until the collector drops the stream and its native finalizer releases the source, which stops the C++ producer.
+Future<void> collectWalks() async {
+  var garbage = <Object>[];
+  final limit = Stopwatch()..start();
+
+  while (Kennel.walking() != 0 && limit.elapsed < const Duration(seconds: 30)) {
+    garbage = List<Object>.generate(1 << 16, (index) => 'garbage $index');
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  check(garbage.isNotEmpty && Kennel.walking() == 0, 'Collecting a stream nobody listened to stops its producer');
+}
+
 Future<void> main() async {
   try {
     final kennel = Kennel.create();
@@ -39,15 +58,22 @@ Future<void> main() async {
     check(first.length == 2 && first[1].dog == 'dog 1', 'The first walks arrive');
     await settle(() => Kennel.walking() == 0);
 
+    dropWalks(kennel);
+    check(Kennel.walking() == 1, 'A stream nobody listened to has a producer');
+    await collectWalks();
+
     // A paused listener stops requesting, and resuming continues where it stopped.
     final received = <int>[];
+    var paused = false;
     final done = Completer<void>();
     late final StreamSubscription<Walk> subscription;
     subscription = kennel.walks(4).listen((walk) {
+      check(!paused, 'A paused listener receives nothing');
       received.add(walk.minutes);
 
       if (received.length == 1) {
-        subscription.pause(Future<void>.delayed(const Duration(milliseconds: 50)));
+        paused = true;
+        subscription.pause(Future<void>.delayed(const Duration(milliseconds: 50), () => paused = false));
       }
     }, onDone: done.complete);
     await done.future.timeout(const Duration(seconds: 10));

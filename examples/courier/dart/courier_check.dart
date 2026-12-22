@@ -67,6 +67,7 @@ void checkCallbacks() {
 
   var seen = 0;
   check(packer.pack(5, (done, total) => ++seen < 3 && done <= total) == 2 && seen == 3, 'C++ calls a scoped Dart function during the call');
+  check(packer.pack(3, (done, total) => packer.pack(2, (inner, count) => true) == 2) == 3, 'A Dart function calls C++ again with a function of its own');
   packer.keep((done, total) => done == 7 && total == 7);
   check(packer.fire(7), 'C++ keeps a retained Dart function and calls it during a later call');
   packer.forget();

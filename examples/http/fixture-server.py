@@ -6,7 +6,9 @@ import sys
 
 class FixtureServer:
     def __init__(self) -> None:
-        self.routes = {"/hello": self.hello, "/delay": self.delay, "/chunks": self.chunks, "/cookies": self.cookies, "/empty": self.empty, "/echo": self.echo, "/missing": self.missing, "/disconnect": self.disconnect, "/stall": self.stall}
+        self.routes = {"/hello": self.hello, "/delay": self.delay, "/chunks": self.chunks, "/cookies": self.cookies, "/empty": self.empty, "/echo": self.echo, "/missing": self.missing, "/disconnect": self.disconnect, "/stall": self.stall, "/hold": self.hold, "/held": self.held, "/release": self.release}
+        self.arrival = asyncio.Event()
+        self.permission = asyncio.Event()
 
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
@@ -69,6 +71,21 @@ class FixtureServer:
 
     async def stall(self, writer: asyncio.StreamWriter, method: str, body: bytes | None) -> None:
         await asyncio.sleep(60)
+
+    # A held request replies only after another request releases it, so a check cancels it while it is certainly in flight.
+    async def hold(self, writer: asyncio.StreamWriter, method: str, body: bytes | None) -> None:
+        self.arrival.set()
+        await self.permission.wait()
+        await self.respond(writer, 200, [], b"held")
+
+    # Replies once the held request reached the server.
+    async def held(self, writer: asyncio.StreamWriter, method: str, body: bytes | None) -> None:
+        await self.arrival.wait()
+        await self.respond(writer, 200, [], b"arrived")
+
+    async def release(self, writer: asyncio.StreamWriter, method: str, body: bytes | None) -> None:
+        self.permission.set()
+        await self.respond(writer, 200, [], b"released")
 
     async def serve(self) -> None:
         server = await asyncio.start_server(self.handle, "127.0.0.1", 0)

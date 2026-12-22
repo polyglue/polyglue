@@ -5,6 +5,12 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.take
@@ -406,6 +412,10 @@ internal object ShelterChecks {
             val first = shelter.walks(1_000).take(2).toList()
             check(first.map { it.name } == listOf("walk 0", "walk 1"))
 
+            val once = shelter.walks(2)
+            check(once.toList().size == 2)
+            check((runCatching { once.toList() }.exceptionOrNull() as? PolyGlueRuntimeError)?.status == PolyGlueStatus.StaleHandle) { "A flow is collected once" }
+
             val failure = runCatching { shelter.refusals().toList() }.exceptionOrNull() as? PolyGlueRuntimeError
             check(failure?.status == PolyGlueStatus.ProviderFailed && failure.message == "The shelter refuses new walks" && failure.details?.phase == "provider")
         }
@@ -533,7 +543,26 @@ internal object ShelterChecks {
             check(runCatching { clinic.treat("rex", token) }.exceptionOrNull().let { it is PolyGlueRuntimeError && it.status == PolyGlueStatus.Cancelled })
         }
 
+        verifyEndedThread(clinic)
         verifyTokenRelease(clinic)
+    }
+
+    // The thread that started an async call ends before the call does, so its JNI environment is gone when the call completes.
+    private fun verifyEndedThread(clinic: Clinic) = runBlocking {
+        withTimeout(15_000) {
+            val source = CancellationSource()
+            val token = source.token()
+            val started = CompletableDeferred<Deferred<Result<String>>>()
+            val scope = CoroutineScope(Dispatchers.Default)
+            thread { started.complete(scope.async(start = CoroutineStart.UNDISPATCHED) { runCatching { clinic.treat("slow", token) } }) }.join()
+
+            val pending = started.await()
+            check(clinic.waiting() && !pending.isCompleted) { "A treatment outlives the thread that started it" }
+
+            source.cancel()
+            check((pending.await().exceptionOrNull() as? PolyGlueRuntimeError)?.status == PolyGlueStatus.Cancelled) { "A treatment ends after the thread that started it ended" }
+            clinic.drop()
+        }
     }
 
     // Releasing a source never cancels its tokens, a released token is stale, and the collector can free a dropped source and token.
