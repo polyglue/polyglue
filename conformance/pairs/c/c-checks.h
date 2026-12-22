@@ -57,6 +57,15 @@ static inline polyglue_status passed(const c_run* run, const char* name, const c
         return POLYGLUE_OK;                                                                                   \
     }
 
+/* Returns from a check at the first failure. */
+#define C_EXPECT(call)                                  \
+    do {                                                \
+        const polyglue_status expected_status = (call); \
+        if (expected_status != POLYGLUE_OK) {           \
+            return expected_status;                     \
+        }                                               \
+    } while (0)
+
 typedef polyglue_status (*c_check)(const c_run* run);
 
 /* Runs the checks in order and stops at the first failure. */

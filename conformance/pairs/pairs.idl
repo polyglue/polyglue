@@ -41,6 +41,8 @@ interface Roster +cpp {
     static findStamps(host: string): StampPartner;
     static joinModels(host: string, partner: ModelPartner): void;
     static findModels(host: string): ModelPartner;
+    static joinObjects(host: string, partner: ObjectPartner): void;
+    static findObjects(host: string): ObjectPartner;
     static passed(caseId: string, usage: string, consumer: string, provider: string): void;
     /// Adds the partners that C and C++ implement.
     static joinNative(): void;
@@ -182,4 +184,51 @@ interface ModelPartner {
     echoOutcome(value: Result<string, Level>): Result<string, Level>;
     echoDone(value: Result<void, string>): Result<void, string>;
     echoPages(value: Result<BuyerPage, string>): Result<BuyerPage, string>;
+}
+
+/// A counter with its own state.
+interface Counter {
+    label(): string;
+    /// Adds the amount and returns the new total.
+    add(amount: int32): int32;
+}
+
+/// A counter that also names its owner.
+interface NamedCounter : Counter {
+    owner(): string;
+}
+
+/// A function that answers for one step.
+callback Step(value: int32): int32;
+
+/// The partner of a host for interface references and callbacks.
+interface ObjectPartner {
+    /// Creates a counter that this host implements.
+    createCounter(label: string, start: int32): Counter;
+    createNamed(label: string, owner: string): NamedCounter;
+    /// Returns the counter it receives, which is still the same object.
+    echoCounter(counter: Counter): Counter;
+    /// Returns the counter as its base interface.
+    echoNamed(counter: NamedCounter): Counter;
+    /// Adds the amount to the counter and returns its label and new total, such as "till:7".
+    useCounter(counter: Counter, amount: int32): string;
+    /// Adds the amount to the counter and returns its label, owner and new total, such as "till:Ana:7".
+    useNamed(counter: NamedCounter, amount: int32): string;
+
+    /// Calls the step with 1, 2 and 3 during this call and returns the sum of its answers.
+    callScoped(step: Step): int32;
+    /// Calls the step of the last callScoped again and reports whether that late call failed.
+    refusesLateStep(): bool;
+    /// Keeps the step after this call returns.
+    keep(@ownership("retained") step: Step): void;
+    /// Calls the kept step.
+    callKept(value: int32): int32;
+    /// Lets the kept step go.
+    forget(): void;
+    /// Calls the step once and reports whether a second call failed.
+    callOnce(@ownership("one-shot") step: Step, value: int32): bool;
+    /// Calls the step from a thread that this host starts and returns its answer.
+    callFromThread(step: Step, value: int32): int32;
+    /// Returns a function of this host that adds the amount to its argument.
+    createStep(amount: int32): Step;
 }

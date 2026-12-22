@@ -21,6 +21,10 @@ polyglue_status c_host_verify_stamps(polyglue_token partner, const char* provide
 polyglue_status c_host_model_partner(polyglue_token* partner);
 polyglue_status c_host_verify_models(polyglue_token partner, const char* provider, char* message, size_t size);
 
+/* The same two functions for interface references and callbacks. */
+polyglue_status c_host_object_partner(polyglue_token* partner);
+polyglue_status c_host_verify_objects(polyglue_token partner, const char* provider, char* message, size_t size);
+
 #ifdef __cplusplus
 }
 #endif

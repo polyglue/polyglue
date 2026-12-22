@@ -112,7 +112,7 @@ jobs:
         run: |
           uv run --locked python tools/conformance.py inventory --check
           # The scope grows with every host and category that runs. The first line of the report compares it with the whole inventory.
-          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --host c --host cpp --host java --host kotlin --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result build/results/*.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --host c --host cpp --host java --host kotlin --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks build/results/*.json
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "uv=uv --version" --tool "python=uv run --locked python --version"

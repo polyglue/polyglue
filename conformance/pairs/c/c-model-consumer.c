@@ -33,15 +33,6 @@
         return status == POLYGLUE_OK ? passed(run, id, "round-trip") : status;                        \
     }
 
-/* Returns from a check at the first failure. */
-#define C_EXPECT(call)                                  \
-    do {                                                \
-        const polyglue_status expected_status = (call); \
-        if (expected_status != POLYGLUE_OK) {           \
-            return expected_status;                     \
-        }                                               \
-    } while (0)
-
 C_MODEL_CHECK(counts, pairs_array_int32, polyglue_token, polyglue_value_clear)
 C_MODEL_CHECK(names, pairs_list_string, polyglue_token, polyglue_value_clear)
 C_MODEL_CHECK(rows, pairs_list_list_int32, pairs_list_list_int32_owned, pairs_list_list_int32_owned_clear)

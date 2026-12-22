@@ -51,6 +51,16 @@ class RosterBook {
         return storedModelPartners.at(host);
     }
 
+    void joinObjects(const std::string& host, std::shared_ptr<ObjectPartner> partner) {
+        const std::lock_guard lock(storedMutex);
+        storedObjectPartners[host] = std::move(partner);
+    }
+
+    std::shared_ptr<ObjectPartner> findObjects(const std::string& host) {
+        const std::lock_guard lock(storedMutex);
+        return storedObjectPartners.at(host);
+    }
+
     // A case passes once per pair, so a second report means that a consumer ran twice.
     void passed(const std::string& line) {
         const std::lock_guard lock(storedMutex);
@@ -72,6 +82,7 @@ class RosterBook {
     std::map<std::string, std::shared_ptr<Partner>> storedPartners;
     std::map<std::string, std::shared_ptr<StampPartner>> storedStampPartners;
     std::map<std::string, std::shared_ptr<ModelPartner>> storedModelPartners;
+    std::map<std::string, std::shared_ptr<ObjectPartner>> storedObjectPartners;
     std::set<std::string> storedLines;
 };
 
