@@ -4129,7 +4129,7 @@ Kotlin, Java and C# fail generation when two overloads would get the same parame
 
 ## 📝 Documentation and Deprecation
 
-`///` comments become each language's documentation: Doxygen, DocC, KDoc, Javadoc, dartdoc, JSDoc, Python docstrings and C# XML comments. `@deprecated` marks a declaration in every language.
+`///` comments become each language's documentation: Doxygen, DocC, KDoc, Javadoc, dartdoc, JSDoc, Python comments and C# XML comments. `@deprecated` marks a declaration in every language.
 
 📄 **IDL · Deprecate an Old Product Record**
 
@@ -4141,7 +4141,109 @@ record LegacyProduct {
 }
 ```
 
-It becomes `[[deprecated]]` in C++, `@available(*, deprecated)` in Swift, `@Deprecated` in Kotlin, Java and Dart, `[Obsolete]` in C#, a warning in Python and a `@deprecated` tag in C, Objective-C and TypeScript.
+Each language marks the generated declaration with its own deprecation. Code that still uses it gets the language's usual deprecation warning, and the generated code itself never triggers one.
+
+⚙️ **C · See the Deprecated Record**
+
+```c
+/// An old product kept for orders saved by earlier versions.
+/// @deprecated Use Product
+typedef struct shop_legacy_product {
+    polyglue_bytes_view title;
+} shop_legacy_product;
+```
+
+🟦 **C++ · See the Deprecated Record**
+
+```cpp
+/// An old product kept for orders saved by earlier versions.
+struct [[deprecated("Use Product")]] LegacyProduct {
+    ::std::string title;
+};
+```
+
+🍎 **Swift · See the Deprecated Record**
+
+```swift
+/// An old product kept for orders saved by earlier versions.
+@available(*, deprecated, message: "Use Product")
+public struct LegacyProduct: Swift.Sendable {
+    public let title: Swift.String
+}
+```
+
+🅾️ **Objective-C · See the Deprecated Record**
+
+```objc
+/// An old product kept for orders saved by earlier versions.
+/// @deprecated Use Product
+NS_SWIFT_NAME(LegacyProduct)
+@interface ShopLegacyProduct : NSObject
+```
+
+🤖 **Kotlin · See the Deprecated Record**
+
+```kotlin
+/**
+ * An old product kept for orders saved by earlier versions.
+ */
+@Deprecated("Use Product")
+public data class LegacyProduct(
+    val `title`: kotlin.String,
+)
+```
+
+☕ **Java · See the Deprecated Record**
+
+```java
+/**
+ * An old product kept for orders saved by earlier versions.
+ * @deprecated Use Product
+ */
+@java.lang.Deprecated
+public final class LegacyProduct {
+```
+
+🎯 **Dart · See the Deprecated Record**
+
+```dart
+/// An old product kept for orders saved by earlier versions.
+@Deprecated('Use Product')
+final class LegacyProduct {
+```
+
+🟨 **TypeScript · See the Deprecated Record**
+
+```ts
+/**
+ * An old product kept for orders saved by earlier versions.
+ * @deprecated Use Product
+ */
+export class LegacyProduct {
+    constructor(title: string);
+```
+
+🐍 **Python · See the Deprecated Record**
+
+```python
+# An old product kept for orders saved by earlier versions.
+@polyglue_deprecation.deprecated("Use Product")
+@dataclasses.dataclass(frozen=True, slots=True)
+class LegacyProduct:
+    title: str
+```
+
+Python records the message in `__deprecated__`, as PEP 702 does, and creating a `LegacyProduct` raises a `DeprecationWarning`.
+
+🟪 **C# · See the Deprecated Record**
+
+```csharp
+/// <summary>
+/// An old product kept for orders saved by earlier versions.
+/// </summary>
+[global::System.Obsolete("Use Product")]
+public sealed record LegacyProduct
+```
 
 ## 📦 Files, Modules and Imports
 
@@ -4152,13 +4254,205 @@ A module's `module.yaml` lists its IDL files. Another module imports its types b
 ```idl
 import shop.Product;
 
-interface Reviews +cpp {
-    static create(): Reviews;
+/// Stars that shoppers give to products.
+interface ProductReviews +cpp {
+    static create(): ProductReviews;
     rate(product: Product): int32;
 }
 ```
 
-Each language refers to the imported types through the other module's own namespace, package or Swift module. [Configuration](configuration.md) describes the `dependencies` block.
+📄 **YAML · Declare the Reviews Module**
+
+```yaml
+module:
+  name: reviews
+sources: [reviews.idl]
+dependencies:
+  shop:
+    path: ../shop/module.yaml
+targets:
+  c: {}
+  cpp:
+    namespace: reviews
+  swift:
+    module: Reviews
+  objc: {}
+  kotlin:
+    package: com.example.reviews
+    model_source: kotlin
+  java:
+    package: com.example.reviews.java
+  dart:
+    package: reviews
+  wasm: {}
+  python:
+    package: reviews
+  csharp:
+    namespace: Example.Reviews
+```
+
+The imported module needs `include_prefix` on `c`, `cpp`, `objc`, `kotlin`, `java`, `dart` and `wasm`, so the importing module can include its headers, and generation fails with `NATIVE_IMPORT` without it. For JavaScript, `targets.wasm.module` in the `shop` module names the specifier `reviews` imports it by, such as `../shop/shop.mjs`. [Configuration](configuration.md) describes the `dependencies` block and these keys.
+
+📄 **YAML · Let Other Modules Import the Shop**
+
+```yaml
+targets:
+  c: {include_prefix: shop}
+  cpp: {include_prefix: shop, namespace: shop}
+  objc: {include_prefix: shop}
+  kotlin: {include_prefix: shop, package: com.example.shop, model_source: kotlin}
+  java: {include_prefix: shop, package: com.example.shop.java}
+  dart: {include_prefix: shop, package: shop}
+  wasm: {include_prefix: shop, module: ../shop/shop.mjs}
+```
+
+Each language refers to the imported types through the other module's own namespace, package or Swift module.
+
+🟦 **C++ · Implement the Reviews**
+
+```cpp
+#include "reviews.hpp"
+
+#include <memory>
+
+namespace app {
+
+class CppProductReviews final : public reviews::ProductReviews {
+   public:
+    int32_t rate(shop::Product product) override {
+        return product.priceCents < 1000 ? 5 : 4;
+    }
+};
+
+}  // namespace app
+
+std::shared_ptr<reviews::ProductReviews> reviews::ProductReviews::create() {
+    return std::make_shared<app::CppProductReviews>();
+}
+```
+
+⚙️ **C · Rate a Product of the Shop**
+
+```c
+#include <shop/shop.h>
+
+#include "reviews.h"
+
+static int32_t rate_coffee(void) {
+    polyglue_token reviews = POLYGLUE_TOKEN_INIT;
+    polyglue_error_details* details = NULL;
+
+    if (reviews_product_reviews_create(&reviews, &details) != POLYGLUE_OK) {
+        polyglue_error_details_destroy(details);
+        return -1;
+    }
+
+    const shop_product coffee = {{(const uint8_t*)"Coffee", 6}, 1299, SHOP_CATEGORY_GROCERY, SHOP_TAGS_ON_SALE, {0, {NULL, 0}}};
+    int32_t stars = 0;
+    const polyglue_status status = reviews_product_reviews_rate(reviews, coffee, &stars, &details);
+    polyglue_error_details_destroy(details);
+    polyglue_provider_release(reviews);
+    return status == POLYGLUE_OK ? stars : -1;
+}
+```
+
+🟦 **C++ · Rate a Product of the Shop**
+
+```cpp
+#include <shop/shop.hpp>
+
+#include "reviews.hpp"
+
+auto reviews = reviews::ProductReviews::create();
+const auto stars = reviews->rate({"Coffee", 1299, shop::Category::Grocery, shop::Tags::OnSale, std::nullopt});
+```
+
+🍎 **Swift · Rate a Product of the Shop**
+
+```swift
+import Reviews
+import Shop
+
+let reviews = try ProductReviews.create()
+let stars = try reviews.rate(product: Product(name: "Coffee", priceCents: 1299, category: .grocery, tags: .onSale))
+```
+
+🅾️ **Objective-C · Rate a Product of the Shop**
+
+```objc
+#import "Reviews.h"
+
+NSError *error = nil;
+ReviewsProductReviews *reviews = [ReviewsProductReviews createWithError:&error];
+ShopProduct *coffee = [[ShopProduct alloc] initWithName:@"Coffee" priceCents:1299 category:ShopCategoryGrocery tags:ShopTagsOnSale note:nil];
+int32_t stars = 0;
+[reviews rate:coffee result:&stars error:&error];
+```
+
+🤖 **Kotlin · Rate a Product of the Shop**
+
+```kotlin
+import com.example.reviews.ProductReviews
+import com.example.shop.Category
+import com.example.shop.Product
+import com.example.shop.Tags
+
+val reviews = ProductReviews.create()
+val stars = reviews.rate(Product("Coffee", 1299, Category.GROCERY, Tags.ON_SALE))
+```
+
+☕ **Java · Rate a Product of the Shop**
+
+```java
+import com.example.reviews.java.ProductReviews;
+import com.example.shop.java.Category;
+import com.example.shop.java.Product;
+import com.example.shop.java.Tags;
+
+ProductReviews reviews = ProductReviews.create();
+int stars = reviews.rate(new Product("Coffee", 1299, Category.GROCERY, Tags.ON_SALE, null));
+```
+
+🎯 **Dart · Rate a Product of the Shop**
+
+```dart
+import 'package:reviews/reviews.dart';
+import 'package:shop/shop.dart';
+
+final reviews = ProductReviews.create();
+final stars = reviews.rate(Product('Coffee', 1299, Category.Grocery, Tags.OnSale));
+```
+
+🟨 **TypeScript · Rate a Product of the Shop**
+
+```ts
+import { PolyGlue, ProductReviews } from "./reviews/reviews.mjs";
+import { Category, Product, Tags } from "./shop/shop.mjs";
+
+await PolyGlue.load();
+const reviews = ProductReviews.create();
+const stars = reviews.rate(new Product("Coffee", 1299, Category.Grocery, Tags.OnSale));
+```
+
+🐍 **Python · Rate a Product of the Shop**
+
+```python
+from reviews.api import ProductReviews
+from shop.api import Category, Product, Tags
+
+reviews = ProductReviews.create()
+stars = reviews.rate(Product("Coffee", 1299, Category.GROCERY, Tags.ON_SALE, None))
+```
+
+🟪 **C# · Rate a Product of the Shop**
+
+```csharp
+using Example.Reviews;
+using Example.Shop;
+
+var reviews = ProductReviews.Create();
+var stars = reviews.Rate(new Product("Coffee", 1299, Category.Grocery, Tags.OnSale, null));
+```
 
 ### 🔒 Private Declarations
 

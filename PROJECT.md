@@ -1341,7 +1341,8 @@ targets:
 | `targets.flutter.package` | Dart package name plus `_flutter` | Planned |
 | `targets.python.package` | Module name in snake_case | Accepted |
 | `targets.csharp.namespace` | Module name in PascalCase | Accepted. `targets.csharp.assembly` is planned |
-| `targets.javascript.module`, `targets.typescript.module`, `targets.wasm.module` | Module name in kebab-case | Planned |
+| `targets.wasm.module` | Module name in kebab-case | Accepted. The ESM specifier that importing modules write |
+| `targets.javascript.module`, `targets.typescript.module` | Module name in kebab-case | Planned |
 | `targets.typescript.implementation_source` | `javascript` when `javascript` is also declared | Planned |
 | `naming.*`, `targets.<id>.naming.*` | Section 7.2 | Accepted for C++, Swift, Objective-C, Kotlin, Dart and JS/TS, with module-level naming that each target overrides one property at a time. C names follow only `@c.name` and the C ABI rules |
 | `formatting.*`, `targets.<id>.formatting.*` | Section 7.6 | `indent`, `indent_style`, `line_endings` and `final_newline` are accepted. Line length, brace style and the other overrides are planned |
