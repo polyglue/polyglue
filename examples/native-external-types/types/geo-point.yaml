@@ -15,3 +15,17 @@ targets:
       includes: [app/maps/geo-point-adapter.hpp]
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  kotlin:
+    type: app.maps.GeoPoint
+    imports: [app.maps.GeoPoint, app.maps.GeoPointAdapter]
+    adapter:
+      type: app.maps.GeoPointAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  java:
+    type: app.maps.GeoPoint
+    imports: [app.maps.GeoPoint, app.maps.GeoPointAdapter]
+    adapter:
+      type: app.maps.GeoPointAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

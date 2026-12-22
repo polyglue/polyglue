@@ -452,7 +452,8 @@ def lower_module(analysis: SourceAnalysis, source_span: SourceSpan, target: str,
         collect_notes(analysis, entries, types, records, enums, lowered_interfaces, lowered_constants),
         prefix,
         tuple((declaration.name, types[identity].instance, declaration.public) for identity, declaration, _ in specializations),
-        cpp_adapters(analysis, module),
+        external_adapters(analysis, module, "cpp"),
+        external_adapters(analysis, module, target),
     )
     declared.declare(plan, {identity: declaration.span for identity, (declaration, _) in entries.items()}, source_span)
     return plan
@@ -1219,9 +1220,9 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
 
 
 # The external types a module names whose C++ mapping converts through an adapter.
-def cpp_adapters(analysis: SourceAnalysis, module: tuple[str, ...]) -> dict[tuple[str, ...], ExternalTarget]:
+def external_adapters(analysis: SourceAnalysis, module: tuple[str, ...], language: str) -> dict[tuple[str, ...], ExternalTarget]:
     used = sorted({identity for user, identity, _ in analysis.external_uses if user == module})
-    mappings = {identity: analysis.external_types[identity].targets.get("cpp") for identity in used}
+    mappings = {identity: analysis.external_types[identity].targets.get(language) for identity in used}
     return {identity: mapping for identity, mapping in mappings.items() if mapping is not None and mapping.adapter is not None}
 
 

@@ -43,7 +43,7 @@ from polyglue.wasm_profile import WasmProfile
 # The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
 # The positions where a target converts an external type through the adapter its descriptor names.
-ADAPTER_POSITIONS = {"cpp": frozenset({"operation", "field", "nested"})}
+ADAPTER_POSITIONS = {"cpp": frozenset({"operation", "field", "nested"}), "kotlin": frozenset({"operation", "field", "nested"}), "java": frozenset({"operation", "field", "nested"})}
 POSITION_NAMES = {"operation": "as an operation argument or result", "field": "in a record field or variant case", "callback": "in a callback", "constant": "as a constant", "nested": "inside a container", "generic": "as a type argument of a generic record"}
 # The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
 BINARY_FILES = {
@@ -152,7 +152,7 @@ class Compiler:
                     limit = "converts an external type in operation arguments and results, records, variants and the containers they hold, but not in callbacks, constants or generic records" if language in ADAPTER_POSITIONS else "is not generated yet"
                     raise SemanticError("NATIVE_UNSUPPORTED", f"Module {'.'.join(module)} uses external type {'.'.join(identity)} {POSITION_NAMES[position]}. A {language} adapter {limit}, so set targets.{language}.expose_representation in {external.descriptor} to use its representation on {language}.", span)
 
-    # A held value converts into one C value that outlives the adapter's result, so a C++ adapter inside a record, a variant or a container returns a representation that owns no storage the C value could borrow. Lists of numbers or text, set keys, streams and weak references hold their elements in forms an adapter cannot convert.
+    # A held value converts into one C value that outlives the adapter's result, so a C++ adapter inside a record, a variant or a container returns a representation that owns no storage the C value could borrow. Lists of numbers or text, set keys, streams and weak references hold their elements in forms no adapter converts, on C++ or on the target.
     @staticmethod
     def check_adapted_types(analysis: SourceAnalysis, plan: NativePlan, manifest: SourceManifest) -> None:
         fields = [field.type for record in plan.records for field in record.fields]
@@ -162,7 +162,7 @@ class Compiler:
 
         for native_type, held in walked:
             elements = (native_type.array_element, native_type.list_element, native_type.set_key, native_type.stream_element, native_type.weak_target)
-            unconverted = next((element for element in elements if element is not None and element.external in plan.cpp_adapters), None)
+            unconverted = next((element for element in elements if element is not None and (element.external in plan.cpp_adapters or element.external in plan.adapters)), None)
             stored = held and native_type.external in plan.cpp_adapters and native_type.owned_name
             external = unconverted.external if unconverted is not None else native_type.external
 
@@ -171,7 +171,7 @@ class Compiler:
 
             span = next(span for (module, identity, _), span in sorted(analysis.external_uses.items()) if module == manifest.name and identity == external)
             reason = "an element of a list of numbers or text, a set key, a stream element or a weak reference target" if unconverted is not None else "held by a record, a variant or a container while its representation owns storage such as text, lists or references"
-            raise SemanticError("NATIVE_UNSUPPORTED", f"External type {'.'.join(external)} is {reason}. A cpp adapter converts it there only when its representation holds numbers, enums and records of them, inside optionals, lists of records, results and map values.", span)
+            raise SemanticError("NATIVE_UNSUPPORTED", f"External type {'.'.join(external)} is {reason}. An adapter converts it there only when its representation holds numbers, enums and records of them, inside optionals, lists of records, results and map values.", span)
 
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         span = self.config_span()

@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from dataclasses import replace
 
 from jinja2 import Environment
 
@@ -36,6 +37,8 @@ class KotlinProfile:
         plan = InstanceNaming.plan(plan, self.instance_names())
         # The Java profile of the same module when Java owns its records, enums, flags and variants, so the Kotlin bindings use those classes and their codecs (section 9.5).
         self.models = models
+        # The external types whose Kotlin mapping names a host type and adapter, which the public API uses in place of the representation.
+        self.adapters = plan.adapters
         self.package = package if package is not None else plan.namespace.replace("::", ".")
         self.package_declaration = ".".join(f"`{part}`" for part in self.package.split("."))
         # Kotlin code names this package with each part quoted, also when the profile names a Java package.
@@ -379,6 +382,9 @@ class KotlinProfile:
         names.add(name)
 
     def type(self, native_type: NativeType) -> str:
+        if native_type.external in self.adapters:
+            return self.adapters[native_type.external].type
+
         if native_type.optional_payload is not None:
             return f"{self.type(native_type.optional_payload)}?"
 
@@ -441,6 +447,10 @@ class KotlinProfile:
         return SCALAR_TYPES[native_type.c_name]
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
+        # An external type crosses as its representation, and its adapter makes the host value from what was read.
+        if native_type.external in self.adapters:
+            return self.adapt(native_type, self.decode(replace(native_type, external=()), words, offset, references, exchange), to_representation=False)
+
         handles = f", {exchange}" if self.exchanges(native_type) else ""
 
         # An optional callback reads its payload with the lifetime of its parameter, so a retained one is retained instead of leased.
@@ -519,6 +529,13 @@ class KotlinProfile:
 
         return f"{words}[{offset}].to{self.type(native_type).removeprefix('kotlin.')}()"
 
+    # One direction of the user adapter of an external type, which turns any exception it throws into a conversion failure.
+    def adapt(self, native_type: NativeType, value: str, *, to_representation: bool) -> str:
+        adapter = self.adapters[native_type.external].adapter
+        assert adapter is not None
+        function = adapter.to_representation if to_representation else adapter.from_representation
+        return f"polyglue.support.ExternalConversion.run {{ {adapter.type}.{function}({value}) }}"
+
     # A value that holds interface references or shared bytes takes the call's exchange, which decides whether they are lent, adopted, retained or transferred.
     @staticmethod
     def exchanges(native_type: NativeType) -> bool:
@@ -585,6 +602,10 @@ class KotlinProfile:
         return f"{value}.transfer().copyInto({words}, {offset})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
+        # An external type crosses as its representation, which its adapter makes from the host value.
+        if native_type.external in self.adapters:
+            return self.encode(replace(native_type, external=()), self.adapt(native_type, value, to_representation=True), words, offset, references, failure, exchange)
+
         handles = f", {exchange}" if self.exchanges(native_type) else ""
 
         if native_type.optional_payload is not None or native_type.result_arguments:

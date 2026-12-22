@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from dataclasses import replace
 
 from jinja2 import Environment
 
@@ -154,6 +155,9 @@ class JavaProfile(KotlinProfile):
         return files
 
     def type(self, native_type: NativeType) -> str:
+        if native_type.external in self.adapters:
+            return self.adapters[native_type.external].type
+
         if native_type.optional_payload is not None:
             return self.boxed(native_type.optional_payload)
 
@@ -347,6 +351,10 @@ class JavaProfile(KotlinProfile):
         return native_type.optional_payload is None and native_type.c_name not in SCALAR_TYPES.keys() - {"uint64_t"} and not native_type.boolean
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
+        # An external type crosses as its representation, and its adapter makes the host value from what was read.
+        if native_type.external in self.adapters:
+            return self.adapt(native_type, self.decode(replace(native_type, external=()), words, offset, references, exchange), to_representation=False)
+
         handles = f", {exchange}" if self.exchanges(native_type) else ""
         word = f"{words}[{offset}]"
 
@@ -436,6 +444,10 @@ class JavaProfile(KotlinProfile):
         return self.encode(native_type, value, words, offset, references, failure)
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, failure: str, exchange: str = "polyglueExchange") -> str:
+        # An external type crosses as its representation, which its adapter makes from the host value.
+        if native_type.external in self.adapters:
+            return self.encode(replace(native_type, external=()), self.adapt(native_type, value, to_representation=True), words, offset, references, failure, exchange)
+
         handles = f", {exchange}" if self.exchanges(native_type) else ""
         word = f"{words}[{offset}]"
 
@@ -504,6 +516,13 @@ class JavaProfile(KotlinProfile):
             return f"{word} = polyglue.support.Values.encodeUnsigned({value}, {UNSIGNED_MAXIMUMS[native_type.c_name]});"
 
         return f"{word} = {value};"
+
+    # One direction of the user adapter of an external type, which turns any exception it throws into a conversion failure.
+    def adapt(self, native_type: NativeType, value: str, *, to_representation: bool) -> str:
+        adapter = self.adapters[native_type.external].adapter
+        assert adapter is not None
+        function = adapter.to_representation if to_representation else adapter.from_representation
+        return f"polyglue.support.ExternalConversion.run(() -> {adapter.type}.{function}({value}))"
 
     def parameters(self, operation_arguments: tuple) -> str:
         return ", ".join(f"{self.type(argument.type)} {argument.cpp_name}" for argument in operation_arguments)

@@ -1,6 +1,7 @@
 #ifndef APP_MAPS_MEMORY_LOCATION_SERVICE_HPP
 #define APP_MAPS_MEMORY_LOCATION_SERVICE_HPP
 
+#include <memory>
 #include <optional>
 #include <polyglue/async-completion.hpp>
 #include <string>
@@ -43,6 +44,12 @@ class MemoryLocationService final : public geo::LocationService::Provider {
         }
 
         return std::nullopt;
+    }
+
+    // Hands the point to the tracker and keeps the point the tracker returns.
+    GeoPoint follow(std::shared_ptr<geo::Tracker> tracker, GeoPoint point) override {
+        storedPoint = tracker->report(point);
+        return storedPoint;
     }
 
    private:

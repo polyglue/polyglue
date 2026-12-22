@@ -26,7 +26,7 @@ Every job uploads an evidence record with `tools/ci-evidence.py`. It names the c
 | `swift.yml` | macOS | Host, Simulator | Every Swift example, strict concurrency checks, the fault sweep, and the audio, registry and player checks on an iOS simulator. |
 | `objective-c.yml` | macOS | Host, Simulator | Every Objective-C example, its Swift import names, the fault sweep and checks on an iOS simulator. |
 | `apple.yml` | macOS | Simulator or Build-only | The C, C++, Objective-C and Swift checks for iPadOS, tvOS, watchOS, visionOS and Mac Catalyst. A platform without a simulator runtime on the host reports build-only. |
-| `kotlin.yml` | Linux, Windows, Android | Host, Emulator | Kotlin on the desktop JVM with CheckJNI, and Kotlin on an Android emulator with CheckJNI. |
+| `kotlin.yml` | Linux, Windows, Android | Host, Emulator | Kotlin on the desktop JVM with CheckJNI, including the Kotlin and Java external type adapters, and Kotlin on an Android emulator with CheckJNI. |
 | `java.yml` | Linux, Windows | Host | Java on the desktop JVM with CheckJNI, the signature inventory and the fault sweep. |
 | `dart.yml` | Linux, macOS, Windows | Host | Every Dart Native example, each under a time limit that prints the native stacks of a hung check. |
 | `flutter.yml` | Android, iOS, macOS, Linux, Windows, Web | Emulator, Simulator, Host, Browser | The Flutter audio and login apps on Android, iOS and macOS, the login app on Linux and Windows, and the journal app in a browser. |

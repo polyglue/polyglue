@@ -39,6 +39,8 @@ class NativePlan:
     specializations: tuple[tuple[str, str, bool], ...] = ()
     # The external types whose C++ mapping names a host type and adapter, which every C++ signature uses in place of the representation.
     cpp_adapters: Mapping[tuple[str, ...], ExternalTarget] = field(default_factory=dict)
+    # The adapters of the target this plan generates, which its own language calls at the boundary.
+    adapters: Mapping[tuple[str, ...], ExternalTarget] = field(default_factory=dict)
 
     # The headers of every host type the C++ signatures name, in a stable order.
     @property

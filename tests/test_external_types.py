@@ -353,7 +353,7 @@ def test_a_cpp_adapter_inside_a_value_needs_a_representation_it_can_hold(tmp_pat
     assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.source_name.endswith("geo.idl")
 
 
-def test_every_target_follows_the_cpp_adapter_and_a_managed_adapter_is_not_generated(tmp_path):
+def test_every_target_follows_the_cpp_adapter_and_a_swift_adapter_is_not_generated(tmp_path):
     exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
     config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
     (tmp_path / "field/geo.idl").write_text(IDL + "\ncallback Located(point: GeoPoint): void;\n", encoding="utf-8")
@@ -361,10 +361,59 @@ def test_every_target_follows_the_cpp_adapter_and_a_managed_adapter_is_not_gener
     with pytest.raises(SemanticError, match="A cpp adapter converts an external type in operation arguments and results"):
         Compiler.from_file(config).generate("kotlin", tmp_path / "out")
 
-    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": DESCRIPTOR})
+    swift = DESCRIPTOR + "  swift:\n    type: GeoPoint\n    imports: [MapKit]\n    adapter: {type: GeoPointAdapter, to_representation: toRepresentation, from_representation: fromRepresentation}\n"
+    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": swift}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  swift: {}\n")
     (tmp_path / "managed/geo.idl").write_text(IDL + ADAPTED_USE, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A kotlin adapter is not generated yet") as raised:
+    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A swift adapter is not generated yet") as raised:
+        Compiler.from_file(config).generate("swift", tmp_path / "out")
+
+    assert raised.value.code == "NATIVE_UNSUPPORTED"
+
+
+JVM_USE = "\nrecord Visit {\n    point: GeoPoint;\n}\n\ninterface Trails {\n    trail(points: list<GeoPoint>): optional<GeoPoint>;\n    visit(visit: Visit): GeoPoint;\n}\n"
+
+
+def test_kotlin_converts_external_types_through_its_adapter_in_operations_fields_and_containers(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("kotlin", output)
+    package = output / "kotlin/geo"
+    trails = (package / "Trails.kt").read_text(encoding="utf-8")
+    visit = (package / "Visit.kt").read_text(encoding="utf-8")
+    optionals = (package / "polyglue-optionals.kt").read_text(encoding="utf-8")
+
+    assert "fun `trail`(`points`: kotlin.collections.List<com.app.maps.GeoPoint>): com.app.maps.GeoPoint?" in trails
+    assert "val `point`: com.app.maps.GeoPoint," in visit
+    assert "polyglue.support.ExternalConversion.run { com.app.maps.GeoPointAdapter.fromRepresentation(polyglueReadGeoPointValue(words, offset + 0)) }" in visit
+    assert "polyglueWriteGeoPointValue(polyglue.support.ExternalConversion.run { com.app.maps.GeoPointAdapter.toRepresentation(value) }, words, offset + 1)" in optionals
+    assert (output / "support/jvm/polyglue/support/ExternalConversion.java").is_file()
+
+
+def test_java_converts_external_types_through_its_adapter_in_operations_fields_and_containers(tmp_path):
+    java = DESCRIPTOR + KOTLIN_TARGET.replace("kotlin:", "java:")
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": java}, targets="targets:\n  cpp: {}\n  java: {}\n")
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("java", output)
+    package = output / "java/geo"
+    trails = (package / "Trails.java").read_text(encoding="utf-8")
+    codecs = (package / "PolyGlueCodecs.java").read_text(encoding="utf-8")
+
+    assert "com.app.maps.GeoPoint trail(java.util.List<com.app.maps.GeoPoint> points);" in trails
+    assert "polyglue.support.ExternalConversion.run(() -> com.app.maps.GeoPointAdapter.fromRepresentation(PolyGlueCodecs.readGeoPointValue(words, offset + 0)))" in codecs
+    assert "PolyGlueCodecs.writeGeoPointValue(polyglue.support.ExternalConversion.run(() -> com.app.maps.GeoPointAdapter.toRepresentation(value.point())), words, offset + 0);" in codecs
+
+
+def test_a_kotlin_adapter_cannot_convert_the_elements_of_a_list_of_numbers(tmp_path):
+    celsius = CELSIUS.replace(CPP_TARGET, "  cpp: {expose_representation: true}\n")
+    config = write_module(tmp_path / "geo", {"types/celsius.yaml": celsius})
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\ninterface Gauges {\n    read(): list<Celsius>;\n}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="External type geo.Celsius is an element of a list of numbers or text") as raised:
         Compiler.from_file(config).generate("kotlin", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"

@@ -16,6 +16,11 @@ variant Found {
     Nothing;
 }
 
+// Receives each point the location service follows. The JVM check implements it in Kotlin.
+interface Tracker {
+    report(point: GeoPoint): GeoPoint;
+}
+
 // Tracks where the user is. GeoPoint is an external type, described in types/geo-point.yaml.
 interface LocationService +cpp {
     static create(): LocationService;
@@ -25,4 +30,5 @@ interface LocationService +cpp {
     stop(name: string): Stop;
     visit(stop: Stop): Found;
     nearest(points: list<GeoPoint>): optional<GeoPoint>;
+    follow(tracker: Tracker, point: GeoPoint): GeoPoint;
 }

@@ -165,6 +165,8 @@ jobs:
             examples/jvm/gradle/wrapper/gradle-wrapper.properties
             examples/accounts/kotlin/*.gradle.kts
             examples/accounts/kotlin/gradle.lockfile
+            examples/native-external-types/jvm/*.gradle.kts
+            examples/native-external-types/jvm/gradle.lockfile
             .github/workflows/kotlin.yml
       - run: uv sync --locked
       - name: Execute Kotlin and C++ interop on the JVM with CheckJNI
@@ -203,6 +205,21 @@ jobs:
           cmake -S examples/accounts/kotlin -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_DOMAIN_KOTLIN_BUNDLE="$work/domain-kotlin" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DPOLYGLUE_REPOSITORY_KOTLIN_BUNDLE="$work/repository-kotlin" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
           examples/jvm/gradlew --no-daemon --project-dir examples/accounts/kotlin -PpolyglueDomainJavaBundle="$work/domain-java" -PpolyglueDomainKotlinBundle="$work/domain-kotlin" -PpolyglueRepositoryJavaBundle="$work/repository-java" -PpolyglueRepositoryKotlinBundle="$work/repository-kotlin" -PpolyglueLibraryPath="$work/native/lib" run | grep -F "Kotlin accounts passed"
+      - name: Execute external type adapters in Kotlin and Java with CheckJNI
+        run: |
+          root=$(pwd -W 2>/dev/null || pwd)
+          work="$root/build/external-types-jvm"
+          mkdir -p "$work"
+          # The geo module declares Java and Kotlin, so Kotlin uses the models of its Java bundle, and both convert the app's GeoPoint through the adapter its descriptor names.
+          for target in cpp kotlin java; do
+            uv run --locked polyglue generate --config examples/native-external-types/module.yaml --target "$target" --output "$work/$target"
+          done
+          cmake -S examples/native-external-types/jvm -B "$work/native" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_KOTLIN_BUNDLE="$work/kotlin" -DPOLYGLUE_JAVA_BUNDLE="$work/java" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          result=$(examples/jvm/gradlew --no-daemon --project-dir examples/native-external-types/jvm -PpolyglueGeoKotlinBundle="$work/kotlin" -PpolyglueGeoJavaBundle="$work/java" -PpolyglueLibraryPath="$work/native/lib" run)
+          printf '%s\n' "$result"
+          printf '%s\n' "$result" | grep -Fq 'Kotlin external types passed'
+          printf '%s\n' "$result" | grep -Fq 'Java external types passed'
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "cmake=cmake --version" --tool "java=java -version"

@@ -6,3 +6,5 @@ external_types:
 targets:
   c: {}
   cpp: {}
+  kotlin: {}
+  java: {}

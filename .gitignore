@@ -28,6 +28,9 @@ __pycache__/
 /examples/accounts/kotlin/.gradle/
 /examples/accounts/kotlin/.kotlin/
 /examples/accounts/kotlin/build/
+/examples/native-external-types/jvm/.gradle/
+/examples/native-external-types/jvm/.kotlin/
+/examples/native-external-types/jvm/build/
 /examples/java/.gradle/
 /examples/java/build/
 /examples/wasm/node_modules/
