@@ -212,3 +212,82 @@ def test_descriptors_are_data_and_reject_yaml_tags(tmp_path):
         analyze_source_config(config)
 
     assert raised.value.code in {"CONFIG_SYNTAX", "CONFIG_TYPE"}
+
+
+EXPOSED = 'schema_version: 1\nname: GeoPoint\nversion: "1.0.0"\nrepresentation: geo.GeoPointValue\nsemantics: value\nownership: value\ntargets:\n  cpp: {expose_representation: true}\n  kotlin: {expose_representation: true}\n'
+
+USES = """
+interface Locations +cpp {
+    static create(): Locations;
+    current(): GeoPoint;
+    history(): list<geo.GeoPoint>;
+    find(point: optional<GeoPoint>): Result<GeoPoint, string>;
+}
+
+record Visit {
+    point: GeoPoint;
+    box: Box<GeoPoint>;
+}
+"""
+
+
+def test_an_exposed_external_type_generates_as_its_representation_in_every_position(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": EXPOSED})
+    (tmp_path / "geo/geo.idl").write_text(IDL + USES, encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("cpp", output)
+    header = (output / "geo.hpp").read_text(encoding="utf-8")
+
+    assert "virtual GeoPointValue current() = 0;" in header
+    assert "::std::vector<GeoPointValue> history()" in header
+    assert "find(::std::optional<GeoPointValue> point)" in header
+    assert "GeoPointValue point;" in header and "Box<::geo::GeoPointValue> box;" in header
+
+
+def test_another_module_imports_an_external_type_with_an_alias_and_names_it_qualified(tmp_path):
+    write_module(tmp_path / "geo", {"types/geo-point.yaml": EXPOSED}, targets="targets:\n  cpp: {include_prefix: geo}\n  kotlin: {}\n")
+    app = tmp_path / "app"
+    app.mkdir()
+    (app / "app.idl").write_text("import geo.GeoPoint as Place;\n\nrecord GeoPoint {\n    label: string;\n}\n\nrecord Trip {\n    start: Place;\n    end: geo.GeoPoint;\n    note: GeoPoint;\n}\n", encoding="utf-8")
+    config = app / "module.yaml"
+    config.write_text("module: {name: app}\nsources: [app.idl]\ndependencies:\n  geo: {path: ../geo/module.yaml}\ntargets:\n  cpp: {}\n", encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("cpp", output)
+    header = (output / "app.hpp").read_text(encoding="utf-8")
+
+    assert "::geo::GeoPointValue start;" in header and "::geo::GeoPointValue end;" in header and "GeoPoint note;" in header
+
+
+def test_a_use_on_a_target_with_an_adapter_fails_at_the_idl_location_before_any_write(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord Visit {\n    point: GeoPoint;\n}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint, whose cpp adapter in types/geo-point.yaml is not generated yet") as raised:
+        Compiler.from_file(config).generate("cpp", tmp_path / "out")
+
+    assert raised.value.code == "NATIVE_UNSUPPORTED"
+    assert raised.value.span.source_name.endswith("geo.idl") and raised.value.span.line == 16
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize(("use", "code"), [("GeoPoint<int32>", "TYPE_ARITY"), ("array<GeoPoint>", "INVALID_ARRAY_ELEMENT"), ("Box<GeoPoint<int32>>", "TYPE_ARITY")])
+def test_an_external_type_is_checked_like_its_representation(tmp_path, use, code):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": EXPOSED})
+    (tmp_path / "geo/geo.idl").write_text(IDL + f"\nrecord Visit {{\n    point: {use};\n}}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError) as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == code
+
+
+def test_a_private_representation_is_rejected(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": EXPOSED})
+    (tmp_path / "geo/geo.idl").write_text(IDL.replace("record GeoPointValue", "private record GeoPointValue"), encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="must be a scalar or a public record") as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == "EXTERNAL_TYPE_REPRESENTATION"

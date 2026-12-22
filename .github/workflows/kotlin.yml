@@ -16,20 +16,9 @@ concurrency:
 
 jobs:
   android:
-    name: ${{ matrix.platform }}
+    name: Android
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: Android
-            api: 36
-            image: default
-          # The Google Play XR headset image, the stable Android XR system image for x86_64 Linux hosts.
-          - platform: Android XR
-            api: 34
-            image: google-xr
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -112,14 +101,13 @@ jobs:
       - name: Execute Kotlin and C++ interop with CheckJNI
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 36
           arch: x86_64
-          target: ${{ matrix.image }}
+          target: default
           disable-animations: true
           script: |
             adb shell getprop ro.product.cpu.abi
             adb shell getprop ro.build.version.sdk
-            adb shell getprop ro.product.model
             adb shell setprop debug.checkjni 1
             adb install examples/android/build/outputs/apk/debug/polyglue-calculator-debug.apk
             adb install examples/android/build/outputs/apk/androidTest/debug/polyglue-calculator-debug-androidTest.apk

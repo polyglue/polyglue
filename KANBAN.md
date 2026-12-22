@@ -2,10 +2,10 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (16 tasks) | DOING (2 tasks) | BLOCKED (0 tasks) | REVIEW (2 tasks) | TESTING (0 tasks) | DONE (210 tasks, 30 days) |
+| TODO (15 tasks) | DOING (1 task) | BLOCKED (1 task) | REVIEW (2 tasks) | TESTING (0 tasks) | DONE (211 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
+| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | — | — | — | — | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | — | — | — | — | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | — | — | — | — | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 |
@@ -13,13 +13,14 @@
 | **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | — | — | — | — | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | — | — | — | — | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 |
-| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 |
-| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 |
-| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 |
-| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 |
-| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-561 · Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE](#kb-561)**<br>🟠 high · `fix` · 5/10 |
+| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 |
+| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 |
+| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 |
+| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 |
+| — | — | — | — | — | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 |
+| — | — | — | — | — | **[KB-561 · Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE](#kb-561)**<br>🟠 high · `fix` · 5/10 |
 | — | — | — | — | — | **[KB-560 · Use the IDL parameter names in C and Swift signatures](#kb-560)**<br>🟠 high · `fix` · 5/10 |
 | — | — | — | — | — | **[KB-485 · Record Android emulator and iOS simulator smoke tests](#kb-485)**<br>🟡 medium · `test` · 4/10 |
 | — | — | — | — | — | **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 |
@@ -1147,11 +1148,12 @@ Map the built-in temporal types to native host types with exact ranges and overf
 ### KB-362
 
 - **Title:** Load external type descriptors
-- **Status:** doing
+- **Status:** done
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** Module YAML `external_types` loads schema 1 descriptors with the safe configuration loader, validates names, versions, semantics, ownership, representations and the mapping of every declared and generated target, and records each type with its descriptor hash in the manifest and the input fingerprint. `tests/test_external_types.py` covers every rule and `make test` passes at 100% coverage. The Python workflow on the commit is pending.
+- **Finished:** 2026-12-22
+- **Progress:** Module YAML `external_types` loads schema 1 descriptors with the safe configuration loader, validates every field and the mapping of every declared and generated target, and records each type with its descriptor hash in the manifest and the input fingerprint. Commit becf3b1d passed `make test` at 100% coverage, the Python workflow (run 50979596953) and the Docs workflow (run 50979597083).
 
 #### Description
 
@@ -2172,10 +2174,11 @@ IDL `CancellationToken` values were rejected (sections 5 and 13). This card cove
 ### KB-403
 
 - **Title:** Generate C and C++ adapters for external types
-- **Status:** todo
+- **Status:** doing
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
+- **Progress:** External types are public symbols of their module: the IDL names them, other modules import them, also with an alias, and every use is checked as its representation. A target whose descriptor exposes the representation generates it in place, and the generated C++ compiles. A use on a target with an adapter fails with `NATIVE_UNSUPPORTED` at the IDL location. The C++ host types and adapter calls are next.
 
 #### Description
 
@@ -4262,8 +4265,12 @@ flutter.yml covers Android, macOS and iOS (sections 2 and 18). Web depends on [K
 ### KB-484
 
 - **Title:** Build for Android XR
-- **Status:** doing
-- **Progress:** The Android job of kotlin.yml gains an Android XR entry that runs the same instrumentation with CheckJNI on the stable Google Play XR image `system-images;android-34;google-xr;x86_64`, the XR image the official SDK index publishes for Linux hosts. Its first CI run is pending.
+- **Status:** blocked
+- **Blocked from:** doing
+- **Blocked since:** 2026-12-22
+- **Blocker:** The stable Google Play XR image `system-images;android-34;google-xr;x86_64` needs a hardware GPU with Vulkan. On the hosted Linux runner the emulator stops at its `hasSufficientHwGpu` check with "FATAL: Could not detect GPU for Vulkan compatibility checks" and never boots (Kotlin run 50979596813, job Android XR, on becf3b1d). GitHub-hosted runners have no GPU, and paid or self-hosted runners are outside the CI policy.
+- **Unblock action:** Run the same Android XR matrix entry when a free hosted runner offers a Vulkan GPU or an emulator release boots the XR image with software rendering. The XR entry was taken out of kotlin.yml so the Android workflow stays green, and docs/test-matrix.md lists Android XR as not covered.
+- **Progress:** The Android instrumentation with CheckJNI was run on the XR image through a matrix entry of kotlin.yml, and the emulator could not boot without a GPU.
 - **Type:** ci
 - **Priority:** low
 - **Complexity:** 4

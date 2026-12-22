@@ -9,8 +9,6 @@ from polyglue.compiler_limits import LIMIT_KEYS, CompilerLimits
 from polyglue.config_document import ConfigDocument, ConfigValue
 from polyglue.config_yaml import config_error, read_config_yaml
 from polyglue.dart_implementations import DartImplementations
-from polyglue.declaration import Declaration
-from polyglue.declaration_kind import DeclarationKind
 from polyglue.external_adapter import ExternalAdapter
 from polyglue.external_formatter import ExternalFormatter
 from polyglue.external_target import ExternalTarget
@@ -25,7 +23,6 @@ from polyglue.naming_rule import NamingRule
 from polyglue.native_names import reserved_c_prefix, valid_clang_module, valid_cpp_namespace
 from polyglue.objc_swift_names import ObjcSwiftNames
 from polyglue.parser import valid_identifier
-from polyglue.record_body import RecordBody
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_frontend import analyze_sources
 from polyglue.source_manifest import SourceManifest
@@ -67,8 +64,6 @@ EXTERNAL_KEYS = frozenset({"schema_version", "name", "version", "representation"
 # A value type is carried by value, and a resource is an owned reference to an interface.
 EXTERNAL_OWNERSHIP = {"value": "value", "resource": "owned"}
 EXTERNAL_NAME = re.compile(r"[A-Z][A-Za-z0-9]*")
-EXTERNAL_SCALARS = frozenset({"bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64", "string", "bytes", "date", "timestamp", "duration", "uuid"})
-EXTERNAL_VALUE_KINDS = frozenset({DeclarationKind.RECORD, DeclarationKind.ENUM, DeclarationKind.FLAGS, DeclarationKind.VARIANT})
 # C, C++ and Objective-C name the headers a host type needs, and every other target names the imports.
 EXTERNAL_INCLUDE_TARGETS = frozenset({"c", "cpp", "objc"})
 HOST_TYPE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:(?:::|\.)[A-Za-z][A-Za-z0-9_]*)*")
@@ -156,10 +151,8 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
     for path in sorted(owners.values()):
         limits = limits.tighten(manifests[path].limits)
 
-    analysis = analyze_sources(modules, roots, limits)
-
-    for path in sorted(owners.values()):
-        check_external_types(manifests[path], analysis)
+    externals = {(*name, external.name): external for name, path in owners.items() for external in manifests[path].external_types}
+    analysis = analyze_sources(modules, roots, limits, externals)
     selected = tuple(sorted(owners)) if is_project else roots
     return analysis, owners_binary, selected
 
@@ -385,32 +378,6 @@ def host_references(document: ConfigDocument, value: ConfigValue, label: str) ->
         raise document.error("CONFIG_VALUE", f"{label} has a reference that is not a plain relative header or import: {invalid[0]}", label)
 
     return references
-
-
-# The canonical representation is a scalar or a declaration of the same module: a value type for value semantics and an interface for a resource.
-def check_external_types(manifest: SourceManifest, analysis: SourceAnalysis) -> None:
-    module = ".".join(manifest.name)
-
-    for external in manifest.external_types:
-        if (*manifest.name, external.name) in analysis.symbols:
-            raise external.document.error("EXTERNAL_TYPE_DUPLICATE", f"External type {external.name} has the name of a declaration of module {module}", "name")
-
-        prefix, _, local = external.representation.rpartition(".")
-        declaration = analysis.symbols.get((*manifest.name, local)) if prefix == module else None
-        scalar = external.representation in EXTERNAL_SCALARS
-
-        if external.semantics == "value" and (scalar or declaration is not None and declaration.kind in EXTERNAL_VALUE_KINDS and not generic(declaration)):
-            continue
-
-        if external.semantics == "resource" and declaration is not None and declaration.kind is DeclarationKind.INTERFACE:
-            continue
-
-        expected = "a scalar or a record, enum, flags or variant without type parameters" if external.semantics == "value" else "an interface"
-        raise external.document.error("EXTERNAL_TYPE_REPRESENTATION", f"The representation of external type {external.name} must be {expected} of module {module}, written as {module}.Name: {external.representation}", "representation")
-
-
-def generic(declaration: Declaration) -> bool:
-    return isinstance(declaration.body, RecordBody) and bool(declaration.body.parameters)
 
 
 # The generated Dart package imports the library that defines the implementation classes the IDL names, so it depends on the app package that holds the library. The path names the library file inside the lib folder of that package, relative to the module YAML.

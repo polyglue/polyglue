@@ -4,6 +4,7 @@ from polyglue.callable_signature import CallableSignature
 from polyglue.constant_body import ConstantBody
 from polyglue.declaration_kind import DeclarationKind
 from polyglue.enum_body import EnumBody
+from polyglue.external_body import ExternalBody
 from polyglue.interface_body import InterfaceBody
 from polyglue.record_body import RecordBody
 from polyglue.source_span import SourceSpan
@@ -18,7 +19,7 @@ class Declaration:
     kind: DeclarationKind
     public: bool
     metadata: SyntaxMetadata
-    body: RecordBody | EnumBody | VariantBody | InterfaceBody | CallableSignature | ConstantBody | SpecializationBody
+    body: RecordBody | EnumBody | VariantBody | InterfaceBody | CallableSignature | ConstantBody | SpecializationBody | ExternalBody
 
     @property
     def span(self) -> SourceSpan:

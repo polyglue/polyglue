@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import replace
 from hashlib import sha256
 from importlib.metadata import version
@@ -133,6 +134,17 @@ class Compiler:
         if named and library is None:
             raise SemanticError("IMPLEMENTATION_LIBRARY", f"{', '.join(named)} name a {'JavaScript' if target == 'wasm' else 'Dart'} implementation, so set targets.{target}.implementations to the library that defines it", span)
 
+    # A target carries an external type as its canonical representation, so it generates one only where the descriptor exposes the representation on it.
+    @staticmethod
+    def check_external_uses(analysis: SourceAnalysis, manifests: Mapping[tuple[str, ...], SourceManifest], manifest: SourceManifest, target: str) -> None:
+        reachable = {manifest.name}.union(*(scope.reachable for scope in analysis.scopes if scope.header.name == manifest.name))
+
+        for (module, identity), span in sorted(analysis.external_uses.items()):
+            external = next(item for item in manifests[identity[:-1]].external_types if item.name == identity[-1])
+
+            if module in reachable and external.targets[target].adapter is not None:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"Module {'.'.join(module)} uses external type {'.'.join(identity)}, whose {target} adapter in {external.descriptor} is not generated yet. Set targets.{target}.expose_representation in the descriptor to use its representation on {target}.", span)
+
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
         span = self.config_span()
 
@@ -145,6 +157,8 @@ class Compiler:
 
         if unmapped:
             raise unmapped[0].document.error("EXTERNAL_TYPE_TARGET", f"External type {unmapped[0].name} has no mapping for the target {target}. Add targets.{target} to {unmapped[0].descriptor}.", "targets")
+
+        self.check_external_uses(analysis, manifests, manifest, target)
 
         header = self.native_header(manifest, target)
 

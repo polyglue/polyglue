@@ -10,3 +10,4 @@ class DeclarationKind(StrEnum):
     CALLBACK = "callback_decl"
     CONSTANT = "const_decl"
     SPECIALIZATION = "specialization"
+    EXTERNAL = "external"

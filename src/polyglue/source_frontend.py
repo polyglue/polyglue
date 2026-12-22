@@ -4,6 +4,8 @@ from types import MappingProxyType
 from polyglue.annotation_validation import validate_annotations
 from polyglue.compiler_limits import DEFAULT_LIMITS, CompilerLimits
 from polyglue.dependency_graph import dependency_closure
+from polyglue.external_resolution import bind_external_types, resolve_external_types
+from polyglue.external_type import ExternalType
 from polyglue.generic_expansion import expand_generic_instances
 from polyglue.inheritance_validation import validate_interface_inheritance
 from polyglue.literal_validation import validate_declaration_literals
@@ -26,7 +28,7 @@ from polyglue.value_layout_validation import validate_value_layouts
 from polyglue.value_references import bind_value_references
 
 
-def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iterable[tuple[str, ...]], limits: CompilerLimits = DEFAULT_LIMITS) -> SourceAnalysis:
+def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iterable[tuple[str, ...]], limits: CompilerLimits = DEFAULT_LIMITS, externals: Mapping[tuple[str, ...], ExternalType] = MappingProxyType({})) -> SourceAnalysis:
     selected_roots = sorted(set(roots))
     if not selected_roots:
         raise ValueError("Select at least one source module")
@@ -53,7 +55,9 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
 
     units = load_source_units(sources, max_file_bytes=limits.max_text_input_bytes, max_total_bytes=limits.max_total_input_bytes, max_depth=limits.max_syntax_depth, chains=chains)
     symbols = index_symbols(units, max_declarations=limits.max_declarations, chains=chains)
-    scopes = tuple(SourceScope.from_graph(unit.header, symbols, selected_graph) for unit in units)
+    bound = bind_external_types(externals, symbols)
+    scopes = tuple(SourceScope.from_graph(unit.header, bound, selected_graph) for unit in units)
+    units, external_uses = resolve_external_types(units, scopes, frozenset(external.name for external in externals.values()))
     validate_annotations(units)
     static_interfaces = validate_interface_inheritance(units, scopes)
 
@@ -75,7 +79,7 @@ def analyze_sources(modules: Mapping[tuple[str, ...], SourceModule], roots: Iter
     references = bind_value_references(units, scopes)
     validate_reference_types(units, scopes, references, aliases)
     scalar_values, collection_values = evaluate_source_values(units, scopes, references, aliases)
-    return SourceAnalysis(units, symbols, scopes, references, scalar_values, collection_values, operations, instances)
+    return SourceAnalysis(units, symbols, scopes, references, scalar_values, collection_values, operations, instances, external_uses)
 
 
 # Limit diagnostics name the dependency path that brought a module into the invocation.

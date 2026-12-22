@@ -57,3 +57,4 @@ Some fixtures run in every language, so a difference between languages shows up 
 - No check needs a physical device. Apple and Android checks run on simulators and emulators.
 - A platform reported as build-only compiled but did not run. Its record says so.
 - The fuzz and live HTTP workflows run only when you start them.
+- Android XR does not run. Its emulator image needs a hardware GPU with Vulkan, and the hosted Linux runners have none, so the emulator stops before it boots.

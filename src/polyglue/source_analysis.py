@@ -22,3 +22,5 @@ class SourceAnalysis:
     collection_values: Mapping[SourceSpan, CollectionValue]
     operations: Mapping[tuple[str, ...], tuple[ResolvedOperation, ...]]
     instances: Mapping[str, GenericInstance]
+    # Where each module first names each external type it uses, keyed by the module and the external type.
+    external_uses: Mapping[tuple[tuple[str, ...], tuple[str, ...]], SourceSpan]
