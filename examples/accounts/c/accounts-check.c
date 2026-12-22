@@ -1,3 +1,4 @@
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -146,6 +147,19 @@ static void clear_users(polyglue_token context, polyglue_token repository) {
     finished(&outcome);
 }
 
+/* The work a thread the app creates does: it counts the users in the shared repository. */
+typedef struct Worker {
+    polyglue_token context;
+    polyglue_token repository;
+    int64_t counted;
+} Worker;
+
+static void *count_on_worker(void *argument) {
+    Worker *worker = argument;
+    worker->counted = count_users(worker->context, worker->repository);
+    return NULL;
+}
+
 /* Signs in and works through every repository operation from C, through the generated C header and the C++ implementation. */
 int main(void) {
     polyglue_token context = POLYGLUE_TOKEN_INIT;
@@ -218,6 +232,13 @@ int main(void) {
     CHECK(!user_exists(context, repository, 3));
     clear_users(context, repository);
     CHECK(count_users(context, repository) == 0);
+
+    /* A thread the app creates starts calls on the same objects, and its completions run there. */
+    Worker worker = {context, repository, -1};
+    pthread_t thread;
+    CHECK(pthread_create(&thread, NULL, count_on_worker, &worker) == 0);
+    CHECK(pthread_join(thread, NULL) == 0);
+    CHECK(worker.counted == 0);
 
     CHECK(polyglue_provider_release(repository) == POLYGLUE_OK);
     CHECK(polyglue_provider_release(auth) == POLYGLUE_OK);

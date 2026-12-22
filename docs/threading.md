@@ -1,0 +1,150 @@
+# 🧵 Threads and Isolates
+
+This page explains which thread runs your code when languages call each other, and how to call PolyGlue from threads and isolates your app creates. The code comes from the [accounts fixture](../examples/accounts), which CI runs in every language.
+
+## 🗺️ Contents
+
+- [📏 The Rules Every Language Shares](#-the-rules-every-language-shares)
+- [🧑‍🔧 Call From a Thread Your App Creates](#-call-from-a-thread-your-app-creates)
+- [🔁 Which Thread Runs Your Implementation](#-which-thread-runs-your-implementation)
+- [🛑 Cancel Work](#-cancel-work)
+- [🧹 When a Thread or Isolate Ends](#-when-a-thread-or-isolate-ends)
+
+## 📏 The Rules Every Language Shares
+
+- 🚫 **PolyGlue never starts a thread.** Your app, your C++ code or your libraries own every thread.
+- 📞 **A synchronous call runs on the thread that makes it.** The caller waits until the implementation returns.
+- ⏳ **An async call blocks no thread.** It returns a future, a task, a promise or a coroutine at once. The implementation completes it later, from any thread, and the result reaches the caller the way its language expects.
+- 🔀 **Any thread may call.** The objects you get from PolyGlue work from any thread, so one thread can create an object and another can call it. Dart is the exception: each isolate gets its own objects.
+- 🔒 **Your implementation guards its own data.** Other languages call it from their own threads, sometimes at the same time.
+- 📣 **A callback an async operation receives stays valid until the operation finishes.** The implementation may call it from any thread meanwhile.
+
+## 🧑‍🔧 Call From a Thread Your App Creates
+
+Each example counts the users of the shared repository from a thread or isolate the app creates. The IDL declares `static shared(): UserRepository;` and `async count(): int64;`.
+
+⚙️ **C · Count Users on a POSIX Thread**
+
+```c
+static void *count_on_worker(void *argument) {
+    Worker *worker = argument;
+    worker->counted = count_users(worker->context, worker->repository);
+    return NULL;
+}
+
+Worker worker = {context, repository, -1};
+pthread_t thread;
+pthread_create(&thread, NULL, count_on_worker, &worker);
+pthread_join(thread, NULL);
+```
+
+`count_users` starts the call with `repository_user_repository_count_start_completion`. The completion function runs on the thread that completes the operation.
+
+🟦 **C++ · Count Users on a Worker Thread**
+
+```cpp
+int64_t counted = -1;
+std::thread worker([&repository, &counted] { counted = repository->count().get(); });
+worker.join();
+```
+
+`get()` blocks only the worker thread. In a coroutine, `co_await repository->count()` waits without blocking any thread.
+
+🍎 **Swift · Count Users in a Detached Task**
+
+```swift
+let counted = try await Task.detached { try await UserRepository.shared().count() }.value
+```
+
+🅾️ **Objective-C · Count Users on a Global Queue**
+
+```objc
+dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    [repository countWithCompletion:^(int64_t result, NSError *error) {
+        NSLog(@"%lld users", result);
+    }];
+});
+```
+
+🤖 **Kotlin · Count Users on the IO Dispatcher**
+
+```kotlin
+val counted = withContext(Dispatchers.IO) { UserRepository.shared().count() }
+```
+
+☕ **Java · Count Users on a Worker Thread**
+
+```java
+long[] counted = {-1};
+Thread worker = new Thread(() -> counted[0] = UserRepository.shared().count().join());
+worker.start();
+worker.join();
+```
+
+`join()` on the future blocks only the worker thread. Use `thenAccept` to get the result without blocking.
+
+🎯 **Dart · Count Users in a Worker Isolate**
+
+```dart
+final counted = await Isolate.run(() async {
+  try {
+    return await UserRepository.shared().count();
+  } finally {
+    await PolyGlue.close();
+  }
+});
+```
+
+Each isolate attaches to the app binary on its own first call, and `PolyGlue.close()` detaches it before the isolate ends.
+
+🟨 **JavaScript / TypeScript · Count Users on the Page's Thread**
+
+```javascript
+const counted = await UserRepository.shared().count();
+```
+
+The app binary loads into the JavaScript thread that calls `PolyGlue.load()`, and every call runs on that thread. An `await` lets the page keep working while C++ finishes.
+
+🐍 **Python · Count Users on a Worker Thread**
+
+```python
+counted = await asyncio.to_thread(asyncio.run, UserRepository.shared().count())
+```
+
+The worker thread runs its own event loop. PolyGlue releases the interpreter lock while native code runs, so the main loop keeps running.
+
+🟪 **C# · Count Users on a Thread Pool Thread**
+
+```csharp
+var counted = await Task.Run(() => UserRepository.Shared().CountAsync());
+```
+
+## 🔁 Which Thread Runs Your Implementation
+
+When another language calls an interface your language implements, the call arrives on the caller's thread. Each language then follows its own rule:
+
+| Language | Where your implementation runs |
+| --- | --- |
+| C and C++ | On the caller's thread. An async implementation completes from any thread it chooses. |
+| Swift | On the caller's thread for a synchronous operation. A `@MainActor` type runs its async operations on the main actor. The type must be `Sendable`. |
+| Objective-C | On the caller's thread. PolyGlue never moves the call to the main thread. |
+| Kotlin | On the caller's thread for a synchronous operation. Async operations run in the scope you give when you set the service, or on `Dispatchers.Default`. |
+| Java | On the caller's thread. The future an async operation returns may complete on any thread. |
+| Dart | Always on the isolate's own thread. A call from another thread waits while the isolate runs it on its event loop. |
+| JavaScript | On the JavaScript thread that loaded PolyGlue. |
+| Python | On the caller's thread, holding the interpreter lock. Async operations run on the event loop that was running when you set the service. |
+| C# | On the caller's thread. The task an async operation returns may finish on any thread. |
+
+The language guides give the details: [C++](languages/cpp.md), [Swift](languages/swift.md), [Objective-C](languages/objective-c.md), [Kotlin](languages/kotlin.md), [Java](languages/java.md), [Dart](languages/dart.md#-isolates), [Python](languages/python.md#-implement-async-operations) and [C#](languages/csharp.md).
+
+A Dart implementation needs one extra rule. Never hold the isolate inside a synchronous native call that waits for another thread, when that thread calls back into the same isolate. The other thread would wait for the isolate, and the isolate would wait for the thread.
+
+## 🛑 Cancel Work
+
+Cancelling an async call asks the implementation to stop and ends the caller's future, task or promise as cancelled. It does not prove that the implementation stopped its work. [Cancellation](idl-feature-guide.md#-cancellation) shows the cancellation API of every language.
+
+## 🧹 When a Thread or Isolate Ends
+
+- A thread that ends needs no cleanup. The objects it got stay valid for other threads until they are released.
+- A Dart isolate calls `await PolyGlue.close()` before it ends. It clears the services the isolate set and detaches it. A call that reaches an ended isolate fails with `ClosedContext`. See [A Dart Program Never Ends](troubleshooting.md#-a-dart-program-never-ends).
+- An implementation that holds callbacks or streams releases them when its work ends, so no thread calls into a language that already shut down.

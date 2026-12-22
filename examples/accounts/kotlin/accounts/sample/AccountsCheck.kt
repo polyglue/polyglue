@@ -5,7 +5,9 @@ import accounts.domain.UserStatus
 import accounts.repository.LoginError
 import accounts.repository.kotlin.Auth
 import accounts.repository.kotlin.UserRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import polyglue.support.kotlin.PolyGlueResult
 
 private fun expect(condition: Boolean, what: String) {
@@ -36,5 +38,9 @@ fun main() = runBlocking {
     expect(!repository.exists(3), "a removed user is gone")
     repository.deleteAll()
     expect(repository.count() == 0L, "a cleared repository")
+
+    // A coroutine on another dispatcher calls the same objects, and suspending blocks no thread.
+    val counted = withContext(Dispatchers.IO) { UserRepository.shared().count() }
+    expect(counted == 0L, "a count from a worker thread")
     println("Kotlin accounts passed")
 }

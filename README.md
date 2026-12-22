@@ -84,6 +84,7 @@ See the [target matrix](PROJECT.md#2-supported-languages-and-platforms) for cove
 - [Configuration and command line](docs/configuration.md)
 - [Diagnostics](docs/diagnostics.md)
 - [Troubleshooting](docs/troubleshooting.md)
+- [Threads and isolates](docs/threading.md)
 - [Test matrix](docs/test-matrix.md)
 - [Security review of untrusted inputs](docs/security-review.md)
 - [Cross-language acceptance](docs/acceptance.md)

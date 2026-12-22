@@ -33,6 +33,10 @@ struct AccountsCheck {
         try expect(!(try await repository.exists(id: 3)), "a removed user is gone")
         try await repository.deleteAll()
         try expect(try await repository.count() == 0, "a cleared repository")
+
+        // A detached task runs on another thread of the cooperative pool and calls the same objects.
+        let counted = try await Task.detached { try await UserRepository.shared().count() }.value
+        try expect(counted == 0, "a count from a worker thread")
         print("Swift accounts passed")
     }
 }

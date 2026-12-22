@@ -11,6 +11,7 @@ if(NOT POLYGLUE_DOMAIN_C_BUNDLE OR NOT POLYGLUE_REPOSITORY_C_BUNDLE OR NOT POLYG
     message(FATAL_ERROR "Set POLYGLUE_DOMAIN_C_BUNDLE, POLYGLUE_REPOSITORY_C_BUNDLE, POLYGLUE_DOMAIN_CPP_BUNDLE and POLYGLUE_REPOSITORY_CPP_BUNDLE to the generated bundles")
 endif()
 
+find_package(Threads REQUIRED)
 add_subdirectory("${POLYGLUE_REPOSITORY_CPP_BUNDLE}/support" support)
 
 # The C++ implementation and the C ABI of the repository module, which the C check calls through the generated C header.
@@ -22,7 +23,7 @@ target_link_libraries(accounts-core PUBLIC polyglue::cpp)
 add_executable(accounts-c accounts-check.c)
 set_target_properties(accounts-c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_include_directories(accounts-c PRIVATE "${POLYGLUE_DOMAIN_C_BUNDLE}/include" "${POLYGLUE_REPOSITORY_C_BUNDLE}")
-target_link_libraries(accounts-c PRIVATE accounts-core)
+target_link_libraries(accounts-c PRIVATE accounts-core Threads::Threads)
 add_test(NAME accounts-c COMMAND accounts-c)
 
 if(MSVC)

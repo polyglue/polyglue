@@ -43,6 +43,10 @@ internal static class Program
         Expect(!await repository.ExistsAsync(3), "a removed user is gone");
         await repository.DeleteAllAsync();
         Expect(await repository.CountAsync() == 0, "a cleared repository");
+
+        // A thread pool thread calls the same objects, and awaiting the task blocks no thread.
+        var counted = await Task.Run(() => UserRepository.Shared().CountAsync());
+        Expect(counted == 0, "a count from a worker thread");
         Console.WriteLine("C# accounts passed");
         return 0;
     }

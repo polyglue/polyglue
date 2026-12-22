@@ -10,6 +10,7 @@ if(NOT POLYGLUE_DOMAIN_CPP_BUNDLE OR NOT POLYGLUE_REPOSITORY_CPP_BUNDLE)
     message(FATAL_ERROR "Set POLYGLUE_DOMAIN_CPP_BUNDLE and POLYGLUE_REPOSITORY_CPP_BUNDLE to the generated bundles")
 endif()
 
+find_package(Threads REQUIRED)
 include("${POLYGLUE_DOMAIN_CPP_BUNDLE}/polyglue-integration.cmake")
 include("${POLYGLUE_REPOSITORY_CPP_BUNDLE}/polyglue-integration.cmake")
 
@@ -18,6 +19,7 @@ add_executable(accounts-check accounts-check.cpp accounts.cpp)
 set_target_properties(accounts-check PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 polyglue_attach_domain(accounts-check)
 polyglue_attach_repository(accounts-check)
+target_link_libraries(accounts-check PRIVATE Threads::Threads)
 
 if(MSVC)
     target_compile_options(accounts-check PRIVATE /W4 /WX)

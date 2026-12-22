@@ -131,6 +131,16 @@ int main(void) {
         Expect(!Exists(repository, 3), @"a removed user is gone");
         DeleteAll(repository);
         Expect(Count(repository) == 0, @"a cleared repository");
+
+        // A queue the app owns calls the same objects on one of its threads.
+        dispatch_semaphore_t workerDone = dispatch_semaphore_create(0);
+        __block int64_t counted = -1;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            counted = Count(repository);
+            dispatch_semaphore_signal(workerDone);
+        });
+        Wait(workerDone);
+        Expect(counted == 0, @"a count from a worker thread");
         printf("Objective-C accounts passed\n");
     }
 

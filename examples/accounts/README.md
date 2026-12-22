@@ -21,7 +21,7 @@ ctest --test-dir build/accounts-consumer --output-on-failure
 
 ## What Every Check Does
 
-Each check signs in and compares the whole `User` it gets back, then gets the typed refusal for a wrong password. It then clears the repository and calls every operation: `save` and `saveAll` return records and lists, `findById` returns a user and a missing one, `findByStatus` filters a list, `count` returns an integer, `exists` and `delete` return a bool and `deleteAll` returns nothing.
+Each check signs in and compares the whole `User` it gets back, then gets the typed refusal for a wrong password. It then clears the repository and calls every operation: `save` and `saveAll` return records and lists, `findById` returns a user and a missing one, `findByStatus` filters a list, `count` returns an integer, `exists` and `delete` return a bool and `deleteAll` returns nothing. Last, a thread or isolate the check creates counts the users again, which [Threads and Isolates](../../docs/threading.md) shows in every language. JavaScript runs on one thread, so its check has no worker.
 
 C and C++ reserve the word `delete`, so the IDL names that operation `remove` there with `@c.name` and `@cpp.name`. Every other language calls it `delete`.
 

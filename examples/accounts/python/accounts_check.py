@@ -38,6 +38,10 @@ class AccountsCheck:
         AccountsCheck.expect(not await repository.exists(3), "a removed user is gone")
         await repository.delete_all()
         AccountsCheck.expect(await repository.count() == 0, "a cleared repository")
+
+        # A worker thread runs its own event loop, and the call there leaves this loop free.
+        counted = await asyncio.to_thread(asyncio.run, UserRepository.shared().count())
+        AccountsCheck.expect(counted == 0, "a count from a worker thread")
         print("Python accounts passed")
 
 

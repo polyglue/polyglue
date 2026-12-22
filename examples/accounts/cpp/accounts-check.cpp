@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "repository.hpp"
@@ -40,6 +41,14 @@ class AccountsCheck {
         expect(!repository->exists(3).get(), "a removed user is gone");
         repository->deleteAll().get();
         expect(repository->count().get() == 0, "a cleared repository");
+
+        // A thread the app creates calls the same objects, and get() blocks only that thread.
+        int64_t counted = -1;
+        // clang-format off
+        std::thread worker([&repository, &counted] { counted = repository->count().get(); });
+        // clang-format on
+        worker.join();
+        expect(counted == 0, "a count from a worker thread");
     }
 
    private:

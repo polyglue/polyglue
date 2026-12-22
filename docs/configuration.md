@@ -320,4 +320,5 @@ PolyGlue uses YAML 1.2. Only `true`, `false`, `null` and plain decimal numbers a
 - [Custom templates](templates.md)
 - [Diagnostics](diagnostics.md)
 - [Troubleshooting](troubleshooting.md)
+- [Threads and isolates](threading.md)
 - [Test matrix](test-matrix.md)

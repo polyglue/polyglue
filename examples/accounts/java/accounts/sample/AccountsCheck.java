@@ -18,6 +18,15 @@ public final class AccountsCheck {
         }
     }
 
+    private static void joinWorker(Thread worker) {
+        try {
+            worker.join();
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("The worker thread was interrupted", error);
+        }
+    }
+
     public static void main(String[] arguments) {
         Auth auth = Auth.create();
         User ana = new User(1, "Ana", "ana@example.com", true, UserStatus.ACTIVE);
@@ -41,6 +50,13 @@ public final class AccountsCheck {
         expect(!repository.exists(3).join(), "a removed user is gone");
         repository.deleteAll().join();
         expect(repository.count().join() == 0, "a cleared repository");
+
+        // A thread the app creates calls the same objects, and join() blocks only that thread.
+        long[] counted = {-1};
+        Thread worker = new Thread(() -> counted[0] = UserRepository.shared().count().join());
+        worker.start();
+        joinWorker(worker);
+        expect(counted[0] == 0, "a count from a worker thread");
         System.out.println("Java accounts passed");
     }
 }

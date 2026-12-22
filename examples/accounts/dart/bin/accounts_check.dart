@@ -1,3 +1,5 @@
+import 'dart:isolate';
+
 import 'package:accounts_domain/accounts_domain.dart';
 import 'package:accounts_repository/accounts_repository.dart';
 
@@ -34,6 +36,16 @@ Future<void> main() async {
     expect(!await repository.exists(BigInt.from(3)), 'a removed user is gone');
     await repository.deleteAll();
     expect(await repository.count() == BigInt.zero, 'a cleared repository');
+
+    // A worker isolate attaches to the app binary on its own first call, and closes PolyGlue before it ends.
+    final counted = await Isolate.run(() async {
+      try {
+        return await UserRepository.shared().count();
+      } finally {
+        await PolyGlue.close();
+      }
+    });
+    expect(counted == BigInt.zero, 'a count from a worker isolate');
   } finally {
     // The isolate stays attached to the app binary until the app closes PolyGlue, so the program ends here.
     await PolyGlue.close();
