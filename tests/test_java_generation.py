@@ -147,6 +147,18 @@ def test_kotlin_takes_the_java_package_plus_kotlin_when_a_module_declares_both(t
     assert (alone / "kotlin/ledger/Point.kt").is_file()
 
 
+# Java names a generic instance after its specialize name, and the Kotlin bindings of the same module use that class and its codecs.
+def test_kotlin_uses_the_java_names_of_generic_instances(tmp_path):
+    source = "record Page<T> { items: list<T>; } specialize Page<int32> as Numbers; interface Store +cpp { load(page: Page<string>): Numbers; save(numbers: Numbers): Page<string>; }"
+    output, _ = generate(tmp_path, source, "java: {package: app.ledger}\n  kotlin: {}", "kotlin")
+    store = (output / "kotlin/app/ledger/kotlin/Store.kt").read_text(encoding="utf-8")
+    binding = (output / "kotlin/app/ledger/kotlin/StoreBinding.kt").read_text(encoding="utf-8")
+
+    assert "`load`(`page`: `app`.`ledger`.PageString): `app`.`ledger`.Numbers" in store
+    assert "PolyGlueCodecs.readNumbers(" in binding and "PolyGlueCodecs.writeNumbers(" in binding and "PolyGlueCodecs.readPageString(" in binding
+    assert "PageInt32" not in store + binding
+
+
 @pytest.mark.parametrize(("source", "message"), [("record Box<T> { value: T; } specialize Box<int32> as IntBox; specialize Box<int32> as Count;", "IntBox and Count cannot name the same instance")])
 def test_java_rejects_declarations_it_does_not_generate_yet(tmp_path, source, message):
     with pytest.raises(SemanticError, match=message) as error:

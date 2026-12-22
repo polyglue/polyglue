@@ -693,6 +693,10 @@ class KotlinProfile:
     def java_owner(self, native_type: NativeType) -> "KotlinProfile | None":
         return (self.owner(native_type) or self).models
 
+    # A type under the name this profile declares it with. Another profile of the module can name a generic instance differently.
+    def declared(self, native_type: NativeType) -> NativeType:
+        return replace(native_type, cpp_name=self.instance_names().get(native_type.c_name, native_type.cpp_name))
+
     # A record, variant, enum or flags value of a module whose models Java owns is the Java class.
     def java_model(self, native_type: NativeType) -> bool:
         return bool(native_type.record or native_type.nominal) and self.java_owner(native_type) is not None
@@ -700,13 +704,13 @@ class KotlinProfile:
     def java_name(self, native_type: NativeType) -> str:
         models = self.java_owner(native_type)
         assert models is not None
-        return f"{models.kotlin_package}.{models.type(native_type)}"
+        return f"{models.kotlin_package}.{models.type(models.declared(native_type))}"
 
     # The Java codecs of the module that declares a model read and write it, so Kotlin calls them instead of declaring its own.
     def java_codec(self, prefix: str, native_type: NativeType) -> str:
         models = self.java_owner(native_type)
         assert models is not None
-        return f"{models.kotlin_package}.PolyGlueCodecs.{models.codec(prefix, native_type)}"
+        return f"{models.kotlin_package}.PolyGlueCodecs.{models.codec(prefix, models.declared(native_type))}"
 
     # The raw value of an enum or flags value: an Int for an enum and a UInt for Kotlin flags, which Kotlin reads as a property, and an Int a Java model returns from rawValue().
     def nominal_raw(self, native_type: NativeType, value: str) -> str:
