@@ -24,4 +24,5 @@ interface LocationService +cpp {
     async last(): GeoPoint;
     stop(name: string): Stop;
     visit(stop: Stop): Found;
+    nearest(points: list<GeoPoint>): optional<GeoPoint>;
 }

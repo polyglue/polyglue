@@ -286,12 +286,14 @@ def test_a_cpp_adapter_converts_direct_arguments_and_results(tmp_path):
     assert header.index("#include <app/maps/geo-point.hpp>") < header.index("struct GeoPointValue {") < header.index("#include <geo-point-adapter.hpp>") < header.index("class Locations {")
 
 
-@pytest.mark.parametrize(("use", "line", "where"), [("interface Visits +cpp {\n    static create(): Visits;\n    all(): list<GeoPoint>;\n}\n", 17, "inside another type"), ("callback Located(point: GeoPoint): void;\n", 15, "in a callback")])
+@pytest.mark.parametrize(("use", "line", "where"), [("callback Located(point: GeoPoint): void;\n", 15, "in a callback"), ("callback Track(points: list<GeoPoint>): void;\n", 15, "in a callback"), ("record Boxed {\n    box: Box<optional<GeoPoint>>;\n}\n", 16, "as a type argument of a generic record")])
 def test_a_cpp_adapter_rejects_other_positions_at_the_idl_location_before_any_write(tmp_path, use, line, where):
     config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
     (tmp_path / "geo/geo.idl").write_text(IDL + "\n" + use, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match=f"uses external type geo.GeoPoint {where}. A cpp adapter converts an external type only as a direct operation argument or result, a record field or a variant case, so set targets.cpp.expose_representation in types/geo-point.yaml") as raised:
+    with pytest.raises(
+        SemanticError, match=f"uses external type geo.GeoPoint {where}. A cpp adapter converts an external type in operation arguments and results, records, variants and the containers they hold, but not in callbacks, constants or generic records, so set targets.cpp.expose_representation in types/geo-point.yaml"
+    ) as raised:
         Compiler.from_file(config).generate("cpp", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
@@ -314,23 +316,49 @@ def test_a_cpp_adapter_converts_record_fields_and_variant_cases_without_derived_
     assert "static ::geo::Plain fromNative(const geo_plain& value) noexcept {" in header and "static ::geo::Visit fromNative(const geo_visit& value) {" in header
 
 
-def test_a_cpp_adapter_in_a_field_needs_a_representation_without_storage(tmp_path):
-    label = DESCRIPTOR.replace("name: GeoPoint", "name: Label").replace("geo.GeoPointValue", "geo.LabelValue")
-    config = write_module(tmp_path / "geo", {"types/label.yaml": label})
-    (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord LabelValue {\n    text: string;\n}\n\nrecord Sign {\n    label: Label;\n}\n", encoding="utf-8")
+def test_a_cpp_adapter_converts_optionals_lists_results_and_map_values(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
+    containers = "\ninterface Trails +cpp {\n    static create(): Trails;\n    maybe(point: optional<GeoPoint>): list<GeoPoint>;\n    check(points: map<string, GeoPoint>): Result<GeoPoint, string>;\n    plain(points: list<GeoPointValue>): void;\n}\n"
+    (tmp_path / "geo/geo.idl").write_text(IDL + containers, encoding="utf-8")
+    output = tmp_path / "out"
 
-    with pytest.raises(SemanticError, match="External type geo.Label is a field of geo.Sign, and its representation owns storage") as raised:
+    Compiler.from_file(config).generate("cpp", output)
+    header = (output / "geo.hpp").read_text(encoding="utf-8")
+
+    assert "virtual ::std::vector<::app::maps::GeoPoint> maybe(::std::optional<::app::maps::GeoPoint> point) = 0;" in header
+    assert "virtual ::polyglue::Result<::app::maps::GeoPoint, ::std::string> check(::std::map<::std::string, ::app::maps::GeoPoint> points) = 0;" in header
+    assert "virtual void plain(::std::vector<GeoPointValue> points) = 0;" in header
+    assert "struct Conversion<geo_list_external_geo_geo_point>" in header and "struct Conversion<geo_list_geo_point_value>" in header
+
+
+LABEL = DESCRIPTOR.replace("name: GeoPoint", "name: Label").replace("geo.GeoPointValue", "geo.LabelValue")
+CELSIUS = DESCRIPTOR.replace("name: GeoPoint", "name: Celsius").replace("geo.GeoPointValue", "float64")
+
+
+@pytest.mark.parametrize(
+    ("descriptor_text", "use", "reason"),
+    [
+        (LABEL, "record Sign {\n    label: Label;\n}\n", "held by a record, a variant or a container while its representation owns storage"),
+        (LABEL, "interface Signs +cpp {\n    static create(): Signs;\n    find(): optional<Label>;\n}\n", "held by a record"),
+        (CELSIUS, "interface Gauges +cpp {\n    static create(): Gauges;\n    read(): list<Celsius>;\n}\n", "an element of a list of numbers or text"),
+    ],
+)
+def test_a_cpp_adapter_inside_a_value_needs_a_representation_it_can_hold(tmp_path, descriptor_text, use, reason):
+    config = write_module(tmp_path / "geo", {"types/held.yaml": descriptor_text})
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord LabelValue {\n    text: string;\n}\n\n" + use, encoding="utf-8")
+
+    with pytest.raises(SemanticError, match=reason) as raised:
         Compiler.from_file(config).generate("cpp", tmp_path / "out")
 
-    assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.line == 20
+    assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.source_name.endswith("geo.idl")
 
 
 def test_every_target_follows_the_cpp_adapter_and_a_managed_adapter_is_not_generated(tmp_path):
     exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
     config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
-    (tmp_path / "field/geo.idl").write_text(IDL + "\nrecord Visit {\n    points: list<GeoPoint>;\n}\n", encoding="utf-8")
+    (tmp_path / "field/geo.idl").write_text(IDL + "\ncallback Located(point: GeoPoint): void;\n", encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="A cpp adapter converts an external type only as a direct operation argument or result"):
+    with pytest.raises(SemanticError, match="A cpp adapter converts an external type in operation arguments and results"):
         Compiler.from_file(config).generate("kotlin", tmp_path / "out")
 
     config = write_module(tmp_path / "managed", {"types/geo-point.yaml": DESCRIPTOR})

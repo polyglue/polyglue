@@ -941,6 +941,10 @@ def payload_name(native_type: NativeType, prefix: str) -> str:
     if native_type.buffer == "reference":
         return "data_ref"
 
+    # An external type converts to its host type rather than its representation, so its optionals, lists and results have names of their own.
+    if native_type.external:
+        return "external_" + "_".join(NAME_WORDS.resolve(part, "snake_case") for part in native_type.external)
+
     # Weak references to different interfaces convert to different C++ types, so each target names its own optional and list.
     if native_type.weak_target is not None:
         return f"weak_{payload_name(native_type.weak_target, prefix)}"
@@ -1151,7 +1155,7 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
 
         if node.name == ("list",) and not node.arguments[0].builtin:
             argument = node.arguments[0]
-            element = lower_type(argument, scope, types, prefix) if argument.arguments else types.get(scope.resolve(argument.name, argument.span))
+            element = lower_type(argument, scope, types, prefix) if argument.arguments or argument.external else types.get(scope.resolve(argument.name, argument.span))
 
             if element is not None and element.nominal:
                 name = element.c_name.removeprefix(f"{prefix}_")
@@ -1165,7 +1169,7 @@ def lower_type(node: TypeExpression, scope: SourceScope, types: dict[tuple[str, 
         if owner is not None:
             element = owner
             c_name = f"{prefix}_list_{payload_name(element, prefix)}"
-            return NativeType(("list", *element.identity), c_name, "", owned_name=owned_name(c_name), record_element=element, captures_list=True, captures_providers=element.captures_providers, captures_buffers=element.captures_buffers, captures_weak=element.captures_weak)
+            return NativeType(("list", *(element.external or element.identity)), c_name, "", owned_name=owned_name(c_name), record_element=element, captures_list=True, captures_providers=element.captures_providers, captures_buffers=element.captures_buffers, captures_weak=element.captures_weak)
 
         if node.name == ("bool",):
             return NativeType(node.name, "uint8_t", "bool", boolean=True)
@@ -1259,7 +1263,7 @@ def owner_element(argument: TypeExpression, scope: SourceScope, types: dict[tupl
         return BUFFER_TYPES[argument.name] if argument.name == ("DataRef",) else None
 
     # Every other element is a record, an interface reference or a callback, because enums and flags pack as numbers before this.
-    return lower_type(argument, scope, types, prefix) if argument.arguments else types[scope.resolve(argument.name, argument.span)]
+    return lower_type(argument, scope, types, prefix) if argument.arguments or argument.external else types[scope.resolve(argument.name, argument.span)]
 
 
 def instance_name(node: TypeExpression, scope: SourceScope, types: Mapping[tuple[str, ...], NativeType]) -> str:

@@ -10,8 +10,8 @@ from polyglue.source_span import SourceSpan
 from polyglue.syntax_metadata import SyntaxMetadata
 from polyglue.type_expression import TypeExpression
 
-# Where a type stands decides how a target converts it: an operation argument or result, a record field or variant payload, a callback signature, a constant, or inside another type.
-POSITIONS = {DeclarationKind.CALLBACK: "callback", DeclarationKind.CONSTANT: "constant", DeclarationKind.SPECIALIZATION: "nested"}
+# Where a type stands decides how a target converts it: an operation argument or result, a record field or variant payload, a callback signature, a constant, inside a container that an operation or record holds, or as a type argument of a generic record. A type inside a callback, constant or generic record keeps that position.
+POSITIONS = {DeclarationKind.CALLBACK: "callback", DeclarationKind.CONSTANT: "constant", DeclarationKind.SPECIALIZATION: "generic"}
 
 
 # Replaces every type one source file writes with the name of an external type, or the alias an import gives it, by the external type's representation, and records the first use of each external type in each position.
@@ -54,7 +54,8 @@ class ExternalRewriter:
         return replace(value, **changes) if changes else value
 
     def type(self, node: TypeExpression, position: str) -> TypeExpression:
-        arguments = tuple(self.type(argument, "nested") for argument in node.arguments)
+        inner = ("nested" if node.builtin else "generic") if position in {"operation", "field", "nested"} else position
+        arguments = tuple(self.type(argument, inner) for argument in node.arguments)
         current = replace(node, arguments=arguments) if any(new is not old for new, old in zip(arguments, node.arguments, strict=True)) else node
 
         if node.builtin or node.name[-1] not in self.names:

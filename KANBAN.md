@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (15 tasks) | DOING (1 task) | BLOCKED (1 task) | REVIEW (2 tasks) | TESTING (0 tasks) | DONE (211 tasks, 30 days) |
+| TODO (16 tasks) | DOING (1 task) | BLOCKED (1 task) | REVIEW (2 tasks) | TESTING (0 tasks) | DONE (211 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 |
 | **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | — | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 |
@@ -19,7 +19,7 @@
 | **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 |
-| — | — | — | — | — | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 |
+| **[KB-564 · Convert external types in the remaining C++ positions](#kb-564)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 |
 | — | — | — | — | — | **[KB-561 · Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE](#kb-561)**<br>🟠 high · `fix` · 5/10 |
 | — | — | — | — | — | **[KB-560 · Use the IDL parameter names in C and Swift signatures](#kb-560)**<br>🟠 high · `fix` · 5/10 |
 | — | — | — | — | — | **[KB-485 · Record Android emulator and iOS simulator smoke tests](#kb-485)**<br>🟡 medium · `test` · 4/10 |
@@ -2178,7 +2178,7 @@ IDL `CancellationToken` values were rejected (sections 5 and 13). This card cove
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** C++ uses the host type as a direct argument or result of synchronous and async operations, and its proxies, bridges and async completions convert through the adapter, with an adapter failure reported as `ConversionFailed`. Record fields and variant cases whose representation owns no storage convert too, and such records derive no equality. `examples/native-external-types` passed locally, also under ASan and UBSan, and in the C workflow (run 50985536088 on 890e1971) with arguments, results and an async result. C uses the representation. Callbacks, containers and storage-owning representations in fields are rejected with `NATIVE_UNSUPPORTED` and remain to be generated.
+- **Progress:** C++ uses the host type as a direct argument or result of synchronous and async operations and inside records, variants, optionals, lists of records, results and map values whose representation owns no storage. Its proxies, bridges, async completions and conversions call the adapter, and an adapter failure is `ConversionFailed`. `examples/native-external-types` passed locally under ASan and UBSan with every one of these positions, and in the C workflow (run 50985536088 on 890e1971) with arguments, results and an async result. The CI run of the latest example is pending. C uses the representation. The remaining C++ positions moved to [KB-564](#kb-564).
 
 #### Description
 
@@ -2187,9 +2187,8 @@ Convert external types through explicit C and C++ host adapters (section 5). Dep
 #### Acceptance criteria
 
 - [x] A user descriptor and adapter generate and run in C and C++ from an installed generator. The C check calls the C++ provider through the adapter in `examples/native-external-types`, built from the locked generator.
-- [x] Conversion failures surface as typed runtime errors. An adapter that rejects an argument, a result or an async result fails the call with `POLYGLUE_CONVERSION_FAILED`.
-- [x] Record fields and variant cases convert through the C++ adapter when the representation owns no storage, and the example passes a record and a variant through it.
-- [ ] Representations that own storage in fields, callbacks and containers convert through the C++ adapter.
+- [x] Conversion failures surface as typed runtime errors. An adapter that rejects an argument, a result, an async result, a record field or a list element fails the call with `POLYGLUE_CONVERSION_FAILED`.
+- [x] Record fields, variant cases, optionals, lists of records, results and map values convert through the C++ adapter, and every other position fails with `NATIVE_UNSUPPORTED` before any write.
 
 #### Attachments
 
@@ -6585,6 +6584,29 @@ Objective-C method declarations and callback block typedefs show the IDL paramet
 
 - None
 
+### KB-564
+
+- **Title:** Convert external types in the remaining C++ positions
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 6
+- **Parent:** [KB-403](#kb-403)
+
+#### Description
+
+C++ adapters convert external types in operations, records, variants and the containers they hold. Callbacks, constants, generic record arguments, lists of numbers or text, set keys, streams, weak references and held representations that own storage still fail with `NATIVE_UNSUPPORTED` (section 5.13). Rough estimate.
+
+#### Acceptance criteria
+
+- [ ] Callbacks take and return external types through the C++ adapter.
+- [ ] A held representation that owns storage, such as a record with text, converts without a borrowed view outliving the adapter's result.
+- [ ] Generic record arguments, scalar and text lists, set keys, streams and weak references convert or keep a documented rejection.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -6607,7 +6629,7 @@ Objective-C method declarations and callback block typedefs show the IDL paramet
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-564. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-565. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.

@@ -1,9 +1,11 @@
 #ifndef APP_MAPS_MEMORY_LOCATION_SERVICE_HPP
 #define APP_MAPS_MEMORY_LOCATION_SERVICE_HPP
 
+#include <optional>
 #include <polyglue/async-completion.hpp>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "geo.hpp"
 
@@ -30,6 +32,17 @@ class MemoryLocationService final : public geo::LocationService::Provider {
         }
 
         return geo::Found{geo::Found::Nothing{}};
+    }
+
+    // The first point in the southern half of the map, if any.
+    std::optional<GeoPoint> nearest(std::vector<GeoPoint> points) override {
+        for (const auto& point : points) {
+            if (point.latitude() < 0.0) {
+                return point;
+            }
+        }
+
+        return std::nullopt;
     }
 
    private:

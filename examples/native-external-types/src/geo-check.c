@@ -83,6 +83,27 @@ int main(void) {
     CHECK(geo_location_service_visit(service, lost, &found, &details) == POLYGLUE_CONVERSION_FAILED);
     polyglue_error_details_destroy(details);
 
+    /* A list and an optional carry each point through the adapter. */
+    const geo_geo_point_value points[] = {{12.0, 1.0}, {-12.0, 2.0}, {-30.0, 3.0}};
+    const geo_list_external_geo_geo_point trail = {points, 3};
+    geo_optional_external_geo_geo_point_owned nearest = {0, 0, {0.0, 0.0}};
+    CHECK(geo_location_service_nearest(service, trail, &nearest, NULL) == POLYGLUE_OK);
+    CHECK(nearest.present == 1 && nearest.value.latitude == -12.0 && nearest.value.longitude == 2.0);
+    geo_optional_external_geo_geo_point_owned_clear(&nearest);
+
+    const geo_list_external_geo_geo_point northOnly = {points, 1};
+    CHECK(geo_location_service_nearest(service, northOnly, &nearest, NULL) == POLYGLUE_OK);
+    CHECK(nearest.present == 0);
+    geo_optional_external_geo_geo_point_owned_clear(&nearest);
+
+    /* The adapter rejects a point outside the map inside a list. */
+    const geo_geo_point_value broken[] = {{-12.0, 2.0}, {-95.0, 0.0}};
+    const geo_list_external_geo_geo_point lostTrail = {broken, 2};
+    details = NULL;
+    CHECK(geo_location_service_nearest(service, lostTrail, &nearest, &details) == POLYGLUE_CONVERSION_FAILED);
+    polyglue_error_details_destroy(details);
+    geo_optional_external_geo_geo_point_owned_clear(&nearest);
+
     CHECK(polyglue_provider_release(service) == POLYGLUE_OK);
     puts("geo external type check passed");
     return 0;
