@@ -2203,7 +2203,7 @@ Convert external types through explicit C and C++ host adapters (section 5). Dep
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 6
-- **Progress:** Kotlin and Java convert external types through their adapters in operations, records, variants, optionals, lists of records, results and map values, in callers and in implementations native code calls. `examples/native-external-types/jvm` passed locally with both bindings and joins the Desktop JVM job. Swift, Objective-C, Dart, JS/TS, Python and C# remain.
+- **Progress:** Kotlin, Java and Swift convert external types through their adapters in operations, records, variants, optionals, lists of records, results and map values, in callers and in implementations native code calls. `examples/native-external-types/jvm` passed locally with Kotlin and Java and joins the Desktop JVM job, and `examples/native-external-types/swift` passed locally with `swiftc` and joins the Swift workflow. The generated `Package.swift` does not compile a Swift adapter yet. Objective-C, Dart, JS/TS, Python and C# remain.
 
 #### Description
 
@@ -2211,8 +2211,8 @@ Convert external types through explicit adapters on Swift, Objective-C, Kotlin, 
 
 #### Acceptance criteria
 
-- [ ] Each managed target uses a user adapter in both directions with a real toolchain. Kotlin and Java pass on the desktop JVM.
-- [ ] Conversion failures surface as typed runtime errors. Kotlin and Java raise `PolyGlueRuntimeError` with `ConversionFailed`.
+- [ ] Each managed target uses a user adapter in both directions with a real toolchain. Kotlin and Java pass on the desktop JVM and Swift on macOS.
+- [ ] Conversion failures surface as typed runtime errors. Kotlin, Java and Swift raise `PolyGlueRuntimeError` with `ConversionFailed`.
 
 #### Attachments
 

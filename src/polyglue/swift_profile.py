@@ -1,3 +1,6 @@
+from collections.abc import Mapping
+
+from polyglue.external_target import ExternalTarget
 from polyglue.name_words import NAME_WORDS
 from polyglue.native_interface import NativeInterface
 from polyglue.native_operation import NativeOperation
@@ -157,14 +160,18 @@ def swift_module_name(manifest: SourceManifest) -> str:
     return manifest.swift_module or "".join(NAME_WORDS.resolve(part, "PascalCase") for part in manifest.name)
 
 
-def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(), callbacks: dict[str, NativeOperation] | None = None, external: dict[tuple[str, ...], str] | None = None, escaping: bool = False, sendable: bool = False) -> str:
+def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(), callbacks: dict[str, NativeOperation] | None = None, external: dict[tuple[str, ...], str] | None = None, escaping: bool = False, sendable: bool = False, adapters: Mapping[tuple[str, ...], ExternalTarget] | None = None) -> str:
+    # An external type with a Swift adapter is the host type its descriptor names.
+    if native_type.external in (adapters or {}):
+        return (adapters or {})[native_type.external].type
+
     # An optional closure always escapes, so one that outlives the call is only marked Sendable: a retained one, one inside a value and one an async operation holds.
     if native_type.optional_payload is not None and native_type.optional_payload.callback:
         closure = swift_closure((callbacks or {})[native_type.optional_payload.interface], call_only, external, callbacks)
         return f"(@Sendable {closure})?" if "retained" in (native_type.lifetime, native_type.optional_payload.lifetime) or native_type.optional_payload.lifetime == "stored" or escaping else f"({closure})?"
 
     if native_type.optional_payload is not None:
-        payload = swift_type(native_type.optional_payload, call_only, callbacks, external)
+        payload = swift_type(native_type.optional_payload, call_only, callbacks, external, adapters=adapters)
         return f"({payload})?" if " " in payload else f"{payload}?"
 
     # A callback is a closure. A retained one and one passed to an async operation outlive the call that receives them, so only they are escaping and must be Sendable (section 13).
@@ -207,16 +214,16 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
 
     if native_type.result_arguments:
         success, failure = native_type.result_arguments
-        error = swift_type(failure, call_only, callbacks, external)
+        error = swift_type(failure, call_only, callbacks, external, adapters=adapters)
 
         if failure.nominal == "enum":
-            value = "Swift.Void" if success.c_name == "void" else swift_type(success, call_only, callbacks, external)
+            value = "Swift.Void" if success.c_name == "void" else swift_type(success, call_only, callbacks, external, adapters=adapters)
             return f"Swift.Result<{value}, {error}>"
 
         if success.c_name == "void":
             return f"PolyGlueVoidResult<{error}>"
 
-        return f"PolyGlueResult<{swift_type(success, call_only, callbacks, external)}, {error}>"
+        return f"PolyGlueResult<{swift_type(success, call_only, callbacks, external, adapters=adapters)}, {error}>"
 
     if native_type.boolean:
         return "Swift.Bool"
@@ -229,20 +236,20 @@ def swift_type(native_type: NativeType, call_only: frozenset[str] = frozenset(),
 
     # Text keys compare by their exact scalars, which a Swift String does not, so they cross as a canonical key (section 5.4).
     if native_type.map_value is not None:
-        return f"Swift.Dictionary<{swift_key(native_type.set_key, external)}, {swift_type(native_type.map_value, call_only, callbacks, external)}>"
+        return f"Swift.Dictionary<{swift_key(native_type.set_key, external)}, {swift_type(native_type.map_value, call_only, callbacks, external, adapters=adapters)}>"
 
     if native_type.set_key is not None:
         return f"Swift.Set<{swift_key(native_type.set_key, external)}>"
 
     if native_type.array_element is not None:
         collection = "Array" if native_type.identity[0] == "list" else "ContiguousArray"
-        return f"Swift.{collection}<{swift_type(native_type.array_element, call_only, callbacks, external)}>"
+        return f"Swift.{collection}<{swift_type(native_type.array_element, call_only, callbacks, external, adapters=adapters)}>"
 
     if native_type.list_element is not None:
-        return f"Swift.Array<{swift_type(native_type.list_element, call_only, callbacks, external)}>"
+        return f"Swift.Array<{swift_type(native_type.list_element, call_only, callbacks, external, adapters=adapters)}>"
 
     if native_type.record_element is not None:
-        return f"Swift.Array<{swift_type(native_type.record_element, call_only, callbacks, external)}>"
+        return f"Swift.Array<{swift_type(native_type.record_element, call_only, callbacks, external, adapters=adapters)}>"
 
     if native_type.value_kind:
         return "Swift.String" if native_type.value_kind == "POLYGLUE_VALUE_UTF8" else "Foundation.Data"

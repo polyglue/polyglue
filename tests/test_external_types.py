@@ -353,7 +353,7 @@ def test_a_cpp_adapter_inside_a_value_needs_a_representation_it_can_hold(tmp_pat
     assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.source_name.endswith("geo.idl")
 
 
-def test_every_target_follows_the_cpp_adapter_and_a_swift_adapter_is_not_generated(tmp_path):
+def test_every_target_follows_the_cpp_adapter_and_an_objc_adapter_is_not_generated(tmp_path):
     exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
     config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
     (tmp_path / "field/geo.idl").write_text(IDL + "\ncallback Located(point: GeoPoint): void;\n", encoding="utf-8")
@@ -361,12 +361,12 @@ def test_every_target_follows_the_cpp_adapter_and_a_swift_adapter_is_not_generat
     with pytest.raises(SemanticError, match="A cpp adapter converts an external type in operation arguments and results"):
         Compiler.from_file(config).generate("kotlin", tmp_path / "out")
 
-    swift = DESCRIPTOR + "  swift:\n    type: GeoPoint\n    imports: [MapKit]\n    adapter: {type: GeoPointAdapter, to_representation: toRepresentation, from_representation: fromRepresentation}\n"
-    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": swift}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  swift: {}\n")
+    objc = DESCRIPTOR + "  objc:\n    type: APPGeoPoint\n    includes: [APPGeoPoint.h]\n    adapter: {type: APPGeoPointAdapter, includes: [APPGeoPointAdapter.h], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
+    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": objc}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  objc: {}\n")
     (tmp_path / "managed/geo.idl").write_text(IDL + ADAPTED_USE, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A swift adapter is not generated yet") as raised:
-        Compiler.from_file(config).generate("swift", tmp_path / "out")
+    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A objc adapter is not generated yet") as raised:
+        Compiler.from_file(config).generate("objc", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
 
@@ -406,6 +406,39 @@ def test_java_converts_external_types_through_its_adapter_in_operations_fields_a
     assert "com.app.maps.GeoPoint trail(java.util.List<com.app.maps.GeoPoint> points);" in trails
     assert "polyglue.support.ExternalConversion.run(() -> com.app.maps.GeoPointAdapter.fromRepresentation(PolyGlueCodecs.readGeoPointValue(words, offset + 0)))" in codecs
     assert "PolyGlueCodecs.writeGeoPointValue(polyglue.support.ExternalConversion.run(() -> com.app.maps.GeoPointAdapter.toRepresentation(value.point())), words, offset + 0);" in codecs
+
+
+SWIFT_TARGET = "  swift:\n    type: Maps.GeoPoint\n    imports: [Maps]\n    adapter: {type: GeoPointAdapter, imports: [MapsAdapters], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
+
+
+def test_swift_converts_external_types_through_throwing_helpers_in_operations_fields_and_containers(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + SWIFT_TARGET}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  swift: {}\n")
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE + "\nvariant Found {\n    Place: GeoPoint;\n    Nothing;\n}\n\nrecord Plain {\n    point: GeoPointValue;\n}\n\ninterface Finder {\n    find(): Found;\n    near(points: list<Visit>): Plain;\n}\n", encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("swift", output)
+    source = (output / "geo.swift").read_text(encoding="utf-8")
+
+    assert "import Maps\nimport MapsAdapters\n" in source
+    assert "func trail(points: Swift.Array<Maps.GeoPoint>) throws -> Maps.GeoPoint?" in source
+    assert "package func polyglueToNativeExternal_geo_GeoPoint(_ value: Maps.GeoPoint) throws -> geo_geo_point_value {" in source
+    assert "try PolyGlueSupport.ExternalConversion.run { try GeoPointAdapter.fromRepresentation(representation) }" in source
+    assert "package func polyglueToNative(_ value: Visit) throws -> geo_visit {" in source and "package func polyglueToNative(_ value: Found) throws -> geo_found {" in source
+    assert "package func polyglueToNative(_ value: Plain) -> geo_plain {" in source and "package func polyglueFromNative(_ value: geo_visit) throws -> Visit {" in source
+    assert "geo_visit(point: try polyglueToNativeExternal_geo_GeoPoint(value.point))" in source and "value.map { (item: Visit) throws -> geo_visit in try polyglueToNative(item) }" in source
+
+
+def test_a_swift_adapter_needs_a_representation_without_storage_in_every_position(tmp_path):
+    label = LABEL + SWIFT_TARGET.replace("Maps.GeoPoint", "Maps.Label").replace("GeoPointAdapter", "LabelAdapter")
+    config = write_module(tmp_path / "geo", {"types/label.yaml": label}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  swift: {}\n")
+    (tmp_path / "geo/geo.idl").write_text(IDL + "\nrecord LabelValue {\n    text: string;\n}\n\ninterface Signs {\n    read(): Label;\n}\n", encoding="utf-8")
+
+    with pytest.raises(SemanticError, match="External type geo.Label is converted by a swift adapter while its representation owns storage") as raised:
+        Compiler.from_file(config).generate("swift", tmp_path / "out")
+
+    assert raised.value.code == "NATIVE_UNSUPPORTED"
+
+    Compiler.from_file(config).generate("cpp", tmp_path / "cpp")
 
 
 def test_a_kotlin_adapter_cannot_convert_the_elements_of_a_list_of_numbers(tmp_path):

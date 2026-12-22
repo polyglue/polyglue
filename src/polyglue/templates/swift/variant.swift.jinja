@@ -44,7 +44,7 @@ extension {{ name }}: Swift.Hashable, PolyGlue.PolyGlueStructural {
 {% endif %}
 
 {% if record.type.owned_name %}
-package func polyglueWithNative<Result>(_ value: {{ name }}, _ body: ({{ native }}) throws -> Result) {{ "throws" if record.type.captures_list or record.type.captures_providers else "rethrows" }} -> Result {
+package func polyglueWithNative<Result>(_ value: {{ name }}, _ body: ({{ native }}) throws -> Result) {{ "throws" if record.type.captures_list or record.type.captures_providers or record.type.c_name in adapted_types else "rethrows" }} -> Result {
     var native = {{ native }}()
 
     switch value {
@@ -68,7 +68,7 @@ package func polyglueWithNative<Result>(_ value: {{ name }}, _ body: ({{ native 
 {% endif %}
 }
 {% else %}
-package func polyglueToNative(_ value: {{ name }}) -> {{ native }} {
+package func polyglueToNative(_ value: {{ name }}){% if record.type.c_name in adapted_types %} throws{% endif %} -> {{ native }} {
     var native = {{ native }}()
 
     switch value {

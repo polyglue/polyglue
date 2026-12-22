@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from polyglue.contract_fingerprint import ContractFingerprint
 from polyglue.external_target import ExternalTarget
@@ -120,6 +120,36 @@ class NativePlan:
     def stored_callback_records(self) -> tuple[NativeRecord, ...]:
         names = {item.c_name for callback in self.stored_callbacks for native_type in (callback.operations[0].result, *(argument.type for argument in callback.operations[0].arguments)) for item in NativePlan.nested(native_type) if item.record}
         return tuple(record for record in self.records if record.type.c_name in names)
+
+    # Every type a record field or an operation names, with every type it holds.
+    @property
+    def held_types(self) -> tuple[NativeType, ...]:
+        roots = [field.type for record in self.records for field in record.fields]
+        roots.extend(root for operation in self.operations for root in (operation.result, *(argument.type for argument in operation.arguments)))
+        return tuple(item for root in roots for item in NativePlan.nested(root))
+
+    # The records, variants and containers that hold an external type the target's adapter converts, directly or through another value, so converting them can fail.
+    @property
+    def adapted_types(self) -> frozenset[str]:
+        held = self.held_types
+        adapted: set[str] = set()
+
+        def holds(native_type: NativeType) -> bool:
+            return native_type.external in self.adapters or (native_type.c_name in adapted and not native_type.external)
+
+        while True:
+            found = {record.type.c_name for record in self.records if any(holds(item) for field in record.fields for item in NativePlan.nested(field.type))}
+            found.update(native_type.c_name for native_type in held if not native_type.external and any(holds(item) for item in NativePlan.nested(native_type)[1:]))
+
+            if found <= adapted:
+                return frozenset(adapted)
+
+            adapted |= found
+
+    # The representation of each external type the target's adapter converts, which the adapter makes and reads.
+    @property
+    def external_representations(self) -> dict[tuple[str, ...], NativeType]:
+        return {native_type.external: replace(native_type, external=()) for native_type in self.held_types if native_type.external in self.adapters}
 
     # A type and every type it holds: optional payloads, elements, keys, map values and result branches.
     @staticmethod

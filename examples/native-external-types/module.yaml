@@ -8,3 +8,4 @@ targets:
   cpp: {}
   kotlin: {}
   java: {}
+  swift: {}

@@ -3,7 +3,7 @@
 {% set has_success = success.c_name != "void" %}
 {% set swift_void = not has_success and failure.nominal == "enum" %}
 {% set branches = (("success", success), ("failure", failure)) %}
-package func polyglueWithNative<Output>(_ value: {{ result | swift_type }}, _ body: ({{ result.c_name }}) throws -> Output) {{ "throws" if result.captures_list or result.captures_providers else "rethrows" }} -> Output {
+package func polyglueWithNative<Output>(_ value: {{ result | swift_type }}, _ body: ({{ result.c_name }}) throws -> Output) {{ "throws" if result.captures_list or result.captures_providers or result.c_name in adapted_types else "rethrows" }} -> Output {
     switch value {
 {% for label, type in branches %}
     case .{{ label }}{% if type.c_name != "void" %}(let payload){% endif %}:

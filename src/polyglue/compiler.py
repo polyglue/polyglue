@@ -43,7 +43,9 @@ from polyglue.wasm_profile import WasmProfile
 # The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
 # The positions where a target converts an external type through the adapter its descriptor names.
-ADAPTER_POSITIONS = {"cpp": frozenset({"operation", "field", "nested"}), "kotlin": frozenset({"operation", "field", "nested"}), "java": frozenset({"operation", "field", "nested"})}
+# The targets whose adapters convert a representation that owns no storage, such as numbers, enums and records of them.
+PLAIN_REPRESENTATIONS = frozenset({"swift"})
+ADAPTER_POSITIONS = {"cpp": frozenset({"operation", "field", "nested"}), "kotlin": frozenset({"operation", "field", "nested"}), "java": frozenset({"operation", "field", "nested"}), "swift": frozenset({"operation", "field", "nested"})}
 POSITION_NAMES = {"operation": "as an operation argument or result", "field": "in a record field or variant case", "callback": "in a callback", "constant": "as a constant", "nested": "inside a container", "generic": "as a type argument of a generic record"}
 # The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
 BINARY_FILES = {
@@ -154,7 +156,7 @@ class Compiler:
 
     # A held value converts into one C value that outlives the adapter's result, so a C++ adapter inside a record, a variant or a container returns a representation that owns no storage the C value could borrow. Lists of numbers or text, set keys, streams and weak references hold their elements in forms no adapter converts, on C++ or on the target.
     @staticmethod
-    def check_adapted_types(analysis: SourceAnalysis, plan: NativePlan, manifest: SourceManifest) -> None:
+    def check_adapted_types(analysis: SourceAnalysis, plan: NativePlan, manifest: SourceManifest, target: str) -> None:
         fields = [field.type for record in plan.records for field in record.fields]
         signatures = [root for operation in plan.operations for root in (operation.result, *(argument.type for argument in operation.arguments))]
         walked = [(item, True) for root in fields for item in NativePlan.nested(root)]
@@ -163,14 +165,22 @@ class Compiler:
         for native_type, held in walked:
             elements = (native_type.array_element, native_type.list_element, native_type.set_key, native_type.stream_element, native_type.weak_target)
             unconverted = next((element for element in elements if element is not None and (element.external in plan.cpp_adapters or element.external in plan.adapters)), None)
-            stored = held and native_type.external in plan.cpp_adapters and native_type.owned_name
+            # A Swift adapter converts the representation into its C value without a view, so on Swift it owns no storage anywhere.
+            plain = target in PLAIN_REPRESENTATIONS and native_type.external in plan.adapters
+            stored = (plain or (held and native_type.external in plan.cpp_adapters)) and native_type.owned_name
             external = unconverted.external if unconverted is not None else native_type.external
 
             if unconverted is None and not stored:
                 continue
 
             span = next(span for (module, identity, _), span in sorted(analysis.external_uses.items()) if module == manifest.name and identity == external)
-            reason = "an element of a list of numbers or text, a set key, a stream element or a weak reference target" if unconverted is not None else "held by a record, a variant or a container while its representation owns storage such as text, lists or references"
+            reason = (
+                "an element of a list of numbers or text, a set key, a stream element or a weak reference target"
+                if unconverted is not None
+                else f"converted by a {target} adapter while its representation owns storage such as text, lists or references"
+                if plain
+                else "held by a record, a variant or a container while its representation owns storage such as text, lists or references"
+            )
             raise SemanticError("NATIVE_UNSUPPORTED", f"External type {'.'.join(external)} is {reason}. An adapter converts it there only when its representation holds numbers, enums and records of them, inside optionals, lists of records, results and map values.", span)
 
     def prepare(self, target: str, module: tuple[str, ...] | None, output: Path | None = None) -> tuple[NativePlan, SourceSpan, CsharpProfile | DartProfile | KotlinProfile | ObjcProfile | PythonProfile | WasmProfile | None, SourceManifest, tuple[NativeDependency, ...], SourceAnalysis]:
@@ -196,7 +206,7 @@ class Compiler:
         c_prefixes = {name: dependency.c_prefix for name, dependency in manifests.items()}
         naming = {name: dependency.naming[target] for name, dependency in manifests.items()} if target != "c" else None
         plan = lower_native(analysis, span, target, manifest.name, c_prefixes, naming, dart_web=manifest.dart_web)
-        self.check_adapted_types(analysis, plan, manifest)
+        self.check_adapted_types(analysis, plan, manifest, target)
 
         cache: dict[tuple[str, ...], NativeDependency] = {}
 
@@ -514,8 +524,12 @@ class Compiler:
             callbacks = swift_callbacks(plan)
             environment.globals["swift_closure"] = lambda invoke: swift_closure(invoke, call_only, external, callbacks)
             environment.filters["swift_parameter"] = swift_parameter
-            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_label=swift_label, swift_argument=swift_argument, swift_type=lambda native_type, escaping=False, sendable=False: swift_type(native_type, call_only, callbacks, external, escaping, sendable))
-            throwing_types = swift_throwing_types(plan).union(*(swift_throwing_types(dependency.plan) for dependency in dependencies))
+            environment.filters.update(swift_default=swift_default, swift_id=swift_identifier, swift_label=swift_label, swift_argument=swift_argument, swift_type=lambda native_type, escaping=False, sendable=False: swift_type(native_type, call_only, callbacks, external, escaping, sendable, adapters=plan.adapters))
+            adapted_types = plan.adapted_types
+            # The modules that declare the host types and adapters of the Swift mappings, which the generated file imports.
+            adapter_imports = sorted({name for mapping in plan.adapters.values() for name in (*mapping.references, *(mapping.adapter.references if mapping.adapter is not None else ()))})
+            environment.globals.update(adapted_types=adapted_types, external_representations=plan.external_representations, adapter_imports=adapter_imports)
+            throwing_types = swift_throwing_types(plan).union(adapted_types, *(swift_throwing_types(dependency.plan) for dependency in dependencies))
             error_enums = {result.result_arguments[1].c_name for result in plan.results}
             arena_values = swift_arena_values(plan)
             constant_names = swift_constant_names(plan, self.config_span())

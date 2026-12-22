@@ -64,6 +64,15 @@ jobs:
           sh examples/apple/swift-module.sh "$bundle" "$work/modules"
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$bundle/native-abi" -I "$work/modules" -Xcc "-I$bundle/support/c/include" examples/apple/defaults/RecordDefaultsCheck.swift "$work/modules/libDefaults.a" "$work/modules/libPolyGlue.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/defaults"
           "$work/defaults"
+      - name: External types
+        run: |
+          work="$PWD/build/external-types"
+          for target in c cpp swift; do
+            uv run --locked polyglue generate --config examples/native-external-types/module.yaml --target "$target" --output "$work/$target"
+          done
+          cmake -S examples/native-external-types -B "$work/native" -DPOLYGLUE_C_BUNDLE="$work/c" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel
+          sh examples/native-external-types/swift/run-check.sh "$work/swift" "$work/native" "$work/swift-check" | grep -F "Swift external types passed"
       - name: Audio
         run: |
           work="$PWD/build/apple"

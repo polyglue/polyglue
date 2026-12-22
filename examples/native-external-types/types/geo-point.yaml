@@ -29,3 +29,10 @@ targets:
       type: app.maps.GeoPointAdapter
       to_representation: toRepresentation
       from_representation: fromRepresentation
+  swift:
+    type: Maps.GeoPoint
+    imports: [Maps]
+    adapter:
+      type: GeoPointAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
