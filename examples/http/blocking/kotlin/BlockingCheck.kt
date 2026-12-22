@@ -1,6 +1,9 @@
 package polyglue.example
 
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -8,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import polyglue.support.PolyGlueRuntimeError
 import polyglue.support.PolyGlueStatus
+import polyglue.support.ServiceRegistry
 import sample.blocking.kotlin.BlockingHttpClient
 import sample.blocking.kotlin.NativeThread
 
@@ -40,5 +44,28 @@ fun main(arguments: Array<String>) {
 
     val refused = runCatching { client.requestBlocking("http://127.0.0.1:1/delay") }.exceptionOrNull()
     check(refused is PolyGlueRuntimeError && refused.status == PolyGlueStatus.ProviderFailed && refused.details?.message == "The connection was refused") { "Kotlin blocking worker failed: $refused" }
+    verifyClose(client, "http://127.0.0.1:${arguments[0]}")
     println("Kotlin blocking worker passed")
+}
+
+// Kotlin closes while C++ is blocked inside a call that holds a lambda. The close waits, the late lambda never runs, and the blocked call returns with the failure.
+private fun verifyClose(client: BlockingHttpClient, server: String) {
+    val reports = AtomicInteger()
+    val blocked = CompletableFuture<PolyGlueStatus>()
+    thread { blocked.complete(status { client.requestReporting("$server/hold") { reports.incrementAndGet() > 0 } }) }
+
+    client.requestBlocking("$server/held")
+    val closing = status { ServiceRegistry.close(50) }
+    client.requestBlocking("$server/release")
+    val outcome = blocked.get()
+    val closed = status { ServiceRegistry.close(5000) }
+    check(closing == PolyGlueStatus.DrainPending && outcome == PolyGlueStatus.ClosedAttachment && closed == PolyGlueStatus.Ok && reports.get() == 0) { "Kotlin close during a blocked call failed: $closing, $outcome, $closed, $reports" }
+    check(client.requestReporting("$server/hello") { it == 200 }) { "Kotlin did not attach again after the close" }
+}
+
+private fun status(action: () -> Unit): PolyGlueStatus = try {
+    action()
+    PolyGlueStatus.Ok
+} catch (failure: PolyGlueRuntimeError) {
+    failure.status
 }

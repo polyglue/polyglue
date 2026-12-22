@@ -49,6 +49,52 @@ struct BlockingCheck {
             }
         }
 
+        try verifyClose(client: client, server: "http://127.0.0.1:\(port)")
         print("Swift blocking worker passed")
+    }
+
+    // Swift closes while C++ is blocked inside a call that holds a closure. The close waits, the late closure never runs, and the blocked call returns with the failure.
+    static func verifyClose(client: BlockingHttpClient, server: Swift.String) throws {
+        let reports = OSAllocatedUnfairLock(initialState: 0)
+        let blocked = OSAllocatedUnfairLock(initialState: PolyGlueStatus.ok)
+        let finished = DispatchSemaphore(value: 0)
+
+        let worker = Thread {
+            let outcome = status {
+                _ = try client.requestReporting(url: "\(server)/hold") { _ in
+                    reports.withLock { $0 += 1 }
+                    return true
+                }
+            }
+            blocked.withLock { $0 = outcome }
+            finished.signal()
+        }
+        worker.start()
+
+        _ = try client.requestBlocking(url: "\(server)/held")
+        let closing = status { try ServiceRegistry.close(timeoutMilliseconds: 50) }
+        _ = try client.requestBlocking(url: "\(server)/release")
+        finished.wait()
+        let closed = status { try ServiceRegistry.close(timeoutMilliseconds: 5_000) }
+        let outcome = blocked.withLock { $0 }
+
+        guard closing == .drainPending, outcome == .closedAttachment, closed == .ok, reports.withLock({ $0 }) == 0 else {
+            fatalError("Swift close during a blocked call failed: \(closing), \(outcome), \(closed)")
+        }
+
+        guard try client.requestReporting(url: "\(server)/hello", report: { $0 == 200 }) else {
+            fatalError("Swift did not attach again after the close")
+        }
+    }
+
+    static func status(_ action: () throws -> Void) -> PolyGlueStatus {
+        do {
+            try action()
+            return .ok
+        } catch let error as PolyGlueRuntimeError {
+            return error.status
+        } catch {
+            fatalError("Swift blocking worker failed: \(error)")
+        }
     }
 }

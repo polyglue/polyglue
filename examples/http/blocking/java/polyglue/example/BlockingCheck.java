@@ -6,8 +6,10 @@ import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
+import polyglue.support.ServiceRegistry;
 import sample.blocking.BlockingHttpClient;
 import sample.blocking.BlockingReply;
 import sample.blocking.NativeThread;
@@ -54,6 +56,38 @@ public final class BlockingCheck {
             }
         }
 
+        verifyClose(client, "http://127.0.0.1:" + arguments[0]);
         System.out.println("Java blocking worker passed");
+    }
+
+    // Java closes while C++ is blocked inside a call that holds a lambda. The close waits, the late lambda never runs, and the blocked call returns with the failure.
+    private static void verifyClose(BlockingHttpClient client, String server) throws Exception {
+        AtomicInteger reports = new AtomicInteger();
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        Future<PolyGlueStatus> outcome = worker.submit(() -> status(() -> client.requestReporting(server + "/hold", status -> reports.incrementAndGet() > 0)));
+
+        client.requestBlocking(server + "/held");
+        PolyGlueStatus closing = status(() -> ServiceRegistry.close(50));
+        client.requestBlocking(server + "/release");
+        PolyGlueStatus blocked = outcome.get();
+        worker.shutdown();
+        PolyGlueStatus closed = status(() -> ServiceRegistry.close(5000));
+
+        if (closing != PolyGlueStatus.DrainPending || blocked != PolyGlueStatus.ClosedAttachment || closed != PolyGlueStatus.Ok || reports.get() != 0) {
+            throw new AssertionError("Java close during a blocked call failed: " + closing + ", " + blocked + ", " + closed + ", " + reports);
+        }
+
+        if (!client.requestReporting(server + "/hello", status -> status == 200)) {
+            throw new AssertionError("Java did not attach again after the close");
+        }
+    }
+
+    private static PolyGlueStatus status(Runnable action) {
+        try {
+            action.run();
+            return PolyGlueStatus.Ok;
+        } catch (PolyGlueRuntimeError error) {
+            return error.getStatus();
+        }
     }
 }

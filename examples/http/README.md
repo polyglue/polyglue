@@ -42,6 +42,8 @@ The `Buffers` step of `swift.yml`, the JVM step of `kotlin.yml`, the `Python` wo
 
 [blocking/blocking.idl](blocking/blocking.idl) is the legacy blocking client of section 13.13. `BlockingHttpClient.requestBlocking` is C++ that opens one connection, waits for the whole reply and returns on the thread that called it, so an application calls it only from its own worker. Each check calls it from a worker while its main thread or event loop keeps a heartbeat. The fixture waits 0.3 seconds before it answers, so several heartbeats prove the main thread never waited, even on a busy machine where each sleep runs long. `NativeThread.current()` names the native thread, so each check also proves the worker made the call, ran the request and got the reply on one thread. A refused connection reaches the caller as a provider failure with the client's message.
 
+The Swift, Objective-C, Kotlin and Java checks also close their language while a worker is blocked in `requestReporting`, which holds a function of the caller. The server keeps the reply until the close was tried, so the order is always the same: the close reports that it is still draining, the function never runs, the blocked call returns with a closed attachment, and the next close succeeds.
+
 | Language | Worker | Check |
 | --- | --- | --- |
 | C | A `pthread` | [c/worker-check.c](blocking/c/worker-check.c) |

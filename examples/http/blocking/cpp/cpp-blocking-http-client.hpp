@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "blocking-socket.hpp"
@@ -44,6 +45,8 @@ class CppBlockingHttpClient final : public BlockingHttpClient {
         const std::vector<std::uint8_t> body(reply.begin() + static_cast<std::ptrdiff_t>(headEnd + 4), reply.end());
         return BlockingReply{status, body, NativeThread::current()};
     }
+
+    bool requestReporting(std::string url, Report report) override { return report(requestBlocking(std::move(url)).status); }
 };
 
 }  // namespace sample::blocking
