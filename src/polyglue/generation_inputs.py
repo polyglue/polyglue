@@ -22,13 +22,15 @@ class GenerationInputs:
     dependencies: dict[str, dict[str, str]]
     support: str
     formatter: dict[str, object] | None = None
+    external_types: dict[str, str] | None = None
 
     @classmethod
     def collect(cls, manifest: SourceManifest, target: str, generator_version: str, support: dict[str, bytes], dependencies: tuple[NativeDependency, ...], formatter: dict[str, object] | None = None) -> "GenerationInputs":
         root = manifest.path.parent
         sources = {path.relative_to(root).as_posix(): sha256(path.read_bytes()).hexdigest() for path in discover_sources(manifest.path, manifest.sources, excludes=manifest.excludes)}
         dependency_identities = {".".join(item.plan.module): {"header": item.header, "namespace": item.namespace, "public_api": PublicApi.digest(item.plan), "abi": sha256(item.inventory.document()).hexdigest()} for item in dependencies}
-        return cls(generator_version, target, manifest.targets, manifest.document.value, sources, dependency_identities, GenerationInputs.support_identity(support), formatter)
+        external_types = {external.descriptor: external.digest for external in manifest.external_types}
+        return cls(generator_version, target, manifest.targets, manifest.document.value, sources, dependency_identities, GenerationInputs.support_identity(support), formatter, external_types or None)
 
     @staticmethod
     def support_identity(support: dict[str, bytes]) -> str:
@@ -40,5 +42,9 @@ class GenerationInputs:
 
         if self.formatter is not None:
             document["formatter"] = self.formatter
+
+        # A descriptor changes the external types the module adds, so its content is an input even when the module YAML still names the same file.
+        if self.external_types is not None:
+            document["external_types"] = self.external_types
 
         return sha256(json.dumps(document, sort_keys=True).encode("utf-8")).hexdigest()

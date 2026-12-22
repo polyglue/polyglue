@@ -79,6 +79,7 @@ When a new IDL no longer produces a file, PolyGlue keeps the old file as retired
 | `excludes` | `[]` | Files or patterns removed from `sources`. |
 | `dependencies.<alias>.path` | None | The `module.yaml` of a module whose types you import. |
 | `dependencies.<alias>.version` | Any version | The exact version the dependency must declare. |
+| `external_types` | `[]` | External type descriptors, relative to `module.yaml`. PolyGlue validates each descriptor and records its name, version and hash in the generated manifest. Using an external type from the IDL is not generated yet. |
 | `formatting.indent` | The template's own step: four spaces, two for Dart | Spaces per indentation level in generated sources. Alignment below one level stays as it is, and JSON and YAML files keep their indentation. |
 | `formatting.indent_style` | `spaces` | `tabs` writes one tab per indentation level. |
 | `formatting.line_endings` | `lf` | `crlf` writes Windows line endings in every generated file. |

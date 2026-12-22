@@ -37,6 +37,9 @@ Every problem PolyGlue reports has a stable code. The command line prints `file:
 | `DUPLICATE_OPERATION` | error | Two operations have the same name and argument types. | Change the name or the argument types of one operation. |
 | `DUPLICATE_SYMBOL` | error | A module declares the same name twice. | Rename one of the declarations. |
 | `EMPTY_INTERFACE` | error | An interface declares no operations and inherits none. | Add an operation or inherit from a base interface. |
+| `EXTERNAL_TYPE_DUPLICATE` | error | An external type has the name of another external type or declaration of its module. | Rename the external type in its descriptor. |
+| `EXTERNAL_TYPE_REPRESENTATION` | error | The representation of an external type is missing or of the wrong kind. | Name a scalar, or a value type or interface of the same module as module.Name. |
+| `EXTERNAL_TYPE_TARGET` | error | An external type has no mapping for a target that is generated. | Add a mapping for the target to the descriptor, or expose the representation there. |
 | `FLOAT_RANGE` | error | A floating point literal is outside the range of its type. | Use a value the target type can represent. |
 | `FORMATTER_FAILED` | error | The configured formatter failed or timed out on the staged output. | Fix the formatter options or raise targets.<target>.formatter.timeout. Nothing was published. |
 | `FORMATTER_MISSING` | error | The configured formatter cannot be found or started. | Install the formatter or fix targets.<target>.formatter.command. |

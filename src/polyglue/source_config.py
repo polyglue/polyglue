@@ -2,13 +2,19 @@ import keyword
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from hashlib import sha256
 from pathlib import Path
 
 from polyglue.compiler_limits import LIMIT_KEYS, CompilerLimits
 from polyglue.config_document import ConfigDocument, ConfigValue
 from polyglue.config_yaml import config_error, read_config_yaml
 from polyglue.dart_implementations import DartImplementations
+from polyglue.declaration import Declaration
+from polyglue.declaration_kind import DeclarationKind
+from polyglue.external_adapter import ExternalAdapter
 from polyglue.external_formatter import ExternalFormatter
+from polyglue.external_target import ExternalTarget
+from polyglue.external_type import ExternalType
 from polyglue.file_header import KEYS as HEADER_KEYS
 from polyglue.file_header import FileHeader
 from polyglue.formatting import INDENT_STYLES, LINE_ENDINGS, Formatting
@@ -19,6 +25,7 @@ from polyglue.naming_rule import NamingRule
 from polyglue.native_names import reserved_c_prefix, valid_clang_module, valid_cpp_namespace
 from polyglue.objc_swift_names import ObjcSwiftNames
 from polyglue.parser import valid_identifier
+from polyglue.record_body import RecordBody
 from polyglue.source_analysis import SourceAnalysis
 from polyglue.source_frontend import analyze_sources
 from polyglue.source_manifest import SourceManifest
@@ -56,6 +63,16 @@ TARGET_KEYS = {
 # The targets whose public names follow a naming policy. C names come only from @c.name and the C ABI rules.
 NAMED_TARGETS = ("cpp", "swift", "objc", "java", "kotlin", "dart", "wasm", "python", "csharp")
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
+EXTERNAL_KEYS = frozenset({"schema_version", "name", "version", "representation", "semantics", "ownership", "targets"})
+# A value type is carried by value, and a resource is an owned reference to an interface.
+EXTERNAL_OWNERSHIP = {"value": "value", "resource": "owned"}
+EXTERNAL_NAME = re.compile(r"[A-Z][A-Za-z0-9]*")
+EXTERNAL_SCALARS = frozenset({"bool", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64", "string", "bytes", "date", "timestamp", "duration", "uuid"})
+EXTERNAL_VALUE_KINDS = frozenset({DeclarationKind.RECORD, DeclarationKind.ENUM, DeclarationKind.FLAGS, DeclarationKind.VARIANT})
+# C, C++ and Objective-C name the headers a host type needs, and every other target names the imports.
+EXTERNAL_INCLUDE_TARGETS = frozenset({"c", "cpp", "objc"})
+HOST_TYPE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:(?:::|\.)[A-Za-z][A-Za-z0-9_]*)*")
+HOST_REFERENCE = re.compile(r"[A-Za-z0-9_@.:+-]+(?:/[A-Za-z0-9_@.:+-]+)*")
 MAX_MANIFESTS = 256
 AFFIX = re.compile(r"[A-Za-z0-9_]*")
 DART_PUBSPEC_NAME = re.compile(r"^name:[ \t]*([a-z][a-z0-9_]*)[ \t]*$", re.MULTILINE)
@@ -140,6 +157,9 @@ def load_source_config(config: Path) -> tuple[SourceAnalysis, dict[tuple[str, ..
         limits = limits.tighten(manifests[path].limits)
 
     analysis = analyze_sources(modules, roots, limits)
+
+    for path in sorted(owners.values()):
+        check_external_types(manifests[path], analysis)
     selected = tuple(sorted(owners)) if is_project else roots
     return analysis, owners_binary, selected
 
@@ -156,7 +176,7 @@ def load_manifest(path: Path, manifests: dict[Path, SourceManifest]) -> SourceMa
 
 def read_module(document: ConfigDocument) -> SourceManifest:
     path = document.path
-    config = mapping(document, document.value, "module configuration", {"module", "sources", "excludes", "dependencies", "targets", "compiler", "naming", "file_header", "formatting"})
+    config = mapping(document, document.value, "module configuration", {"module", "sources", "excludes", "dependencies", "external_types", "targets", "compiler", "naming", "file_header", "formatting"})
     metadata = mapping(document, config.get("module", {}), "module", {"name", "version", "binary"})
     name = module_name(document, metadata)
     version = parse_version(document, metadata, "module")
@@ -199,6 +219,7 @@ def read_module(document: ConfigDocument) -> SourceManifest:
     module_naming = naming_rules(document, config, "naming")
     target_naming = {target: merged_naming(module_naming, naming_rules(document, blocks.get(target, {}), f"targets.{target}.naming"), TARGET_DEFAULTS.get(target, CPP_DEFAULTS)) for target in NAMED_TARGETS}
     target_naming["swift"] = replace(target_naming["swift"], labels=label_policy(document, blocks.get("swift", {})))
+    external_types = parse_external_types(document, config.get("external_types", []), tuple(blocks))
     module_header = header_settings(document, config, "file_header")
     module_formatting = formatting_settings(document, config, "formatting")
     formatting = {target: Formatting(**(module_formatting | formatting_settings(document, blocks.get(target, {}), f"targets.{target}.formatting"))) for target in TARGET_KEYS}
@@ -241,7 +262,155 @@ def read_module(document: ConfigDocument) -> SourceManifest:
         wasm_implementations=wasm_implementations,
         dart_implementations=dart_implementations,
         declared_binary=parse_binary(document, metadata, "module.binary"),
+        external_types=external_types,
     )
+
+
+# Each descriptor is a file inside the module directory. A type name appears once per module, and the descriptor maps every target the module declares.
+def parse_external_types(document: ConfigDocument, value: ConfigValue, targets: tuple[str, ...]) -> tuple[ExternalType, ...]:
+    paths = strings(document, value, "external_types")
+    folder = document.path.parent.resolve()
+    owners: dict[str, str] = {}
+    types = []
+
+    for index, entry in enumerate(paths):
+        label = f"external_types.{index}"
+        path = template_path(document, entry, label)
+
+        if not path.is_file():
+            raise document.error("CONFIG_PATH", f"{label} must name a regular file", label)
+
+        external = read_external_type(path, path.relative_to(folder).as_posix())
+
+        if external.name in owners:
+            raise external.document.error("EXTERNAL_TYPE_DUPLICATE", f"External type {external.name} is also described by {owners[external.name]}", "name")
+
+        missing = [target for target in targets if target not in external.targets]
+
+        if missing:
+            raise external.document.error("EXTERNAL_TYPE_TARGET", f"External type {external.name} has no mapping for the declared target {missing[0]}. Add targets.{missing[0]} to {external.descriptor}.", "targets")
+
+        owners[external.name] = external.descriptor
+        types.append(external)
+
+    return tuple(types)
+
+
+def read_external_type(path: Path, descriptor: str) -> ExternalType:
+    document = read_config_yaml(path)
+    config = mapping(document, document.value, "external type", set(EXTERNAL_KEYS))
+    missing = sorted(EXTERNAL_KEYS - config.keys())
+
+    if missing:
+        raise document.error("CONFIG_VALUE", f"The external type descriptor needs {', '.join(missing)}")
+
+    schema = config["schema_version"]
+
+    if schema != 1 or isinstance(schema, bool):
+        raise document.error("CONFIG_VALUE", "schema_version must be 1", "schema_version")
+
+    name = text(document, config["name"], "name")
+
+    if not EXTERNAL_NAME.fullmatch(name):
+        raise document.error("CONFIG_VALUE", "name must be a PascalCase identifier", "name")
+
+    version = text(document, config["version"], "version")
+
+    if not VERSION.fullmatch(version):
+        raise document.error("CONFIG_VALUE", "version must use MAJOR.MINOR.PATCH", "version")
+
+    representation = text(document, config["representation"], "representation")
+    semantics = text(document, config["semantics"], "semantics")
+
+    if semantics not in EXTERNAL_OWNERSHIP:
+        raise document.error("CONFIG_VALUE", "semantics must be value or resource", "semantics")
+
+    ownership = text(document, config["ownership"], "ownership")
+
+    if ownership != EXTERNAL_OWNERSHIP[semantics]:
+        raise document.error("CONFIG_VALUE", f"ownership of a {semantics} type must be {EXTERNAL_OWNERSHIP[semantics]}", "ownership")
+
+    blocks = mapping(document, config["targets"], "targets", set(TARGET_KEYS))
+    targets = {target: parse_external_target(document, target, block) for target, block in blocks.items()}
+    return ExternalType(name, version, representation, semantics, ownership, targets, descriptor, sha256(path.read_bytes()).hexdigest(), document)
+
+
+# A target maps the type to a host type converted by a user adapter, or exposes the canonical representation as its public type.
+def parse_external_target(document: ConfigDocument, target: str, value: ConfigValue) -> ExternalTarget:
+    label = f"targets.{target}"
+    references = "includes" if target in EXTERNAL_INCLUDE_TARGETS else "imports"
+    block = mapping(document, value, label, {"type", references, "adapter", "expose_representation"})
+
+    if "expose_representation" in block:
+        if block["expose_representation"] is not True or len(block) != 1:
+            raise document.error("CONFIG_VALUE", f"{label}.expose_representation must be true and the only key of {label}", f"{label}.expose_representation")
+
+        return ExternalTarget(None, (), None)
+
+    if "type" not in block or "adapter" not in block:
+        raise document.error("CONFIG_VALUE", f"{label} needs type and adapter, or expose_representation: true", label)
+
+    adapter_label = f"{label}.adapter"
+    adapter = mapping(document, block["adapter"], adapter_label, {"type", references, "to_representation", "from_representation"})
+    absent = sorted({"type", "to_representation", "from_representation"} - adapter.keys())
+
+    if absent:
+        raise document.error("CONFIG_VALUE", f"{adapter_label} needs {', '.join(absent)}", adapter_label)
+
+    functions = [text(document, adapter[key], f"{adapter_label}.{key}") for key in ("to_representation", "from_representation")]
+    invalid = [function for function in functions if not valid_identifier(function)]
+
+    if invalid:
+        raise document.error("CONFIG_VALUE", f"{adapter_label} names an adapter function that is not an identifier: {invalid[0]}", adapter_label)
+
+    converter = ExternalAdapter(host_type(document, adapter["type"], f"{adapter_label}.type"), host_references(document, adapter.get(references, []), f"{adapter_label}.{references}"), functions[0], functions[1])
+    return ExternalTarget(host_type(document, block["type"], f"{label}.type"), host_references(document, block.get(references, []), f"{label}.{references}"), converter)
+
+
+def host_type(document: ConfigDocument, value: ConfigValue, label: str) -> str:
+    name = text(document, value, label)
+
+    if not HOST_TYPE.fullmatch(name):
+        raise document.error("CONFIG_VALUE", f"{label} must be a type name of plain identifiers joined by :: or .", label)
+
+    return name
+
+
+# A header or import names code the consumer's build resolves, so it never climbs out of a folder or starts at the file system root.
+def host_references(document: ConfigDocument, value: ConfigValue, label: str) -> tuple[str, ...]:
+    references = strings(document, value, label)
+    invalid = [reference for reference in references if not HOST_REFERENCE.fullmatch(reference) or ".." in reference.split("/")]
+
+    if invalid:
+        raise document.error("CONFIG_VALUE", f"{label} has a reference that is not a plain relative header or import: {invalid[0]}", label)
+
+    return references
+
+
+# The canonical representation is a scalar or a declaration of the same module: a value type for value semantics and an interface for a resource.
+def check_external_types(manifest: SourceManifest, analysis: SourceAnalysis) -> None:
+    module = ".".join(manifest.name)
+
+    for external in manifest.external_types:
+        if (*manifest.name, external.name) in analysis.symbols:
+            raise external.document.error("EXTERNAL_TYPE_DUPLICATE", f"External type {external.name} has the name of a declaration of module {module}", "name")
+
+        prefix, _, local = external.representation.rpartition(".")
+        declaration = analysis.symbols.get((*manifest.name, local)) if prefix == module else None
+        scalar = external.representation in EXTERNAL_SCALARS
+
+        if external.semantics == "value" and (scalar or declaration is not None and declaration.kind in EXTERNAL_VALUE_KINDS and not generic(declaration)):
+            continue
+
+        if external.semantics == "resource" and declaration is not None and declaration.kind is DeclarationKind.INTERFACE:
+            continue
+
+        expected = "a scalar or a record, enum, flags or variant without type parameters" if external.semantics == "value" else "an interface"
+        raise external.document.error("EXTERNAL_TYPE_REPRESENTATION", f"The representation of external type {external.name} must be {expected} of module {module}, written as {module}.Name: {external.representation}", "representation")
+
+
+def generic(declaration: Declaration) -> bool:
+    return isinstance(declaration.body, RecordBody) and bool(declaration.body.parameters)
 
 
 # The generated Dart package imports the library that defines the implementation classes the IDL names, so it depends on the app package that holds the library. The path names the library file inside the lib folder of that package, relative to the module YAML.

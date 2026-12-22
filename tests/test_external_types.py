@@ -1,0 +1,214 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from polyglue.compiler import Compiler
+from polyglue.semantic_error import SemanticError
+from polyglue.source_config import analyze_source_config
+
+IDL = """record GeoPointValue {
+    latitude: float64;
+    longitude: float64;
+}
+
+record Box<T> {
+    value: T;
+}
+
+interface Tracker +cpp {
+    static create(): Tracker;
+    count(): int32;
+}
+"""
+
+CPP_TARGET = """  cpp:
+    type: app::maps::GeoPoint
+    includes: [app/maps/geo-point.hpp]
+    adapter:
+      type: app::maps::GeoPointAdapter
+      includes: [geo-point-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+"""
+
+KOTLIN_TARGET = """  kotlin:
+    type: com.app.maps.GeoPoint
+    imports: [com.app.maps.GeoPoint, com.app.maps.GeoPointAdapter]
+    adapter:
+      type: com.app.maps.GeoPointAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+"""
+
+DESCRIPTOR = f"""schema_version: 1
+name: GeoPoint
+version: "1.0.0"
+representation: geo.GeoPointValue
+semantics: value
+ownership: value
+targets:
+{CPP_TARGET}{KOTLIN_TARGET}"""
+
+
+def write_module(root: Path, descriptors: dict[str, str], *, targets: str = "targets:\n  cpp: {}\n  kotlin: {}\n", listed: list[str] | None = None) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "geo.idl").write_text(IDL, encoding="utf-8")
+
+    for name, text in descriptors.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    paths = list(descriptors) if listed is None else listed
+    config = root / "module.yaml"
+    config.write_text(f"module: {{name: geo}}\nsources: [geo.idl]\nexternal_types: {json.dumps(paths)}\n{targets}", encoding="utf-8")
+    return config
+
+
+def descriptor(**changes: str) -> str:
+    text = DESCRIPTOR
+
+    for old, new in changes.items():
+        text = text.replace(old, new)
+
+    return text
+
+
+def test_a_descriptor_is_recorded_in_the_manifest_and_its_content_drives_regeneration(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR})
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("cpp", output)
+    manifest = json.loads((output / "polyglue-manifest.json").read_text(encoding="utf-8"))
+    entry = manifest["external_types"]["GeoPoint"]
+
+    assert entry["version"] == "1.0.0" and entry["representation"] == "geo.GeoPointValue" and entry["semantics"] == "value" and entry["ownership"] == "value"
+    assert entry["descriptor"] == "types/geo-point.yaml" and len(entry["sha256"]) == 64
+
+    (tmp_path / "geo/types/geo-point.yaml").write_text(DESCRIPTOR.replace('"1.0.0"', '"1.1.0"'), encoding="utf-8")
+    Compiler.from_file(config).generate("cpp", output, overwrite_owned=True)
+    regenerated = json.loads((output / "polyglue-manifest.json").read_text(encoding="utf-8"))
+
+    assert regenerated["external_types"]["GeoPoint"]["version"] == "1.1.0"
+    assert regenerated["input_fingerprint"] != manifest["input_fingerprint"]
+
+
+def test_a_module_without_descriptors_records_no_external_types(tmp_path):
+    config = write_module(tmp_path / "geo", {})
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("cpp", output)
+
+    assert json.loads((output / "polyglue-manifest.json").read_text(encoding="utf-8"))["external_types"] == {}
+
+
+def test_a_resource_maps_to_an_interface_and_a_scalar_backed_value_exposes_its_representation(tmp_path):
+    resource = descriptor(**{"name: GeoPoint": "name: TrackerHandle", "geo.GeoPointValue": "geo.Tracker", "semantics: value": "semantics: resource", "ownership: value": "ownership: owned"})
+    scalar = 'schema_version: 1\nname: Celsius\nversion: "2.0.0"\nrepresentation: float64\nsemantics: value\nownership: value\ntargets:\n  cpp: {expose_representation: true}\n  kotlin: {expose_representation: true}\n'
+    config = write_module(tmp_path / "geo", {"types/tracker.yaml": resource, "types/celsius.yaml": scalar})
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("kotlin", output)
+    recorded = json.loads((output / "polyglue-manifest.json").read_text(encoding="utf-8"))["external_types"]
+
+    assert {name: (entry["representation"], entry["ownership"]) for name, entry in recorded.items()} == {"Celsius": ("float64", "value"), "TrackerHandle": ("geo.Tracker", "owned")}
+
+
+@pytest.mark.parametrize(
+    ("text", "code", "message"),
+    [
+        (descriptor(**{"schema_version: 1": "schema_version: 2"}), "CONFIG_VALUE", "schema_version must be 1"),
+        (descriptor(**{"schema_version: 1": "schema_version: true"}), "CONFIG_VALUE", "schema_version must be 1"),
+        (descriptor(**{"semantics: value\n": ""}), "CONFIG_VALUE", "needs semantics"),
+        (descriptor(**{"name: GeoPoint": "name: geoPoint"}), "CONFIG_VALUE", "PascalCase"),
+        (descriptor(**{'"1.0.0"': '"1.0"'}), "CONFIG_VALUE", "MAJOR.MINOR.PATCH"),
+        (descriptor(**{"semantics: value": "semantics: shared"}), "CONFIG_VALUE", "value or resource"),
+        (descriptor(**{"ownership: value": "ownership: owned"}), "CONFIG_VALUE", "ownership of a value type must be value"),
+        (descriptor(**{"schema_version: 1": "schema_version: 1\nhash: true"}), "CONFIG_UNKNOWN_KEY", "hash"),
+        (descriptor(**{"  cpp:\n    type: app::maps::GeoPoint": "  cpp:\n    expose_representation: true\n    type: app::maps::GeoPoint"}), "CONFIG_VALUE", "must be true and the only key"),
+        (descriptor(**{"  kotlin:\n": "  kotlin:\n    expose_representation: false\n"}), "CONFIG_VALUE", "must be true and the only key"),
+        (descriptor(**{"    type: app::maps::GeoPoint\n": ""}), "CONFIG_VALUE", "needs type and adapter"),
+        (descriptor(**{"      from_representation: fromRepresentation\n  kotlin": "  kotlin"}), "CONFIG_VALUE", "needs from_representation"),
+        (descriptor(**{"to_representation: toRepresentation\n      from_representation: fromRepresentation\n  kotlin": "to_representation: to-value\n      from_representation: fromRepresentation\n  kotlin"}), "CONFIG_VALUE", "not an identifier: to-value"),
+        (descriptor(**{"type: app::maps::GeoPoint": "type: app::maps::GeoPoint<int>"}), "CONFIG_VALUE", "plain identifiers"),
+        (descriptor(**{"includes: [app/maps/geo-point.hpp]": "includes: [../geo-point.hpp]"}), "CONFIG_VALUE", "../geo-point.hpp"),
+        (descriptor(**{"includes: [geo-point-adapter.hpp]": "includes: [/usr/include/geo.hpp]"}), "CONFIG_VALUE", "/usr/include/geo.hpp"),
+        (descriptor(**{"    imports: [com.app.maps.GeoPoint, com.app.maps.GeoPointAdapter]": "    includes: [geo.h]"}), "CONFIG_UNKNOWN_KEY", "includes"),
+        (descriptor(**{"  kotlin:": "  rust:"}), "CONFIG_UNKNOWN_KEY", "rust"),
+        (descriptor(**{"  kotlin:\n": "  kotlin_unused:\n"}), "CONFIG_UNKNOWN_KEY", "kotlin_unused"),
+    ],
+)
+def test_descriptor_schema_rejects_each_invalid_field(tmp_path, text, code, message):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": text})
+
+    with pytest.raises(SemanticError, match=message) as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == code
+    assert raised.value.span.source_name.endswith("types/geo-point.yaml")
+
+
+@pytest.mark.parametrize(("representation", "semantics"), [("other.GeoPointValue", "value"), ("geo.Missing", "value"), ("geo.Tracker", "value"), ("geo.Box", "value"), ("GeoPointValue", "value"), ("void", "value"), ("geo.GeoPointValue", "resource"), ("int32", "resource")])
+def test_representation_must_be_a_matching_type_of_the_same_module(tmp_path, representation, semantics):
+    ownership = "value" if semantics == "value" else "owned"
+    text = descriptor(**{"geo.GeoPointValue": representation, "semantics: value": f"semantics: {semantics}", "ownership: value": f"ownership: {ownership}"})
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": text})
+
+    with pytest.raises(SemanticError, match="representation of external type GeoPoint") as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == "EXTERNAL_TYPE_REPRESENTATION"
+
+
+def test_a_type_name_is_unique_among_descriptors_and_declarations(tmp_path):
+    config = write_module(tmp_path / "twice", {"types/a.yaml": DESCRIPTOR, "types/b.yaml": DESCRIPTOR})
+
+    with pytest.raises(SemanticError, match="also described by types/a.yaml") as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == "EXTERNAL_TYPE_DUPLICATE"
+
+    config = write_module(tmp_path / "declared", {"types/a.yaml": descriptor(**{"name: GeoPoint": "name: Tracker"})})
+
+    with pytest.raises(SemanticError, match="name of a declaration of module geo") as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == "EXTERNAL_TYPE_DUPLICATE"
+
+
+def test_every_declared_and_generated_target_needs_a_mapping(tmp_path):
+    config = write_module(tmp_path / "declared", {"types/geo-point.yaml": DESCRIPTOR}, targets="targets:\n  cpp: {}\n  swift: {}\n")
+
+    with pytest.raises(SemanticError, match="no mapping for the declared target swift") as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == "EXTERNAL_TYPE_TARGET"
+
+    config = write_module(tmp_path / "generated", {"types/geo-point.yaml": DESCRIPTOR}, targets="")
+
+    with pytest.raises(SemanticError, match="no mapping for the target dart") as raised:
+        Compiler.from_file(config).generate("dart", tmp_path / "out")
+
+    assert raised.value.code == "EXTERNAL_TYPE_TARGET"
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("listed", [["types"], ["../outside.yaml"], ["types/missing.yaml"]])
+def test_a_descriptor_path_names_a_file_inside_the_module(tmp_path, listed):
+    (tmp_path / "outside.yaml").write_text(DESCRIPTOR, encoding="utf-8")
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR}, listed=listed)
+
+    with pytest.raises(SemanticError) as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code == "CONFIG_PATH"
+
+
+def test_descriptors_are_data_and_reject_yaml_tags(tmp_path):
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": "!!python/object:os.system\nname: GeoPoint\n"})
+
+    with pytest.raises(SemanticError) as raised:
+        analyze_source_config(config)
+
+    assert raised.value.code in {"CONFIG_SYNTAX", "CONFIG_TYPE"}

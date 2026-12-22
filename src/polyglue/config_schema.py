@@ -23,6 +23,7 @@ SETTINGS = (
     ConfigSetting("excludes", "module", "list<string>", "paths or glob patterns relative to the module YAML", [], "`[]`", False, "replace"),
     ConfigSetting("dependencies.<alias>.path", "module", "string", "path of a module YAML file", None, "None", False, "replace"),
     ConfigSetting("dependencies.<alias>.version", "module", "string", "MAJOR.MINOR.PATCH", None, "Any version", True, "replace"),
+    ConfigSetting("external_types", "module", "list<string>", "paths of external type descriptors inside the module directory", [], "`[]`", False, "replace"),
     ConfigSetting("targets.<target>", "target", "mapping", ", ".join(TARGETS), None, "Not generated", False, "merge"),
     ConfigSetting("targets.<target>.output", "target", "string", "relative path of plain directory names inside the module directory", None, "`generated/<target>`", False, "replace"),
     ConfigSetting("targets.c.prefix", "target", "string", "lowercase snake_case C identifier that is not polyglue and does not start with polyglue_", None, "The module name in snake_case, with `.` replaced by `_`", False, "replace"),

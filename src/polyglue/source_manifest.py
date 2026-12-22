@@ -4,6 +4,7 @@ from pathlib import Path
 from polyglue.config_document import ConfigDocument
 from polyglue.dart_implementations import DartImplementations
 from polyglue.external_formatter import ExternalFormatter
+from polyglue.external_type import ExternalType
 from polyglue.file_header import FileHeader
 from polyglue.formatting import Formatting
 from polyglue.naming_policy import NamingPolicy
@@ -53,6 +54,8 @@ class SourceManifest:
     # The app binary the module YAML declares, and once the configuration is loaded, the binary every module of the invocation compiles into.
     declared_binary: str | None = None
     binary: str = ""
+    # The types the module adds from external type descriptors.
+    external_types: tuple[ExternalType, ...] = ()
 
     def output(self, target: str) -> str:
         return dict(self.outputs).get(target, f"generated/{target}")

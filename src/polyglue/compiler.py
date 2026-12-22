@@ -141,6 +141,11 @@ class Compiler:
 
         analysis, manifests, selected = load_source_config(self.config)
         manifest = manifests[self.select(selected, module)]
+        unmapped = [external for external in manifest.external_types if target not in external.targets]
+
+        if unmapped:
+            raise unmapped[0].document.error("EXTERNAL_TYPE_TARGET", f"External type {unmapped[0].name} has no mapping for the target {target}. Add targets.{target} to {unmapped[0].descriptor}.", "targets")
+
         header = self.native_header(manifest, target)
 
         if hides_standard_header(header):
@@ -335,6 +340,7 @@ class Compiler:
             "abi": sha256(files["polyglue-abi.json"]).hexdigest(),
             "generic_owners": owners,
             "capabilities": PublicApi.capabilities(plan),
+            "external_types": {external.name: external.manifest_entry() for external in manifest.external_types},
         }
         publish_native(output, plan.module, target, files | support, metadata, overwrite_owned=overwrite_owned, cleanup_retired=cleanup_retired)
         return tuple(files)
