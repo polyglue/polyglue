@@ -4,7 +4,7 @@
 
 
     {{ prefix }}static {{ profile.result_type(operation.result, operation.async_contract) }} {{ operation.cpp_name }}({{ profile.parameters(operation.arguments) }}) {
-        {{ "" if operation.result.c_name == "void" else "return " }}{{ profile.binding(interface) }}.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
+        {{ "" if operation.result.c_name == "void" and not operation.async_contract else "return " }}{{ profile.binding(interface) }}.{{ operation.cpp_name }}({{ profile.arguments(operation.arguments) }});
     }
 {%- endfor %}
 {% if interface.ancestors %}
