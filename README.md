@@ -83,6 +83,7 @@ See the [target matrix](PROJECT.md#2-supported-languages-and-platforms) for cove
 - [Call code across languages](docs/cross-layer-calls.md)
 - [Configuration and command line](docs/configuration.md)
 - [Diagnostics](docs/diagnostics.md)
+- [Troubleshooting](docs/troubleshooting.md)
 - [Security review of untrusted inputs](docs/security-review.md)
 - [Cross-language acceptance](docs/acceptance.md)
 - Language guides: [C](docs/languages/c.md), [C++](docs/languages/cpp.md), [Swift](docs/languages/swift.md), [Kotlin](docs/languages/kotlin.md), [Java](docs/languages/java.md), [Objective-C](docs/languages/objective-c.md), [Dart](docs/languages/dart.md), [JavaScript](docs/languages/javascript.md), [Python](docs/languages/python.md) and [C#](docs/languages/csharp.md)

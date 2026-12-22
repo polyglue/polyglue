@@ -319,3 +319,4 @@ PolyGlue uses YAML 1.2. Only `true`, `false`, `null` and plain decimal numbers a
 - [Call code across languages](cross-layer-calls.md)
 - [Custom templates](templates.md)
 - [Diagnostics](diagnostics.md)
+- [Troubleshooting](troubleshooting.md)
