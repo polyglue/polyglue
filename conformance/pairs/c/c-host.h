@@ -37,6 +37,10 @@ polyglue_status c_host_verify_buffers(polyglue_token partner, const char* provid
 polyglue_status c_host_slot_partner(polyglue_token* partner);
 polyglue_status c_host_verify_slots(polyglue_token partner, const char* provider, char* message, size_t size);
 
+/* The same two functions for external types and the types of other modules. */
+polyglue_status c_host_travel_partner(polyglue_token* partner);
+polyglue_status c_host_verify_travels(polyglue_token partner, const char* provider, char* message, size_t size);
+
 /* Puts a clerk of C in its slot through an attachment of C alone, and closes that attachment. */
 polyglue_status c_host_attach(void);
 polyglue_status c_host_detach(void);

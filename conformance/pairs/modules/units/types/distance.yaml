@@ -1,0 +1,32 @@
+# The distance that every host already has as its own class. The number is in meters.
+schema_version: 1
+name: Distance
+version: "1.0.0"
+representation: float64
+semantics: value
+ownership: value
+targets:
+  c:
+    expose_representation: true
+  cpp:
+    type: conformance::hosts::Distance
+    includes: [hosts/distance.hpp]
+    adapter:
+      type: conformance::hosts::DistanceAdapter
+      includes: [hosts/distance-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  java:
+    type: conformance.hosts.Distance
+    imports: [conformance.hosts.Distance, conformance.hosts.DistanceAdapter]
+    adapter:
+      type: conformance.hosts.DistanceAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  kotlin:
+    type: conformance.hosts.Distance
+    imports: [conformance.hosts.Distance, conformance.hosts.kotlin.KotlinDistanceAdapter]
+    adapter:
+      type: conformance.hosts.kotlin.KotlinDistanceAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation

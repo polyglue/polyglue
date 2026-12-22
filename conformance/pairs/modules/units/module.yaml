@@ -1,0 +1,16 @@
+# The module at the bottom of the graph, which owns an external type.
+module:
+  name: units
+sources: [units.idl]
+external_types: [types/distance.yaml]
+targets:
+  c:
+    include_prefix: conformance/units
+  cpp:
+    namespace: conformance::units
+    include_prefix: conformance/units
+  java:
+    package: conformance.units
+    include_prefix: conformance/units
+  kotlin:
+    include_prefix: conformance/units

@@ -1,6 +1,8 @@
 package conformance.pairs;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.UnaryOperator;
 import polyglue.support.PolyGlueRuntimeError;
 import polyglue.support.PolyGlueStatus;
@@ -25,6 +27,17 @@ final class JavaRecorder {
             operation.run();
         } catch (PolyGlueRuntimeError error) {
             return error.getStatus();
+        }
+
+        return PolyGlueStatus.Ok;
+    }
+
+    /** The status of a future that failed, which join wraps in an exception of its own. */
+    static PolyGlueStatus failure(CompletableFuture<?> answer) {
+        try {
+            answer.join();
+        } catch (CompletionException error) {
+            return error.getCause() instanceof PolyGlueRuntimeError cause ? cause.getStatus() : PolyGlueStatus.Ok;
         }
 
         return PolyGlueStatus.Ok;

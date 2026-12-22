@@ -1,3 +1,7 @@
+import rails.{Gauge, Rail};
+import roads.Road as Way;
+import units.{Distance, Span};
+
 /// Every host implements a partner with values of its own language, and every other host calls it.
 /// The next functions know the values of a case table, reject any other input and return the value that follows it. The echo functions return the input.
 interface Partner {
@@ -49,6 +53,8 @@ interface Roster +cpp {
     static findBuffers(host: string): BufferPartner;
     static joinSlots(host: string, partner: SlotPartner): void;
     static findSlots(host: string): SlotPartner;
+    static joinTravels(host: string, partner: TravelPartner): void;
+    static findTravels(host: string): TravelPartner;
     static passed(caseId: string, usage: string, consumer: string, provider: string): void;
     /// Adds the partners that C and C++ implement.
     static joinNative(): void;
@@ -324,4 +330,43 @@ interface SlotPartner {
     clearClerk(): void;
     /// Tells the observers of the slot that the data of the clerk changed.
     notifyClerk(): void;
+}
+
+/// The representation of the external type Mark.
+record MarkValue {
+    label: string;
+    weight: float64;
+}
+
+/// Reaches the types of three modules, which meet again in units.
+record Journey {
+    way: Way;
+    rail: Rail;
+    total: Distance;
+}
+
+/// Uses the classes that each host already has, and the types of other modules.
+interface TravelPartner {
+    /// Returns the mark with "+" after its label and twice its weight, and keeps it.
+    nextMark(mark: Mark): Mark;
+    /// Returns the mark that nextMark returned last.
+    keptMark(): Mark;
+    /// Answers with the rule of nextMark after the call that started it.
+    async laterMark(mark: Mark): Mark;
+    /// Returns a mark with a negative weight, which no host accepts.
+    wrongMark(): Mark;
+
+    /// Returns twice the distance.
+    twice(length: Distance): Distance;
+    /// Returns the spans with twice their length, and no distance when there is none.
+    twiceAll(spans: list<Span>, extra: optional<Distance>): list<optional<Distance>>;
+
+    /// Returns the road with "+" after its name and twice its length.
+    widen(way: Way): Way;
+    /// Answers with a negative width, which no host accepts.
+    async wrongGauge(gauge: Gauge): Gauge;
+    /// Returns a span that starts where the road starts and has the length of both.
+    combine(way: Way, rail: Rail): Span;
+    /// Returns a journey over both, with the length of both and of the gauge as its total.
+    plan(way: Way, rail: Rail): Journey;
 }

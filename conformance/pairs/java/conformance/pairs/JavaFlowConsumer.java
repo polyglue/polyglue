@@ -2,7 +2,6 @@ package conformance.pairs;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.function.BooleanSupplier;
 import polyglue.support.CancellationSource;
 import polyglue.support.PolyGlueResult;
@@ -46,7 +45,7 @@ final class JavaFlowConsumer {
         boolean early = delayed.isDone();
         partner.open();
         requireAsync(!early && delayed.join() == 8, "delayed-completion");
-        requireAsync(failure(partner.fail()) == PolyGlueStatus.ProviderFailed, "error");
+        requireAsync(JavaRecorder.failure(partner.fail()) == PolyGlueStatus.ProviderFailed, "error");
     }
 
     private void verifyCancellation() {
@@ -60,7 +59,7 @@ final class JavaFlowConsumer {
         CompletableFuture<Integer> endless = partner.runEndlessly(second.token());
         started = becomes(partner::isRunning);
         second.cancel();
-        requireAsync(cancelled && started && failure(endless) == PolyGlueStatus.Cancelled && becomes(() -> !partner.isRunning()), "cancellation");
+        requireAsync(cancelled && started && JavaRecorder.failure(endless) == PolyGlueStatus.Cancelled && becomes(() -> !partner.isRunning()), "cancellation");
     }
 
     private void verifyEnds() {
@@ -124,16 +123,6 @@ final class JavaFlowConsumer {
         } catch (InterruptedException error) {
             throw new IllegalStateException(error);
         }
-    }
-
-    private static PolyGlueStatus failure(CompletableFuture<Integer> answer) {
-        try {
-            answer.join();
-        } catch (CompletionException error) {
-            return error.getCause() instanceof PolyGlueRuntimeError cause ? cause.getStatus() : PolyGlueStatus.Ok;
-        }
-
-        return PolyGlueStatus.Ok;
     }
 
     private void requireAsync(boolean condition, String name) {

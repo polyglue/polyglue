@@ -1,0 +1,17 @@
+# The other module that uses units, through an alias of the module.
+module:
+  name: rails
+sources: [rails.idl]
+dependencies:
+  units: {path: ../units/module.yaml}
+targets:
+  c:
+    include_prefix: conformance/rails
+  cpp:
+    namespace: conformance::rails
+    include_prefix: conformance/rails
+  java:
+    package: conformance.rails
+    include_prefix: conformance/rails
+  kotlin:
+    include_prefix: conformance/rails

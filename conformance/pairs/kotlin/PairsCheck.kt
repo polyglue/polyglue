@@ -13,6 +13,7 @@ public fun main(arguments: Array<String>) {
     Roster.joinFlows("kotlin", KotlinFlowPartner())
     Roster.joinBuffers("kotlin", KotlinBufferPartner())
     Roster.joinSlots("kotlin", KotlinSlotPartner())
+    Roster.joinTravels("kotlin", KotlinTravelPartner())
     val hosts = listOf("c", "cpp", "java", "kotlin")
 
     for (provider in hosts) {
@@ -30,6 +31,7 @@ public fun main(arguments: Array<String>) {
             KotlinFlowConsumer(Roster.findFlows(provider), provider).verify()
             KotlinBufferConsumer(Roster.findBuffers(provider), provider).verify()
             KotlinSlotConsumer(Roster.findSlots(provider), provider).verify()
+            KotlinTravelConsumer(Roster.findTravels(provider), provider).verify()
         }
     }
 

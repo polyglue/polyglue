@@ -2,6 +2,11 @@
 module:
   name: pairs
 sources: [pairs.idl]
+external_types: [types/mark.yaml]
+dependencies:
+  units: {path: modules/units/module.yaml}
+  roads: {path: modules/roads/module.yaml}
+  rails: {path: modules/rails/module.yaml}
 targets:
   c: {}
   cpp:

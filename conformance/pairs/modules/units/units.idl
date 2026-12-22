@@ -1,0 +1,10 @@
+/// A distance that starts at a place.
+record Span {
+    start: string;
+    length: Distance;
+}
+
+/// A distance without a place.
+record Width {
+    length: Distance;
+}

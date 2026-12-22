@@ -61,12 +61,14 @@ jobs:
           root=$(pwd -W 2>/dev/null || pwd)
           work="$root/build/pairs"
           mkdir -p "$work" "$root/build/results"
-          for target in cpp java kotlin; do
-            uv run --locked polyglue generate --target "$target" --config conformance/pairs/module.yaml --output "$work/$target"
+          for module in units roads rails pairs; do
+            for target in cpp java kotlin; do
+              uv run --locked polyglue generate --config conformance/pairs/polyglue.yaml --module "$module" --target "$target" --output "$work/$target-$module"
+            done
           done
-          cmake -S conformance/pairs/jvm -B "$work/native" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DPOLYGLUE_JAVA_BUNDLE="$work/java" -DPOLYGLUE_KOTLIN_BUNDLE="$work/kotlin" -DCMAKE_BUILD_TYPE=Release
+          cmake -S conformance/pairs/jvm -B "$work/native" -DPOLYGLUE_BUNDLES="$work" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          examples/jvm/gradlew --no-daemon --project-dir conformance/pairs/jvm -PpolyglueJavaBundle="$work/java" -PpolyglueKotlinBundle="$work/kotlin" -PpolyglueLibraryPath="$work/native/lib" run --args="$work/passed.txt"
+          examples/jvm/gradlew --no-daemon --project-dir conformance/pairs/jvm -PpolyglueBundles="$work" -PpolyglueLibraryPath="$work/native/lib" run --args="$work/passed.txt"
           uv run --locked python tools/conformance.py collect --platform ${{ matrix.platform }} --revision "$GITHUB_SHA" --fixture conformance/pairs/pairs.idl --abi-profile 64-bit-little-endian --output build/results/jvm-${{ matrix.platform }}.json "$work/passed.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -112,7 +114,7 @@ jobs:
         run: |
           uv run --locked python tools/conformance.py inventory --check
           # The scope grows with every host and category that runs. The first line of the report compares it with the whole inventory.
-          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --host c --host cpp --host java --host kotlin --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services build/results/*.json
+          uv run --locked python tools/conformance.py verify --revision "$GITHUB_SHA" --platform linux --platform windows --host c --host cpp --host java --host kotlin --category scalars --category strings --category time-uuid --category collections --category named-types --category optional-result --category interfaces --category callbacks --category async --category streams --category buffers --category services --category external-types --category modules build/results/*.json
       - name: Record evidence
         if: ${{ !cancelled() }}
         run: uv run --locked python tools/ci-evidence.py --kind host --tool "uv=uv --version" --tool "python=uv run --locked python --version"

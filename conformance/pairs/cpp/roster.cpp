@@ -17,6 +17,8 @@
 #include "cpp-stamp-consumer.hpp"
 #include "cpp-stamp-partner.hpp"
 #include "cpp-tracked-data.hpp"
+#include "cpp-travel-consumer.hpp"
+#include "cpp-travel-partner.hpp"
 #include "native-c.hpp"
 #include "pairs.hpp"
 #include "roster-book.hpp"
@@ -83,6 +85,14 @@ std::shared_ptr<SlotPartner> Roster::findSlots(std::string host) {
     return RosterBook::shared().findSlots(host);
 }
 
+void Roster::joinTravels(std::string host, std::shared_ptr<TravelPartner> partner) {
+    RosterBook::shared().joinTravels(host, std::move(partner));
+}
+
+std::shared_ptr<TravelPartner> Roster::findTravels(std::string host) {
+    return RosterBook::shared().findTravels(host);
+}
+
 polyglue::DataRef Roster::trackedData() {
     return CppTrackedData::create();
 }
@@ -139,6 +149,7 @@ void Roster::joinNative() {
     joinFlows("cpp", FlowPartner::wrap(std::make_shared<CppFlowPartner>()));
     joinBuffers("cpp", BufferPartner::wrap(std::make_shared<CppBufferPartner>()));
     joinSlots("cpp", std::make_shared<CppSlotPartner>());
+    joinTravels("cpp", TravelPartner::wrap(std::make_shared<CppTravelPartner>()));
     NativeC::join(c_host_partner, pairs_roster_join);
     NativeC::join(c_host_stamp_partner, pairs_roster_join_stamps);
     NativeC::join(c_host_model_partner, pairs_roster_join_models);
@@ -146,6 +157,7 @@ void Roster::joinNative() {
     NativeC::join(c_host_flow_partner, pairs_roster_join_flows);
     NativeC::join(c_host_buffer_partner, pairs_roster_join_buffers);
     NativeC::join(c_host_slot_partner, pairs_roster_join_slots);
+    NativeC::join(c_host_travel_partner, pairs_roster_join_travels);
 }
 
 void Roster::verifyNative(std::string provider) {
@@ -157,6 +169,7 @@ void Roster::verifyNative(std::string provider) {
         CppFlowConsumer(findFlows(provider), provider).verify();
         CppBufferConsumer(findBuffers(provider), provider).verify();
         CppSlotConsumer(findSlots(provider), provider).verify();
+        CppTravelConsumer(findTravels(provider), provider).verify();
     }
 
     if (provider != "c") {
@@ -167,6 +180,7 @@ void Roster::verifyNative(std::string provider) {
         NativeC::verify(provider, pairs_roster_find_flows, c_host_verify_flows);
         NativeC::verify(provider, pairs_roster_find_buffers, c_host_verify_buffers);
         NativeC::verify(provider, pairs_roster_find_slots, c_host_verify_slots);
+        NativeC::verify(provider, pairs_roster_find_travels, c_host_verify_travels);
     }
 }
 

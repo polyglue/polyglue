@@ -1,16 +1,22 @@
 cmake_minimum_required(VERSION 3.25)
 project(polyglue_conformance_pairs LANGUAGES C CXX)
 
-set(POLYGLUE_CPP_BUNDLE "" CACHE PATH "Generated C++ bundle of conformance/pairs")
-set(POLYGLUE_JAVA_BUNDLE "" CACHE PATH "Generated Java bundle of conformance/pairs")
-set(POLYGLUE_KOTLIN_BUNDLE "" CACHE PATH "Generated Kotlin bundle of conformance/pairs")
+set(POLYGLUE_BUNDLES "" CACHE PATH "Directory of the generated bundles, one per target and module, such as cpp-pairs")
 
-add_subdirectory("${POLYGLUE_KOTLIN_BUNDLE}/support" support)
-include("${POLYGLUE_KOTLIN_BUNDLE}/support/jni/jni-target.cmake")
+add_subdirectory("${POLYGLUE_BUNDLES}/kotlin-pairs/support" support)
+include("${POLYGLUE_BUNDLES}/kotlin-pairs/support/jni/jni-target.cmake")
+
+set(MODULE_SOURCES)
+set(MODULE_HEADERS)
+
+foreach(module units roads rails)
+    list(APPEND MODULE_SOURCES "${POLYGLUE_BUNDLES}/java-${module}/${module}-java.cpp" "${POLYGLUE_BUNDLES}/kotlin-${module}/${module}-kotlin.cpp")
+    list(APPEND MODULE_HEADERS "${POLYGLUE_BUNDLES}/cpp-${module}/include")
+endforeach()
 
 # The app binary takes its default name from the module. The $<0:> expression keeps multi-config generators from adding a configuration folder.
-add_library(pairs_native SHARED ../c/c-buffer-consumer.c ../c/c-buffer-partner.c ../c/c-clerk.c ../c/c-consumer.c ../c/c-flow-consumer.c ../c/c-flow-partner.c ../c/c-model-consumer.c ../c/c-model-partner.c ../c/c-object-consumer.c ../c/c-object-partner.c ../c/c-objects.c ../c/c-partner.c ../c/c-slot-consumer.c ../c/c-slot-partner.c ../c/c-stamp-consumer.c ../c/c-stamp-partner.c ../cpp/roster.cpp "${POLYGLUE_CPP_BUNDLE}/pairs.cpp" "${POLYGLUE_JAVA_BUNDLE}/pairs-java.cpp" "${POLYGLUE_KOTLIN_BUNDLE}/pairs-kotlin.cpp")
-target_include_directories(pairs_native PRIVATE "${POLYGLUE_CPP_BUNDLE}")
+add_library(pairs_native SHARED ../c/c-buffer-consumer.c ../c/c-buffer-partner.c ../c/c-clerk.c ../c/c-consumer.c ../c/c-flow-consumer.c ../c/c-flow-partner.c ../c/c-model-consumer.c ../c/c-model-partner.c ../c/c-object-consumer.c ../c/c-object-partner.c ../c/c-objects.c ../c/c-partner.c ../c/c-slot-consumer.c ../c/c-slot-partner.c ../c/c-stamp-consumer.c ../c/c-stamp-partner.c ../c/c-travel-consumer.c ../c/c-travel-partner.c ../cpp/roster.cpp "${POLYGLUE_BUNDLES}/cpp-pairs/pairs.cpp" "${POLYGLUE_BUNDLES}/java-pairs/pairs-java.cpp" "${POLYGLUE_BUNDLES}/kotlin-pairs/pairs-kotlin.cpp" ${MODULE_SOURCES})
+target_include_directories(pairs_native PRIVATE "${POLYGLUE_BUNDLES}/cpp-pairs" ${MODULE_HEADERS} ../cpp)
 target_link_libraries(pairs_native PRIVATE polyglue::cpp polyglue::jni)
 set_target_properties(pairs_native PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib$<0:>")
 

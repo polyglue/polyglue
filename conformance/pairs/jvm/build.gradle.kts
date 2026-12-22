@@ -3,8 +3,9 @@ plugins {
     application
 }
 
-val javaBundle = file(providers.gradleProperty("polyglueJavaBundle").get())
-val kotlinBundle = file(providers.gradleProperty("polyglueKotlinBundle").get())
+// The directory of the generated bundles, one per target and module, such as java-pairs.
+val bundles = file(providers.gradleProperty("polyglueBundles").get())
+val modules = listOf("units", "roads", "rails", "pairs")
 val libraryPath = file(providers.gradleProperty("polyglueLibraryPath").get())
 
 dependencies {
@@ -23,10 +24,10 @@ kotlin {
 }
 
 sourceSets.named("main") {
-    java.srcDirs(javaBundle.resolve("java"), javaBundle.resolve("support/java"), "../java")
+    java.srcDirs(modules.map { bundles.resolve("java-$it/java") }, bundles.resolve("java-pairs/support/java"), "../java")
 }
 
-apply(from = kotlinBundle.resolve("polyglue-integration.gradle"))
+apply(from = bundles.resolve("kotlin-pairs/polyglue-integration.gradle"))
 
 application {
     mainClass = "conformance.pairs.kotlin.PairsCheckKt"

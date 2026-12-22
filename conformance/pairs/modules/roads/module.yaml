@@ -1,0 +1,17 @@
+# One of the two modules that use units.
+module:
+  name: roads
+sources: [roads.idl]
+dependencies:
+  units: {path: ../units/module.yaml}
+targets:
+  c:
+    include_prefix: conformance/roads
+  cpp:
+    namespace: conformance::roads
+    include_prefix: conformance/roads
+  java:
+    package: conformance.roads
+    include_prefix: conformance/roads
+  kotlin:
+    include_prefix: conformance/roads

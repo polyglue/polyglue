@@ -14,6 +14,7 @@ public final class JavaHost {
         Roster.joinFlows("java", new JavaFlowPartner());
         Roster.joinBuffers("java", new JavaBufferPartner());
         Roster.joinSlots("java", new JavaSlotPartner());
+        Roster.joinTravels("java", new JavaTravelPartner());
     }
 
     public static void verify(String provider) {
@@ -24,6 +25,7 @@ public final class JavaHost {
         new JavaFlowConsumer(Roster.findFlows(provider), provider).verify();
         new JavaBufferConsumer(Roster.findBuffers(provider), provider).verify();
         new JavaSlotConsumer(Roster.findSlots(provider), provider).verify();
+        new JavaTravelConsumer(Roster.findTravels(provider), provider).verify();
     }
 
     /** Puts a clerk of Java in its slot, in the attachment that Java and Kotlin share. */

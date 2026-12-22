@@ -1,0 +1,32 @@
+# The mark that every host already has as its own class.
+schema_version: 1
+name: Mark
+version: "1.0.0"
+representation: pairs.MarkValue
+semantics: value
+ownership: value
+targets:
+  c:
+    expose_representation: true
+  cpp:
+    type: conformance::hosts::Mark
+    includes: [hosts/mark.hpp]
+    adapter:
+      type: conformance::hosts::MarkAdapter
+      includes: [hosts/mark-adapter.hpp]
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  java:
+    type: conformance.hosts.Mark
+    imports: [conformance.hosts.Mark, conformance.hosts.MarkAdapter]
+    adapter:
+      type: conformance.hosts.MarkAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
+  kotlin:
+    type: conformance.hosts.Mark
+    imports: [conformance.hosts.Mark, conformance.hosts.kotlin.KotlinMarkAdapter]
+    adapter:
+      type: conformance.hosts.kotlin.KotlinMarkAdapter
+      to_representation: toRepresentation
+      from_representation: fromRepresentation
