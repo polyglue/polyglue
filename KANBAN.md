@@ -2,30 +2,32 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (22 tasks) | DOING (10 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (197 tasks, 30 days) |
+| TODO (20 tasks) | DOING (10 tasks) | BLOCKED (0 tasks) | REVIEW (1 task) | TESTING (0 tasks) | DONE (199 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 |
-| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 |
-| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-561 · Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE](#kb-561)**<br>🟠 high · `fix` · 5/10 |
-| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-560 · Use the IDL parameter names in C and Swift signatures](#kb-560)**<br>🟠 high · `fix` · 5/10 |
-| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-485 · Record Android emulator and iOS simulator smoke tests](#kb-485)**<br>🟡 medium · `test` · 4/10 |
-| **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 |
-| **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 |
-| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 |
-| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 |
-| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 |
-| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 |
-| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 |
-| **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | **[KB-413 · Keep Swift and Objective-C as separate frameworks with the same default module name](#kb-413)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-374 · Execute every feasible ordered language pair against the inventory](#kb-374)**<br>🔴 critical · `test` · 8/10 | **[KB-533 · Rewrite the documentation with every language, labeled code, emojis, create and shared, and async](#kb-533)**<br>🔴 critical · `docs` · 8/10 | — | **[KB-514 · Rewrite the user documentation in simple English](#kb-514)**<br>🟠 high · `docs` · 6/10 | — | **[KB-478 · Establish performance baselines for bridge hot paths](#kb-478)**<br>🟡 medium · `test` · 5/10 |
+| **[KB-378 · Complete the final reviews and stabilization](#kb-378)**<br>🔴 critical · `test` · 9/10 | **[KB-544 · Generate every IDL feature for C](#kb-544)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-474 · Inject failures at every allocation, root and publication point](#kb-474)**<br>🟠 high · `test` · 6/10 |
+| **[KB-376 · Pass every baseline workflow in hosted CI on the candidate revision](#kb-376)**<br>🟠 high · `test` · 4/10 | **[KB-545 · Generate every IDL feature for C++](#kb-545)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-563 · Use the IDL parameter names in Objective-C declarations](#kb-563)**<br>🟡 medium · `fix` · 4/10 |
+| **[KB-463 · Generate Flutter platform glue with engine-scoped attachments](#kb-463)**<br>🟠 high · `feature` · 8/10 | **[KB-546 · Generate every IDL feature for Swift](#kb-546)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-562 · Export JS interfaces as real classes without internal helpers](#kb-562)**<br>🟡 medium · `fix` · 6/10 |
+| **[KB-472 · Run the async, stream, executor and thread cases on every host](#kb-472)**<br>🟠 high · `test` · 8/10 | **[KB-547 · Generate every IDL feature for Objective-C](#kb-547)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-561 · Name Java and Kotlin enum constants in SCREAMING_SNAKE_CASE](#kb-561)**<br>🟠 high · `fix` · 5/10 |
+| **[KB-492 · Return owned error details from every fallible ABI operation](#kb-492)**<br>🟠 high · `feature` · 6/10 | **[KB-548 · Generate every IDL feature for Kotlin](#kb-548)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-560 · Use the IDL parameter names in C and Swift signatures](#kb-560)**<br>🟠 high · `fix` · 5/10 |
+| **[KB-494 · Bind the Dart, JNI and Apple adapters to core attachments](#kb-494)**<br>🟠 high · `feature` · 6/10 | **[KB-549 · Generate every IDL feature for Java](#kb-549)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-485 · Record Android emulator and iOS simulator smoke tests](#kb-485)**<br>🟡 medium · `test` · 4/10 |
+| **[KB-505 · Generate generic instances across modules and on the managed targets](#kb-505)**<br>🟠 high · `feature` · 6/10 | **[KB-550 · Generate every IDL feature for Dart and Dart Web](#kb-550)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-475 · Check generated public APIs against an independent signature inventory](#kb-475)**<br>🟠 high · `test` · 6/10 |
+| **[KB-559 · Add loader leases for the core and each attached library](#kb-559)**<br>🟠 high · `feature` · 5/10 | **[KB-551 · Generate every IDL feature for JavaScript and TypeScript](#kb-551)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-467 · Build the camera and grayscale sample](#kb-467)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-362 · Load external type descriptors](#kb-362)**<br>🟡 medium · `feature` · 5/10 | **[KB-552 · Generate every IDL feature for Python](#kb-552)**<br>🟠 high · `feature` · 9/10 | — | — | — | **[KB-460 · Pair Java and Kotlin output with one model owner](#kb-460)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-403 · Generate C and C++ adapters for external types](#kb-403)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-454 · Generate listener interfaces and subscriptions](#kb-454)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-404 · Generate managed adapters for external types](#kb-404)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-448 · Add bounded runtime diagnostics and conformance counters](#kb-448)**<br>🟢 low · `feature` · 4/10 |
+| **[KB-415 · Add the `javascript` and `typescript` target IDs with package metadata](#kb-415)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-447 · Implement single-claim capability transfer across attachments](#kb-447)**<br>🟢 low · `feature` · 5/10 |
+| **[KB-449 · Handle host suspension and engine or isolate restart generations](#kb-449)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-495 · Generate async callbacks, stored callbacks and callbacks on the managed targets](#kb-495)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-462 · Add the Flutter target with generated plugin metadata](#kb-462)**<br>🟡 medium · `feature` · 6/10 | — | — | — | — | **[KB-526 · Clear a Dart isolate's services when the isolate ends without closing them](#kb-526)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-464 · Restructure the examples into shared modules](#kb-464)**<br>🟡 medium · `chore` · 4/10 | — | — | — | — | **[KB-504 · Generate interface inheritance for async interfaces, other modules and the managed targets](#kb-504)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-468 · Complete the login and repository sample with the User record](#kb-468)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-491 · Reconcile the specification and guides with the implementation](#kb-491)**<br>🟡 medium · `docs` · 2/10 |
+| **[KB-490 · Write the missing user guides](#kb-490)**<br>🟡 medium · `docs` · 6/10 | — | — | — | — | **[KB-483 · Add Flutter Windows, Linux and Web jobs](#kb-483)**<br>🟠 high · `ci` · 5/10 |
+| **[KB-497 · Split C and C++ output into per-declaration headers](#kb-497)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-470 · Build the three-layer registration sample](#kb-470)**<br>🟠 high · `test` · 6/10 |
+| **[KB-484 · Build for Android XR](#kb-484)**<br>🟢 low · `ci` · 4/10 | — | — | — | — | **[KB-466 · Add the blocking HTTP application-worker sample](#kb-466)**<br>🟡 medium · `test` · 4/10 |
+| — | — | — | — | — | **[KB-465 · Build the HTTP client sample with a local fixture server](#kb-465)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-459 · Generate buffer representations for the managed targets](#kb-459)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-455 · Generate stream adapters for Kotlin, Swift, Dart and JS](#kb-455)**<br>🟠 high · `feature` · 7/10 |
+| — | — | — | — | — | **[KB-413 · Keep Swift and Objective-C as separate frameworks with the same default module name](#kb-413)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | — | **[KB-400 · Generate structural equality and hashing for C++, Swift and JS/TS records](#kb-400)**<br>🟡 medium · `feature` · 4/10 |
 | — | — | — | — | — | **[KB-392 · Generate private declarations as module-local](#kb-392)**<br>🟢 low · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-461 · Generate the Dart Web implementation over the shared WASM core](#kb-461)**<br>🟠 high · `feature` · 7/10 |
@@ -3992,11 +3994,12 @@ Run CheckJNI, Swift strict concurrency, Dart isolate restart and browser WASM ch
 ### KB-474
 
 - **Title:** Inject failures at every allocation, root and publication point
-- **Status:** todo
+- **Status:** done
 - **Type:** test
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** A fault sweep fails every allocation of 24 fallible ABI operations in turn, now with the traced context open and the transfer create and claim, and proves each returns `RESOURCE_EXHAUSTED` with no ticket, no touched cookie and live allocations back at baseline, which found and fixed a double destroy in provider creation and a transfer lost by a claim that failed to allocate. Hosted CI on `150a5dd` passed every workflow for that sweep. `examples/native-faults` now also fails each C++ allocation of seven calls through the generated C++ proxy, the C ABI and the generated provider glue, 122 points over records, lists, maps, optionals, a `Result`, a callback and a returned interface, with exact results or typed failures and live allocations back at baseline, locally in release and under ASan, UBSan and TSan. `examples/native-faults/java` now fails each JNI global root, Java array, local frame and Java data copy through a JVMTI replacement of the JNI function table, 27 points over eight Java calls including a Java callback and a service observation, with exact results or typed errors, no escaped `OutOfMemoryError` and global roots back at baseline, locally with CheckJNI on macOS, and a seeded missing exception clear fails it. `examples/native-faults/wasm` fails each C++ allocation of the WebAssembly instance across seven JavaScript calls, 249 points, with typed `PolyGlueError` failures and live allocations back at baseline, locally in Node and Chromium, and a seeded provider leak fails it. `examples/native-faults/dart` fails each C++ allocation of the Dart Native app binary across seven Dart calls, 196 points, with typed failures and live allocations back at baseline, locally with the JIT and AOT on macOS, and a seeded provider leak fails it. `examples/native-faults/apple` runs the sweep from Objective-C under ARC and from Swift 6, 128 and 109 points, with typed errors, live allocations back at baseline and the captured object of the retained block or closure released after each call, locally on macOS, and seeded owner and result leaks fail it. `examples/native-faults/python` runs it from CPython, 218 points, accepting `MemoryError` as CPython's own allocation failure, with the passed callable released after each call. `examples/native-faults/csharp` runs it from C#, 195 points, and found that a call whose output value table failed to allocate leaked its input table, which the call now releases before its constructor throws. Every host glue named by this card now has a sweep, and the card waits for hosted CI.
+- **Finished:** 2026-12-22
+- **Progress:** Done. The core sweep fails every allocation of 24 fallible ABI operations, and one sweep per host glue fails every C++ allocation, and for Java every JNI root and allocation, of the generated vault calls: native C++ 122 points, Java 27 with CheckJNI, WASM 249 in Node and Chromium, Dart 196 under the JIT and AOT, Objective-C 128, Swift 109, Python 218 and C# 195 on macOS and 197 on Linux. Each call returns its exact result or a typed failure, live allocations and global references return to baseline after each point and at shutdown, and a seeded leak fails each sweep. The C# sweep found and fixed a leaked input table when a call failed to allocate its output table. Hosted CI on `7844bf7` passed CXX 50943710491, Support 50943710359, Java 50943710462, WASM 50943710410, Dart 50943710394, Objective-C 50943710463, Swift 50943710409, Python bindings 50943710436 and CSharp 50943710319.
 
 #### Description
 
@@ -4004,8 +4007,8 @@ Section 12 requires partial-failure and baseline evidence.
 
 #### Acceptance criteria
 
-- [ ] Each failure point is injected and leaves no leak or partial state.
-- [ ] Counters return to baseline after shutdown.
+- [x] Each failure point is injected and leaves no leak or partial state.
+- [x] Counters return to baseline after shutdown.
 
 #### Attachments
 
@@ -4095,11 +4098,12 @@ There is no fuzz target (sections 17 and 18).
 ### KB-478
 
 - **Title:** Establish performance baselines for bridge hot paths
-- **Status:** todo
+- **Status:** done
 - **Type:** test
 - **Priority:** medium
 - **Complexity:** 5
-- **Progress:** `tests/bench/bridge-bench.cpp` records the native baseline, a provider call, async dispatch with inline completion, text, array, list and 64 KiB copies and a 64 KiB DataRef share, with median, p95, p99, allocations and copies, as a release build on Linux and an ASan and UBSan build on macOS. The vault fixture records six release cases per host for Java, JavaScript in Node, Dart Native, Objective-C, Swift, Python and C#: a scalar call, text and a list of text, a record, a reverse callback, a service slot lookup and root churn, with the median, both tails and C++ allocations per call where the host links the allocation operators. Each workflow writes `bench-<host>.json` into its evidence next to the toolchain versions, and every program ran locally on macOS. Waiting for hosted CI. Concurrent close, throughput and queue depth stay for later work under section 17.11.
+- **Finished:** 2026-12-22
+- **Progress:** Done. `tests/bench/bridge-bench.cpp` records the native baseline, a provider call, async dispatch with inline completion, text, array, list and 64 KiB copies and a 64 KiB DataRef share with median, p95, p99, allocations and copies, as a release build on Linux and an ASan and UBSan build on macOS. The vault fixture records six release cases per host for Java, JavaScript in Node, Dart Native, Objective-C, Swift, Python and C#: a scalar call, text and a list of text, a record, a reverse callback, a service slot lookup and root churn. Each workflow writes `bench-<host>.json` next to the toolchain versions in its evidence. Hosted CI on `7844bf7` passed Support 50943710359, Java 50943710462, WASM 50943710410, Dart 50943710394, Objective-C 50943710463, Swift 50943710409, Python bindings 50943710436 and CSharp 50943710319. Concurrent close, throughput and queue depth stay under section 17.11 for later work.
 
 #### Description
 
@@ -4107,8 +4111,8 @@ Section 17 requires baselines before any threshold.
 
 #### Acceptance criteria
 
-- [ ] Benchmarks cover the native baseline, each host call, reverse callbacks, async dispatch, conversions and DataRef versus copy.
-- [ ] Results record machine, toolchain, samples, median, tail, allocations and copies, with release and sanitizer builds apart.
+- [x] Benchmarks cover the native baseline, each host call, reverse callbacks, async dispatch, conversions and DataRef versus copy.
+- [x] Results record machine, toolchain, samples, median, tail, allocations and copies, with release and sanitizer builds apart.
 
 #### Attachments
 
