@@ -18,3 +18,8 @@ targets:
     package: accounts.repository
   kotlin:
     include_prefix: accounts/repository
+  swift:
+    module: AccountsRepository
+  objc:
+    module: AccountsRepositoryObjc
+    prefix: ACR

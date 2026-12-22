@@ -181,6 +181,21 @@ jobs:
           swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/modules" -I "$work/domain-swift/native-abi" -I "$work/repository-swift/native-abi" -Xcc "-I$work/repository-swift/support/c/include" examples/apple/modules/swift/ModulesCheck.swift "$work/modules/libAppRepository.a" "$work/modules/libAppDomain.a" "$work/modules/libPolyGlue.a" "$work/modules-native/libmodules-core.a" "$work/modules-native/support/libpolyglue-runtime.a" -lc++ -o "$work/modules-check"
           "$work/modules-check" | grep -Fq "Swift modules passed"
 
+      - name: Accounts
+        run: |
+          work="$PWD/build/apple-accounts"
+          mkdir -p "$work"
+          for module in domain repository; do
+            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target swift --output "$work/$module-swift"
+            uv run --locked polyglue generate --config examples/accounts/polyglue.yaml --module "$module" --target cpp --output "$work/$module-cpp"
+          done
+          cmake -S examples/accounts/swift -B "$work/native" -DPOLYGLUE_DOMAIN_CPP_BUNDLE="$work/domain-cpp" -DPOLYGLUE_REPOSITORY_CPP_BUNDLE="$work/repository-cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --parallel --target accounts-core
+          sh examples/apple/swift-module.sh "$work/domain-swift" "$work/modules"
+          sh examples/apple/swift-module.sh "$work/repository-swift" "$work/modules" -I "$work/domain-swift/native-abi"
+          swiftc -swift-version 6 -warnings-as-errors -parse-as-library -module-cache-path "$work/cache" -I "$work/modules" -I "$work/domain-swift/native-abi" -I "$work/repository-swift/native-abi" -Xcc "-I$work/repository-swift/support/c/include" examples/accounts/swift/*.swift "$work/modules/libAccountsRepository.a" "$work/modules/libAccountsDomain.a" "$work/modules/libPolyGlue.a" "$work/native/libaccounts-core.a" "$work/native/support/libpolyglue-runtime.a" -lc++ -o "$work/accounts-check"
+          "$work/accounts-check" | grep -F "Swift accounts passed"
+
       - name: Generated glue fault sweep
         run: |
           work="$PWD/build/apple-faults"

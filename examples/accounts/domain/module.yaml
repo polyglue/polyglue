@@ -17,3 +17,9 @@ targets:
     package: accounts.domain
   kotlin:
     include_prefix: accounts/domain
+  swift:
+    module: AccountsDomain
+  objc:
+    module: AccountsDomainObjc
+    prefix: ACD
+    include_prefix: accounts/domain
