@@ -15,6 +15,9 @@ import 'package:polyglue_support/{{ name }}.dart';
 {% for name in profile.model_imports(profile.operation_types(interface)) %}
 import '{{ profile.source(name) }}';
 {% endfor %}
+{% for uri in profile.host_imports(profile.operation_types(interface)) %}
+import '{{ uri }}';
+{% endfor %}
 {% for source in profile.declaration_sources(interface) %}
 import '{{ source }}';
 {% endfor %}

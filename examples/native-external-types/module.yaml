@@ -10,3 +10,5 @@ targets:
   java: {}
   swift: {}
   objc: {}
+  dart:
+    implementations: dart/lib/geo_point_adapter.dart

@@ -1,0 +1,7 @@
+name: maps
+publish_to: none
+environment:
+  sdk: ">=3.14.1 <4.0.0"
+dependencies:
+  geo:
+    path: ../../bundle/dart

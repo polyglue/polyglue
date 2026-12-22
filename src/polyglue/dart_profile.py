@@ -188,6 +188,8 @@ class DartProfile:
         # The app library that defines the classes the IDL names, and the folder of its package relative to the generated package.
         self.implementations = implementations
         self.implementations_path = implementations_path
+        # The external types whose Dart mapping names a host type and adapter, which the public API uses in place of the representation.
+        self.adapters = plan.adapters
         # The module that owns the support package publishes it, and every other Dart module of the invocation depends on that same package.
         self.owns_support = owns_support
         # The generated JavaScript module of each Dart Web module the support package serves, by module name, which Dart Web imports when the app loads.
@@ -432,7 +434,7 @@ class DartProfile:
         return self.native_int64 and native_type.c_name == "int64_t"
 
     def constant_imports(self, plan: NativePlan) -> list[str]:
-        return DartProfile.model_imports(constant.type for constant in plan.constants)
+        return self.model_imports(constant.type for constant in plan.constants)
 
     def constants_use_typed_data(self, plan: NativePlan) -> bool:
         return any((constant.type.array_element is not None and not self.type(constant.type).startswith("List<")) or (constant.type.optional_payload or constant.type).value_kind == "POLYGLUE_VALUE_BYTES" for constant in plan.constants)
@@ -627,10 +629,27 @@ class DartProfile:
         names = {item.interface for field in record.fields for item in DartProfile.nested_types(field.type) if item.interface}
         return [self.interfaces[name] for name in sorted(names)]
 
-    @staticmethod
-    def model_imports(types: Iterable[NativeType]) -> list[str]:
+    # The generated models a declaration names. An adapted external type is the app's own type, so its representation is imported only where values convert.
+    def model_imports(self, types: Iterable[NativeType]) -> list[str]:
         nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
-        return sorted({item.c_name for item in nested if item.record or item.nominal})
+        return sorted({item.c_name for item in nested if (item.record or item.nominal) and item.external not in self.adapters})
+
+    # The libraries of the app types that stand for adapted external types in a declaration.
+    def host_imports(self, types: Iterable[NativeType]) -> list[str]:
+        nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
+        return sorted({uri for item in nested if item.external in self.adapters for uri in self.adapters[item.external].references})
+
+    # A file that converts adapted external types also imports each adapter, each representation and the conversion that reports an adapter failure.
+    def conversion_imports(self, types: Iterable[NativeType]) -> list[str]:
+        nested = [item for native_type in types for item in DartProfile.nested_types(native_type)]
+        adapted = [item for item in nested if item.external in self.adapters]
+
+        if not adapted:
+            return []
+
+        adapters = {uri for item in adapted for uri in self.adapters[item.external].adapter.references}
+        representations = {self.source(item.c_name) for item in adapted}
+        return sorted(adapters | representations | {"package:polyglue_support/external_conversion.dart"})
 
     # A scalar needs the scalar codec directly or inside an optional or a packed list element, while arrays and lists of scalars convert through their own codecs. A native int64 crosses as a plain Dart int.
     def needs_scalar_codec(self, types: Iterable[NativeType]) -> bool:
@@ -703,6 +722,9 @@ class DartProfile:
         return field.default is not None and field.default.payload is not None and (not self.compile_time(native_type) or native_type.array_element is not None or native_type.list_element is not None)
 
     def type(self, native_type: NativeType) -> str:
+        if native_type.external in self.adapters:
+            return self.adapters[native_type.external].type
+
         if native_type.optional_payload is not None:
             return f"{self.type(native_type.optional_payload)}?"
 
@@ -769,6 +791,13 @@ class DartProfile:
 
         return "BigInt" if TYPES[native_type.c_name][0] == 64 and not self.native_int(native_type) else "int"
 
+    # The adapter converts a value of an adapted external type, and a failure it throws becomes a PolyGlueError with the conversionFailed status.
+    def adapt(self, native_type: NativeType, value: str, *, to_representation: bool) -> str:
+        adapter = self.adapters[native_type.external].adapter
+        assert adapter is not None
+        function = adapter.to_representation if to_representation else adapter.from_representation
+        return f"convertExternal(() => {adapter.type}.{function}({value}))"
+
     def validate(self, native_type: NativeType, value: str) -> str:
         if native_type.optional_payload is not None:
             present = self.validate(native_type.optional_payload, value)
@@ -803,6 +832,9 @@ class DartProfile:
         return f"checkedBigInt({value}, {signed})" if width == 64 else f"checkedInt({value}, {width}, {signed})"
 
     def encode(self, native_type: NativeType, value: str, words: str, offset: str | int, references: str, invalid: str, exchange: str = "polyglueExchange") -> str:
+        if native_type.external in self.adapters:
+            return self.encode(replace(native_type, external=()), self.adapt(native_type, value, to_representation=True), words, offset, references, invalid, exchange)
+
         if native_type.result_arguments:
             return self.encode_result(native_type, value, words, offset, references, invalid, exchange)
 
@@ -906,6 +938,9 @@ class DartProfile:
         return self.decode(native_type, words, offset, references)
 
     def decode(self, native_type: NativeType, words: str, offset: str | int, references: str, exchange: str = "polyglueExchange") -> str:
+        if native_type.external in self.adapters:
+            return self.adapt(native_type, self.decode(replace(native_type, external=()), words, offset, references, exchange), to_representation=False)
+
         if native_type.result_arguments:
             success, failure = native_type.result_arguments
             branch = offset + 1 if isinstance(offset, int) else f"{offset} + 1"

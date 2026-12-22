@@ -613,7 +613,7 @@ final class DartBridge {
       root.invoke(operation, input, inputBytes, output, outputBytes);
       return 0;
     } on PolyGlueError catch (error) {
-      final status = error.status.code > 0 && error.status.code <= PolyGlueStatus.providerFailed.code ? error.status.code : PolyGlueStatus.providerFailed.code;
+      final status = error.providerCode;
       _reportFailure(details, status, error);
       return status;
     } catch (error) {

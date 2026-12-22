@@ -16,6 +16,11 @@ import 'dart:typed_data';
 {% for name in profile.model_imports(types) %}
 import '{{ web.source(name) if web_mode else profile.source(name) }}';
 {% endfor %}
+{% if not web_mode %}
+{% for uri in profile.host_imports(types) + profile.conversion_imports(types) %}
+import '{{ uri }}';
+{% endfor %}
+{% endif %}
 {% if web_mode %}
 {% for referenced in profile.record_references(record) %}
 import '{{ web.source(referenced.c_name) }}';

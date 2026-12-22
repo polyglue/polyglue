@@ -87,8 +87,8 @@ extension DartAsyncJobs on DartBridge {
 
   // A Dart implementation reports a status through PolyGlueError. Any other error is a provider failure.
   int _failureStatus(Object error) {
-    if (error is PolyGlueError && error.status.code > 0 && error.status.code <= PolyGlueStatus.providerFailed.code) {
-      return error.status.code;
+    if (error is PolyGlueError) {
+      return error.providerCode;
     }
 
     return error is OutOfMemoryError ? PolyGlueStatus.resourceExhausted.code : PolyGlueStatus.providerFailed.code;

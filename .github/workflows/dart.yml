@@ -55,7 +55,7 @@ jobs:
           uv run --locked polyglue generate --target cpp --config examples/wasm/fixture.yaml --output "$work/cpp"
           cmake -S examples/dart -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$work/native" --config Release --parallel
-          dart format --page-width=320 examples/dart examples/subscriptions/dart examples/native-faults/dart support/dart/runtime && git diff --exit-code -- examples/dart examples/subscriptions/dart examples/native-faults/dart support/dart/runtime
+          dart format --page-width=320 examples/dart examples/subscriptions/dart examples/native-faults/dart examples/native-external-types/dart support/dart/runtime && git diff --exit-code -- examples/dart examples/subscriptions/dart examples/native-faults/dart examples/native-external-types/dart support/dart/runtime
           dart pub get --offline --directory "$work/bundle/dart"
           dart analyze --fatal-infos "$work/bundle/dart/lib"
           cp examples/dart/pubspec.yaml examples/dart/pubspec.lock "$work/app/"
@@ -591,6 +591,32 @@ jobs:
           export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
           "${watch[@]}" dart run bin/studio_check.dart | tee studio.log
           grep -q "Dart variants, dates and lists of records passed" studio.log
+      - name: External types
+        shell: bash
+        run: |
+          # Each check runs under a time limit that prints the native stacks of a hung process before it fails the step.
+          watch=(uv run --project "$GITHUB_WORKSPACE" --locked python "$GITHUB_WORKSPACE/tools/watchdog.py" --timeout 300 --)
+          work="$PWD/build/dart-external-types"
+          mkdir -p "$work/app/dart/bin"
+          # The app package holds the app's GeoPoint and its adapter, so the generated package depends on the app package where it runs.
+          cp -R examples/native-external-types/module.yaml examples/native-external-types/geo.idl examples/native-external-types/types examples/native-external-types/src examples/native-external-types/include "$work/app/"
+          cp -R examples/native-external-types/dart/lib examples/native-external-types/dart/pubspec.yaml examples/native-external-types/dart/pubspec.lock examples/native-external-types/dart/CMakeLists.txt "$work/app/dart/"
+          cp examples/native-external-types/dart/*.dart "$work/app/dart/bin/"
+          uv run --locked polyglue generate --target dart --config "$work/app/module.yaml" --output "$work/bundle"
+          uv run --locked polyglue generate --target cpp --config "$work/app/module.yaml" --output "$work/cpp"
+          cmake -S "$work/app/dart" -B "$work/native" -DPOLYGLUE_DART_BUNDLE="$work/bundle" -DPOLYGLUE_CPP_BUNDLE="$work/cpp" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$work/native" --config Release --parallel
+          dart pub get --offline --directory "$work/bundle/dart"
+          dart analyze --fatal-infos "$work/bundle/dart/lib"
+          cd "$work/app/dart"
+          dart pub get --offline --enforce-lockfile
+          dart analyze --fatal-infos
+          # The Dart support opens the app binary by its name, so the program finds the library, or the framework on macOS, through the search path of each platform.
+          native="$work/native"
+          if [ "$RUNNER_OS" = Windows ]; then native="$native/Release"; fi
+          export LD_LIBRARY_PATH="$native" DYLD_FRAMEWORK_PATH="$native" PATH="$native:$PATH"
+          "${watch[@]}" dart run bin/geo_check.dart | tee external.log
+          grep -q "Dart external types passed" external.log
       - name: Sets, maps and overloads
         shell: bash
         run: |

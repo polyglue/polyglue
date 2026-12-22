@@ -49,6 +49,9 @@ import 'package:polyglue_support/{{ name }}.dart';
 {% for name in profile.model_imports(types) %}
 import '{{ profile.source(name) }}';
 {% endfor %}
+{% for uri in profile.host_imports(types) + profile.conversion_imports(types) %}
+import '{{ uri }}';
+{% endfor %}
 {% if not call_only %}
 import '{{ interface.c_name }}.dart';
 {% elif extends %}

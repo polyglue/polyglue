@@ -12,6 +12,9 @@ final class PolyGlueError implements Exception {
   /// The details the failing side published, when it published any.
   final PolyGlueErrorDetails? details;
 
+  /// The status a Dart implementation reports for this failure: a status up to providerFailed, or conversionFailed when an adapter rejected a value. Any other status reports providerFailed.
+  int get providerCode => (status.code > 0 && status.code <= PolyGlueStatus.providerFailed.code) || status == PolyGlueStatus.conversionFailed ? status.code : PolyGlueStatus.providerFailed.code;
+
   static void check(int code) {
     if (code != 0) {
       throw PolyGlueError(PolyGlueStatus.of(code));

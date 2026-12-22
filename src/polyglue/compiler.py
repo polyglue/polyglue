@@ -42,10 +42,11 @@ from polyglue.wasm_profile import WasmProfile
 
 # The support components each target's generated native sources need. Targets that compile no native sources have no integration file.
 INTEGRATION_COMPONENTS = {"c": ("c",), "cpp": ("cpp",), "java": ("jni",), "kotlin": ("jni",), "dart": ("dart",), "wasm": ("wasm",), "objc": ("objc",), "python": ("cpp", "python"), "csharp": ("csharp",)}
-# The positions where a target converts an external type through the adapter its descriptor names.
 # The targets whose adapters convert a representation that owns no storage, such as numbers, enums and records of them.
-PLAIN_REPRESENTATIONS = frozenset({"swift", "objc"})
-ADAPTER_POSITIONS = {"cpp": frozenset({"operation", "field", "nested"}), "kotlin": frozenset({"operation", "field", "nested"}), "java": frozenset({"operation", "field", "nested"}), "swift": frozenset({"operation", "field", "nested"}), "objc": frozenset({"operation", "field", "nested"})}
+PLAIN_REPRESENTATIONS = frozenset({"swift", "objc", "dart"})
+# The positions where a target converts an external type through the adapter its descriptor names.
+CONVERTED_POSITIONS = frozenset({"operation", "field", "nested"})
+ADAPTER_POSITIONS = dict.fromkeys(("cpp", "kotlin", "java", "swift", "objc", "dart"), CONVERTED_POSITIONS)
 POSITION_NAMES = {"operation": "as an operation argument or result", "field": "in a record field or variant case", "callback": "in a callback", "constant": "as a constant", "nested": "inside a container", "generic": "as a type argument of a generic record"}
 # The support files that name the app binary, which the support of these targets opens on first use. They are the same for every module of the app, so one copy serves every bundle.
 BINARY_FILES = {
@@ -137,6 +138,24 @@ class Compiler:
 
         if named and library is None:
             raise SemanticError("IMPLEMENTATION_LIBRARY", f"{', '.join(named)} name a {'JavaScript' if target == 'wasm' else 'Dart'} implementation, so set targets.{target}.implementations to the library that defines it", span)
+
+    # The generated package imports the app types and adapters of external types, and it depends only on the app package that targets.dart.implementations names, so every adapter library is a library of that package. Dart Web does not convert external types yet.
+    @staticmethod
+    def check_dart_adapters(plan: NativePlan, span: SourceSpan, implementations: DartImplementations | None, *, web: bool) -> None:
+        for identity, mapping in plan.adapters.items():
+            name = ".".join(identity)
+
+            if web:
+                raise SemanticError("NATIVE_UNSUPPORTED", f"External type {name} has a dart adapter, which Dart Web does not generate yet", span)
+
+            adapter = mapping.adapter
+            assert adapter is not None
+            libraries = (*mapping.references, *adapter.references)
+            package = f"package:{implementations.package}/" if implementations is not None else None
+            foreign = [library for library in libraries if package is None or not library.startswith(package)]
+
+            if foreign:
+                raise SemanticError("IMPLEMENTATION_LIBRARY", f"External type {name} imports {', '.join(foreign)} for its dart adapter, so set targets.dart.implementations to a library of the app package that defines the type and the adapter", span)
 
     # A target carries an external type through its adapter only where it generates the conversion, and everywhere as the representation the descriptor exposes on it.
     @staticmethod
@@ -284,6 +303,7 @@ class Compiler:
 
             support = Path(relpath(support_package, folder / "dart")).as_posix()
             Compiler.check_implementations(plan, span, "dart", manifest.dart_implementations)
+            Compiler.check_dart_adapters(plan, span, manifest.dart_implementations, web=manifest.dart_web)
             profile = DartProfile(
                 plan,
                 span,

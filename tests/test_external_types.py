@@ -353,7 +353,7 @@ def test_a_cpp_adapter_inside_a_value_needs_a_representation_it_can_hold(tmp_pat
     assert raised.value.code == "NATIVE_UNSUPPORTED" and raised.value.span.source_name.endswith("geo.idl")
 
 
-def test_every_target_follows_the_cpp_adapter_and_a_dart_adapter_is_not_generated(tmp_path):
+def test_every_target_follows_the_cpp_adapter_and_a_wasm_adapter_is_not_generated(tmp_path):
     exposed_kotlin = DESCRIPTOR.replace(KOTLIN_TARGET, "  kotlin: {expose_representation: true}\n")
     config = write_module(tmp_path / "field", {"types/geo-point.yaml": exposed_kotlin})
     (tmp_path / "field/geo.idl").write_text(IDL + "\ncallback Located(point: GeoPoint): void;\n", encoding="utf-8")
@@ -361,12 +361,12 @@ def test_every_target_follows_the_cpp_adapter_and_a_dart_adapter_is_not_generate
     with pytest.raises(SemanticError, match="A cpp adapter converts an external type in operation arguments and results"):
         Compiler.from_file(config).generate("kotlin", tmp_path / "out")
 
-    dart = DESCRIPTOR + "  dart:\n    type: GeoPoint\n    imports: [package:maps/geo_point.dart]\n    adapter: {type: GeoPointAdapter, imports: [package:maps/geo_point_adapter.dart], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
-    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": dart}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  dart: {}\n")
+    wasm = DESCRIPTOR + "  wasm:\n    type: GeoPoint\n    imports: [./geo-point.js]\n    adapter: {type: GeoPointAdapter, imports: [./geo-point-adapter.js], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
+    config = write_module(tmp_path / "managed", {"types/geo-point.yaml": wasm}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  wasm: {}\n")
     (tmp_path / "managed/geo.idl").write_text(IDL + ADAPTED_USE, encoding="utf-8")
 
-    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A dart adapter is not generated yet") as raised:
-        Compiler.from_file(config).generate("dart", tmp_path / "out")
+    with pytest.raises(SemanticError, match="uses external type geo.GeoPoint as an operation argument or result. A wasm adapter is not generated yet") as raised:
+        Compiler.from_file(config).generate("wasm", tmp_path / "out")
 
     assert raised.value.code == "NATIVE_UNSUPPORTED"
 
@@ -462,6 +462,51 @@ def test_objc_converts_external_types_through_its_adapter_and_catches_a_failed_c
     assert "GeoGeoPointValue *representation = [APPGeoPointAdapter toRepresentation:value error:nil];" in conversions
     assert "capture.requireObject(value, [APPGeoPoint class]);" in conversions
     assert "- (nullable APPGeoPoint *)visit:(GeoVisit *)arg1 error:(NSError * _Nullable * _Nullable)error {\n    try {" in calls
+
+
+DART_TARGET = "  dart:\n    type: GeoPoint\n    imports: [package:maps/geo_point.dart]\n    adapter: {type: GeoPointAdapter, imports: [package:maps/geo_point_adapter.dart], to_representation: toRepresentation, from_representation: fromRepresentation}\n"
+
+
+def write_dart_app(root: Path) -> None:
+    (root / "maps/lib").mkdir(parents=True)
+    (root / "maps/pubspec.yaml").write_text("name: maps\n", encoding="utf-8")
+    (root / "maps/lib/geo_point_adapter.dart").write_text("final class GeoPointAdapter {}\n", encoding="utf-8")
+
+
+def test_dart_converts_external_types_through_its_adapter_and_imports_only_where_values_convert(tmp_path):
+    write_dart_app(tmp_path)
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + DART_TARGET}, targets="targets:\n  cpp: {}\n  kotlin: {}\n  dart:\n    implementations: ../maps/lib/geo_point_adapter.dart\n")
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+    output = tmp_path / "out"
+
+    Compiler.from_file(config).generate("dart", output)
+    source = output / "dart/lib/src"
+    trails = (source / "geo_trails.dart").read_text(encoding="utf-8")
+    visit = (source / "geo_visit.dart").read_text(encoding="utf-8")
+    pubspec = (output / "dart/pubspec.yaml").read_text(encoding="utf-8")
+
+    assert "import 'package:maps/geo_point.dart';" in trails and "geo_point_adapter" not in trails and "geo_geo_point_value" not in trails
+    assert "GeoPoint? trail(List<GeoPoint> points);" in trails
+    assert "import 'package:maps/geo_point_adapter.dart';" in visit and "import 'package:polyglue_support/external_conversion.dart';" in visit and "import 'geo_geo_point_value.dart';" in visit
+    assert "convertExternal(() => GeoPointAdapter.fromRepresentation(" in visit and "convertExternal(() => GeoPointAdapter.toRepresentation(" in visit
+    assert "  maps:\n    path: ../../maps\n" in pubspec
+    assert (output / "dart-support/lib/external_conversion.dart").is_file()
+
+
+FOREIGN_ADAPTER = ("  dart: {}\n", "IMPLEMENTATION_LIBRARY", "External type geo.GeoPoint imports package:maps/geo_point.dart, package:maps/geo_point_adapter.dart for its dart adapter")
+WEB_ADAPTER = ("  dart:\n    implementations: ../maps/lib/geo_point_adapter.dart\n    web: true\n", "NATIVE_UNSUPPORTED", "External type geo.GeoPoint has a dart adapter, which Dart Web does not generate yet")
+
+
+@pytest.mark.parametrize(("dart_block", "code", "message"), [FOREIGN_ADAPTER, WEB_ADAPTER])
+def test_a_dart_adapter_comes_from_the_app_package_and_is_not_generated_for_the_web(tmp_path, dart_block, code, message):
+    write_dart_app(tmp_path)
+    config = write_module(tmp_path / "geo", {"types/geo-point.yaml": DESCRIPTOR + DART_TARGET}, targets="targets:\n  cpp: {}\n  kotlin: {}\n" + dart_block)
+    (tmp_path / "geo/geo.idl").write_text(IDL + JVM_USE, encoding="utf-8")
+
+    with pytest.raises(SemanticError, match=message) as raised:
+        Compiler.from_file(config).generate("dart", tmp_path / "out")
+
+    assert raised.value.code == code
 
 
 def test_a_kotlin_adapter_cannot_convert_the_elements_of_a_list_of_numbers(tmp_path):
