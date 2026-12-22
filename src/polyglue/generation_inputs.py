@@ -1,6 +1,8 @@
 import json
 from dataclasses import dataclass
+from functools import cache
 from hashlib import sha256
+from importlib.resources import files
 
 from polyglue.config_document import ConfigValue
 from polyglue.native_dependency import NativeDependency
@@ -37,8 +39,14 @@ class GenerationInputs:
         listing = "".join(f"{name}\n{sha256(contents).hexdigest()}\n" for name, contents in sorted(support.items()))
         return sha256(listing.encode("utf-8")).hexdigest()
 
+    # The code and grammar of the generator itself, because two builds of one version can generate different output.
+    @staticmethod
+    @cache
+    def generator_identity() -> str:
+        return GenerationInputs.support_identity({item.name: item.read_bytes() for item in files("polyglue").iterdir() if item.name.endswith((".py", ".lark"))})
+
     def fingerprint(self, templates: dict[str, dict[str, str]]) -> str:
-        document = {"format": FORMAT, "generator_version": self.generator_version, "target": self.target, "targets": list(self.targets), "settings": self.settings, "sources": self.sources, "dependencies": self.dependencies, "support": self.support, "templates": templates}
+        document = {"format": FORMAT, "generator_version": self.generator_version, "generator": self.generator_identity(), "target": self.target, "targets": list(self.targets), "settings": self.settings, "sources": self.sources, "dependencies": self.dependencies, "support": self.support, "templates": templates}
 
         if self.formatter is not None:
             document["formatter"] = self.formatter

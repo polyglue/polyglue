@@ -7,6 +7,7 @@ from native_headers import read_header
 
 from polyglue.cli import main
 from polyglue.compiler import Compiler
+from polyglue.generation_inputs import GenerationInputs
 from polyglue.output_inventory import OutputInventory
 from polyglue.semantic_error import SemanticError
 
@@ -104,6 +105,19 @@ def test_unchanged_inputs_reuse_the_output_and_any_input_change_renders_again(tm
 
     assert manifest(root)["input_fingerprint"] != customized["input_fingerprint"]
     assert "Changed enums" in read_header(root / "demo.h")
+
+
+# Two builds of the same generator version can render different output, so a changed generator never reuses the output of the earlier one.
+def test_a_changed_generator_renders_again(tmp_path, monkeypatch):
+    config = module(tmp_path / "module")
+    root = tmp_path / "out"
+    compiler = Compiler.from_file(config)
+    compiler.generate("cpp", root)
+    monkeypatch.setattr(GenerationInputs, "generator_identity", staticmethod(lambda: "0" * 64))
+    forbid_render(monkeypatch)
+
+    with pytest.raises(AssertionError, match="must not render"):
+        compiler.generate("cpp", root)
 
 
 def test_a_manifest_without_a_usable_fingerprint_renders_again(tmp_path):
